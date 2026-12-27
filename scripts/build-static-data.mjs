@@ -501,6 +501,13 @@ function buildStaticDataFromContent() {
     };
   });
 
+  const inlineUrlById = new Map();
+  for (const r of resources) {
+    if (typeof r.view_url === 'string' && r.view_url) {
+      inlineUrlById.set(String(r.id), r.view_url);
+    }
+  }
+
   const attachmentsByNoteId = new Map();
   for (const r of resources) {
     if (r.note_id && !r.is_inline_asset) {
@@ -551,13 +558,18 @@ function buildStaticDataFromContent() {
     };
     noteSummaries.push(summaryObj);
 
+    const resolvedBody = entry.body.replace(
+      /\/api\/resources\/(\d+)\/view\b/g,
+      (match, resId) => inlineUrlById.get(resId) ?? match
+    );
+
     const detailObj = {
       ...summaryObj,
-      content: entry.body,
+      content: resolvedBody,
       attachments,
     };
     fs.writeFileSync(path.join(STATIC_NOTES_DIR, `${id}.json`), JSON.stringify(detailObj), 'utf8');
-    fs.writeFileSync(path.join(STATIC_NOTES_DIR, `${id}.md`), `${entry.body}\n`, 'utf8');
+    fs.writeFileSync(path.join(STATIC_NOTES_DIR, `${id}.md`), `${resolvedBody}\n`, 'utf8');
   }
 
   // Sort notes: pinned first, then newest updated_at / highest id

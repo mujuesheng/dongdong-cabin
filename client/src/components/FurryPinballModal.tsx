@@ -728,10 +728,12 @@ interface PinballGameState {
   particles: SparkParticle[];
   koiParticles: KoiParticle[];
   trailTick: number;
+  trailAccum: number;
   rings: ShockwaveRing[];
   popups: FloatingScoreText[];
   ambient: AmbientSpec[];
   time: number;
+  endedAtPerfMs: number;
 
   sessionCoinsAwarded: number;
   lastRewardedScore: boolean;
@@ -919,10 +921,12 @@ function createInitialState(bestScore: number): PinballGameState {
     particles: [],
     koiParticles: [],
     trailTick: 0,
+    trailAccum: 0,
     rings: [],
     popups: [],
     ambient: createAmbientSpecs(),
     time: 0,
+    endedAtPerfMs: 0,
 
     sessionCoinsAwarded: 0,
     lastRewardedScore: false,
@@ -1507,7 +1511,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     }
   }, [muted, pauseIfPlaying, syncHud]);
 
-  useVisibilityPause(pauseIfPlaying, open);
+  useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   // Reset on open & dispose audio cleanly on close/unmount
   useEffect(() => {
@@ -1590,6 +1594,17 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         e.preventDefault();
         setRightFlipper(true);
       } else if (e.code === 'Space' || key === ' ') {
+        const s = stateRef.current;
+        if (s.phase === 'playing') {
+          e.preventDefault();
+          if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+            document.activeElement.blur();
+          }
+          if (!e.repeat) {
+            startPlungerHold();
+          }
+          return;
+        }
         if (
           Boolean(
             (e.target as HTMLElement | null)?.closest(
@@ -1601,13 +1616,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         }
         e.preventDefault();
         if (!e.repeat) {
-          const phase = stateRef.current.phase;
-          if (phase === 'paused') {
+          if (s.phase === 'paused') {
             togglePause();
-          } else if (phase === 'gameover') {
-            restartGame();
-          } else {
-            startPlungerHold();
+          } else if (s.phase === 'gameover') {
+            if (performance.now() - s.endedAtPerfMs >= 550) {
+              restartGame();
+            }
           }
         }
       } else if (lower === 'w' || key === 'ArrowUp') {
@@ -1620,7 +1634,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         togglePause();
       } else if (lower === 'r' && !e.repeat && (stateRef.current.phase === 'paused' || stateRef.current.phase === 'gameover')) {
         e.preventDefault();
-        restartGame();
+        if (
+          stateRef.current.phase !== 'gameover' ||
+          performance.now() - stateRef.current.endedAtPerfMs >= 550
+        ) {
+          restartGame();
+        }
       }
     };
 
@@ -1636,9 +1655,16 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         e.preventDefault();
         setRightFlipper(false);
       } else if (e.code === 'Space' || key === ' ') {
+        if (stateRef.current.plungerHolding) {
+          e.preventDefault();
+          releasePlunger();
+          return;
+        }
         if (
           Boolean(
-            (e.target as HTMLElement | null)?.closest('button, a[href], summary, [role="button"]')
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
           )
         ) {
           return;
@@ -2328,21 +2354,29 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         }
       }
 
-      // Record motion trails & handle drained balls
-      s.trailTick += 1;
+      // Record motion trails at fixed 60Hz cadence & handle drained balls
+      s.trailAccum += dt;
+      let emitTrailStep = false;
+      if (s.trailAccum >= 1 / 60) {
+        s.trailAccum %= 1 / 60;
+        s.trailTick += 1;
+        emitTrailStep = true;
+      }
       const activeTheme = PINBALL_THEMES[themeRef.current];
       for (let i = s.balls.length - 1; i >= 0; i--) {
         const ball = s.balls[i];
-        ball.trail.push({ x: ball.x, y: ball.y });
-        if (ball.trail.length > 10) ball.trail.shift();
+        if (emitTrailStep) {
+          ball.trail.push({ x: ball.x, y: ball.y });
+          if (ball.trail.length > 10) ball.trail.shift();
 
-        // Continuous fast pinball velocity trail (slashSpark + high-speed starGlint)
-        const spd = Math.hypot(ball.vx, ball.vy);
-        if (spd > 150 && s.trailTick % 2 === 0) {
-          const trailCol = ball.isExtra ? '#facc15' : activeTheme.ballEdge;
-          emitKoiTrail(s.koiParticles, ball.x, ball.y, trailCol, 'slashSpark', spd > 650 ? 4.0 : 3.2);
-          if (spd > 680 && s.trailTick % 4 === 0) {
-            emitKoiTrail(s.koiParticles, ball.x, ball.y, '#fef08a', 'starGlint', 3.4);
+          // Continuous fast pinball velocity trail (slashSpark + high-speed starGlint)
+          const spd = Math.hypot(ball.vx, ball.vy);
+          if (spd > 150 && s.trailTick % 2 === 0) {
+            const trailCol = ball.isExtra ? '#facc15' : activeTheme.ballEdge;
+            emitKoiTrail(s.koiParticles, ball.x, ball.y, trailCol, 'slashSpark', spd > 650 ? 4.0 : 3.2);
+            if (spd > 680 && s.trailTick % 4 === 0) {
+              emitKoiTrail(s.koiParticles, ball.x, ball.y, '#fef08a', 'starGlint', 3.4);
+            }
           }
         }
 
@@ -2383,6 +2417,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             } else {
               // Game Over -> award Honey Coins once
               s.phase = 'gameover';
+              s.endedAtPerfMs = performance.now();
               s.leftFlipperPressed = false;
               s.rightFlipperPressed = false;
               if (!s.lastRewardedScore) {

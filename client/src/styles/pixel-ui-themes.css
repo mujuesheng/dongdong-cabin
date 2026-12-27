@@ -2383,8 +2383,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   flex-shrink: 0;
   cursor: pointer;
@@ -2649,7 +2649,8 @@
 /* Coarse-pointer touch target floor (overrides compact landscape 26px shrink) */
 @media (pointer: coarse) {
   .px-close,
-  .px-btn-icon {
+  .px-btn-icon,
+  .px-fullscreen-btn {
     min-width: 36px;
     min-height: 36px;
   }

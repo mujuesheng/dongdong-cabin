@@ -244,8 +244,12 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   loft: {
     badge: '小屋室内',
-    tagline: '私藏游戏机名片墙、复古街机与天窗观星阁',
-    highlights: ['主机名片墙 & 游戏档案', '阁楼街机与点唱机', '阁楼望远镜夜观星空'],
+    tagline: EDITION.hasStudyFeatures
+      ? '私藏游戏机名片墙、复古街机与天窗观星阁'
+      : '复古像素街机、黑胶点唱机与天窗观星阁',
+    highlights: EDITION.hasStudyFeatures
+      ? ['主机名片墙 & 游戏档案', '阁楼街机与点唱机', '阁楼望远镜夜观星空']
+      : ['复古像素街机随手开玩', '黑胶点唱机自由换曲', '阁楼望远镜夜观星空'],
     accentBorder: 'border-indigo-700/40',
     accentBg: 'bg-indigo-100/80',
     accentText: 'text-indigo-900',

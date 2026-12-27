@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flag, Radar, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1163,6 +1163,16 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     if (targetPool.length === 0) {
       if (wrongFlags.length > 0) {
         // Helpfully clear one misplaced flag instead of wasting coins
+        if (!isFree) {
+          const spend = tryAddTownHoneyCoins(-RADAR_HINT_COST);
+          if (!spend.ok) {
+            setCoins(spend.coins);
+            soundEngine.playHurt();
+            showToastTip('账本写入失败，安全雷达扣费已取消，请稍后再试！');
+            return;
+          }
+          setCoins(spend.coins);
+        }
         const [wr, wc] = wrongFlags[Math.floor(Math.random() * wrongFlags.length)];
         const nextBoard = cloneBoard(board);
         nextBoard[wr][wc].mark = 'none';
@@ -1175,8 +1185,6 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         }, 1200);
         if (isFree) {
           setFreeHintsLeft((n) => Math.max(0, n - 1));
-        } else {
-          setCoins(addTownHoneyCoins(-RADAR_HINT_COST));
         }
         soundEngine.playHeal();
         showToastTip('雷达发现了一枚误插的小旗，已帮你移除！');
@@ -1187,6 +1195,17 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       return;
     }
 
+    if (!isFree) {
+      const spend = tryAddTownHoneyCoins(-RADAR_HINT_COST);
+      if (!spend.ok) {
+        setCoins(spend.coins);
+        soundEngine.playHurt();
+        showToastTip('账本写入失败，安全雷达扣费已取消，请稍后再试！');
+        return;
+      }
+      setCoins(spend.coins);
+    }
+
     const [mr, mc] = targetPool[Math.floor(Math.random() * targetPool.length)];
     const nextBoard = cloneBoard(board);
     nextBoard[mr][mc].mark = 'flag';
@@ -1195,8 +1214,6 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
     if (isFree) {
       setFreeHintsLeft((n) => Math.max(0, n - 1));
-    } else {
-      setCoins(addTownHoneyCoins(-RADAR_HINT_COST));
     }
 
     setRadarFlashKey(`${mr},${mc}`);

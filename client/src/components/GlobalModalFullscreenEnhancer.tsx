@@ -313,8 +313,13 @@ export function GlobalModalFullscreenEnhancer() {
         syncButtonState(targetBtn, next);
         if (document.activeElement === targetBtn) {
           targetBtn.blur();
-          if (modal.tabIndex >= 0 || modal.hasAttribute('tabindex')) {
+          if (!modal.hasAttribute('tabindex')) {
+            modal.tabIndex = -1;
+          }
+          try {
             modal.focus({ preventScroll: true });
+          } catch {
+            // ignore focus errors on restricted elements
           }
         }
       }
@@ -678,6 +683,9 @@ export function GlobalModalFullscreenEnhancer() {
         !e.repeat &&
         e.key === 'Enter'
       ) {
+        if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
+          return;
+        }
         const isCurrentlyFs = topOverlay.getAttribute('data-px-fullscreen') === 'true';
         if (!isCurrentlyFs) {
           const rect = topOverlay.getBoundingClientRect();
@@ -812,6 +820,9 @@ export function GlobalModalFullscreenEnhancer() {
         if (btn.isConnected) btn.remove();
       });
       injectedButtons.clear();
+      document
+        .querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
+        .forEach((el) => el.removeAttribute('data-px-fullscreen'));
       document
         .querySelectorAll<HTMLElement>('[data-px-fullscreen-backdrop="true"]')
         .forEach((el) => el.removeAttribute('data-px-fullscreen-backdrop'));

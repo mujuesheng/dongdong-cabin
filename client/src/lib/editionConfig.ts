@@ -31,23 +31,26 @@ function resolveAppTarget(): AppTarget {
     }
 
     // Allow instant runtime target preview via ?target=steam|mobile-game|mobile-study|web
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const q = params.get('target')?.trim().toLowerCase();
-      if (q && VALID_TARGETS.has(q)) {
-        if (q === buildTarget) {
-          window.sessionStorage.removeItem(PREVIEW_TARGET_KEY);
-        } else {
-          window.sessionStorage.setItem(PREVIEW_TARGET_KEY, q);
+    // Guarded to dev builds or personal web portal so commercial production builds stay locked
+    if (import.meta.env.DEV || buildTarget === 'web') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const q = params.get('target')?.trim().toLowerCase();
+        if (q && VALID_TARGETS.has(q)) {
+          if (q === buildTarget) {
+            window.sessionStorage.removeItem(PREVIEW_TARGET_KEY);
+          } else {
+            window.sessionStorage.setItem(PREVIEW_TARGET_KEY, q);
+          }
+          return q as AppTarget;
         }
-        return q as AppTarget;
+        const saved = window.sessionStorage.getItem(PREVIEW_TARGET_KEY);
+        if (saved && VALID_TARGETS.has(saved)) {
+          return saved as AppTarget;
+        }
+      } catch {
+        // Ignore storage access errors in restricted contexts
       }
-      const saved = window.sessionStorage.getItem(PREVIEW_TARGET_KEY);
-      if (saved && VALID_TARGETS.has(saved)) {
-        return saved as AppTarget;
-      }
-    } catch {
-      // Ignore storage access errors in restricted contexts
     }
   }
 

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -94,6 +94,49 @@ interface MatchStats {
   bluffsCaught: number;
   luckyDodges: number;
   bluffsSucceeded: number;
+}
+
+interface LiarsBarPersistentStats {
+  wins: number;
+  matchesPlayed: number;
+  bestProfit: number;
+}
+
+const LIARS_BAR_STATS_STORAGE_KEY = 'dongdong_liars_bar_stats_v1';
+
+const DEFAULT_LIARS_BAR_STATS: LiarsBarPersistentStats = {
+  wins: 0,
+  matchesPlayed: 0,
+  bestProfit: 0,
+};
+
+function loadLiarsBarStats(): LiarsBarPersistentStats {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ...DEFAULT_LIARS_BAR_STATS };
+    }
+    const raw = window.localStorage.getItem(LIARS_BAR_STATS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_LIARS_BAR_STATS };
+    const parsed = JSON.parse(raw) as Partial<LiarsBarPersistentStats>;
+    const toNonNeg = (v: unknown) =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+    return {
+      wins: toNonNeg(parsed.wins),
+      matchesPlayed: toNonNeg(parsed.matchesPlayed),
+      bestProfit: toNonNeg(parsed.bestProfit),
+    };
+  } catch {
+    return { ...DEFAULT_LIARS_BAR_STATS };
+  }
+}
+
+function saveLiarsBarStats(stats: LiarsBarPersistentStats): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(LIARS_BAR_STATS_STORAGE_KEY, JSON.stringify(stats));
+  } catch {
+    // Ignore private-mode / quota errors
+  }
 }
 
 interface TableHistoryItem {
@@ -1151,7 +1194,10 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     bluffsSucceeded: 0,
   });
 
-  // Session summary in lobby
+  // Persistent career stats + live session summary in lobby
+  const [careerStats, setCareerStats] = useState<LiarsBarPersistentStats>(() =>
+    loadLiarsBarStats()
+  );
   const [sessionWins, setSessionWins] = useState(0);
   const [sessionProfit, setSessionProfit] = useState(0);
 
@@ -1168,6 +1214,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const timersRef = useRef<number[]>([]);
   const matchTokenRef = useRef(0);
   const winSettledRef = useRef(false);
+  const matchStatsRecordedRef = useRef(false);
+  const entryCostPaidRef = useRef(0);
+  const winPayoutRef = useRef(0);
   const phaseRef = useRef<GamePhase>(phase);
   const seatsRef = useRef<SeatState[]>(seats);
   const lastPlayRef = useRef<TablePlay | null>(lastPlay);
@@ -1225,6 +1274,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   useEffect(() => {
     if (open) {
       setCoins(getTownHoneyCoins());
+      setCareerStats(loadLiarsBarStats());
       setPhaseSync('lobby');
       setShowRules(false);
       setChallengeState(null);
@@ -1235,6 +1285,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       clearAllTimers();
       matchTokenRef.current += 1;
       winSettledRef.current = false;
+      matchStatsRecordedRef.current = false;
+      entryCostPaidRef.current = 0;
+      winPayoutRef.current = 0;
     } else {
       clearAllTimers();
       matchTokenRef.current += 1;
@@ -1401,7 +1454,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const handleStartMatch = useCallback(
     (tableId: DifficultyId, freeMode = false) => {
       // Synchronous guard prevents rapid double-click on lobby table / "再来一局" from deducting entryFee twice
-      if (phaseRef.current !== 'lobby' && phaseRef.current !== 'match_over') return;
+      const prevPhase = phaseRef.current;
+      if (prevPhase !== 'lobby' && prevPhase !== 'match_over') return;
 
       const table = TABLES.find((t) => t.id === tableId) ?? TABLES[0];
       const currentCoins = getTownHoneyCoins();
@@ -1413,17 +1467,30 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       }
 
       phaseRef.current = 'round_intro';
-      clearAllTimers();
-      matchTokenRef.current += 1;
-      winSettledRef.current = false;
 
+      let actualEntrySpent = 0;
       if (!freeMode) {
-        const updated = addTownHoneyCoins(-table.entryFee);
-        setCoins(updated);
-        setSessionProfit((p) => p - table.entryFee);
+        const spend = tryAddTownHoneyCoins(-table.entryFee);
+        if (!spend.ok) {
+          phaseRef.current = prevPhase;
+          soundEngine.playHurt();
+          setCoins(spend.coins);
+          setTableNotice('账本写入失败，入座扣费已取消，请稍后重试！');
+          return;
+        }
+        actualEntrySpent = Math.max(0, currentCoins - spend.coins);
+        setCoins(spend.coins);
+        setSessionProfit((p) => p - actualEntrySpent);
       } else {
         setCoins(currentCoins);
       }
+
+      clearAllTimers();
+      matchTokenRef.current += 1;
+      winSettledRef.current = false;
+      matchStatsRecordedRef.current = false;
+      entryCostPaidRef.current = actualEntrySpent;
+      winPayoutRef.current = 0;
 
       setSelectedTableId(tableId);
       setIsFreePractice(freeMode);
@@ -1562,28 +1629,57 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           }
         }
 
-        // Settle player victory payout synchronously on final AI elimination so closing during
-        // the 1650ms celebration delay never forfeits earned Honey Coins.
-        const aliveNow = updatedSeats.filter((s) => !s.eliminated);
-        if (!updatedSeats[0].eliminated && aliveNow.length <= 1 && !winSettledRef.current) {
+        const settlePlayerWin = (): number => {
+          if (winSettledRef.current) return winPayoutRef.current;
           winSettledRef.current = true;
           const table = activeTableRef.current;
           const prize = isFreePracticeRef.current ? 0 : table.winReward;
+          let actualPayout = 0;
           if (prize > 0) {
-            const principal = Math.min(prize, table.entryFee);
-            const profit = Math.max(0, prize - principal);
-            let nextBalance = getTownHoneyCoins();
-            if (principal > 0) {
-              nextBalance = addTownHoneyCoins(principal, { skipArcadeMultiplier: true });
-            }
-            if (profit > 0) {
-              nextBalance = addTownHoneyCoins(profit);
-            }
+            const coinsBefore = getTownHoneyCoins();
+            const nextBalance = addTownHoneyCoins(prize, { skipArcadeMultiplier: true });
+            actualPayout = nextBalance - coinsBefore;
             setCoins(nextBalance);
-            setSessionProfit((p) => p + prize);
+            setSessionProfit((p) => p + actualPayout);
           }
+          winPayoutRef.current = actualPayout;
           setSessionWins((w) => w + 1);
-          setRewardJustWon(prize);
+          setRewardJustWon(actualPayout);
+          if (!matchStatsRecordedRef.current) {
+            matchStatsRecordedRef.current = true;
+            const netMatchProfit = Math.max(0, actualPayout - entryCostPaidRef.current);
+            const prevCareer = loadLiarsBarStats();
+            const nextCareer: LiarsBarPersistentStats = {
+              wins: prevCareer.wins + 1,
+              matchesPlayed: prevCareer.matchesPlayed + 1,
+              bestProfit: Math.max(prevCareer.bestProfit, netMatchProfit),
+            };
+            saveLiarsBarStats(nextCareer);
+            setCareerStats(nextCareer);
+          }
+          return actualPayout;
+        };
+
+        const recordPlayerDefeat = () => {
+          if (matchStatsRecordedRef.current) return;
+          matchStatsRecordedRef.current = true;
+          const prevCareer = loadLiarsBarStats();
+          const nextCareer: LiarsBarPersistentStats = {
+            wins: prevCareer.wins,
+            matchesPlayed: prevCareer.matchesPlayed + 1,
+            bestProfit: prevCareer.bestProfit,
+          };
+          saveLiarsBarStats(nextCareer);
+          setCareerStats(nextCareer);
+        };
+
+        // Settle player victory/defeat synchronously on elimination so closing during
+        // the 1650ms celebration delay never forfeits earned Honey Coins or stats.
+        const aliveNow = updatedSeats.filter((s) => !s.eliminated);
+        if (updatedSeats[0].eliminated) {
+          recordPlayerDefeat();
+        } else if (aliveNow.length <= 1) {
+          settlePlayerWin();
         }
 
         // Wait 1.65s then check victory/defeat or deal next round
@@ -1592,6 +1688,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           const playerAlive = !updatedSeats[0].eliminated;
 
           if (!playerAlive) {
+            recordPlayerDefeat();
             setMatchWinnerIdx(alive[0]?.index ?? 1);
             setRewardJustWon(0);
             setPhaseSync('match_over');
@@ -1601,34 +1698,15 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
           if (alive.length <= 1) {
             // Player is the Last Furry Standing!
-            const table = activeTableRef.current;
-            const prize = isFreePracticeRef.current ? 0 : table.winReward;
-            if (!winSettledRef.current) {
-              winSettledRef.current = true;
-              if (prize > 0) {
-                const principal = Math.min(prize, table.entryFee);
-                const profit = Math.max(0, prize - principal);
-                let nextBalance = getTownHoneyCoins();
-                if (principal > 0) {
-                  nextBalance = addTownHoneyCoins(principal, { skipArcadeMultiplier: true });
-                }
-                if (profit > 0) {
-                  nextBalance = addTownHoneyCoins(profit);
-                }
-                setCoins(nextBalance);
-                setSessionProfit((p) => p + prize);
-              }
-              setSessionWins((w) => w + 1);
-              setRewardJustWon(prize);
-            }
+            const actualPayout = settlePlayerWin();
             setMatchWinnerIdx(0);
             setPhaseSync('match_over');
             soundEngine.playSecretUnlock();
             triggerBurst('confetti');
             koiRef.current?.victoryShower(0.5, 0.7, 32);
             setTableNotice(
-              prize > 0
-                ? `★ 大获全胜！你是最后的幸存福瑞，赢得 ${prize} 蜜罐币！`
+              actualPayout > 0
+                ? `★ 大获全胜！你是最后的幸存福瑞，赢得 ${actualPayout} 蜜罐币！`
                 : '★ 大获全胜！你是免费体验桌的最终赢家！'
             );
             return;
@@ -2273,20 +2351,24 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                     </div>
                   </div>
 
-                  {/* Session mini scoreboard */}
+                  {/* Persistent career + session mini scoreboard */}
                   <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 bg-[#1a0d08] border-2 border-amber-700/80 px-3.5 py-2.5">
                     <div className="text-[11px] text-amber-300/80 font-semibold">
-                      本场战绩
+                      酒馆战绩{careerStats.matchesPlayed > 0 ? ` · ${careerStats.matchesPlayed} 局` : ''}
                     </div>
                     <div className="flex items-center gap-3 text-xs font-bold">
-                      <span className="inline-flex items-center gap-1 text-amber-200">
+                      <span
+                        className="inline-flex items-center gap-1 text-amber-200"
+                        title={`本场胜 ${sessionWins} 局 · 生涯总胜 ${careerStats.wins} 局`}
+                      >
                         <PixelUiIcon name="trophy" size={13} />
-                        <span>胜 {sessionWins} 局</span>
+                        <span>胜 {careerStats.wins} 局</span>
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 ${
                           sessionProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'
                         }`}
+                        title={careerStats.bestProfit > 0 ? `单局最高净赚 +${careerStats.bestProfit}` : undefined}
                       >
                         <span>{sessionProfit >= 0 ? `+${sessionProfit}` : sessionProfit}</span>
                         <PixelUiIcon name="honey" size={12} />

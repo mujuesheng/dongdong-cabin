@@ -311,7 +311,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         : '刚刚遇到了一点意外波动，别担心，你的小屋进度与存档完好无损。';
 
     const containerClass = overlay
-      ? 'fixed inset-0 z-[95] flex items-center justify-center bg-[#140c07]/80 p-4 backdrop-blur-xs'
+      ? 'fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-[#140c07]/80 p-4 backdrop-blur-xs'
       : compact
         ? 'mx-auto flex w-full max-w-md items-center justify-center p-3'
         : 'mx-auto flex h-full min-h-[55vh] w-full items-center justify-center p-4 sm:p-6';
@@ -330,7 +330,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           data-px-theme="cabin"
           role={overlay ? 'alert' : undefined}
           aria-live={overlay ? 'polite' : undefined}
-          className={`stardew-wood relative w-full ${
+          className={`stardew-wood relative my-auto max-h-full w-full overflow-y-auto ${
             compact ? 'max-w-sm rounded-xl p-4' : 'max-w-md rounded-2xl p-6'
           } text-center`}
         >

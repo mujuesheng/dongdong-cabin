@@ -9,7 +9,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { type CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -620,21 +620,19 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     return id;
   }, []);
 
-  // Credits Blackjack payout by returning wagered principal at exact 1:1 (no arcade multiplier)
-  // and applying any active arcade multiplier strictly to net profit above principal.
-  const creditBlackjackPayout = useCallback((payout: number, totalWager: number): number => {
-    if (payout <= 0) return getTownHoneyCoins();
-    const principal = Math.min(payout, Math.max(0, totalWager));
-    const profit = Math.max(0, payout - principal);
-    let updated = getTownHoneyCoins();
-    if (principal > 0) {
-      updated = addTownHoneyCoins(principal, { skipArcadeMultiplier: true });
-    }
-    if (profit > 0) {
-      updated = addTownHoneyCoins(profit);
-    }
-    return updated;
-  }, []);
+  // Credits Blackjack payout at exact table odds with skipArcadeMultiplier: true
+  // so arcade bonus multipliers cannot turn wagered Blackjack into a +EV coin printer.
+  const creditBlackjackPayout = useCallback(
+    (payout: number): { coinsAfter: number; actualPayout: number } => {
+      const coinsBefore = getTownHoneyCoins();
+      if (payout <= 0) {
+        return { coinsAfter: coinsBefore, actualPayout: 0 };
+      }
+      const coinsAfter = addTownHoneyCoins(payout, { skipArcadeMultiplier: true });
+      return { coinsAfter, actualPayout: coinsAfter - coinsBefore };
+    },
+    []
+  );
 
   // Deterministically settle any pending/in-flight round when closing or unmounting so
   // wagered coins and winnings are never lost and reopening never softlocks.
@@ -699,7 +697,6 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
       const isPractice = totalWager === 0;
       let payout = 0;
-      let netDelta = 0;
       let isWin = false;
       let isPush = false;
       let isNaturalBJ = false;
@@ -709,21 +706,18 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         isNaturalBJ = true;
         const profit = isPractice ? 0 : Math.ceil(totalWager * 1.5);
         payout = isPractice ? 0 : totalWager + profit;
-        netDelta = profit;
       } else if (kind === 'win' || kind === 'dealer_bust') {
         isWin = true;
         payout = isPractice ? 0 : totalWager * 2;
-        netDelta = isPractice ? 0 : totalWager;
       } else if (kind === 'push') {
         isPush = true;
         payout = isPractice ? 0 : totalWager;
-        netDelta = 0;
       } else {
         payout = 0;
-        netDelta = isPractice ? 0 : -totalWager;
       }
 
-      const updatedCoins = creditBlackjackPayout(payout, totalWager);
+      const { coinsAfter: updatedCoins, actualPayout } = creditBlackjackPayout(payout);
+      const netDelta = isPractice ? 0 : actualPayout - totalWager;
 
       const prevStats = loadStats();
       const nextStreak = isWin ? prevStats.currentStreak + 1 : isPush ? prevStats.currentStreak : 0;
@@ -829,7 +823,6 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
       const isPractice = betAmount === 0;
       let payout = 0;
-      let netDelta = 0;
       let isWin = false;
       let isPush = false;
       let isNaturalBJ = false;
@@ -840,22 +833,19 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         // Authentic 3:2 payout (1.5x net profit, rounded up to whole Honey Coin in player's favor)
         const profit = isPractice ? 0 : Math.ceil(betAmount * 1.5);
         payout = isPractice ? 0 : betAmount + profit;
-        netDelta = profit;
       } else if (kind === 'win' || kind === 'dealer_bust') {
         isWin = true;
         payout = isPractice ? 0 : betAmount * 2;
-        netDelta = isPractice ? 0 : betAmount;
       } else if (kind === 'push') {
         isPush = true;
         payout = isPractice ? 0 : betAmount;
-        netDelta = 0;
       } else {
         payout = 0;
-        netDelta = isPractice ? 0 : -betAmount;
       }
 
-      const totalWager = betAmount;
-      const updatedCoins = creditBlackjackPayout(payout, totalWager);
+      const { coinsAfter: updatedCoins, actualPayout } = creditBlackjackPayout(payout);
+      const netDelta = isPractice ? 0 : actualPayout - betAmount;
+      const signedNetDelta = netDelta >= 0 ? `+${netDelta}` : `${netDelta}`;
       setCoins(updatedCoins);
 
       if (netDelta !== 0) {
@@ -891,7 +881,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         title = '天生 21 点 · BLACKJACK!';
         subtitle = isPractice
           ? '练习局也打出完美 3:2 大捷！手气旺到发烫！'
-          : `黄金 1.5× 净赚 +${netDelta} 蜜罐币（返还 ${payout} 蜜罐币）`;
+          : `黄金 1.5× 净赚 ${signedNetDelta} 蜜罐币（返还 ${actualPayout} 蜜罐币）`;
       } else if (kind === 'dealer_bust') {
         soundEngine.playHeal();
         koiRef.current?.burst(0.5, 0.5, '#facc15', { count: 16, kind: 'goldCoin', withPaw: true });
@@ -901,7 +891,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         title = '荷官爆牌 · 你赢啦！';
         subtitle = isPractice
           ? `你 ${pEval.total} 点 vs 阿东爆牌 ${dEval.total} 点（练习局）`
-          : `阿东爆牌 ${dEval.total} 点 · 净赚 +${netDelta} 蜜罐币`;
+          : `阿东爆牌 ${dEval.total} 点 · 净赚 ${signedNetDelta} 蜜罐币`;
       } else if (kind === 'win') {
         soundEngine.playHeal();
         koiRef.current?.burst(0.5, 0.5, '#facc15', { count: 16, kind: 'goldCoin', withPaw: true });
@@ -911,7 +901,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         title = '点数致胜 · 恭喜获胜！';
         subtitle = isPractice
           ? `你 ${pEval.total} 点 击败 阿东 ${dEval.total} 点（练习局）`
-          : `你 ${pEval.total} 点 > 阿东 ${dEval.total} 点 · 净赚 +${netDelta} 蜜罐币`;
+          : `你 ${pEval.total} 点 > 阿东 ${dEval.total} 点 · 净赚 ${signedNetDelta} 蜜罐币`;
       } else if (kind === 'push') {
         soundEngine.playLampSwitch(true);
         setDealerMood('thinking');
@@ -920,7 +910,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         title = '平局 · 退还筹码';
         subtitle = isPractice
           ? `双方同为 ${pEval.total} 点（练习局）`
-          : `双方同为 ${pEval.total} 点 · 原注 ${betAmount} 蜜罐币已完整退还`;
+          : `双方同为 ${pEval.total} 点 · 原注 ${actualPayout} 蜜罐币已退还`;
       } else if (kind === 'bust') {
         soundEngine.playHurt();
         koiRef.current?.explosion(0.5, 0.58, '#ef4444', 0.85);
@@ -957,7 +947,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         title,
         subtitle,
         netDelta,
-        payout,
+        payout: actualPayout,
         isPractice,
       });
     },
@@ -1028,6 +1018,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       return;
     }
     // Synchronously transition phase before deducting stake so rapid double-clicks cannot double-charge
+    const prevPhase = roundRef.current.phase;
     roundRef.current.phase = 'player_turn';
     clearScheduledTimers();
 
@@ -1041,6 +1032,20 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setSelectedStake(0);
     }
 
+    // Deduct upfront stake if paid (abort cleanly if localStorage persistence fails)
+    if (betToUse > 0) {
+      const spend = tryAddTownHoneyCoins(-betToUse);
+      if (!spend.ok) {
+        roundRef.current.phase = prevPhase;
+        setCoins(spend.coins);
+        soundEngine.playHurt();
+        setDealerMood('sympathy');
+        setDealerLine('哎呀，茶馆账本写入失败，这次下注已取消，请稍后再试！');
+        return;
+      }
+      setCoins(spend.coins);
+    }
+
     // Auto-reshuffle 6-deck shoe cleanly when < 45 cards remain
     let didReshuffle = false;
     if (shoeRef.current.length < RESHUFFLE_THRESHOLD) {
@@ -1050,12 +1055,6 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setReshuffleFlash(true);
       soundEngine.playLampSwitch(true);
       scheduleTimeout(() => setReshuffleFlash(false), 2200);
-    }
-
-    // Deduct upfront stake if paid
-    if (betToUse > 0) {
-      const afterBet = addTownHoneyCoins(-betToUse);
-      setCoins(afterBet);
     }
 
     soundEngine.playClick();
@@ -1209,8 +1208,15 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         setCoins(currentBalance);
         return;
       }
-      const afterExtra = addTownHoneyCoins(-currentBet);
-      setCoins(afterExtra);
+      const spend = tryAddTownHoneyCoins(-currentBet);
+      if (!spend.ok) {
+        setCoins(spend.coins);
+        soundEngine.playHurt();
+        setDealerMood('sympathy');
+        setDealerLine('哎呀，账本写入失败，双倍下注未生效，可以继续要牌或停牌！');
+        return;
+      }
+      setCoins(spend.coins);
       nextBet = currentBet * 2;
       setActiveBet(nextBet);
     }

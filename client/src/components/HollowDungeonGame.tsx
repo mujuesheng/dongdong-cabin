@@ -133,7 +133,10 @@ const HallOfGodsModal = lazy(() =>
   import('./HallOfGodsModal').then((m) => ({ default: m.HallOfGodsModal })),
 );
 import { addTownHoneyCoins } from '../lib/townEconomy';
-import { consumeAndResolveRunBonuses } from '../lib/townGameplayLoop';
+import {
+  consumeAndResolveRunBonuses,
+  getEquippedDungeonMealBuff,
+} from '../lib/townGameplayLoop';
 import { earshotAudio } from '../lib/earshotAudio';
 import { getBossPhaseRoar, resolveBossAIScript } from '../lib/dungeonBossCatalog24';
 import {
@@ -5888,7 +5891,35 @@ export function HollowDungeonGame({
     setActiveBindings(nextBindings);
     activeBindingsRef.current = nextBindings;
     const bRules = resolveBindingRules(nextBindings);
-    const runBonuses = retry ? runBonusesRef.current : consumeAndResolveRunBonuses(false);
+    let runBonuses = retry ? runBonusesRef.current : consumeAndResolveRunBonuses(false);
+    if (!retry && runBonuses.mealName) {
+      const equippedMeal = getEquippedDungeonMealBuff();
+      if (equippedMeal) {
+        const mealBuff = equippedMeal.buff;
+        runBonuses = {
+          ...runBonuses,
+          mealName: null,
+          bonusMaxHp: Math.max(0, runBonuses.bonusMaxHp - mealBuff.bonusMaxHp),
+          bonusCritChance: Math.max(
+            0,
+            Number((runBonuses.bonusCritChance - mealBuff.bonusCritChance).toFixed(6))
+          ),
+          bonusDamageMult:
+            mealBuff.bonusDamageMult > 0
+              ? Number((runBonuses.bonusDamageMult / mealBuff.bonusDamageMult).toFixed(6))
+              : 1,
+          bonusShields: Math.max(0, runBonuses.bonusShields - mealBuff.bonusShields),
+          bonusGoldMult:
+            mealBuff.bonusGoldMult > 0
+              ? Number((runBonuses.bonusGoldMult / mealBuff.bonusGoldMult).toFixed(6))
+              : 1,
+          bonusDashCdMult:
+            mealBuff.bonusDashCdMult > 0
+              ? Number((runBonuses.bonusDashCdMult / mealBuff.bonusDashCdMult).toFixed(6))
+              : runBonuses.bonusDashCdMult,
+        };
+      }
+    }
     runBonusesRef.current = runBonuses;
     const cls = getFurryClassDef(clsId);
     const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0) + runBonuses.bonusMaxHp;

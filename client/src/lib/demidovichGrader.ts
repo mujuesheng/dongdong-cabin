@@ -329,6 +329,7 @@ type TokenKind =
   | 'absClose'
   | 'bar'
   | 'bang'
+  | 'underscore'
   | 'eof';
 
 interface MathToken {
@@ -582,6 +583,11 @@ function tokenizeMath(raw: string): MathToken[] {
       i++;
       continue;
     }
+    if (ch === '_') {
+      tokens.push({ kind: 'underscore', value: '_' });
+      i++;
+      continue;
+    }
 
     // Unrecognized character fails parsing cleanly by returning an invalid marker
     throw new Error(`Unexpected token "${ch}"`);
@@ -809,12 +815,22 @@ class LatexMathParser {
 
     if (tok.kind === 'func') {
       const fnName = this.consume().value;
-      // Support trig/log power shorthand like \sin^2 x or \cos^2(x) or \ln^2 x,
+      // Support subscripted logarithms like \log_a x, \log_{2} x, \log_{10}(x+1),
+      // trig/log power shorthand like \sin^2 x or \cos^2(x) or \ln^2 x or \log_a^2 x,
       // and inverse function notation like \sin^{-1} x -> \arcsin(x)
+      let baseNode: MathAstNode | undefined;
       let powerExp: MathAstNode | null = null;
+      if (fnName === 'log' && this.peek().kind === 'underscore') {
+        this.consume();
+        baseNode = this.parseBracedOrPrimary();
+      }
       if (this.peek().kind === 'op' && this.peek().value === '^') {
         this.consume();
         powerExp = this.parseExponent();
+      }
+      if (fnName === 'log' && !baseNode && this.peek().kind === 'underscore') {
+        this.consume();
+        baseNode = this.parseBracedOrPrimary();
       }
       const arg = this.parseFunctionArg();
       if (powerExp) {
@@ -835,10 +851,14 @@ class LatexMathParser {
         if (isNegOne && Object.prototype.hasOwnProperty.call(inverseMap, fnName)) {
           return { type: 'func', name: inverseMap[fnName], arg };
         }
-        const callNode: MathAstNode = { type: 'func', name: fnName, arg };
+        const callNode: MathAstNode = baseNode
+          ? { type: 'func', name: fnName, arg, extra: baseNode }
+          : { type: 'func', name: fnName, arg };
         return { type: 'binary', op: '^', left: callNode, right: powerExp };
       }
-      return { type: 'func', name: fnName, arg };
+      return baseNode
+        ? { type: 'func', name: fnName, arg, extra: baseNode }
+        : { type: 'func', name: fnName, arg };
     }
 
     if (tok.kind === 'lparen') {
@@ -961,8 +981,23 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
           return Math.sqrt(v);
         }
         case 'ln':
-        case 'log':
           return Math.log(v);
+        case 'log': {
+          if (node.extra) {
+            const baseVal = evalMathAst(node.extra, env);
+            if (
+              !Number.isFinite(baseVal) ||
+              baseVal <= 0 ||
+              baseVal === 1 ||
+              !Number.isFinite(v) ||
+              v <= 0
+            ) {
+              return Number.NaN;
+            }
+            return Math.log(v) / Math.log(baseVal);
+          }
+          return Math.log(v);
+        }
         case 'exp':
           return Math.exp(v);
         case 'sin':

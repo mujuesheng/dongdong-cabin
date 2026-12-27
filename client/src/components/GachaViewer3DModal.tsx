@@ -2891,9 +2891,9 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] md:grid-rows-[minmax(0,1fr)] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] [@media(min-width:768px)_and_(min-height:540px)]:grid-rows-[minmax(0,1fr)] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
-          <div className="flex min-h-0 flex-col overflow-hidden border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
+          <div className="flex min-h-0 flex-col [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
             {/* WebGL Viewport */}
             <div
               className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1"
@@ -3232,7 +3232,7 @@ export function GachaViewer3DModal({
           </div>
 
           {/* Right Column: Compact Figurine Shelf */}
-          <div className="flex min-h-[240px] flex-col bg-[#161320] md:min-h-0 md:overflow-hidden">
+          <div className="flex min-h-[240px] flex-col bg-[#161320] [@media(min-width:768px)_and_(min-height:540px)]:min-h-0 [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden">
             {/* Top Controls: Pinned Avatar + Pity Gauge + Rarity Filter Pills */}
             <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2 [[data-px-fullscreen=true]_&]:lg:p-3">
               <button

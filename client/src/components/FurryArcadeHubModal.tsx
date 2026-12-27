@@ -668,8 +668,16 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
         return n > 0 ? `最高 ${Math.round(n)}` : null;
       }
       case 'monopoly': {
-        const n = pickNum(readJson('dongdong_monopoly_best_v1'), ['wins', 'bestNetWorth']);
-        return n > 0 ? `纪录 ${Math.round(n)}` : null;
+        const rec = readJson('dongdong_monopoly_best_v1');
+        const wins = pickNum(rec, ['wins']);
+        const worth = pickNum(rec, ['bestNetWorth']);
+        return wins > 0 ? `${Math.round(wins)} 胜` : worth > 0 ? `最高 ${Math.round(worth)}` : null;
+      }
+      case 'liarsBar': {
+        const rec = readJson('dongdong_liars_bar_stats_v1');
+        const wins = pickNum(rec, ['wins']);
+        const bestProfit = pickNum(rec, ['bestProfit']);
+        return wins > 0 ? `${Math.round(wins)} 胜` : bestProfit > 0 ? `最高 +${Math.round(bestProfit)}` : null;
       }
       case 'mahjong': {
         const rec = readJson('dongdong_mahjong_best_v1');

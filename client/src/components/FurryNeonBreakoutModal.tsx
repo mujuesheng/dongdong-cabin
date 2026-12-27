@@ -2186,7 +2186,7 @@ export function FurryNeonBreakoutModal({
 
       // 2. Smooth paddle width interpolation + position control
       const prevCenter = s.paddleX + s.paddleW / 2;
-      s.paddleW += (s.paddleTargetW - s.paddleW) * Math.min(1, dt * 11);
+      s.paddleW += (s.paddleTargetW - s.paddleW) * (1 - Math.exp(-11 * dt));
       s.paddleX = prevCenter - s.paddleW / 2;
 
       if (s.keys.left) {
@@ -2197,7 +2197,7 @@ export function FurryNeonBreakoutModal({
       }
       if (s.mouseActive) {
         const desiredX = s.mouseTargetX - s.paddleW / 2;
-        s.paddleX += (desiredX - s.paddleX) * Math.min(1, dt * 26);
+        s.paddleX += (desiredX - s.paddleX) * (1 - Math.exp(-26 * dt));
       }
       s.paddleX = clamp(s.paddleX, WALL_T + 4, CANVAS_W - WALL_T - 4 - s.paddleW);
 

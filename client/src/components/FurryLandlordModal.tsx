@@ -153,6 +153,9 @@ interface SettlementSummary {
   springType: 'none' | 'spring' | 'antiSpring';
   springMultiplier: number;
   roleMultiplier: number;
+  rawAmount: number;
+  lowBalanceCapped: boolean;
+  winCapLimit: number | null;
   coinDelta: number;
   actualDelta: number;
   coinsAfter: number;
@@ -1623,6 +1626,7 @@ export function FurryLandlordModal({
     highestBid: number;
     bombCount: number;
     baseStake: number;
+    entryCoins: number;
     playCounts: [number, number, number];
     pendingWinnerSeat: SeatIndex | null;
     settled: boolean;
@@ -1632,6 +1636,7 @@ export function FurryLandlordModal({
     highestBid: 0,
     bombCount: 0,
     baseStake: ARENA_CONFIGS[0].baseStake,
+    entryCoins: 0,
     playCounts: [0, 0, 0],
     pendingWinnerSeat: null,
     settled: true,
@@ -1740,10 +1745,15 @@ export function FurryLandlordModal({
 
     const rawAmount =
       m.baseStake * activeBid * bombMultiplier * springMultiplier * roleMultiplier;
-    const coinDelta = playerWon ? rawAmount : -rawAmount;
-
     const coinsBefore = getTownHoneyCoins();
-    const coinsAfter = addTownHoneyCoins(coinDelta);
+    const effectiveEntryCoins = Math.min(m.entryCoins, coinsBefore);
+    const isLowBalanceCapped = playerWon && effectiveEntryCoins < m.baseStake;
+    const winAmount = isLowBalanceCapped
+      ? Math.min(rawAmount, Math.max(15, effectiveEntryCoins))
+      : rawAmount;
+    const coinDelta = playerWon ? winAmount : -rawAmount;
+
+    const coinsAfter = addTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
     const actualDelta = coinsAfter - coinsBefore;
 
     const prevStats = loadLandlordStats();
@@ -1871,7 +1881,8 @@ export function FurryLandlordModal({
       setVfxBanner(null);
       setTurnTransitioning(false);
       setPhase('bidding');
-      setCoins(getTownHoneyCoins());
+      const entryCoins = getTownHoneyCoins();
+      setCoins(entryCoins);
 
       soundEngine.playDoorOpen();
       const arenaObj = ARENA_CONFIGS.find((a) => a.id === activeArena) ?? ARENA_CONFIGS[0];
@@ -1881,6 +1892,7 @@ export function FurryLandlordModal({
         highestBid: 0,
         bombCount: 0,
         baseStake: arenaObj.baseStake,
+        entryCoins,
         playCounts: [0, 0, 0],
         pendingWinnerSeat: null,
         settled: false,
@@ -1922,6 +1934,7 @@ export function FurryLandlordModal({
         highestBid: finalBid,
         bombCount: 0,
         baseStake: activeMatchRef.current.baseStake || arena.baseStake,
+        entryCoins: activeMatchRef.current.entryCoins,
         playCounts: [0, 0, 0],
         pendingWinnerSeat: null,
         settled: false,
@@ -2053,10 +2066,17 @@ export function FurryLandlordModal({
 
       const rawAmount =
         arena.baseStake * activeBid * bombMultiplier * springMultiplier * roleMultiplier;
-      const coinDelta = playerWon ? rawAmount : -rawAmount;
-
       const coinsBefore = getTownHoneyCoins();
-      const coinsAfter = addTownHoneyCoins(coinDelta);
+      const effectiveEntryCoins = Math.min(activeMatchRef.current.entryCoins, coinsBefore);
+      const lowBalanceEntry = playerWon && effectiveEntryCoins < arena.baseStake;
+      const winCapLimit = lowBalanceEntry ? Math.max(15, effectiveEntryCoins) : null;
+      const lowBalanceCapped =
+        lowBalanceEntry && winCapLimit !== null && rawAmount > winCapLimit;
+      const winAmount =
+        lowBalanceCapped && winCapLimit !== null ? winCapLimit : rawAmount;
+      const coinDelta = playerWon ? winAmount : -rawAmount;
+
+      const coinsAfter = addTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
       const actualDelta = coinsAfter - coinsBefore;
 
       setCoins(coinsAfter);
@@ -2107,6 +2127,9 @@ export function FurryLandlordModal({
         springType,
         springMultiplier,
         roleMultiplier,
+        rawAmount,
+        lowBalanceCapped,
+        winCapLimit,
         coinDelta,
         actualDelta,
         coinsAfter,
@@ -2965,7 +2988,7 @@ export function FurryLandlordModal({
                 <PixelUiIcon name="sparkle" size={12} />
                 <span>
                   {coins < arena.baseStake
-                    ? '提示：当前蜜罐币略低于底分也没关系，茶馆支持无负债畅玩，赢牌照样全额领奖！'
+                    ? `提示：当前蜜罐币低于底分也可无负债畅玩，获胜封顶奖励 ${Math.max(15, coins)} 蜜罐币（低余额保护上限）！`
                     : '提示：支持点击或拖动连选，快捷键 [Space]出牌 · [H]提示 · [P]不出 · [0-3]叫分！'}
                 </span>
               </p>
@@ -3560,6 +3583,15 @@ export function FurryLandlordModal({
                           {settlement.playerIsLandlord ? '地主 × 2' : '农民 × 1'}
                         </span>
                       </div>
+                      {settlement.lowBalanceCapped && settlement.winCapLimit !== null && (
+                        <div className="flex justify-between text-amber-700">
+                          <span>低余额入场封顶保护</span>
+                          <span className="inline-flex items-center gap-0.5">
+                            <span>上限 +{settlement.winCapLimit}</span>
+                            <PixelUiIcon name="honey" size={11} />
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-2 flex items-center justify-between border-t-2 border-dashed border-[#c89454] pt-2 text-base font-black">

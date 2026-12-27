@@ -1702,8 +1702,11 @@ export function AquariumModal({
     let rafId = 0;
     let lastTs = performance.now();
     let elapsed = 0;
+    let paused = document.hidden;
 
     const renderFrame = (now: number) => {
+      rafId = 0;
+      if (paused) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       elapsed += dt;
@@ -2271,12 +2274,38 @@ export function AquariumModal({
       ctx.fill();
       ctx.restore();
 
-      rafId = window.requestAnimationFrame(renderFrame);
+      if (!paused) {
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
     };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        paused = true;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        paused = false;
+        lastTs = performance.now();
+        if (!rafId) {
+          rafId = window.requestAnimationFrame(renderFrame);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!paused) {
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      paused = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       bubbleCurtainTimerRef.current = 0;
     };
   }, [open, handlePelletEaten]);
@@ -2406,17 +2435,17 @@ export function AquariumModal({
       {/* Nautical Wood & Brass Seaside Pixel RPG Frame (Fullscreenable .px-modal) */}
       <div ref={modalRef} className="px-modal w-full max-w-5xl max-h-[96dvh]">
         {/* ==================== Top Single-Line Header Bar ==================== */}
-        <div className="px-modal-head flex-nowrap gap-2 py-1.5">
+        <div className="px-modal-head flex-nowrap gap-1.5 sm:gap-2 !px-2.5 sm:!px-4 py-1.5">
           {/* Title & Progress */}
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
+            <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
               <PixelUiIcon name="compass" size={17} />
             </div>
             <div className="flex min-w-0 items-center gap-1.5">
-              <h2 className="truncate text-base font-black tracking-wide text-[#fff4d2] sm:text-lg">
+              <h2 className="truncate text-sm font-black tracking-wide text-[#fff4d2] sm:text-lg">
                 像素水族馆
               </h2>
-              <span className="px-badge shrink-0">
+              <span className="px-badge hidden sm:inline-flex shrink-0">
                 <PixelUiIcon name="trophy" size={12} />
                 <span className="tabular-nums">{caughtSpecies.length}/{FISH_SPECIES.length} 种</span>
               </span>
@@ -2430,7 +2459,7 @@ export function AquariumModal({
           </div>
 
           {/* Right Controls: 3-Mode Tank Lighting Switcher + Honey Coins + Close */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {/* 3-Mode Tank Lighting Ambiance Switcher (persisted in localStorage) */}
             <div className="flex items-center gap-1" role="group" aria-label="水缸光影氛围切换">
               {(
@@ -2447,22 +2476,24 @@ export function AquariumModal({
                     type="button"
                     data-active={active}
                     aria-pressed={active}
+                    title={item.label}
+                    aria-label={item.label}
                     onClick={() => {
                       soundEngine.playLampSwitch(item.id !== 'aurora_night');
                       setThemeId(item.id);
                       saveTankTheme(item.id);
                     }}
-                    className="px-tab !px-2 !py-1 !text-[11px]"
+                    className="px-tab !px-1.5 sm:!px-2 !py-1 !text-[11px]"
                   >
                     <PixelUiIcon name={item.icon} size={13} />
-                    <span>{item.label}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
                   </button>
                 );
               })}
             </div>
 
             {/* Unified Honey Coin Plate */}
-            <div className="px-plate">
+            <div className="px-plate !px-1.5 sm:!px-2.5">
               <PixelUiIcon name="honey" size={14} />
               <span className="text-xs sm:text-sm font-black text-[#fef08a] tabular-nums">
                 {honeyCoins.toLocaleString()}
@@ -2487,7 +2518,7 @@ export function AquariumModal({
         {/* ==================== Viewport-Fit Main Content ==================== */}
         <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
-          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 overflow-hidden items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
+          <div className="flex flex-col lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}

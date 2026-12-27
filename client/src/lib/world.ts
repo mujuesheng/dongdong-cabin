@@ -338,7 +338,15 @@ export const WORLD_ZONES: {
     group: 'indoor',
     desc: EDITION.isPureGame ? '百变家具主题、暖炉、留声机与宝箱' : '百变家具主题、书架、笔记与宝箱',
   },
-  { id: 'loft', name: '二楼阁楼', emoji: '', group: 'indoor', desc: '游戏机名片墙、像素街机、观星望远镜' },
+  {
+    id: 'loft',
+    name: '二楼阁楼',
+    emoji: '',
+    group: 'indoor',
+    desc: EDITION.hasStudyFeatures
+      ? '游戏机名片墙、像素街机、观星望远镜'
+      : '复古像素街机、点唱机与观星望远镜',
+  },
   { id: 'sunroom', name: '星穹观星展馆', emoji: '', group: 'indoor', desc: '黄铜天文望远镜、传奇奖杯展柜、水族标本柜与抹茶观星茶座' },
   {
     id: 'arcade',

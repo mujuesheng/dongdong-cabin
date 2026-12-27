@@ -1775,7 +1775,22 @@ export type DailyCozyActivityId =
   | 'landmark_fountain_wish'
   | 'landmark_gazebo_tea'
   | 'landmark_arcade_trophy'
-  | 'k404_lounge_drink';
+  | 'k404_lounge_drink'
+  | 'rf_bard_heal'
+  | 'aurora_cocoa'
+  | 'barn_milk'
+  | 'windmill_grind'
+  | 'seaside_latte'
+  | 'fortress_soup'
+  | 'market_ramen'
+  | 'coral_coconut'
+  | 'maple_taiyaki'
+  | 'observatory_wish'
+  | 'cuicuisha_cuddle'
+  | 'dongdong_cuddle'
+  | 'story_school_checkin'
+  | 'story_zhaosheng_checkin'
+  | 'story_fortress_checkin';
 
 export interface DailyActivityRewardResult {
   granted: boolean;

@@ -196,7 +196,9 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   loft: {
     badge: '室内',
-    keywords: 'loft upstairs console telescope arcade gelou erlou youxiji wangyuanjing dianchangji 阁楼 二楼 室内 游戏机 名片墙 望远镜 观星 街机 点唱机',
+    keywords: EDITION.hasStudyFeatures
+      ? 'loft upstairs console telescope arcade gelou erlou youxiji wangyuanjing dianchangji 阁楼 二楼 室内 游戏机 名片墙 望远镜 观星 街机 点唱机'
+      : 'loft upstairs telescope arcade jukebox gelou erlou wangyuanjing dianchangji 阁楼 二楼 室内 望远镜 观星 街机 点唱机',
   },
   sunroom: {
     badge: '室内',
@@ -324,7 +326,11 @@ const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
       ? EDITION.isPureGame
         ? '温暖小木屋正门与信箱'
         : '东东的小木屋正门与信箱'
-      : z.desc;
+      : z.id === 'loft'
+        ? EDITION.hasStudyFeatures
+          ? '游戏机名片墙、像素街机、观星望远镜'
+          : '复古像素街机、点唱机与观星望远镜'
+        : z.desc;
   return {
     id: `zone:${z.id}`,
     kind: 'zone',

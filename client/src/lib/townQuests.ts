@@ -12,7 +12,7 @@
 
 import { loadExplorationProgress } from './character';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
-import { loadFarmSave } from './farmState';
+import { getTodayFarmHarvestCount, loadFarmSave } from './farmState';
 import { loadFriendBondState } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
 import { getTodayDateKey, loadPetBondState } from './petBonding';
@@ -653,6 +653,7 @@ function createFreshDailyRecord(todayKey: string, now: Date = new Date()): Store
   const { baseline, todayBrushedAlready, todayPhotoCount, todayLoopPillars } =
     readLiveCounters(todayKey, now);
   const todayHotSpringSoaks = readDailyActivityCountById(todayKey, 'hotspring_soak');
+  const todayFarmHarvests = getTodayFarmHarvestCount(now.getTime());
 
   // Credit actions already completed earlier today before the board was opened
   const adjustedBaseline: DailyQuestBaseline = {
@@ -660,9 +661,10 @@ function createFreshDailyRecord(todayKey: string, now: Date = new Date()): Store
     fishCaught: todayLoopPillars.includes('fishing')
       ? Math.max(0, baseline.fishCaught - 1)
       : baseline.fishCaught,
-    farmHarvests: todayLoopPillars.includes('flower')
-      ? Math.max(0, baseline.farmHarvests - 1)
-      : baseline.farmHarvests,
+    farmHarvests:
+      todayFarmHarvests > 0
+        ? Math.max(0, baseline.farmHarvests - todayFarmHarvests)
+        : baseline.farmHarvests,
     cookedDishes: todayLoopPillars.includes('cooking')
       ? Math.max(0, baseline.cookedDishes - 1)
       : baseline.cookedDishes,

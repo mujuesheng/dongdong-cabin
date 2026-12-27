@@ -1352,7 +1352,7 @@ export function FurryBubbleShooterModal({
     syncHud();
   }, [syncHud]);
 
-  useVisibilityPause(pauseOnVisibilityHide, open);
+  useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
   const swapBubbles = useCallback(() => {
     const s = stateRef.current;

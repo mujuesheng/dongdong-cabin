@@ -53,6 +53,12 @@ function normalizeTagsInput(tags) {
   return [];
 }
 
+function normalizeFileType(fileType) {
+  if (fileType === 'document') return 'word';
+  if (fileType === 'presentation') return 'ppt';
+  return fileType || 'other';
+}
+
 function formatNoteRow(row) {
   if (!row) return null;
   return {
@@ -212,7 +218,9 @@ router.get('/:id', (req, res) => {
     .all(id)
     .map((r) => ({
       ...r,
+      file_type: normalizeFileType(r.file_type),
       is_public: Boolean(r.is_public),
+      is_inline_asset: Boolean(r.is_inline_asset),
       view_url: `/api/resources/${r.id}/view`,
       download_url: `/api/resources/${r.id}/download`,
     }));

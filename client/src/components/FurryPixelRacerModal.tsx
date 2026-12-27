@@ -1873,7 +1873,7 @@ export function FurryPixelRacerModal({
     syncHudFromEngine();
   }, [syncHudFromEngine]);
 
-  useVisibilityPause(pauseIfPlaying, open);
+  useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   const toggleAutoCruise = useCallback(() => {
     setAutoCruise((prev) => {
@@ -2217,7 +2217,7 @@ export function FurryPixelRacerModal({
           }
         }
 
-        eng.nitroVisual = lerp(eng.nitroVisual, eng.nitroActive ? 1 : 0, Math.min(1, dt * 8));
+        eng.nitroVisual = lerp(eng.nitroVisual, eng.nitroActive ? 1 : 0, 1 - Math.exp(-8 * dt));
 
         // Acceleration / Braking / Off-road friction
         const onGrass = Math.abs(eng.playerX) > 1.04;
@@ -2255,12 +2255,12 @@ export function FurryPixelRacerModal({
         eng.playerX -= playerSeg.curve * cfg.centrifugal * speedRatio * speedRatio * dt;
         eng.playerX = clamp(eng.playerX, -1.52, 1.52);
 
-        eng.steerVisual = lerp(eng.steerVisual, steerDir, Math.min(1, dt * 12));
+        eng.steerVisual = lerp(eng.steerVisual, steerDir, 1 - Math.exp(-12 * dt));
 
         // Parallax horizon shift from road curve & speed
         eng.skyOffset += playerSeg.curve * speedRatio * 56 * dt + steerDir * 14 * speedRatio * dt;
         const slope = (playerSeg.y2 - playerSeg.y1) / SEGMENT_LENGTH;
-        eng.hillPitchOffset = lerp(eng.hillPitchOffset, clamp(slope * 42, -26, 26), Math.min(1, dt * 6));
+        eng.hillPitchOffset = lerp(eng.hillPitchOffset, clamp(slope * 42, -26, 26), 1 - Math.exp(-6 * dt));
 
         // Score trickle from high-speed driving (float accumulation so 144Hz/240Hz never truncates to 0)
         eng.score += speedRatio * (eng.nitroActive ? 95 : 42) * dt;
@@ -2342,7 +2342,7 @@ export function FurryPixelRacerModal({
               const lanes = [-0.58, 0, 0.58];
               rival.targetOffset = lanes[(rival.id + Math.floor(eng.elapsedSec)) % 3];
             }
-            rival.offset = lerp(rival.offset, rival.targetOffset, Math.min(1, dt * 1.4));
+            rival.offset = lerp(rival.offset, rival.targetOffset, 1 - Math.exp(-1.4 * dt));
           }
 
           // Overtake check
@@ -2449,8 +2449,9 @@ export function FurryPixelRacerModal({
         // Gentle celebratory coast past the checkered arch
         eng.speed = Math.max(0, eng.speed - cfg.accel * 0.7 * dt);
         eng.playerZ = Math.min(eng.finishZ + (RUNWAY_SEGMENTS - 40) * SEGMENT_LENGTH, eng.playerZ + eng.speed * dt);
-        eng.steerVisual = lerp(eng.steerVisual, 0, Math.min(1, dt * 6));
-        eng.nitroVisual = lerp(eng.nitroVisual, 0, Math.min(1, dt * 6));
+        const coastLerp = 1 - Math.exp(-6 * dt);
+        eng.steerVisual = lerp(eng.steerVisual, 0, coastLerp);
+        eng.nitroVisual = lerp(eng.nitroVisual, 0, coastLerp);
         eng.finishCelebrationTimer = Math.max(0, eng.finishCelebrationTimer - dt);
         if ((eng.isNewBestTime || eng.finalRank === 'S') && eng.finishCelebrationTimer > 0.4) {
           eng.finishFireworkAccum -= dt;

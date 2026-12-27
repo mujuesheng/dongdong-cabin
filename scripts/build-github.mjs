@@ -34,6 +34,7 @@ const OUT_DIR_NAME =
         : 'dist-static';
 const DIST_STATIC_DIR = path.join(CLIENT_DIR, OUT_DIR_NAME);
 
+const INCLUDES_STUDY_CONTENT = APP_TARGET === 'web' || APP_TARGET === 'mobile-study';
 const includeUploads = process.argv.includes('--include-uploads');
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -84,15 +85,22 @@ process.once('SIGTERM', () => handleTerminationSignal('SIGTERM'));
 try {
   let buildErr = null;
   try {
-    console.log('=== [1/3] Building static JSON/Markdown index from content/notes/*.md ===');
-    const dataArgs = ['scripts/build-static-data.mjs', '--build'];
-    if (includeUploads) dataArgs.push('--include-uploads');
-    runStep('node', dataArgs, ROOT_DIR);
+    if (INCLUDES_STUDY_CONTENT) {
+      console.log('=== [1/3] Building static JSON/Markdown index from content/notes/*.md ===');
+      const dataArgs = ['scripts/build-static-data.mjs', '--build'];
+      if (includeUploads) dataArgs.push('--include-uploads');
+      runStep('node', dataArgs, ROOT_DIR);
+    } else {
+      console.log(
+        `=== [1/3] Pure-game target (${APP_TARGET}): cleaning generated static study data & uploads ===`
+      );
+      runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
+    }
 
     console.log(`=== [2/3] Building pure-static Vite bundle -> client/${OUT_DIR_NAME}/ ===`);
     runStep(npmCmd, ['run', 'build'], CLIENT_DIR, {
       VITE_STATIC_MODE: 'true',
-      VITE_APP_TARGET: process.env.VITE_APP_TARGET || 'web',
+      VITE_APP_TARGET: APP_TARGET,
     });
 
     console.log('=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ===');

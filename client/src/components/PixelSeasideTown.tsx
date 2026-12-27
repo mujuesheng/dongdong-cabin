@@ -17,6 +17,7 @@ import {
 } from '../lib/collision';
 import { createCompanionFollowMemory, stepCompanionPetFollow } from '../lib/companionFollow';
 import {
+  MAX_DAILY_BEACHCOMB_REWARDS,
   SEASIDE_CAFE_MAX_REWARDED_PER_DAY,
   SEASIDE_COLLISION,
   SEASIDE_DISHES,
@@ -601,6 +602,7 @@ export function PixelSeasideTown({
     item: SeasideTreasureDef;
     isNew: boolean;
     coinsEarned: number;
+    dailyCapped?: boolean;
   } | null>(null);
 
   // Deep-sea Pier Fishing mini-game state
@@ -956,23 +958,43 @@ export function PixelSeasideTown({
       poolDigTimerRef.current = window.setTimeout(() => {
         poolDigTimerRef.current = null;
         const found = rollSeasideTreasure();
-        const { save, isNew } = recordBeachcombFind(found.id);
-        setSeasideSave(save);
-        const nextCoins = addTownHoneyCoins(found.coins);
-        setCoins(nextCoins);
-        setLastTreasure({ item: found, isNew, coinsEarned: found.coins });
+        const res = recordBeachcombFind(found.id);
+        setSeasideSave(res.save);
+        if (!res.saved) {
+          setDiggingPool(null);
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，本次赶海未能写入存档，请先清理浏览器存储后重试。');
+          return;
+        }
+        const coinsEarned = res.coinRewarded ? found.coins : 0;
+        if (res.coinRewarded) {
+          const nextCoins = addTownHoneyCoins(found.coins);
+          setCoins(nextCoins);
+        } else if (res.dailyCapped) {
+          showToast(
+            res.isNew
+              ? `✦ 新物种「${found.name}」已收录图鉴！今日 ${MAX_DAILY_BEACHCOMB_REWARDS} 次潮池宝藏币已全部领完，仍可继续收集图鉴～`
+              : `✦ 今日 ${MAX_DAILY_BEACHCOMB_REWARDS} 次潮池宝藏币已收集完毕，继续赶海仍可点亮未收集的新图鉴物种～`
+          );
+        }
+        setLastTreasure({
+          item: found,
+          isNew: res.isNew,
+          coinsEarned,
+          dailyCapped: res.dailyCapped,
+        });
         setDiggingPool(null);
 
         soundEngine.playSecretUnlock();
         const normX = poolIndex === 0 ? 0.34 : poolIndex === 1 ? 0.5 : 0.66;
         koiRef.current?.splash(normX, 0.56, '#38bdf8', 20);
-        koiRef.current?.burst(normX, 0.52, found.accent, { count: 24, withPaw: isNew });
+        koiRef.current?.burst(normX, 0.52, found.accent, { count: 24, withPaw: res.isNew });
         if (found.rarity === 'epic' || found.rarity === 'legendary') {
           koiRef.current?.victoryShower(0.5, 0.32, 34);
         }
       }, 420);
     },
-    [markSeasideSpotDiscovered]
+    [markSeasideSpotDiscovered, showToast]
   );
 
   // Execute hotspot interaction with authentic physical character actions & VFX
@@ -2233,6 +2255,11 @@ export function PixelSeasideTown({
     SEASIDE_CAFE_MAX_REWARDED_PER_DAY -
       (seasideSave.cafeTreatDate === todayKey ? seasideSave.cafeTreatCountToday : 0)
   );
+  const beachcombRewardsLeft = Math.max(
+    0,
+    MAX_DAILY_BEACHCOMB_REWARDS -
+      (seasideSave.beachcombDate === todayKey ? (seasideSave.beachcombRewardedToday ?? 0) : 0)
+  );
   const discoveredTreasureCount = Object.keys(seasideSave.treasures).length;
   const caughtFishSpeciesCount = Object.keys(seasideSave.caughtFish).length;
   const seasonMeta = getTownSeasonMeta(season);
@@ -3213,7 +3240,7 @@ export function PixelSeasideTown({
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5 text-[var(--px-fg)]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--px-muted)]">
                 <span className="tabular-nums">
-                  已收集 {discoveredTreasureCount} / {SEASIDE_TREASURES.length} 种 · 累计赶海 {seasideSave.totalBeachcombs} 次
+                  已收集 {discoveredTreasureCount} / {SEASIDE_TREASURES.length} 种 · 累计赶海 {seasideSave.totalBeachcombs} 次 · 今日宝藏币 {beachcombRewardsLeft}/{MAX_DAILY_BEACHCOMB_REWARDS}
                 </span>
                 <span className="px-plate inline-flex items-center gap-1 text-[10px] tabular-nums">
                   <PixelUiIcon name="honey" size={11} />
@@ -3278,10 +3305,18 @@ export function PixelSeasideTown({
                             NEW 新发现!
                           </span>
                         )}
-                        <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700 tabular-nums">
-                          <span>+{lastTreasure.coinsEarned}</span>
-                          <PixelUiIcon name="honey" size={12} />
-                        </span>
+                        {lastTreasure.coinsEarned > 0 ? (
+                          <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700 tabular-nums">
+                            <span>+{lastTreasure.coinsEarned}</span>
+                            <PixelUiIcon name="honey" size={12} />
+                          </span>
+                        ) : (
+                          <span className="ml-auto rounded bg-sky-900/80 px-1.5 py-0.5 text-[10px] font-black text-sky-100">
+                            {lastTreasure.dailyCapped
+                              ? `今日 ${MAX_DAILY_BEACHCOMB_REWARDS} 次宝藏币已满 · 图鉴正常收录`
+                              : '图鉴已收录'}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">{lastTreasure.item.lore}</p>
                     </div>

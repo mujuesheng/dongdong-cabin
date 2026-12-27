@@ -524,20 +524,18 @@ export function RoomDecoratorModal({
         backdropDownRef.current =
           e.button === 0 &&
           e.target === e.currentTarget &&
-          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+          (isPeekPreview || modalRef.current?.getAttribute('data-px-fullscreen') !== 'true');
       }}
       onClick={(e) => {
-        const shouldHandle =
-          backdropDownRef.current &&
-          e.target === e.currentTarget &&
-          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (!shouldHandle) return;
+        if (!startedOnBackdrop || e.target !== e.currentTarget) return;
         if (isPeekPreview) {
           soundEngine.playClick();
           setIsPeekPreview(false);
           return;
         }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         onClose();
       }}
       role="dialog"
@@ -546,7 +544,7 @@ export function RoomDecoratorModal({
     >
       {isPeekPreview && (
         <div
-          className="fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 border-2 border-[#2a170b] bg-[#fae094] px-3 py-1.5 text-xs font-black text-[#2a170b] shadow-[3px_3px_0_0_#2a170b]"
+          className="fixed bottom-5 left-1/2 z-[75] flex -translate-x-1/2 items-center gap-2 border-2 border-[#2a170b] bg-[#fae094] px-3 py-1.5 text-xs font-black text-[#2a170b] shadow-[3px_3px_0_0_#2a170b]"
         >
           <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="whitespace-nowrap">透视预览中 · 实时欣赏小屋</span>

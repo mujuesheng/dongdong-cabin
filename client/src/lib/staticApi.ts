@@ -80,6 +80,21 @@ export function resolveStaticAssetUrl(relPath: string | null | undefined): strin
   return `${base.endsWith('/') ? base : `${base}/`}${relPath.replace(/^\.?\//, '')}`;
 }
 
+function resolveNoteContentAssetUrls(content: string): string {
+  if (!content || !content.includes('uploads/')) return content;
+  const uploadsPrefix = resolveStaticAssetUrl('uploads/');
+  return content
+    .replace(/(\]\(\s*<?)(?:\.\/)?uploads\//g, (_m, prefix: string) => `${prefix}${uploadsPrefix}`)
+    .replace(
+      /(^\[[^\]]+\]:\s*<?)(?:\.\/)?uploads\//gm,
+      (_m, prefix: string) => `${prefix}${uploadsPrefix}`
+    )
+    .replace(
+      /(\b(?:src|href)\s*=\s*["'])(?:\.\/)?uploads\//gi,
+      (_m, prefix: string) => `${prefix}${uploadsPrefix}`
+    );
+}
+
 async function loadStaticIndex(): Promise<StaticIndexPayload> {
   if (!cachedIndexPromise) {
     const url = resolveStaticAssetUrl('static-data/index.json');
@@ -329,6 +344,8 @@ export const staticApi = {
       }
       detail = {
         ...raw,
+        content:
+          typeof raw.content === 'string' ? resolveNoteContentAssetUrls(raw.content) : '',
         attachments: (Array.isArray(raw.attachments) ? raw.attachments : []).map((a) => ({
           ...a,
           view_url: resolveStaticAssetUrl(a.view_url),

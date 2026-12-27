@@ -22,6 +22,7 @@ import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 import { FileIcon } from './FileIcon';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { PreviewModal } from './PreviewModal';
+import { inferEffectiveFileType } from './ResourceCard';
 
 export type ActiveRoomModal = null | 'bookshelf' | 'desk' | 'games';
 
@@ -296,7 +297,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     const resolvedCatName =
       r.category_name || (r.category_id != null ? categoryNameById.get(r.category_id) : '');
     const matchGrade = matchesGrade(resolvedCatName, gradeFilter);
-    const matchType = typeFilter === 'all' || r.file_type === typeFilter;
+    const matchType = typeFilter === 'all' || inferEffectiveFileType(r) === typeFilter;
     const matchCat = categoryFilter === 'all' || r.category_id === categoryFilter;
     const kw = query.trim().toLowerCase();
     const matchQuery =
@@ -690,7 +691,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {filteredResources.map((res) => {
-                    const meta = FILE_TYPE_META[res.file_type] || FILE_TYPE_META.other;
+                    const effectiveType = inferEffectiveFileType(res);
+                    const meta = FILE_TYPE_META[effectiveType] || FILE_TYPE_META.other;
+                    const canPreview = Boolean(res.view_url) && meta.canPreview;
+                    const hasDownloadUrl = Boolean(res.download_url);
                     return (
                       <div
                         key={res.id}
@@ -699,7 +703,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                         <div>
                           <div className="flex items-start gap-3">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#d4c3a3] bg-[#F8F3E8]">
-                              <FileIcon type={res.file_type} className="h-5 w-5" />
+                              <FileIcon type={effectiveType} className="h-5 w-5" />
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -727,7 +731,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                         </div>
 
                         <div className="mt-3.5 flex items-center gap-2 border-t border-[#e3d6be] pt-3">
-                          {meta.canPreview && (
+                          {canPreview && (
                             <button
                               type="button"
                               onClick={() => setPreviewResource(res)}
@@ -737,14 +741,20 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                               <span>在线预览</span>
                             </button>
                           )}
-                          <a
-                            href={res.download_url}
-                            download
-                            className="px-btn px-btn-accent flex-1 justify-center"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            <span>下载 ({res.downloads})</span>
-                          </a>
+                          {hasDownloadUrl ? (
+                            <a
+                              href={res.download_url}
+                              download={res.original_name || true}
+                              className="px-btn px-btn-accent flex-1 justify-center"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              <span>下载 ({res.downloads})</span>
+                            </a>
+                          ) : (
+                            <span className="inline-flex flex-1 items-center justify-center border-2 border-[#d4c3a3] bg-[#F1E8D8] px-3 py-1.5 text-xs font-bold text-[#755a3b]">
+                              离线未收录
+                            </span>
+                          )}
                         </div>
                       </div>
                     );

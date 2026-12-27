@@ -1028,7 +1028,6 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const [winAnimStart, setWinAnimStart] = useState<number>(0);
   const [aiThinking, setAiThinking] = useState<boolean>(false);
   const [hintCell, setHintCell] = useState<Coord | null>(null);
-  const [hoverCell, setHoverCell] = useState<Coord | null>(null);
   const [speech, setSpeech] = useState<string>(() => pickRandom(OPPONENT_MAP.puppy.speech.opening));
   const [lastRewardEarned, setLastRewardEarned] = useState<number>(0);
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
@@ -1042,6 +1041,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const turnTokenRef = useRef<number>(0);
   const aiTimerRef = useRef<number | null>(null);
   const rewardGrantedRef = useRef<boolean>(false);
+  const hoverCellRef = useRef<Coord | null>(null);
+  const hintCellRef = useRef<Coord | null>(null);
+  hintCellRef.current = hintCell;
 
   const emitStoneBurst = useCallback(
     (
@@ -1220,7 +1222,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       setWinningLine(null);
       setWinAnimStart(0);
       setHintCell(null);
-      setHoverCell(null);
+      hoverCellRef.current = null;
       setLastRewardEarned(0);
       setLastAiMs(null);
       setAiThinking(false);
@@ -1422,8 +1424,11 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   useEffect(() => {
     if (!open) return;
     let rafId = 0;
+    let disposed = false;
 
     const render = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -1668,9 +1673,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       };
 
       // 6. AI Hint Reticle (if active)
-      if (hintCell && status === 'playing' && board[idx(hintCell.row, hintCell.col)] === 0) {
-        const hx = pad + hintCell.col * step;
-        const hy = pad + hintCell.row * step;
+      const activeHint = hintCellRef.current;
+      if (activeHint && status === 'playing' && board[idx(activeHint.row, activeHint.col)] === 0) {
+        const hx = pad + activeHint.col * step;
+        const hy = pad + activeHint.row * step;
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.0065);
 
         // Translucent golden-emerald aura circle
@@ -1707,9 +1713,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }
 
       // 7. Hover Ghost Stone Preview
-      if (hoverCell && isPlayerTurn && board[idx(hoverCell.row, hoverCell.col)] === 0) {
-        const gx = pad + hoverCell.col * step;
-        const gy = pad + hoverCell.row * step;
+      const activeHover = hoverCellRef.current;
+      if (activeHover && isPlayerTurn && board[idx(activeHover.row, activeHover.col)] === 0) {
+        const gx = pad + activeHover.col * step;
+        const gy = pad + activeHover.row * step;
 
         // Crisp aiming corner brackets
         const b = stoneR * 1.02;
@@ -1860,12 +1867,38 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }
 
       ctx.restore();
+      if (!disposed && !document.hidden) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    const scheduleFrame = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
       rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [board, hintCell, hoverCell, isPlayerTurn, lastMove, moves, open, playerStone, status, winAnimStart, winningLine]);
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        scheduleFrame();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    scheduleFrame();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+  }, [board, isPlayerTurn, lastMove, moves, open, playerStone, status, winAnimStart, winningLine]);
 
   if (!open) return null;
 
@@ -1994,12 +2027,14 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   }`}
                   onMouseMove={(e) => {
                     if (!isPlayerTurn) {
-                      setHoverCell(null);
+                      hoverCellRef.current = null;
                       return;
                     }
-                    setHoverCell(getCellFromPointer(e.clientX, e.clientY));
+                    hoverCellRef.current = getCellFromPointer(e.clientX, e.clientY);
                   }}
-                  onMouseLeave={() => setHoverCell(null)}
+                  onMouseLeave={() => {
+                    hoverCellRef.current = null;
+                  }}
                   onClick={(e) => {
                     const cell = getCellFromPointer(e.clientX, e.clientY);
                     if (cell) handlePlayerMove(cell.row, cell.col);

@@ -94,6 +94,8 @@ export const SLOT_PRESERVED_PREF_KEYS = [
   // Personal blog / guestbook persistence (must not be wiped by save-slot switches)
   'dongdong_static_guestbook_v1',
   'dongdong_static_guestbook_likes_v1',
+  'dongdong_local_guestbook_v1',
+  'dongdong_guestbook_liked_v1',
   'dongdong_static_note_views_v1',
   // User AI provider / API key configuration
   'dongdong_demidovich_ai_cfg_v1',

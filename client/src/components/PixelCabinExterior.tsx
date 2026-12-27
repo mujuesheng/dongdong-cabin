@@ -514,7 +514,7 @@ export function PixelCabinExterior({
               icon: 'mail',
               text: EDITION.hasStudyFeatures
                 ? `欢迎来到${siteTitle || (EDITION.isPureGame ? '福瑞小镇' : '东东的小屋')}！屋里目前收藏了 ${stats?.noteCount ?? 0} 篇学习笔记、${stats?.resourceCount ?? 0} 份可下载资料和 ${stats?.gameCount ?? 0} 张游戏好友名片，快推门进来逛逛吧！`
-                : `欢迎来到${siteTitle || (EDITION.isPureGame ? '福瑞小镇' : '东东的小屋')}！屋里收藏着 ${stats?.gameCount ?? 0} 张游戏好友名片与丰富的小镇玩法，快推门进来逛逛吧！`,
+                : `欢迎来到${siteTitle || '福瑞小镇'}！温馨木屋里藏着 25 款内置像素街机、百变家具与星穹展馆，推门出去还能漫步绒谷农场、鱼塘与各大主题外镇奇遇，快来逛逛吧！`,
             });
           }}
         >

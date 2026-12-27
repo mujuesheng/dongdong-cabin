@@ -1480,8 +1480,11 @@ export function K404LuxuryLoungeModal({
     let rafId = 0;
     let lastTs = performance.now();
     let nearAccum = 0;
+    let paused = document.hidden;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (paused) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1594,11 +1597,39 @@ export function K404LuxuryLoungeModal({
           );
         }
       }
-      rafId = window.requestAnimationFrame(tick);
+      if (!paused) {
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        paused = true;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        paused = false;
+        lastTs = performance.now();
+        if (!rafId) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!paused) {
+      rafId = window.requestAnimationFrame(tick);
+    }
+    return () => {
+      paused = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [open]);
 
   const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {

@@ -1599,7 +1599,7 @@ export function FurryWhackMoleModal({
     }
   }, []);
 
-  useVisibilityPause(pauseIfPlaying, open);
+  useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   const selectMode = useCallback(
     (modeId: WhackModeId) => {

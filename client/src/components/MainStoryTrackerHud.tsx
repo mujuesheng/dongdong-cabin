@@ -147,12 +147,14 @@ function shouldShowNewPlayerWelcome(): boolean {
   }
 }
 
-function persistWelcomeSeen(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+function persistWelcomeSeen(): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     window.localStorage.setItem(WELCOME_SEEN_STORAGE_KEY, 'true');
+    return true;
   } catch {
     // ignore storage quota errors
+    return false;
   }
 }
 
@@ -263,8 +265,12 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       setWelcomeOpen(false);
       return;
     }
+    if (!persistWelcomeSeen()) {
+      soundEngine.playHurt();
+      setWelcomeOpen(false);
+      return;
+    }
     welcomeClaimedRef.current = true;
-    persistWelcomeSeen();
     addTownHoneyCoins(WELCOME_GIFT_COINS);
     addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1, { recordDailyPillar: false });
     soundEngine.playSecretUnlock();

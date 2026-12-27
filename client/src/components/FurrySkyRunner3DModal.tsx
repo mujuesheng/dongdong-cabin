@@ -1361,9 +1361,13 @@ export function FurrySkyRunner3DModal({
     pauseIfPlaying: () => {},
   });
 
-  useVisibilityPause(() => {
-    controlsRef.current.pauseIfPlaying();
-  }, open);
+  useVisibilityPause(
+    () => {
+      controlsRef.current.pauseIfPlaying();
+    },
+    open,
+    { includeBlur: true }
+  );
 
   const playSfx = useCallback((fn: () => void) => {
     if (!mutedRef.current) {
@@ -2203,13 +2207,17 @@ export function FurrySkyRunner3DModal({
 
       if (!sim.runDeposited) {
         sim.runDeposited = true;
+        const hasGenuineProgress =
+          !(finalDist < 60 && sim.honeyCrystals === 0 && finalScore < 200);
         const distCoins = Math.floor(finalDist / 35);
         const crystalCoins = sim.honeyCrystals * 2;
         const scoreCoins = Math.floor(finalScore / 450);
-        const baseEffort = finalDist >= 40 ? 3 : 1;
-        const totalCoins = Math.max(baseEffort, distCoins + crystalCoins + scoreCoins);
+        const totalCoins = hasGenuineProgress
+          ? Math.min(120, Math.max(3, distCoins + crystalCoins + scoreCoins))
+          : 0;
         sim.coinsEarnedRun = totalCoins;
-        sim.walletCoins = addTownHoneyCoins(totalCoins);
+        sim.walletCoins =
+          totalCoins > 0 ? addTownHoneyCoins(totalCoins) : getTownHoneyCoins();
       }
 
       playSfx(() => soundEngine.playHurt());
@@ -2419,6 +2427,17 @@ export function FurrySkyRunner3DModal({
         return;
       }
 
+      if ((e.code === 'Space' || e.key === ' ') && sim.phase === 'playing') {
+        e.preventDefault();
+        if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+          document.activeElement.blur();
+        }
+        if (!e.repeat) {
+          handleJump();
+        }
+        return;
+      }
+
       const isInteractiveControl = Boolean(
         target?.closest?.('button, a[href], summary, [role="button"], [role="tab"]')
       );
@@ -2447,7 +2466,7 @@ export function FurrySkyRunner3DModal({
         if (!e.repeat) handleFastFall();
         return;
       }
-      if (e.key === ' ') {
+      if (e.code === 'Space' || e.key === ' ') {
         if (isInteractiveControl) return;
         e.preventDefault();
         if (!e.repeat) {
@@ -2600,7 +2619,7 @@ export function FurrySkyRunner3DModal({
       targetDeck.setHex(zone.deckHex);
       targetAccent.setHex(zone.accentHex);
 
-      const lerpFactor = Math.min(1, dt * 1.9);
+      const lerpFactor = 1 - Math.exp(-1.9 * dt);
       bgColor.lerp(targetSky, lerpFactor);
       fog.color.lerp(targetFog, lerpFactor);
       fog.density += (zone.fogDensity - fog.density) * lerpFactor;
@@ -2697,11 +2716,11 @@ export function FurrySkyRunner3DModal({
         // Smooth lane interpolation
         const targetX = LANES[sim.laneIndex];
         const dx = targetX - sim.playerX;
-        sim.playerX += dx * Math.min(1, dt * 15.5);
+        sim.playerX += dx * (1 - Math.exp(-15.5 * dt));
 
         // Banking roll based on lateral velocity
         const targetRoll = THREE.MathUtils.clamp(-dx * 0.24, -0.45, 0.45);
-        pilot.tiltGroup.rotation.z += (targetRoll - pilot.tiltGroup.rotation.z) * Math.min(1, dt * 14);
+        pilot.tiltGroup.rotation.z += (targetRoll - pilot.tiltGroup.rotation.z) * (1 - Math.exp(-14 * dt));
 
         // Jump & Double-Jump physics
         if (sim.playerY > 0 || sim.vy !== 0) {
@@ -2722,7 +2741,7 @@ export function FurrySkyRunner3DModal({
           pilot.tiltGroup.rotation.x = progress * Math.PI * 2;
         } else {
           const targetPitch = sim.playerY > 0.05 ? THREE.MathUtils.clamp(sim.vy * 0.032, -0.25, 0.38) : 0;
-          pilot.tiltGroup.rotation.x += (targetPitch - pilot.tiltGroup.rotation.x) * Math.min(1, dt * 12);
+          pilot.tiltGroup.rotation.x += (targetPitch - pilot.tiltGroup.rotation.x) * (1 - Math.exp(-12 * dt));
         }
 
         // Spawn pattern rows dynamically based on distance travelled
@@ -2815,8 +2834,9 @@ export function FurrySkyRunner3DModal({
 
             // Turbo boost magnetic pull!
             if (sim.boostActive && col.z > -12 && col.z < 2.2) {
-              col.x += (sim.playerX - col.x) * Math.min(1, dt * 11);
-              col.y += (sim.playerY + 1.0 - col.y) * Math.min(1, dt * 11);
+              const magLerp = 1 - Math.exp(-11 * dt);
+              col.x += (sim.playerX - col.x) * magLerp;
+              col.y += (sim.playerY + 1.0 - col.y) * magLerp;
             }
 
             col.mesh.position.set(col.x, col.y, col.z);
@@ -2920,7 +2940,7 @@ export function FurrySkyRunner3DModal({
 
       const boardColorHex = sim.boostActive ? 0xfde047 : zone.trackNeonHex;
       targetBoardGlow.setHex(boardColorHex);
-      const glowLerp = Math.min(1, dt * 8);
+      const glowLerp = 1 - Math.exp(-8 * dt);
       pilot.boardGlowMat.color.lerp(targetBoardGlow, glowLerp);
       pilot.boardGlowMat.emissive.lerp(targetBoardGlow, glowLerp);
       pilot.hoverLight.color.copy(pilot.boardGlowMat.color);
@@ -2975,7 +2995,7 @@ export function FurrySkyRunner3DModal({
       // Dynamic Camera Tracking, FOV Warp on Turbo Boost & Hit Shake
       const targetFov = sim.boostActive ? 77 : 62 + Math.min(5, (forwardSpeed - 18) * 0.2);
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.5);
+        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6.5 * dt));
         camera.updateProjectionMatrix();
       }
 
@@ -2984,8 +3004,9 @@ export function FurrySkyRunner3DModal({
 
       const desiredCamX = sim.playerX * 0.42 + shakeX;
       const desiredCamY = 4.25 + sim.playerY * 0.28 + shakeY;
-      camera.position.x += (desiredCamX - camera.position.x) * Math.min(1, dt * 8);
-      camera.position.y += (desiredCamY - camera.position.y) * Math.min(1, dt * 8);
+      const camLerp = 1 - Math.exp(-8 * dt);
+      camera.position.x += (desiredCamX - camera.position.x) * camLerp;
+      camera.position.y += (desiredCamY - camera.position.y) * camLerp;
       camera.position.z = sim.boostActive ? 8.15 : 7.6;
       camera.lookAt(sim.playerX * 0.26, 1.35 + sim.playerY * 0.16, -15);
 

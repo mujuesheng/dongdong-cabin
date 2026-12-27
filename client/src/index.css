@@ -28,13 +28,14 @@
     font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
   }
 
-  /* Crisp global keyboard focus ring without distracting mouse-click outlines */
-  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  /* Crisp global keyboard focus ring without distracting mouse-click or programmatic-sink outlines */
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
     outline: 2px solid #f59e0b;
     outline-offset: 2px;
   }
 
-  :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible),
+  :where([tabindex="-1"]):focus-visible {
     outline: none;
   }
 }
@@ -625,10 +626,10 @@
  * Keeps outer pixel-wood frame & HUD authentic while restoring smooth anti-aliased
  * typography & ink-crisp KaTeX inside long-form study/catalog modals. */
 .editorial-surface,
-.editorial-surface button,
-.editorial-surface input,
-.editorial-surface select,
-.editorial-surface textarea {
+.editorial-surface button:not(.font-mono),
+.editorial-surface input:not(.font-mono),
+.editorial-surface select:not(.font-mono),
+.editorial-surface textarea:not(.font-mono) {
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, sans-serif !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -652,22 +653,53 @@
   overflow-x: auto;
 }
 
+.px-modal .editorial-surface:not(.no-scrollbar)::-webkit-scrollbar,
+.px-modal .editorial-surface *:not(.no-scrollbar)::-webkit-scrollbar,
+.editorial-surface::-webkit-scrollbar,
 .editorial-surface ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
+.px-modal .editorial-surface:not(.no-scrollbar)::-webkit-scrollbar-track,
+.px-modal .editorial-surface *:not(.no-scrollbar)::-webkit-scrollbar-track,
+.editorial-surface::-webkit-scrollbar-track,
 .editorial-surface ::-webkit-scrollbar-track {
   background: #f1eadc;
+  border-left: none;
+  box-shadow: none;
 }
 
+.px-modal .editorial-surface:not(.no-scrollbar)::-webkit-scrollbar-thumb,
+.px-modal .editorial-surface *:not(.no-scrollbar)::-webkit-scrollbar-thumb,
+.editorial-surface::-webkit-scrollbar-thumb,
 .editorial-surface ::-webkit-scrollbar-thumb {
   background: #cbbda6;
   border: 2px solid #f1eadc;
+  box-shadow: none;
 }
 
+.px-modal .editorial-surface:not(.no-scrollbar)::-webkit-scrollbar-thumb:hover,
+.px-modal .editorial-surface *:not(.no-scrollbar)::-webkit-scrollbar-thumb:hover,
+.editorial-surface::-webkit-scrollbar-thumb:hover,
 .editorial-surface ::-webkit-scrollbar-thumb:hover {
   background: #a9987d;
+  box-shadow: none;
+}
+
+.px-modal .editorial-surface:not(.no-scrollbar)::-webkit-scrollbar-thumb:active,
+.px-modal .editorial-surface *:not(.no-scrollbar)::-webkit-scrollbar-thumb:active,
+.editorial-surface::-webkit-scrollbar-thumb:active,
+.editorial-surface ::-webkit-scrollbar-thumb:active {
+  background: #8e7b5e;
+  box-shadow: none;
+}
+
+.px-modal .editorial-surface:not(.no-scrollbar)::-webkit-scrollbar-corner,
+.px-modal .editorial-surface *:not(.no-scrollbar)::-webkit-scrollbar-corner,
+.editorial-surface::-webkit-scrollbar-corner,
+.editorial-surface ::-webkit-scrollbar-corner {
+  background: #f1eadc;
 }
 
 /* Reduced-Motion Accessibility Guard: pause decorative infinite keyframe loops

@@ -81,6 +81,10 @@ export interface FarmSaveState {
   autoHarvestedCount: number;
   /** 上次托管结算时间戳 */
   lastAutoTickAt?: number;
+  /** 最近一次实际收获作物的本地日期 (`YYYY-MM-DD`) */
+  dailyHarvestDate?: string;
+  /** `dailyHarvestDate` 当日累计实际收获作物块数 */
+  dailyHarvestCount?: number;
 }
 
 export type FarmState = FarmSaveState;
@@ -204,6 +208,34 @@ function toSafeStage(value: unknown, fallback: FarmStage = 0): FarmStage {
   return fallback;
 }
 
+function getFarmLocalDateKey(nowMs: number = Date.now()): string {
+  const safeMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const d = new Date(safeMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function advanceDailyHarvestFields(
+  cur: FarmSaveState,
+  harvestedCount: number,
+  nowMs: number = Date.now()
+): { dailyHarvestDate?: string; dailyHarvestCount?: number } {
+  if (harvestedCount <= 0) {
+    return {
+      ...(cur.dailyHarvestDate ? { dailyHarvestDate: cur.dailyHarvestDate } : {}),
+      ...(cur.dailyHarvestCount !== undefined ? { dailyHarvestCount: cur.dailyHarvestCount } : {}),
+    };
+  }
+  const todayKey = getFarmLocalDateKey(nowMs);
+  const prevCount = cur.dailyHarvestDate === todayKey ? (cur.dailyHarvestCount ?? 0) : 0;
+  return {
+    dailyHarvestDate: todayKey,
+    dailyHarvestCount: prevCount + harvestedCount,
+  };
+}
+
 /**
  * Normalizes a crop ID (including friendly short aliases such as `'strawberry'`)
  * into a canonical `FARM_CROPS` ID. Falls back to `'sweet_strawberry'`.
@@ -303,8 +335,26 @@ function sanitizeFarmSave(raw: unknown): FarmSaveState {
   if (typeof obj.lastAutoTickAt === 'number' && Number.isFinite(obj.lastAutoTickAt)) {
     sanitized.lastAutoTickAt = Math.max(0, Math.floor(obj.lastAutoTickAt));
   }
+  if (typeof obj.dailyHarvestDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.dailyHarvestDate)) {
+    sanitized.dailyHarvestDate = obj.dailyHarvestDate;
+  }
+  if (typeof obj.dailyHarvestCount === 'number' && Number.isFinite(obj.dailyHarvestCount)) {
+    sanitized.dailyHarvestCount = Math.max(0, Math.floor(obj.dailyHarvestCount));
+  }
 
   return sanitized;
+}
+
+/**
+ * Returns the persisted number of farm crops actually harvested on the local calendar date of `nowMs`.
+ */
+export function getTodayFarmHarvestCount(nowMs: number = Date.now()): number {
+  const state = loadFarmSave();
+  const todayKey = getFarmLocalDateKey(nowMs);
+  if (state.dailyHarvestDate !== todayKey) return 0;
+  return typeof state.dailyHarvestCount === 'number' && Number.isFinite(state.dailyHarvestCount)
+    ? Math.max(0, Math.floor(state.dailyHarvestCount))
+    : 0;
 }
 
 /**
@@ -718,6 +768,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     ...current,
     plots: nextPlots,
     totalHarvested: current.totalHarvested + 1,
+    ...advanceDailyHarvestFields(current, 1, now),
   });
   if (!saveRes.ok) {
     return {
@@ -736,7 +787,9 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
   const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
   const coinsEarned = harvestRes.coinsEarned;
   const coinsTotal =
-    seedCostSpent > 0 ? addTownHoneyCoins(-seedCostSpent) : harvestRes.coinsTotal;
+    seedCostSpent > 0
+      ? addTownHoneyCoins(-seedCostSpent, { skipArcadeMultiplier: true })
+      : harvestRes.coinsTotal;
   addFreshCropStock(freshCropsAdded);
 
   return {
@@ -837,6 +890,7 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
     ...current,
     plots: nextPlots,
     totalHarvested: current.totalHarvested + harvestedCount,
+    ...advanceDailyHarvestFields(current, harvestedCount, safeNow),
   });
   if (!saveRes.ok) {
     return {
@@ -857,7 +911,7 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
     const harvestRes = recordFarmHarvest(item.cropId, item.bonusCoins);
     totalCoins += harvestRes.coinsEarned;
     if (item.seedCostSpent > 0) {
-      addTownHoneyCoins(-item.seedCostSpent);
+      addTownHoneyCoins(-item.seedCostSpent, { skipArcadeMultiplier: true });
       totalSeedCostSpent += item.seedCostSpent;
     }
   }
@@ -989,7 +1043,7 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
       };
     }
   } else if (netCostDelta < 0) {
-    addTownHoneyCoins(-netCostDelta);
+    addTownHoneyCoins(-netCostDelta, { skipArcadeMultiplier: true });
   }
 
   const nextState = saveRes.state;
@@ -1337,6 +1391,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
       autoHarvestedCount,
       autoEarnedCoins,
       lastAutoTickAt: safeNow,
+      ...advanceDailyHarvestFields(current, harvestedCount, safeNow),
     });
     if (!saveRes.ok) {
       return {

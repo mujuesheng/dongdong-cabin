@@ -42,10 +42,18 @@ function createLoginRateLimiter({ windowMs, max, message }) {
   };
 }
 
+const MAX_PASSWORD_LENGTH = 256;
+
 const loginLimiter = createLoginRateLimiter({
   windowMs: 10 * 60 * 1000,
   max: 20,
   message: '登录尝试过于频繁，请稍后再试',
+});
+
+const changePasswordLimiter = createLoginRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: '修改密码尝试过于频繁，请稍后再试',
 });
 
 const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -69,6 +77,9 @@ router.post('/login', loginLimiter, (req, res) => {
   if (!password || typeof password !== 'string') {
     return res.status(400).json({ error: '请输入管理员密码' });
   }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return res.status(400).json({ error: `密码长度不能超过 ${MAX_PASSWORD_LENGTH} 位` });
+  }
   const storedHash = getSetting('admin_password_hash');
   if (!verifyPassword(password, storedHash)) {
     return res.status(401).json({ error: '密码错误，请重试' });
@@ -85,13 +96,19 @@ router.post('/logout', (_req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/change-password', requireAdmin, (req, res) => {
+router.post('/change-password', changePasswordLimiter, requireAdmin, (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
   if (!currentPassword || typeof currentPassword !== 'string' || !newPassword) {
     return res.status(400).json({ error: '请填写当前密码和新密码' });
   }
   if (typeof newPassword !== 'string' || newPassword.length < 6) {
     return res.status(400).json({ error: '新密码长度至少为 6 位' });
+  }
+  if (
+    currentPassword.length > MAX_PASSWORD_LENGTH ||
+    newPassword.length > MAX_PASSWORD_LENGTH
+  ) {
+    return res.status(400).json({ error: `密码长度不能超过 ${MAX_PASSWORD_LENGTH} 位` });
   }
   const storedHash = getSetting('admin_password_hash');
   if (!verifyPassword(currentPassword, storedHash)) {

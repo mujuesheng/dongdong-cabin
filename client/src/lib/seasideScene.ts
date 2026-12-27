@@ -399,12 +399,15 @@ export interface SeasideSaveState {
   lastWishFortune: string | null;
   cafeTreatDate: string | null;
   cafeTreatCountToday: number;
+  beachcombDate?: string;
+  beachcombRewardedToday?: number;
   tastedDishes: Record<string, number>;
   totalBeachcombs: number;
   totalCatches: number;
 }
 
 export const SEASIDE_CAFE_MAX_REWARDED_PER_DAY = 2;
+export const MAX_DAILY_BEACHCOMB_REWARDS = 15;
 
 export function getSeasideTodayKey(): string {
   const now = new Date();
@@ -422,6 +425,8 @@ function makeDefaultSeasideSave(): SeasideSaveState {
     lastWishFortune: null,
     cafeTreatDate: null,
     cafeTreatCountToday: 0,
+    beachcombDate: undefined,
+    beachcombRewardedToday: 0,
     tastedDishes: {},
     totalBeachcombs: 0,
     totalCatches: 0,
@@ -459,6 +464,7 @@ export function loadSeasideSave(): SeasideSaveState {
     const parsed = JSON.parse(raw) as Partial<SeasideSaveState>;
     const today = getSeasideTodayKey();
     const sameCafeDay = parsed.cafeTreatDate === today;
+    const sameBeachcombDay = parsed.beachcombDate === today;
     return {
       treasures: sanitizePositiveIntMap(parsed.treasures),
       caughtFish: sanitizeFishMap(parsed.caughtFish),
@@ -468,6 +474,13 @@ export function loadSeasideSave(): SeasideSaveState {
       cafeTreatCountToday:
         sameCafeDay && typeof parsed.cafeTreatCountToday === 'number' && Number.isFinite(parsed.cafeTreatCountToday)
           ? Math.max(0, Math.floor(parsed.cafeTreatCountToday))
+          : 0,
+      beachcombDate: sameBeachcombDay ? today : undefined,
+      beachcombRewardedToday:
+        sameBeachcombDay &&
+        typeof parsed.beachcombRewardedToday === 'number' &&
+        Number.isFinite(parsed.beachcombRewardedToday)
+          ? Math.max(0, Math.floor(parsed.beachcombRewardedToday))
           : 0,
       tastedDishes: sanitizePositiveIntMap(parsed.tastedDishes),
       totalBeachcombs:
@@ -484,20 +497,35 @@ export function loadSeasideSave(): SeasideSaveState {
   }
 }
 
-export function saveSeasideSave(save: SeasideSaveState): SeasideSaveState {
+export function saveSeasideSave(save: SeasideSaveState): boolean {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(SEASIDE_SAVE_KEY, JSON.stringify(save));
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return false;
     }
+    window.localStorage.setItem(SEASIDE_SAVE_KEY, JSON.stringify(save));
+    return true;
   } catch {
     // Ignore storage quota / private mode failures
+    return false;
   }
-  return save;
 }
 
-export function recordBeachcombFind(treasureId: string): { save: SeasideSaveState; isNew: boolean } {
+export function recordBeachcombFind(treasureId: string): {
+  save: SeasideSaveState;
+  saved: boolean;
+  isNew: boolean;
+  coinRewarded: boolean;
+  dailyCapped: boolean;
+  coinsGranted: number;
+  remainingRewardedToday: number;
+} {
   const cur = loadSeasideSave();
+  const today = getSeasideTodayKey();
+  const countToday = cur.beachcombDate === today ? (cur.beachcombRewardedToday ?? 0) : 0;
+  const underCap = countToday < MAX_DAILY_BEACHCOMB_REWARDS;
+  const nextRewardedToday = underCap ? countToday + 1 : countToday;
   const prevCount = cur.treasures[treasureId] ?? 0;
+  const treasure = SEASIDE_TREASURES.find((item) => item.id === treasureId);
   const next: SeasideSaveState = {
     ...cur,
     treasures: {
@@ -505,9 +533,32 @@ export function recordBeachcombFind(treasureId: string): { save: SeasideSaveStat
       [treasureId]: prevCount + 1,
     },
     totalBeachcombs: cur.totalBeachcombs + 1,
+    beachcombDate: today,
+    beachcombRewardedToday: nextRewardedToday,
   };
-  saveSeasideSave(next);
-  return { save: next, isNew: prevCount === 0 };
+  if (!saveSeasideSave(next)) {
+    return {
+      save: cur,
+      saved: false,
+      isNew: false,
+      coinRewarded: false,
+      dailyCapped: !underCap,
+      coinsGranted: 0,
+      remainingRewardedToday: Math.max(0, MAX_DAILY_BEACHCOMB_REWARDS - countToday),
+    };
+  }
+  const coinRewarded = underCap;
+  const dailyCapped = !underCap;
+  const coinsGranted = coinRewarded ? (treasure?.coins ?? 0) : 0;
+  return {
+    save: next,
+    saved: true,
+    isNew: prevCount === 0,
+    coinRewarded,
+    dailyCapped,
+    coinsGranted,
+    remainingRewardedToday: Math.max(0, MAX_DAILY_BEACHCOMB_REWARDS - nextRewardedToday),
+  };
 }
 
 export function recordSeasideFishCatch(
@@ -543,7 +594,9 @@ export function recordDailySeasideWish(fortune: string): { save: SeasideSaveStat
     lastWishDate: today,
     lastWishFortune: fortune,
   };
-  saveSeasideSave(next);
+  if (!saveSeasideSave(next)) {
+    return { save: cur, rewarded: false };
+  }
   return { save: next, rewarded };
 }
 
@@ -566,7 +619,13 @@ export function recordCafeTreat(dishId: string): {
       [dishId]: (cur.tastedDishes[dishId] ?? 0) + 1,
     },
   };
-  saveSeasideSave(next);
+  if (!saveSeasideSave(next)) {
+    return {
+      save: cur,
+      rewarded: false,
+      remainingRewardedToday: Math.max(0, SEASIDE_CAFE_MAX_REWARDED_PER_DAY - countToday),
+    };
+  }
   return {
     save: next,
     rewarded,

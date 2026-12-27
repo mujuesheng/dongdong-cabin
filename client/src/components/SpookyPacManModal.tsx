@@ -449,6 +449,8 @@ interface GhostEntity {
   scatterCol: number;
   scatterRow: number;
   bobPhase: number;
+  lastTurnCol: number;
+  lastTurnRow: number;
 }
 
 interface Particle {
@@ -788,6 +790,8 @@ function createGhostsForStage(stage: number, config: StageConfig): GhostEntity[]
     scatterCol: p.scatterCol,
     scatterRow: p.scatterRow,
     bobPhase: idx * 1.4,
+    lastTurnCol: -1,
+    lastTurnRow: -1,
   }));
 }
 
@@ -1675,8 +1679,8 @@ export function SpookyPacManModal({
 
       let moved = false;
       if (v.dx !== 0) {
-        // Gently align Y to corridor center
-        p.y += (centerY - p.y) * Math.min(1, 0.35 * stepScale);
+        // Gently align Y to corridor center (high-refresh invariant)
+        p.y += (centerY - p.y) * (1 - Math.pow(0.65, stepScale));
         const proposedX = p.x + v.dx * speed;
         if (!canAdvance) {
           if ((v.dx > 0 && proposedX >= centerX) || (v.dx < 0 && proposedX <= centerX)) {
@@ -1709,8 +1713,8 @@ export function SpookyPacManModal({
           }
         }
       } else {
-        // Vertical movement — gently align X to corridor center
-        p.x += (centerX - p.x) * Math.min(1, 0.35 * stepScale);
+        // Vertical movement — gently align X to corridor center (high-refresh invariant)
+        p.x += (centerX - p.x) * (1 - Math.pow(0.65, stepScale));
         const proposedY = p.y + v.dy * speed;
         if (!canAdvance) {
           if ((v.dy > 0 && proposedY >= centerY) || (v.dy < 0 && proposedY <= centerY)) {
@@ -1803,7 +1807,7 @@ export function SpookyPacManModal({
 
       // Smooth angular sweep of the flashlight beam toward facing direction
       const angleDelta = normalizeAngleDiff(p.facingAngle, p.aimAngle);
-      p.aimAngle += angleDelta * Math.min(1, dt * 16);
+      p.aimAngle += angleDelta * (1 - Math.exp(-16 * dt));
 
       // Eat pellets & Starlight Power Orbs
       const eatCol = Math.max(0, Math.min(COLS - 1, Math.floor(p.x / TILE)));
@@ -1854,6 +1858,8 @@ export function SpookyPacManModal({
               if (g.state === 'active') {
                 g.state = 'frightened';
                 g.dir = OPPOSITE_DIR[g.dir];
+                g.lastTurnCol = -1;
+                g.lastTurnRow = -1;
               }
             }
           }
@@ -2010,6 +2016,8 @@ export function SpookyPacManModal({
               g.y = exitY;
               g.state = w.powerTimer > 0.6 ? 'frightened' : 'active';
               g.dir = Math.random() < 0.5 ? 'left' : 'right';
+              g.lastTurnCol = -1;
+              g.lastTurnRow = -1;
             }
           }
           continue;
@@ -2023,6 +2031,8 @@ export function SpookyPacManModal({
             g.y = houseY;
             g.state = 'house';
             g.releaseTimer = 1.4;
+            g.lastTurnCol = -1;
+            g.lastTurnRow = -1;
             continue;
           }
         }
@@ -2042,17 +2052,19 @@ export function SpookyPacManModal({
         const nextY = g.y + v.dy * spd;
 
         const crossedCenter =
-          (v.dx > 0 && g.x <= centerX && nextX >= centerX) ||
-          (v.dx < 0 && g.x >= centerX && nextX <= centerX) ||
-          (v.dy > 0 && g.y <= centerY && nextY >= centerY) ||
-          (v.dy < 0 && g.y >= centerY && nextY <= centerY) ||
-          prevDist < 1.2;
+          (v.dx > 0 && g.x < centerX && nextX >= centerX) ||
+          (v.dx < 0 && g.x > centerX && nextX <= centerX) ||
+          (v.dy > 0 && g.y < centerY && nextY >= centerY) ||
+          (v.dy < 0 && g.y > centerY && nextY <= centerY) ||
+          (prevDist < 0.5 && (curCol !== g.lastTurnCol || curRow !== g.lastTurnRow));
 
         const allowGate = g.state === 'eaten';
 
         if (crossedCenter) {
           g.x = centerX;
           g.y = centerY;
+          g.lastTurnCol = curCol;
+          g.lastTurnRow = curRow;
 
           const validDirs: Dir[] = [];
           const reverse = OPPOSITE_DIR[g.dir];
@@ -2113,9 +2125,10 @@ export function SpookyPacManModal({
 
           g.dir = chosen;
           const cv = DIR_VEC[g.dir];
+          const leftover = Math.max(0, spd - prevDist);
           if (isTileWalkableForGhost(w, curCol + cv.dx, curRow + cv.dy, allowGate)) {
-            g.x += cv.dx * spd;
-            g.y += cv.dy * spd;
+            g.x += cv.dx * leftover;
+            g.y += cv.dy * leftover;
           }
         } else {
           // Keep ghost centered on lane axis
@@ -2129,6 +2142,8 @@ export function SpookyPacManModal({
           } else {
             g.x = centerX;
             g.y = centerY;
+            g.lastTurnCol = -1;
+            g.lastTurnRow = -1;
           }
         }
 
@@ -2152,6 +2167,8 @@ export function SpookyPacManModal({
               saveBestScore(w.bestScore);
             }
             g.state = 'eaten';
+            g.lastTurnCol = -1;
+            g.lastTurnRow = -1;
             w.shakeTimer = 0.26;
             w.shakeIntensity = 7;
             audioRef.current?.playGhostEat(w.ghostCombo);
@@ -2201,6 +2218,8 @@ export function SpookyPacManModal({
                 gg.y = 7 * TILE + TILE / 2;
                 gg.state = 'house';
                 gg.releaseTimer = 0.7 + idx * 1.15;
+                gg.lastTurnCol = -1;
+                gg.lastTurnRow = -1;
               });
               syncHudFromWorld(w);
               return;

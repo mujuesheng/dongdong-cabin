@@ -1865,7 +1865,7 @@ export function FurryArcheryModal({
     syncHudFromEngine(st);
   }, [syncHudFromEngine]);
 
-  useVisibilityPause(pauseOnVisibilityHide, open);
+  useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
   const advanceToNextRound = useCallback(() => {
     const st = engineRef.current;

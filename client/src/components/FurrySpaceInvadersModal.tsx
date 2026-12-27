@@ -1257,6 +1257,7 @@ export function FurrySpaceInvadersModal({
     particles: [] as SparkParticle[],
     koiParticles: [] as KoiParticle[],
     trailTick: 0,
+    trailAccum: 0,
     fxList: [] as PixelfxEffectEntity[],
     shockwaves: [] as ShockwaveRing[],
     floaters: [] as FloatingLabel[],
@@ -1482,6 +1483,7 @@ export function FurrySpaceInvadersModal({
       s.particles = [];
       s.koiParticles = [];
       s.trailTick = 0;
+      s.trailAccum = 0;
       s.fxList = [];
       s.shockwaves = [];
       s.floaters = [];
@@ -1534,7 +1536,7 @@ export function FurrySpaceInvadersModal({
     syncHudNow();
   }, [syncHudNow]);
 
-  useVisibilityPause(pauseIfPlaying, open);
+  useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   const maybeDropPowerUp = useCallback(
     (enemy: Enemy, guaranteed = false) => {
@@ -1733,6 +1735,7 @@ export function FurrySpaceInvadersModal({
     s.particles = [];
     s.koiParticles = [];
     s.trailTick = 0;
+    s.trailAccum = 0;
     s.fxList = [];
     s.shockwaves = [];
     s.floaters = [];
@@ -2199,7 +2202,7 @@ export function FurrySpaceInvadersModal({
       if (s.mouseActive) {
         const dx = s.mouseTargetX - s.playerX;
         const dy = s.mouseTargetY - s.playerY;
-        const followRate = Math.min(1, dt * 18);
+        const followRate = 1 - Math.exp(-18 * dt);
         s.playerX = clamp(s.playerX + dx * followRate, PLAYER_MIN_X, PLAYER_MAX_X);
         s.playerY = clamp(s.playerY + dy * followRate, PLAYER_MIN_Y, PLAYER_MAX_Y);
       } else {
@@ -2465,8 +2468,9 @@ export function FurrySpaceInvadersModal({
           } else if (e.state === 'returning') {
             const targetX = e.homeX + swayX;
             const targetY = e.homeY + swayY;
-            e.x += (targetX - e.x) * Math.min(1, dt * 4.5);
-            e.y += (targetY - e.y) * Math.min(1, dt * 4.5);
+            const returnLerp = 1 - Math.exp(-4.5 * dt);
+            e.x += (targetX - e.x) * returnLerp;
+            e.y += (targetY - e.y) * returnLerp;
             if (Math.hypot(targetX - e.x, targetY - e.y) < 8) {
               e.state = 'formation';
             }
@@ -2543,8 +2547,14 @@ export function FurrySpaceInvadersModal({
         }
       }
 
-      // 4. Update Player Bullets & Collisions with Enemies
-      s.trailTick += 1;
+      // 4. Update Player Bullets & Collisions with Enemies (fixed 60Hz trail cadence)
+      s.trailAccum += dt;
+      let emitTrailStep = false;
+      if (s.trailAccum >= 1 / 60) {
+        s.trailAccum %= 1 / 60;
+        s.trailTick += 1;
+        emitTrailStep = true;
+      }
       const nextPlayerBullets: PlayerBullet[] = [];
       for (let bIdx = 0; bIdx < s.playerBullets.length; bIdx++) {
         const b = s.playerBullets[bIdx];
@@ -2552,10 +2562,11 @@ export function FurrySpaceInvadersModal({
         b.y += b.vy * dt;
         if (b.y < -34 || b.x < -20 || b.x > CANVAS_W + 20) continue;
 
-        // Crisp velocity-aligned bullet trails (throttled neatly for locked 60fps)
+        // Crisp velocity-aligned bullet trails (fixed 60Hz cadence, invariant on 144Hz/240Hz)
         if (
-          (b.piercing && s.trailTick % 2 === 0) ||
-          (!b.piercing && !b.isWingman && (s.trailTick + bIdx) % 4 === 0)
+          emitTrailStep &&
+          ((b.piercing && s.trailTick % 2 === 0) ||
+            (!b.piercing && !b.isWingman && (s.trailTick + bIdx) % 4 === 0))
         ) {
           emitKoiTrail(
             s.koiParticles,

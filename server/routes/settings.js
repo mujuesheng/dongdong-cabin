@@ -4,8 +4,7 @@ import { isAdminRequest, requireAdmin } from '../auth.js';
 
 const router = Router();
 
-router.get('/', (req, res) => {
-  const isAdmin = isAdminRequest(req);
+function buildSettingsResponse(isAdmin) {
   const noteStats = db
     .prepare(
       isAdmin
@@ -27,7 +26,7 @@ router.get('/', (req, res) => {
     .prepare(isAdmin ? 'SELECT COUNT(*) AS count FROM games' : 'SELECT COUNT(*) AS count FROM games WHERE is_public = 1')
     .get().count;
 
-  res.json({
+  return {
     site_title: getSetting('site_title', '东东的小屋'),
     site_subtitle: getSetting('site_subtitle', '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿'),
     owner_name: getSetting('owner_name', '东东'),
@@ -41,7 +40,11 @@ router.get('/', (req, res) => {
       totalDownloads: noteStats.downloads + resourceStats.downloads,
       totalStorageBytes: resourceStats.total_size,
     },
-  });
+  };
+}
+
+router.get('/', (req, res) => {
+  res.json(buildSettingsResponse(isAdminRequest(req)));
 });
 
 router.put('/', requireAdmin, (req, res) => {
@@ -54,10 +57,7 @@ router.put('/', requireAdmin, (req, res) => {
   }
   res.json({
     ok: true,
-    site_title: getSetting('site_title'),
-    site_subtitle: getSetting('site_subtitle'),
-    owner_name: getSetting('owner_name'),
-    footer_text: getSetting('footer_text'),
+    ...buildSettingsResponse(true),
   });
 });
 

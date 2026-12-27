@@ -734,8 +734,10 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     id: 'dungeon_knowledge_seeker',
     category: 'dungeon',
     emoji: '◆',
-    title: '知识探索者',
-    desc: '探索小屋书架或书桌，翻阅珍藏的知识档案。',
+    title: EDITION.hasStudyFeatures ? '知识探索者' : '小屋探秘者',
+    desc: EDITION.hasStudyFeatures
+      ? '探索小屋书架或书桌，翻阅珍藏的知识档案。'
+      : '探索小屋书架或书桌，翻阅小镇百科与冒险手账。',
     rewardCoins: 20,
     target: 1,
     getProgress: () => {

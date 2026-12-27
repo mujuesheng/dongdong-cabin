@@ -10,6 +10,7 @@ import { EDITION } from './editionConfig';
 import {
   addTownHoneyCoins,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
   type RarityTier,
 } from './townEconomy';
 import {
@@ -937,8 +938,8 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
       coinsLeft: currentCoins,
     };
   }
-  const coinsLeft = addTownHoneyCoins(-recipe.ingredientCost);
-  if (recipe.ingredientCost > 0 && getTownHoneyCoins() !== coinsLeft) {
+  const spendRes = tryAddTownHoneyCoins(-recipe.ingredientCost);
+  if (recipe.ingredientCost > 0 && !spendRes.ok) {
     return {
       ok: false,
       reason: 'save_failed',
@@ -951,7 +952,7 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
     ok: true,
     recipe,
     coinsSpent: recipe.ingredientCost,
-    coinsLeft,
+    coinsLeft: spendRes.coins,
     usedFreshFish: false,
     usedFreshCrop: false,
     usedFreshIngredient: false,
