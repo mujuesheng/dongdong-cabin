@@ -16,7 +16,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CLIENT_DIR = path.join(ROOT_DIR, 'client');
+const VALID_TARGETS = new Set(['web', 'steam', 'mobile-game', 'mobile-study']);
 const APP_TARGET = (process.env.VITE_APP_TARGET || 'web').trim().toLowerCase();
+if (!VALID_TARGETS.has(APP_TARGET)) {
+  console.error(
+    `[build-github] Unknown VITE_APP_TARGET "${APP_TARGET}". Expected: web | steam | mobile-game | mobile-study`
+  );
+  process.exit(1);
+}
 const OUT_DIR_NAME =
   APP_TARGET === 'steam'
     ? 'dist-steam'
@@ -48,13 +55,13 @@ function runStep(cmd, args, cwd, extraEnv = {}) {
 }
 
 try {
-  console.log('=== [1/3] Building static JSON/Markdown index from content/notes/*.md ===');
-  const dataArgs = ['scripts/build-static-data.mjs', '--build'];
-  if (includeUploads) dataArgs.push('--include-uploads');
-  runStep('node', dataArgs, ROOT_DIR);
-
   let buildErr = null;
   try {
+    console.log('=== [1/3] Building static JSON/Markdown index from content/notes/*.md ===');
+    const dataArgs = ['scripts/build-static-data.mjs', '--build'];
+    if (includeUploads) dataArgs.push('--include-uploads');
+    runStep('node', dataArgs, ROOT_DIR);
+
     console.log(`=== [2/3] Building pure-static Vite bundle -> client/${OUT_DIR_NAME}/ ===`);
     runStep(npmCmd, ['run', 'build'], CLIENT_DIR, {
       VITE_STATIC_MODE: 'true',
@@ -74,7 +81,7 @@ try {
     const cnameSrc = path.join(ROOT_DIR, 'CNAME');
     if (fs.existsSync(cnameSrc)) {
       fs.copyFileSync(cnameSrc, path.join(DIST_STATIC_DIR, 'CNAME'));
-      console.log('[build-github] Copied custom domain CNAME into client/dist-static/CNAME');
+      console.log(`[build-github] Copied custom domain CNAME into client/${OUT_DIR_NAME}/CNAME`);
     }
   } catch (err) {
     buildErr = err;
@@ -97,7 +104,7 @@ try {
     throw buildErr;
   }
 
-  console.log('\n✅ Pure-static GitHub Pages build ready at: client/dist-static/');
+  console.log(`\n✅ Pure-static GitHub Pages build ready at: client/${OUT_DIR_NAME}/`);
 } catch (err) {
   console.error('[build-github] Build failed:', err instanceof Error ? err.message : err);
   process.exit(typeof err?.exitCode === 'number' ? err.exitCode : 1);

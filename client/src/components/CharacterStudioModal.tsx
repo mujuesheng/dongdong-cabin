@@ -657,6 +657,19 @@ export function CharacterStudioModal({
     wasOpenRef.current = open;
   }, [open, initialTab]);
 
+  const normalizeEmptyPetName = useCallback(() => {
+    if (!pet.name.trim()) {
+      const fallbackMeta =
+        PET_SPECIES_OPTIONS.find((p) => p.id === pet.species) ?? PET_SPECIES_OPTIONS[0];
+      onChangePet({ ...pet, name: fallbackMeta.defaultName });
+    }
+  }, [onChangePet, pet]);
+
+  const handleCloseModal = useCallback(() => {
+    normalizeEmptyPetName();
+    onClose();
+  }, [normalizeEmptyPetName, onClose]);
+
   // Fullscreen-first Escape key dismissal (blurs focused inputs inside modal first so typing is never interrupted)
   useEffect(() => {
     if (!open) return;
@@ -692,11 +705,11 @@ export function CharacterStudioModal({
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
-      onClose();
+      handleCloseModal();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, handleCloseModal]);
 
   useEffect(() => {
     return () => {
@@ -976,7 +989,7 @@ export function CharacterStudioModal({
           modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
         ) {
           soundEngine.playClick();
-          onClose();
+          handleCloseModal();
         }
       }}
       role="dialog"
@@ -1025,7 +1038,7 @@ export function CharacterStudioModal({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                onClose();
+                handleCloseModal();
               }}
               aria-label="关闭角色工坊"
               className="px-close"
@@ -1474,13 +1487,14 @@ export function CharacterStudioModal({
                 <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-2.5 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-48">
                   <div className="px-plate mb-1.5 max-w-full truncate text-xs">
                     <PixelUiIcon name="paw" size={12} />
-                    <span>{pet.name || '小屋宠物'}</span>
+                    <span>{pet.name.trim() || activePetMeta.defaultName}</span>
                   </div>
                   <PetPreviewCanvas config={pet} />
                   <input
                     type="text"
                     value={pet.name}
                     onChange={(e) => onChangePet({ ...pet, name: e.target.value })}
+                    onBlur={normalizeEmptyPetName}
                     placeholder="给宠物起个名字..."
                     maxLength={12}
                     className="mt-1.5 w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
@@ -1662,7 +1676,7 @@ export function CharacterStudioModal({
             type="button"
             onClick={() => {
               soundEngine.playClick();
-              onClose();
+              handleCloseModal();
             }}
             className="px-btn px-btn-accent shrink-0 px-4 py-1.5 text-xs"
           >

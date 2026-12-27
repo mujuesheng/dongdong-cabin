@@ -178,6 +178,21 @@ export function disposeOtherworldAudio(): void {
 
 export const dispose = disposeOtherworldAudio;
 
+function disconnectOwNodesOnEnded(
+  source: AudioScheduledSourceNode,
+  nodes: AudioNode[]
+): void {
+  source.onended = () => {
+    for (const node of nodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+    }
+  };
+}
+
 export function playOtherworldShiftSfx(entering: boolean): void {
   const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (vol <= 0.001) return;
@@ -198,6 +213,7 @@ export function playOtherworldShiftSfx(entering: boolean): void {
       subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
       sub.connect(subGain);
       subGain.connect(ctx.destination);
+      disconnectOwNodesOnEnded(sub, [sub, subGain]);
       sub.start(now);
       sub.stop(now + 1.2);
 
@@ -222,6 +238,7 @@ export function playOtherworldShiftSfx(entering: boolean): void {
         osc.connect(filt);
         filt.connect(g);
         g.connect(ctx.destination);
+        disconnectOwNodesOnEnded(osc, [osc, filt, g]);
         osc.start(now);
         osc.stop(now + 1.45);
       }
@@ -247,6 +264,7 @@ export function playOtherworldShiftSfx(entering: boolean): void {
       noise.connect(hp);
       hp.connect(ng);
       ng.connect(ctx.destination);
+      disconnectOwNodesOnEnded(noise, [noise, hp, ng]);
       noise.start(now);
     } else {
       // Returning to Normal World: crystalline harmonic chime + pressure release
@@ -264,6 +282,7 @@ export function playOtherworldShiftSfx(entering: boolean): void {
         g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.55);
         osc.connect(g);
         g.connect(ctx.destination);
+        disconnectOwNodesOnEnded(osc, [osc, g]);
         osc.start(now + delay);
         osc.stop(now + delay + 0.6);
       }

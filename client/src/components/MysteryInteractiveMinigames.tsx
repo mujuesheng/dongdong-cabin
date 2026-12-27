@@ -248,9 +248,43 @@ export const MYSTERY_MINIGAME_META: Record<MysteryMinigameId, MinigameMeta> = {
 
 class MinigameAudioSynth {
   private ctx: AudioContext | null = null;
+  private visibilityBound = false;
+  private suspendedByVisibility = false;
+
+  private readonly handleVisibilityChange = (): void => {
+    if (typeof document === 'undefined' || !this.ctx) return;
+    if (document.hidden) {
+      if (this.ctx.state === 'running') {
+        this.suspendedByVisibility = true;
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (this.suspendedByVisibility) {
+      this.suspendedByVisibility = false;
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+  };
+
+  private bindVisibilityListener(): void {
+    if (this.visibilityBound || typeof document === 'undefined') return;
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    this.visibilityBound = true;
+  }
+
+  private safeDisconnect(...nodes: AudioNode[]): void {
+    for (const node of nodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+  }
 
   private getCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (typeof document !== 'undefined' && document.hidden) return null;
     if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
@@ -262,20 +296,36 @@ class MinigameAudioSynth {
       if (!AudioCtx) return null;
       try {
         this.ctx = new AudioCtx();
+        this.bindVisibilityListener();
       } catch {
         this.ctx = null;
         return null;
       }
     }
     if (this.ctx.state === 'suspended') {
+      this.suspendedByVisibility = false;
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
   public suspend(): void {
+    this.suspendedByVisibility = false;
     if (this.ctx && this.ctx.state === 'running') {
       this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  public dispose(): void {
+    this.suspendedByVisibility = false;
+    if (this.visibilityBound && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      this.visibilityBound = false;
+    }
+    if (this.ctx) {
+      const old = this.ctx;
+      this.ctx = null;
+      old.close().catch(() => {});
     }
   }
 
@@ -286,165 +336,218 @@ class MinigameAudioSynth {
   public playRatchet(pitchScale = 1): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(340 * pitchScale, now);
-    osc.frequency.exponentialRampToValueAtTime(160 * pitchScale, now + 0.035);
-    const v = this.vol(0.05);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.04);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.045);
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(340 * pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(160 * pitchScale, now + 0.035);
+      const v = this.vol(0.05);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.04);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => this.safeDisconnect(osc, gain);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playNote(freq: number, duration = 0.16, type: OscillatorType = 'triangle'): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    const v = this.vol(0.08);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      const v = this.vol(0.08);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => this.safeDisconnect(osc, gain);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playErrorBuzz(): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(155, now);
-    osc.frequency.linearRampToValueAtTime(108, now + 0.18);
-    const v = this.vol(0.075);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.2);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.22);
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(155, now);
+      osc.frequency.linearRampToValueAtTime(108, now + 0.18);
+      const v = this.vol(0.075);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => this.safeDisconnect(osc, gain);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playFluteNote(freq: number, duration = 0.42): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const master = ctx.createGain();
-    const v = this.vol(0.085);
-    master.gain.setValueAtTime(0.0005, now);
-    master.gain.linearRampToValueAtTime(v, now + 0.045);
-    master.gain.exponentialRampToValueAtTime(v * 0.65, now + duration * 0.65);
-    master.gain.exponentialRampToValueAtTime(0.0005, now + duration);
-    master.connect(ctx.destination);
+    try {
+      const now = ctx.currentTime;
+      const master = ctx.createGain();
+      const v = this.vol(0.085);
+      master.gain.setValueAtTime(0.0005, now);
+      master.gain.linearRampToValueAtTime(v, now + 0.045);
+      master.gain.exponentialRampToValueAtTime(v * 0.65, now + duration * 0.65);
+      master.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+      master.connect(ctx.destination);
 
-    const osc1 = ctx.createOscillator();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(freq, now);
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, now);
 
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(freq * 2, now);
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.16, now);
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, now);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.16, now);
 
-    osc1.connect(master);
-    osc2.connect(g2);
-    g2.connect(master);
+      osc1.connect(master);
+      osc2.connect(g2);
+      g2.connect(master);
 
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + duration + 0.03);
-    osc2.stop(now + duration + 0.03);
+      let ended = 0;
+      const onVoiceEnd = () => {
+        ended += 1;
+        if (ended >= 2) {
+          this.safeDisconnect(osc1, osc2, g2, master);
+        }
+      };
+      osc1.onended = onVoiceEnd;
+      osc2.onended = onVoiceEnd;
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + duration + 0.03);
+      osc2.stop(now + duration + 0.03);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playFoghorn(isLong: boolean): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const dur = isLong ? 0.62 : 0.24;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(360, now);
+    try {
+      const now = ctx.currentTime;
+      const dur = isLong ? 0.62 : 0.24;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(360, now);
 
-    const gain = ctx.createGain();
-    const v = this.vol(0.095);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.04);
-    gain.gain.setValueAtTime(v * 0.9, now + dur * 0.72);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+      const gain = ctx.createGain();
+      const v = this.vol(0.095);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.04);
+      gain.gain.setValueAtTime(v * 0.9, now + dur * 0.72);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
 
-    const osc1 = ctx.createOscillator();
-    osc1.type = 'sawtooth';
-    osc1.frequency.setValueAtTime(116.5, now);
-    osc1.frequency.linearRampToValueAtTime(110, now + dur);
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(116.5, now);
+      osc1.frequency.linearRampToValueAtTime(110, now + dur);
 
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(174.6, now);
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(174.6, now);
 
-    osc1.connect(filter);
-    osc2.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
 
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + dur + 0.04);
-    osc2.stop(now + dur + 0.04);
+      let ended = 0;
+      const onVoiceEnd = () => {
+        ended += 1;
+        if (ended >= 2) {
+          this.safeDisconnect(osc1, osc2, filter, gain);
+        }
+      };
+      osc1.onended = onVoiceEnd;
+      osc2.onended = onVoiceEnd;
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + dur + 0.04);
+      osc2.stop(now + dur + 0.04);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playSonarPing(matchRatio: number): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const freq = 260 + matchRatio * 260;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.28);
-    const v = this.vol(0.065);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.36);
+    try {
+      const now = ctx.currentTime;
+      const freq = 260 + matchRatio * 260;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.28);
+      const v = this.vol(0.065);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => this.safeDisconnect(osc, gain);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playSpark(): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const freqs = [920, 1480, 740];
-    freqs.forEach((f, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(f, now + idx * 0.03);
-      const v = this.vol(0.045);
-      gain.gain.setValueAtTime(v, now + idx * 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0005, now + idx * 0.03 + 0.05);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.03);
-      osc.stop(now + idx * 0.03 + 0.055);
-    });
+    try {
+      const now = ctx.currentTime;
+      const freqs = [920, 1480, 740];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f, now + idx * 0.03);
+        const v = this.vol(0.045);
+        gain.gain.setValueAtTime(v, now + idx * 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + idx * 0.03 + 0.05);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.onended = () => this.safeDisconnect(osc, gain);
+        osc.start(now + idx * 0.03);
+        osc.stop(now + idx * 0.03 + 0.055);
+      });
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playBrushNode(index: number): void {
@@ -456,102 +559,127 @@ class MinigameAudioSynth {
   public playClockChime(): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const notes = [659.25, 523.25, 587.33, 392.0];
-    notes.forEach((freq, i) => {
-      const t = now + i * 0.16;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      const v = this.vol(0.075);
-      gain.gain.setValueAtTime(0.0005, t);
-      gain.gain.linearRampToValueAtTime(v, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.42);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.45);
-    });
+    try {
+      const now = ctx.currentTime;
+      const notes = [659.25, 523.25, 587.33, 392.0];
+      notes.forEach((freq, i) => {
+        const t = now + i * 0.16;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        const v = this.vol(0.075);
+        gain.gain.setValueAtTime(0.0005, t);
+        gain.gain.linearRampToValueAtTime(v, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.onended = () => this.safeDisconnect(osc, gain);
+        osc.start(t);
+        osc.stop(t + 0.45);
+      });
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playWatchTick(eerie = false): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = eerie ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(eerie ? 1180 : 880, now);
-    osc.frequency.exponentialRampToValueAtTime(eerie ? 420 : 310, now + 0.028);
-    const v = this.vol(eerie ? 0.032 : 0.042);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.032);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.038);
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = eerie ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(eerie ? 1180 : 880, now);
+      osc.frequency.exponentialRampToValueAtTime(eerie ? 420 : 310, now + 0.028);
+      const v = this.vol(eerie ? 0.032 : 0.042);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.032);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => this.safeDisconnect(osc, gain);
+      osc.start(now);
+      osc.stop(now + 0.038);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playPunchSnap(): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(620, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.065);
-    const v = this.vol(0.07);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.072);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.08);
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.065);
+      const v = this.vol(0.07);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.072);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => this.safeDisconnect(osc, gain);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playHeavyThunk(): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(145, now);
-    osc.frequency.exponentialRampToValueAtTime(48, now + 0.14);
-    const v = this.vol(0.11);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.18);
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.14);
+      const v = this.vol(0.11);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => this.safeDisconnect(osc, gain);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   public playShatterChime(): void {
     const ctx = this.getCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const freqs = [1174.66, 1396.91, 1760, 2093];
-    freqs.forEach((f, idx) => {
-      const t = now + idx * 0.045;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, t);
-      const v = this.vol(0.055);
-      gain.gain.setValueAtTime(0.0005, t);
-      gain.gain.linearRampToValueAtTime(v, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.24);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.26);
-    });
+    try {
+      const now = ctx.currentTime;
+      const freqs = [1174.66, 1396.91, 1760, 2093];
+      freqs.forEach((f, idx) => {
+        const t = now + idx * 0.045;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        const v = this.vol(0.055);
+        gain.gain.setValueAtTime(0.0005, t);
+        gain.gain.linearRampToValueAtTime(v, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.onended = () => this.safeDisconnect(osc, gain);
+        osc.start(t);
+        osc.stop(t + 0.26);
+      });
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 }
 
@@ -6270,6 +6398,13 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
       minigameAudio.suspend();
     };
   }, [gameId, clearAllTimeouts]);
+
+  // Release AudioContext and visibility listener when modal host unmounts
+  useEffect(() => {
+    return () => {
+      minigameAudio.dispose();
+    };
+  }, []);
 
   // Fullscreen-first Escape & H hint toggle (guarded against editable inputs, modifiers, IME & external dialogs)
   useEffect(() => {

@@ -106,6 +106,8 @@ export interface WorldBgmStatus {
   instruments: string;
   skyLabel: string;
   muted: boolean;
+  externalMuted?: boolean;
+  externalMuteSources?: string[];
   volume: number;
   playing: boolean;
   ducked?: boolean;
@@ -251,7 +253,7 @@ class WorldBgmEngine {
   private cabinDecorTheme: FurnitureStyleId | null = null;
   private currentSky: WorldBgmSky = 'day';
   private muted = false;
-  private externalMuted = false;
+  private externalMuteSources = new Set<string>();
   private legacyBgmActive = false;
   private legacyBgmCleanup: (() => void) | null = null;
   private subBgmPrefsCleanup: (() => void) | null = null;
@@ -515,7 +517,14 @@ class WorldBgmEngine {
   }
 
   private isEffectivelyMuted(): boolean {
-    return this.muted || this.externalMuted || this.legacyBgmActive;
+    return this.muted || this.externalMuteSources.size > 0 || this.legacyBgmActive;
+  }
+
+  public hasExternalMuteOtherThan(source: string): boolean {
+    for (const s of this.externalMuteSources) {
+      if (s !== source) return true;
+    }
+    return false;
   }
 
   private getEffectivePlayerVolume(): number {
@@ -726,6 +735,8 @@ class WorldBgmEngine {
       instruments: track?.instruments ?? '工作室原声 (CC BY 4.0)',
       skyLabel: SKY_LABELS[this.currentSky],
       muted: this.muted,
+      externalMuted: this.externalMuteSources.size > 0,
+      externalMuteSources: Array.from(this.externalMuteSources),
       volume: this.volume,
       playing: this.isPlaying && !this.isEffectivelyMuted() && this.volume > 0.001 && this.currentZone !== null,
       ducked: this.ducked,
@@ -1434,7 +1445,7 @@ class WorldBgmEngine {
 
   public dispose(): void {
     this.isPlaying = false;
-    this.externalMuted = false;
+    this.externalMuteSources.clear();
     this.legacyBgmActive = false;
     this.ducked = false;
     if (this.legacyBgmCleanup) {
@@ -1522,14 +1533,27 @@ class WorldBgmEngine {
   }
 
   /**
-   * Transiently silences world BGM for an active overlay track (e.g. Magic Shop bard)
+   * Transiently silences world BGM for an active overlay track (e.g. Magic Shop bard,
+   * Music Box, K404 Lounge, Story Theater, Arcade Hub) using ref-counted source keys
    * without overwriting the user's persisted `bgmMuted` preference in localStorage.
    */
-  public setExternalMute(muted: boolean): void {
+  public setExternalMute(muted: boolean, source = 'default'): void {
+    const key = source || 'default';
+    const wasMuted = this.externalMuteSources.size > 0;
+    const prevSize = this.externalMuteSources.size;
     const next = Boolean(muted);
-    if (this.externalMuted === next) return;
-    this.externalMuted = next;
-    this.applyEffectiveMuteState(0.14);
+    if (next) {
+      this.externalMuteSources.add(key);
+    } else {
+      this.externalMuteSources.delete(key);
+    }
+    if (this.externalMuteSources.size === prevSize) return;
+    const isNowMuted = this.externalMuteSources.size > 0;
+    if (wasMuted !== isNowMuted) {
+      this.applyEffectiveMuteState(0.14);
+    } else {
+      this.emit();
+    }
   }
 
   public setVolume(v: number): void {

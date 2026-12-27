@@ -4,7 +4,7 @@ import { Sparkles, TrainFront, Volume2, VolumeX, X } from 'lucide-react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
-import { worldBgmEngine, type WorldBgmSky, type WorldBgmZone } from '../lib/worldBgm';
+import { worldBgmEngine } from '../lib/worldBgm';
 
 const FALLBACK_LOUNGE_PET: PetConfig = {
   name: '小橘',
@@ -1057,6 +1057,7 @@ export function K404LuxuryLoungeModal({
   const [drinkBanner, setDrinkBanner] = useState<{
     drink: LoungeDrinkDef;
     rewarded: boolean;
+    coinsEarned: number;
   } | null>(null);
   const [dailyRewardClaimed, setDailyRewardClaimed] = useState<boolean>(() =>
     hasClaimedDailyActivityToday('k404_lounge_drink')
@@ -1073,8 +1074,6 @@ export function K404LuxuryLoungeModal({
   const activeDrinkRef = useRef<LoungeDrinkDef | null>(activeDrink);
   const celebrateUntilRef = useRef<number>(0);
   const loungePlayerRef = useRef<StudioAudioPlayer | null>(null);
-  const travelingOutRef = useRef<boolean>(false);
-  const prevWorldBgmRef = useRef<{ zone: WorldBgmZone; sky: WorldBgmSky } | null>(null);
 
   // Free walkable movement, A* path queue, pet follow & pending interaction refs
   const actorRef = useRef<LoungeActorState>({
@@ -1121,8 +1120,8 @@ export function K404LuxuryLoungeModal({
       1
     );
     setCoins(result.coinsTotal);
-    setDailyRewardClaimed(true);
-    setDrinkBanner({ drink, rewarded: result.granted });
+    setDailyRewardClaimed(result.remainingToday === 0);
+    setDrinkBanner({ drink, rewarded: result.granted, coinsEarned: result.coinsEarned });
 
     if (result.granted) {
       soundEngine.playSecretUnlock();
@@ -1214,17 +1213,15 @@ export function K404LuxuryLoungeModal({
     soundEngine.playClick();
   }, []);
 
-  // Seamless Lounge Jazz BGM handoff (pauses worldBgmEngine while open, cleans up on close/unmount!)
+  // Seamless Lounge Jazz BGM handoff (ref-counted external mute while open, live settings sync, cleans up on close/unmount!)
   useEffect(() => {
     if (!open) return;
-    travelingOutRef.current = false;
     const status = worldBgmEngine.getStatus();
-    const resumeZone: WorldBgmZone = status.zone ?? currentZone ?? 'station';
-    prevWorldBgmRef.current = { zone: resumeZone, sky: status.sky };
     setLoungeMuted(status.muted);
 
-    // Stop outdoor/station/seaside BGM so two tracks never play simultaneously
-    worldBgmEngine.stop(0.3);
+    // Ref-counted external mute prevents Town BGM / sky ticks from bleeding over Lounge
+    // and guarantees closing from MidnightTrainGame never restarts Town BGM over Train BGM!
+    worldBgmEngine.setExternalMute(true, 'k404_lounge');
 
     if (!loungePlayerRef.current) {
       loungePlayerRef.current = new StudioAudioPlayer({
@@ -1246,15 +1243,18 @@ export function K404LuxuryLoungeModal({
       0.6
     );
 
+    const unsubBgm = worldBgmEngine.subscribe((s) => {
+      player.setVolume(s.volume, 0.08);
+      setLoungeMuted(s.muted);
+      player.setMuted(s.muted, 0.12);
+    });
+
     return () => {
+      unsubBgm();
       player.stop(0.25);
-      const prev = prevWorldBgmRef.current;
-      prevWorldBgmRef.current = null;
-      if (!travelingOutRef.current && prev) {
-        worldBgmEngine.playZone(prev.zone, prev.sky);
-      }
+      worldBgmEngine.setExternalMute(false, 'k404_lounge');
     };
-  }, [open, currentZone]);
+  }, [open]);
 
   const handleToggleLoungeMute = useCallback(() => {
     const nextMuted = !loungeMuted;
@@ -2026,7 +2026,7 @@ export function K404LuxuryLoungeModal({
                       {drinkBanner.rewarded ? (
                         <span className="inline-flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004] tabular-nums">
                           <PixelUiIcon name="honey" size={11} />
-                          <span>+12 蜜罐币</span>
+                          <span>+{drinkBanner.coinsEarned} 蜜罐币</span>
                         </span>
                       ) : (
                         <span className="shrink-0 text-[10px] text-[#f7c98e]">VIP 免费畅饮</span>
@@ -2053,7 +2053,6 @@ export function K404LuxuryLoungeModal({
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
-                        travelingOutRef.current = true;
                         loungePlayerRef.current?.stop(0.2);
                         onTravelTo('seaside');
                       }}
@@ -2068,7 +2067,6 @@ export function K404LuxuryLoungeModal({
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
-                        travelingOutRef.current = true;
                         loungePlayerRef.current?.stop(0.2);
                         onTravelTo('station');
                       }}

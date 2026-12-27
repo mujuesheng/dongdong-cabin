@@ -11,6 +11,7 @@ import {
   getTownHoneyCoins,
 } from '../lib/townEconomy';
 import {
+  DAILY_FREE_BRUSH_XP_CAP,
   PET_CARE_ACTIONS,
   PET_TITLE_TIERS,
   getLevelGiftCoins,
@@ -18,12 +19,13 @@ import {
   getPetLevelInfo,
   getPetTrickStatus,
   getTierMetaForLevel,
+  getTodayDateKey,
   isDailyFreeBrushAvailable,
   loadPetBondState,
   performPetCareAction,
   performPetTrick,
   recordPetPlayInteraction,
-  savePetBondState,
+  trySavePetBondState,
   type PetBondState,
   type PetCareActionId,
   type PetMood,
@@ -34,9 +36,14 @@ import {
   consumeCookedPantryDish,
   getCookingRecipeById,
   loadCookingState,
+  saveCookingState,
   type CookingRecipeDef,
   type CookingState,
 } from '../lib/townCooking';
+import {
+  loadGameplayLoopState,
+  saveGameplayLoopState,
+} from '../lib/townGameplayLoop';
 
 export interface PetCareModalProps {
   open: boolean;
@@ -481,6 +488,14 @@ export function PetCareModal({
     () => isDailyFreeBrushAvailable(bondState),
     [bondState]
   );
+  const todayBrushXpCount = useMemo(() => {
+    const todayKey = getTodayDateKey();
+    if (bondState.lastBrushDate === todayKey) {
+      return Math.max(0, Math.floor(bondState.dailyBrushXpCount ?? 0));
+    }
+    return bondState.lastFreeBrushDate === todayKey ? 1 : 0;
+  }, [bondState.lastBrushDate, bondState.dailyBrushXpCount, bondState.lastFreeBrushDate]);
+  const brushXpCapReached = todayBrushXpCount >= DAILY_FREE_BRUSH_XP_CAP;
   const trickStatus = useMemo(
     () => getPetTrickStatus(bondState),
     [bondState, trickRefreshTick]
@@ -560,8 +575,15 @@ export function PetCareModal({
       setCoins(getTownHoneyCoins());
       setTrickRefreshTick((n) => n + 1);
     };
+    const onCoinsChanged = () => {
+      setCoins(getTownHoneyCoins());
+    };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+    };
   }, [open, pet.name]);
 
   // Gentle cooldown countdown ticker for homemade dish feeding
@@ -1031,19 +1053,47 @@ export function PetCareModal({
       }
     }
 
-    const saved = savePetBondState({
+    const petSaveRes = trySavePetBondState({
       ...current,
       xp: nextXp,
       level: nextLevelInfo.level,
       feedsCount: current.feedsCount + 1,
       mood: 'ecstatic',
     });
+    if (!petSaveRes.ok) {
+      const latestCook = loadCookingState();
+      const restoredCookedPantry: Record<string, number> = {
+        ...(latestCook.cookedPantry ?? {}),
+        [dish.id]: Math.min(999, (latestCook.cookedPantry?.[dish.id] ?? 0) + 1),
+      };
+      const restoredCookState: CookingState = {
+        ...latestCook,
+        cookedPantry: restoredCookedPantry,
+      };
+      saveCookingState(restoredCookState);
+      setCookingState(restoredCookState);
+
+      const latestLoop = loadGameplayLoopState();
+      saveGameplayLoopState({
+        ...latestLoop,
+        dishPantry: {
+          ...latestLoop.dishPantry,
+          [dish.id]: Math.min(999, (latestLoop.dishPantry[dish.id] ?? 0) + 1),
+        },
+      });
+
+      soundEngine.playHurt();
+      const failLine = '存档写入失败，亲手料理已退回食橱，请稍后重试～';
+      setDialogue(failLine);
+      showToast('warn', '存档写入失败', failLine);
+      return;
+    }
 
     if (levelUpGiftCoins > 0) {
       addTownHoneyCoins(levelUpGiftCoins);
     }
 
-    setBondState(saved);
+    setBondState(petSaveRes.state);
     setCoins(getTownHoneyCoins());
     setNowMs(nowEpoch);
     setHomemadeCooldownUntil(nowEpoch + HOMEMADE_FEED_COOLDOWN_MS);
@@ -1469,8 +1519,10 @@ export function PetCareModal({
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2.5">
                   {PET_CARE_ACTIONS.map((action) => {
                     const isBrush = action.id === 'brush';
-                    const effectiveXp =
-                      isBrush && dailyBrushFree
+                    const isBrushCapped = isBrush && brushXpCapReached;
+                    const effectiveXp = isBrushCapped
+                      ? 0
+                      : isBrush && dailyBrushFree
                         ? (action.dailyFirstXp ?? action.xp)
                         : action.xp;
                     const canAfford = action.cost === 0 || coins >= action.cost;
@@ -1494,7 +1546,7 @@ export function PetCareModal({
                             <span className="text-xs font-black whitespace-nowrap text-[#2a170b]">
                               {action.name}
                             </span>
-                            {isBrush && dailyBrushFree && (
+                            {isBrush && dailyBrushFree && !isBrushCapped && (
                               <span className="shrink-0 border border-[#2a170b] bg-[#dc3b3b] px-1 py-0.5 text-[10px] font-black leading-none text-[#fff6f6]">
                                 首梳
                               </span>
@@ -1504,7 +1556,9 @@ export function PetCareModal({
 
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="border border-[#2a170b] bg-[#ffe4e6] px-1 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#9f1239]">
-                            +{effectiveXp} XP
+                            {isBrushCapped
+                              ? `+0 XP (今日已满 ${DAILY_FREE_BRUSH_XP_CAP}/${DAILY_FREE_BRUSH_XP_CAP})`
+                              : `+${effectiveXp} XP`}
                           </span>
                           <span
                             className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1 py-0.5 text-[10px] font-black leading-none tabular-nums ${
@@ -1528,9 +1582,11 @@ export function PetCareModal({
 
                         <div className="text-[10px] leading-tight font-bold text-[#754a26]">
                           {isBrush
-                            ? dailyBrushFree
-                              ? '今日首次免费双倍亲密度，温柔顺毛超治愈！'
-                              : '随时可免费温柔梳毛，增进每日陪伴默契～'
+                            ? isBrushCapped
+                              ? `今日 ${DAILY_FREE_BRUSH_XP_CAP}/${DAILY_FREE_BRUSH_XP_CAP} 次免费梳毛经验已满，仍可免费温柔顺毛互动～`
+                              : dailyBrushFree
+                                ? '今日首次免费双倍亲密度，温柔顺毛超治愈！'
+                                : `随时可免费温柔梳毛，增进每日陪伴默契（${todayBrushXpCount}/${DAILY_FREE_BRUSH_XP_CAP}）～`
                             : action.description}
                         </div>
                       </button>

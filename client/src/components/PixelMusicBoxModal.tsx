@@ -503,6 +503,7 @@ class MusicBoxSynthEngine {
   private echoFeedback: GainNode | null = null;
   private echoLowpass: BiquadFilterNode | null = null;
   private activeNodes = new Set<AudioScheduledSourceNode>();
+  private activeVoiceCleanups = new Set<() => void>();
   private sfxVolumeListenerCleanup: (() => void) | null = null;
 
   constructor() {
@@ -623,16 +624,51 @@ class MusicBoxSynthEngine {
     return this.ctx;
   }
 
+  public getContext(): AudioContext | null {
+    return this.ctx;
+  }
+
   public getCurrentTime(): number {
     const ctx = this.ensureContext();
     return ctx ? ctx.currentTime : 0;
   }
 
-  private trackNode(node: AudioScheduledSourceNode): void {
-    this.activeNodes.add(node);
-    node.onended = () => {
-      this.activeNodes.delete(node);
+  private registerVoice(
+    sources: AudioScheduledSourceNode[],
+    allNodes: AudioNode[],
+    longestSource: AudioScheduledSourceNode
+  ): void {
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      this.activeVoiceCleanups.delete(cleanup);
+      for (const src of sources) {
+        this.activeNodes.delete(src);
+      }
+      for (const node of allNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      }
     };
+    this.activeVoiceCleanups.add(cleanup);
+    for (const src of sources) {
+      this.activeNodes.add(src);
+      if (src !== longestSource) {
+        src.onended = () => {
+          this.activeNodes.delete(src);
+          try {
+            src.disconnect();
+          } catch {
+            // Ignore disconnect errors
+          }
+        };
+      }
+    }
+    longestSource.onended = cleanup;
   }
 
   public stopAllNotes(): void {
@@ -650,6 +686,10 @@ class MusicBoxSynthEngine {
       }
     }
     this.activeNodes.clear();
+    for (const cleanup of Array.from(this.activeVoiceCleanups)) {
+      cleanup();
+    }
+    this.activeVoiceCleanups.clear();
   }
 
   public dispose(): void {
@@ -782,9 +822,7 @@ class MusicBoxSynthEngine {
     osc2.stop(t + tail + 0.04);
     oscPing.stop(t + 0.12);
 
-    this.trackNode(osc1);
-    this.trackNode(osc2);
-    this.trackNode(oscPing);
+    this.registerVoice([osc1, osc2, oscPing], [osc1, osc2, oscPing, g2, gPing, amp], osc1);
   }
 
   /**
@@ -849,9 +887,11 @@ class MusicBoxSynthEngine {
     oscWarm.stop(t + tail + 0.04);
     oscHammer.stop(t + 0.035);
 
-    this.trackNode(oscBody);
-    this.trackNode(oscWarm);
-    this.trackNode(oscHammer);
+    this.registerVoice(
+      [oscBody, oscWarm, oscHammer],
+      [oscBody, oscWarm, oscHammer, gWarm, gHammer, lp, amp],
+      oscBody
+    );
   }
 
   /**
@@ -921,9 +961,11 @@ class MusicBoxSynthEngine {
     oscSilk.stop(t + tail + 0.05);
     lfo.stop(t + tail + 0.05);
 
-    this.trackNode(oscPluck);
-    this.trackNode(oscSilk);
-    this.trackNode(lfo);
+    this.registerVoice(
+      [oscPluck, oscSilk, lfo],
+      [oscPluck, oscSilk, lfo, gSilk, lfoGain, lp, amp],
+      oscPluck
+    );
   }
 
   /**
@@ -975,8 +1017,7 @@ class MusicBoxSynthEngine {
     oscSq.stop(t + tail + 0.03);
     oscSub.stop(t + tail + 0.03);
 
-    this.trackNode(oscSq);
-    this.trackNode(oscSub);
+    this.registerVoice([oscSq, oscSub], [oscSq, oscSub, gSub, lp, amp], oscSq);
   }
 }
 
@@ -1017,6 +1058,7 @@ export function PixelMusicBoxModal({
 
   // Lookahead scheduler refs
   const schedulerTimerRef = useRef<number | null>(null);
+  const runSchedulerRef = useRef<(() => void) | null>(null);
   const visualTimersRef = useRef<number[]>([]);
   const nextStepTimeRef = useRef<number>(0);
   const currentStepRef = useRef<number>(0);
@@ -1067,10 +1109,9 @@ export function PixelMusicBoxModal({
 
   // Gracefully pause/mute town BGM while studio plays, and restore cleanly
   const duckWorldBgm = useCallback(() => {
-    const status = worldBgmEngine.getStatus();
-    if (!status.muted && !pausedWorldBgmRef.current) {
+    if (!pausedWorldBgmRef.current) {
       pausedWorldBgmRef.current = true;
-      worldBgmEngine.setExternalMute(true);
+      worldBgmEngine.setExternalMute(true, 'music_box');
       setWorldBgmPausedByStudio(true);
     }
     if (soundEngine.bgmPlaying && !pausedLegacyBgmRef.current) {
@@ -1082,7 +1123,7 @@ export function PixelMusicBoxModal({
   const restoreWorldBgm = useCallback(() => {
     if (pausedWorldBgmRef.current) {
       pausedWorldBgmRef.current = false;
-      worldBgmEngine.setExternalMute(false);
+      worldBgmEngine.setExternalMute(false, 'music_box');
       setWorldBgmPausedByStudio(false);
     }
     if (pausedLegacyBgmRef.current) {
@@ -1108,6 +1149,7 @@ export function PixelMusicBoxModal({
         window.clearInterval(schedulerTimerRef.current);
         schedulerTimerRef.current = null;
       }
+      runSchedulerRef.current = null;
       clearVisualTimers();
 
       if (synthRef.current) {
@@ -1183,9 +1225,54 @@ export function PixelMusicBoxModal({
       }
     };
 
+    runSchedulerRef.current = runScheduler;
     runScheduler();
     schedulerTimerRef.current = window.setInterval(runScheduler, 25);
   }, [duckWorldBgm, getSynth]);
+
+  // Pause lookahead scheduler & suspend WebAudio context while tab is hidden, then realign cleanly on return
+  useEffect(() => {
+    if (!open || !isPlaying || typeof document === 'undefined') return;
+    let suspendedByVisibility = false;
+    const onVisibilityChange = () => {
+      if (!isPlayingRef.current) return;
+      const ctx = synthRef.current?.getContext() ?? null;
+      if (document.hidden) {
+        if (schedulerTimerRef.current !== null) {
+          window.clearInterval(schedulerTimerRef.current);
+          schedulerTimerRef.current = null;
+        }
+        clearVisualTimers();
+        if (ctx && ctx.state === 'running') {
+          suspendedByVisibility = true;
+          ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (!suspendedByVisibility && schedulerTimerRef.current !== null) return;
+      suspendedByVisibility = false;
+      const resumeScheduler = () => {
+        if (!isPlayingRef.current || document.hidden) return;
+        const activeCtx = synthRef.current?.getContext() ?? null;
+        if (!activeCtx || activeCtx.state === 'closed') return;
+        nextStepTimeRef.current = activeCtx.currentTime + 0.05;
+        const runScheduler = runSchedulerRef.current;
+        if (runScheduler && schedulerTimerRef.current === null) {
+          runScheduler();
+          schedulerTimerRef.current = window.setInterval(runScheduler, 25);
+        }
+      };
+      if (ctx && (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')) {
+        ctx.resume().then(resumeScheduler).catch(() => {});
+      } else {
+        resumeScheduler();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [open, isPlaying, clearVisualTimers]);
 
   const togglePlayback = useCallback(() => {
     if (isPlayingRef.current) {
@@ -1252,7 +1339,7 @@ export function PixelMusicBoxModal({
       }
       if (pausedWorldBgmRef.current) {
         pausedWorldBgmRef.current = false;
-        worldBgmEngine.setExternalMute(false);
+        worldBgmEngine.setExternalMute(false, 'music_box');
       }
       if (pausedLegacyBgmRef.current) {
         pausedLegacyBgmRef.current = false;

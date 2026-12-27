@@ -638,23 +638,41 @@ class StudyAmbientSynth {
     // Occasional gentle windowpane droplet pings
     const scheduleDroplet = () => {
       if (this.mode !== 'rain' || !this.ctx || !this.masterGain) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      const baseFreq = 980 + Math.random() * 1150;
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.32, now + 0.045);
+      if (this.ctx.state === 'running') {
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const baseFreq = 980 + Math.random() * 1150;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.32, now + 0.045);
 
-      const peak = 0.028 + Math.random() * 0.032;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(peak, now + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+          const peak = 0.028 + Math.random() * 0.032;
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(peak, now + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
 
-      osc.connect(g);
-      g.connect(this.masterGain);
-      osc.start(now);
-      osc.stop(now + 0.085);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          osc.onended = () => {
+            try {
+              osc.disconnect();
+            } catch {
+              // ignore
+            }
+            try {
+              g.disconnect();
+            } catch {
+              // ignore
+            }
+          };
+          osc.start(now);
+          osc.stop(now + 0.085);
+        } catch {
+          // Ignore AudioContext scheduling errors during state transitions
+        }
+      }
 
       const nextDelay = 340 + Math.random() * 980;
       this.ambientTimerId = window.setTimeout(scheduleDroplet, nextDelay);
@@ -698,28 +716,51 @@ class StudyAmbientSynth {
 
     const scheduleCrackle = () => {
       if (this.mode !== 'fireplace' || !this.ctx || !this.masterGain) return;
-      const now = this.ctx.currentTime;
-      const burst = this.ctx.createBufferSource();
-      burst.buffer = crackleBuf;
+      if (this.ctx.state === 'running') {
+        try {
+          const now = this.ctx.currentTime;
+          const burst = this.ctx.createBufferSource();
+          burst.buffer = crackleBuf;
 
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1400 + Math.random() * 2400;
-      bp.Q.value = 2.6;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 1400 + Math.random() * 2400;
+          bp.Q.value = 2.6;
 
-      const g = this.ctx.createGain();
-      const isPop = Math.random() < 0.28;
-      const dur = isPop ? 0.022 : 0.045;
-      const peak = isPop ? 0.24 + Math.random() * 0.18 : 0.08 + Math.random() * 0.09;
+          const g = this.ctx.createGain();
+          const isPop = Math.random() < 0.28;
+          const dur = isPop ? 0.022 : 0.045;
+          const peak = isPop ? 0.24 + Math.random() * 0.18 : 0.08 + Math.random() * 0.09;
 
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(peak, now + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(peak, now + 0.003);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
-      burst.connect(bp);
-      bp.connect(g);
-      g.connect(this.masterGain);
-      burst.start(now, Math.random() * 0.25, dur + 0.01);
+          burst.connect(bp);
+          bp.connect(g);
+          g.connect(this.masterGain);
+          burst.onended = () => {
+            try {
+              burst.disconnect();
+            } catch {
+              // ignore
+            }
+            try {
+              bp.disconnect();
+            } catch {
+              // ignore
+            }
+            try {
+              g.disconnect();
+            } catch {
+              // ignore
+            }
+          };
+          burst.start(now, Math.random() * 0.25, dur + 0.01);
+        } catch {
+          // Ignore AudioContext scheduling errors during state transitions
+        }
+      }
 
       const nextDelay = 120 + Math.random() * 680;
       this.ambientTimerId = window.setTimeout(scheduleCrackle, nextDelay);
@@ -1694,19 +1735,17 @@ export function PomodoroStudyModal({
   };
 
   const handleToggleTodo = (id: string) => {
-    setPersisted((prev) => {
-      const target = prev.todos.find((t) => t.id === id);
-      if (target && !target.done) {
-        soundEngine.playHeal();
-        spawnCelebrationBurst(8);
-      } else {
-        soundEngine.playClick();
-      }
-      return {
-        ...prev,
-        todos: prev.todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
-      };
-    });
+    const target = persistedRef.current.todos.find((t) => t.id === id);
+    if (target && !target.done) {
+      soundEngine.playHeal();
+      spawnCelebrationBurst(8);
+    } else {
+      soundEngine.playClick();
+    }
+    setPersisted((prev) => ({
+      ...prev,
+      todos: prev.todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+    }));
   };
 
   const handleDeleteTodo = (id: string) => {

@@ -60,6 +60,51 @@ export function buildLeetCodeWorkerSource(): string {
   return `
 'use strict';
 
+const _postMessage =
+  typeof self !== 'undefined' && typeof self.postMessage === 'function'
+    ? self.postMessage.bind(self)
+    : null;
+const _ObjectIs = Object.is;
+const _ArrayIsArray = Array.isArray;
+const _ObjectKeys = Object.keys;
+const _hasOwn = Object.prototype.hasOwnProperty;
+const _JSONStringify = JSON.stringify;
+const _JSONParse = JSON.parse;
+const _ArraySlice = Array.prototype.slice;
+const _ArraySort = Array.prototype.sort;
+const _perfNow =
+  typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now.bind(performance)
+    : () => Date.now();
+
+if (typeof self !== 'undefined') {
+  const _blockedGlobals = [
+    'fetch',
+    'XMLHttpRequest',
+    'WebSocket',
+    'EventSource',
+    'importScripts',
+    'indexedDB',
+    'caches',
+    'BroadcastChannel',
+    'postMessage',
+    'close',
+    'navigator',
+  ];
+  for (let i = 0; i < _blockedGlobals.length; i++) {
+    const _name = _blockedGlobals[i];
+    try {
+      Object.defineProperty(self, _name, {
+        value: undefined,
+        writable: false,
+        configurable: false,
+      });
+    } catch {
+      // Ignore non-configurable host properties
+    }
+  }
+}
+
 class ListNode {
   constructor(val = 0, next = null) {
     this.val = val;
@@ -85,7 +130,7 @@ class _Node {
 const Node = _Node;
 
 function buildList(arr) {
-  if (!Array.isArray(arr) || arr.length === 0) return null;
+  if (!_ArrayIsArray(arr) || arr.length === 0) return null;
   const dummy = new ListNode(0);
   let cur = dummy;
   for (let i = 0; i < arr.length; i++) {
@@ -110,7 +155,7 @@ function listToArray(head, limit = 10000) {
 }
 
 function buildTree(arr) {
-  if (!Array.isArray(arr) || arr.length === 0 || arr[0] === null || arr[0] === undefined) return null;
+  if (!_ArrayIsArray(arr) || arr.length === 0 || arr[0] === null || arr[0] === undefined) return null;
   const root = new TreeNode(arr[0]);
   const q = [root];
   let idx = 1;
@@ -155,20 +200,20 @@ function treeToArray(root, limit = 10000) {
 }
 
 function deepClone(v) {
-  return JSON.parse(JSON.stringify(v));
+  return _JSONParse(_JSONStringify(v));
 }
 
 function safeStringify(v) {
   if (v === undefined) return 'undefined';
   try {
-    return JSON.stringify(v);
+    return _JSONStringify(v);
   } catch {
     return String(v);
   }
 }
 
 function deepEqual(a, b, tol = 0) {
-  if (Object.is(a, b)) return true;
+  if (_ObjectIs(a, b)) return true;
   if (typeof a === 'number' && typeof b === 'number') {
     if (Number.isNaN(a) && Number.isNaN(b)) return true;
     if (a === 0 && b === 0) return true;
@@ -177,27 +222,29 @@ function deepEqual(a, b, tol = 0) {
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
     return false;
   }
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a)) {
+  if (_ArrayIsArray(a) !== _ArrayIsArray(b)) return false;
+  if (_ArrayIsArray(a)) {
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
       if (!deepEqual(a[i], b[i], tol)) return false;
     }
     return true;
   }
-  const ka = Object.keys(a);
-  const kb = Object.keys(b);
+  const ka = _ObjectKeys(a);
+  const kb = _ObjectKeys(b);
   if (ka.length !== kb.length) return false;
-  for (const k of ka) {
-    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+  for (let i = 0; i < ka.length; i++) {
+    const k = ka[i];
+    if (!_hasOwn.call(b, k)) return false;
     if (!deepEqual(a[k], b[k], tol)) return false;
   }
   return true;
 }
 
 function canonicalSort1D(arr) {
-  if (!Array.isArray(arr)) return arr;
-  return arr.slice().sort((x, y) => {
+  if (!_ArrayIsArray(arr)) return arr;
+  const copy = _ArraySlice.call(arr);
+  return _ArraySort.call(copy, (x, y) => {
     const sx = safeStringify(x);
     const sy = safeStringify(y);
     return sx < sy ? -1 : sx > sy ? 1 : 0;
@@ -205,8 +252,12 @@ function canonicalSort1D(arr) {
 }
 
 function canonicalSort2D(arr, sortInner) {
-  if (!Array.isArray(arr)) return arr;
-  const mapped = arr.map((row) => (sortInner && Array.isArray(row) ? canonicalSort1D(row) : row));
+  if (!_ArrayIsArray(arr)) return arr;
+  const mapped = [];
+  for (let i = 0; i < arr.length; i++) {
+    const row = arr[i];
+    mapped.push(sortInner && _ArrayIsArray(row) ? canonicalSort1D(row) : row);
+  }
   return canonicalSort1D(mapped);
 }
 
@@ -238,7 +289,7 @@ function verifyBalancedBST(root, expectedNums) {
 
 function runJudgePayload(payload) {
   const { code, funcName, judgeKind, judgeMeta = {}, testCases } = payload;
-  const tStart = performance.now();
+  const tStart = _perfNow();
   const cases = [];
 
   const logsRef = { list: [] };
@@ -272,7 +323,7 @@ function runJudgePayload(payload) {
       status: 'RE',
       passedCount: 0,
       totalCount: testCases.length,
-      runtimeMs: Math.max(1, Math.round(performance.now() - tStart)),
+      runtimeMs: Math.max(1, Math.round(_perfNow() - tStart)),
       cases: [
         {
           index: 0,
@@ -309,13 +360,13 @@ function runJudgePayload(payload) {
         actualDisplay = safeStringify(actual);
       } else if (judgeKind === 'unordered-array') {
         actual = userTarget(...args);
-        passed = Array.isArray(actual) && deepEqual(canonicalSort1D(actual), canonicalSort1D(tc.expected), tol);
+        passed = _ArrayIsArray(actual) && deepEqual(canonicalSort1D(actual), canonicalSort1D(tc.expected), tol);
         actualDisplay = safeStringify(actual);
       } else if (judgeKind === 'unordered-2d') {
         actual = userTarget(...args);
         const sortInner = Boolean(judgeMeta.sortInner);
         passed =
-          Array.isArray(actual) &&
+          _ArrayIsArray(actual) &&
           deepEqual(canonicalSort2D(actual, sortInner), canonicalSort2D(tc.expected, sortInner), tol);
         actualDisplay = safeStringify(actual);
       } else if (judgeKind === 'in-place-first-arg') {
@@ -526,7 +577,7 @@ function runJudgePayload(payload) {
     }
   }
 
-  const runtimeMs = Math.max(1, Math.round(performance.now() - tStart));
+  const runtimeMs = Math.max(1, Math.round(_perfNow() - tStart));
   const status = hasRuntimeError ? 'RE' : passedCount === testCases.length ? 'AC' : 'WA';
   return {
     status,
@@ -539,26 +590,31 @@ function runJudgePayload(payload) {
 
 if (typeof self !== 'undefined' && typeof self.onmessage !== 'undefined') {
   self.onmessage = function (ev) {
+    const token = ev && ev.data ? ev.data.token : undefined;
     try {
       const result = runJudgePayload(ev.data);
-      self.postMessage(result);
+      result.token = token;
+      if (_postMessage) _postMessage(result);
     } catch (err) {
-      self.postMessage({
-        status: 'RE',
-        passedCount: 0,
-        totalCount: (ev.data && ev.data.testCases && ev.data.testCases.length) || 0,
-        runtimeMs: 1,
-        cases: [
-          {
-            index: 0,
-            passed: false,
-            input: '判题引擎异常',
-            expected: '',
-            actual: '',
-            error: err && err.message ? err.message : String(err),
-          },
-        ],
-      });
+      if (_postMessage) {
+        _postMessage({
+          token,
+          status: 'RE',
+          passedCount: 0,
+          totalCount: (ev && ev.data && ev.data.testCases && ev.data.testCases.length) || 0,
+          runtimeMs: 1,
+          cases: [
+            {
+              index: 0,
+              passed: false,
+              input: '判题引擎异常',
+              expected: '',
+              actual: '',
+              error: err && err.message ? err.message : String(err),
+            },
+          ],
+        });
+      }
     }
   };
 }
@@ -648,12 +704,69 @@ export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promi
       });
     }, WORKER_TIMEOUT_MS);
 
-    worker.onmessage = (ev: MessageEvent<JudgeResult>) => {
+    const runToken =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+
+    worker.onmessage = (ev: MessageEvent<JudgeResult & { token?: string }>) => {
       if (settled) return;
+      const data = ev.data;
+      if (!data || data.token !== runToken) {
+        settled = true;
+        window.clearTimeout(timer);
+        cleanup();
+        resolve({
+          status: 'RE',
+          passedCount: 0,
+          totalCount: problem.testCases.length,
+          runtimeMs: 1,
+          cases: [
+            {
+              index: 0,
+              passed: false,
+              input: '沙箱完整性校验',
+              expected: '有效的判题结果令牌',
+              actual: '',
+              error: '检测到异常的沙箱消息令牌，已拒绝本次判题结果。',
+            },
+          ],
+        });
+        return;
+      }
       settled = true;
       window.clearTimeout(timer);
       cleanup();
-      resolve(ev.data);
+      const validCases = Array.isArray(data.cases) ? data.cases : [];
+      const verifiedPassedCount = validCases.filter((c) => Boolean(c && c.passed === true)).length;
+      const canAcceptAC =
+        data.status === 'AC' &&
+        data.totalCount === problem.testCases.length &&
+        validCases.length === problem.testCases.length &&
+        verifiedPassedCount === problem.testCases.length;
+      if (data.status === 'AC' && !canAcceptAC) {
+        resolve({
+          status: 'RE',
+          passedCount: Math.min(verifiedPassedCount, problem.testCases.length),
+          totalCount: problem.testCases.length,
+          runtimeMs: typeof data.runtimeMs === 'number' ? data.runtimeMs : 1,
+          cases: validCases.length
+            ? validCases
+            : [
+                {
+                  index: 0,
+                  passed: false,
+                  input: '沙箱完整性校验',
+                  expected: `完整执行 ${problem.testCases.length} 组用例`,
+                  actual: '',
+                  error: '判题结果与测试用例总数不一致，已拒绝 AC。',
+                },
+              ],
+        });
+        return;
+      }
+      const { token: _discardedToken, ...cleanResult } = data;
+      resolve(cleanResult);
     };
 
     worker.onerror = (ev: ErrorEvent) => {
@@ -681,6 +794,7 @@ export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promi
 
     try {
       worker.postMessage({
+        token: runToken,
         code: userCode,
         funcName: problem.funcName,
         judgeKind: problem.judgeKind,
@@ -727,7 +841,7 @@ function loadSharedAiConfig(): SharedAiConfig | null {
 
 export function hasConfiguredAiKey(): boolean {
   const cfg = loadSharedAiConfig();
-  return Boolean(cfg && cfg.apiKey && cfg.apiKey.trim().length > 6);
+  return Boolean(cfg && cfg.mode === 'ai' && cfg.apiKey && cfg.apiKey.trim().length > 6);
 }
 
 /**
@@ -860,7 +974,7 @@ export async function reviewLeetCodeSolution(
   const cfg = loadSharedAiConfig();
   const apiKey = cfg?.apiKey?.trim() || '';
 
-  if (!apiKey) {
+  if (cfg?.mode !== 'ai' || !apiKey) {
     return localFallback();
   }
 
@@ -884,9 +998,12 @@ export async function reviewLeetCodeSolution(
     if (provider === 'gemini') {
       const base = (cfg?.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
       const model = cfg?.model || 'gemini-2.0-flash';
-      const resp = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      const resp = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],

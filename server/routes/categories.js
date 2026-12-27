@@ -5,9 +5,9 @@ import { isAdminRequest, requireAdmin } from '../auth.js';
 const router = Router();
 
 router.get('/', (req, res) => {
-  const isAdmin = isAdminRequest(req);
-  const noteCond = isAdmin ? '1=1' : 'n.is_published = 1';
-  const resCond = isAdmin
+  const showPrivate = isAdminRequest(req) && req.query.publicOnly !== '1';
+  const noteCond = showPrivate ? '1=1' : 'n.is_published = 1';
+  const resCond = showPrivate
     ? 'r.is_inline_asset = 0'
     : 'r.is_inline_asset = 0 AND r.is_public = 1 AND (r.note_id IS NULL OR EXISTS (SELECT 1 FROM notes n2 WHERE n2.id = r.note_id AND n2.is_published = 1))';
 

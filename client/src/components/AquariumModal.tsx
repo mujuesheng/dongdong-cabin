@@ -80,12 +80,13 @@ function loadDailyFeedRecord(): AquariumDailyFeedRecord {
   }
 }
 
-function saveDailyFeedRecord(record: AquariumDailyFeedRecord): void {
-  if (typeof window === 'undefined') return;
+function saveDailyFeedRecord(record: AquariumDailyFeedRecord): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(AQUARIUM_DAILY_FEED_STORAGE_KEY, JSON.stringify(record));
+    return true;
   } catch {
-    // Ignore storage write restrictions
+    return false;
   }
 }
 
@@ -1652,16 +1653,20 @@ export function AquariumModal({
     if (dailyRewardsRef.current < MAX_DAILY_REWARDS) {
       const nextTowards = pelletsTowardsNextRef.current + 1;
       if (nextTowards >= PELLETS_PER_REWARD) {
-        pelletsTowardsNextRef.current = 0;
         const nextRewards = Math.min(MAX_DAILY_REWARDS, dailyRewardsRef.current + 1);
-        dailyRewardsRef.current = nextRewards;
-        setPelletsTowardsNext(0);
-        setDailyRewardsClaimed(nextRewards);
-        saveDailyFeedRecord({
+        const saved = saveDailyFeedRecord({
           date: today,
           rewardsClaimed: nextRewards,
           pelletsTowardsNext: 0,
         });
+        if (!saved) {
+          showToast('水族馆存档写入失败，暂未发放观赏奖励，请稍后重试。');
+          return;
+        }
+        pelletsTowardsNextRef.current = 0;
+        dailyRewardsRef.current = nextRewards;
+        setPelletsTowardsNext(0);
+        setDailyRewardsClaimed(nextRewards);
         const updatedCoins = addTownHoneyCoins(REWARD_COINS);
         setHoneyCoins(updatedCoins);
         soundEngine.playHeal();

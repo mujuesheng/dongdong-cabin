@@ -4,7 +4,7 @@
  *
  * Responsibilities:
  *  1. Patch `AndroidManifest.xml` for hardware acceleration, full orientation & config changes,
- *     and cleartext traffic support.
+ *     and disabled cleartext traffic.
  *  2. Patch `MainActivity.java` for immersive sticky fullscreen and immediate WebView audio playback
  *     (`setMediaPlaybackRequiresUserGesture(false)`).
  *  3. Copy generated pixel-art Furry Cabin icons into all Android mipmap densities and set the
@@ -55,7 +55,7 @@ function patchAndroidManifest() {
   xml = xml.replace(appTagRegex, (match) => {
     let updated = match;
     updated = upsertXmlAttr(updated, 'android:hardwareAccelerated', 'true');
-    updated = upsertXmlAttr(updated, 'android:usesCleartextTraffic', 'true');
+    updated = upsertXmlAttr(updated, 'android:usesCleartextTraffic', 'false');
     return updated;
   });
 
@@ -77,7 +77,7 @@ function patchAndroidManifest() {
   });
 
   fs.writeFileSync(MANIFEST_PATH, xml, 'utf8');
-  console.log('[configure-android] Patched AndroidManifest.xml (hardwareAccelerated, sensor orientation, configChanges, cleartext).');
+  console.log('[configure-android] Patched AndroidManifest.xml (hardwareAccelerated, sensor orientation, configChanges, usesCleartextTraffic=false).');
 }
 
 function findMainActivityPath() {

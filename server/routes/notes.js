@@ -63,6 +63,38 @@ function formatNoteRow(row) {
   };
 }
 
+function extractInlineResourceIds(content) {
+  const ids = new Set();
+  const re = /\/api\/resources\/(\d+)\/view\b/g;
+  const text = String(content || '');
+  let match;
+  while ((match = re.exec(text)) !== null) {
+    const num = Number(match[1]);
+    if (Number.isInteger(num) && num > 0) {
+      ids.add(num);
+    }
+  }
+  return [...ids];
+}
+
+function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = false) {
+  const isPublicFlag = isPublished ? 1 : 0;
+  const referencedIds = extractInlineResourceIds(content);
+  if (referencedIds.length > 0) {
+    const bindStmt = db.prepare(
+      'UPDATE resources SET note_id = ?, is_public = ? WHERE id = ? AND is_inline_asset = 1 AND note_id IS NULL'
+    );
+    for (const resId of referencedIds) {
+      bindStmt.run(noteId, isPublicFlag, resId);
+    }
+  }
+  if (syncExisting) {
+    db.prepare(
+      'UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 1'
+    ).run(isPublicFlag, noteId);
+  }
+}
+
 router.get('/tags', (req, res) => {
   const isAdmin = isAdminRequest(req);
   const rows = db
@@ -233,24 +265,26 @@ router.get('/:id/download', (req, res) => {
 });
 
 router.post('/', requireAdmin, (req, res) => {
-  const {
-    title,
-    summary = '',
-    content = '',
-    category_id = null,
-    tags = [],
-    is_published = true,
-    is_pinned = false,
-  } = req.body || {};
+  const body = req.body || {};
+  const title = body.title;
+  const summary = body.summary ?? '';
+  const content = body.content ?? '';
+  const category_id = body.category_id ?? null;
+  const tags = body.tags ?? [];
+  const is_published = body.is_published ?? true;
+  const is_pinned = body.is_pinned ?? false;
 
   if (!title || typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '笔记标题不能为空' });
   }
+  if (typeof summary !== 'string' || typeof content !== 'string') {
+    return res.status(400).json({ error: '笔记内容格式无效' });
+  }
 
   const normalizedTags = normalizeTagsInput(tags);
   const autoSummary =
-    String(summary).trim() ||
-    String(content)
+    summary.trim() ||
+    content
       .replace(/```[\s\S]*?```/g, '')
       .replace(/[#>*`!\[\]()_-]+/g, ' ')
       .replace(/\s+/g, ' ')
@@ -272,7 +306,7 @@ router.post('/', requireAdmin, (req, res) => {
       .run(
         title.trim(),
         autoSummary,
-        String(content),
+        content,
         categoryParsed.value,
         JSON.stringify(normalizedTags),
         is_published ? 1 : 0,
@@ -285,9 +319,12 @@ router.post('/', requireAdmin, (req, res) => {
     throw err;
   }
 
+  const createdNoteId = Number(result.lastInsertRowid);
+  bindAndSyncInlineAssets(createdNoteId, content, Boolean(is_published), false);
+
   const created = db
     .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')
-    .get(result.lastInsertRowid);
+    .get(createdNoteId);
 
   res.status(201).json(formatNoteRow(created));
 });
@@ -299,24 +336,26 @@ router.put('/:id', requireAdmin, (req, res) => {
     return res.status(404).json({ error: '笔记不存在' });
   }
 
-  const {
-    title = existing.title,
-    summary = existing.summary,
-    content = existing.content,
-    category_id = existing.category_id,
-    tags = parseTags(existing.tags),
-    is_published = Boolean(existing.is_published),
-    is_pinned = Boolean(existing.is_pinned),
-  } = req.body || {};
+  const body = req.body || {};
+  const title = body.title ?? existing.title;
+  const summary = body.summary ?? existing.summary ?? '';
+  const content = body.content ?? existing.content ?? '';
+  const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
+  const tags = body.tags ?? parseTags(existing.tags);
+  const is_published = body.is_published ?? Boolean(existing.is_published);
+  const is_pinned = body.is_pinned ?? Boolean(existing.is_pinned);
 
-  if (!String(title).trim()) {
+  if (typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '笔记标题不能为空' });
+  }
+  if (typeof summary !== 'string' || typeof content !== 'string') {
+    return res.status(400).json({ error: '笔记内容格式无效' });
   }
 
   const normalizedTags = normalizeTagsInput(tags);
   const autoSummary =
-    String(summary).trim() ||
-    String(content)
+    summary.trim() ||
+    content
       .replace(/```[\s\S]*?```/g, '')
       .replace(/[#>*`!\[\]()_-]+/g, ' ')
       .replace(/\s+/g, ' ')
@@ -342,9 +381,9 @@ router.put('/:id', requireAdmin, (req, res) => {
         updated_at = datetime('now', 'localtime')
       WHERE id = ?
     `).run(
-      String(title).trim(),
+      title.trim(),
       autoSummary,
-      String(content),
+      content,
       categoryParsed.value,
       JSON.stringify(normalizedTags),
       is_published ? 1 : 0,
@@ -357,6 +396,8 @@ router.put('/:id', requireAdmin, (req, res) => {
     }
     throw err;
   }
+
+  bindAndSyncInlineAssets(id, content, Boolean(is_published), true);
 
   const updated = db
     .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')

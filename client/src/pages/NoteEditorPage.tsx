@@ -224,11 +224,13 @@ export function NoteEditorPage() {
   const handleUploadInlineImage = async (file: File) => {
     try {
       const [res] = await api.uploadResources([file], {
-        is_public: true,
+        note_id: isEdit && id ? Number(id) : null,
+        is_public: isPublished,
         is_inline_asset: true,
       });
       if (res) {
-        setContent((prev) => `${prev}\n\n![${res.title}](${res.view_url})\n`);
+        const safeAlt = res.title.replace(/[\[\]]/g, '\\$&');
+        setContent((prev) => `${prev}\n\n![${safeAlt}](${res.view_url})\n`);
         notify('图片已上传并插入正文');
       }
     } catch {
@@ -287,9 +289,13 @@ export function NoteEditorPage() {
                         category_id: categoryId ? Number(categoryId) : null,
                         is_public: isPublished,
                       });
+                      await refreshSettings();
+                      if (!mountedRef.current) return;
                       notify(`已挂载 ${files.length} 个附件到本篇笔记`);
                     } catch {
-                      notify('附件上传失败', 'error');
+                      if (mountedRef.current) {
+                        notify('附件上传失败', 'error');
+                      }
                     }
                   }}
                 />

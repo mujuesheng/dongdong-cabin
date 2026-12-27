@@ -403,6 +403,7 @@ function normalizeLatexInput(raw: string): string {
     .replace(/÷/g, '/')
     .replace(/π/g, '\\pi')
     .replace(/∞/g, '\\infty')
+    .replace(/\\(?:d|t|c)?frac([0-9])([0-9])/g, '\\frac{$1}{$2}')
     .replace(/（/g, '(')
     .replace(/）/g, ')');
   return s;
@@ -808,18 +809,36 @@ class LatexMathParser {
 
     if (tok.kind === 'func') {
       const fnName = this.consume().value;
-      // Support trig/log power shorthand like \sin^2 x or \cos^2(x) or \ln^2 x
+      // Support trig/log power shorthand like \sin^2 x or \cos^2(x) or \ln^2 x,
+      // and inverse function notation like \sin^{-1} x -> \arcsin(x)
       let powerExp: MathAstNode | null = null;
       if (this.peek().kind === 'op' && this.peek().value === '^') {
         this.consume();
         powerExp = this.parseExponent();
       }
       const arg = this.parseFunctionArg();
-      const callNode: MathAstNode = { type: 'func', name: fnName, arg };
       if (powerExp) {
+        const isNegOne =
+          (powerExp.type === 'unary' &&
+            powerExp.op === '-' &&
+            powerExp.arg.type === 'num' &&
+            powerExp.arg.value === 1) ||
+          (powerExp.type === 'num' && powerExp.value === -1);
+        const inverseMap: Record<string, string> = {
+          sin: 'arcsin',
+          cos: 'arccos',
+          tan: 'arctan',
+          sinh: 'arsinh',
+          cosh: 'arcosh',
+          tanh: 'artanh',
+        };
+        if (isNegOne && Object.prototype.hasOwnProperty.call(inverseMap, fnName)) {
+          return { type: 'func', name: inverseMap[fnName], arg };
+        }
+        const callNode: MathAstNode = { type: 'func', name: fnName, arg };
         return { type: 'binary', op: '^', left: callNode, right: powerExp };
       }
-      return callNode;
+      return { type: 'func', name: fnName, arg };
     }
 
     if (tok.kind === 'lparen') {
@@ -1066,13 +1085,13 @@ export function extractCandidateAnswer(submission: string): string {
   }
 
   // Priority 2: explicit conclusion line (答： / 答案： / 结论： / \therefore)
-  // Only accept a single-line match if no later $$...$$ display math block follows it.
+  // Only accept a single-line match if no later math block follows it and it parses as valid math.
   const conclusionMatches = [...trimmed.matchAll(/(?:答|答案|结论|结果|故|因此|\\therefore)\s*[：:]?\s*([^\n]+)/gi)];
   if (conclusionMatches.length > 0) {
     const lastMatch = conclusionMatches[conclusionMatches.length - 1];
     const matchEnd = (lastMatch.index ?? 0) + lastMatch[0].length;
-    const hasLaterDisplayBlock = /\$\$[^$]+\$\$/.test(trimmed.slice(matchEnd));
-    if (!hasLaterDisplayBlock) {
+    const hasLaterMathBlock = /\$\$[\s\S]+?\$\$|\$[^$\n]+\$/.test(trimmed.slice(matchEnd));
+    if (!hasLaterMathBlock) {
       const lastLine = lastMatch[1].trim();
       // Prefer the last $...$ block inside that line if present
       const mathBlocks = [...lastLine.matchAll(/\$\$?([^$]+)\$\$?/g)];
@@ -1081,7 +1100,9 @@ export function extractCandidateAnswer(submission: string): string {
       const eqPos = candidateRaw.lastIndexOf('=');
       const rhs = eqPos !== -1 ? candidateRaw.slice(eqPos + 1) : candidateRaw;
       const cleaned = stripTrailingPunctuation(rhs);
-      if (cleaned) return cleaned;
+      if (cleaned && parseLatexMathAst(stripConstantC(cleaned, []).cleaned)) {
+        return cleaned;
+      }
     }
   }
 
@@ -1196,7 +1217,30 @@ export function checkNumericEquivalence(
   if (problem.evalSpec.upToConstant) {
     const stripped = stripConstantC(extractedRaw, problem.evalSpec.vars);
     candidateExpr = stripped.cleaned;
-    hasC = stripped.hasC || /\+\s*[Cc]\b/.test(submission);
+    let hasTrailingBoxedC = false;
+    const trimmedSub = submission.trim();
+    const lastBoxedIdx = trimmedSub.lastIndexOf('\\boxed{');
+    if (lastBoxedIdx !== -1) {
+      const openIdx = lastBoxedIdx + '\\boxed'.length;
+      let depth = 0;
+      let closeIdx = -1;
+      for (let i = openIdx; i < trimmedSub.length; i++) {
+        if (trimmedSub[i] === '{') depth++;
+        else if (trimmedSub[i] === '}') {
+          depth--;
+          if (depth === 0) {
+            closeIdx = i;
+            break;
+          }
+        }
+      }
+      if (closeIdx !== -1) {
+        hasTrailingBoxedC = /^\s*[+-]\s*\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?\b/.test(
+          trimmedSub.slice(closeIdx + 1)
+        );
+      }
+    }
+    hasC = stripped.hasC || hasTrailingBoxedC;
   }
 
   const candAst = parseLatexMathAst(candidateExpr);
@@ -1626,7 +1670,7 @@ export async function gradeDemidovichSubmission(
 ): Promise<DemidovichGradeReport> {
   const localReport = gradeLocally(problem, submission);
 
-  if (config.mode !== 'ai') {
+  if (!submission.trim() || config.mode !== 'ai') {
     return localReport;
   }
 
@@ -1650,10 +1694,13 @@ export async function gradeDemidovichSubmission(
     let rawText = '';
 
     if (config.provider === 'gemini') {
-      const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],

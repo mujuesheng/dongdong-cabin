@@ -13,13 +13,33 @@ export interface TocHeading {
   level: number;
 }
 
+function cleanHeadingMarkdown(raw: string): string {
+  return raw
+    .replace(/\s+#*$/, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\$([^$]+)\$/g, (_, m: string) =>
+      m
+        .replace(/\\to\b|\\rightarrow\b/g, '→')
+        .replace(/\\times\b/g, '×')
+        .replace(/\\cdot\b/g, '·')
+        .replace(/\\text\{([^}]*)\}/g, '$1')
+        .replace(/\\[a-zA-Z]+/g, '')
+        .replace(/[{}]/g, '')
+        .trim()
+    )
+    .replace(/[*_`~]/g, '')
+    .trim();
+}
+
 export function slugifyHeading(text: string): string {
   return text
     .toLowerCase()
     .trim()
     .replace(/[^\u4e00-\u9fa5a-z0-9\s-]/g, '')
     .replace(/\s+/g, '-')
-    .replace(/-+/g, '-');
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
 }
 
 export function extractHeadings(markdown: string): TocHeading[] {
@@ -38,13 +58,13 @@ export function extractHeadings(markdown: string): TocHeading[] {
     const match = /^(#{1,3})\s+(.+)$/.exec(line.trim());
     if (match) {
       const level = match[1].length;
-      const rawText = match[2].replace(/\s+#*$/, '').replace(/[*_`~]/g, '').trim();
-      if (!rawText) continue;
-      const base = slugifyHeading(rawText) || `section-${headings.length + 1}`;
+      const text = cleanHeadingMarkdown(match[2]);
+      if (!text) continue;
+      const base = slugifyHeading(text) || `section-${headings.length + 1}`;
       const count = used.get(base) || 0;
       used.set(base, count + 1);
       const id = count === 0 ? base : `${base}-${count}`;
-      headings.push({ id, text: rawText, level });
+      headings.push({ id, text, level });
     }
   }
   return headings;
@@ -126,15 +146,26 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
   }, [content]);
 
   let headingCursor = 0;
-  const nextHeadingId = (level: number, children: React.ReactNode) => {
+  const nextHeadingId = (level: number, children: React.ReactNode): string | undefined => {
     const text = getNodeText(children).trim();
+    const normalized = slugifyHeading(text);
     for (let i = headingCursor; i < headingIds.length; i++) {
-      if (headingIds[i].level === level && headingIds[i].text === text) {
+      if (
+        headingIds[i].level === level &&
+        (headingIds[i].text === text ||
+          (normalized !== '' && slugifyHeading(headingIds[i].text) === normalized))
+      ) {
         headingCursor = i + 1;
         return headingIds[i].id;
       }
     }
-    return slugifyHeading(text) || undefined;
+    for (let i = headingCursor; i < headingIds.length; i++) {
+      if (headingIds[i].level === level) {
+        headingCursor = i + 1;
+        return headingIds[i].id;
+      }
+    }
+    return normalized || undefined;
   };
 
   return (

@@ -339,6 +339,18 @@ class HorrorAudioEngine {
     }
   }
 
+  private disconnectOnEnded(source: AudioScheduledSourceNode, nodes: AudioNode[]): void {
+    source.onended = () => {
+      for (const node of nodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      }
+    };
+  }
+
   private vol(): number {
     return Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   }
@@ -361,6 +373,7 @@ class HorrorAudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      this.disconnectOnEnded(osc, [osc, gain]);
       osc.start(now);
       osc.stop(now + 0.07);
     } catch {
@@ -396,6 +409,7 @@ class HorrorAudioEngine {
       src.connect(hp);
       hp.connect(gain);
       gain.connect(ctx.destination);
+      this.disconnectOnEnded(src, [src, hp, gain]);
       src.start(now);
     } catch {
       // Guard against WebAudio InvalidStateError
@@ -423,6 +437,7 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now);
         osc.stop(now + decay + 0.02);
       }
@@ -453,6 +468,7 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now);
         osc.stop(now + decay + 0.03);
       }
@@ -484,6 +500,7 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now + offset);
         osc.stop(now + offset + 0.085);
       }
@@ -518,6 +535,7 @@ class HorrorAudioEngine {
       tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
       tick.connect(tickGain);
       tickGain.connect(ctx.destination);
+      this.disconnectOnEnded(tick, [tick, tickGain]);
       tick.start(now);
       tick.stop(now + 0.05);
 
@@ -536,6 +554,7 @@ class HorrorAudioEngine {
       clunk.connect(lp);
       lp.connect(clunkGain);
       clunkGain.connect(ctx.destination);
+      this.disconnectOnEnded(clunk, [clunk, lp, clunkGain]);
       clunk.start(now + 0.14);
       clunk.stop(now + 0.38);
     } catch {
@@ -582,6 +601,7 @@ class HorrorAudioEngine {
       noise.connect(lp);
       lp.connect(gain);
       gain.connect(ctx.destination);
+      this.disconnectOnEnded(noise, [noise, lp, gain]);
       noise.start(now);
 
       // 2. Sub-bass mechanical vibration oscillator (48Hz -> 36Hz)
@@ -595,6 +615,7 @@ class HorrorAudioEngine {
       subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       sub.connect(subGain);
       subGain.connect(ctx.destination);
+      this.disconnectOnEnded(sub, [sub, subGain]);
       sub.start(now);
       sub.stop(now + dur + 0.05);
 
@@ -609,6 +630,7 @@ class HorrorAudioEngine {
       thudGain.gain.exponentialRampToValueAtTime(0.001, thudTime + 0.22);
       thud.connect(thudGain);
       thudGain.connect(ctx.destination);
+      this.disconnectOnEnded(thud, [thud, thudGain]);
       thud.start(thudTime);
       thud.stop(thudTime + 0.24);
     } catch {
@@ -638,6 +660,7 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(t0);
         osc.stop(t0 + 0.08);
       }
@@ -669,6 +692,7 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.19);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now + offset);
         osc.stop(now + offset + 0.21);
       }
@@ -706,6 +730,8 @@ class HorrorAudioEngine {
       osc2.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
+      this.disconnectOnEnded(osc2, [osc2]);
+      this.disconnectOnEnded(osc1, [osc1, osc2, filter, gain]);
       osc1.start(now);
       osc2.start(now);
       osc1.stop(now + 0.58);
@@ -734,6 +760,7 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4 - idx * 0.18);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now);
         osc.stop(now + 1.45);
       });
@@ -768,6 +795,7 @@ class HorrorAudioEngine {
       src.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
+      this.disconnectOnEnded(src, [src, filter, gain]);
       src.start(now);
     } catch {
       // Guard against WebAudio InvalidStateError
@@ -798,6 +826,7 @@ class HorrorAudioEngine {
         osc.connect(lp);
         lp.connect(gain);
         gain.connect(ctx.destination);
+        this.disconnectOnEnded(osc, [osc, lp, gain]);
         osc.start(now);
         osc.stop(now + 0.6);
       }
@@ -831,6 +860,7 @@ class HorrorAudioEngine {
       humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
       hum.connect(humGain);
       humGain.connect(ctx.destination);
+      this.disconnectOnEnded(hum, [hum, humGain]);
       hum.start(now);
       hum.stop(now + 0.86);
 
@@ -845,6 +875,7 @@ class HorrorAudioEngine {
       beatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
       beat.connect(beatGain);
       beatGain.connect(ctx.destination);
+      this.disconnectOnEnded(beat, [beat, beatGain]);
       beat.start(now + 0.22);
       beat.stop(now + 0.48);
 
@@ -859,6 +890,7 @@ class HorrorAudioEngine {
       boxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
       box.connect(boxGain);
       boxGain.connect(ctx.destination);
+      this.disconnectOnEnded(box, [box, boxGain]);
       box.start(now + 0.08);
       box.stop(now + 0.75);
     } catch {
@@ -900,6 +932,7 @@ class HorrorAudioEngine {
         src.connect(bp);
         bp.connect(g);
         g.connect(ctx.destination);
+        this.disconnectOnEnded(src, [src, bp, g]);
         src.start(now + offset);
       }
 
@@ -913,6 +946,7 @@ class HorrorAudioEngine {
       tg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
       thud.connect(tg);
       tg.connect(ctx.destination);
+      this.disconnectOnEnded(thud, [thud, tg]);
       thud.start(now + 0.08);
       thud.stop(now + 0.48);
     } catch {
@@ -958,11 +992,13 @@ class HorrorAudioEngine {
       subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
       sub.connect(subGain);
       subGain.connect(ctx.destination);
+      this.disconnectOnEnded(sub, [sub, subGain]);
       sub.start(now);
       sub.stop(now + 0.58);
 
       // 2. Razor-sharp distorted horror shriek cluster (screaming formant + minor-2nd clash)
       const freqs = [466.16, 493.88, 698.46, 739.99, 1396.91, 1975.53];
+      let remainingShriekVoices = freqs.length;
       freqs.forEach((f, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -982,6 +1018,25 @@ class HorrorAudioEngine {
         osc.connect(bp);
         bp.connect(gain);
         gain.connect(shaper);
+        osc.onended = () => {
+          for (const node of [osc, bp, gain]) {
+            try {
+              node.disconnect();
+            } catch {
+              // Ignore disconnect errors
+            }
+          }
+          remainingShriekVoices -= 1;
+          if (remainingShriekVoices <= 0) {
+            for (const sharedNode of [shaper, masterLim]) {
+              try {
+                sharedNode.disconnect();
+              } catch {
+                // Ignore disconnect errors
+              }
+            }
+          }
+        };
         osc.start(now);
         osc.stop(now + 1.0);
       });
@@ -1009,6 +1064,7 @@ class HorrorAudioEngine {
       noise.connect(hp);
       hp.connect(ng);
       ng.connect(ctx.destination);
+      this.disconnectOnEnded(noise, [noise, hp, ng]);
       noise.start(now);
     } catch {
       // Guard against WebAudio InvalidStateError

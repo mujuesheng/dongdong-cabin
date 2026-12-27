@@ -249,6 +249,21 @@ export function disposeHorrorChaseAudio(): void {
 
 export const dispose = disposeHorrorChaseAudio;
 
+function disconnectChaseNodesOnEnded(
+  source: AudioScheduledSourceNode,
+  nodes: AudioNode[]
+): void {
+  source.onended = () => {
+    for (const node of nodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+    }
+  };
+}
+
 /** Deep guttural demonic roar + stone crumble when the blood-eyed entity crawls out! */
 export function playMonsterSpawnRoar(): void {
   const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
@@ -296,6 +311,8 @@ export function playMonsterSpawnRoar(): void {
 
     car.connect(filt);
     filt.connect(shaper);
+    disconnectChaseNodesOnEnded(mod, [mod, modGain]);
+    disconnectChaseNodesOnEnded(car, [car, mod, modGain, filt, shaper, master]);
     mod.start(now);
     car.start(now);
     mod.stop(now + 1.15);
@@ -322,6 +339,7 @@ export function playMonsterSpawnRoar(): void {
     n.connect(bp);
     bp.connect(ng);
     ng.connect(ctx.destination);
+    disconnectChaseNodesOnEnded(n, [n, bp, ng]);
     n.start(now);
   } catch {
     // Guard against WebAudio InvalidStateError in RAF / suspended contexts
@@ -351,6 +369,7 @@ function playProximityHeartbeat(proximity: number): void {
       g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
       osc.connect(g);
       g.connect(ctx.destination);
+      disconnectChaseNodesOnEnded(osc, [osc, g]);
       osc.start(now + offset);
       osc.stop(now + offset + 0.18);
     }
@@ -377,6 +396,7 @@ export function playChaseEscapeSlam(): void {
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
     thud.connect(g);
     g.connect(ctx.destination);
+    disconnectChaseNodesOnEnded(thud, [thud, g]);
     thud.start(now);
     thud.stop(now + 0.28);
 
@@ -390,6 +410,7 @@ export function playChaseEscapeSlam(): void {
     cg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     click.connect(cg);
     cg.connect(ctx.destination);
+    disconnectChaseNodesOnEnded(click, [click, cg]);
     click.start(now + 0.06);
     click.stop(now + 0.13);
   } catch {

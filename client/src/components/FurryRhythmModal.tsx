@@ -1189,30 +1189,38 @@ class RhythmAudioController {
   public playHitSfx(judgment: JudgmentType, midi: number, fever: boolean): void {
     const ctx = this.ctx;
     const dest = this.masterGain;
-    if (!ctx || !dest || this.muted) return;
-    const now = ctx.currentTime;
+    if (!ctx || !dest || this.muted || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
 
-    if (judgment === 'MISS') {
-      this.scheduleOsc(ctx, dest, 125, now, 0.11, 'sawtooth', 0.09, 0);
-      return;
-    }
+      if (judgment === 'MISS') {
+        this.scheduleOsc(ctx, dest, 125, now, 0.11, 'sawtooth', 0.09, 0);
+        return;
+      }
 
-    const baseFreq = midiToFreq(midi + (fever ? 12 : 0));
-    if (judgment === 'PERFECT') {
-      this.scheduleOsc(ctx, dest, baseFreq, now, 0.075, 'triangle', 0.12, 0);
-      this.scheduleOsc(ctx, dest, baseFreq * 1.5, now + 0.012, 0.085, 'sine', 0.08, 0);
-    } else if (judgment === 'GREAT') {
-      this.scheduleOsc(ctx, dest, baseFreq, now, 0.065, 'triangle', 0.095, 0);
-    } else {
-      this.scheduleOsc(ctx, dest, baseFreq * 0.75, now, 0.055, 'sine', 0.07, 0);
+      const baseFreq = midiToFreq(midi + (fever ? 12 : 0));
+      if (judgment === 'PERFECT') {
+        this.scheduleOsc(ctx, dest, baseFreq, now, 0.075, 'triangle', 0.12, 0);
+        this.scheduleOsc(ctx, dest, baseFreq * 1.5, now + 0.012, 0.085, 'sine', 0.08, 0);
+      } else if (judgment === 'GREAT') {
+        this.scheduleOsc(ctx, dest, baseFreq, now, 0.065, 'triangle', 0.095, 0);
+      } else {
+        this.scheduleOsc(ctx, dest, baseFreq * 0.75, now, 0.055, 'sine', 0.07, 0);
+      }
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
     }
   }
 
   public playEmptyTap(): void {
     const ctx = this.ctx;
     const dest = this.masterGain;
-    if (!ctx || !dest || this.muted) return;
-    this.scheduleOsc(ctx, dest, 260, ctx.currentTime, 0.032, 'triangle', 0.04, 0);
+    if (!ctx || !dest || this.muted || ctx.state !== 'running') return;
+    try {
+      this.scheduleOsc(ctx, dest, 260, ctx.currentTime, 0.032, 'triangle', 0.04, 0);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   private scheduleOsc(
@@ -1225,21 +1233,37 @@ class RhythmAudioController {
     volume: number,
     detuneCents: number
   ): void {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = wave;
-    osc.frequency.setValueAtTime(freq, startTime);
-    if (detuneCents) osc.detune.setValueAtTime(detuneCents, startTime);
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, startTime);
+      if (detuneCents) osc.detune.setValueAtTime(detuneCents, startTime);
 
-    const safeDur = Math.max(0.03, durSec);
-    gain.gain.setValueAtTime(0.0008, startTime);
-    gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.012, safeDur * 0.2));
-    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + safeDur);
+      const safeDur = Math.max(0.03, durSec);
+      gain.gain.setValueAtTime(0.0008, startTime);
+      gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.012, safeDur * 0.2));
+      gain.gain.exponentialRampToValueAtTime(0.0008, startTime + safeDur);
 
-    osc.connect(gain);
-    gain.connect(dest);
-    osc.start(startTime);
-    osc.stop(startTime + safeDur + 0.02);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+        } catch {
+          // ignore
+        }
+        try {
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      osc.start(startTime);
+      osc.stop(startTime + safeDur + 0.02);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
+    }
   }
 
   private scheduleDrum(
@@ -1248,62 +1272,96 @@ class RhythmAudioController {
     drum: NonNullable<ScheduledAudioEvent['drum']>,
     t: number
   ): void {
-    if (drum === 'kick') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(148, t);
-      osc.frequency.exponentialRampToValueAtTime(42, t + 0.11);
-      gain.gain.setValueAtTime(0.24, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start(t);
-      osc.stop(t + 0.15);
-      return;
-    }
-
-    if (drum === 'chime') {
-      this.scheduleOsc(ctx, dest, 1046.5, t, 0.32, 'sine', 0.09, 0);
-      this.scheduleOsc(ctx, dest, 1567.98, t + 0.03, 0.35, 'triangle', 0.06, 0);
-      return;
-    }
-
-    if (!this.noiseBuffer) return;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    if (drum === 'snare' || drum === 'clap') {
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(drum === 'clap' ? 1600 : 1200, t);
-      filter.Q.setValueAtTime(0.8, t);
-      gain.gain.setValueAtTime(drum === 'clap' ? 0.12 : 0.14, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(dest);
-      src.start(t);
-      src.stop(t + 0.13);
-
-      // Snare body thump
-      if (drum === 'snare') {
-        this.scheduleOsc(ctx, dest, 195, t, 0.065, 'triangle', 0.09, 0);
+    try {
+      if (drum === 'kick') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(148, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+        gain.gain.setValueAtTime(0.24, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+          } catch {
+            // ignore
+          }
+          try {
+            gain.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        osc.start(t);
+        osc.stop(t + 0.15);
+        return;
       }
-    } else {
-      // hihat / openhat
-      filter.type = 'highpass';
-      filter.frequency.setValueAtTime(6800, t);
-      const dur = drum === 'openhat' ? 0.11 : 0.042;
-      gain.gain.setValueAtTime(drum === 'openhat' ? 0.065 : 0.055, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(dest);
-      src.start(t);
-      src.stop(t + dur + 0.01);
+
+      if (drum === 'chime') {
+        this.scheduleOsc(ctx, dest, 1046.5, t, 0.32, 'sine', 0.09, 0);
+        this.scheduleOsc(ctx, dest, 1567.98, t + 0.03, 0.35, 'triangle', 0.06, 0);
+        return;
+      }
+
+      if (!this.noiseBuffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      src.onended = () => {
+        try {
+          src.disconnect();
+        } catch {
+          // ignore
+        }
+        try {
+          filter.disconnect();
+        } catch {
+          // ignore
+        }
+        try {
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+
+      if (drum === 'snare' || drum === 'clap') {
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(drum === 'clap' ? 1600 : 1200, t);
+        filter.Q.setValueAtTime(0.8, t);
+        gain.gain.setValueAtTime(drum === 'clap' ? 0.12 : 0.14, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(t);
+        src.stop(t + 0.13);
+
+        // Snare body thump
+        if (drum === 'snare') {
+          this.scheduleOsc(ctx, dest, 195, t, 0.065, 'triangle', 0.09, 0);
+        }
+      } else {
+        // hihat / openhat
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(6800, t);
+        const dur = drum === 'openhat' ? 0.11 : 0.042;
+        gain.gain.setValueAtTime(drum === 'openhat' ? 0.065 : 0.055, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(t);
+        src.stop(t + dur + 0.01);
+      }
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
     }
   }
 

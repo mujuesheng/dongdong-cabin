@@ -61,19 +61,13 @@ import {
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
-import { worldBgmEngine, type WorldBgmStatus, type WorldBgmZone } from '../lib/worldBgm';
+import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 
 const LANDMARK_STORY_BOOKS: Record<StoryLandmarkZone, StoryBookDef> = {
   school: GAOKAO_STORY_BOOK,
   zhaosheng: ZHENJIA_STORY_BOOK,
   fortress: MOSHI_STORY_BOOK,
-};
-
-const LANDMARK_BGM_ZONE: Record<StoryLandmarkZone, WorldBgmZone> = {
-  school: 'yard',
-  zhaosheng: 'market',
-  fortress: 'station',
 };
 
 function getLandmarkInitialSpawn(zone: StoryLandmarkZone): {
@@ -383,7 +377,6 @@ export function PixelStoryLandmarkHub({
   const moreMenuOpenRef = useRef<boolean>(false);
   const emoteBarOpenRef = useRef<boolean>(false);
   const theaterOpenRef = useRef<boolean>(false);
-  const prevTheaterOpenRef = useRef<boolean>(false);
   const landmarkRef = useRef<StoryLandmarkZone>(landmark);
   const skyModeRef = useRef<SkyMode>(skyMode);
   const seasonRef = useRef<TownSeason>(season);
@@ -561,16 +554,15 @@ export function PixelStoryLandmarkHub({
     }
   }, [landmark, showToast, clearPendingModalTimer]);
 
-  // Pause overworld BGM while full-screen StoryTheaterGame plays its own dramatic soundtrack (zero BGM overlap!)
-  // Only resume BGM when closing theaterOpen so CabinPage owns initial mount & sky-toggle BGM without crossfade tug-of-war.
+  // Ref-counted external mute while full-screen StoryTheaterGame plays its own soundtrack
+  // (prevents autoRealTimeSky 60s ticks from bleeding Town BGM over Story Theater!)
   useEffect(() => {
-    if (theaterOpen) {
-      worldBgmEngine.stop(0.25);
-    } else if (prevTheaterOpenRef.current) {
-      worldBgmEngine.playZone(LANDMARK_BGM_ZONE[landmark], skyModeRef.current);
-    }
-    prevTheaterOpenRef.current = theaterOpen;
-  }, [theaterOpen, landmark]);
+    if (!theaterOpen) return;
+    worldBgmEngine.setExternalMute(true, 'story_theater');
+    return () => {
+      worldBgmEngine.setExternalMute(false, 'story_theater');
+    };
+  }, [theaterOpen]);
 
   // Sync coins, season, BGM & story theater save
   useEffect(() => {

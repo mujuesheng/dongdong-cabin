@@ -2099,32 +2099,18 @@ export function HollowDungeonGame({
   const [relicDraftChoices, setRelicDraftChoices] = useState<DungeonRelicDef[] | null>(null);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<ActiveBgmStatus>(() => dungeonBgmEngine.getStatus());
-  const preMuteSfxVolumeRef = useRef<number>(
-    soundEngine.getSfxVolume() > 0.001 ? soundEngine.getSfxVolume() : 0.8
-  );
-  const entrySfxVolumeRef = useRef<number | null>(null);
-  const userToggledAudioMuteRef = useRef(false);
 
-  const applyDungeonAudioMute = useCallback((nextMuted: boolean, fromUser = true) => {
-    if (fromUser) {
-      userToggledAudioMuteRef.current = true;
-    }
+  const applyDungeonAudioMute = useCallback((nextMuted: boolean, _fromUser = true) => {
     if (nextMuted) {
-      const curVol = soundEngine.getSfxVolume();
-      if (curVol > 0.001) {
-        preMuteSfxVolumeRef.current = curVol;
-      }
       dungeonBgmEngine.setMuted(true);
       weaponSfx.setMuted(true);
-      soundEngine.setSfxVolume(0);
+      soundEngine.setSfxMuted(true);
     } else {
       dungeonBgmEngine.unlock();
       weaponSfx.unlock();
       dungeonBgmEngine.setMuted(false);
       weaponSfx.setMuted(false);
-      const restoreVol =
-        preMuteSfxVolumeRef.current > 0.001 ? preMuteSfxVolumeRef.current : 0.8;
-      soundEngine.setSfxVolume(restoreVol);
+      soundEngine.setSfxMuted(false);
     }
   }, []);
   const [savedRunSummary, setSavedRunSummary] = useState<SavedRoguelikeRunSummary | null>(
@@ -2187,22 +2173,9 @@ export function HollowDungeonGame({
   useEffect(() => {
     // Pause cozy cabin BGM while inside the roguelike dungeon
     isExitingRef.current = false;
-    userToggledAudioMuteRef.current = false;
-    entrySfxVolumeRef.current = null;
     soundEngine.stopBgm();
     weaponSfx.preload();
-    const initialBgmMuted = dungeonBgmEngine.getStatus().muted;
-    if (initialBgmMuted) {
-      const curVol = soundEngine.getSfxVolume();
-      if (curVol > 0.001) {
-        entrySfxVolumeRef.current = curVol;
-        preMuteSfxVolumeRef.current = curVol;
-      }
-      weaponSfx.setMuted(true);
-      soundEngine.setSfxVolume(0);
-    } else {
-      weaponSfx.setMuted(false);
-    }
+    weaponSfx.setMuted(soundEngine.isSfxMuted());
     const unsub = dungeonBgmEngine.subscribe(setBgmStatus);
     const unlockOnce = () => {
       if (!isExitingRef.current) {
@@ -2241,9 +2214,6 @@ export function HollowDungeonGame({
       window.removeEventListener('beforeunload', handleBeforeUnload);
       dungeonBgmEngine.stop(0.18);
       weaponSfx.setMuted(false);
-      if (!userToggledAudioMuteRef.current && entrySfxVolumeRef.current !== null) {
-        soundEngine.setSfxVolume(entrySfxVolumeRef.current);
-      }
       clearBiomeBackdropCache();
       disposeModularSpriteScratch();
       pixelFxRef.current.dispose();

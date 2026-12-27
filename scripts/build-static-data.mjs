@@ -153,6 +153,7 @@ async function exportFromSqlite() {
   }
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(DB_PATH, { readOnly: true });
+  db.exec('PRAGMA busy_timeout = 5000;');
 
   try {
     fs.mkdirSync(CONTENT_NOTES_DIR, { recursive: true });
@@ -184,16 +185,37 @@ async function exportFromSqlite() {
       )
       .all();
 
-    // Remove old DB-exported numbered files cleanly while preserving user-created custom filenames
+    let previousExportedNoteFiles = new Set();
+    if (fs.existsSync(CONTENT_META_PATH)) {
+      try {
+        const prevMeta = JSON.parse(fs.readFileSync(CONTENT_META_PATH, 'utf8'));
+        if (prevMeta && Array.isArray(prevMeta.exported_note_files)) {
+          previousExportedNoteFiles = new Set(
+            prevMeta.exported_note_files
+              .filter((f) => typeof f === 'string' && /^\d+-.*\.md$/.test(path.basename(f)))
+              .map((f) => path.basename(f))
+          );
+        }
+      } catch {
+        // Ignore malformed previous meta.json
+      }
+    }
+
+    const allDbNoteIds = new Set(
+      db.prepare('SELECT id FROM notes').all().map((row) => Number(row.id))
+    );
+
+    // Remove old DB-exported numbered files (published, unpublished, or deleted from DB)
+    // while preserving user-created custom hand-authored .md files.
     const existingFiles = fs.existsSync(CONTENT_NOTES_DIR) ? fs.readdirSync(CONTENT_NOTES_DIR) : [];
-    const exportedIdSet = new Set(notes.map((n) => n.id));
     for (const f of existingFiles) {
       const idMatch = f.match(/^(\d+)-.*\.md$/);
-      if (idMatch && exportedIdSet.has(Number(idMatch[1]))) {
+      if (idMatch && (previousExportedNoteFiles.has(f) || allDbNoteIds.has(Number(idMatch[1])))) {
         fs.unlinkSync(path.join(CONTENT_NOTES_DIR, f));
       }
     }
 
+    const exportedNoteFiles = [];
     for (const n of notes) {
       let tags = [];
       try {
@@ -217,6 +239,7 @@ async function exportFromSqlite() {
       });
       const filename = `${String(n.id).padStart(3, '0')}-${safeSlug(n.title)}.md`;
       fs.writeFileSync(path.join(CONTENT_NOTES_DIR, filename), `${fm}\n\n${(n.content || '').trim()}\n`, 'utf8');
+      exportedNoteFiles.push(filename);
     }
 
     const resources = db
@@ -225,6 +248,12 @@ async function exportFromSqlite() {
                 note_id, category_id, is_public, is_inline_asset, downloads, created_at
          FROM resources
          WHERE is_public = 1
+           AND (note_id IS NULL OR EXISTS (SELECT 1 FROM notes n2 WHERE n2.id = resources.note_id AND n2.is_published = 1))
+           AND (
+             is_inline_asset = 0
+             OR NOT EXISTS (SELECT 1 FROM games g1 WHERE g1.screenshot_resource_id = resources.id)
+             OR EXISTS (SELECT 1 FROM games g2 WHERE g2.screenshot_resource_id = resources.id AND g2.is_public = 1)
+           )
          ORDER BY id DESC`
       )
       .all()
@@ -265,6 +294,7 @@ async function exportFromSqlite() {
 
     const metaPayload = {
       exported_at: new Date().toISOString(),
+      exported_note_files: exportedNoteFiles,
       settings,
       categories,
       resources,
@@ -366,22 +396,54 @@ function buildStaticDataFromContent() {
     parsedEntries.reduce((m, e) => Math.max(m, e.explicitId ?? 0), 0) + 1;
   const usedIds = new Set();
 
+  // Build upload allowlist from public meta.resources and meta.games only
+  const allowedUploadNames = new Set();
+  for (const r of Array.isArray(meta.resources) ? meta.resources : []) {
+    if (r && r.is_public !== false && typeof r.stored_name === 'string' && r.stored_name.trim()) {
+      allowedUploadNames.add(path.basename(r.stored_name.trim()));
+    }
+  }
+  for (const g of Array.isArray(meta.games) ? meta.games : []) {
+    if (
+      g &&
+      g.is_public !== false &&
+      typeof g.screenshot_stored_name === 'string' &&
+      g.screenshot_stored_name.trim()
+    ) {
+      allowedUploadNames.add(path.basename(g.screenshot_stored_name.trim()));
+    }
+  }
+
   // Check if static uploads exist for resources
   const hasContentUploads = fs.existsSync(CONTENT_UPLOADS_DIR);
   const sourceUploadsDir = hasContentUploads ? CONTENT_UPLOADS_DIR : DATA_UPLOADS_DIR;
-  if (doIncludeUploads && fs.existsSync(sourceUploadsDir)) {
-    fs.mkdirSync(STATIC_UPLOADS_DIR, { recursive: true });
-    let copied = 0;
-    for (const fname of fs.readdirSync(sourceUploadsDir)) {
-      const src = path.join(sourceUploadsDir, fname);
-      const dst = path.join(STATIC_UPLOADS_DIR, fname);
-      if (!fs.statSync(src).isFile()) continue;
-      if (!fs.existsSync(dst) || fs.statSync(dst).size !== fs.statSync(src).size) {
-        fs.copyFileSync(src, dst);
-        copied += 1;
+  if (doIncludeUploads) {
+    fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
+    if (fs.existsSync(sourceUploadsDir) && allowedUploadNames.size > 0) {
+      fs.mkdirSync(STATIC_UPLOADS_DIR, { recursive: true });
+      let copied = 0;
+      for (const fname of fs.readdirSync(sourceUploadsDir)) {
+        const safeBase = path.basename(fname);
+        if (!allowedUploadNames.has(safeBase)) continue;
+        const src = path.join(sourceUploadsDir, safeBase);
+        const dst = path.join(STATIC_UPLOADS_DIR, safeBase);
+        const srcStat = fs.statSync(src);
+        if (!srcStat.isFile()) continue;
+        const needsCopy =
+          !fs.existsSync(dst) ||
+          (() => {
+            const dstStat = fs.statSync(dst);
+            return dstStat.size !== srcStat.size || dstStat.mtimeMs !== srcStat.mtimeMs;
+          })();
+        if (needsCopy) {
+          fs.copyFileSync(src, dst);
+          copied += 1;
+        }
       }
+      console.log(
+        `[build-static] Synced allowlisted uploads into client/public/uploads (${copied} new/updated files).`
+      );
     }
-    console.log(`[build-static] Synced uploads into client/public/uploads (${copied} new/updated files).`);
   }
 
   const rawResources = Array.isArray(meta.resources) ? meta.resources : [];

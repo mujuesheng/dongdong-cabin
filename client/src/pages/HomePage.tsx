@@ -87,6 +87,7 @@ function parseTimestamp(dateStr?: string): number {
 export function HomePage() {
   const { settings } = useApp();
   const [notes, setNotes] = useState<NoteSummary[]>([]);
+  const [unfilteredNotes, setUnfilteredNotes] = useState<NoteSummary[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<TagItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +106,7 @@ export function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getCategories(), api.getTags()])
+    Promise.all([api.getCategories({ publicOnly: true }), api.getTags()])
       .then(([cats, tagList]) => {
         if (cancelled) return;
         setCategories(cats);
@@ -119,6 +120,7 @@ export function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
+    const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && !selectedTag;
     setLoading(true);
     api
       .getNotes({
@@ -130,6 +132,9 @@ export function HomePage() {
       .then((list) => {
         if (cancelled) return;
         setNotes(list);
+        if (isUnfiltered) {
+          setUnfilteredNotes(list);
+        }
       })
       .catch(() => {
         if (cancelled) return;
@@ -152,21 +157,38 @@ export function HomePage() {
       grade1: 0,
       other: 0,
     };
+    if (unfilteredNotes !== null) {
+      for (const note of unfilteredNotes) {
+        const name = (note.category_name || '').trim();
+        counts.all += 1;
+        if (name.startsWith('大三')) {
+          counts.grade3 += 1;
+        } else if (name.startsWith('大二')) {
+          counts.grade2 += 1;
+        } else if (name.startsWith('大一')) {
+          counts.grade1 += 1;
+        } else {
+          counts.other += 1;
+        }
+      }
+      return counts;
+    }
     for (const cat of categories) {
       const count = typeof cat.note_count === 'number' ? cat.note_count : 0;
+      const name = (cat.name || '').trim();
       counts.all += count;
-      if (cat.name.startsWith('大三')) {
+      if (name.startsWith('大三')) {
         counts.grade3 += count;
-      } else if (cat.name.startsWith('大二')) {
+      } else if (name.startsWith('大二')) {
         counts.grade2 += count;
-      } else if (cat.name.startsWith('大一')) {
+      } else if (name.startsWith('大一')) {
         counts.grade1 += count;
       } else {
         counts.other += count;
       }
     }
     return counts;
-  }, [categories]);
+  }, [categories, unfilteredNotes]);
 
   const visibleCategories = useMemo(() => {
     return categories.filter((cat) => {

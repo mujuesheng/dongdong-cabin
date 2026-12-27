@@ -29,12 +29,6 @@ import {
   type KeybindPresetId,
 } from '../lib/keybinds';
 import { soundEngine } from '../lib/sound';
-import { dungeonBgmEngine } from '../lib/dungeonBgm';
-import { lyingFlatBgm } from '../lib/lyingFlatBgm';
-import {
-  setInstanceAmbientMuted,
-  syncInstanceAmbientVolume,
-} from '../lib/instanceAmbientAudio';
 import {
   isAppFullscreen,
   subscribeDesktopFullscreenChange,
@@ -584,20 +578,12 @@ export function GameSettingsModal({
       if (clamped <= 0.001) {
         // Mute without wiping previous non-zero volume so unmuting restores it
         worldBgmEngine.setMuted(true);
-        dungeonBgmEngine.setMuted(true);
-        lyingFlatBgm.setMuted(true);
-        setInstanceAmbientMuted(true);
         return;
       }
       worldBgmEngine.setVolume(clamped);
-      dungeonBgmEngine.setVolume(clamped);
-      lyingFlatBgm.setVolume(clamped);
       setBgmVolume(clamped);
       if (bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
-        dungeonBgmEngine.setMuted(false);
-        lyingFlatBgm.setMuted(false);
-        setInstanceAmbientMuted(false);
       }
     },
     [bgmStatus.muted],
@@ -606,10 +592,11 @@ export function GameSettingsModal({
   const handleToggleBgmMute = useCallback(() => {
     const nextMuted = !bgmStatus.muted;
     worldBgmEngine.unlock();
+    if (!nextMuted && worldBgmEngine.getVolume() <= 0.001) {
+      worldBgmEngine.setVolume(0.52);
+      setBgmVolume(0.52);
+    }
     worldBgmEngine.setMuted(nextMuted);
-    dungeonBgmEngine.setMuted(nextMuted);
-    lyingFlatBgm.setMuted(nextMuted);
-    setInstanceAmbientMuted(nextMuted);
     playTactileSwitch(!nextMuted);
   }, [bgmStatus.muted, playTactileSwitch]);
 
@@ -650,13 +637,9 @@ export function GameSettingsModal({
       const clamped = Math.max(0, Math.min(1, nextVol));
       worldBgmEngine.unlock();
       worldBgmEngine.setAmbienceVolume(clamped);
-      syncInstanceAmbientVolume(clamped);
       setAmbienceVolume(clamped);
       if (clamped > 0 && bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
-        dungeonBgmEngine.setMuted(false);
-        lyingFlatBgm.setMuted(false);
-        setInstanceAmbientMuted(false);
       }
     },
     [bgmStatus.muted],
@@ -668,13 +651,9 @@ export function GameSettingsModal({
       if (id !== 'off') {
         if (bgmStatus.muted) {
           worldBgmEngine.setMuted(false);
-          dungeonBgmEngine.setMuted(false);
-          lyingFlatBgm.setMuted(false);
-          setInstanceAmbientMuted(false);
         }
         if (ambienceVolume <= 0.01) {
           worldBgmEngine.setAmbienceVolume(0.45);
-          syncInstanceAmbientVolume(0.45);
           setAmbienceVolume(0.45);
         }
       }

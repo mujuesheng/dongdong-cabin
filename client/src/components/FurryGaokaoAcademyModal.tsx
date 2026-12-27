@@ -413,6 +413,7 @@ export function FurryGaokaoAcademyModal({
 
   const saveRef = useRef<GaokaoAcademySave>(save);
   const battleSettledRef = useRef<boolean>(false);
+  const pendingBossKillRef = useRef<{ correct: number; isCrit: boolean } | null>(null);
   const blitzSettledRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
@@ -453,6 +454,54 @@ export function FurryGaokaoAcademyModal({
     setSave(next);
   }, []);
 
+  const settlePendingBossKill = useCallback(
+    (showSummary: boolean) => {
+      const pending = pendingBossKillRef.current;
+      if (!pending || battleSettledRef.current) return false;
+      battleSettledRef.current = true;
+      pendingBossKillRef.current = null;
+      const canEarnRunReward =
+        pending.correct > 0 && getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
+      const reward = canEarnRunReward
+        ? Math.min(36, 18 + pending.correct * 3 + (pending.isCrit ? 6 : 0))
+        : 0;
+      const bonusXp = canEarnRunReward ? 35 : 0;
+      updateSave((prev) => ({
+        ...prev,
+        xp: prev.xp + bonusXp,
+        bossesDefeated: prev.bossesDefeated + 1,
+        dailyQuizCount: prev.dailyQuizCount + 1,
+        dailyRewardedRunCount: canEarnRunReward
+          ? prev.dailyRewardedRunCount + 1
+          : prev.dailyRewardedRunCount,
+      }));
+      if (reward > 0) {
+        const updated = addTownHoneyCoins(reward);
+        setCoins(updated);
+      }
+      if (showSummary) {
+        setBattleVictoryCoins(reward);
+        setBattleVictoryXp(bonusXp);
+        setBattleBossDefeated(true);
+        setBattleRewardCapped(!canEarnRunReward);
+        if (victoryTimerRef.current !== null) {
+          window.clearTimeout(victoryTimerRef.current);
+        }
+        victoryTimerRef.current = window.setTimeout(() => {
+          koiRef.current?.victoryShower(0.65, 0.35, 36);
+          victoryTimerRef.current = null;
+        }, 120);
+      }
+      return true;
+    },
+    [updateSave],
+  );
+
+  const handleRequestClose = useCallback(() => {
+    settlePendingBossKill(false);
+    onClose();
+  }, [onClose, settlePendingBossKill]);
+
   const initChapterBattle = useCallback(
     (
       subjectId: GaokaoSubjectId,
@@ -461,10 +510,12 @@ export function FurryGaokaoAcademyModal({
       diffFilter: DifficultyFilter = 0,
       deckMode: DeckFilterMode = 'unmastered',
     ) => {
+      settlePendingBossKill(false);
       const mSet = masteredIds ?? new Set(saveRef.current.masteredQuestionIds);
       const deck = buildChapterBattleDeck(subjectId, chapterId, mSet, diffFilter, deckMode);
       const hp = Math.min(8, Math.max(4, deck.length));
       battleSettledRef.current = false;
+      pendingBossKillRef.current = null;
       setBattleDeck(deck);
       setBattleIdx(0);
       setBossHp(hp);
@@ -482,7 +533,7 @@ export function FurryGaokaoAcademyModal({
       setBattleRewardCapped(false);
       quizScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [],
+    [settlePendingBossKill],
   );
 
   // Sync wallet & save on open + live coin updates
@@ -632,6 +683,7 @@ export function FurryGaokaoAcademyModal({
       setSelectedChapterId(chapId);
       setChapterDrawerOpen(false);
       if (focusLesson) {
+        setWrongBattleActive(false);
         setActiveTab('study');
         setMobilePane('lesson');
         setViewMode((prev) => (prev === 'quiz' ? 'split' : prev));
@@ -798,37 +850,9 @@ export function FurryGaokaoAcademyModal({
         }
 
         if (nextHp <= 0 && !battleSettledRef.current) {
-          battleSettledRef.current = true;
-          const canEarnRunReward =
-            nextCorrect > 0 && getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
-          const reward = canEarnRunReward
-            ? Math.min(36, 18 + nextCorrect * 3 + (isCrit ? 6 : 0))
-            : 0;
-          const bonusXp = canEarnRunReward ? 35 : 0;
-          updateSave((prev) => ({
-            ...prev,
-            xp: prev.xp + bonusXp,
-            bossesDefeated: prev.bossesDefeated + 1,
-            dailyQuizCount: prev.dailyQuizCount + 1,
-            dailyRewardedRunCount: canEarnRunReward
-              ? prev.dailyRewardedRunCount + 1
-              : prev.dailyRewardedRunCount,
-          }));
-          if (reward > 0) {
-            const updated = addTownHoneyCoins(reward);
-            setCoins(updated);
-          }
-          setBattleVictoryCoins(reward);
-          setBattleVictoryXp(bonusXp);
-          setBattleBossDefeated(true);
-          setBattleRewardCapped(!canEarnRunReward);
-          if (victoryTimerRef.current !== null) {
-            window.clearTimeout(victoryTimerRef.current);
-          }
-          victoryTimerRef.current = window.setTimeout(() => {
-            koiRef.current?.victoryShower(0.65, 0.35, 36);
-            victoryTimerRef.current = null;
-          }, 120);
+          // Defer round summary & reward claim to handleBattleNext (or close/switch)
+          // so the player can read GaokaoDeepExplanationCard for the killing-blow question.
+          pendingBossKillRef.current = { correct: nextCorrect, isCrit };
         }
       } else {
         soundEngine.playHurt();
@@ -857,6 +881,13 @@ export function FurryGaokaoAcademyModal({
   const handleBattleNext = useCallback(() => {
     if (isBattleFinished || battleSettledRef.current) return;
     soundEngine.playClick();
+    if (bossHp <= 0 || pendingBossKillRef.current) {
+      if (!pendingBossKillRef.current) {
+        pendingBossKillRef.current = { correct: battleCorrect, isCrit: battleCombo >= 3 };
+      }
+      settlePendingBossKill(true);
+      return;
+    }
     const nextIdx = battleIdx + 1;
     if (nextIdx >= battleDeck.length) {
       if (bossHp > 0) {
@@ -907,7 +938,16 @@ export function FurryGaokaoAcademyModal({
     setBattleEliminated([]);
     setBattleShowHint(false);
     quizScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [battleCorrect, battleDeck.length, battleIdx, bossHp, isBattleFinished, updateSave]);
+  }, [
+    battleCombo,
+    battleCorrect,
+    battleDeck.length,
+    battleIdx,
+    bossHp,
+    isBattleFinished,
+    settlePendingBossKill,
+    updateSave,
+  ]);
 
   const handleBattleFiftyFifty = useCallback(() => {
     if (
@@ -1172,9 +1212,13 @@ export function FurryGaokaoAcademyModal({
 
   // Daily 3-Step Check-in Claim
   const todayKey = getTodayKey();
-  const dailyReadDone = save.dailyReadCount >= 1;
-  const dailyQuizDone = save.dailyQuizCount >= 1;
-  const dailyReviewDone = save.dailyReviewCount >= 1;
+  const isSameDay = save.dailyDate === todayKey;
+  const effectiveDailyReadCount = isSameDay ? save.dailyReadCount : 0;
+  const effectiveDailyQuizCount = isSameDay ? save.dailyQuizCount : 0;
+  const effectiveDailyReviewCount = isSameDay ? save.dailyReviewCount : 0;
+  const dailyReadDone = isSameDay && save.dailyReadCount >= 1;
+  const dailyQuizDone = isSameDay && save.dailyQuizCount >= 1;
+  const dailyReviewDone = isSameDay && save.dailyReviewCount >= 1;
   const dailyAllDone = dailyReadDone && dailyQuizDone && dailyReviewDone;
   const dailyClaimed = save.dailyRewardClaimedDate === todayKey;
 
@@ -1297,7 +1341,7 @@ export function FurryGaokaoAcademyModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        handleRequestClose();
         return;
       }
 
@@ -1310,7 +1354,14 @@ export function FurryGaokaoAcademyModal({
       else if (key === '3' || key === 'c') optIdx = 2;
       else if (key === '4' || key === 'd') optIdx = 3;
 
-      if (activeTab === 'study' && currentBattleQuestion && !isBattleFinished) {
+      if (
+        activeTab === 'study' &&
+        currentBattleQuestion &&
+        !isBattleFinished &&
+        !chapterDrawerOpen &&
+        viewMode !== 'lesson' &&
+        (window.innerWidth >= 1024 || mobilePane === 'quiz')
+      ) {
         if (optIdx !== null && battleSelectedOpt === null && !battleEliminated.includes(optIdx)) {
           e.preventDefault();
           handleBattleAnswer(optIdx);
@@ -1359,9 +1410,11 @@ export function FurryGaokaoAcademyModal({
     handleWrongBattleAnswer,
     handleWrongBattleNext,
     isBattleFinished,
-    onClose,
+    mobilePane,
+    handleRequestClose,
     open,
     quizCheatCardOpen,
+    viewMode,
     wrongBattleActive,
     wrongBattleSelected,
   ]);
@@ -1392,7 +1445,7 @@ export function FurryGaokaoAcademyModal({
       onClick={(e) => {
         if (e.target === e.currentTarget && backdropPointerDownRef.current) {
           soundEngine.playClick();
-          onClose();
+          handleRequestClose();
         }
         backdropPointerDownRef.current = false;
       }}
@@ -1452,7 +1505,7 @@ export function FurryGaokaoAcademyModal({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                onClose();
+                handleRequestClose();
               }}
               className="px-close shrink-0"
               aria-label="关闭学院"
@@ -2263,7 +2316,9 @@ export function FurryGaokaoAcademyModal({
                             }}
                             onNext={handleBattleNext}
                             nextLabel={
-                              battleIdx + 1 >= battleDeck.length ? '结算本轮' : '下一题 →'
+                              bossHp <= 0 || battleIdx + 1 >= battleDeck.length
+                                ? '结算本轮'
+                                : '下一题 →'
                             }
                             hintFooter="1-4 作答 · Enter 下一题"
                           />
@@ -2307,7 +2362,11 @@ export function FurryGaokaoAcademyModal({
                         onClick={handleBattleNext}
                         className="shrink-0 inline-flex items-center gap-1 bg-[#1e6b52] hover:bg-[#175440] active:translate-y-px text-[#faf6ee] px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
                       >
-                        <span>{battleIdx + 1 >= battleDeck.length ? '结算本轮' : '下一题 →'}</span>
+                        <span>
+                          {bossHp <= 0 || battleIdx + 1 >= battleDeck.length
+                            ? '结算本轮'
+                            : '下一题 →'}
+                        </span>
                       </button>
                     </div>
                   )}
@@ -2360,13 +2419,13 @@ export function FurryGaokaoAcademyModal({
                     {
                       done: dailyReadDone,
                       label: '1. 学完并打卡 1 节讲义',
-                      count: `${save.dailyReadCount}/1`,
+                      count: `${effectiveDailyReadCount}/1`,
                       action: () => setActiveTab('study'),
                     },
                     {
                       done: dailyQuizDone,
                       label: '2. 完成 1 轮章节刷题或闪电战',
-                      count: `${save.dailyQuizCount}/1`,
+                      count: `${effectiveDailyQuizCount}/1`,
                       action: () => {
                         setActiveTab('study');
                         setMobilePane('quiz');
@@ -2375,7 +2434,7 @@ export function FurryGaokaoAcademyModal({
                     {
                       done: dailyReviewDone,
                       label: '3. 订正 1 道错题或完成闪电战',
-                      count: `${save.dailyReviewCount}/1`,
+                      count: `${effectiveDailyReviewCount}/1`,
                       action: () => setActiveTab(wrongQuestions.length > 0 ? 'wrong' : 'blitz'),
                     },
                   ].map((item, idx) => (

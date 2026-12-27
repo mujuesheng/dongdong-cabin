@@ -2465,6 +2465,18 @@ class LyingFlatBgmEngine {
     return { ctx: this.ctx, dest: this.sfxMasterGain, now: this.ctx.currentTime };
   }
 
+  private disconnectOnEnded(source: AudioScheduledSourceNode, nodes: AudioNode[]): void {
+    source.onended = () => {
+      for (const node of nodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      }
+    };
+  }
+
   /** Soft pleasant golden clink — rate-limited (140ms) so rapid coin ticks never spam. */
   public playCoinTick(): void {
     const nowMs = Date.now();
@@ -2493,6 +2505,7 @@ class LyingFlatBgmEngine {
 
       osc.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(osc, [osc, gain]);
       osc.start(now + t.delay);
       osc.stop(now + t.delay + t.dur + 0.02);
     }
@@ -2519,6 +2532,7 @@ class LyingFlatBgmEngine {
     clankGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
     clank.connect(clankGain);
     clankGain.connect(dest);
+    this.disconnectOnEnded(clank, [clank, clankGain]);
     clank.start(now);
     clank.stop(now + 0.13);
 
@@ -2548,6 +2562,8 @@ class LyingFlatBgmEngine {
       overG.connect(gain);
       gain.connect(dest);
 
+      this.disconnectOnEnded(over, [over]);
+      this.disconnectOnEnded(osc, [osc, over, overG, gain]);
       osc.start(t);
       over.start(t);
       osc.stop(t + decay + 0.03);
@@ -2576,6 +2592,7 @@ class LyingFlatBgmEngine {
     thumpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
     thump.connect(thumpG);
     thumpG.connect(dest);
+    this.disconnectOnEnded(thump, [thump, thumpG]);
     thump.start(now);
     thump.stop(now + 0.11);
 
@@ -2594,6 +2611,7 @@ class LyingFlatBgmEngine {
       click.connect(bp);
       bp.connect(cG);
       cG.connect(dest);
+      this.disconnectOnEnded(click, [click, bp, cG]);
       click.start(now, Math.random() * 0.4, 0.045);
     }
 
@@ -2607,6 +2625,7 @@ class LyingFlatBgmEngine {
     pingG.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
     ping.connect(pingG);
     pingG.connect(dest);
+    this.disconnectOnEnded(ping, [ping, pingG]);
     ping.start(now + 0.025);
     ping.stop(now + 0.13);
   }
@@ -2642,6 +2661,7 @@ class LyingFlatBgmEngine {
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(osc, [osc, filter, gain]);
       osc.start(now);
       osc.stop(now + 0.09);
     } else if (kind === 'laser') {
@@ -2661,6 +2681,7 @@ class LyingFlatBgmEngine {
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(osc, [osc, filter, gain]);
       osc.start(now);
       osc.stop(now + 0.11);
     } else if (kind === 'ice') {
@@ -2675,6 +2696,7 @@ class LyingFlatBgmEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
       osc.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(osc, [osc, gain]);
       osc.start(now);
       osc.stop(now + 0.125);
 
@@ -2693,6 +2715,7 @@ class LyingFlatBgmEngine {
         breath.connect(bp);
         bp.connect(bG);
         bG.connect(dest);
+        this.disconnectOnEnded(breath, [breath, bp, bG]);
         breath.start(now, Math.random() * 1.5, 0.12);
       }
     } else if (kind === 'lightning') {
@@ -2707,6 +2730,7 @@ class LyingFlatBgmEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
       osc.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(osc, [osc, gain]);
       osc.start(now);
       osc.stop(now + 0.095);
 
@@ -2724,6 +2748,7 @@ class LyingFlatBgmEngine {
         spark.connect(bp);
         bp.connect(sG);
         sG.connect(dest);
+        this.disconnectOnEnded(spark, [spark, bp, sG]);
         spark.start(now, Math.random() * 0.6, 0.08);
       }
     } else {
@@ -2745,6 +2770,8 @@ class LyingFlatBgmEngine {
       o1.connect(gain);
       o2.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(o2, [o2]);
+      this.disconnectOnEnded(o1, [o1, o2, gain]);
       o1.start(now);
       o2.start(now);
       o1.stop(now + 0.14);
@@ -2774,6 +2801,7 @@ class LyingFlatBgmEngine {
     thudG.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
     thud.connect(thudG);
     thudG.connect(dest);
+    this.disconnectOnEnded(thud, [thud, thudG]);
     thud.start(now);
     thud.stop(now + 0.21);
 
@@ -2797,6 +2825,7 @@ class LyingFlatBgmEngine {
       scrape.connect(bp);
       bp.connect(sG);
       sG.connect(dest);
+      this.disconnectOnEnded(scrape, [scrape, bp, sG]);
       scrape.start(now, Math.random() * 0.5, 0.26);
     }
 
@@ -2817,6 +2846,7 @@ class LyingFlatBgmEngine {
     creak.connect(creakFilter);
     creakFilter.connect(creakG);
     creakG.connect(dest);
+    this.disconnectOnEnded(creak, [creak, creakFilter, creakG]);
     creak.start(now);
     creak.stop(now + 0.22);
   }
@@ -2867,6 +2897,9 @@ class LyingFlatBgmEngine {
     lp.connect(g1);
     g1.connect(dest);
 
+    this.disconnectOnEnded(sub, [sub]);
+    this.disconnectOnEnded(lfo, [lfo, lfoG]);
+    this.disconnectOnEnded(growl, [growl, sub, lfo, lfoG, lp, g1]);
     growl.start(now);
     sub.start(now);
     lfo.start(now);
@@ -2893,6 +2926,7 @@ class LyingFlatBgmEngine {
       bp.connect(hG);
       hG.connect(dest);
       if (this.echoDelay) hG.connect(this.echoDelay);
+      this.disconnectOnEnded(howl, [howl, bp, hG]);
       howl.start(now, Math.random() * 1.2, 0.86);
     }
   }
@@ -2943,6 +2977,8 @@ class LyingFlatBgmEngine {
       gain.connect(dest);
       if (this.echoDelay) gain.connect(this.echoDelay);
 
+      this.disconnectOnEnded(mod, [mod, modG]);
+      this.disconnectOnEnded(osc, [osc, mod, modG, filter, gain]);
       osc.start(t);
       mod.start(t);
       osc.stop(t + p.dur + 0.04);
@@ -2997,6 +3033,8 @@ class LyingFlatBgmEngine {
       gain.connect(dest);
       if (this.echoDelay) gain.connect(this.echoDelay);
 
+      this.disconnectOnEnded(o2, [o2, g2]);
+      this.disconnectOnEnded(o1, [o1, o2, g2, filter, gain]);
       o1.start(t);
       o2.start(t);
       o1.stop(t + n.dur + 0.05);
@@ -3020,6 +3058,7 @@ class LyingFlatBgmEngine {
       osc.connect(lp);
       lp.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(osc, [osc, lp, gain]);
       osc.start(t);
       osc.stop(t + 1.5);
     }
@@ -3065,6 +3104,7 @@ class LyingFlatBgmEngine {
       gain.connect(dest);
       if (this.echoDelay) gain.connect(this.echoDelay);
 
+      this.disconnectOnEnded(osc, [osc, filter, gain]);
       osc.start(t);
       osc.stop(t + n.dur + 0.05);
     }
@@ -3086,6 +3126,7 @@ class LyingFlatBgmEngine {
       osc.connect(lp);
       lp.connect(gain);
       gain.connect(dest);
+      this.disconnectOnEnded(osc, [osc, lp, gain]);
       osc.start(t);
       osc.stop(t + 1.6);
     }

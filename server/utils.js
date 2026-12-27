@@ -68,7 +68,8 @@ export function classifyFile(ext, mimeType = '') {
 }
 
 export function buildContentDisposition(disposition, filename) {
-  const safeName = (filename || 'download').replace(/[\r\n"]/g, '_');
+  const safeName =
+    path.basename(String(filename || 'download')).replace(/[\x00-\x1f\x7f"\\]/g, '_') || 'download';
   const asciiFallback = safeName.replace(/[^\x20-\x7e]/g, '_') || 'download';
   const encoded = encodeURIComponent(safeName).replace(
     /['()*]/g,

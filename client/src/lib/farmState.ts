@@ -13,7 +13,9 @@ import {
   addTownHoneyCoins,
   getFarmCropById,
   getTownHoneyCoins,
+  loadTownMeta,
   recordFarmHarvest,
+  saveTownMeta,
 } from './townEconomy';
 import {
   addFreshCropStock,
@@ -21,6 +23,7 @@ import {
   loadGameplayLoopState,
   recordDailyLoopPillar,
 } from './townGameplayLoop';
+import { loadTownSeason } from './townSeason';
 
 function getFarmYieldMultiplier(): number {
   const friendMult = getActiveFriendPerks().farmYieldMult;
@@ -134,6 +137,8 @@ export interface BatchHarvestFarmResult {
   harvestedCount: number;
   starCount: number;
   totalCoins: number;
+  seedCostSpent: number;
+  netCoins: number;
   freshCropsAdded: number;
   state: FarmState;
   message: string;
@@ -498,9 +503,55 @@ export function getFarmGrowthSummary(
   return { readyCount, earliestMatureMs: safeEarliest, shortLabel };
 }
 
+type AlmanacSeasonKey = 'spring' | 'summer' | 'autumn' | 'winter';
+
+const CROP_SEASON_BONUSES: Readonly<
+  Record<string, Readonly<Partial<Record<AlmanacSeasonKey, string>>>>
+> = {
+  sweet_strawberry: {
+    spring: '当季加成 · 春日鲜甜 (+8%星辉)',
+    summer: '当季加成 · 盛夏蜜果 (+8%星辉)',
+  },
+  crunchy_carrot: {
+    spring: '当季加成 · 春泥脆嫩 (+8%星辉)',
+    autumn: '当季加成 · 秋实甘脆 (+8%星辉)',
+  },
+  sunflower: {
+    summer: '当季加成 · 仲夏盛阳 (+8%星辉)',
+  },
+  golden_pumpkin: {
+    autumn: '当季加成 · 金秋丰收 (+8%星辉)',
+  },
+  moon_blueberry: {
+    winter: '当季加成 · 初雪星辉 (+8%星辉)',
+  },
+  rainbow_radish: {
+    winter: '当季加成 · 冬霜灵根 (+8%星辉)',
+  },
+};
+
+function normalizeAlmanacSeasonKey(season?: string): AlmanacSeasonKey | null {
+  if (typeof season !== 'string') return null;
+  const trimmed = season.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed === 'spring' || trimmed.includes('春')) return 'spring';
+  if (trimmed === 'summer' || trimmed.includes('夏')) return 'summer';
+  if (trimmed === 'autumn' || trimmed === 'fall' || trimmed.includes('秋')) return 'autumn';
+  if (trimmed === 'winter' || trimmed.includes('冬')) return 'winter';
+  return null;
+}
+
+function isCropInSeason(cropId: string, season?: string): boolean {
+  const canonicalId = normalizeFarmCropId(cropId);
+  const seasonKey = normalizeAlmanacSeasonKey(season ?? loadTownSeason());
+  if (!seasonKey) return false;
+  return Boolean(CROP_SEASON_BONUSES[canonicalId]?.[seasonKey]);
+}
+
 function rollStarQualityCrop(plot: FarmPlotState, hasSprinkler: boolean): boolean {
   const watered = Boolean(plot.wasWatered || plot.manualBoostedStage !== undefined);
-  const starChance = 0.2 + (watered || hasSprinkler ? 0.12 : 0);
+  const inSeason = isCropInSeason(plot.cropId);
+  const starChance = 0.2 + (watered || hasSprinkler ? 0.12 : 0) + (inSeason ? 0.08 : 0);
   return Math.random() < starChance;
 }
 
@@ -566,7 +617,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
 
     if (elapsed >= stageMs) {
       nextStage = (plot.stage + 1) as FarmStage;
-      nextWateredAt = now;
+      nextWateredAt = Math.min(now, boostedStartedAt + stageMs);
       nextManualBoost = undefined;
       action = 'watered';
     }
@@ -580,10 +631,14 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
       wasWatered: true,
     };
     const nextPlots = current.plots.map((p, i) => (i === idx ? nextPlot : p));
-    const nextState = saveFarmSave({
+    const saveRes = trySaveFarmSave({
       ...current,
       plots: nextPlots,
     });
+    if (saveRes.ok) {
+      recordDailyLoopPillar('flower');
+    }
+    const nextState = saveRes.state;
 
     return {
       action,
@@ -696,6 +751,8 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
       harvestedCount: 0,
       starCount: 0,
       totalCoins: 0,
+      seedCostSpent: 0,
+      netCoins: 0,
       freshCropsAdded: 0,
       state: current,
       message: '当前还没有成熟的作物可收获。',
@@ -764,34 +821,45 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
       harvestedCount: 0,
       starCount: 0,
       totalCoins: 0,
+      seedCostSpent: 0,
+      netCoins: 0,
       freshCropsAdded: 0,
       state: current,
       message: '农场存档写入失败，请稍后重试。',
     };
   }
 
+  let totalSeedCostSpent = 0;
   for (const item of pendingHarvests) {
     const harvestRes = recordFarmHarvest(item.cropId, item.bonusCoins);
     totalCoins += harvestRes.coinsEarned;
     if (item.seedCostSpent > 0) {
       addTownHoneyCoins(-item.seedCostSpent);
+      totalSeedCostSpent += item.seedCostSpent;
     }
   }
+  const netCoins = totalCoins - totalSeedCostSpent;
 
   if (freshCropsAdded > 0) {
     addFreshCropStock(freshCropsAdded);
   }
 
+  const coinSummary =
+    totalSeedCostSpent > 0
+      ? `售得 +${totalCoins} 蜜罐币（补种 -${totalSeedCostSpent}，净 ${netCoins >= 0 ? '+' : ''}${netCoins} 币）`
+      : `获得 +${totalCoins} 蜜罐币`;
   const message =
     starCount > 0
-      ? `一键丰收 ${harvestedCount} 块作物（含 ${starCount} 份 ◆ 星辉品质），获得 +${totalCoins} 蜜罐币、鲜菜食材 +${freshCropsAdded}！`
-      : `一键丰收 ${harvestedCount} 块作物，获得 +${totalCoins} 蜜罐币、鲜菜食材 +${freshCropsAdded}！`;
+      ? `一键丰收 ${harvestedCount} 块作物（含 ${starCount} 份 ◆ 星辉品质），${coinSummary}、鲜菜食材 +${freshCropsAdded}！`
+      : `一键丰收 ${harvestedCount} 块作物，${coinSummary}、鲜菜食材 +${freshCropsAdded}！`;
 
   return {
     ok: true,
     harvestedCount,
     starCount,
     totalCoins,
+    seedCostSpent: totalSeedCostSpent,
+    netCoins,
     freshCropsAdded,
     state: saveRes.state,
     message,
@@ -942,7 +1010,7 @@ export function waterAllFarmPlots(now: number = Date.now()): BatchWaterFarmResul
 
     if (elapsed >= stageMs) {
       nextStage = (plot.stage + 1) as FarmStage;
-      nextWateredAt = safeNow;
+      nextWateredAt = Math.min(safeNow, boostedStartedAt + stageMs);
       nextManualBoost = undefined;
     }
 
@@ -1182,9 +1250,17 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     // 2) Catch up any full 8h (or 5h20m) batches completed during long offline absence (capped at 72h)
     const curPlot = plots[i];
     const startTs = curPlot.wateredAt > 0 ? curPlot.wateredAt : safeNow;
-    const cappedElapsed = Math.min(Math.max(0, safeNow - startTs), AUTO_FARM_MAX_OFFLINE_MS);
-    let cursorTs = startTs;
+    const rawElapsed = Math.max(0, safeNow - startTs);
+    const cappedElapsed = Math.min(rawElapsed, AUTO_FARM_MAX_OFFLINE_MS);
+    const cursorStartTs = safeNow - cappedElapsed;
+    let cursorTs = cursorStartTs;
     let remainingMs = cappedElapsed;
+    if (rawElapsed > AUTO_FARM_MAX_OFFLINE_MS) {
+      plots[i] = {
+        ...plots[i],
+        wateredAt: cursorStartTs,
+      };
+    }
 
     // Complete remaining time of current growing cycle + full subsequent per-crop batches
     let safetySteps = 0;
@@ -1258,6 +1334,13 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     walletCommittedDelta += res.coinsEarned - actualSeedDeduct;
   }
 
+  const remainingMetaHarvests = harvestedCount - (firstDirectHarvest ? 1 : 0);
+  if (remainingMetaHarvests > 0) {
+    const meta = loadTownMeta();
+    meta.farmHarvests += remainingMetaHarvests;
+    saveTownMeta(meta);
+  }
+
   let finalCoins = getTownHoneyCoins();
   const walletDelta = netCoinsDelta - walletCommittedDelta;
   if (walletDelta !== 0) {
@@ -1296,44 +1379,6 @@ export interface CropAlmanacMetrics {
   profitPerHour: number;
   roiTier: '高回报' | '速生优选' | '稳健收益';
   seasonBonusLabel: string | null;
-}
-
-type AlmanacSeasonKey = 'spring' | 'summer' | 'autumn' | 'winter';
-
-const CROP_SEASON_BONUSES: Readonly<
-  Record<string, Readonly<Partial<Record<AlmanacSeasonKey, string>>>>
-> = {
-  sweet_strawberry: {
-    spring: '当季加成 · 春日鲜甜',
-    summer: '当季加成 · 盛夏蜜果',
-  },
-  crunchy_carrot: {
-    spring: '当季加成 · 春泥脆嫩',
-    autumn: '当季加成 · 秋实甘脆',
-  },
-  sunflower: {
-    summer: '当季加成 · 仲夏盛阳',
-  },
-  golden_pumpkin: {
-    autumn: '当季加成 · 金秋丰收',
-  },
-  moon_blueberry: {
-    winter: '当季加成 · 初雪星辉',
-  },
-  rainbow_radish: {
-    winter: '当季加成 · 冬霜灵根',
-  },
-};
-
-function normalizeAlmanacSeasonKey(season?: string): AlmanacSeasonKey | null {
-  if (typeof season !== 'string') return null;
-  const trimmed = season.trim().toLowerCase();
-  if (!trimmed) return null;
-  if (trimmed === 'spring' || trimmed.includes('春')) return 'spring';
-  if (trimmed === 'summer' || trimmed.includes('夏')) return 'summer';
-  if (trimmed === 'autumn' || trimmed === 'fall' || trimmed.includes('秋')) return 'autumn';
-  if (trimmed === 'winter' || trimmed.includes('冬')) return 'winter';
-  return null;
 }
 
 function findFarmCropStrict(cropId: string): FarmCropDef | null {

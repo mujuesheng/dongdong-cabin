@@ -104,7 +104,8 @@ const serverApi = {
     }),
 
   // Categories
-  getCategories: () => request<Category[]>('/api/categories'),
+  getCategories: (opts?: { publicOnly?: boolean }) =>
+    request<Category[]>(`/api/categories${opts?.publicOnly ? '?publicOnly=1' : ''}`),
   createCategory: (payload: { name: string; description?: string; sort_order?: number }) =>
     request<Category>('/api/categories', {
       method: 'POST',

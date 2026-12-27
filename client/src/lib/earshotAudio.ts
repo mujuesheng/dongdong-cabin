@@ -12,6 +12,7 @@
  */
 
 import { soundEngine } from './sound';
+import { resolvePublicAudioUrl } from './studioAudioPlayer';
 
 export type EarshotSfxId =
   | 'ui_click'
@@ -137,22 +138,26 @@ class EarshotAudioEngine {
   private ctx: AudioContext | null = null;
   private buffers = new Map<EarshotSfxId, AudioBuffer>();
   private loading = new Set<EarshotSfxId>();
-  private failed = new Set<EarshotSfxId>();
+  private retryAfterMs = new Map<EarshotSfxId, number>();
+  private failCount = new Map<EarshotSfxId, number>();
   private lastPlayedAt = new Map<EarshotSfxId, number>();
   private activeVoices = 0;
   private preloaded = false;
   private readonly maxVoices = 8;
   private cachedSfxVolume: number | null = null;
-  private volumeListenerBound = false;
+  private volumeListenerCleanup: (() => void) | null = null;
+  private visibilityCleanup: (() => void) | null = null;
+  private hiddenSuspended = false;
+  private disposed = false;
 
   constructor() {
     this.bindVolumeListener();
+    this.bindVisibilityListener();
   }
 
   private bindVolumeListener(): void {
-    if (typeof window === 'undefined' || this.volumeListenerBound) return;
-    this.volumeListenerBound = true;
-    window.addEventListener('dongdong:sfx-volume-changed', (ev: Event) => {
+    if (this.disposed || typeof window === 'undefined' || this.volumeListenerCleanup) return;
+    const onVolumeChanged = (ev: Event) => {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
       if (typeof detail === 'number' && Number.isFinite(detail)) {
         this.cachedSfxVolume = Math.max(0, Math.min(1, detail));
@@ -166,7 +171,63 @@ class EarshotAudioEngine {
       } catch {
         // Ignore if soundEngine is unavailable
       }
-    });
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+    this.volumeListenerCleanup = () => {
+      window.removeEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+    };
+  }
+
+  private bindVisibilityListener(): void {
+    if (this.disposed || typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (!this.ctx || this.ctx.state === 'closed') return;
+      if (document.hidden) {
+        if (this.ctx.state === 'running') {
+          this.hiddenSuspended = true;
+          this.ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (!this.hiddenSuspended) return;
+      this.hiddenSuspended = false;
+      if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+        this.ctx.resume().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    this.hiddenSuspended = false;
+    if (this.volumeListenerCleanup) {
+      this.volumeListenerCleanup();
+      this.volumeListenerCleanup = null;
+    }
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
+    this.buffers.clear();
+    this.loading.clear();
+    this.retryAfterMs.clear();
+    this.failCount.clear();
+    this.lastPlayedAt.clear();
+    this.activeVoices = 0;
+    this.preloaded = false;
+    const ctxToClose = this.ctx;
+    this.ctx = null;
+    if (ctxToClose && ctxToClose.state !== 'closed') {
+      try {
+        void ctxToClose.close().catch(() => {});
+      } catch {
+        // Ignore teardown errors
+      }
+    }
   }
 
   private getEffectiveSfxVolume(): number {
@@ -183,7 +244,7 @@ class EarshotAudioEngine {
   }
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
+    if (this.disposed || typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
     }
@@ -199,14 +260,17 @@ class EarshotAudioEngine {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
   public preloadCore(): void {
-    if (this.preloaded || typeof window === 'undefined') return;
+    if (this.disposed || this.preloaded || typeof window === 'undefined') return;
     this.preloaded = true;
     for (const id of CORE_PRELOAD) {
       this.loadBuffer(id);
@@ -214,16 +278,27 @@ class EarshotAudioEngine {
   }
 
   private loadBuffer(id: EarshotSfxId): void {
-    if (this.buffers.has(id) || this.loading.has(id) || this.failed.has(id)) return;
+    if (this.disposed || this.buffers.has(id) || this.loading.has(id)) return;
+    const nowMs = Date.now();
+    const retryAt = this.retryAfterMs.get(id) ?? 0;
+    if (retryAt > nowMs) return;
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     this.loading.add(id);
-    const url = `./sfx/earshot/${id}.ogg?v=${EARSHOT_VER}`;
+    const url = resolvePublicAudioUrl(`./sfx/earshot/${id}.ogg?v=${EARSHOT_VER}`);
     fetch(url)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (contentType.includes('text/html')) {
+          throw new Error('Unexpected text/html response for audio asset');
+        }
         return res.arrayBuffer();
       })
       .then((buf) => {
+        if (this.disposed) {
+          this.loading.delete(id);
+          return null;
+        }
         const ctx = this.ensureContext();
         if (!ctx) {
           this.loading.delete(id);
@@ -233,18 +308,24 @@ class EarshotAudioEngine {
       })
       .then((decoded) => {
         this.loading.delete(id);
-        if (decoded) {
+        if (decoded && !this.disposed) {
           this.buffers.set(id, decoded);
+          this.failCount.delete(id);
+          this.retryAfterMs.delete(id);
         }
       })
       .catch(() => {
         this.loading.delete(id);
-        this.failed.add(id);
+        if (this.disposed) return;
+        const count = (this.failCount.get(id) ?? 0) + 1;
+        this.failCount.set(id, count);
+        const backoffMs = Math.min(60_000, 1500 * Math.pow(2, count - 1));
+        this.retryAfterMs.set(id, Date.now() + backoffMs);
       });
   }
 
   public play(id: EarshotSfxId, volumeMultiplier = 1): boolean {
-    if (!Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0) return false;
+    if (this.disposed || !Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0) return false;
     const userVol = this.getEffectiveSfxVolume();
     if (userVol <= 0.001) return false;
     this.preloadCore();

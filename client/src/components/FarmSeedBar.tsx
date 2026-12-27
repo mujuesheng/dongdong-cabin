@@ -358,6 +358,9 @@ export function FarmSeedBar({
       soundEngine.playMagicSparkle();
     }
     const detailParts: string[] = [];
+    if (res.seedCostSpent > 0) {
+      detailParts.push(`售 +${res.totalCoins} / 补种 -${res.seedCostSpent}`);
+    }
     if (res.starCount > 0) {
       detailParts.push(`星级优品 ×${res.starCount} 加成`);
     }
@@ -368,7 +371,9 @@ export function FarmSeedBar({
       detailParts.length > 0 ? detailParts.join(' · ') : res.message || undefined;
     showBatchToast(
       'harvest',
-      `一键全收 ×${res.harvestedCount}（+${res.totalCoins} 蜜罐币）`,
+      res.seedCostSpent > 0
+        ? `一键全收 ×${res.harvestedCount}（净 ${res.netCoins >= 0 ? '+' : ''}${res.netCoins} 蜜罐币）`
+        : `一键全收 ×${res.harvestedCount}（+${res.totalCoins} 蜜罐币）`,
       detail
     );
   };

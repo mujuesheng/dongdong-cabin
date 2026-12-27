@@ -1020,12 +1020,44 @@ export function saveCharacter(cfg: CharacterConfig) {
   }
 }
 
+const VALID_PET_SPECIES_MAP = new Map<PetSpecies, (typeof PET_SPECIES_OPTIONS)[number]>(
+  PET_SPECIES_OPTIONS.map((opt) => [opt.id, opt])
+);
+const VALID_PET_OUTFIT_SET = new Set<PetOutfit>(PET_OUTFIT_OPTIONS.map((opt) => opt.id));
+
+function sanitizePetConfig(raw: unknown): PetConfig {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+  const rawSpecies = typeof obj?.species === 'string' ? (obj.species as PetSpecies) : 'cat';
+  const speciesMeta = VALID_PET_SPECIES_MAP.get(rawSpecies) ?? PET_SPECIES_OPTIONS[0];
+  const rawOutfit = typeof obj?.outfit === 'string' ? (obj.outfit as PetOutfit) : 'scarf';
+  const outfit: PetOutfit = VALID_PET_OUTFIT_SET.has(rawOutfit) ? rawOutfit : 'scarf';
+  const trimmedName = typeof obj?.name === 'string' ? obj.name.trim() : '';
+  const name = trimmedName ? trimmedName.slice(0, 12) : speciesMeta.defaultName;
+  const furColor =
+    typeof obj?.furColor === 'string' && obj.furColor.trim().length > 0
+      ? obj.furColor.trim()
+      : speciesMeta.defaultFur;
+  const accentColor =
+    typeof obj?.accentColor === 'string' && obj.accentColor.trim().length > 0
+      ? obj.accentColor.trim()
+      : speciesMeta.defaultAccent;
+  return {
+    name,
+    species: speciesMeta.id,
+    furColor,
+    accentColor,
+    outfit,
+  };
+}
+
 export function loadOrCreatePet(): PetConfig {
   try {
     const raw = localStorage.getItem(PET_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.species) return parsed as PetConfig;
+      if (parsed && typeof parsed === 'object') {
+        return sanitizePetConfig(parsed);
+      }
     }
   } catch {
     // ignore
@@ -1041,7 +1073,8 @@ export function loadOrCreatePet(): PetConfig {
 
 export function savePet(cfg: PetConfig) {
   try {
-    localStorage.setItem(PET_STORAGE_KEY, JSON.stringify(cfg));
+    const normalized = sanitizePetConfig(cfg);
+    localStorage.setItem(PET_STORAGE_KEY, JSON.stringify(normalized));
   } catch {
     // ignore
   }

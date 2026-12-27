@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
-const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen, session, shell } = require('electron');
 
 // ---------------------------------------------------------------------------
 // 0. Single-Instance Lock (MUST execute before Steamworks SDK init)
@@ -210,6 +210,9 @@ function writeCloudSave(filename, content) {
   const text = typeof content === 'string' ? content : String(content ?? '');
   if (text.length > MAX_CLOUD_SAVE_BYTES || Buffer.byteLength(text, 'utf8') > MAX_CLOUD_SAVE_BYTES) {
     return { ok: false, viaSteamCloud: false, error: 'PAYLOAD_TOO_LARGE' };
+  }
+  if (!isValidSyncCodeFormat(text)) {
+    return { ok: false, viaSteamCloud: false, error: 'INVALID_SYNC_CODE' };
   }
   let viaSteamCloud = false;
 
@@ -588,9 +591,33 @@ function finalizeWindowClose() {
   }
 }
 
+const LOOPBACK_DEV_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+function resolveAllowedDevUrl() {
+  if (app.isPackaged) return '';
+  const raw = (process.env.FURRY_TOWN_URL || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      console.warn(`[FurryTown] Ignoring FURRY_TOWN_URL with unsupported protocol: ${parsed.protocol}`);
+      return '';
+    }
+    if (!LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase())) {
+      console.warn(`[FurryTown] Ignoring non-loopback FURRY_TOWN_URL hostname: ${parsed.hostname}`);
+      return '';
+    }
+    return parsed.href;
+  } catch {
+    console.warn('[FurryTown] Ignoring invalid FURRY_TOWN_URL value.');
+    return '';
+  }
+}
+
 function loadEntryIntoWindow(win, devUrl) {
   if (!win || win.isDestroyed()) return;
-  const loader = devUrl ? win.loadURL(devUrl) : win.loadFile(resolveEntryHtmlPath());
+  const safeDevUrl = !app.isPackaged && devUrl ? devUrl : '';
+  const loader = safeDevUrl ? win.loadURL(safeDevUrl) : win.loadFile(resolveEntryHtmlPath());
   Promise.resolve(loader).catch((err) => {
     console.error('[FurryTown] Entry load promise rejected:', err);
   });
@@ -641,16 +668,28 @@ function createMainWindow() {
     },
   });
 
-  mainWindow.once('ready-to-show', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
+  const restoreWindowPresentation = () => {
+    if (!mainWindow || mainWindow.isDestroyed() || windowStateRestored) return;
     if (savedState.isMaximized && !savedState.isFullScreen) {
       mainWindow.maximize();
     }
     if (savedState.isFullScreen) {
       mainWindow.setFullScreen(true);
     }
-    mainWindow.show();
+    if (!mainWindow.isVisible()) {
+      mainWindow.show();
+    }
     windowStateRestored = true;
+  };
+
+  mainWindow.once('ready-to-show', () => {
+    restoreWindowPresentation();
+  });
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (!windowStateRestored) {
+      restoreWindowPresentation();
+    }
   });
 
   mainWindow.setMenuBarVisibility(false);
@@ -700,9 +739,9 @@ function createMainWindow() {
     return { action: 'deny' };
   });
 
-  const devUrl = (process.env.FURRY_TOWN_URL || '').trim();
+  const devUrl = resolveAllowedDevUrl();
   const allowedDevOrigin = (() => {
-    if (!devUrl) return '';
+    if (!devUrl || app.isPackaged) return '';
     try {
       return new URL(devUrl).origin;
     } catch {
@@ -739,8 +778,10 @@ function createMainWindow() {
         if (parsed.protocol === 'file:') {
           isAllowed = isAllowedFileNavigation(parsed);
         } else if (
+          !app.isPackaged &&
           allowedDevOrigin &&
           (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+          LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase()) &&
           parsed.origin === allowedDevOrigin
         ) {
           isAllowed = true;
@@ -1052,6 +1093,15 @@ process.on('unhandledRejection', (reason) => {
 app
   .whenReady()
   .then(() => {
+    if (session && session.defaultSession) {
+      const ALLOWED_SESSION_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write']);
+      session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
+        const isMain = Boolean(
+          mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents
+        );
+        cb(isMain && ALLOWED_SESSION_PERMISSIONS.has(permission));
+      });
+    }
     registerIpcHandlers();
     createMainWindow();
 

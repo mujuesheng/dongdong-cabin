@@ -492,7 +492,6 @@ export function PixelBuildingInterior({
       setBardBgmStatus(getMagicShopBardStatus());
     } else {
       stopMagicShopBardBgm();
-      worldBgmEngine.playZone(nextMeta.bgmZone);
     }
 
     const el = stageScrollRef.current;

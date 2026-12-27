@@ -796,7 +796,7 @@ export function CabinPage() {
   }, []);
 
   useEffect(() => {
-    if (showTitleScreen || FULLSCREEN_MINIGAME_ZONES.has(zone)) {
+    if (showTitleScreen || FULLSCREEN_MINIGAME_ZONES.has(zone) || arcadeOpen) {
       if (townAmbientOwnedRef.current) {
         townAmbientOwnedRef.current = false;
         stopInstanceAmbient(0.3);
@@ -846,7 +846,7 @@ export function CabinPage() {
         stopInstanceAmbient(0.25);
       }
     };
-  }, [zone, showTitleScreen]);
+  }, [zone, showTitleScreen, arcadeOpen]);
 
   // Global Ctrl+K / Cmd+K (or '/' outside inputs) Starlight Command Palette + Steam Esc/Start Pause Menu
   useEffect(() => {
@@ -1315,6 +1315,15 @@ export function CabinPage() {
       worldBgmEngine.playZone(zone as WorldBgmZone, skyMode, completeDecorSet);
     }
   }, [zone, skyMode, arcadeOpen, completeDecorSet]);
+
+  // Acquire ref-counted external mute lock while Arcade Hub is open so RF Bard MP3 also ducks cleanly
+  useEffect(() => {
+    if (!arcadeOpen) return;
+    worldBgmEngine.setExternalMute(true, 'arcade_hub');
+    return () => {
+      worldBgmEngine.setExternalMute(false, 'arcade_hub');
+    };
+  }, [arcadeOpen]);
 
   useEffect(() => {
     return () => {

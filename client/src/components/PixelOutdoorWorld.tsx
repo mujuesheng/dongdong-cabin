@@ -1983,9 +1983,9 @@ export function PixelOutdoorWorld({
     return () => window.clearInterval(id);
   }, [zone, farmState.autoManaged, farmState.hasSprinkler]);
 
-  // Standalone Auto-Sprinkler background tick when visiting the Pixel Farm without Auto-Manager!
+  // Standalone natural growth / Auto-Sprinkler background tick when visiting the Pixel Farm without Auto-Manager!
   useEffect(() => {
-    if (zone !== 'farm' || !farmState.hasSprinkler || farmState.autoManaged) return;
+    if (zone !== 'farm' || farmState.autoManaged) return;
     const id = window.setInterval(() => {
       const res = tickAutoSprinkler(Date.now());
       if (res.ticked) {

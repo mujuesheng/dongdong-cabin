@@ -37,18 +37,41 @@ const upload = multer({
 const ACTIVE_CONTENT_MIMES = new Set([
   'text/html',
   'application/xhtml+xml',
+  'application/vnd.wap.xhtml+xml',
   'image/svg+xml',
   'text/xml',
   'application/xml',
+  'text/xsl',
   'text/javascript',
   'application/javascript',
   'application/x-javascript',
   'application/ecmascript',
 ]);
 
-const ACTIVE_CONTENT_EXTS = new Set(['.html', '.htm', '.xhtml', '.svg', '.xml', '.js', '.mjs']);
-const FORCE_ATTACHMENT_MIMES = new Set(['text/html', 'application/xhtml+xml']);
-const FORCE_ATTACHMENT_EXTS = new Set(['.html', '.htm', '.xhtml']);
+const ACTIVE_CONTENT_EXTS = new Set([
+  '.html',
+  '.htm',
+  '.xhtml',
+  '.xht',
+  '.shtml',
+  '.svg',
+  '.svgz',
+  '.xml',
+  '.xsl',
+  '.xslt',
+  '.rdf',
+  '.rss',
+  '.atom',
+  '.mml',
+  '.js',
+  '.mjs',
+]);
+const FORCE_ATTACHMENT_MIMES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'application/vnd.wap.xhtml+xml',
+]);
+const FORCE_ATTACHMENT_EXTS = new Set(['.html', '.htm', '.xhtml', '.xht', '.shtml']);
 
 function isForeignKeyError(err) {
   return Boolean(
@@ -102,6 +125,16 @@ function canAccessResource(resource, isAdmin) {
   if (resource.note_id) {
     const note = db.prepare('SELECT is_published FROM notes WHERE id = ?').get(resource.note_id);
     if (note && !note.is_published) return false;
+  }
+  if (resource.is_inline_asset) {
+    const gameRef = db
+      .prepare(
+        'SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END), 0) AS public_count FROM games WHERE screenshot_resource_id = ?'
+      )
+      .get(resource.id);
+    if (gameRef && gameRef.total > 0 && gameRef.public_count === 0) {
+      return false;
+    }
   }
   return true;
 }
@@ -259,16 +292,18 @@ router.put('/:id', requireAdmin, (req, res) => {
     return res.status(404).json({ error: '资源不存在' });
   }
 
-  const {
-    title = existing.title,
-    description = existing.description,
-    category_id = existing.category_id,
-    note_id = existing.note_id,
-    is_public = Boolean(existing.is_public),
-  } = req.body || {};
+  const body = req.body || {};
+  const title = body.title ?? existing.title;
+  const description = body.description ?? existing.description ?? '';
+  const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
+  const note_id = body.note_id !== undefined ? body.note_id : existing.note_id;
+  const is_public = body.is_public ?? Boolean(existing.is_public);
 
-  if (!String(title).trim()) {
+  if (typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '资源标题不能为空' });
+  }
+  if (typeof description !== 'string') {
+    return res.status(400).json({ error: '资源描述格式无效' });
   }
 
   const categoryParsed = parseOptionalPositiveId(category_id);
@@ -283,8 +318,8 @@ router.put('/:id', requireAdmin, (req, res) => {
       SET title = ?, description = ?, category_id = ?, note_id = ?, is_public = ?
       WHERE id = ?
     `).run(
-      String(title).trim(),
-      String(description).trim(),
+      title.trim(),
+      description.trim(),
       categoryParsed.value,
       noteParsed.value,
       is_public ? 1 : 0,
@@ -347,7 +382,11 @@ router.get('/:id/view', (req, res) => {
   const rawMime = resource.mime_type || 'application/octet-stream';
   const baseMime = String(rawMime).split(';')[0].trim().toLowerCase();
   const ext = String(resource.file_ext || path.extname(resource.original_name || '')).toLowerCase();
-  const isActiveContent = ACTIVE_CONTENT_MIMES.has(baseMime) || ACTIVE_CONTENT_EXTS.has(ext);
+  const isActiveContent =
+    ACTIVE_CONTENT_MIMES.has(baseMime) ||
+    baseMime.endsWith('+xml') ||
+    baseMime === 'text/xsl' ||
+    ACTIVE_CONTENT_EXTS.has(ext);
   const forceAttachment = FORCE_ATTACHMENT_MIMES.has(baseMime) || FORCE_ATTACHMENT_EXTS.has(ext);
 
   res.setHeader('X-Content-Type-Options', 'nosniff');

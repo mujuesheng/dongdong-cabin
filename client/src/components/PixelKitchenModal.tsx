@@ -805,6 +805,21 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       window.removeEventListener('storage', syncAll);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
+      // Refund ingredients on unmount / !open ONLY while actively cooking (never after grade reveal!)
+      if (phaseRef.current === 'cooking') {
+        const refundFish = usedFreshFishRef.current;
+        const refundCrop = usedFreshCropRef.current;
+        phaseRef.current = 'idle';
+        lockedGradeRef.current = null;
+        usedFreshFishRef.current = false;
+        usedFreshCropRef.current = false;
+        paidIngredientCostRef.current = 0;
+        refundCookingIngredients(
+          recipeRef.current.id,
+          refundFish,
+          refundCrop
+        );
+      }
     };
   }, [open]);
 
@@ -815,39 +830,6 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       }
     };
   }, []);
-
-  const handleClose = useCallback(() => {
-    if (phaseRef.current === 'cooking' || phaseRef.current === 'cooked') {
-      const refundFish = usedFreshFishRef.current;
-      const refundCrop = usedFreshCropRef.current;
-      // Synchronously clear phase & ingredient refs BEFORE refunding to block double-refunds
-      phaseRef.current = 'idle';
-      lockedGradeRef.current = null;
-      usedFreshFishRef.current = false;
-      usedFreshCropRef.current = false;
-      paidIngredientCostRef.current = 0;
-      refundCookingIngredients(
-        recipeRef.current.id,
-        refundFish,
-        refundCrop
-      );
-      setUsedFreshFishActive(false);
-      setUsedFreshCropActive(false);
-      setPaidIngredientCostActive(0);
-      const nextFish = getFreshFishStock();
-      setFreshFishStock(nextFish);
-      freshFishStockRef.current = nextFish;
-      const nextCrop = getFreshCropStock();
-      setFreshCropStock(nextCrop);
-      freshCropStockRef.current = nextCrop;
-      setCoins(getTownHoneyCoins());
-      setPhase('idle');
-      setLockedGrade(null);
-    }
-    setGiftingRecipeId(null);
-    soundEngine.playClick();
-    onClose();
-  }, [onClose]);
 
   const handleStartCook = useCallback(() => {
     if (phaseRef.current !== 'idle') return;
@@ -1055,6 +1037,42 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     },
     [showToast, spawnKitchenBurst]
   );
+
+  const handleClose = useCallback(() => {
+    if (phaseRef.current === 'cooking') {
+      const refundFish = usedFreshFishRef.current;
+      const refundCrop = usedFreshCropRef.current;
+      // Synchronously clear phase & ingredient refs BEFORE refunding to block double-refunds
+      phaseRef.current = 'idle';
+      lockedGradeRef.current = null;
+      usedFreshFishRef.current = false;
+      usedFreshCropRef.current = false;
+      paidIngredientCostRef.current = 0;
+      refundCookingIngredients(
+        recipeRef.current.id,
+        refundFish,
+        refundCrop
+      );
+      setUsedFreshFishActive(false);
+      setUsedFreshCropActive(false);
+      setPaidIngredientCostActive(0);
+      const nextFish = getFreshFishStock();
+      setFreshFishStock(nextFish);
+      freshFishStockRef.current = nextFish;
+      const nextCrop = getFreshCropStock();
+      setFreshCropStock(nextCrop);
+      freshCropStockRef.current = nextCrop;
+      setCoins(getTownHoneyCoins());
+      setPhase('idle');
+      setLockedGrade(null);
+    } else if (phaseRef.current === 'cooked') {
+      // Never refund after grade reveal; auto-resolve cooked dish cleanly into pantry before closing
+      handleResolveDish('pantry');
+    }
+    setGiftingRecipeId(null);
+    soundEngine.playClick();
+    onClose();
+  }, [handleResolveDish, onClose]);
 
   const handleEquipPantryDish = useCallback(
     (recipeId: string) => {
@@ -1785,8 +1803,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 const dishMastery = masteryMap[recipe.id];
                 const cookedCount = dishMastery?.cookCount ?? 0;
                 const bestStars = dishMastery?.bestStars ?? 0;
-                const maxSell = Math.round(recipe.baseSellCoins * 1.45);
-                const baseProfit = recipe.baseSellCoins - recipe.ingredientCost;
+                const okRewards = computeDishRewards(recipe, 'ok');
+                const perfectRewards = computeDishRewards(recipe, 'perfect');
+                const minSell = okRewards.sellCoins;
+                const maxSell = perfectRewards.sellCoins;
+                const baseProfit = okRewards.netProfit;
                 const locked = phase !== 'idle';
                 const isSeafood = isSeafoodRecipe(recipe.id);
                 const freeSeafoodReady = isSeafood && freshFishStock > 0;
@@ -1892,7 +1913,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         )}
                       </span>
                       <span className="inline-flex items-center gap-0.5 text-[#15803d]">
-                        <span>售 {recipe.baseSellCoins}~{maxSell}</span>
+                        <span>售 {minSell}~{maxSell}</span>
                         <PixelUiIcon name="honey" size={10} />
                         <span>(+{baseProfit}+)</span>
                       </span>

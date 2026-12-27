@@ -87,19 +87,26 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', requireAdmin, (req, res) => {
-  const {
-    name,
-    platform = 'PC',
-    account_id = '',
-    server_info = '',
-    description = '',
-    screenshot_resource_id = null,
-    sort_order = 0,
-    is_public = true,
-  } = req.body || {};
+  const body = req.body || {};
+  const name = body.name;
+  const platform = body.platform ?? 'PC';
+  const account_id = body.account_id ?? '';
+  const server_info = body.server_info ?? '';
+  const description = body.description ?? '';
+  const screenshot_resource_id = body.screenshot_resource_id ?? null;
+  const sort_order = body.sort_order ?? 0;
+  const is_public = body.is_public ?? true;
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: '游戏名称不能为空' });
+  }
+  if (
+    typeof platform !== 'string' ||
+    typeof account_id !== 'string' ||
+    typeof server_info !== 'string' ||
+    typeof description !== 'string'
+  ) {
+    return res.status(400).json({ error: '游戏字段格式无效' });
   }
 
   const screenshotParsed = parseOptionalPositiveId(screenshot_resource_id);
@@ -118,10 +125,10 @@ router.post('/', requireAdmin, (req, res) => {
       `)
       .run(
         name.trim(),
-        String(platform).trim() || 'PC',
-        String(account_id).trim(),
-        String(server_info).trim(),
-        String(description).trim(),
+        platform.trim() || 'PC',
+        account_id.trim(),
+        server_info.trim(),
+        description.trim(),
         screenshotParsed.value,
         Number(sort_order) || 0,
         is_public ? 1 : 0
@@ -152,19 +159,29 @@ router.put('/:id', requireAdmin, (req, res) => {
     return res.status(404).json({ error: '游戏记录不存在' });
   }
 
-  const {
-    name = existing.name,
-    platform = existing.platform,
-    account_id = existing.account_id,
-    server_info = existing.server_info,
-    description = existing.description,
-    screenshot_resource_id = existing.screenshot_resource_id,
-    sort_order = existing.sort_order,
-    is_public = Boolean(existing.is_public),
-  } = req.body || {};
+  const body = req.body || {};
+  const name = body.name ?? existing.name;
+  const platform = body.platform ?? existing.platform ?? 'PC';
+  const account_id = body.account_id ?? existing.account_id ?? '';
+  const server_info = body.server_info ?? existing.server_info ?? '';
+  const description = body.description ?? existing.description ?? '';
+  const screenshot_resource_id =
+    body.screenshot_resource_id !== undefined
+      ? body.screenshot_resource_id
+      : existing.screenshot_resource_id;
+  const sort_order = body.sort_order ?? existing.sort_order;
+  const is_public = body.is_public ?? Boolean(existing.is_public);
 
-  if (!String(name).trim()) {
+  if (typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: '游戏名称不能为空' });
+  }
+  if (
+    typeof platform !== 'string' ||
+    typeof account_id !== 'string' ||
+    typeof server_info !== 'string' ||
+    typeof description !== 'string'
+  ) {
+    return res.status(400).json({ error: '游戏字段格式无效' });
   }
 
   const screenshotParsed = parseOptionalPositiveId(screenshot_resource_id);
@@ -186,11 +203,11 @@ router.put('/:id', requireAdmin, (req, res) => {
         is_public = ?
       WHERE id = ?
     `).run(
-      String(name).trim(),
-      String(platform).trim() || 'PC',
-      String(account_id).trim(),
-      String(server_info).trim(),
-      String(description).trim(),
+      name.trim(),
+      platform.trim() || 'PC',
+      account_id.trim(),
+      server_info.trim(),
+      description.trim(),
       screenshotParsed.value,
       Number(sort_order) || 0,
       is_public ? 1 : 0,

@@ -345,6 +345,18 @@ class SpookyAudioSynth {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+        } catch {
+          // ignore
+        }
+        try {
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
       osc.start(now);
       osc.stop(now + duration + 0.02);
     } catch {

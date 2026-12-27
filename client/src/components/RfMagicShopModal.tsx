@@ -7,6 +7,7 @@ import {
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { resolvePublicAudioUrl } from '../lib/studioAudioPlayer';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
@@ -173,6 +174,8 @@ let activeBardSongIdx = 0;
 let activeBardMuted = false;
 let bardWorldBgmUnsub: (() => void) | null = null;
 let bardAutoplayRetryCleanup: (() => void) | null = null;
+let bardVisibilityCleanup: (() => void) | null = null;
+let bardPausedByVisibility = false;
 let lastObservedWorldMuted = false;
 
 function clearBardAutoplayRetry(): void {
@@ -180,6 +183,14 @@ function clearBardAutoplayRetry(): void {
     bardAutoplayRetryCleanup();
     bardAutoplayRetryCleanup = null;
   }
+}
+
+function clearBardVisibilityListener(): void {
+  if (bardVisibilityCleanup) {
+    bardVisibilityCleanup();
+    bardVisibilityCleanup = null;
+  }
+  bardPausedByVisibility = false;
 }
 
 function computeBardAudioVolume(worldBgmVolume: number): number {
@@ -203,7 +214,12 @@ export function getMagicShopBardStatus(): { songIdx: number; title: string; play
   return {
     songIdx: activeBardSongIdx,
     title: song.title,
-    playing: Boolean(activeBardAudio && !activeBardAudio.paused && !activeBardMuted),
+    playing: Boolean(
+      activeBardAudio &&
+        !activeBardAudio.paused &&
+        !activeBardMuted &&
+        !worldBgmEngine.hasExternalMuteOtherThan('rf_bard')
+    ),
     muted: activeBardMuted,
   };
 }
@@ -216,6 +232,7 @@ function broadcastBardStatus(): void {
 
 export function stopMagicShopBardBgm(): void {
   clearBardAutoplayRetry();
+  clearBardVisibilityListener();
   if (bardWorldBgmUnsub) {
     bardWorldBgmUnsub();
     bardWorldBgmUnsub = null;
@@ -229,7 +246,7 @@ export function stopMagicShopBardBgm(): void {
     }
     activeBardAudio = null;
   }
-  worldBgmEngine.setExternalMute(false);
+  worldBgmEngine.setExternalMute(false, 'rf_bard');
   broadcastBardStatus();
 }
 
@@ -238,11 +255,22 @@ export function setMagicShopBardMuted(muted: boolean): void {
   if (activeBardAudio) {
     const bgmStat = worldBgmEngine.getStatus();
     const vol = computeBardAudioVolume(bgmStat.volume);
+    const duckedByOther = worldBgmEngine.hasExternalMuteOtherThan('rf_bard');
+    const shouldSilence = muted || duckedByOther || vol <= 0.001;
     activeBardAudio.volume = vol;
-    activeBardAudio.muted = muted || vol <= 0.001;
-    if (!muted && vol > 0.001 && activeBardAudio.paused) {
-      activeBardAudio.play().catch(() => {});
-    } else if (muted && !activeBardAudio.paused) {
+    activeBardAudio.muted = shouldSilence;
+    if (
+      !shouldSilence &&
+      activeBardAudio.paused &&
+      !(typeof document !== 'undefined' && document.hidden)
+    ) {
+      activeBardAudio
+        .play()
+        .then(() => {
+          broadcastBardStatus();
+        })
+        .catch(() => {});
+    } else if (shouldSilence && !activeBardAudio.paused) {
       activeBardAudio.pause();
     }
   }
@@ -268,6 +296,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
 
   // Stop previous track cleanly without restoring worldBgm yet
   clearBardAutoplayRetry();
+  clearBardVisibilityListener();
   if (bardWorldBgmUnsub) {
     bardWorldBgmUnsub();
     bardWorldBgmUnsub = null;
@@ -283,37 +312,104 @@ export function startMagicShopBardBgm(songIdx?: number): void {
   }
 
   try {
-    worldBgmEngine.setExternalMute(true);
+    worldBgmEngine.setExternalMute(true, 'rf_bard');
     const bgmStat = worldBgmEngine.getStatus();
     lastObservedWorldMuted = bgmStat.muted;
     activeBardMuted = bgmStat.muted;
     const initialVol = computeBardAudioVolume(bgmStat.volume);
-    const audio = new Audio(song.audioSrc);
+    const initialDucked = worldBgmEngine.hasExternalMuteOtherThan('rf_bard');
+    const audio = new Audio(resolvePublicAudioUrl(song.audioSrc));
     audio.loop = true;
     audio.volume = initialVol;
-    audio.muted = activeBardMuted || initialVol <= 0.001;
+    audio.muted = activeBardMuted || initialDucked || initialVol <= 0.001;
     activeBardAudio = audio;
+
+    if (typeof document !== 'undefined') {
+      const onVisibilityChange = () => {
+        if (activeBardAudio !== audio) return;
+        if (document.hidden) {
+          if (!audio.paused) {
+            bardPausedByVisibility = true;
+            try {
+              audio.pause();
+            } catch {
+              // ignore
+            }
+            broadcastBardStatus();
+          }
+          return;
+        }
+        if (!bardPausedByVisibility) return;
+        bardPausedByVisibility = false;
+        const curVol = computeBardAudioVolume(worldBgmEngine.getStatus().volume);
+        if (
+          !activeBardMuted &&
+          !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+          curVol > 0.001 &&
+          audio.paused
+        ) {
+          const p = audio.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (activeBardAudio === audio) broadcastBardStatus();
+            }).catch(() => {});
+          }
+          broadcastBardStatus();
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      bardVisibilityCleanup = () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
 
     bardWorldBgmUnsub = worldBgmEngine.subscribe((nextStat) => {
       if (activeBardAudio !== audio) return;
       const nextVol = computeBardAudioVolume(nextStat.volume);
+      const duckedByOther = worldBgmEngine.hasExternalMuteOtherThan('rf_bard');
+      const isHidden = typeof document !== 'undefined' && document.hidden;
       audio.volume = nextVol;
       if (nextStat.muted !== lastObservedWorldMuted) {
         lastObservedWorldMuted = nextStat.muted;
         activeBardMuted = nextStat.muted;
-        audio.muted = activeBardMuted || nextVol <= 0.001;
-        if (activeBardMuted || nextVol <= 0.001) {
+        audio.muted = activeBardMuted || duckedByOther || nextVol <= 0.001;
+        if (activeBardMuted || duckedByOther || nextVol <= 0.001) {
           if (!audio.paused) audio.pause();
-        } else if (audio.paused) {
-          audio.play().catch(() => {});
+        } else if (!isHidden && audio.paused) {
+          audio
+            .play()
+            .then(() => {
+              if (activeBardAudio === audio) broadcastBardStatus();
+            })
+            .catch(() => {});
         }
         broadcastBardStatus();
       } else {
-        audio.muted = activeBardMuted || nextVol <= 0.001;
+        const shouldSilence = activeBardMuted || duckedByOther || nextVol <= 0.001;
+        audio.muted = shouldSilence;
+        if (shouldSilence) {
+          if (!audio.paused) {
+            audio.pause();
+            broadcastBardStatus();
+          }
+        } else if (!isHidden && nextVol > 0.001 && audio.paused) {
+          audio
+            .play()
+            .then(() => {
+              if (activeBardAudio === audio) broadcastBardStatus();
+            })
+            .catch(() => {});
+          broadcastBardStatus();
+        }
       }
     });
 
-    if (!activeBardMuted && initialVol > 0.001) {
+    if (
+      !activeBardMuted &&
+      !initialDucked &&
+      initialVol > 0.001 &&
+      !(typeof document !== 'undefined' && document.hidden)
+    ) {
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
@@ -328,7 +424,12 @@ export function startMagicShopBardBgm(songIdx?: number): void {
             // Browser autoplay policy until user gesture: unlock gently on first pointer/key
             const retryOnGesture = () => {
               clearBardAutoplayRetry();
-              if (activeBardAudio === audio && !activeBardMuted && audio.volume > 0.001) {
+              if (
+                activeBardAudio === audio &&
+                !activeBardMuted &&
+                !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+                audio.volume > 0.001
+              ) {
                 const retryPromise = audio.play();
                 if (retryPromise && typeof retryPromise.then === 'function') {
                   retryPromise

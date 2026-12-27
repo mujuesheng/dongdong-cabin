@@ -53,6 +53,7 @@ function parseTimestamp(dateStr?: string): number {
 
 export function ResourcesPage() {
   const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [unfilteredResources, setUnfilteredResources] = useState<ResourceItem[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -72,7 +73,7 @@ export function ResourcesPage() {
   useEffect(() => {
     let cancelled = false;
     api
-      .getCategories()
+      .getCategories({ publicOnly: true })
       .then((cats) => {
         if (cancelled) return;
         setCategories(cats);
@@ -85,6 +86,7 @@ export function ResourcesPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && selectedType === 'all';
     setLoading(true);
     api
       .getResources({
@@ -95,6 +97,9 @@ export function ResourcesPage() {
       .then((list) => {
         if (cancelled) return;
         setResources(list);
+        if (isUnfiltered) {
+          setUnfilteredResources(list);
+        }
       })
       .catch(() => {
         if (cancelled) return;
@@ -117,21 +122,38 @@ export function ResourcesPage() {
       grade1: 0,
       other: 0,
     };
+    if (unfilteredResources !== null) {
+      for (const res of unfilteredResources) {
+        const name = (res.category_name || '').trim();
+        counts.all += 1;
+        if (name.startsWith('大三')) {
+          counts.grade3 += 1;
+        } else if (name.startsWith('大二')) {
+          counts.grade2 += 1;
+        } else if (name.startsWith('大一')) {
+          counts.grade1 += 1;
+        } else {
+          counts.other += 1;
+        }
+      }
+      return counts;
+    }
     for (const cat of categories) {
       const count = typeof cat.resource_count === 'number' ? cat.resource_count : 0;
+      const name = (cat.name || '').trim();
       counts.all += count;
-      if (cat.name.startsWith('大三')) {
+      if (name.startsWith('大三')) {
         counts.grade3 += count;
-      } else if (cat.name.startsWith('大二')) {
+      } else if (name.startsWith('大二')) {
         counts.grade2 += count;
-      } else if (cat.name.startsWith('大一')) {
+      } else if (name.startsWith('大一')) {
         counts.grade1 += count;
       } else {
         counts.other += count;
       }
     }
     return counts;
-  }, [categories]);
+  }, [categories, unfilteredResources]);
 
   const visibleCategories = useMemo(() => {
     return categories.filter((cat) => {
