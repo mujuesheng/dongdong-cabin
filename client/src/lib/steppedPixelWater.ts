@@ -109,7 +109,11 @@ function getOrCreateWaterCache(key: string, cw: number, ch: number): WaterCacheE
   canvas.width = cw;
   canvas.height = ch;
   const c = canvas.getContext('2d');
-  if (!c) return null;
+  if (!c) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
   const entry: WaterCacheEntry = { canvas, c, lastStep: -1 };
   waterCache.set(key, entry);

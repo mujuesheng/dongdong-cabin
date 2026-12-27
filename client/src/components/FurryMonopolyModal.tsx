@@ -949,6 +949,53 @@ function PixelDice({
 // 3. Main Component
 // ---------------------------------------------------------------------------
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 export function FurryMonopolyModal({
   open,
   character,
@@ -965,6 +1012,7 @@ export function FurryMonopolyModal({
 
   // Authoritative refs for race-free async turn orchestration
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const [boardSide, setBoardSide] = useState<number | null>(null);
   const wasOpenRef = useRef(false);
@@ -1053,6 +1101,7 @@ export function FurryMonopolyModal({
 
   // Sync wallet, character, and recover any interrupted animation strictly on open transitions
   useEffect(() => {
+    backdropDownRef.current = false;
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = open;
     if (open && !wasOpen) {
@@ -1143,7 +1192,12 @@ export function FurryMonopolyModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -2361,8 +2415,17 @@ export function FurryMonopolyModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       const target = e.target as HTMLElement | null;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.code === 'KeyF' || e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -2450,7 +2513,18 @@ export function FurryMonopolyModal({
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }
@@ -2524,7 +2598,10 @@ export function FurryMonopolyModal({
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
             <button
               type="button"
-              onClick={toggleFastMode}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                toggleFastMode();
+              }}
               aria-pressed={fastMode}
               className={`px-btn text-[11px] whitespace-nowrap ${fastMode ? 'px-btn-accent' : ''}`}
               title="回合加速开关：切换 1× / 2× 对手与骰子速度 (快捷键 F)"
@@ -2673,7 +2750,8 @@ export function FurryMonopolyModal({
                   <button
                     key={tile.index}
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
                       soundEngine.playClick();
                       setInspectedTile((prev) => (prev === tile.index ? null : tile.index));
                     }}
@@ -2805,7 +2883,8 @@ export function FurryMonopolyModal({
                           <button
                             key={diff.id}
                             type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              if (e.detail > 0) e.currentTarget.blur();
                               soundEngine.playClick();
                               setSelectedDifficulty(diff.id);
                             }}

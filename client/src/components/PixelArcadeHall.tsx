@@ -238,6 +238,20 @@ function getPickerOptionIcon(gameId: string): PixelUiIconName {
   }
 }
 
+const ARCADE_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+
+function hasVisibleDialog(excludeSelector?: string): boolean {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  return Array.from(document.querySelectorAll<HTMLElement>(ARCADE_DIALOG_SELECTOR)).some((el) => {
+    if (excludeSelector && el.matches(excludeSelector)) return false;
+    if (!el.isConnected || el.hidden) return false;
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    return el.getClientRects().length > 0;
+  });
+}
+
 export function PixelArcadeHall({
   skyMode,
   character,
@@ -258,6 +272,8 @@ export function PixelArcadeHall({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const pickerBackdropDownRef = useRef(false);
+  const moreMenuBackdropDownRef = useRef(false);
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [nearbyId, setNearbyId] = useState<string | null>('hub_kiosk');
@@ -518,29 +534,48 @@ export function PixelArcadeHall({
     const isBlockedByExternalOverlay = () =>
       typeof document !== 'undefined' &&
       (document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Array.from(document.querySelectorAll('[role="dialog"]')).some(
-          (el) => !el.hasAttribute('data-arcade-inline-dialog')
-        ));
+        hasVisibleDialog('[data-arcade-inline-dialog]'));
 
     const onEscapeCapture = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isBlockedByExternalOverlay()) return;
+      if (document.fullscreenElement) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
       const ui = stateRef.current;
+      if (!ui.pickerStation && !ui.moreMenuOpen && !ui.emotePickerOpen) return;
+      if (e.repeat) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (ui.pickerStation) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         setPickerStation(null);
         return;
       }
       if (ui.moreMenuOpen) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         setMoreMenuOpen(false);
         return;
       }
       if (ui.emotePickerOpen) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         setEmotePickerOpen(false);
       }
     };
@@ -569,6 +604,10 @@ export function PixelArcadeHall({
       if (ui.moreMenuOpen) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        const active = document.activeElement as HTMLElement | null;
+        if (active && active !== document.body && active.closest('button, a[href], [role="button"]')) {
+          active.blur();
+        }
         pathQueueRef.current = [];
         pendingStationRef.current = null;
         if (ui.pickerStation) setPickerStation(null);
@@ -641,7 +680,7 @@ export function PixelArcadeHall({
         s.moreMenuOpen ||
         (typeof document !== 'undefined' &&
           (document.documentElement.dataset.titleScreenOpen === 'true' ||
-            Boolean(document.querySelector('[role="dialog"]'))));
+            hasVisibleDialog('[data-arcade-inline-dialog="picker"]')));
 
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
@@ -816,7 +855,12 @@ export function PixelArcadeHall({
       const canvas = canvasRef.current;
       if (canvas) {
         const shot = photo.begin(canvas);
-        const ctx = shot?.ctx ?? canvas.getContext('2d')!;
+        const ctx = shot?.ctx ?? canvas.getContext('2d');
+        if (!ctx) {
+          shot?.finish();
+          raf = window.requestAnimationFrame(loop);
+          return;
+        }
         const avLayer = getDepthLayerForY(av.y);
         const ptLayer = getDepthLayerForY(pt.y);
         const isPettingNow = timeMs < petHeartUntilRef.current;
@@ -1278,7 +1322,12 @@ export function PixelArcadeHall({
             data-arcade-inline-dialog="picker"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/60 md:hidden [@media(max-height:520px)]:flex"
             onMouseDown={(e) => {
-              if (e.target === e.currentTarget) {
+              pickerBackdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              const shouldClose = pickerBackdropDownRef.current && e.target === e.currentTarget;
+              pickerBackdropDownRef.current = false;
+              if (shouldClose) {
                 soundEngine.playClick();
                 setPickerStation(null);
               }
@@ -1287,7 +1336,10 @@ export function PixelArcadeHall({
             <div
               data-no-fullscreen="true"
               className="px-modal max-h-[calc(100dvh-24px)] w-full max-w-sm [@media(max-height:520px)]:max-w-md"
-              onMouseDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => {
+                pickerBackdropDownRef.current = false;
+                e.stopPropagation();
+              }}
             >
               <div className="px-modal-head shrink-0 flex-nowrap">
               <div className="min-w-0">
@@ -1354,7 +1406,8 @@ export function PixelArcadeHall({
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               onOpenMap();
             }}
@@ -1367,7 +1420,8 @@ export function PixelArcadeHall({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playDoorOpen();
               onChangeZone('loft');
             }}
@@ -1393,7 +1447,8 @@ export function PixelArcadeHall({
         <div className="px-hud-bar pointer-events-auto shrink-0">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               setShowAllTags((v) => !v);
             }}
@@ -1407,7 +1462,8 @@ export function PixelArcadeHall({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               worldBgmEngine.unlock();
               if (onOpenJukebox) {
                 soundEngine.playClick();
@@ -1426,7 +1482,8 @@ export function PixelArcadeHall({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               setMoreMenuOpen((v) => !v);
             }}
@@ -1452,13 +1509,23 @@ export function PixelArcadeHall({
             data-arcade-inline-dialog="more-menu"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
             onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setMoreMenuOpen(false);
+              moreMenuBackdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              const shouldClose = moreMenuBackdropDownRef.current && e.target === e.currentTarget;
+              moreMenuBackdropDownRef.current = false;
+              if (shouldClose) {
+                setMoreMenuOpen(false);
+              }
             }}
           >
             <div
               data-no-fullscreen="true"
               className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
-              onMouseDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => {
+                moreMenuBackdropDownRef.current = false;
+                e.stopPropagation();
+              }}
             >
               <div className="px-modal-head shrink-0 flex-nowrap">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
@@ -1626,7 +1693,10 @@ export function PixelArcadeHall({
                   <button
                     key={em.id}
                     type="button"
-                    onClick={() => triggerPlayerEmote(em.id)}
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
+                      triggerPlayerEmote(em.id);
+                    }}
                     className="px-btn w-full justify-between px-2 py-1"
                   >
                     <span className="flex items-center gap-1.5">
@@ -1643,7 +1713,8 @@ export function PixelArcadeHall({
           )}
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               setEmotePickerOpen((v) => !v);
             }}
@@ -1660,7 +1731,8 @@ export function PixelArcadeHall({
             <button
               key={id}
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
                 if (id === 'arcade') return;
                 soundEngine.playDoorOpen();
                 onChangeZone(id);
@@ -1680,7 +1752,8 @@ export function PixelArcadeHall({
             <button
               key={id}
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
                 if (id === 'arcade') return;
                 soundEngine.playDoorOpen();
                 onChangeZone(id);

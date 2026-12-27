@@ -1137,7 +1137,7 @@ export const MAGE_EXTRA_WEAPONS: FurryWeaponDef[] = [
     desc: '高火叮三分钟的微波等离子魔炉，长按持续引导灼烧电磁弧链在5名敌人间高频跳电（0.2秒/次判定）！',
     supportsPogo: false,
     attackStyle: 'mage',
-    weaponShape: 'pan',
+    weaponShape: 'staff',
     behavior: 'mageChain',
     chainJumps: 5,
     burn: true,

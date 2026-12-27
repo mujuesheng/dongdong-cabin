@@ -49,6 +49,9 @@ export function findNearestWalkable(
   map: ZoneCollisionMap,
   maxRadius = 120
 ): WalkPoint | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
   const cx = Math.max(map.bounds.x + 1, Math.min(map.bounds.x + map.bounds.w - 1, x));
   const cy = Math.max(map.bounds.y + 1, Math.min(map.bounds.y + map.bounds.h - 1, y));
   if (isPositionWalkable(cx, cy, map)) {

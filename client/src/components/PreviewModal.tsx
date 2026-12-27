@@ -1,7 +1,28 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Download, ExternalLink, X } from 'lucide-react';
 import type { ResourceItem } from '../types';
 import { formatBytes } from '../lib/api';
+import { inferEffectiveFileType } from './ResourceCard';
+
+function isDialogElementVisible(el: Element): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (!el.isConnected || el.hidden) return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function getEffectiveDialogZ(el: HTMLElement): number {
+  let cur: HTMLElement | null = el;
+  let maxZ = 0;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z) && z > maxZ) maxZ = z;
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
 
 interface PreviewModalProps {
   resource: ResourceItem | null;
@@ -11,12 +32,43 @@ interface PreviewModalProps {
 
 export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps) {
   const isOpen = Boolean(resource || imageUrl);
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      backdropDownRef.current = false;
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
+      ) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        const ownDialog = dialogRootRef.current;
+        if (ownDialog && typeof document !== 'undefined') {
+          const allDialogs = Array.from(
+            document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')
+          ).filter(isDialogElementVisible);
+          const ownIdx = allDialogs.indexOf(ownDialog);
+          if (ownIdx >= 0) {
+            const ownZ = getEffectiveDialogZ(ownDialog);
+            const hasHigherOrLater = allDialogs.some((other, idx) => {
+              if (other === ownDialog || ownDialog.contains(other)) return false;
+              const otherZ = getEffectiveDialogZ(other);
+              return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+            });
+            if (hasHigherOrLater) return;
+          }
+        }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
@@ -26,19 +78,30 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
 
   if (!isOpen) return null;
 
-  const isPdf = resource?.file_type === 'pdf';
-  const isImage = resource?.file_type === 'image' || Boolean(imageUrl);
+  const effectiveType = resource ? inferEffectiveFileType(resource) : null;
   const title = resource?.title || imageUrl?.alt || '图片预览';
   const viewUrl = resource?.view_url || imageUrl?.src || '';
   const downloadUrl = resource?.download_url || imageUrl?.src || '';
+  const isPdf = effectiveType === 'pdf' && Boolean(viewUrl);
+  const isImage = (effectiveType === 'image' || Boolean(imageUrl)) && Boolean(viewUrl);
 
   return (
     <div
+      ref={dialogRootRef}
       className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      onClick={onClose}
+      onMouseDown={(e) => {
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div
         className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
@@ -76,6 +139,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
             <button
               type="button"
               onClick={onClose}
+              aria-label="关闭预览"
               className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             >
               <X className="h-5 w-5" />

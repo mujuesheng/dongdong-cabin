@@ -2480,6 +2480,123 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx - 17, 28 + bob, 4, 3, '#e2e8f0');
     rect(c, cx + 1, 37 + bob, 3, 2, '#1e1b2e'); // fox nose
     drawCuteEyes(31 + bob, '#f59e0b');
+  } else if (npcId === 'npc_ramian') {
+    // 蓝熊猫店长「拉面」: Heterochromia blue panda with yellow goggles, neon-lime headphones & ramen chef apron!
+    // Round blue panda puff tail
+    fillPixelEllipse(c, cx - 14, 66 + bob, 5, 5, '#1d4ed8');
+    drawShoes('#1e293b', '#1d4ed8');
+    // Cool sky-blue streetwear hoodie + dark navy ramen shop apron!
+    fillPixelEllipse(c, cx, 59 + bob, 13, 15, '#2563eb');
+    rect(c, cx - 9, 51 + bob, 18, 22, '#0f172a'); // dark ramen apron
+    rect(c, cx - 9, 51 + bob, 18, 2, '#38bdf8'); // cyan apron tie sash
+    rect(c, cx - 5, 58 + bob, 10, 8, '#1e293b'); // apron pocket
+    // Steaming mini ramen-bowl crest on apron pocket
+    rect(c, cx - 3, 61 + bob, 6, 3, '#facc15');
+    px(c, cx - 1, 59 + bob, '#f8fafc');
+    px(c, cx + 1, 59 + bob, '#f8fafc');
+    // Neon-green DJ headphones resting around collar!
+    rect(c, cx - 9, 46 + bob, 18, 3, '#22c55e');
+    rect(c, cx - 11, 47 + bob, 4, 6, '#4ade80');
+    rect(c, cx + 7, 47 + bob, 4, 6, '#4ade80');
+    px(c, cx - 10, 49 + bob, '#0f172a');
+    px(c, cx + 8, 49 + bob, '#0f172a');
+    // Blue panda arms (holding steaming ramen bowl or waving!)
+    rect(c, cx - 15, 49 + bob, 5, 13, '#1d4ed8');
+    rect(c, cx - 15, 61 + bob, 5, 4, '#3b82f6');
+    if (wave) {
+      rect(c, cx + 11, 38 + bob, 5, 13, '#1d4ed8');
+      rect(c, cx + 12, 34 + bob, 5, 5, '#3b82f6');
+    } else {
+      rect(c, cx + 11, 49 + bob, 5, 13, '#1d4ed8');
+      rect(c, cx + 11, 61 + bob, 5, 4, '#3b82f6');
+      // Steaming porcelain ramen bowl + chopsticks in paw
+      rect(c, cx + 12, 57 + bob, 10, 5, '#dc2626');
+      rect(c, cx + 13, 56 + bob, 8, 2, '#fef08a');
+      rect(c, cx + 15, 50 + bob, 1, 7, '#d97706');
+      rect(c, cx + 18, 50 + bob, 1, 7, '#d97706');
+    }
+    // Fluffy white panda head with royal-blue panda ears & eye patches!
+    fillPixelEllipse(c, cx + 1, 33 + bob, 13, 12, '#f8fafc');
+    fillPixelEllipse(c, cx - 10, 21 + bob, 5, 5, '#1d4ed8');
+    fillPixelEllipse(c, cx + 11, 21 + bob, 5, 5, '#1d4ed8');
+    fillPixelEllipse(c, cx - 4, 33 + bob, 4, 4, '#2563eb');
+    fillPixelEllipse(c, cx + 6, 33 + bob, 4, 4, '#2563eb');
+    // Yellow street goggles resting on forehead!
+    rect(c, cx - 10, 23 + bob, 22, 3, '#1e293b');
+    rect(c, cx - 8, 21 + bob, 7, 5, '#facc15');
+    rect(c, cx - 7, 22 + bob, 5, 3, '#38bdf8');
+    rect(c, cx + 2, 21 + bob, 7, 5, '#facc15');
+    rect(c, cx + 3, 22 + bob, 5, 3, '#38bdf8');
+    rect(c, cx, 37 + bob, 3, 2, '#1e293b'); // panda nose
+    // Signature heterochromia eyes (left crimson #ef4444, right emerald #22c55e)!
+    if (blink) {
+      rect(c, cx - 5, 33 + bob, 4, 1, '#1e1b2e');
+      rect(c, cx + 5, 33 + bob, 4, 1, '#1e1b2e');
+    } else {
+      rect(c, cx - 5, 31 + bob, 4, 5, '#ffffff');
+      rect(c, cx - 4, 32 + bob, 3, 4, '#ef4444');
+      rect(c, cx - 3, 32 + bob, 1, 2, '#0f172a');
+      px(c, cx - 4, 32 + bob, '#ffffff');
+
+      rect(c, cx + 5, 31 + bob, 4, 5, '#ffffff');
+      rect(c, cx + 6, 32 + bob, 3, 4, '#22c55e');
+      rect(c, cx + 7, 32 + bob, 1, 2, '#0f172a');
+      px(c, cx + 6, 32 + bob, '#ffffff');
+    }
+  } else if (npcId === 'npc_rf_cui') {
+    // 魔导吟游狼「RF崔铭哲」: Blue-white wolf arcane mage in starlight indigo robe & crystal staff!
+    // Fluffy sapphire-and-snow wolf tail
+    fillPixelEllipse(c, cx - 17, 63 + bob, 8, 9, '#2563eb');
+    fillPixelEllipse(c, cx - 20, 58 + bob, 5, 6, '#f8fafc');
+    drawShoes('#1e1b4b', '#1e3a8a', true);
+    // Flowing midnight-indigo starlight mage robe + gold astral trim!
+    fillPixelEllipse(c, cx, 59 + bob, 13, 16, '#1e1b4b');
+    rect(c, cx - 11, 50 + bob, 22, 24, '#1e3a8a');
+    rect(c, cx - 4, 49 + bob, 8, 25, '#312e81'); // center astral tabard
+    rect(c, cx - 11, 72 + bob, 22, 2, '#facc15'); // golden starlight hem trim
+    rect(c, cx - 9, 57 + bob, 18, 2, '#38bdf8'); // sapphire arcane waist sash
+    // Twinkling golden star runes stitched on robe
+    px(c, cx - 7, 63 + bob, '#fde047');
+    px(c, cx + 7, 66 + bob, '#fde047');
+    px(c, cx, 53 + bob, '#67e8f9');
+    // Astral shoulder mantle
+    rect(c, cx - 13, 47 + bob, 26, 5, '#1e1b4b');
+    rect(c, cx - 12, 51 + bob, 24, 1, '#facc15');
+    // Arms (holding glowing starlight arcane staff!)
+    rect(c, cx - 15, 49 + bob, 5, 14, '#1e3a8a');
+    rect(c, cx - 15, 62 + bob, 5, 4, '#f8fafc');
+    if (wave) {
+      rect(c, cx + 11, 38 + bob, 5, 13, '#1e3a8a');
+      rect(c, cx + 12, 34 + bob, 5, 5, '#f8fafc');
+    } else {
+      rect(c, cx + 11, 49 + bob, 5, 14, '#1e3a8a');
+      rect(c, cx + 11, 62 + bob, 5, 4, '#f8fafc');
+      // Tall carved astral staff topped with glowing cyan-gold star crystal!
+      rect(c, cx + 16, 26 + bob, 2, 46, '#92400e');
+      rect(c, cx + 14, 22 + bob, 6, 6, '#facc15');
+      rect(c, cx + 15, 23 + bob, 4, 4, '#38bdf8');
+      px(c, cx + 16, 24 + bob, '#ffffff');
+    }
+    // Blue-and-white wolf head with sleek snow-white cheeks & muzzle!
+    fillPixelEllipse(c, cx + 1, 32 + bob, 12, 11, '#2563eb');
+    fillPixelEllipse(c, cx + 1, 37 + bob, 10, 6, '#f8fafc');
+    // Tall pointed sapphire-blue wolf ears with crisp white inner tufts
+    for (let i = 0; i < 10; i++) {
+      const ew = 2 + Math.floor(i * 0.6);
+      rect(c, cx - 10 + Math.floor(i * 0.2), 14 + bob + i, ew, 1, '#1d4ed8');
+      rect(c, cx + 5 + Math.floor((9 - i) * 0.2), 14 + bob + i, ew, 1, '#1d4ed8');
+      if (i > 4) {
+        rect(c, cx - 8 + Math.floor(i * 0.25), 14 + bob + i, Math.max(1, ew - 3), 1, '#f8fafc');
+        rect(c, cx + 6 + Math.floor((9 - i) * 0.2), 14 + bob + i, Math.max(1, ew - 3), 1, '#f8fafc');
+      }
+    }
+    // Pointed starlight wizard hat brim & gold star band!
+    rect(c, cx - 12, 22 + bob, 26, 3, '#1e1b4b');
+    rect(c, cx - 8, 17 + bob, 18, 5, '#312e81');
+    rect(c, cx - 8, 21 + bob, 18, 1, '#facc15');
+    px(c, cx + 1, 19 + bob, '#fde047');
+    rect(c, cx + 1, 37 + bob, 3, 2, '#0f172a'); // wolf nose
+    drawCuteEyes(31 + bob, '#38bdf8');
   } else {
     // 老海鸥船长「白帆」: Weathered white-and-slate seagull captain in navy peacoat, cap & lantern!
     drawShoes('#1e293b', '#334155');

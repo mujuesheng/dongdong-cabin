@@ -1898,6 +1898,19 @@ export function PixelRoomInterior({
         return;
       }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          activeEl.tagName !== 'INPUT' &&
+          activeEl.tagName !== 'TEXTAREA' &&
+          activeEl.tagName !== 'SELECT' &&
+          !activeEl.isContentEditable
+        ) {
+          const focusedBtn = activeEl.matches('button, [role="button"]')
+            ? activeEl
+            : activeEl.closest<HTMLElement>('button, [role="button"]');
+          focusedBtn?.blur();
+        }
         if (h.resting) setResting(false);
         h.clearActiveAction();
         pathQueueRef.current = [];
@@ -2423,7 +2436,12 @@ export function PixelRoomInterior({
       const canvas = canvasRef.current;
       if (canvas) {
         const shot = photo.begin(canvas);
-        let ctx = shot?.ctx ?? canvas.getContext('2d')!;
+        const baseCtx = shot?.ctx ?? canvas.getContext('2d');
+        if (!baseCtx) {
+          raf = requestAnimationFrame(loop);
+          return;
+        }
+        let ctx: CanvasRenderingContext2D = baseCtx;
         ctx.setTransform(2, 0, 0, 2, 0, 0);
         ctx.imageSmoothingEnabled = false;
         renderIndoorScene(ctx, {

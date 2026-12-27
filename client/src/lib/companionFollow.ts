@@ -82,25 +82,44 @@ export function stepCompanionPetFollow(
   opts: CompanionFollowOptions
 ): void {
   if (!Number.isFinite(opts.dtSec) || opts.dtSec <= 0) return;
+  if (!Number.isFinite(leader.x) || !Number.isFinite(leader.y)) {
+    mem.curSpeed = 0;
+    mem.following = false;
+    mem.path.length = 0;
+    pet.state = opts.idleState ?? 'idle';
+    return;
+  }
+  if (!Number.isFinite(mem.curSpeed) || mem.curSpeed < 0) {
+    mem.curSpeed = 0;
+  }
+  if (!Number.isFinite(mem.repathAtMs)) {
+    mem.repathAtMs = 0;
+  }
   const dt = Math.min(0.05, opts.dtSec);
+  const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : 0;
 
-  const offsetX = opts.offsetX ?? 26;
-  const offsetY = opts.offsetY ?? 4;
-  const maxSpeed = opts.maxSpeed ?? 106;
-  const leaderSpeed = leader.speed ?? 84;
+  const offsetX = Number.isFinite(opts.offsetX) ? opts.offsetX! : 26;
+  const offsetY = Number.isFinite(opts.offsetY) ? opts.offsetY! : 4;
+  const maxSpeed = Number.isFinite(opts.maxSpeed) && opts.maxSpeed! > 0 ? opts.maxSpeed! : 106;
+  const leaderSpeed = Number.isFinite(leader.speed) && leader.speed! >= 0 ? leader.speed! : 84;
   const idleState = opts.idleState ?? 'idle';
   const usePathfinding = opts.usePathfinding ?? true;
   const gridStep = opts.gridStep ?? 10;
 
   // 1. Keep pet out of unwalkable geometry if pushed by zone transitions or props
-  if (!isPositionWalkable(pet.x, pet.y, colMap)) {
+  if (!Number.isFinite(pet.x) || !Number.isFinite(pet.y) || !isPositionWalkable(pet.x, pet.y, colMap)) {
     const escaped =
       findNearestWalkable(pet.x, pet.y, colMap, 120) ??
       findNearestWalkable(leader.x, leader.y, colMap, 120) ??
       opts.fallback;
-    if (escaped) {
+    if (escaped && Number.isFinite(escaped.x) && Number.isFinite(escaped.y)) {
       pet.x = escaped.x;
       pet.y = escaped.y;
+    } else if (!Number.isFinite(pet.x) || !Number.isFinite(pet.y)) {
+      mem.curSpeed = 0;
+      mem.following = false;
+      pet.state = idleState;
+      return;
     }
   }
 
@@ -152,19 +171,19 @@ export function stepCompanionPetFollow(
   if (usePathfinding) {
     if (mem.path.length > 0) {
       const tail = mem.path[mem.path.length - 1]!;
-      if (Math.hypot(tail.x - goal.x, tail.y - goal.y) > 26 && opts.nowMs >= mem.repathAtMs) {
+      if (Math.hypot(tail.x - goal.x, tail.y - goal.y) > 26 && nowMs >= mem.repathAtMs) {
         mem.path = hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 6)
           ? []
           : computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
-        mem.repathAtMs = opts.nowMs + 260;
+        mem.repathAtMs = nowMs + 260;
       }
     } else if (
       goalDist > 34 &&
-      opts.nowMs >= mem.repathAtMs &&
+      nowMs >= mem.repathAtMs &&
       !hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 6)
     ) {
       mem.path = computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
-      mem.repathAtMs = opts.nowMs + 260;
+      mem.repathAtMs = nowMs + 260;
     }
 
     while (mem.path.length > 0 && Math.hypot(mem.path[0]!.x - pet.x, mem.path[0]!.y - pet.y) < 5) {
@@ -201,9 +220,9 @@ export function stepCompanionPetFollow(
   let moved = moveWithCollision(pet.x, pet.y, (dx / dist) * stepLen, (dy / dist) * stepLen, colMap);
 
   // Throttled A* recovery if blocked directly
-  if (!moved.moved && usePathfinding && goalDist > 16 && opts.nowMs >= mem.repathAtMs) {
+  if (!moved.moved && usePathfinding && goalDist > 16 && nowMs >= mem.repathAtMs) {
     mem.path = computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
-    mem.repathAtMs = opts.nowMs + 260;
+    mem.repathAtMs = nowMs + 260;
     if (mem.path.length > 0) {
       const wdx = mem.path[0]!.x - pet.x;
       const wdy = mem.path[0]!.y - pet.y;

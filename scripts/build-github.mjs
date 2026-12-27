@@ -16,7 +16,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CLIENT_DIR = path.join(ROOT_DIR, 'client');
-const DIST_STATIC_DIR = path.join(CLIENT_DIR, 'dist-static');
+const APP_TARGET = (process.env.VITE_APP_TARGET || 'web').trim().toLowerCase();
+const OUT_DIR_NAME =
+  APP_TARGET === 'steam'
+    ? 'dist-steam'
+    : APP_TARGET === 'mobile-game'
+      ? 'dist-mobile-game'
+      : APP_TARGET === 'mobile-study'
+        ? 'dist-mobile-study'
+        : 'dist-static';
+const DIST_STATIC_DIR = path.join(CLIENT_DIR, OUT_DIR_NAME);
 
 const includeUploads = process.argv.includes('--include-uploads');
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -46,10 +55,10 @@ try {
 
   let buildErr = null;
   try {
-    console.log('=== [2/3] Building pure-static Vite bundle -> client/dist-static/ ===');
+    console.log(`=== [2/3] Building pure-static Vite bundle -> client/${OUT_DIR_NAME}/ ===`);
     runStep(npmCmd, ['run', 'build'], CLIENT_DIR, {
       VITE_STATIC_MODE: 'true',
-      VITE_APP_TARGET: 'web',
+      VITE_APP_TARGET: process.env.VITE_APP_TARGET || 'web',
     });
 
     console.log('=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ===');

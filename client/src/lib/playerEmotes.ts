@@ -337,7 +337,7 @@ function drawEmoteParticles(
 
 /**
  * Draws the active player pixel emote (speech pill + rising pixel particles) in 640x360 world coordinates.
- * Pure crisp pixel rectangles with no blur filters, and always restores `ctx.globalAlpha = 1`.
+ * Pure crisp pixel rectangles with no blur filters, restoring full canvas state via `ctx.restore()`.
  */
 export function drawPlayerEmote(
   ctx: CanvasRenderingContext2D,
@@ -347,6 +347,17 @@ export function drawPlayerEmote(
   timeMs: number
 ): void {
   if (!emote) return;
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(timeMs) ||
+    !Number.isFinite(emote.startedAt) ||
+    !Number.isFinite(emote.expiresAt)
+  ) {
+    return;
+  }
+  const durationMs = emote.expiresAt - emote.startedAt;
+  if (!Number.isFinite(durationMs) || durationMs <= 0) return;
   const remaining = emote.expiresAt - timeMs;
   if (remaining <= 0) return;
 
@@ -409,5 +420,4 @@ export function drawPlayerEmote(
   ctx.fillText(fullText, bx + boxW / 2, by + boxH / 2 + 0.4);
 
   ctx.restore();
-  ctx.globalAlpha = 1;
 }

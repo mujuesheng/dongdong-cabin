@@ -1164,15 +1164,33 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
     canvas.width = w;
     canvas.height = h;
     const sctx = canvas.getContext('2d');
-    if (!sctx) return null;
+    if (!sctx) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return null;
+    }
     sctx.imageSmoothingEnabled = false;
     return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, w, h) };
   };
 
   const backL = makeLayer();
-  const midL = makeLayer();
-  const frontL = makeLayer();
-  if (!backL || !midL || !frontL) return null;
+  const midL = backL ? makeLayer() : null;
+  const frontL = midL ? makeLayer() : null;
+  if (!backL || !midL || !frontL) {
+    if (backL) {
+      backL.canvas.width = 0;
+      backL.canvas.height = 0;
+    }
+    if (midL) {
+      midL.canvas.width = 0;
+      midL.canvas.height = 0;
+    }
+    if (frontL) {
+      frontL.canvas.width = 0;
+      frontL.canvas.height = 0;
+    }
+    return null;
+  }
 
   const pal: ParsedPalette = {
     deep: hexToRgb(opts.palette.deep),
@@ -1464,7 +1482,11 @@ export function drawCachedCypressTree(
     canvas.width = cw;
     canvas.height = ch;
     const sctx = canvas.getContext('2d');
-    if (!sctx) return;
+    if (!sctx) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
     sctx.imageSmoothingEnabled = false;
 
     const buf = new PixelBuffer(sctx, cw, ch);
@@ -1687,15 +1709,33 @@ export function drawCachedStylizedConifer(
       canvas.width = cw;
       canvas.height = ch;
       const sctx = canvas.getContext('2d');
-      if (!sctx) return null;
+      if (!sctx) {
+        canvas.width = 0;
+        canvas.height = 0;
+        return null;
+      }
       sctx.imageSmoothingEnabled = false;
       return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, cw, ch) };
     };
 
     const l0 = makeLayer(); // Trunk + lower/back boughs
-    const l1 = makeLayer(); // Mid sweeping boughs
-    const l2 = makeLayer(); // Upper sunlit crown & needle spire
-    if (!l0 || !l1 || !l2) return;
+    const l1 = l0 ? makeLayer() : null; // Mid sweeping boughs
+    const l2 = l1 ? makeLayer() : null; // Upper sunlit crown & needle spire
+    if (!l0 || !l1 || !l2) {
+      if (l0) {
+        l0.canvas.width = 0;
+        l0.canvas.height = 0;
+      }
+      if (l1) {
+        l1.canvas.width = 0;
+        l1.canvas.height = 0;
+      }
+      if (l2) {
+        l2.canvas.width = 0;
+        l2.canvas.height = 0;
+      }
+      return;
+    }
 
     const parsedPal: ParsedPalette = {
       deep: hexToRgb(pal.deep),
@@ -1898,7 +1938,11 @@ export function drawCachedBotanicalHedge(
     canvas.width = cw;
     canvas.height = ch;
     const sctx = canvas.getContext('2d');
-    if (!sctx) return;
+    if (!sctx) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
     sctx.imageSmoothingEnabled = false;
 
     const buf = new PixelBuffer(sctx, cw, ch);

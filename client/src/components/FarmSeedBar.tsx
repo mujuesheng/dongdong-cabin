@@ -105,6 +105,32 @@ function isWaterablePlot(plot: FarmSaveState['plots'][number]): boolean {
   return raw.manualBoostedStage !== plot.stage;
 }
 
+function isVisibleDialogEl(el: Element): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (!el.isConnected || el.hidden) return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function getEffectiveDialogZ(el: HTMLElement): number {
+  let cur: HTMLElement | null = el;
+  let maxZ = 0;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z) && z > maxZ) maxZ = z;
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function blurButtonOnMouseClick(e: React.MouseEvent<HTMLButtonElement>) {
+  if (e.detail > 0) {
+    e.currentTarget.blur();
+  }
+}
+
 /**
  * Ultra-compact top-docked collapsible pixel seed bar + 1-click batch QoL strip for Pixel Farm.
  * Leaves the farm ground, crops, and signposts completely unobstructed while showcasing Farm -> Kitchen synergy!
@@ -126,6 +152,7 @@ export function FarmSeedBar({
   const [freshCropStock, setFreshCropStock] = useState<number>(() => getFreshCropStock());
   const [batchToast, setBatchToast] = useState<FarmBatchToast | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setLocalFarmState(farmState);
@@ -163,12 +190,38 @@ export function FarmSeedBar({
       return;
     }
     const handleKeyDown = (evt: KeyboardEvent) => {
-      if (evt.defaultPrevented) return;
+      if (
+        evt.defaultPrevented ||
+        evt.isComposing ||
+        evt.keyCode === 229 ||
+        evt.repeat ||
+        (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
+      ) {
+        return;
+      }
       if (evt.key === 'Escape') {
-        if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
-          return;
+        if (typeof document !== 'undefined') {
+          const ownPopover = popoverRef.current;
+          const ownZ = ownPopover ? getEffectiveDialogZ(ownPopover) : 20;
+          const visibleDialogs = Array.from(
+            document.querySelectorAll(
+              '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
+            )
+          ).filter(isVisibleDialogEl);
+          const ownIdx = ownPopover ? visibleDialogs.indexOf(ownPopover) : -1;
+          const hasHigherDialog = visibleDialogs.some((other, idx) => {
+            if (ownPopover && (other === ownPopover || ownPopover.contains(other))) {
+              return false;
+            }
+            const otherZ = getEffectiveDialogZ(other);
+            return otherZ > ownZ || (otherZ === ownZ && (ownIdx < 0 || idx > ownIdx));
+          });
+          if (hasHigherDialog) {
+            return;
+          }
         }
         evt.preventDefault();
+        evt.stopPropagation();
         setPickerOpen(false);
       }
     };
@@ -383,7 +436,8 @@ export function FarmSeedBar({
       <div className="px-hud-bar">
         <button
           type="button"
-          onClick={() => {
+          onClick={(e) => {
+            blurButtonOnMouseClick(e);
             soundEngine.playClick();
             setPickerOpen((v) => !v);
           }}
@@ -431,7 +485,8 @@ export function FarmSeedBar({
 
         <button
           type="button"
-          onClick={() => {
+          onClick={(e) => {
+            blurButtonOnMouseClick(e);
             soundEngine.playClick();
             onToggleAutoFarm();
           }}
@@ -458,7 +513,8 @@ export function FarmSeedBar({
         ) : (
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurButtonOnMouseClick(e);
               soundEngine.playClick();
               onBuySprinkler();
             }}
@@ -476,7 +532,10 @@ export function FarmSeedBar({
       <div className="px-hud-bar !py-0.5">
         <button
           type="button"
-          onClick={handleHarvestAll}
+          onClick={(e) => {
+            blurButtonOnMouseClick(e);
+            handleHarvestAll();
+          }}
           title={
             matureCount > 0
               ? `一键收获全部 ${matureCount} 块成熟作物（触发星级优品与鲜蔬入厨）`
@@ -492,7 +551,10 @@ export function FarmSeedBar({
 
         <button
           type="button"
-          onClick={handlePlantAll}
+          onClick={(e) => {
+            blurButtonOnMouseClick(e);
+            handlePlantAll();
+          }}
           title={`用「${activeCrop.name}」（${activeCrop.seedCost} 币/块）一键替换新苗田块${
             plantableCount > 0
               ? plantableNetCost < 0
@@ -510,7 +572,10 @@ export function FarmSeedBar({
 
         <button
           type="button"
-          onClick={handleWaterAll}
+          onClick={(e) => {
+            blurButtonOnMouseClick(e);
+            handleWaterAll();
+          }}
           title={
             waterableCount > 0
               ? `一键浇灌 ${waterableCount} 块生长中的菜地，加快成熟`
@@ -591,7 +656,10 @@ export function FarmSeedBar({
           </div>
           <button
             type="button"
-            onClick={() => setBatchToast(null)}
+            onClick={(e) => {
+              blurButtonOnMouseClick(e);
+              setBatchToast(null);
+            }}
             aria-label="关闭提示"
             className="ml-0.5 shrink-0 border border-current/35 bg-white/45 px-1 text-[10px] font-black hover:bg-white/75 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#f59e0b]"
           >
@@ -603,7 +671,13 @@ export function FarmSeedBar({
       {/* Collapsible 3x2 Pixel Seed Bag & Crop Almanac Popover (opens downward, never blocks bottom!) */}
       {pickerOpen && (
         <div
+          ref={popoverRef}
           id="farm-seed-almanac-popover"
+          role="dialog"
+          aria-modal="false"
+          aria-label="种子袋"
+          data-farm-seed-popover="true"
+          data-outdoor-inline-dialog="farm-seed"
           data-no-fullscreen="true"
           className="px-modal mt-0.5 w-[min(94vw,408px)]"
         >
@@ -618,7 +692,10 @@ export function FarmSeedBar({
             </span>
             <button
               type="button"
-              onClick={() => setPickerOpen(false)}
+              onClick={(e) => {
+                blurButtonOnMouseClick(e);
+                setPickerOpen(false);
+              }}
               className="px-close h-6 w-6 text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b]"
               aria-label="收起种子袋"
             >
@@ -675,7 +752,8 @@ export function FarmSeedBar({
                 <button
                   key={crop.id}
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    blurButtonOnMouseClick(e);
                     soundEngine.playClick();
                     onSelectSeed(crop.id);
                     setPickerOpen(false);

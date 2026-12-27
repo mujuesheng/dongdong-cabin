@@ -836,6 +836,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       marshmallowState: s.marshmallowState ?? 'idle',
       season,
       timeMs: s.timeMs,
+      reducedMotion: s.reducedMotion,
     });
     return;
   }
@@ -845,6 +846,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       gachaSpinning: Boolean(s.gachaSpinning),
       season,
       timeMs: s.timeMs,
+      reducedMotion: s.reducedMotion,
     });
     return;
   }

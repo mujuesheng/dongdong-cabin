@@ -509,6 +509,53 @@ function PixelPlayingCard({
 // 5. Main Modal Component
 // ============================================================================
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjackModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
   const shoeRef = useRef<PlayingCard[]>(createShuffledShoe());
@@ -1209,10 +1256,14 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
-        if (e.repeat) return;
         if (showRules) {
           soundEngine.playClick();
           setShowRules(false);
@@ -1359,7 +1410,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             {/* 6-Deck Shoe Counter Pill */}
             <button
               type="button"
-              onClick={handleManualReshuffle}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                handleManualReshuffle();
+              }}
               disabled={isRoundActive}
               title={isRoundActive ? '牌局进行中不可洗牌' : '点击或按 [R] 手动重洗 6 副牌靴'}
               className={`px-btn shrink-0 px-2 py-1 text-xs disabled:opacity-60 ${reshuffleFlash ? 'px-btn-accent' : ''}`}
@@ -1379,7 +1433,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             {/* Rules Popover Toggle */}
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
                 soundEngine.playClick();
                 setShowRules((v) => !v);
               }}
@@ -1425,7 +1480,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </div>
             <button
               type="button"
-              onClick={() => setShowRules(false)}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                setShowRules(false);
+              }}
               className="text-[11px] font-bold px-2 py-0.5 border border-[#34d399] bg-[#065f46] text-[#a7f3d0] hover:bg-[#047857] cursor-pointer"
             >
               知道了
@@ -1438,7 +1496,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         <main className="flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 bg-[#361a0c] [[data-px-fullscreen=true]_&]:p-4">
           <div
-            className="w-full h-full min-h-[320px] border-4 border-[#92400e] relative flex flex-col justify-between px-3 py-2 sm:px-4 sm:py-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5 overflow-hidden shadow-[inset_0_0_0_2px_#221308]"
+            className="w-full min-h-full border-4 border-[#92400e] relative flex flex-col justify-between px-3 py-2 sm:px-4 sm:py-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5 overflow-x-hidden shadow-[inset_0_0_0_2px_#221308]"
             style={{
               background:
                 'radial-gradient(ellipse at 50% 42%, #196b4d 0%, #0f4c36 58%, #093022 100%)',
@@ -1720,7 +1778,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                       key={opt.amount}
                       type="button"
                       disabled={!affordable}
-                      onClick={() => handleSelectStake(opt.amount)}
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        handleSelectStake(opt.amount);
+                      }}
                       className={`px-2.5 py-1.5 border-2 text-xs font-black transition-all flex items-center gap-1 cursor-pointer ${
                         active
                           ? 'bg-[#f59e0b] text-[#2a150a] border-[#fef08a]'

@@ -473,6 +473,53 @@ function generateConfettiBurst(count = 44): ConfettiPiece[] {
   }));
 }
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalProps) {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('easy');
   const config = DIFFICULTY_MAP[difficultyId];
@@ -510,6 +557,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const lossHitTimerRef = useRef<number | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const modalCardRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 860, h: 360 });
@@ -593,6 +641,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   // Sync wallet & best records whenever modal opens
   useEffect(() => {
+    backdropDownRef.current = false;
     if (!open) return;
     setCoins(getTownHoneyCoins());
     setBestTimes(loadBestTimes());
@@ -636,7 +685,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalCardRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const modalEl = modalCardRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1197,7 +1251,18 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       aria-modal="true"
       aria-label="福瑞像素扫雷"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalCardRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalCardRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropDownRef.current = false;
+        if (shouldClose) onClose();
       }}
     >
       {/* Scoped tactile keyframes for flood-fill ripples, shockwave, radar ping & confetti */}

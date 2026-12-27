@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CloudRain, KeyRound, Music, Sparkles, Sun, Sunset, VolumeX } from 'lucide-react';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { PixelCharacterSvg, PixelPetSvg } from './PixelSprites';
@@ -41,12 +42,48 @@ export function PixelCabinExterior({
   const [musicOn, setMusicOn] = useState(soundEngine.bgmPlaying);
   const [dialogue, setDialogue] = useState<FloatingDialogue | null>(null);
   const [appleShaken, setAppleShaken] = useState(0);
+  const enterTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (enterTimerRef.current !== null) {
+        window.clearTimeout(enterTimerRef.current);
+        enterTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!dialogue) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key !== 'Escape' ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      setDialogue(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dialogue]);
 
   const handleEnter = () => {
     if (entering) return;
     soundEngine.playDoorOpen();
     setEntering(true);
-    setTimeout(() => {
+    if (enterTimerRef.current !== null) {
+      window.clearTimeout(enterTimerRef.current);
+    }
+    enterTimerRef.current = window.setTimeout(() => {
+      enterTimerRef.current = null;
       onEnterRoom();
     }, 520);
   };
@@ -119,7 +156,7 @@ export function PixelCabinExterior({
         shapeRendering="crispEdges"
         className="pixel-art block h-full w-full"
         role="img"
-        aria-label="东东的小屋全景像素庭院"
+        aria-label={EDITION.isPureGame ? '福瑞小镇全景像素庭院' : '东东的小屋全景像素庭院'}
       >
         {/* ========== SKY ========== */}
         <rect x="0" y="0" width="320" height="36" fill={palette.sky1} />
@@ -689,22 +726,27 @@ export function PixelCabinExterior({
           {musicOn ? <Music className="h-4 w-4 text-emerald-700" /> : <VolumeX className="h-4 w-4 opacity-70" />}
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            navigate('/admin');
-          }}
-          title="屋主管理后台"
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
-        >
-          <KeyRound className="h-4 w-4 text-amber-900" />
-        </button>
+        {EDITION.hasAdminFeatures && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              navigate('/admin');
+            }}
+            title="屋主管理后台"
+            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
+          >
+            <KeyRound className="h-4 w-4 text-amber-900" />
+          </button>
+        )}
       </div>
 
       {/* ========== IN-WORLD STARDEW RPG DIALOGUE (ONLY WHEN TALKING TO AN OBJECT) ========== */}
       {dialogue && (
         <div
+          role="dialog"
+          aria-modal="false"
+          aria-label={dialogue.speaker}
           onClick={() => setDialogue(null)}
           className="stardew-wood fixed right-4 bottom-5 left-4 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-4"
         >

@@ -21,6 +21,7 @@ import {
   type CanopyLobeSpec,
   type FoliageStyle,
 } from './pixelFoliageEngine';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 export const NEW_SCENE_W = 640;
 export const NEW_SCENE_H = 360;
@@ -36,6 +37,7 @@ export interface HotSpringSceneOptions {
   marshmallowState: 'idle' | 'roasting' | 'golden';
   timeMs: number;
   season?: TownSeason;
+  reducedMotion?: boolean;
 }
 
 export interface NightMarketSceneOptions {
@@ -43,6 +45,7 @@ export interface NightMarketSceneOptions {
   gachaSpinning: boolean;
   timeMs: number;
   season?: TownSeason;
+  reducedMotion?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -2388,6 +2391,8 @@ export function drawHotSpringScene(
 
   const { skyMode, soaking, timeMs } = opts;
   const season: TownSeason = opts.season ?? 'spring';
+  const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
+  const particleTimeMs = reducedMotion ? 0 : timeMs;
   const sp = getSnowPalette(skyMode);
 
   const waterPal = {
@@ -3301,9 +3306,9 @@ export function drawHotSpringScene(
     for (let p = 0; p < 34; p++) {
       const speedX = 28 + (p % 5) * 9;
       const speedY = 20 + (p % 4) * 7;
-      const px0 = (hash2d(p, 201) * W + (timeMs / 1000) * speedX) % W;
-      const py0 = (hash2d(p, 202) * H + (timeMs / 1000) * speedY) % H;
-      const flutter = Math.round(Math.sin(timeMs / 350 + p * 1.3) * 6);
+      const px0 = (hash2d(p, 201) * W + (particleTimeMs / 1000) * speedX) % W;
+      const py0 = (hash2d(p, 202) * H + (particleTimeMs / 1000) * speedY) % H;
+      const flutter = Math.round(Math.sin(particleTimeMs / 350 + p * 1.3) * 6);
       const col = p % 3 === 0 ? '#fbcfe8' : p % 5 === 0 ? '#fff1f2' : '#f472b6';
       const x = Math.round(px0 + flutter);
       const y = Math.round(py0);
@@ -3319,9 +3324,9 @@ export function drawHotSpringScene(
     for (let p = 0; p < 12; p++) {
       const speedX = 22 + (p % 4) * 8;
       const speedY = 14 + (p % 3) * 6;
-      const lx0 = (hash2d(p, 221) * W + (timeMs / 1000) * speedX) % W;
-      const ly0 = (hash2d(p, 222) * H + (timeMs / 1000) * speedY) % H;
-      const flutter = Math.round(Math.sin(timeMs / 390 + p * 1.4) * 6);
+      const lx0 = (hash2d(p, 221) * W + (particleTimeMs / 1000) * speedX) % W;
+      const ly0 = (hash2d(p, 222) * H + (particleTimeMs / 1000) * speedY) % H;
+      const flutter = Math.round(Math.sin(particleTimeMs / 390 + p * 1.4) * 6);
       const x = Math.round(lx0 + flutter);
       const y = Math.round(ly0);
       rect(ctx, x, y, 4, 2, p % 2 === 0 ? '#22c55e' : '#4ade80');
@@ -3331,9 +3336,9 @@ export function drawHotSpringScene(
     for (let f = 0; f < ffCount; f++) {
       const bx = 48 + hash2d(f, 225) * (W - 96);
       const by = 290 + hash2d(f, 226) * 330;
-      const fx = Math.round(bx + Math.sin(timeMs / 900 + f * 1.7) * 26);
-      const fy = Math.round(by + Math.cos(timeMs / 1050 + f * 2.1) * 16);
-      const pulse = 0.35 + 0.65 * Math.sin(timeMs / 340 + f * 1.9);
+      const fx = Math.round(bx + Math.sin(particleTimeMs / 900 + f * 1.7) * 26);
+      const fy = Math.round(by + Math.cos(particleTimeMs / 1050 + f * 2.1) * 16);
+      const pulse = reducedMotion ? 0.72 : 0.35 + 0.65 * Math.sin(particleTimeMs / 340 + f * 1.9);
       if (skyMode !== 'day') {
         drawPixelGlow(ctx, fx, fy, 10, 10, f % 2 === 0 ? '#a3e635' : '#fde047', 0.3 * pulse);
       }
@@ -3346,9 +3351,9 @@ export function drawHotSpringScene(
     for (let p = 0; p < 34; p++) {
       const speedX = 30 + (p % 5) * 10;
       const speedY = 22 + (p % 4) * 8;
-      const px0 = (hash2d(p, 231) * W + (timeMs / 1000) * speedX) % W;
-      const py0 = (hash2d(p, 232) * H + (timeMs / 1000) * speedY) % H;
-      const flutter = Math.round(Math.sin(timeMs / 320 + p * 1.4) * 9);
+      const px0 = (hash2d(p, 231) * W + (particleTimeMs / 1000) * speedX) % W;
+      const py0 = (hash2d(p, 232) * H + (particleTimeMs / 1000) * speedY) % H;
+      const flutter = Math.round(Math.sin(particleTimeMs / 320 + p * 1.4) * 9);
       const col = mapleCols[p % mapleCols.length];
       const x = Math.round(px0 + flutter);
       const y = Math.round(py0);
@@ -3361,9 +3366,11 @@ export function drawHotSpringScene(
     for (let p = 0; p < 48; p++) {
       const speedX = 14 + (p % 5) * 5;
       const speedY = 24 + (p % 4) * 9;
-      const sx0 = (hash2d(p, 241) * W - (timeMs / 1000) * speedX + W * 4) % W;
-      const sy0 = (hash2d(p, 242) * H + (timeMs / 1000) * speedY) % H;
-      const drift = Math.round(Math.sin(timeMs / 460 + p * 1.2) * 7);
+      const rawX = hash2d(p, 241) * W - (particleTimeMs / 1000) * speedX;
+      const sx0 = ((rawX % W) + W) % W;
+      const rawY = hash2d(p, 242) * H + (particleTimeMs / 1000) * speedY;
+      const sy0 = ((rawY % H) + H) % H;
+      const drift = Math.round(Math.sin(particleTimeMs / 460 + p * 1.2) * 7);
       const x = Math.round(sx0 + drift);
       const y = Math.round(sy0);
       if (p % 5 === 0) {
@@ -3380,8 +3387,8 @@ export function drawHotSpringScene(
   }
 
   // 8b. Golden-Hour Rim Accents, Stepped Evening Warm Lantern/Campfire Pools & Subtle Valley Ambient Motes
-  drawHotSpringGoldenHourAndEveningLighting(ctx, skyMode, season, timeMs);
-  drawHotSpringAmbientMotes(ctx, skyMode, season, timeMs);
+  drawHotSpringGoldenHourAndEveningLighting(ctx, skyMode, season, particleTimeMs);
+  drawHotSpringAmbientMotes(ctx, skyMode, season, particleTimeMs);
 
   // 9. Subtle Sky Ambient Wash (Interactive edge signposts are rendered cleanly by PixelOutdoorWorld)
   if (waterPal.ambA > 0) {
@@ -4033,6 +4040,8 @@ export function drawNightMarketScene(
 
   const { skyMode, timeMs } = opts;
   const season: TownSeason = opts.season ?? 'spring';
+  const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
+  const particleTimeMs = reducedMotion ? 0 : timeMs;
 
   const glowMult =
     (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.64) *
@@ -4825,9 +4834,11 @@ export function drawNightMarketScene(
     for (let i = 0; i < 42; i++) {
       const speedX = 12 + (i % 5) * 5;
       const speedY = 22 + (i % 4) * 8;
-      const sx0 = (hash2d(i, 311) * W - (timeMs / 1000) * speedX + W * 4) % W;
-      const sy0 = (hash2d(i, 312) * H + (timeMs / 1000) * speedY) % H;
-      const drift = Math.round(Math.sin(timeMs / 440 + i * 1.4) * 7);
+      const rawX = hash2d(i, 311) * W - (particleTimeMs / 1000) * speedX;
+      const sx0 = ((rawX % W) + W) % W;
+      const rawY = hash2d(i, 312) * H + (particleTimeMs / 1000) * speedY;
+      const sy0 = ((rawY % H) + H) % H;
+      const drift = Math.round(Math.sin(particleTimeMs / 440 + i * 1.4) * 7);
       const x = Math.round(sx0 + drift);
       const y = Math.round(sy0);
       if (i % 5 === 0) {
@@ -4843,18 +4854,18 @@ export function drawNightMarketScene(
   } else {
     if (season === 'spring') {
       for (let i = 0; i < 20; i++) {
-        const px0 = (hash2d(i, 321) * W + (timeMs / 1000) * (24 + (i % 4) * 7)) % W;
-        const py0 = (hash2d(i, 322) * H + (timeMs / 1000) * (16 + (i % 3) * 6)) % H;
-        const fl = Math.round(Math.sin(timeMs / 360 + i * 1.3) * 6);
+        const px0 = (hash2d(i, 321) * W + (particleTimeMs / 1000) * (24 + (i % 4) * 7)) % W;
+        const py0 = (hash2d(i, 322) * H + (particleTimeMs / 1000) * (16 + (i % 3) * 6)) % H;
+        const fl = Math.round(Math.sin(particleTimeMs / 360 + i * 1.3) * 6);
         rect(ctx, Math.round(px0 + fl), Math.round(py0), 4, 2, i % 2 === 0 ? '#f9a8d4' : '#fbcfe8');
         px(ctx, Math.round(px0 + fl) + 1, Math.round(py0), '#fff1f2');
       }
     } else if (season === 'autumn') {
       const aCols = ['#dc2626', '#ea580c', '#f59e0b', '#fde047'];
       for (let i = 0; i < 24; i++) {
-        const lx0 = (hash2d(i, 323) * W + (timeMs / 1000) * (26 + (i % 4) * 8)) % W;
-        const ly0 = (hash2d(i, 324) * H + (timeMs / 1000) * (18 + (i % 3) * 7)) % H;
-        const fl = Math.round(Math.sin(timeMs / 340 + i * 1.5) * 8);
+        const lx0 = (hash2d(i, 323) * W + (particleTimeMs / 1000) * (26 + (i % 4) * 8)) % W;
+        const ly0 = (hash2d(i, 324) * H + (particleTimeMs / 1000) * (18 + (i % 3) * 7)) % H;
+        const fl = Math.round(Math.sin(particleTimeMs / 340 + i * 1.5) * 8);
         const x = Math.round(lx0 + fl);
         const y = Math.round(ly0);
         rect(ctx, x, y, 5, 3, aCols[i % aCols.length]);
@@ -4865,9 +4876,9 @@ export function drawNightMarketScene(
     if (skyMode !== 'day') {
       const sparkCount = season === 'summer' ? 24 : 18;
       for (let i = 0; i < sparkCount; i++) {
-        const fx = Math.round(50 + i * 52 + Math.sin(timeMs / 920 + i * 1.4) * 28);
-        const fy = Math.round(436 + Math.cos(timeMs / 1060 + i * 2.1) * 48);
-        const pulse = 0.45 + 0.55 * Math.sin(timeMs / 340 + i * 1.7);
+        const fx = Math.round(50 + i * 52 + Math.sin(particleTimeMs / 920 + i * 1.4) * 28);
+        const fy = Math.round(436 + Math.cos(particleTimeMs / 1060 + i * 2.1) * 48);
+        const pulse = reducedMotion ? 0.72 : 0.45 + 0.55 * Math.sin(particleTimeMs / 340 + i * 1.7);
         const col =
           season === 'autumn'
             ? i % 2 === 0 ? '#fb923c' : '#fde047'
@@ -4882,8 +4893,8 @@ export function drawNightMarketScene(
   }
 
   // 6b. Upper Golden-Hour Eave Rims, Evening Pagoda/Alley Lamp Pools & Subtle Ambient Motes
-  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, timeMs, 'rims');
-  drawNightMarketAmbientMotes(ctx, skyMode, season, timeMs);
+  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, particleTimeMs, 'rims');
+  drawNightMarketAmbientMotes(ctx, skyMode, season, particleTimeMs);
 
   // 7. Subtle Sky Ambient Wash (Interactive edge signposts rendered cleanly by PixelOutdoorWorld)
   if (ambA > 0) {

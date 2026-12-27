@@ -59,19 +59,23 @@ export function getActivePetBubbleText(ctx: PetEmoteContext, timeMs: number): st
     return `${ctx.petName}超开心!`;
   }
 
+  if (!Number.isFinite(timeMs)) return null;
+
   // Keep pet bubbles calm and unintrusive: 2.2s whisper every 28s (~7.8% duty cycle)
   // including while soaking or resting so the scene stays clean and peaceful!
   const CYCLE_MS = 28000;
   const SHOW_MS = 2200;
-  const offset = timeMs % CYCLE_MS;
+  const offset = ((timeMs % CYCLE_MS) + CYCLE_MS) % CYCLE_MS;
   if (offset > SHOW_MS) return null;
 
+  const cycleIndex = Math.floor(timeMs / CYCLE_MS);
+
   if (ctx.resting) {
-    const phase = Math.floor(timeMs / CYCLE_MS) % 2;
+    const phase = ((cycleIndex % 2) + 2) % 2;
     return phase === 0 ? '守夜中...' : '好梦~';
   }
   if (ctx.soaking) {
-    const phase = Math.floor(timeMs / CYCLE_MS) % 2;
+    const phase = ((cycleIndex % 2) + 2) % 2;
     const seasonSoak =
       ctx.season === 'winter'
         ? '雪见柚子汤~'
@@ -84,7 +88,7 @@ export function getActivePetBubbleText(ctx: PetEmoteContext, timeMs: number): st
   }
 
   if (ctx.zone === 'hotspring') {
-    const slot = Math.floor(timeMs / CYCLE_MS) % 3;
+    const slot = ((cycleIndex % 3) + 3) % 3;
     if (slot === 1) {
       return ctx.season === 'winter'
         ? '下雪泡汤~'
@@ -101,8 +105,8 @@ export function getActivePetBubbleText(ctx: PetEmoteContext, timeMs: number): st
     pool.push('♪ 摇尾巴~');
   }
 
-  const slot = Math.floor(timeMs / CYCLE_MS);
-  const idx = (slot * 7 + ctx.zone.length * 3) % pool.length;
+  const rawIdx = cycleIndex * 7 + ctx.zone.length * 3;
+  const idx = ((rawIdx % pool.length) + pool.length) % pool.length;
   return pool[idx] ?? null;
 }
 
@@ -118,6 +122,8 @@ export function drawPetSpeechBubble(
   timeMs: number,
   isHeart = false
 ): void {
+  if (!Number.isFinite(petX) || !Number.isFinite(petY)) return;
+  const safeTimeMs = Number.isFinite(timeMs) ? timeMs : 0;
   const text = rawText
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
     .replace(/\s{2,}/g, ' ')
@@ -131,7 +137,7 @@ export function drawPetSpeechBubble(
   const boxW = Math.max(22, Math.ceil(metrics.width) + padX * 2);
   const boxH = 9.5;
 
-  const bob = Math.round(Math.sin(timeMs / 360) * 0.7);
+  const bob = Math.round(Math.sin(safeTimeMs / 360) * 0.7);
   const rawX = Math.round(petX - boxW / 2);
   const bx = Math.max(24, Math.min(616 - boxW, rawX));
   const by = Math.max(8, Math.round(petY - 33 + bob));

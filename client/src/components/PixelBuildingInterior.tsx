@@ -1217,6 +1217,19 @@ export function PixelBuildingInterior({
     emoteBarOpen,
   ]);
 
+  const isVisibleDialogEl = (el: Element): el is HTMLElement => {
+    if (!(el instanceof HTMLElement)) return false;
+    if (!el.isConnected || el.hidden) return false;
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    return el.getClientRects().length > 0;
+  };
+  const queryVisibleDialogs = (): HTMLElement[] => {
+    if (typeof document === 'undefined') return [];
+    return Array.from(document.querySelectorAll('[role="dialog"]')).filter(isVisibleDialogEl);
+  };
+
   // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first ESC stand-up / close / exit!
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1240,7 +1253,7 @@ export function PixelBuildingInterior({
         }
         // Yield to any external or child [role="dialog"] modal (Settings, Guide, WorldMap, Gachapon, MagicShop, Cameo)
         // so Escape closes the visible topmost dialog instead of double-firing or closing a hidden inline panel.
-        const hasExternalDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+        const hasExternalDialog = queryVisibleDialogs().some(
           (el) => !el.hasAttribute('data-interior-inline-dialog')
         );
         if (
@@ -1291,7 +1304,7 @@ export function PixelBuildingInterior({
         modalOpenRef.current ||
         emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"]'))
+        queryVisibleDialogs().length > 0
       ) {
         keysRef.current.clear();
         clearGamepadDirs();
@@ -1300,6 +1313,19 @@ export function PixelBuildingInterior({
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          activeEl.tagName !== 'INPUT' &&
+          activeEl.tagName !== 'TEXTAREA' &&
+          activeEl.tagName !== 'SELECT' &&
+          !activeEl.isContentEditable
+        ) {
+          const focusedBtn = activeEl.matches('button, [role="button"]')
+            ? activeEl
+            : activeEl.closest<HTMLElement>('button, [role="button"]');
+          focusedBtn?.blur();
+        }
         e.preventDefault();
         clearPlayerActionRef.current();
         keysRef.current.add(k);
@@ -1381,7 +1407,7 @@ export function PixelBuildingInterior({
         return;
       }
 
-      const hasExternalDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+      const hasExternalDialog = queryVisibleDialogs().some(
         (el) => !el.hasAttribute('data-interior-inline-dialog')
       );
       if (
@@ -1505,7 +1531,7 @@ export function PixelBuildingInterior({
         modalOpenRef.current ||
         emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"]'));
+        queryVisibleDialogs().length > 0;
 
       if (inputBlocked) {
         if (keysRef.current.size > 0) keysRef.current.clear();

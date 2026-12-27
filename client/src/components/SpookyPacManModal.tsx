@@ -1262,6 +1262,53 @@ function drawGhostEyesInShadow(
 }
 
 // ---------------------------------------------------------------------------
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 // Main Component
 // ---------------------------------------------------------------------------
 
@@ -1412,7 +1459,7 @@ export function SpookyPacManModal({
     syncHudFromWorld(w);
   }, [syncHudFromWorld]);
 
-  useVisibilityPause(pauseIfPlaying, open);
+  useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -1441,8 +1488,13 @@ export function SpookyPacManModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const fsModal = modalRef.current?.matches('.px-modal[data-px-fullscreen="true"]')
           ? modalRef.current
           : modalRef.current?.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]') ?? null;
@@ -2652,7 +2704,14 @@ export function SpookyPacManModal({
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (lightCanvasRef.current) {
+        lightCanvasRef.current.width = 0;
+        lightCanvasRef.current.height = 0;
+        lightCanvasRef.current = null;
+      }
+    };
   }, [open, character, syncHudFromWorld]);
 
   if (!open) return null;
@@ -2694,7 +2753,10 @@ export function SpookyPacManModal({
 
             <button
               type="button"
-              onClick={toggleMute}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                toggleMute();
+              }}
               title={muted ? '开启音效 (M)' : '静音 (M)'}
               className="px-btn px-btn-icon shrink-0"
             >
@@ -2703,7 +2765,10 @@ export function SpookyPacManModal({
 
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                togglePause();
+              }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (P)"
               className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
@@ -3062,7 +3127,10 @@ export function SpookyPacManModal({
 
           <button
             type="button"
-            onClick={() => setShowTouchPad((prev) => !prev)}
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
+              setShowTouchPad((prev) => !prev);
+            }}
             aria-pressed={showTouchPad}
             className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
             title="显示或隐藏屏幕方向键"

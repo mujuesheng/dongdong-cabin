@@ -20,10 +20,17 @@ const PREVIEW_TARGET_KEY = 'furry_town_preview_target_v1';
 
 function resolveAppTarget(): AppTarget {
   const buildEnv = String(import.meta.env.VITE_APP_TARGET ?? '').trim().toLowerCase();
-  const buildTarget: AppTarget = VALID_TARGETS.has(buildEnv) ? (buildEnv as AppTarget) : 'web';
+  let buildTarget: AppTarget = VALID_TARGETS.has(buildEnv) ? (buildEnv as AppTarget) : 'web';
 
-  // Allow instant runtime target preview via ?target=steam|mobile-game|mobile-study|web
   if (typeof window !== 'undefined') {
+    if (buildTarget === 'web') {
+      const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+      if (cap?.isNativePlatform?.()) {
+        buildTarget = 'mobile-study';
+      }
+    }
+
+    // Allow instant runtime target preview via ?target=steam|mobile-game|mobile-study|web
     try {
       const params = new URLSearchParams(window.location.search);
       const q = params.get('target')?.trim().toLowerCase();

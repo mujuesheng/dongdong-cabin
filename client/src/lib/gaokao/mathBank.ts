@@ -550,8 +550,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '虚数单位 i² = -1',
     difficulty: 1,
     prompt: '在复数范围内，已知 i 是虚数单位，则 i(1 + i) 化简后等于？',
-    options: ['1 + i', '-1 + i', '1 - i', '-1 - i'],
-    correctIndex: 1,
+    options: ['1 + i', '-1 - i', '1 - i', '-1 + i'],
+    correctIndex: 3,
     metaphorHint: '先把括号像初中一样乘开，记住全场唯一铁律：见到 i² 立刻换成 -1！',
     explanation:
       '按多项式分配律展开得 $i(1+i)=i+i^2$，再利用虚数单位定义 $i^2=-1$ 代换并按“实部在前、虚部在后”的标准形式整理，得 $-1+i$。',
@@ -559,10 +559,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：利用乘法分配律展开括号：$i(1+i)=i\\cdot 1 + i\\cdot i = i + i^2$。',
       '第二步：用核心定义 $i^2=-1$ 替换，得 $i + (-1)$。',
-      '第三步：写成标准型 $a+bi$，即 $-1+i$，选 B。',
+      '第三步：写成标准型 $a+bi$，即 $-1+i$，选 D。',
     ],
     pitfalls:
-      '选项 A 错把 $i^2$ 当成 $+1$；选项 C 不仅把 $i^2$ 算成 $+1$ 还变错虚部符号；选项 D 错把 $+i$ 写成了 $-i$。记住 $i^2=-1$ 是复数唯一变号来源。',
+      '选项 A 错把 $i^2$ 当成 $+1$；选项 C 不仅把 $i^2$ 算成 $+1$ 还变错虚部符号；选项 B 错把 $+i$ 写成了 $-i$。记住 $i^2=-1$ 是复数唯一变号来源。',
     takeaway: '复数展开如多项式，见 $i^2$ 立即换 $-1$，标准型实前虚后。',
   },
   {
@@ -594,8 +594,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '复数的模 |z|',
     difficulty: 1,
     prompt: '复数 z = 3 + 4i 的模 |z| 等于？',
-    options: ['7', '5', '25', '√7'],
-    correctIndex: 1,
+    options: ['7', '25', '5', '√7'],
+    correctIndex: 2,
     metaphorHint: '复数的模就是直角三角形的斜边长！“勾三股四弦五”还记得吗？',
     explanation:
       '复数 $z=a+bi\\,(a,b\\in\\mathbb{R})$ 在复平面对应点 $(a,b)$ 到原点的距离称为模，公式为 $|z|=\\sqrt{a^2+b^2}$。代入 $a=3,b=4$ 得 $|3+4i|=\\sqrt{3^2+4^2}=5$。',
@@ -603,10 +603,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：提取复数 $z=3+4i$ 的实部 $a=3$ 与虚部 $b=4$（切勿带 $i$）。',
       '第二步：代入模长公式 $|z|=\\sqrt{a^2+b^2}=\\sqrt{3^2+4^2}=\\sqrt{25}$。',
-      '第三步：开算术平方根得 $5$，对应选项 B。',
+      '第三步：开算术平方根得 $5$，对应选项 C。',
     ],
     pitfalls:
-      '选项 A 误把模长算成 $3+4=7$；选项 C 算出 $3^2+4^2=25$ 后忘记开根号；选项 D 误套成 $\\sqrt{3+4}$。牢记模长永远是非负实数且对应勾股斜边。',
+      '选项 A 误把模长算成 $3+4=7$；选项 B 算出 $3^2+4^2=25$ 后忘记开根号；选项 D 误套成 $\\sqrt{3+4}$。牢记模长永远是非负实数且对应勾股斜边。',
     takeaway: '复数求模不带 $i$，实虚平方相加再开方，熟记 $(3,4,5)$ 勾股组。',
   },
   {
@@ -662,8 +662,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '向量数量积（点乘）',
     difficulty: 1,
     prompt: '已知向量 a = (2, -1)，b = (3, 4)，则它们的数量积 a · b 等于？',
-    options: ['(6, -4)', '2', '10', '-2'],
-    correctIndex: 1,
+    options: ['2', '(6, -4)', '10', '-2'],
+    correctIndex: 0,
     metaphorHint: '点乘结果是一个普通数字（不是坐标）！横乘横 + 纵乘纵，加起来完事！',
     explanation:
       '向量的数量积坐标公式为 $\\vec{a}\\cdot\\vec{b}=x_1x_2+y_1y_2$，结果是一个实数标量而非向量。代入坐标得 $2\\times 3+(-1)\\times 4=6-4=2$。',
@@ -671,10 +671,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：套用坐标点乘公式 $\\vec{a}\\cdot\\vec{b}=x_1x_2+y_1y_2$。',
       '第二步：代入 $x_1=2,y_1=-1,x_2=3,y_2=4$，得 $2\\times 3+(-1)\\times 4=6-4$。',
-      '第三步：计算最终标量结果为 $2$，对应选项 B。',
+      '第三步：计算最终标量结果为 $2$，对应选项 A。',
     ],
     pitfalls:
-      '选项 A 把点乘写成了坐标形式，混淆了向量与标量的本质区别；选项 C 漏掉 $-1$ 的负号算成 $6+4=10$；选项 D 减反了顺序得 $-2$。',
+      '选项 B 把点乘写成了坐标形式，混淆了向量与标量的本质区别；选项 C 漏掉 $-1$ 的负号算成 $6+4=10$；选项 D 减反了顺序得 $-2$。',
     takeaway: '数量积得数是实数，横乘横加纵乘纵，负号必须带括号。',
   },
   {
@@ -706,8 +706,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '向量平行条件',
     difficulty: 2,
     prompt: '已知向量 a = (2, 3)，b = (4, y)，若 a ∥ b（两向量平行），则 y 等于？',
-    options: ['5', '6', '-6', '8/3'],
-    correctIndex: 1,
+    options: ['5', '8/3', '-6', '6'],
+    correctIndex: 3,
     metaphorHint: '向量平行就是成倍数放大或缩小！2 变成 4 乘了 2 倍，那 3 也要乘 2 倍；或者交叉相乘相等！',
     explanation:
       '两向量平行（共线）的坐标充要条件是交叉相乘相等：$x_1y_2-x_2y_1=0$。代入得 $2y=3\\times 4=12$，解得 $y=6$（也可直接看横坐标扩大 $2$ 倍，纵坐标同步扩大 $2$ 倍）。',
@@ -715,10 +715,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：翻译平行条件 $\\vec{a}\\parallel\\vec{b}$ 为 $x_1y_2=x_2y_1$。',
       '第二步：代入坐标得 $2y = 4\\times 3 = 12$。',
-      '第三步：解得 $y=6$，代回检验 $\\vec{b}=(4,6)=2\\vec{a}$ 确实平行，选 B。',
+      '第三步：解得 $y=6$，代回检验 $\\vec{b}=(4,6)=2\\vec{a}$ 确实平行，选 D。',
     ],
     pitfalls:
-      '选项 C 符号错；选项 D 错套了垂直公式 $2\\times 4+3y=0$（还得错了正负）；选项 A 误以为横纵各加 $2$。平行是等比例伸缩而非加减平移。',
+      '选项 C 符号错；选项 B 错套了垂直公式 $2\\times 4+3y=0$（还得错了正负）；选项 A 误以为横纵各加 $2$。平行是等比例伸缩而非加减平移。',
     takeaway: '向量平行交叉等（$x_1y_2=x_2y_1$），或直接看坐标同比例缩放。',
   },
 
@@ -730,18 +730,18 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '特殊角三角函数值',
     difficulty: 1,
     prompt: 'sin 30° + cos 60° 的值等于？',
-    options: ['1/2', '1', '√3', '√2'],
-    correctIndex: 1,
+    options: ['1/2', '√2', '√3', '1'],
+    correctIndex: 3,
     metaphorHint: 'sin 30° 和 cos 60° 是对双胞胎，俩人都等于一半（1/2）！半个加半个等于几？',
     explanation:
       '由特殊角三角函数值表及互余关系 $\\sin 30^\\circ=\\cos(90^\\circ-30^\\circ)=\\cos 60^\\circ=\\frac{1}{2}$，两者相加得 $\\frac{1}{2}+\\frac{1}{2}=1$。',
     modelTag: '一数母题 · 特殊角与互余三角函数值',
     steps: [
       '第一步：回忆 $30^\\circ,45^\\circ,60^\\circ$ 特殊角值：$\\sin 30^\\circ=\\frac{1}{2}$，$\\cos 60^\\circ=\\frac{1}{2}$。',
-      '第二步：直接代入相加：$\\frac{1}{2}+\\frac{1}{2}=1$，选 B。',
+      '第二步：直接代入相加：$\\frac{1}{2}+\\frac{1}{2}=1$，选 D。',
     ],
     pitfalls:
-      '选项 C 把两个值都错记成了 $\\frac{\\sqrt{3}}{2}$ 导致和为 $\\sqrt{3}$；选项 A 只写了一个函数值；选项 D 错套了 $45^\\circ$ 的 $\\frac{\\sqrt{2}}{2}$。',
+      '选项 C 把两个值都错记成了 $\\frac{\\sqrt{3}}{2}$ 导致和为 $\\sqrt{3}$；选项 A 只写了一个函数值；选项 B 错套了 $45^\\circ$ 的 $\\frac{\\sqrt{2}}{2}$。',
     takeaway: '正弦增、余弦减，互余两角正余等：$\\sin 30^\\circ=\\cos 60^\\circ=\\frac{1}{2}$。',
   },
   {
@@ -751,18 +751,18 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '正弦函数最小正周期',
     difficulty: 1,
     prompt: '函数 f(x) = sin(2x + π/3) 的最小正周期 T 是？',
-    options: ['2π', 'π', 'π/2', '4π'],
-    correctIndex: 1,
+    options: ['2π', 'π/2', 'π', '4π'],
+    correctIndex: 2,
     metaphorHint: '后面加的 π/3 只是左右平移，根本不影响周期！只看 x 前面的系数 ω = 2，用 2π 除以它！',
     explanation:
       '正弦型函数 $y=A\\sin(\\omega x+\\varphi)$ 的最小正周期公式为 $T=\\frac{2\\pi}{|\\omega|}$，初相 $\\varphi=\\frac{\\pi}{3}$ 只决定左右平移不改变周期。本题 $\\omega=2$，故 $T=\\frac{2\\pi}{2}=\\pi$。',
     modelTag: '一数母题 · 三角函数周期公式',
     steps: [
       '第一步：对照标准型 $y=A\\sin(\\omega x+\\varphi)$，识别出 $x$ 的系数 $\\omega=2$。',
-      '第二步：代入正弦最小正周期公式 $T=\\frac{2\\pi}{|\\omega|}=\\frac{2\\pi}{2}=\\pi$，选 B。',
+      '第二步：代入正弦最小正周期公式 $T=\\frac{2\\pi}{|\\omega|}=\\frac{2\\pi}{2}=\\pi$，选 C。',
     ],
     pitfalls:
-      '选项 A 忘记除以 $\\omega=2$；选项 C 错把正弦周期公式记成正切的 $\\frac{\\pi}{|\\omega|}$；选项 D 把除法错算成了乘法 $2\\pi\\times 2$。',
+      '选项 A 忘记除以 $\\omega=2$；选项 B 错把正弦周期公式记成正切的 $\\frac{\\pi}{|\\omega|}$；选项 D 把除法错算成了乘法 $2\\pi\\times 2$。',
     takeaway: '正余弦周期 $T=\\frac{2\\pi}{|\\omega|}$，正切 $T=\\frac{\\pi}{|\\omega|}$，初相平移不改周期。',
   },
   {
@@ -818,8 +818,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '椭圆焦距与 a,b,c 关系',
     difficulty: 2,
     prompt: '椭圆 x²/25 + y²/16 = 1 的半焦距 c 等于？',
-    options: ['9', '3', '√41', '5'],
-    correctIndex: 1,
+    options: ['9', '5', '√41', '3'],
+    correctIndex: 3,
     metaphorHint: '椭圆里大哥永远是 a！a² = b² + c²，所以 c² = 大分母 减 小分母！',
     explanation:
       '椭圆标准方程中较大的分母为 $a^2=25$，较小的分母为 $b^2=16$，由椭圆基本关系 $c^2=a^2-b^2=25-16=9$，开方得半焦距 $c=3$。',
@@ -827,10 +827,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：对比两分母大小，$25>16$，故 $a^2=25$、$b^2=16$（焦点在 $x$ 轴上）。',
       '第二步：用椭圆减法关系 $c^2=a^2-b^2=25-16=9$。',
-      '第三步：开方得半焦距 $c=3$（若题问“焦距”则是 $2c=6$），选 B。',
+      '第三步：开方得半焦距 $c=3$（若题问“焦距”则是 $2c=6$），选 D。',
     ],
     pitfalls:
-      '选项 A 算出 $c^2=9$ 后忘记开根号；选项 C 把椭圆公式与双曲线搞混，错算成 $\\sqrt{25+16}=\\sqrt{41}$；选项 D 错把长半轴 $a=5$ 当成半焦距 $c$。',
+      '选项 A 算出 $c^2=9$ 后忘记开根号；选项 C 把椭圆公式与双曲线搞混，错算成 $\\sqrt{25+16}=\\sqrt{41}$；选项 B 错把长半轴 $a=5$ 当成半焦距 $c$。',
     takeaway: '椭圆老大是 $a$，$c^2=\\text{大分母}-\\text{小分母}$，看清问半焦距还是焦距。',
   },
   {
@@ -862,8 +862,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '抛物线焦点坐标',
     difficulty: 2,
     prompt: '抛物线 y² = 8x 的焦点坐标是？',
-    options: ['(4, 0)', '(2, 0)', '(0, 2)', '(8, 0)'],
-    correctIndex: 1,
+    options: ['(4, 0)', '(8, 0)', '(0, 2)', '(2, 0)'],
+    correctIndex: 3,
     metaphorHint: '记住抛物线焦点口诀：“一次项系数除以 4”！这里一次项是 8x，焦点就在 x 轴上！',
     explanation:
       '对照标准方程 $y^2=2px$，有 $2p=8\\Rightarrow \\frac{p}{2}=2$；因一次项为 $x$ 且系数为正，故焦点落在 $x$ 轴正半轴，坐标为 $(2,0)$。',
@@ -871,10 +871,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：确认为标准形式 $y^2=8x$，识别出一次项为 $8x$（故焦点在 $x$ 轴上）。',
       '第二步：一次项系数除以 $4$ 得焦点非零坐标：$\\frac{p}{2}=\\frac{8}{4}=2$。',
-      '第三步：写出焦点坐标 $(2,0)$，选 B。',
+      '第三步：写出焦点坐标 $(2,0)$，选 D。',
     ],
     pitfalls:
-      '选项 A 只除以 $2$ 算出了 $p=4$ 而非 $\\frac{p}{2}=2$；选项 C 把焦点放错了轴（那是 $x^2=8y$ 的焦点）；选项 D 直接照抄了系数 $8$。',
+      '选项 A 只除以 $2$ 算出了 $p=4$ 而非 $\\frac{p}{2}=2$；选项 C 把焦点放错了轴（那是 $x^2=8y$ 的焦点）；选项 B 直接照抄了系数 $8$。',
     takeaway: '抛物线化标准型后，一次项系数除以 $4$，谁是一次焦点就在谁轴上。',
   },
 
@@ -886,18 +886,18 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '球的表面积与体积',
     difficulty: 1,
     prompt: '已知一个球的半径 R = 3，则该球的表面积 S 等于？',
-    options: ['12π', '36π', '18π', '27π'],
-    correctIndex: 1,
+    options: ['12π', '18π', '36π', '27π'],
+    correctIndex: 2,
     metaphorHint: '球的表面积刚好等于 4 个大圆的面积：S = 4πR²！代入 R = 3 算一算！',
     explanation:
       '球的表面积公式为 $S=4\\pi R^2$。将半径 $R=3$ 代入得 $S=4\\pi\\times 3^2=4\\pi\\times 9=36\\pi$（注意与球体积公式 $V=\\frac{4}{3}\\pi R^3$ 区分）。',
     modelTag: '一数母题 · 球体表面积公式',
     steps: [
       '第一步：写出球的表面积公式 $S=4\\pi R^2$。',
-      '第二步：代入 $R=3$，计算 $4\\pi\\times 3^2=36\\pi$，对应选项 B。',
+      '第二步：代入 $R=3$，计算 $4\\pi\\times 3^2=36\\pi$，对应选项 C。',
     ],
     pitfalls:
-      '选项 A 忘记平方算成 $4\\pi\\times 3=12\\pi$；选项 C 错套成半球面 $2\\pi R^2$；选项 D 错算成了 $3^3\\pi$。巧记：球体积对 $R$ 求导恰好是球表面积！',
+      '选项 A 忘记平方算成 $4\\pi\\times 3=12\\pi$；选项 B 错套成半球面 $2\\pi R^2$；选项 D 错算成了 $3^3\\pi$。巧记：球体积对 $R$ 求导恰好是球表面积！',
     takeaway: '球表面积 $4\\pi R^2$，球体积 $\\frac{4}{3}\\pi R^3$，体积求导即面积。',
   },
   {
@@ -951,18 +951,18 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '等差数列通项公式',
     difficulty: 1,
     prompt: '等差数列 {aₙ} 中，首项 a₁ = 2，公差 d = 3，则第 5 项 a₅ 等于？',
-    options: ['11', '14', '17', '15'],
-    correctIndex: 1,
+    options: ['11', '15', '17', '14'],
+    correctIndex: 3,
     metaphorHint: '从第 1 级台阶走到第 5 级，只需要跨 4 步！每步加 3，一共加 4 个 3！',
     explanation:
       '由等差数列通项公式 $a_n=a_1+(n-1)d$，代入 $a_1=2,d=3,n=5$，得 $a_5=2+(5-1)\\times 3=2+12=14$。',
     modelTag: '一数母题 · 等差数列通项公式',
     steps: [
       '第一步：写出等差通项 $a_n=a_1+(n-1)d$。',
-      '第二步：代入 $n=5,a_1=2,d=3$，计算 $a_5=2+4\\times 3=14$，选 B。',
+      '第二步：代入 $n=5,a_1=2,d=3$，计算 $a_5=2+4\\times 3=14$，选 D。',
     ],
     pitfalls:
-      '选项 C 错把 $n-1$ 算成了 $n$，求成了 $2+5\\times 3=17$（那是 $a_6$）；选项 A 少加了一个公差算出的是 $a_4=11$；选项 D 错把首项与公差互换了。',
+      '选项 C 错把 $n-1$ 算成了 $n$，求成了 $2+5\\times 3=17$（那是 $a_6$）；选项 A 少加了一个公差算出的是 $a_4=11$；选项 B 错把首项与公差互换了。',
     takeaway: '从 $a_m$ 到 $a_n$ 跨 $(n-m)$ 个公差，即 $a_n=a_m+(n-m)d$。',
   },
   {
@@ -1016,18 +1016,18 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '函数定义域三大铁律',
     difficulty: 1,
     prompt: '函数 f(x) = √(x - 2) 的定义域是？',
-    options: ['x > 2', 'x ≥ 2', 'x ≠ 2', 'x ≤ 2'],
-    correctIndex: 1,
+    options: ['x > 2', 'x ≤ 2', 'x ≠ 2', 'x ≥ 2'],
+    correctIndex: 3,
     metaphorHint: '实数世界里，偶次根号肚子里的东西不能是负数（可以是 0），所以要 ≥ 0！',
     explanation:
       '在实数范围内，偶次根式的被开方数必须非负（大于或等于 $0$）。由 $x-2\\ge 0$ 解得 $x\\ge 2$，即定义域为 $[2,+\\infty)$。',
     modelTag: '一数母题 · 具体函数定义域求解',
     steps: [
       '第一步：检查表达式限制条件——仅含二次根号，要求被开方数非负，即 $x-2\\ge 0$。',
-      '第二步：解不等式得 $x\\ge 2$，注意 $x=2$ 时 $f(2)=\\sqrt{0}=0$ 有意义，选 B。',
+      '第二步：解不等式得 $x\\ge 2$，注意 $x=2$ 时 $f(2)=\\sqrt{0}=0$ 有意义，选 D。',
     ],
     pitfalls:
-      '选项 A 错把根号当成了对数或分母中的根号，漏掉了等号（只有 $\\frac{1}{\\sqrt{x-2}}$ 才要求 $x>2$）；选项 C 是分母限制；选项 D 不等号方向写反。',
+      '选项 A 错把根号当成了对数或分母中的根号，漏掉了等号（只有 $\\frac{1}{\\sqrt{x-2}}$ 才要求 $x>2$）；选项 C 是分母限制；选项 B 不等号方向写反。',
     takeaway: '分母非零、偶根非负、对数真数严大于零，端点能否取等看清楚。',
   },
   {
@@ -1105,8 +1105,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '中位数与平均数',
     difficulty: 2,
     prompt: '一组数据 2, 8, 4, 10, 6 的中位数是？',
-    options: ['4', '6', '8', '5'],
-    correctIndex: 1,
+    options: ['4', '8', '6', '5'],
+    correctIndex: 2,
     metaphorHint: '找中位数千万别直接取原数组中间那个！必须先按从小到大排队，再揪出正中间的数！',
     explanation:
       '求中位数必须先将数据按从小到大顺序排列：$2,4,6,8,10$。数据个数 $n=5$ 为奇数，正中间第 $\\frac{5+1}{2}=3$ 个数即为中位数 $6$。',
@@ -1114,7 +1114,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：将原始乱序数据按升序重新排队：$2,\\; 4,\\; 6,\\; 8,\\; 10$。',
       '第二步：数清数据个数 $n=5$（奇数），定位第 $\\frac{5+1}{2}=3$ 个位置。',
-      '第三步：读出第 $3$ 个数为 $6$，对应选项 B。',
+      '第三步：读出第 $3$ 个数为 $6$，对应选项 C。',
     ],
     pitfalls:
       '选项 A 是没排序直接取原序列正中间的第 $3$ 个数 $4$，这是中位数头号陷阱！若数据个数为偶数（如 $6$ 个），则必须取中间两个数的平均值。',
@@ -1182,8 +1182,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '递推与特值代换思维',
     difficulty: 1,
     prompt: '已知对任意实数 x，函数 f(x) 满足 f(x + 1) = f(x) + 2，且 f(0) = 1，则 f(3) 等于？',
-    options: ['5', '7', '9', '3'],
-    correctIndex: 1,
+    options: ['5', '3', '9', '7'],
+    correctIndex: 3,
     metaphorHint: '括号里每往前走 1 步，结果就加 2！从 0 走到 3 一共走 3 步，顺着算出来就行！',
     explanation:
       '条件 $f(x+1)=f(x)+2$ 说明自变量每增加 $1$，函数值增加 $2$。依次递推得 $f(1)=3,\\; f(2)=5,\\; f(3)=7$，也可用特值函数 $f(x)=2x+1$ 一秒验证。',
@@ -1191,10 +1191,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：令 $x=0$ 得 $f(1)=f(0)+2=1+2=3$。',
       '第二步：令 $x=1$ 得 $f(2)=f(1)+2=5$；令 $x=2$ 得 $f(3)=f(2)+2=7$。',
-      '第三步：特值验算——构造具体一次函数 $f(x)=2x+1$ 满足全部条件，得 $f(3)=7$，选 B。',
+      '第三步：特值验算——构造具体一次函数 $f(x)=2x+1$ 满足全部条件，得 $f(3)=7$，选 D。',
     ],
     pitfalls:
-      '选项 A 少加了一步算成了 $f(2)=5$；选项 C 多加了一步算成了 $f(4)=9$；选项 D 误把加 $2$ 当成只加一次。遇抽象函数小题先试具体一次/二次函数往往最快。',
+      '选项 A 少加了一步算成了 $f(2)=5$；选项 C 多加了一步算成了 $f(4)=9$；选项 B 误把加 $2$ 当成只加一次。遇抽象函数小题先试具体一次/二次函数往往最快。',
     takeaway: '抽象函数不发慌，逐次代入或构造特值函数 $f(x)=2x+1$ 秒检验。',
   },
   {
@@ -1426,18 +1426,18 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '等差数列下标和与奇数项和',
     difficulty: 2,
     prompt: '已知等差数列 {aₙ} 满足 a₂ + a₈ = 10，则该数列的前 9 项和 S₉ 等于？',
-    options: ['40', '45', '50', '90'],
-    correctIndex: 1,
+    options: ['40', '90', '50', '45'],
+    correctIndex: 3,
     metaphorHint: '注意下标！2 + 8 = 10 = 1 + 9 = 5 + 5，中间项 a₅ 一秒就出来，前 9 项和刚好等于 9 个 a₅！',
     explanation:
       '由等差数列下标和性质，$a_2+a_8=a_1+a_9=2a_5=10\\Rightarrow a_5=5$；再由等差奇数项和二级结论 $S_9=\\frac{9(a_1+a_9)}{2}=9a_5=9\\times 5=45$。',
     modelTag: '一数母题 · 等差下标和秒杀前奇数项和',
     steps: [
       '第一步：观察下标和 $2+8=10=1+9=5+5$，直接得 $a_1+a_9=a_2+a_8=10$（或 $2a_5=10\\Rightarrow a_5=5$）。',
-      '第二步：代入等差求和公式 $S_9=\\frac{9(a_1+a_9)}{2}=\\frac{9\\times 10}{2}=45$，选 B。',
+      '第二步：代入等差求和公式 $S_9=\\frac{9(a_1+a_9)}{2}=\\frac{9\\times 10}{2}=45$，选 D。',
     ],
     pitfalls:
-      '选项 D 忘记除以 $2$ 算成了 $9\\times 10=90$；很多零基础同学会强行设 $a_1,d$ 列方程发现少一个条件就卡死，其实整体替换 $a_1+a_9$ 无需解出 $a_1$ 和 $d$！',
+      '选项 B 忘记除以 $2$ 算成了 $9\\times 10=90$；很多零基础同学会强行设 $a_1,d$ 列方程发现少一个条件就卡死，其实整体替换 $a_1+a_9$ 无需解出 $a_1$ 和 $d$！',
     takeaway: '等差数列遇奇数项求和立刻用 $S_{2k-1}=(2k-1)a_k$，下标和相等直接整体代换。',
   },
   {
@@ -1519,11 +1519,11 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     prompt: '一组样本数据 x₁, x₂, …, xₙ 的平均数为 5，方差为 4。若将每个数据变换为 yᵢ = 2xᵢ + 1，则新数据的平均数与方差分别为？',
     options: [
       '平均数为 11，方差为 8',
-      '平均数为 11，方差为 16',
-      '平均数为 10，方差为 16',
       '平均数为 11，方差为 17',
+      '平均数为 10，方差为 16',
+      '平均数为 11，方差为 16',
     ],
-    correctIndex: 1,
+    correctIndex: 3,
     metaphorHint: '大家一起乘 2 再加 1，平均分照样乘 2 加 1；但方差看的是“离散程度”，集体加 1 不改胖瘦，乘 2 要平方变成 4 倍！',
     explanation:
       '样本数据作线性变换 $y_i=ax_i+b$ 时，平均数同步变换为 $\\bar{y}=a\\bar{x}+b=2\\times 5+1=11$；方差不受平移常数 $b$ 影响且按系数平方缩放，$s_y^2=a^2 s_x^2=2^2\\times 4=16$。',
@@ -1531,10 +1531,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：套用平均数线性公式 $\\bar{y}=2\\bar{x}+1=2\\times 5+1=11$。',
       '第二步：套用方差缩放公式 $s_y^2=2^2 s_x^2=4\\times 4=16$（加 $1$ 整体平移不改变方差）。',
-      '第三步：核对两项结果均为“平均数 $11$、方差 $16$”，选 B。',
+      '第三步：核对两项结果均为“平均数 $11$、方差 $16$”，选 D。',
     ],
     pitfalls:
-      '选项 A 错把方差当成了标准差只乘 $2$（若问标准差才是 $2\\times 2=4$）；选项 C 平均数漏加 $1$；选项 D 错把平移项 $+1$ 也加到了方差里。这是多选统计第 9 题必考项！',
+      '选项 A 错把方差当成了标准差只乘 $2$（若问标准差才是 $2\\times 2=4$）；选项 C 平均数漏加 $1$；选项 B 错把平移项 $+1$ 也加到了方差里。这是多选统计第 9 题必考项！',
     takeaway: '数据变 $ax+b$：均值变 $a\\bar{x}+b$，方差变 $a^2 s^2$，标准差变 $|a|s$。',
   },
   {
@@ -1571,8 +1571,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '多选高频 · 函数轴对称条件翻译',
     difficulty: 2,
     prompt: '若定义在 R 上的函数 f(x) 满足对任意 x ∈ R 都有 f(2 - x) = f(x)，则 y = f(x) 的图像一定关于哪条直线对称？',
-    options: ['直线 x = 2', '直线 x = 1', '直线 x = -1', 'y 轴（即 x = 0）'],
-    correctIndex: 1,
+    options: ['直线 x = 2', '直线 x = -1', '直线 x = 1', 'y 轴（即 x = 0）'],
+    correctIndex: 2,
     metaphorHint: '两个函数值相等，括号里的自变量一个是 2 - x，一个是 x，把它俩加起来除以 2 就是正中间的对称轴！',
     explanation:
       '在等式 $f(2-x)=f(x)$ 中，两括号内表达式符号相反且和为定值 $(2-x)+x=2$，故对称轴为两自变量的中点 $x=\\frac{(2-x)+x}{2}=1$。',
@@ -1580,7 +1580,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：观察等式 $f(2-x)=f(x)$ 两侧为同一函数 $f$，且括号内 $x$ 系数互为相反数（$-1$ 与 $+1$），判定为轴对称而非周期。',
       '第二步：套用对称轴万能公式——“括号相加除以 $2$”：$x=\\frac{(2-x)+x}{2}=\\frac{2}{2}=1$。',
-      '第三步：特值验算——令 $x=0$ 得 $f(2)=f(0)$，$0$ 与 $2$ 的中点正是 $x=1$，选 B。',
+      '第三步：特值验算——令 $x=0$ 得 $f(2)=f(0)$，$0$ 与 $2$ 的中点正是 $x=1$，选 C。',
     ],
     pitfalls:
       '选项 A 忘记除以 $2$，直接把式子里的数字 $2$ 当成对称轴，这是多选函数性质题的经典失分坑！同时要与周期条件 $f(x+2)=f(x)$（括号相减为常数 $2$）严格区分。',
@@ -1671,8 +1671,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '导数几何意义求切线方程',
     difficulty: 2,
     prompt: '曲线 y = eˣ + 2x 在点 (0, 1) 处的切线方程为？',
-    options: ['y = 2x + 1', 'y = 3x + 1', 'y = 3x - 1', 'y = x + 1'],
-    correctIndex: 1,
+    options: ['y = 2x + 1', 'y = x + 1', 'y = 3x - 1', 'y = 3x + 1'],
+    correctIndex: 3,
     metaphorHint: '“在某点处”说明这个点就是切点！第一步求导，第二步把 x = 0 代入导数拿斜率，第三步点斜式一气呵成！',
     explanation:
       '先验点 $(0,1)$ 在曲线上（$e^0+0=1$），确认为切点。求导得 $y\'=e^x+2$，代入 $x=0$ 得切线斜率 $k=e^0+2=3$，由点斜式 $y-1=3(x-0)$ 得 $y=3x+1$。',
@@ -1680,10 +1680,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：确认 $(0,1)$ 是曲线上的切点（$x=0$ 时 $y=e^0+2\\times 0=1$）。',
       '第二步：求导算切点斜率：$y\'=e^x+2$，故 $k=y\'|_{x=0}=e^0+2=1+2=3$。',
-      '第三步：代入点斜式 $y-1=3(x-0)$，化为斜截式 $y=3x+1$，选 B。',
+      '第三步：代入点斜式 $y-1=3(x-0)$，化为斜截式 $y=3x+1$，选 D。',
     ],
     pitfalls:
-      '选项 A 错把 $e^0$ 算成了 $0$ 导致斜率算成 $2$（牢记任何非零数的 $0$ 次方都等于 $1$！）；选项 C 截距符号移错；选项 D 忘记对 $2x$ 求导。',
+      '选项 A 错把 $e^0$ 算成了 $0$ 导致斜率算成 $2$（牢记任何非零数的 $0$ 次方都等于 $1$！）；选项 C 截距符号移错；选项 B 忘记对 $2x$ 求导。',
     takeaway: '求切线先分“在点”还是“过点”；在切点处：求导代横得斜率，点斜展开秒搞定。',
   },
   {
@@ -1715,8 +1715,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '正方体内切球与外接球表面积比',
     difficulty: 2,
     prompt: '已知正方体的棱长为 2，则该正方体的内切球与外接球的表面积之比为？',
-    options: ['1 : √3', '1 : 3', '1 : 2', '1 : 6'],
-    correctIndex: 1,
+    options: ['1 : √3', '1 : 6', '1 : 2', '1 : 3'],
+    correctIndex: 3,
     metaphorHint: '内切球直径 = 正方体棱长，外接球直径 = 正方体体对角线！球表面积之比等于半径的平方比！',
     explanation:
       '棱长为 $a=2$ 的正方体，其内切球直径 $2r=a=2\\Rightarrow r=1$，外接球直径 $2R=\\sqrt{3}a=2\\sqrt{3}\\Rightarrow R=\\sqrt{3}$。两球表面积之比等于半径平方比 $r^2:R^2=1:3$。',
@@ -1724,7 +1724,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：求内切球半径——直径等于棱长 $2r=2\\Rightarrow r=1$。',
       '第二步：求外接球半径——直径等于体对角线 $2R=\\sqrt{2^2+2^2+2^2}=2\\sqrt{3}\\Rightarrow R=\\sqrt{3}$。',
-      '第三步：求表面积之比 $\\frac{4\\pi r^2}{4\\pi R^2}=\\frac{r^2}{R^2}=\\frac{1^2}{(\\sqrt{3})^2}=1:3$，选 B。',
+      '第三步：求表面积之比 $\\frac{4\\pi r^2}{4\\pi R^2}=\\frac{r^2}{R^2}=\\frac{1^2}{(\\sqrt{3})^2}=1:3$，选 D。',
     ],
     pitfalls:
       '选项 A 错答成了半径之比 $1:\\sqrt{3}$ 而忘记表面积要平方；选项 C 错把面对角线 $\\sqrt{2}a$（这是棱切球直径！）当成了外接球直径。',
@@ -1880,11 +1880,11 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     prompt: '在四棱锥 P-ABCD 中，底面 ABCD 为平行四边形，E 为棱 PD 的中点。要证明 PB ∥ 平面 AEC，最标准的第一步辅助线作法是？',
     options: [
       '过 P 作底面 ABCD 的垂线',
-      '连接 BD 交 AC 于点 O，再连接 OE 构造 △PBD 的中位线',
       '取 PC 中点 F 并连接 EF',
+      '连接 BD 交 AC 于点 O，再连接 OE 构造 △PBD 的中位线',
       '直接证明 PB 垂直于 AC',
     ],
-    correctIndex: 1,
+    correctIndex: 2,
     metaphorHint: '看见“平行四边形底面”加“棱中点 E”，立刻想到对角线交点 O 也是中点，连 OE 就是天然中位线！',
     explanation:
       '平行四边形对角线互相平分，连接 $BD$ 交 $AC$ 于点 $O$ 后，$O$ 为 $BD$ 中点；又 $E$ 为 $PD$ 中点，故 $OE$ 是 $\\triangle PBD$ 的中位线，满足 $OE\\parallel PB$ 且 $OE\\subset$ 平面 $AEC$、$PB\\not\\subset$ 平面 $AEC$，立证线面平行。',
@@ -1892,7 +1892,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：找已知平面 $AEC$ 内的隐含中点——连接平行四边形对角线 $BD$ 交 $AC$ 于 $O$，则 $O$ 为 $BD$ 中点。',
       '第二步：连接 $OE$，在 $\\triangle PBD$ 中由 $O,E$ 分别为 $BD,PD$ 中点得中位线 $OE\\parallel PB$。',
-      '第三步：补齐定理三要素：$OE\\subset$ 平面 $AEC$，$PB\\not\\subset$ 平面 $AEC$，故 $PB\\parallel$ 平面 $AEC$，选 B。',
+      '第三步：补齐定理三要素：$OE\\subset$ 平面 $AEC$，$PB\\not\\subset$ 平面 $AEC$，故 $PB\\parallel$ 平面 $AEC$，选 C。',
     ],
     pitfalls:
       '解答题证明线面平行时，哪怕看出了 $OE\\parallel PB$，如果漏写“$OE\\subset$ 平面 $AEC$”和“$PB\\not\\subset$ 平面 $AEC$”这两句形式条件，阅卷通常会扣 $1\\sim 2$ 分！',
@@ -1905,8 +1905,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '空间直角坐标系求平面法向量',
     difficulty: 2,
     prompt: '已知平面 α 内两个不共线的向量 u = (1, 0, -1)，v = (0, 2, 1)，则平面 α 的一个法向量 n 可以是？',
-    options: ['(2, 1, 2)', '(2, -1, 2)', '(1, 1, 1)', '(2, -1, -2)'],
-    correctIndex: 1,
+    options: ['(2, 1, 2)', '(2, -1, -2)', '(1, 1, 1)', '(2, -1, 2)'],
+    correctIndex: 3,
     metaphorHint: '法向量必须跟平面里两条不共线的向量都垂直！也就是点乘 u 等于 0，点乘 v 也等于 0，代入选项一秒验！',
     explanation:
       '设法向量 $\\vec{n}=(x,y,z)$，由 $\\vec{n}\\cdot\\vec{u}=0$ 和 $\\vec{n}\\cdot\\vec{v}=0$ 列方程组 $x-z=0$ 且 $2y+z=0$。令 $y=-1$ 得 $z=2,x=2$，即 $\\vec{n}=(2,-1,2)$。',
@@ -1914,10 +1914,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：列法向量垂直方程组：$\\begin{cases} \\vec{n}\\cdot\\vec{u}=x-z=0 \\\\ \\vec{n}\\cdot\\vec{v}=2y+z=0 \\end{cases}$。',
       '第二步：消元赋整数值——由第一式 $x=z$，为避免分数令 $y=-1$，得 $z=2$ 从而 $x=2$，即 $\\vec{n}=(2,-1,2)$。',
-      '第三步：代回验零：$(2,-1,2)\\cdot(1,0,-1)=2-2=0$，$(2,-1,2)\\cdot(0,2,1)=-2+2=0$，完全正确，选 B。',
+      '第三步：代回验零：$(2,-1,2)\\cdot(1,0,-1)=2-2=0$，$(2,-1,2)\\cdot(0,2,1)=-2+2=0$，完全正确，选 D。',
     ],
     pitfalls:
-      '选项 A 点乘 $\\vec{v}$ 得 $2+2=4\\neq 0$（移项漏负号）；选项 D 点乘 $\\vec{u}$ 得 $2+2=4\\neq 0$。大题建系算错一步满盘皆输，算完法向量花 $3$ 秒点乘原向量验零是最值钱的习惯！',
+      '选项 A 点乘 $\\vec{v}$ 得 $2+2=4\\neq 0$（移项漏负号）；选项 B 点乘 $\\vec{u}$ 得 $2+2=4\\neq 0$。大题建系算错一步满盘皆输，算完法向量花 $3$ 秒点乘原向量验零是最值钱的习惯！',
     takeaway: '法向量求解“设坐标、列两零、赋好数、代回验”，验算全为零再往下算角。',
   },
   {
@@ -2022,8 +2022,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '条件概率 · 缩小样本空间法',
     difficulty: 2,
     prompt: '袋中有 3 个红球和 2 个白球（除颜色外完全相同），不放回地依次摸出 2 个球。在“第一次摸出红球”的条件下，“第二次也摸出红球”的概率是？',
-    options: ['3/10', '1/2', '3/5', '2/5'],
-    correctIndex: 1,
+    options: ['1/2', '3/10', '3/5', '2/5'],
+    correctIndex: 0,
     metaphorHint: '已经明确知道“第一次拿走 1 个红球且不放回”，现在袋子里还剩几个红球、总共几个球？直接一除就是条件概率！',
     explanation:
       '用“缩小样本空间法”最直观：第一次摸出 $1$ 个红球且不放回后，袋中剩余 $2$ 红 $2$ 白共 $4$ 个球，故第二次摸到红球的条件概率为 $P(B\\mid A)=\\frac{2}{4}=\\frac{1}{2}$。',
@@ -2031,10 +2031,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：设事件 $A$ 为“第一次摸红球”，事件 $B$ 为“第二次摸红球”，求 $P(B\\mid A)$。',
       '第二步：条件 $A$ 已发生且不放回，袋中剩余球数为 $3-1=2$ 红、$2$ 白，共计 $4$ 球。',
-      '第三步：在剩余 $4$ 球中摸到红球的概率为 $\\frac{2}{4}=\\frac{1}{2}$（公式验算：$\\frac{P(AB)}{P(A)}=\\frac{(3/5)(2/4)}{3/5}=\\frac{1}{2}$），选 B。',
+      '第三步：在剩余 $4$ 球中摸到红球的概率为 $\\frac{2}{4}=\\frac{1}{2}$（公式验算：$\\frac{P(AB)}{P(A)}=\\frac{(3/5)(2/4)}{3/5}=\\frac{1}{2}$），选 A。',
     ],
     pitfalls:
-      '选项 A 算成了积事件概率 $P(AB)=\\frac{3}{5}\\times\\frac{2}{4}=\\frac{3}{10}$（这是“两次都摸红球”而非条件概率）；选项 C 是按有放回算的 $\\frac{3}{5}$；选项 D 分母忘减 $1$ 算成 $\\frac{2}{5}$。',
+      '选项 B 算成了积事件概率 $P(AB)=\\frac{3}{5}\\times\\frac{2}{4}=\\frac{3}{10}$（这是“两次都摸红球”而非条件概率）；选项 C 是按有放回算的 $\\frac{3}{5}$；选项 D 分母忘减 $1$ 算成 $\\frac{2}{5}$。',
     takeaway: '求条件概率 $P(B\\mid A)$ 优先缩小样本空间，搞不清再套公式 $\\frac{P(AB)}{P(A)}$。',
   },
   {
@@ -2044,8 +2044,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '超几何分布 · 不放回抽样组合计数',
     difficulty: 2,
     prompt: '盒中装有 6 件产品，其中 4 件正品、2 件次品。现一次性随机抽取 2 件，则恰抽到 1 件次品的概率为？',
-    options: ['4/15', '8/15', '2/5', '7/15'],
-    correctIndex: 1,
+    options: ['4/15', '7/15', '2/5', '8/15'],
+    correctIndex: 3,
     metaphorHint: '一次性抽 2 件就是不放回抽样（超几何分布）：分子是“4 正选 1 × 2 次选 1”，分母是“6 件选 2”！',
     explanation:
       '从 $6$ 件产品中任取 $2$ 件共有 $\\mathrm{C}_6^2=15$ 种等可能取法；恰抽到 $1$ 件次品即 $1$ 正 $1$ 次，共有 $\\mathrm{C}_4^1\\mathrm{C}_2^1=4\\times 2=8$ 种取法，故所求概率为 $\\frac{8}{15}$。',
@@ -2053,7 +2053,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：算样本空间总组合数——从 $6$ 件中任抽 $2$ 件，共有 $\\mathrm{C}_6^2=\\frac{6\\times 5}{2}=15$ 种。',
       '第二步：算目标事件组合数——从 $4$ 正中选 $1$ 件、从 $2$ 次中选 $1$ 件，共有 $\\mathrm{C}_4^1\\cdot\\mathrm{C}_2^1=4\\times 2=8$ 种。',
-      '第三步：作商得概率 $P=\\frac{8}{15}$，选 B。',
+      '第三步：作商得概率 $P=\\frac{8}{15}$，选 D。',
     ],
     pitfalls:
       '选项 A 分子漏乘了 $\\mathrm{C}_2^1=2$ 错算成 $\\frac{4}{15}$；若误把一次性不放回抽样当成有放回二项分布，则会错算成 $\\mathrm{C}_2^1\\cdot\\frac{2}{3}\\cdot\\frac{1}{3}=\\frac{4}{9}$！',
@@ -2161,8 +2161,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '解析几何防漏斜率设线技巧',
     difficulty: 2,
     prompt: '在解答题第 18 题中，已知直线 l 过定点 (1, 0) 且与抛物线 y² = 4x 相交于两点。为了避免单独讨论“斜率不存在”且简化联立消元，最推荐设直线 l 的方程为？',
-    options: ['y = kx + 1', 'x = my + 1', 'y = k(x + 1)', 'x/a + y/b = 1'],
-    correctIndex: 1,
+    options: ['y = kx + 1', 'y = k(x + 1)', 'x = my + 1', 'x/a + y/b = 1'],
+    correctIndex: 2,
     metaphorHint: '常规设 y = k(x - 1) 不仅要分类讨论斜率不存在，代入 y² = 4x 还会平方出分数！反过来设 x = my + 1，一次搞定还不漏竖直线！',
     explanation:
       '设反斜率形式 $x=my+1$：首先它涵盖垂直于 $x$ 轴（斜率不存在，即 $m=0$ 对应 $x=1$）的直线，只需注意不表示水平线 $y=0$（与抛物线仅交于一点天然排除）；其次代入 $y^2=4x$ 直接得 $y^2-4my-4=0$，计算极简。',
@@ -2170,10 +2170,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：确认定点 $(1,0)$ 在 $x$ 轴上，写出反斜率方程 $x=my+1$（当 $y=0$ 时 $x=1$，恒过定点）。',
       '第二步：核验特殊直线——$m=0$ 即竖直线 $x=1$ 已包含在内；而水平线 $y=0$ 与 $y^2=4x$ 仅一个交点，不合题意，故完全无需分类讨论！',
-      '第三步：代入抛物线 $y^2=4(my+1)\\Rightarrow y^2-4my-4=0$，首项系数恒为 $1$ 且 $\\Delta=16m^2+16>0$，选 B。',
+      '第三步：代入抛物线 $y^2=4(my+1)\\Rightarrow y^2-4my-4=0$，首项系数恒为 $1$ 且 $\\Delta=16m^2+16>0$，选 C。',
     ],
     pitfalls:
-      '选项 A、C 连过点 $(1,0)$ 的坐标都代错了（代入 $x=1,y=0$ 不成立）；如果硬设 $y=k(x-1)$ 而不讨论 $k$ 不存在，解答题会直接扣 $1\\sim 2$ 分且消元计算量翻倍。',
+      '选项 A、B 连过点 $(1,0)$ 的坐标都代错了（代入 $x=1,y=0$ 不成立）；如果硬设 $y=k(x-1)$ 而不讨论 $k$ 不存在，解答题会直接扣 $1\\sim 2$ 分且消元计算量翻倍。',
     takeaway: '直线过 $x$ 轴定点 $(t,0)$ 优先设 $x=my+t$，免讨论竖直线且代入 $y^2=2px$ 一秒消元。',
   },
 
@@ -2185,8 +2185,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '导数大题第 1 问 · 含对数函数单调区间',
     difficulty: 2,
     prompt: '函数 f(x) = x - ln x 的单调递减区间是？',
-    options: ['(-∞, 1)', '(0, 1)', '(1, +∞)', '(0, e)'],
-    correctIndex: 1,
+    options: ['(-∞, 1)', '(0, e)', '(1, +∞)', '(0, 1)'],
+    correctIndex: 3,
     metaphorHint: '导数大题头号铁律：见到 ln x 先写定义域 x > 0！再求导令 f\'(x) < 0，答案一定要截在 (0, +∞) 里面！',
     explanation:
       '先求定义域为 $(0,+\\infty)$。求导得 $f\'(x)=1-\\frac{1}{x}=\\frac{x-1}{x}$；因分母 $x>0$，令 $f\'(x)<0$ 即分子 $x-1<0$，结合定义域解得单调递减区间为 $(0,1)$。',
@@ -2194,7 +2194,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：先写定义域——因含 $\\ln x$，必须满足 $x\\in(0,+\\infty)$。',
       '第二步：求导并通分：$f\'(x)=1-\\frac{1}{x}=\\frac{x-1}{x}$。',
-      '第三步：在 $x>0$ 前提下解 $f\'(x)<0\\Leftrightarrow x-1<0\\Leftrightarrow 0<x<1$，故递减区间为 $(0,1)$，选 B。',
+      '第三步：在 $x>0$ 前提下解 $f\'(x)<0\\Leftrightarrow x-1<0\\Leftrightarrow 0<x<1$，故递减区间为 $(0,1)$，选 D。',
     ],
     pitfalls:
       '选项 A 是导数题排名第一的“定义域忘写”惨案：只解了 $x-1<0$ 就直接写 $(-\\infty,1)$；选项 C 是单调递增区间而非递减区间。',
@@ -2273,8 +2273,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '已知单调性求参数范围（含端点等号检验）',
     difficulty: 3,
     prompt: '已知函数 f(x) = ln x - ax，若 f(x) 在 (0, +∞) 上单调递增，则实数 a 的取值范围是？',
-    options: ['a < 0', 'a ≤ 0', 'a ≥ 0', 'a ≤ 1'],
-    correctIndex: 1,
+    options: ['a < 0', 'a ≤ 1', 'a ≥ 0', 'a ≤ 0'],
+    correctIndex: 3,
     metaphorHint: '函数递增等价于导数 f\'(x) ≥ 0 恒成立！分离出 a ≤ 1/x，当 x 跑到正无穷大时 1/x 无限逼近 0，那 a 能不能刚好等于 0？代入验一下！',
     explanation:
       '函数 $f(x)$ 在 $(0,+\\infty)$ 递增等价于 $f\'(x)=\\frac{1}{x}-a\\ge 0$ 对所有 $x>0$ 恒成立，即 $a\\le\\frac{1}{x}$ 恒成立。因 $x>0$ 时 $\\frac{1}{x}\\in(0,+\\infty)$ 下确界为 $0$，且 $a=0$ 时 $f\'(x)=\\frac{1}{x}>0$ 满足题意，故 $a\\le 0$。',
@@ -2282,7 +2282,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：翻译单调递增条件为导数恒非负：$f\'(x)=\\frac{1}{x}-a\\ge 0$ 对任意 $x\\in(0,+\\infty)$ 恒成立。',
       '第二步：分离参数得 $a\\le\\frac{1}{x}$ 对所有 $x>0$ 恒成立。',
-      '第三步：求右边范围——当 $x\\to+\\infty$ 时 $\\frac{1}{x}\\to 0^+$，故 $a\\le 0$；单独检验 $a=0$ 时 $f(x)=\\ln x$ 在 $(0,+\\infty)$ 严格递增成立，选 B。',
+      '第三步：求右边范围——当 $x\\to+\\infty$ 时 $\\frac{1}{x}\\to 0^+$，故 $a\\le 0$；单独检验 $a=0$ 时 $f(x)=\\ln x$ 在 $(0,+\\infty)$ 严格递增成立，选 D。',
     ],
     pitfalls:
       '选项 A 是高考最隐蔽的边界扣分坑：看到 $\\frac{1}{x}>0$ 就误以为 $a$ 也只能严格小于 $0$，忘了检验临界值 $a=0$ 时 $0<\\frac{1}{x}$ 照样恒成立！',
@@ -2297,8 +2297,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '选填提速 · 常数列特值秒杀抽象数列',
     difficulty: 1,
     prompt: '已知等差数列 {aₙ} 满足 a₁ + a₃ + a₅ = 9，则 a₃ 等于？（用“常数列特值法” 3 秒验证）',
-    options: ['2', '3', '4', '9'],
-    correctIndex: 1,
+    options: ['2', '4', '3', '9'],
+    correctIndex: 2,
     metaphorHint: '题目没限定公差 d 不能为 0！直接把所有项都设成一样的常数 c，3c = 9，一秒秒杀！',
     explanation:
       '通法：由等差性质 $a_1+a_5=2a_3$ 得 $3a_3=9\\Rightarrow a_3=3$。考场特值提速法：由于题干对任意满足条件的等差数列结论唯一，取公差 $d=0$ 的常数列 $a_n=3$，立得 $a_3=3$。',
@@ -2306,7 +2306,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：判断是否可用特值法——题目只说 $\\{a_n\\}$ 是等差数列，未禁止公差 $d=0$，且答案为定值。',
       '第二步：取特殊等差数列（常数列 $a_1=a_3=a_5=c$），代入 $3c=9$ 得 $c=3$。',
-      '第三步：通法交叉复核——$a_1+a_5=2a_3\\Rightarrow 3a_3=9\\Rightarrow a_3=3$，稳选 B。',
+      '第三步：通法交叉复核——$a_1+a_5=2a_3\\Rightarrow 3a_3=9\\Rightarrow a_3=3$，稳选 C。',
     ],
     pitfalls:
       '用特值法时唯一禁忌是违反题干隐藏限制（例如题目若写“公差不为 $0$ 的等差数列”或“各项互不相等”时就不能取常数列，应改取公差 $d=1$ 的具体数列）。',
@@ -2321,11 +2321,11 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     prompt: '要在选择题中快速识别函数 f(x) = x / (eˣ + e⁻ˣ) 的大致图像，最省时且零失误的排查顺序是？',
     options: [
       '直接求二阶导数精确计算所有凹凸拐点',
-      '先判定义域与奇偶性排掉两项，再看特殊点正负与 x → +∞ 极限趋势',
-      '连续代入 10 个小数在草稿纸上描点连线',
       '只算出 f(0) = 0 就直接蒙选答案',
+      '连续代入 10 个小数在草稿纸上描点连线',
+      '先判定义域与奇偶性排掉两项，再看特殊点正负与 x → +∞ 极限趋势',
     ],
-    correctIndex: 1,
+    correctIndex: 3,
     metaphorHint: '认图像题根本不用求导画全图！先看奇偶性干掉一半，再代个 x = 1 看正负，最后看 x 很大时往哪儿跑，三斧子搞定！',
     explanation:
       '对 $f(x)=\\frac{x}{e^x+e^{-x}}$：第一步，$f(-x)=-f(x)$ 为奇函数（关于原点对称，排除偶函数图像）；第二步，$x>0$ 时分子分母均正故图像在 $x$ 轴上方；第三步，$x\\to+\\infty$ 时分母指数增速远快于分子，$f(x)\\to 0^+$，三步唯一锁答案。',
@@ -2333,10 +2333,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：看定义域与奇偶性——$x\\in\\mathbb{R}$ 且 $f(-x)=\\frac{-x}{e^{-x}+e^x}=-f(x)$，奇函数关于原点对称。',
       '第二步：代特殊点定符号——取 $x=1$ 得 $f(1)=\\frac{1}{e+e^{-1}}>0$，确认第一象限图像在 $x$ 轴上方。',
-      '第三步：看无穷远趋势——指数爆炸远快于一次幂，$x\\to+\\infty$ 时 $f(x)\\to 0^+$，瞬间锁定唯一图像，选 B。',
+      '第三步：看无穷远趋势——指数爆炸远快于一次幂，$x\\to+\\infty$ 时 $f(x)\\to 0^+$，瞬间锁定唯一图像，选 D。',
     ],
     pitfalls:
-      '选项 A 求导画凹凸极其耗费考场时间，5 分题可能拖掉 6 分钟；选项 D 只看 $f(0)=0$ 通常 4 个选项全过原点根本排不掉。牢记增速层级：$e^x \\gg x^n \\gg \\ln x$！',
+      '选项 A 求导画凹凸极其耗费考场时间，5 分题可能拖掉 6 分钟；选项 B 只看 $f(0)=0$ 通常 4 个选项全过原点根本排不掉。牢记增速层级：$e^x \\gg x^n \\gg \\ln x$！',
     takeaway: '认图像三板斧：一定定义域奇偶，二代特值看正负，三看无穷增速趋势。',
   },
   {
@@ -2348,11 +2348,11 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     prompt: '在新高考数学解答题阅卷中，若第 16 题（立体几何）第 (2) 问最后一步算术没来得及化简完，下列哪种书写最能稳拿绝大部分过程分？',
     options: [
       '把草稿纸上的涂改演算原封不动乱抄上去',
-      '规范证明垂直后建系，清晰写出关键点坐标、向量坐标、法向量方程组与夹角公式',
-      '只写一个凭感觉猜出来的最终数值',
       '既然算不完就整问留白节省笔墨',
+      '只写一个凭感觉猜出来的最终数值',
+      '规范证明垂直后建系，清晰写出关键点坐标、向量坐标、法向量方程组与夹角公式',
     ],
-    correctIndex: 1,
+    correctIndex: 3,
     metaphorHint: '高考大题是“按踩分点分段给分”的！哪怕最后一步算错，建系、点坐标、法向量、公式每一步都是实打实的真金白银！',
     explanation:
       '新高考解答题严格实行分步采点给分：以立体几何第 (2) 问（约 9 分）为例，证明垂直建系、标出关键点与向量坐标、正确解出法向量、写出线面角/二面角向量公式往往就占 7—8 分，规范分步书写可极大化得分。',
@@ -2360,7 +2360,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：先写建系依据（如“由第 (1) 问知 $PA,AB,AD$ 两两垂直，以 $A$ 为原点建系”）。',
       '第二步：另起一行清晰列点坐标与边向量坐标，再规范列出两法向量方程组与结果。',
-      '第三步：将夹角公式独立成行写出并代入数值，即便时间不足也能保住 80% 以上过程分，选 B。',
+      '第三步：将夹角公式独立成行写出并代入数值，即便时间不足也能保住 80% 以上过程分，选 D。',
     ],
     pitfalls:
       '选项 C 蒙对答案无过程几乎得 0 分，蒙错更是全军覆没；选项 A 字迹混乱且把公式埋在涂改堆里，极易让高速阅卷老师漏掉踩分点。',
@@ -2373,8 +2373,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '120 分钟考场限时分配红线',
     difficulty: 1,
     prompt: '按新高考数学 120 分钟实战节奏，完成全部 14 道选填题（单选 8 + 多选 3 + 填空 3）最建议控制在多长时间以内，以确保 5 道解答题发挥稳定？',
-    options: ['20 分钟以内', '45—55 分钟左右', '90 分钟左右', '110 分钟左右'],
-    correctIndex: 1,
+    options: ['20 分钟以内', '110 分钟左右', '90 分钟左右', '45—55 分钟左右'],
+    correctIndex: 3,
     metaphorHint: '14 道选填占 73 分，5 道大题占 77 分，几乎各占半壁江山！选填绝不能超过 55 分钟，必须留足 65 分钟以上写大题！',
     explanation:
       '120 分钟分配中，选填 14 题（73 分）控制在 $45\\sim 55$ 分钟（单选 1—7、多选 9—10、填空 12—13 优先速战，压轴选填卡壳 3 分钟先跳过），为 77 分解答题和复查留出 $65\\sim 75$ 分钟是最稳健的高分节奏。',
@@ -2382,10 +2382,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：前 $45\\sim 55$ 分钟主攻选填 14 题，前 5 单选力争 $10$ 分钟内稳准拿下。',
       '第二步：用 $35\\sim 40$ 分钟拿下解答题 15、16、17 题（43 分大头），用 $20\\sim 25$ 分钟攻克 18、19 题第 1 问及能力所及的第 2 问。',
-      '第三步：预留 $5\\sim 10$ 分钟核对答题卡填涂与前 5 题送分计算，选 B。',
+      '第三步：预留 $5\\sim 10$ 分钟核对答题卡填涂与前 5 题送分计算，选 D。',
     ],
     pitfalls:
-      '选项 A 过于仓促极易在集合、复数、向量处低级算错；选项 C、D 属于典型“选填恋战症”，导致 15、16、17 题明明会做却只能草草收尾丢掉 30+ 分。',
+      '选项 A 过于仓促极易在集合、复数、向量处低级算错；选项 C、B 属于典型“选填恋战症”，导致 15、16、17 题明明会做却只能草草收尾丢掉 30+ 分。',
     takeaway: '选填 $50$ 分钟封顶，单题卡壳超 $3$ 分钟果断做记号跳题，保住前三道大题基本盘。',
   },
 
@@ -2421,11 +2421,11 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     prompt: '求函数 f(x) = ln(x² - 2x) 的单调递增区间时，某同学见内层 u = x² - 2x 对称轴为 x = 1，直接答 (1, +∞)。关于他的错因与正确答案，表述正确的是？',
     options: [
       '没错，单调递增区间就是 (1, +∞)',
-      '忽略了对数真数大于 0 的定义域限制，正确递增区间是 (2, +∞)',
       '应当取对称轴左侧的 (-∞, 1)',
+      '忽略了对数真数大于 0 的定义域限制，正确递增区间是 (2, +∞)',
       '正确单调递增区间是 (0, 2)',
     ],
-    correctIndex: 1,
+    correctIndex: 2,
     metaphorHint: '对数函数是挑食宝宝，肚子里的真数必须严格大于 0！在 [0, 2] 之间真数都是负数或 0，函数根本不存在！',
     explanation:
       '求复合对数函数单调区间必须“定义域优先”：由真数 $x^2-2x>0$ 解得定义域为 $(-\\infty,0)\\cup(2,+\\infty)$。外层 $\\ln u$ 单调递增，按“同增异减”，内层 $u=x^2-2x$ 在定义域内的递增区间仅为 $(2,+\\infty)$。',
@@ -2433,7 +2433,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：先求定义域——令真数 $x^2-2x=x(x-2)>0$，解得 $x<0$ 或 $x>2$。',
       '第二步：用“同增异减”——外层 $y=\\ln u$ 递增，故需内层二次函数 $u=x^2-2x$（对称轴 $x=1$，开口向上）也递增，即 $x>1$。',
-      '第三步：与定义域取交集——$(1,+\\infty)\\cap\\big((-\\infty,0)\\cup(2,+\\infty)\\big)=(2,+\\infty)$，选 B。',
+      '第三步：与定义域取交集——$(1,+\\infty)\\cap\\big((-\\infty,0)\\cup(2,+\\infty)\\big)=(2,+\\infty)$，选 C。',
     ],
     pitfalls:
       '选项 A 漏算定义域把毫无意义的 $(1,2]$ 强行塞进了单调区间；选项 D 恰好取了真数小于 $0$ 的非法区间。记入错题本警句：一切函数性质题，第一行没写定义域绝不动笔！',
@@ -2473,8 +2473,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '高频错因④ · 法向量夹角与锐二面角符号判定',
     difficulty: 2,
     prompt: '用空间向量法求两个平面的锐二面角时，算得两平面法向量的夹角余弦值为 cos⟨n₁, n₂⟩ = -3/5，则该锐二面角的余弦值应为？',
-    options: ['-3/5', '3/5', '4/5', '-4/5'],
-    correctIndex: 1,
+    options: ['-3/5', '-4/5', '4/5', '3/5'],
+    correctIndex: 3,
     metaphorHint: '法向量朝里朝外是咱们自己随便赋正负号选出来的，所以算出的余弦可能带负号！题目要的是“锐二面角”，锐角的余弦必须是正的！',
     explanation:
       '两平面法向量的夹角 $\\langle\\vec{n_1},\\vec{n_2}\\rangle$ 与两平面所成二面角相等或互补，因此 $|\\cos\\theta|=|\\cos\\langle\\vec{n_1},\\vec{n_2}\\rangle|=\\frac{3}{5}$。由于题目明确求“锐二面角”，余弦值必为正，故为 $\\frac{3}{5}$。',
@@ -2482,7 +2482,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：明确关系——两法向量夹角与二面角相等或互补，余弦值绝对值相等，即 $|\\cos\\theta|=\\left|-\\frac{3}{5}\\right|=\\frac{3}{5}$。',
       '第二步：根据“锐二面角 $\\theta\\in(0,\\frac{\\pi}{2})$”判定余弦符号为正。',
-      '第三步：确定锐二面角余弦值为 $\\frac{3}{5}$（若问正弦值才是 $\\frac{4}{5}$），选 B。',
+      '第三步：确定锐二面角余弦值为 $\\frac{3}{5}$（若问正弦值才是 $\\frac{4}{5}$），选 D。',
     ],
     pitfalls:
       '选项 A 直接照抄了带负号的法向量余弦，忘记结合图形或题干“锐二面角”修正正负号；选项 C 错把余弦当成了正弦值 $\\sqrt{1-(-3/5)^2}=\\frac{4}{5}$。',
@@ -2518,8 +2518,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '训练卷 1 · 向量垂直与模长平方联立（对标 2024 II 卷）',
     difficulty: 3,
     prompt: '已知向量 a, b 满足 |a| = 1，|a + 2b| = 2，且 (b - 2a) ⊥ b，则 |b| 等于？',
-    options: ['1/2', '√2/2', '√3/2', '1'],
-    correctIndex: 1,
+    options: ['1/2', '1', '√3/2', '√2/2'],
+    correctIndex: 3,
     metaphorHint: '两把钥匙一起开锁：第一把由垂直点乘等于 0 算出 2a·b = |b|²；第二把把 |a + 2b| = 2 两边平方，把 4a·b 换掉就只剩 |b|² 了！',
     explanation:
       '由 $(\\vec{b}-2\\vec{a})\\perp\\vec{b}$ 得 $\\vec{b}^2-2\\vec{a}\\cdot\\vec{b}=0\\Rightarrow 2\\vec{a}\\cdot\\vec{b}=|\\vec{b}|^2$。再将 $|\\vec{a}+2\\vec{b}|=2$ 两边平方得 $|\\vec{a}|^2+4\\vec{a}\\cdot\\vec{b}+4|\\vec{b}|^2=4$，代入 $|\\vec{a}|=1$ 与 $4\\vec{a}\\cdot\\vec{b}=2|\\vec{b}|^2$ 得 $1+6|\\vec{b}|^2=4\\Rightarrow |\\vec{b}|^2=\\frac{1}{2}\\Rightarrow |\\vec{b}|=\\frac{\\sqrt{2}}{2}$。',
@@ -2527,7 +2527,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：翻译垂直条件——$(\\vec{b}-2\\vec{a})\\cdot\\vec{b}=0\\Rightarrow |\\vec{b}|^2-2\\vec{a}\\cdot\\vec{b}=0\\Rightarrow 4\\vec{a}\\cdot\\vec{b}=2|\\vec{b}|^2$。',
       '第二步：将 $|\\vec{a}+2\\vec{b}|=2$ 两边平方展开：$|\\vec{a}|^2+4\\vec{a}\\cdot\\vec{b}+4|\\vec{b}|^2=4$。',
-      '第三步：整体代入 $|\\vec{a}|=1$ 和 $4\\vec{a}\\cdot\\vec{b}=2|\\vec{b}|^2$，得 $1+2|\\vec{b}|^2+4|\\vec{b}|^2=4\\Rightarrow 6|\\vec{b}|^2=3\\Rightarrow |\\vec{b}|=\\frac{\\sqrt{2}}{2}$，选 B。',
+      '第三步：整体代入 $|\\vec{a}|=1$ 和 $4\\vec{a}\\cdot\\vec{b}=2|\\vec{b}|^2$，得 $1+2|\\vec{b}|^2+4|\\vec{b}|^2=4\\Rightarrow 6|\\vec{b}|^2=3\\Rightarrow |\\vec{b}|=\\frac{\\sqrt{2}}{2}$，选 D。',
     ],
     pitfalls:
       '选项 A 算出 $|\\vec{b}|^2=\\frac{1}{2}$ 后忘记开根号直接选了 $\\frac{1}{2}$！此外展开 $|\\vec{a}+2\\vec{b}|^2$ 时常有人漏把系数 $2$ 平方成 $4|\\vec{b}|^2$，务必写全完全平方三项。',
@@ -2608,8 +2608,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '训练卷 2 · 奇偶函数乘积求参数（对标 2023 II 卷）',
     difficulty: 3,
     prompt: '若函数 f(x) = (x + a) · ln((2x - 1) / (2x + 1)) 为偶函数，则实数 a 等于？',
-    options: ['-1', '0', '1/2', '1'],
-    correctIndex: 1,
+    options: ['-1', '1/2', '0', '1'],
+    correctIndex: 2,
     metaphorHint: '先看后面那坨对数函数，把 x 换成 -x 分子分母刚好倒过来，取对数变负号——它是个奇函数！要让乘积变成偶函数，前面 (x + a) 也必须是奇函数！',
     explanation:
       '令 $g(x)=\\ln\\frac{2x-1}{2x+1}$，其定义域 $(-\\infty,-\\frac{1}{2})\\cup(\\frac{1}{2},+\\infty)$ 关于原点对称，且 $g(-x)=\\ln\\frac{-2x-1}{-2x+1}=\\ln\\frac{2x+1}{2x-1}=-g(x)$ 为奇函数。要使 $f(x)=(x+a)g(x)$ 为偶函数，因“奇$\\times$奇$=$偶”，需 $x+a$ 为奇函数，故 $a=0$。',
@@ -2617,7 +2617,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：识别后半部分 $g(x)=\\ln\\frac{2x-1}{2x+1}$ 的奇偶性：$g(-x)=\\ln\\frac{2x+1}{2x-1}=-\\ln\\frac{2x-1}{2x+1}=-g(x)$，为奇函数。',
       '第二步：根据“奇$\\times$奇$=$偶”，要使 $f(x)=(x+a)g(x)$ 为偶函数，则一次函数 $h(x)=x+a$ 必为奇函数。',
-      '第三步：由 $h(-x)=-h(x)$ 得 $-x+a=-x-a\\Rightarrow a=0$（也可用特值 $f(1)=f(-1)$ 验证），选 B。',
+      '第三步：由 $h(-x)=-h(x)$ 得 $-x+a=-x-a\\Rightarrow a=0$（也可用特值 $f(1)=f(-1)$ 验证），选 C。',
     ],
     pitfalls:
       '本题若用特值法 $f(1)=f(-1)$ 检验需注意 $x$ 必须落在定义域 $|x|>\\frac{1}{2}$ 内（如取 $x=1$ 得 $(1+a)\\ln\\frac{1}{3}=(-1+a)\\ln 3\\Rightarrow -1-a=-1+a\\Rightarrow a=0$），切忌误代无意义的 $x=0$！',
@@ -2630,8 +2630,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '训练卷 2 · 圆锥侧面展开图与母线长',
     difficulty: 2,
     prompt: '已知圆锥的底面半径为 √2，其侧面展开图是一个半圆，则该圆锥的母线长 l 等于？',
-    options: ['√2', '2√2', '4', '2'],
-    correctIndex: 1,
+    options: ['√2', '2', '4', '2√2'],
+    correctIndex: 3,
     metaphorHint: '把圆锥侧面剪开摊平是一个半圆：半圆的弧长 πl 必须严丝合缝地绕底面圆一圈（2πr），所以 l = 2r！',
     explanation:
       '圆锥侧面展开扇形的半径即为母线长 $l$，半圆弧长为 $\\pi l$；它等于底面圆周长 $2\\pi r$，故 $\\pi l=2\\pi r\\Rightarrow l=2r=2\\sqrt{2}$。',
@@ -2639,10 +2639,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：写出核心等量关系——侧面展开扇形弧长 $=$ 底面圆周长。',
       '第二步：半圆圆心角为 $\\pi$，弧长为 $\\pi l$；底面周长为 $2\\pi r$，故 $\\pi l=2\\pi r\\Rightarrow l=2r$。',
-      '第三步：代入 $r=\\sqrt{2}$ 得母线长 $l=2\\sqrt{2}$，选 B。',
+      '第三步：代入 $r=\\sqrt{2}$ 得母线长 $l=2\\sqrt{2}$，选 D。',
     ],
     pitfalls:
-      '选项 A 错把半圆半径直接当成了底面半径；选项 D 把周长公式 $2\\pi r$ 错写成了面积公式 $\\pi r^2$。记住二级结论：侧面展开是半圆的圆锥，其轴截面必是等边三角形（$l=2r$）！',
+      '选项 A 错把半圆半径直接当成了底面半径；选项 B 把周长公式 $2\\pi r$ 错写成了面积公式 $\\pi r^2$。记住二级结论：侧面展开是半圆的圆锥，其轴截面必是等边三角形（$l=2r$）！',
     takeaway: '圆锥展开万能桥梁：$\\theta\\cdot l=2\\pi r$；展开为半圆时 $l=2r$，轴截面即正三角形。',
   },
   {
@@ -2698,8 +2698,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '训练卷 3 · 排列组合相邻捆绑法',
     difficulty: 2,
     prompt: '将 4 名同学排成一排照相，要求甲、乙两名同学必须相邻，则不同的排法共有多少种？',
-    options: ['6 种', '12 种', '18 种', '24 种'],
-    correctIndex: 1,
+    options: ['6 种', '24 种', '18 种', '12 种'],
+    correctIndex: 3,
     metaphorHint: '要求必须相邻，立刻用绳子把甲乙捆成 1 个大整体！先排 3 个整体，最后别忘了绳子里面的甲和乙还能左右换位置！',
     explanation:
       '采用“相邻捆绑法”：第一步将甲、乙捆绑视作 $1$ 个整体，与其余 $2$ 人共 $3$ 个元素全排列有 $\\mathrm{A}_3^3=6$ 种；第二步甲、乙内部互换顺序有 $\\mathrm{A}_2^2=2$ 种；由分步乘法计数原理共有 $6\\times 2=12$ 种。',
@@ -2707,10 +2707,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：把相邻的甲、乙捆绑成 $1$ 个整体，与剩下 $2$ 名同学合计 $3$ 个位置全排列：$\\mathrm{A}_3^3=3\\times 2\\times 1=6$ 种。',
       '第二步：考虑捆绑内部松绑顺序——甲在左乙在右或乙在左甲在右，共 $\\mathrm{A}_2^2=2$ 种。',
-      '第三步：分步相乘得总排法 $6\\times 2=12$ 种，选 B。',
+      '第三步：分步相乘得总排法 $6\\times 2=12$ 种，选 D。',
     ],
     pitfalls:
-      '选项 A 忘记乘上甲乙内部互换的 $\\mathrm{A}_2^2=2$，这是捆绑法最经典漏算；选项 D 是无任何限制的 $4$ 人全排列 $\\mathrm{A}_4^4=24$。若题目改为“甲乙不相邻”，则改用插空法 $\\mathrm{A}_2^2\\cdot\\mathrm{A}_3^2=12$。',
+      '选项 A 忘记乘上甲乙内部互换的 $\\mathrm{A}_2^2=2$，这是捆绑法最经典漏算；选项 B 是无任何限制的 $4$ 人全排列 $\\mathrm{A}_4^4=24$。若题目改为“甲乙不相邻”，则改用插空法 $\\mathrm{A}_2^2\\cdot\\mathrm{A}_3^2=12$。',
     takeaway: '相邻用捆绑（外排乘内排），不相邻用插空（先排其余再插空）。',
   },
   {
@@ -2788,8 +2788,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '训练卷 4 · 正四棱台体积公式（对标 2021 II 卷）',
     difficulty: 2,
     prompt: '已知正四棱台的上、下底面边长分别为 2 和 4，高为 3，则该正四棱台的体积为？',
-    options: ['20', '28', '36', '56'],
-    correctIndex: 1,
+    options: ['20', '36', '28', '56'],
+    correctIndex: 2,
     metaphorHint: '直接套台体体积万能公式 V = (1/3)(S₁ + √(S₁S₂) + S₂)h！上底面积 4，下底面积 16，几何平均刚好是 8！',
     explanation:
       '正四棱台上下底面均为正方形，面积分别为 $S_1=2^2=4$、$S_2=4^2=16$，几何平均 $\\sqrt{S_1 S_2}=\\sqrt{64}=8$。代入台体体积公式得 $V=\\frac{1}{3}(4+8+16)\\times 3=28$。',
@@ -2797,10 +2797,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：算上下底面积——$S_1=2^2=4$，$S_2=4^2=16$。',
       '第二步：算中间几何平均项 $\\sqrt{S_1 S_2}=\\sqrt{4\\times 16}=8$。',
-      '第三步：代入台体体积公式 $V=\\frac{1}{3}(S_1+\\sqrt{S_1 S_2}+S_2)h=\\frac{1}{3}(4+8+16)\\times 3=28$，选 B。',
+      '第三步：代入台体体积公式 $V=\\frac{1}{3}(S_1+\\sqrt{S_1 S_2}+S_2)h=\\frac{1}{3}(4+8+16)\\times 3=28$，选 C。',
     ],
     pitfalls:
-      '选项 A 漏掉了中间项 $\\sqrt{S_1 S_2}=8$，错算成了 $\\frac{1}{3}(4+16)\\times 3=20$；选项 C 错把底面边长当面积，或者忘了乘 $\\frac{1}{3}$。记住台体公式可退化记忆：当 $S_1=0$ 即锥体 $\\frac{1}{3}S_2 h$，当 $S_1=S_2$ 即柱体 $S_2 h$！',
+      '选项 A 漏掉了中间项 $\\sqrt{S_1 S_2}=8$，错算成了 $\\frac{1}{3}(4+16)\\times 3=20$；选项 B 错把底面边长当面积，或者忘了乘 $\\frac{1}{3}$。记住台体公式可退化记忆：当 $S_1=0$ 即锥体 $\\frac{1}{3}S_2 h$，当 $S_1=S_2$ 即柱体 $S_2 h$！',
     takeaway: '台体体积 $V=\\frac{1}{3}(S_1+\\sqrt{S_1 S_2}+S_2)h$，用“$S_1=0$ 变锥、$S_1=S_2$ 变柱”一秒校验公式。',
   },
   {
@@ -2837,8 +2837,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '训练卷 4 · 指数与对数化简运算',
     difficulty: 1,
     prompt: '计算 log₂ 8 + 27^(1/3) - lg 100 的值等于？',
-    options: ['2', '4', '6', '8'],
-    correctIndex: 1,
+    options: ['2', '8', '6', '4'],
+    correctIndex: 3,
     metaphorHint: '把三个数拆开分别翻译成初中数：2 的几次方等于 8？27 开三次方是几？10 的几次方等于 100？',
     explanation:
       '分别化简各项：$\\log_2 8=\\log_2 2^3=3$；$27^{1/3}=(3^3)^{1/3}=3$；常用对数 $\\lg 100=\\log_{10} 10^2=2$。因此原式 $=3+3-2=4$。',
@@ -2846,10 +2846,10 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：化第一项——$8=2^3$，故 $\\log_2 8=\\log_2 2^3=3$。',
       '第二步：化第二项——分数指数转根式 $27^{1/3}=\\sqrt[3]{27}=3$。',
-      '第三步：化第三项——$\\lg 100=\\log_{10} 10^2=2$，合并得 $3+3-2=4$，选 B。',
+      '第三步：化第三项——$\\lg 100=\\log_{10} 10^2=2$，合并得 $3+3-2=4$，选 D。',
     ],
     pitfalls:
-      '选项 C 错把减号当成了加号，或把 $\\lg 100$ 算错成 $0$；选项 D 错把 $27^{1/3}$ 算成了 $27\\div 3=9$（分数指数是开方而非除法！）。',
+      '选项 C 错把减号当成了加号，或把 $\\lg 100$ 算错成 $0$；选项 B 错把 $27^{1/3}$ 算成了 $27\\div 3=9$（分数指数是开方而非除法！）。',
     takeaway: '指数化同底幂、对数用 $\\log_a a^m=m$，牢记 $\\lg$ 是以 $10$ 为底、$\\ln$ 是以 $e$ 为底。',
   },
 
@@ -2926,8 +2926,8 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     topic: '训练卷 5 · 样本第 p 百分位数计算（新教材必考）',
     difficulty: 2,
     prompt: '有一组按从小到大排列的数据：1, 3, 4, 6, 7, 9, 10, 12（共 8 个数），则这组数据的第 75 百分位数是？',
-    options: ['9', '9.5', '10', '8.5'],
-    correctIndex: 1,
+    options: ['9', '8.5', '10', '9.5'],
+    correctIndex: 3,
     metaphorHint: '先算位置指标 i = 8 × 75% = 6！注意 6 是整数——新教材铁律：算出来是整数时，必须取第 6 个数和第 7 个数的平均值！',
     explanation:
       '数据已按升序排列，样本量 $n=8$。计算指标 $i=n\\times 75\\%=8\\times 0.75=6$，因 $i=6$ 为整数，按新教材百分位数定义须取第 $6$ 个数据 $9$ 与第 $7$ 个数据 $10$ 的平均数，即 $\\frac{9+10}{2}=9.5$。',
@@ -2935,7 +2935,7 @@ export const MATH_QUESTIONS: readonly GaokaoQuestion[] = [
     steps: [
       '第一步：确认数据已从小到大排好序，且个数 $n=8$。',
       '第二步：计算位置数 $i=n\\cdot p\\%=8\\times 75\\%=6$。',
-      '第三步：因 $i=6$ 是整数，取第 $6$ 项（$9$）和第 $7$ 项（$10$）的均值：$\\frac{9+10}{2}=9.5$，选 B。',
+      '第三步：因 $i=6$ 是整数，取第 $6$ 项（$9$）和第 $7$ 项（$10$）的均值：$\\frac{9+10}{2}=9.5$，选 D。',
     ],
     pitfalls:
       '选项 A 是新高考统计百分位数头号失分坑：算出 $i=6$ 后直接拿了第 $6$ 个数 $9$ 而忘了“整数取第 $i$ 与第 $i+1$ 项均值”的硬性规定！（只有当 $i$ 是小数如 $6.2$ 时才向上取整直接取第 $7$ 项。）',

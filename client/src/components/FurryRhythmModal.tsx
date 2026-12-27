@@ -2160,6 +2160,57 @@ function drawRightTelemetryPanel(
 }
 
 // ---------------------------------------------------------------------------
+// Topmost Dialog Guard
+// ---------------------------------------------------------------------------
+
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Main Component: FurryRhythmModal
 // ---------------------------------------------------------------------------
 
@@ -2830,6 +2881,7 @@ export function FurryRhythmModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -2842,6 +2894,10 @@ export function FurryRhythmModal({
       }
 
       if (e.code === 'Escape' || e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -2911,7 +2967,16 @@ export function FurryRhythmModal({
         return;
       }
 
-      // Pause/Resume with P only (Space NEVER pauses mid-song so thumbs below D F J K stay safe!)
+      // Pause/Resume with P only (Space/Enter NEVER trigger buttons or pause mid-song so thumbs below D F J K stay safe!)
+      if (
+        runtimeRef.current.phase === 'playing' &&
+        (e.code === 'Space' || e.key === ' ' || e.code === 'Enter' || e.key === 'Enter')
+      ) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        return;
+      }
+
       if (e.code === 'KeyP' && !e.repeat) {
         const ph = runtimeRef.current.phase;
         if (ph === 'playing' || ph === 'paused') {
@@ -3201,7 +3266,8 @@ export function FurryRhythmModal({
 
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
                 setShowTouchPads((v) => !v);
                 if (!mutedRef.current) soundEngine.playClick();
               }}
@@ -3213,7 +3279,10 @@ export function FurryRhythmModal({
 
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                togglePause();
+              }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (P)"
               className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
@@ -3228,7 +3297,10 @@ export function FurryRhythmModal({
 
             <button
               type="button"
-              onClick={toggleMute}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                toggleMute();
+              }}
               title={muted ? '开启音乐 (M)' : '静音 (M)'}
               className="px-btn px-btn-icon"
             >
@@ -3364,7 +3436,10 @@ export function FurryRhythmModal({
                         <span className="text-slate-400">音频偏移校准:</span>
                         <button
                           type="button"
-                          onClick={() => adjustAudioOffset(-AUDIO_OFFSET_STEP_MS)}
+                          onClick={(e) => {
+                            if (e.detail > 0) e.currentTarget.blur();
+                            adjustAudioOffset(-AUDIO_OFFSET_STEP_MS);
+                          }}
                           disabled={audioOffsetMs <= AUDIO_OFFSET_MIN_MS}
                           className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
                           title="音频偏移 -10ms"
@@ -3384,7 +3459,10 @@ export function FurryRhythmModal({
                         </span>
                         <button
                           type="button"
-                          onClick={() => adjustAudioOffset(AUDIO_OFFSET_STEP_MS)}
+                          onClick={(e) => {
+                            if (e.detail > 0) e.currentTarget.blur();
+                            adjustAudioOffset(AUDIO_OFFSET_STEP_MS);
+                          }}
                           disabled={audioOffsetMs >= AUDIO_OFFSET_MAX_MS}
                           className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
                           title="音频偏移 +10ms"
@@ -3394,7 +3472,10 @@ export function FurryRhythmModal({
                         {audioOffsetMs !== 0 && (
                           <button
                             type="button"
-                            onClick={() => adjustAudioOffset(-audioOffsetMs)}
+                            onClick={(e) => {
+                              if (e.detail > 0) e.currentTarget.blur();
+                              adjustAudioOffset(-audioOffsetMs);
+                            }}
                             className="px-btn px-1.5 py-0 text-[10px]"
                             title="重置偏移为 0ms"
                           >
@@ -3405,7 +3486,10 @@ export function FurryRhythmModal({
                     </div>
                     <button
                       type="button"
-                      onClick={() => startSong(selectedSong.id)}
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        startSong(selectedSong.id);
+                      }}
                       className="px-btn px-btn-accent px-6 py-2.5 text-sm"
                     >
                       <Play className="h-4 w-4 fill-current" />
@@ -3436,7 +3520,10 @@ export function FurryRhythmModal({
                     <span className="text-slate-400">音频偏移:</span>
                     <button
                       type="button"
-                      onClick={() => adjustAudioOffset(-AUDIO_OFFSET_STEP_MS)}
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        adjustAudioOffset(-AUDIO_OFFSET_STEP_MS);
+                      }}
                       disabled={audioOffsetMs <= AUDIO_OFFSET_MIN_MS}
                       className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
                     >
@@ -3447,7 +3534,10 @@ export function FurryRhythmModal({
                     </span>
                     <button
                       type="button"
-                      onClick={() => adjustAudioOffset(AUDIO_OFFSET_STEP_MS)}
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        adjustAudioOffset(AUDIO_OFFSET_STEP_MS);
+                      }}
                       disabled={audioOffsetMs >= AUDIO_OFFSET_MAX_MS}
                       className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
                     >
@@ -3457,7 +3547,10 @@ export function FurryRhythmModal({
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
-                      onClick={togglePause}
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        togglePause();
+                      }}
                       className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
@@ -3465,7 +3558,10 @@ export function FurryRhythmModal({
                     </button>
                     <button
                       type="button"
-                      onClick={() => startSong(selectedSong.id)}
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        startSong(selectedSong.id);
+                      }}
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -3473,7 +3569,10 @@ export function FurryRhythmModal({
                     </button>
                     <button
                       type="button"
-                      onClick={returnToSongSelect}
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        returnToSongSelect();
+                      }}
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <span>返回选曲</span>
@@ -3639,6 +3738,9 @@ export function FurryRhythmModal({
                 <button
                   key={lane.keyLabel}
                   type="button"
+                  onClick={(e) => {
+                    if (e.detail > 0) e.currentTarget.blur();
+                  }}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     handleLanePress(lane.lane);

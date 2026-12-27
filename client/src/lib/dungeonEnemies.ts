@@ -651,7 +651,6 @@ export function resolveEnemyOutOfSolidBricks(en: ActiveEnemy, room: RoguelikeRoo
       if (minPen === penTop && p.y >= minY) {
         en.y = p.y;
         if (en.vy > 0) en.vy = 0;
-        if (en.grounded) en.homeFloorY = p.y;
       } else if (minPen === penLeft) {
         en.x = p.x - halfW - 0.5;
         if (en.vx > 0) en.vx = -Math.abs(en.vx) * 0.5;

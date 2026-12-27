@@ -2680,9 +2680,10 @@ export function renderArcadeHallScene(
     }
 
     // Animated neon wall molding, marquee banner & hanging starlight lanterns (already painted in HD outer_arcade!)
-    drawNeonWallMolding(ctx, timeSec);
-    drawArcadeMarqueeBanner(ctx, timeSec);
-    drawHangingStarlightLanterns(ctx, timeSec);
+    const fxTimeSec = reducedMotion ? 0 : timeSec;
+    drawNeonWallMolding(ctx, fxTimeSec);
+    drawArcadeMarqueeBanner(ctx, fxTimeSec);
+    drawHangingStarlightLanterns(ctx, fxTimeSec);
 
     // Tier A: Back wall grand arcade gallery (already painted in HD outer_arcade!)
     for (let i = 0; i < BACK_STATIONS.length; i++) {

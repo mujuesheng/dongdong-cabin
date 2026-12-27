@@ -13,6 +13,7 @@ import {
   type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -58,145 +59,160 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
   useEffect(() => {
     let raf = 0;
-    const render = (t: number) => {
+    let stopped = false;
+
+    const drawFrame = (t: number): boolean => {
       const el = ref.current;
-      if (el) {
-        const ctx = el.getContext('2d')!;
-        ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, el.width, el.height);
+      if (!el) return true;
+      const ctx = el.getContext('2d');
+      if (!ctx) return true;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, el.width, el.height);
 
-        // Render at true 4x native HD backing resolution (256x288) so native 256x256 NB3 sprites
-        // display at full crystal-clear in-game detail instead of being crushed to 64x72!
-        ctx.save();
-        ctx.scale(4, 4);
-        ctx.imageSmoothingEnabled = false;
+      // Render at true 4x native HD backing resolution (256x288) so native 256x256 NB3 sprites
+      // display at full crystal-clear in-game detail instead of being crushed to 64x72!
+      ctx.save();
+      ctx.scale(4, 4);
+      ctx.imageSmoothingEnabled = false;
 
-        const isMoving = previewMode === 'walk';
-        const outfitSpriteId = resolvePlayerNb3SpriteId(config);
-        const actionSpriteId = resolvePlayerNb3ActionId(config);
-        const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
-        const baseActionId = `player_${config.species}`;
-        let drewNb3 = false;
+      const isMoving = previewMode === 'walk';
+      const outfitSpriteId = resolvePlayerNb3SpriteId(config);
+      const actionSpriteId = resolvePlayerNb3ActionId(config);
+      const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
+      const baseActionId = `player_${config.species}`;
+      let drewNb3 = false;
 
-        if (config.mode !== 'imageSprite') {
-          if (previewMode === 'sleep') {
-            // Cozy vertical mini pixel bed: headboard + plump pillow BEHIND sleeper, patchwork quilt ON TOP!
-            ctx.fillStyle = '#3b1e0a';
-            ctx.fillRect(11, 16, 42, 46);
-            ctx.fillStyle = '#6b3e22';
-            ctx.fillRect(12, 17, 40, 12);
-            ctx.fillStyle = '#fefce8';
-            ctx.fillRect(13, 25, 38, 35);
-            // Plump pixel pillow
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillRect(16, 25, 32, 11);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(17, 26, 30, 9);
-            ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(17, 33, 30, 2);
+      if (config.mode !== 'imageSprite') {
+        if (previewMode === 'sleep') {
+          // Cozy vertical mini pixel bed: headboard + plump pillow BEHIND sleeper, patchwork quilt ON TOP!
+          ctx.fillStyle = '#3b1e0a';
+          ctx.fillRect(11, 16, 42, 46);
+          ctx.fillStyle = '#6b3e22';
+          ctx.fillRect(12, 17, 40, 12);
+          ctx.fillStyle = '#fefce8';
+          ctx.fillRect(13, 25, 38, 35);
+          // Plump pixel pillow
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(16, 25, 32, 11);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(17, 26, 30, 9);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(17, 33, 30, 2);
 
-            // Sleeping head & clothed upper shoulders tucked onto pillow
-            drewNb3 =
-              drawNb3SleepingHead(ctx, outfitSpriteId, 32, 34, {
+          // Sleeping head & clothed upper shoulders tucked onto pillow
+          drewNb3 =
+            drawNb3SleepingHead(ctx, outfitSpriteId, 32, 34, {
+              facing: 'right',
+              timeMs: t,
+              scale: 0.92,
+              tiltRad: 0.04,
+              characterConfig: config,
+            }) ||
+            (outfitSpriteId !== baseSpriteId &&
+              drawNb3SleepingHead(ctx, baseSpriteId, 32, 34, {
                 facing: 'right',
                 timeMs: t,
                 scale: 0.92,
                 tiltRad: 0.04,
                 characterConfig: config,
-              }) ||
-              (outfitSpriteId !== baseSpriteId &&
-                drawNb3SleepingHead(ctx, baseSpriteId, 32, 34, {
-                  facing: 'right',
-                  timeMs: t,
-                  scale: 0.92,
-                  tiltRad: 0.04,
-                  characterConfig: config,
-                }));
+              }));
 
-            // Cozy folded quilt collar + blue patchwork blanket drawn OVER lower chest!
-            ctx.fillStyle = '#1e3a8a';
-            ctx.fillRect(12, 39, 40, 22);
-            ctx.fillStyle = '#fefce8';
-            ctx.fillRect(13, 39, 38, 4);
-            ctx.fillStyle = '#bfdbfe';
-            ctx.fillRect(13, 42, 38, 1);
-            ctx.fillStyle = '#3b82f6';
-            ctx.fillRect(13, 43, 38, 17);
-            // Subtle patchwork grid on quilt
-            ctx.fillStyle = '#60a5fa';
-            ctx.fillRect(15, 45, 8, 6);
-            ctx.fillRect(31, 45, 8, 6);
-            ctx.fillRect(23, 51, 8, 6);
-            ctx.fillRect(39, 51, 8, 6);
-            // Floating Zzz
-            const zf = (t / 70) % 10;
-            ctx.fillStyle = '#fef08a';
-            ctx.font = 'bold 6px monospace';
-            ctx.fillText('Z', 44, Math.round(24 - zf));
-            ctx.fillStyle = '#bae6fd';
-            ctx.font = 'bold 5px monospace';
-            ctx.fillText('z', 49, Math.round(19 - ((zf + 5) % 10)));
-          } else if (SINGLE_ACTION_POSE_MAP[previewMode]) {
-            const pose = SINGLE_ACTION_POSE_MAP[previewMode]!;
-            const isTrue8f = hasReady8fAction(actionSpriteId, pose, config);
-            const seatedPreview =
-              previewMode === 'sit' ||
-              (previewMode === 'hold' &&
-                (isTrue8f || config.species === 'dongdong' || config.species === 'mingsu'));
-            if (seatedPreview) {
-              // Subtle wooden pixel bench/stool behind character so seated posture reads naturally
-              ctx.fillStyle = 'rgba(24, 14, 8, 0.22)';
-              ctx.fillRect(17, 62, 30, 3);
-              ctx.fillStyle = '#3b1e0a';
-              ctx.fillRect(20, 50, 22, 4);
-              ctx.fillStyle = '#9a6338';
-              ctx.fillRect(21, 51, 20, 2);
-              ctx.fillStyle = '#5c341d';
-              ctx.fillRect(22, 54, 3, 9);
-              ctx.fillRect(37, 54, 3, 9);
-            }
-
-            // Every action displays its true 8-frame animation strip if ready, or its single dedicated sprite with gentle bob!
-            const danceBobY =
-              !isTrue8f && previewMode === 'dance' ? (Math.floor(t / 340) % 2 === 0 ? -1 : 0) : 0;
-
-            const actOpts = {
-              facing: 'right' as const,
-              scale: 1.15,
-              drawShadow: !seatedPreview,
-              offsetY: danceBobY,
-              timeMs: t,
-              breathe: previewMode !== 'dance',
-              characterConfig: config,
-            };
-            drewNb3 =
-              drawNb3ActionPose(ctx, actionSpriteId, pose, 32, 64, actOpts) ||
-              (actionSpriteId !== baseActionId &&
-                drawNb3ActionPose(ctx, baseActionId, pose, 32, 64, actOpts));
-
-            if (previewMode === 'dance') {
-              // Crisp integer-grid pixel musical notes bouncing during dance preview
-              const ny1 = Math.round(16 - ((t / 65) % 8));
-              const ny2 = Math.round(20 - (((t / 65) + 4) % 8));
-              // Single eighth-note (pink)
-              ctx.fillStyle = '#f472b6';
-              ctx.fillRect(50, ny1 - 5, 1, 5);
-              ctx.fillRect(51, ny1 - 5, 2, 1);
-              ctx.fillRect(52, ny1 - 4, 1, 1);
-              ctx.fillRect(48, ny1 - 2, 3, 2);
-              // Double beamed note (sky)
-              ctx.fillStyle = '#38bdf8';
-              ctx.fillRect(13, ny2 - 5, 5, 1);
-              ctx.fillRect(13, ny2 - 5, 1, 4);
-              ctx.fillRect(17, ny2 - 5, 1, 4);
-              ctx.fillRect(11, ny2 - 2, 3, 2);
-              ctx.fillRect(15, ny2 - 2, 3, 2);
-            }
+          // Cozy folded quilt collar + blue patchwork blanket drawn OVER lower chest!
+          ctx.fillStyle = '#1e3a8a';
+          ctx.fillRect(12, 39, 40, 22);
+          ctx.fillStyle = '#fefce8';
+          ctx.fillRect(13, 39, 38, 4);
+          ctx.fillStyle = '#bfdbfe';
+          ctx.fillRect(13, 42, 38, 1);
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(13, 43, 38, 17);
+          // Subtle patchwork grid on quilt
+          ctx.fillStyle = '#60a5fa';
+          ctx.fillRect(15, 45, 8, 6);
+          ctx.fillRect(31, 45, 8, 6);
+          ctx.fillRect(23, 51, 8, 6);
+          ctx.fillRect(39, 51, 8, 6);
+          // Floating Zzz
+          const zf = (t / 70) % 10;
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 6px monospace';
+          ctx.fillText('Z', 44, Math.round(24 - zf));
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = 'bold 5px monospace';
+          ctx.fillText('z', 49, Math.round(19 - ((zf + 5) % 10)));
+        } else if (SINGLE_ACTION_POSE_MAP[previewMode]) {
+          const pose = SINGLE_ACTION_POSE_MAP[previewMode]!;
+          const isTrue8f = hasReady8fAction(actionSpriteId, pose, config);
+          const seatedPreview =
+            previewMode === 'sit' ||
+            (previewMode === 'hold' &&
+              (isTrue8f || config.species === 'dongdong' || config.species === 'mingsu'));
+          if (seatedPreview) {
+            // Subtle wooden pixel bench/stool behind character so seated posture reads naturally
+            ctx.fillStyle = 'rgba(24, 14, 8, 0.22)';
+            ctx.fillRect(17, 62, 30, 3);
+            ctx.fillStyle = '#3b1e0a';
+            ctx.fillRect(20, 50, 22, 4);
+            ctx.fillStyle = '#9a6338';
+            ctx.fillRect(21, 51, 20, 2);
+            ctx.fillStyle = '#5c341d';
+            ctx.fillRect(22, 54, 3, 9);
+            ctx.fillRect(37, 54, 3, 9);
           }
 
-          if (!drewNb3 && previewMode !== 'sleep') {
-            drewNb3 =
-              drawNb3Sprite(ctx, outfitSpriteId, 32, 64, {
+          // Every action displays its true 8-frame animation strip if ready, or its single dedicated sprite with gentle bob!
+          const danceBobY =
+            !isTrue8f && previewMode === 'dance' ? (Math.floor(t / 340) % 2 === 0 ? -1 : 0) : 0;
+
+          const actOpts = {
+            facing: 'right' as const,
+            scale: 1.15,
+            drawShadow: !seatedPreview,
+            offsetY: danceBobY,
+            timeMs: t,
+            breathe: previewMode !== 'dance',
+            characterConfig: config,
+          };
+          drewNb3 =
+            drawNb3ActionPose(ctx, actionSpriteId, pose, 32, 64, actOpts) ||
+            (actionSpriteId !== baseActionId &&
+              drawNb3ActionPose(ctx, baseActionId, pose, 32, 64, actOpts));
+
+          if (previewMode === 'dance') {
+            // Crisp integer-grid pixel musical notes bouncing during dance preview
+            const ny1 = Math.round(16 - ((t / 65) % 8));
+            const ny2 = Math.round(20 - (((t / 65) + 4) % 8));
+            // Single eighth-note (pink)
+            ctx.fillStyle = '#f472b6';
+            ctx.fillRect(50, ny1 - 5, 1, 5);
+            ctx.fillRect(51, ny1 - 5, 2, 1);
+            ctx.fillRect(52, ny1 - 4, 1, 1);
+            ctx.fillRect(48, ny1 - 2, 3, 2);
+            // Double beamed note (sky)
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(13, ny2 - 5, 5, 1);
+            ctx.fillRect(13, ny2 - 5, 1, 4);
+            ctx.fillRect(17, ny2 - 5, 1, 4);
+            ctx.fillRect(11, ny2 - 2, 3, 2);
+            ctx.fillRect(15, ny2 - 2, 3, 2);
+          }
+        }
+
+        if (!drewNb3 && previewMode !== 'sleep') {
+          drewNb3 =
+            drawNb3Sprite(ctx, outfitSpriteId, 32, 64, {
+              facing: 'right',
+              moving: isMoving,
+              timeMs: t,
+              walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
+              scale: 1.15,
+              drawShadow: true,
+              shadowHalfW: 11,
+              entityKey: `studio_char_${config.species}_${previewMode}`,
+              characterConfig: config,
+            }) ||
+            (outfitSpriteId !== baseSpriteId &&
+              drawNb3Sprite(ctx, baseSpriteId, 32, 64, {
                 facing: 'right',
                 moving: isMoving,
                 timeMs: t,
@@ -206,35 +222,99 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
                 shadowHalfW: 11,
                 entityKey: `studio_char_${config.species}_${previewMode}`,
                 characterConfig: config,
-              }) ||
-              (outfitSpriteId !== baseSpriteId &&
-                drawNb3Sprite(ctx, baseSpriteId, 32, 64, {
-                  facing: 'right',
-                  moving: isMoving,
-                  timeMs: t,
-                  walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
-                  scale: 1.15,
-                  drawShadow: true,
-                  shadowHalfW: 11,
-                  entityKey: `studio_char_${config.species}_${previewMode}`,
-                  characterConfig: config,
-                }));
-          }
+              }));
         }
+      }
 
-        if (!drewNb3) {
-          const phase = isMoving ? Math.floor(t / 210) % 4 : 0;
-          const sprite = getCharacterSpriteCanvas(config, phase, previewMode === 'sleep');
-          ctx.fillStyle = 'rgba(24, 14, 8, 0.25)';
-          ctx.fillRect(18, 62, 28, 4);
-          ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
+      if (!drewNb3) {
+        const phase = isMoving ? Math.floor(t / 210) % 4 : 0;
+        const sprite = getCharacterSpriteCanvas(config, phase, previewMode === 'sleep');
+        ctx.fillStyle = 'rgba(24, 14, 8, 0.25)';
+        ctx.fillRect(18, 62, 28, 4);
+        ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
+      }
+      ctx.restore();
+      return config.mode === 'imageSprite' || drewNb3;
+    };
+
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const render = (t: number) => {
+      raf = 0;
+      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      drawFrame(t);
+      if (!isPixelcoreReducedMotion()) {
+        raf = requestAnimationFrame(render);
+      }
+    };
+
+    const startOrDrawStatic = () => {
+      stopLoop();
+      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      if (isPixelcoreReducedMotion()) {
+        if (!drawFrame(0)) {
+          const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const retryStatic = () => {
+            raf = 0;
+            if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+            if (!isPixelcoreReducedMotion()) {
+              raf = requestAnimationFrame(render);
+              return;
+            }
+            if (drawFrame(0)) return;
+            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (now - startedAt < 3000) {
+              raf = requestAnimationFrame(retryStatic);
+            }
+          };
+          raf = requestAnimationFrame(retryStatic);
         }
-        ctx.restore();
+        return;
       }
       raf = requestAnimationFrame(render);
     };
-    raf = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(raf);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startOrDrawStatic();
+      }
+    };
+
+    startOrDrawStatic();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    let mql: MediaQueryList | null = null;
+    const onMotionChange = () => {
+      startOrDrawStatic();
+    };
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', onMotionChange);
+      } else if (typeof mql.addListener === 'function') {
+        mql.addListener(onMotionChange);
+      }
+    }
+
+    return () => {
+      stopped = true;
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (mql) {
+        if (typeof mql.removeEventListener === 'function') {
+          mql.removeEventListener('change', onMotionChange);
+        } else if (typeof mql.removeListener === 'function') {
+          mql.removeListener(onMotionChange);
+        }
+      }
+    };
   }, [config, previewMode]);
 
   return (
@@ -277,47 +357,126 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
 
   useEffect(() => {
     let raf = 0;
-    const render = (t: number) => {
+    let stopped = false;
+
+    const drawFrame = (t: number): boolean => {
       const el = ref.current;
-      if (el) {
-        const ctx = el.getContext('2d')!;
-        ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, el.width, el.height);
+      if (!el) return true;
+      const ctx = el.getContext('2d');
+      if (!ctx) return true;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, el.width, el.height);
 
-        ctx.save();
-        ctx.scale(4, 4);
-        ctx.imageSmoothingEnabled = false;
+      ctx.save();
+      ctx.scale(4, 4);
+      ctx.imageSmoothingEnabled = false;
 
-        const isMoving = previewMode === 'walk';
-        const petSpriteId = resolvePetNb3SpriteId(config);
-        const petFallbackId = `pet_${config.species}`;
-        const petOpts = {
-          facing: 'right' as const,
-          moving: isMoving,
-          timeMs: t,
-          scale: 1.36,
-          drawShadow: true,
-          shadowHalfW: 12,
-          entityKey: `studio_pet_${config.species}_${previewMode}`,
-          petConfig: config,
-        };
-        const drewNb3 =
-          drawNb3Sprite(ctx, petSpriteId, 32, 56, petOpts) ||
-          (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, 32, 56, petOpts));
+      const isMoving = previewMode === 'walk';
+      const petSpriteId = resolvePetNb3SpriteId(config);
+      const petFallbackId = `pet_${config.species}`;
+      const petOpts = {
+        facing: 'right' as const,
+        moving: isMoving,
+        timeMs: t,
+        scale: 1.36,
+        drawShadow: true,
+        shadowHalfW: 12,
+        entityKey: `studio_pet_${config.species}_${previewMode}`,
+        petConfig: config,
+      };
+      const drewNb3 =
+        drawNb3Sprite(ctx, petSpriteId, 32, 56, petOpts) ||
+        (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, 32, 56, petOpts));
 
-        if (!drewNb3) {
-          const phase = isMoving ? Math.floor(t / 200) % 4 : 0;
-          const sprite = getPetSpriteCanvas(config, isMoving ? 'walking' : 'idle', phase);
-          ctx.fillStyle = 'rgba(24, 14, 8, 0.24)';
-          ctx.fillRect(16, 52, 32, 4);
-          ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 8, 16, 48, 36);
+      if (!drewNb3) {
+        const phase = isMoving ? Math.floor(t / 200) % 4 : 0;
+        const sprite = getPetSpriteCanvas(config, isMoving ? 'walking' : 'idle', phase);
+        ctx.fillStyle = 'rgba(24, 14, 8, 0.24)';
+        ctx.fillRect(16, 52, 32, 4);
+        ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 8, 16, 48, 36);
+      }
+      ctx.restore();
+      return drewNb3;
+    };
+
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const render = (t: number) => {
+      raf = 0;
+      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      drawFrame(t);
+      if (!isPixelcoreReducedMotion()) {
+        raf = requestAnimationFrame(render);
+      }
+    };
+
+    const startOrDrawStatic = () => {
+      stopLoop();
+      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      if (isPixelcoreReducedMotion()) {
+        if (!drawFrame(0)) {
+          const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const retryStatic = () => {
+            raf = 0;
+            if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+            if (!isPixelcoreReducedMotion()) {
+              raf = requestAnimationFrame(render);
+              return;
+            }
+            if (drawFrame(0)) return;
+            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (now - startedAt < 3000) {
+              raf = requestAnimationFrame(retryStatic);
+            }
+          };
+          raf = requestAnimationFrame(retryStatic);
         }
-        ctx.restore();
+        return;
       }
       raf = requestAnimationFrame(render);
     };
-    raf = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(raf);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startOrDrawStatic();
+      }
+    };
+
+    startOrDrawStatic();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    let mql: MediaQueryList | null = null;
+    const onMotionChange = () => {
+      startOrDrawStatic();
+    };
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', onMotionChange);
+      } else if (typeof mql.addListener === 'function') {
+        mql.addListener(onMotionChange);
+      }
+    }
+
+    return () => {
+      stopped = true;
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (mql) {
+        if (typeof mql.removeEventListener === 'function') {
+          mql.removeEventListener('change', onMotionChange);
+        } else if (typeof mql.removeListener === 'function') {
+          mql.removeListener(onMotionChange);
+        }
+      }
+    };
   }, [config, previewMode]);
 
   return (

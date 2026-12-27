@@ -167,7 +167,7 @@ function showExitToast(message: string): void {
 }
 
 function isAtHomeRoute(): boolean {
-  const hash = window.location.hash;
+  const hash = window.location.hash.split('?')[0] ?? '';
   if (hash && hash !== '#' && hash !== '#/') {
     return false;
   }
@@ -193,21 +193,7 @@ export function initAndroidBridge(): void {
     }
   }).catch(() => {});
 
-  void CapApp.addListener('backButton', ({ canGoBack }) => {
-    // 1. Close open modal/overlay or notify active fullscreen minigame via synthetic Escape keydown
-    const modalOpen = hasOpenModalOrOverlay();
-    const modalCountBefore = modalOpen ? countVisibleModalsOrOverlays() : 0;
-    const minigameOpen = hasActiveFullscreenMinigame();
-    if (modalOpen || minigameOpen) {
-      const handled = dispatchEscapeToCloseModal();
-      const dialogClosed =
-        (modalOpen && (!hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore)) ||
-        (minigameOpen && !hasActiveFullscreenMinigame());
-      if (handled || dialogClosed) {
-        return;
-      }
-    }
-
+  const proceedBackOrExit = (canGoBack: boolean): void => {
     // 2. Navigate back if not on home route (#/)
     if (!isAtHomeRoute()) {
       if (canGoBack || window.history.length > 1) {
@@ -228,5 +214,37 @@ export function initAndroidBridge(): void {
 
     lastBackPressAt = now;
     showExitToast(`再按一次返回键退出《${EDITION.appTitle}》`);
+  };
+
+  void CapApp.addListener('backButton', ({ canGoBack }) => {
+    // 1. Close open modal/overlay or notify active fullscreen minigame via synthetic Escape keydown
+    const modalOpen = hasOpenModalOrOverlay();
+    const modalCountBefore = modalOpen ? countVisibleModalsOrOverlays() : 0;
+    const minigameOpen = hasActiveFullscreenMinigame();
+    if (modalOpen || minigameOpen) {
+      const routeBefore = `${window.location.pathname}${window.location.hash}`;
+      const handled = dispatchEscapeToCloseModal();
+      const dialogClosed =
+        (modalOpen && (!hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore)) ||
+        (minigameOpen && !hasActiveFullscreenMinigame());
+      if (handled || dialogClosed) {
+        return;
+      }
+      // Wait one animation frame for React 19 to commit Escape-driven state unmounts before falling back
+      window.requestAnimationFrame(() => {
+        const routeAfter = `${window.location.pathname}${window.location.hash}`;
+        const dialogClosedAfterCommit =
+          routeAfter !== routeBefore ||
+          (modalOpen && (!hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore)) ||
+          (minigameOpen && !hasActiveFullscreenMinigame());
+        if (dialogClosedAfterCommit) {
+          return;
+        }
+        proceedBackOrExit(canGoBack);
+      });
+      return;
+    }
+
+    proceedBackOrExit(canGoBack);
   }).catch(() => {});
 }

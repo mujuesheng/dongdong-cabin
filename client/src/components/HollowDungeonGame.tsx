@@ -567,14 +567,21 @@ function easeOutBack(k: number): number {
 const DUNGEON_FEEL_STORAGE_KEY = 'dongdong_dungeon_feel_v1';
 
 function loadDungeonFeelPrefs(): { shakeStrength: 1 | 0.5 | 0; reduceFlash: boolean } {
+  const osReduced =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  const fallback: { shakeStrength: 1 | 0.5 | 0; reduceFlash: boolean } = {
+    shakeStrength: osReduced ? 0 : 1,
+    reduceFlash: osReduced,
+  };
   try {
     const raw = localStorage.getItem(DUNGEON_FEEL_STORAGE_KEY);
-    if (!raw) return { shakeStrength: 1, reduceFlash: false };
+    if (!raw) return fallback;
     const p = JSON.parse(raw);
     const s = p?.shakeStrength === 0 ? 0 : p?.shakeStrength === 0.5 ? 0.5 : 1;
     return { shakeStrength: s, reduceFlash: Boolean(p?.reduceFlash) };
   } catch {
-    return { shakeStrength: 1, reduceFlash: false };
+    return fallback;
   }
 }
 
@@ -8498,6 +8505,8 @@ export function HollowDungeonGame({
         if (pr.life <= 0) continue;
         if (predicate(pr)) {
           pr.life = 0;
+          pr.splitOnExpire = false;
+          pr.decelMineMs = undefined;
           cleared += 1;
           lastX = pr.x;
           lastY = pr.y;
@@ -13454,9 +13463,13 @@ export function HollowDungeonGame({
           const bSp = Math.max(0.5, Math.hypot(p.vx, p.vy));
           const perpX = -p.vy / bSp;
           const perpY = p.vx / bSp;
-          const freq = p.waveFreq ?? (tKind === 'helixTwin' ? 0.02 : 0.016);
-          const amp = (p.waveAmp ?? (tKind === 'helixTwin' ? 3.2 : 2.3)) * (tKind === 'orbitPulse' ? 0.65 : 1);
-          const osc = Math.cos(p.trajAgeMs * freq + (p.trajPhase ?? 0)) * amp;
+          const rawFreq = p.waveFreq ?? 0.013;
+          const freqMs = rawFreq > 0.5 ? rawFreq * 0.002 : rawFreq;
+          const rawAmp = p.waveAmp ?? (tKind === 'helixTwin' ? 3.2 : 2.3);
+          const velAmp =
+            (rawAmp > 4.5 ? Math.min(3.8, (rawAmp * (rawFreq > 0.5 ? rawFreq : 9)) / 60) : rawAmp) *
+            (tKind === 'orbitPulse' ? 0.65 : 1);
+          const osc = Math.cos(p.trajAgeMs * freqMs + (p.trajPhase ?? 0)) * velAmp;
           moveVx += perpX * osc;
           moveVy += perpY * osc;
         } else if (tKind === 'accelerate') {
@@ -13502,7 +13515,8 @@ export function HollowDungeonGame({
           const perpX = -p.vy / bSp;
           const perpY = p.vx / bSp;
           const zigSign = Math.floor(p.trajAgeMs / 68 + (p.trajPhase ?? 0)) % 2 === 0 ? 1 : -1;
-          const zigAmp = p.waveAmp ?? 2.8;
+          const rawZig = p.waveAmp ?? 2.8;
+          const zigAmp = rawZig > 4.5 ? Math.min(3.6, rawZig * 0.26) : rawZig;
           moveVx += perpX * zigSign * zigAmp;
           moveVy += perpY * zigSign * zigAmp;
         }
@@ -13577,8 +13591,14 @@ export function HollowDungeonGame({
           if (hitX || hitY) {
             if (p.bouncesLeft > 0) {
               p.bouncesLeft -= 1;
-              if (hitX) p.vx = -p.vx * 0.94;
-              if (hitY) p.vy = -p.vy * 0.94;
+              if (hitX) {
+                p.vx = -p.vx * 0.94;
+                if (typeof p.baseVx === 'number') p.baseVx = -p.baseVx;
+              }
+              if (hitY) {
+                p.vy = -p.vy * 0.94;
+                if (typeof p.baseVy === 'number') p.baseVy = -p.baseVy;
+              }
               spawnParticles(p.x, p.y, p.colorOuter, 5, 2.0, 0.02);
             } else {
               wallStopped = true;
@@ -14831,6 +14851,7 @@ export function HollowDungeonGame({
 
       const newlySplitEnemyProjs: EnemyProjectile[] = [];
       for (const pr of sim.enemyProjectiles) {
+        if (pr.life <= 0) continue;
         pr.ageMs = (pr.ageMs ?? 0) + dt;
         if (pr.gravity) pr.vy += pr.gravity * step;
 
@@ -14907,6 +14928,7 @@ export function HollowDungeonGame({
                 radius: 4.5,
               });
             }
+            continue;
           }
         }
 
@@ -14980,6 +15002,7 @@ export function HollowDungeonGame({
         pr.life -= dt;
         const hitR = (pr.radius ?? 6) + 10;
         let hitGround = false;
+        let bounced = false;
 
         if (pr.kind === 'bomb' || pr.kind === 'venom' || (pr.bouncesLeft ?? 0) > 0) {
           for (const plat of room.platforms) {
@@ -14990,6 +15013,7 @@ export function HollowDungeonGame({
                 const hitHoriz = aabbOverlap(nextPx - 4, pr.y - 4, 8, 8, plat.x, plat.y, plat.w, plat.h);
                 if (hitHoriz) pr.vx = -pr.vx;
                 else pr.vy = -pr.vy;
+                bounced = true;
                 spawnParticles(pr.x, pr.y, pr.color, 4, 1.8, 0.02);
               } else {
                 hitGround = true;
@@ -14998,11 +15022,26 @@ export function HollowDungeonGame({
             }
           }
         }
-        pr.x += moveVx * step;
-        pr.y += moveVy * step;
+        if (!bounced && !hitGround) {
+          pr.x = nextPx;
+          pr.y = nextPy;
+        }
 
-        // Mid-air Cluster Split (scaled smoothly by floorDepth: 2 pellets on 1-1 -> 6 on Stage 3!)
-        if (pr.splitOnExpire && pr.life <= 0) {
+        // Mid-air or Ground-Impact Cluster Split (scaled smoothly by floorDepth: 2 pellets on 1-1 -> 6 on Stage 3!)
+        if (pr.splitOnExpire && (pr.life <= 0 || hitGround)) {
+          if (hitGround) {
+            pr.life = 0;
+            if (pr.kind === 'bomb') {
+              spawnRing(pr.x, pr.y, 36, '#fb923c', 240);
+              spawnParticles(pr.x, pr.y, '#fb923c', 12, 3.2, 0.04);
+              soundEngine.playHit();
+              if (Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) < 38 && sim.dashInvulnMs <= 0) {
+                hurtPlayer(pr.x, false, 'projectile', '爆裂弹幕');
+              }
+            } else {
+              soundEngine.playHit();
+            }
+          }
           const splitDiff = getFloorDifficultyProfile(map.floorDepth);
           const cnt = Math.max(2, Math.min(pr.splitCount ?? splitDiff.maxSplitCount, splitDiff.maxSplitCount));
           const pelletSpd = 3.5 * splitDiff.projSpeedMult;

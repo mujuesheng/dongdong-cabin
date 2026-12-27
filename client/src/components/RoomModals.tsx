@@ -114,11 +114,33 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!active) return;
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!active) {
+      backdropDownRef.current = false;
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
+      ) {
+        return;
+      }
       if (e.key === 'Escape' && !previewResource && !previewImage) {
         const ownDialog = dialogRootRef.current;
         if (ownDialog) {
@@ -133,7 +155,13 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
             return maxZ;
           };
           const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-            (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+            (el) => {
+              if (!el.isConnected || el.hidden) return false;
+              if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+              const style = window.getComputedStyle(el);
+              if (style.display === 'none' || style.visibility === 'hidden') return false;
+              return el.getClientRects().length > 0;
+            }
           );
           const ownIdx = allDialogs.indexOf(ownDialog);
           if (ownIdx >= 0) {
@@ -172,6 +200,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       setPreviewImage(null);
       return;
     }
+    let cancelled = false;
     setQuery('');
     setTypeFilter('all');
     setGradeFilter('all');
@@ -186,27 +215,44 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         api.getCategories().catch(() => [] as Category[]),
       ])
         .then(([resList, catList]) => {
+          if (cancelled) return;
           setResources(resList);
           setCategories(catList);
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     } else if (active === 'desk') {
       Promise.all([
         api.getNotes({ status: 'published' }).catch(() => [] as NoteSummary[]),
         api.getCategories().catch(() => [] as Category[]),
       ])
         .then(([noteList, catList]) => {
+          if (cancelled) return;
           setNotes(noteList);
           setCategories(catList);
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     } else if (active === 'games') {
       api
         .getGames()
-        .then(setGames)
-        .catch(() => setGames([]))
-        .finally(() => setLoading(false));
+        .then((gameList) => {
+          if (cancelled) return;
+          setGames(gameList);
+        })
+        .catch(() => {
+          if (!cancelled) setGames([]);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [active]);
 
   const categoryNameById = useMemo(() => {
@@ -311,7 +357,13 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       await navigator.clipboard.writeText(game.account_id);
       setCopiedId(game.id);
       notify(`已复制 ${game.name} 账号：${game.account_id}`);
-      setTimeout(() => setCopiedId(null), 2000);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedId(null);
+      }, 2000);
     } catch {
       notify('复制失败，请手动选中复制', 'error');
     }
@@ -358,7 +410,16 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         data-room-inline-dialog="room-modals"
         data-px-theme="cabin"
         className="pixel-ui-scope safe-pt safe-pb fixed inset-0 z-[45] flex items-center justify-center bg-black/58 p-2 sm:p-4"
-        onClick={onClose}
+        onMouseDown={(e) => {
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const startedOnBackdrop = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (startedOnBackdrop && e.target === e.currentTarget) {
+            onClose();
+          }
+        }}
       >
         <div
           ref={modalRef}

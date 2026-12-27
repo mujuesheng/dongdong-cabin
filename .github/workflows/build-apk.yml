@@ -38,10 +38,14 @@ jobs:
           npm --prefix client ci
 
       - name: Build full 70 MB offline pure-static bundle (with uploads)
+        env:
+          VITE_APP_TARGET: mobile-study
         run: node scripts/build-github.mjs --include-uploads
 
       - name: Generate and configure Capacitor Android project
         working-directory: client
+        env:
+          VITE_APP_TARGET: mobile-study
         run: |
           rm -rf android
           npx cap add android

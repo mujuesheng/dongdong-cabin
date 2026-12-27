@@ -1,16 +1,24 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+const webDir =
+  process.env.CAP_WEB_DIR ||
+  (process.env.VITE_APP_TARGET === 'mobile-game'
+    ? 'dist-mobile-game'
+    : process.env.VITE_APP_TARGET === 'mobile-study'
+      ? 'dist-mobile-study'
+      : 'dist-static');
+
 const config: CapacitorConfig = {
   appId: 'com.dongdong.cabin',
   appName: '东东的小屋',
-  webDir: 'dist-static',
+  webDir,
   server: {
     androidScheme: 'https',
   },
   android: {
     allowMixedContent: true,
     backgroundColor: '#0b0e18',
-    captureInput: true,
+    captureInput: false,
     webContentsDebuggingEnabled: false,
   },
 };

@@ -61,7 +61,7 @@ const CARD_TYPE_STYLES: Partial<
   },
 };
 
-function inferEffectiveFileType(resource: ResourceItem): FileType {
+export function inferEffectiveFileType(resource: ResourceItem): FileType {
   if (resource.file_type && resource.file_type !== 'other') return resource.file_type;
   const probe = `${resource.original_name || ''} ${resource.title || ''}`.toLowerCase();
   if (/\.pptx?\b/.test(probe)) return 'ppt';
@@ -90,11 +90,11 @@ export function ResourceCard({
     'border-zinc-200/70 bg-zinc-100/90 dark:border-zinc-700/70 dark:bg-zinc-800';
   const canPreview =
     Boolean(onPreview) &&
-    (resource.file_type === 'pdf' || resource.file_type === 'image' || meta.canPreview);
+    (effectiveType === 'pdf' || effectiveType === 'image' || meta.canPreview);
 
   return (
     <div className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 bg-white transition-all hover:border-indigo-300/80 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-indigo-700/70">
-      {!compact && resource.file_type === 'image' && (
+      {!compact && effectiveType === 'image' && (
         <button
           type="button"
           onClick={() => onPreview?.(resource)}
@@ -118,7 +118,7 @@ export function ResourceCard({
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWrapClass}`}
           >
-            <FileIcon type={resource.file_type} className="h-5 w-5" />
+            <FileIcon type={effectiveType} className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">

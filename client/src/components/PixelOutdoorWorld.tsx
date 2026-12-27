@@ -63,6 +63,7 @@ import { discoverTreasureClue } from '../lib/townTreasureHunt';
 import { renderOutdoorScene } from '../lib/terrariaScenes';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
 import {
@@ -1645,18 +1646,36 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
+  const isVisibleDialogEl = (el: Element): el is HTMLElement => {
+    if (!(el instanceof HTMLElement)) return false;
+    if (!el.isConnected || el.hidden) return false;
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    return el.getClientRects().length > 0;
+  };
+  const queryVisibleDialogs = (): HTMLElement[] => {
+    if (typeof document === 'undefined') return [];
+    return Array.from(document.querySelectorAll('[role="dialog"]')).filter(isVisibleDialogEl);
+  };
+
   // Track external story/modal dialogs cleanly (excluding outdoor inline dialogs) so hint bar & 小镇菜单 never overlap them
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const syncExternalDialog = () => {
-      const hasDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+      const hasDialog = queryVisibleDialogs().some(
         (el) => !el.hasAttribute('data-outdoor-inline-dialog')
       );
       setExternalDialogOpen((prev) => (prev === hasDialog ? prev : hasDialog));
     };
     syncExternalDialog();
     const obs = new MutationObserver(syncExternalDialog);
-    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] });
+    obs.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['role', 'hidden', 'aria-hidden', 'style', 'class'],
+    });
     return () => obs.disconnect();
   }, []);
 
@@ -2303,7 +2322,7 @@ export function PixelOutdoorWorld({
 
   useEffect(() => {
     const hasExternalDialog = () =>
-      Array.from(document.querySelectorAll('[role="dialog"]')).some(
+      queryVisibleDialogs().some(
         (el) => !el.hasAttribute('data-outdoor-inline-dialog')
       );
 
@@ -2322,15 +2341,31 @@ export function PixelOutdoorWorld({
         return true;
       }
       if (document.documentElement.dataset.titleScreenOpen === 'true') return true;
-      if (Boolean(document.querySelector('[role="dialog"]'))) return true;
+      if (queryVisibleDialogs().length > 0) return true;
       return false;
     };
 
     const onEscapeCapture = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (
+        e.key !== 'Escape' ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        Boolean(document.fullscreenElement)
+      ) {
+        return;
+      }
       if (document.documentElement.dataset.titleScreenOpen === 'true') return;
       const s = stateRef.current;
-      if (s.fishing || s.gachaSpinning || s.k404LoungeOpen || s.hasActiveCameo || hasExternalDialog()) {
+      if (
+        s.fishing ||
+        s.gachaSpinning ||
+        s.k404LoungeOpen ||
+        s.hasActiveCameo ||
+        hasExternalDialog() ||
+        queryVisibleDialogs().some((el) => el.hasAttribute('data-farm-seed-popover'))
+      ) {
         return;
       }
       if (s.stationBoardOpen) {
@@ -2427,6 +2462,19 @@ export function PixelOutdoorWorld({
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          activeEl.tagName !== 'INPUT' &&
+          activeEl.tagName !== 'TEXTAREA' &&
+          activeEl.tagName !== 'SELECT' &&
+          !activeEl.isContentEditable
+        ) {
+          const focusedBtn = activeEl.matches('button, [role="button"]')
+            ? activeEl
+            : activeEl.closest<HTMLElement>('button, [role="button"]');
+          focusedBtn?.blur();
+        }
         pathQueueRef.current = [];
         if (pendingActionRef.current || activeActionRef.current) {
           clearActiveActionRef.current(true);
@@ -2505,7 +2553,7 @@ export function PixelOutdoorWorld({
       }
 
       const s = stateRef.current;
-      const hasOtherDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some((el) => {
+      const hasOtherDialog = queryVisibleDialogs().some((el) => {
         const inlineKind = el.getAttribute('data-outdoor-inline-dialog');
         return (
           inlineKind !== 'mobile-menu' &&
@@ -2651,7 +2699,7 @@ export function PixelOutdoorWorld({
         s.mobileMenuOpen ||
         s.emotePickerOpen ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"]'));
+        queryVisibleDialogs().length > 0;
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
         clearGamepadDirs();
@@ -3001,7 +3049,12 @@ export function PixelOutdoorWorld({
       const canvas = canvasRef.current;
       if (canvas) {
         const shot = photo.begin(canvas);
-        let ctx = shot?.ctx ?? canvas.getContext('2d')!;
+        const baseCtx = shot?.ctx ?? canvas.getContext('2d');
+        if (!baseCtx) {
+          raf = requestAnimationFrame(loop);
+          return;
+        }
+        let ctx: CanvasRenderingContext2D = baseCtx;
         ctx.setTransform(2, 0, 0, 2, 0, 0);
         ctx.imageSmoothingEnabled = false;
         renderOutdoorScene(ctx, {
@@ -3018,6 +3071,7 @@ export function PixelOutdoorWorld({
           trainProgress: s.trainProgress,
           trainDocked: s.trainDocked,
           season: s.season,
+          reducedMotion: isPixelcoreReducedMotion(),
           timeMs,
         });
 
