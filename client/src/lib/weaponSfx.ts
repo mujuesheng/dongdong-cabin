@@ -825,6 +825,7 @@ class WeaponSfxEngine {
   private readonly BASE_MASTER_GAIN = 0.42;
 
   private readonly handleSfxVolumeChanged = (): void => {
+    this.muted = this.isGlobalSfxMuted();
     this.syncMasterGain();
   };
 

@@ -491,7 +491,7 @@ export function TownTrophyHallModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全镇成就殿堂' : '东东小镇全站成就殿堂'}
@@ -517,13 +517,13 @@ export function TownTrophyHallModal({
       {/* Warm Oak Outer Frame + Editorial Cream Paper Trophy Hall */}
       <div
         ref={modalRef}
-        className="px-modal h-[min(94dvh,760px)] max-h-[94dvh] w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal h-[min(100%,760px)] max-h-full w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* ==================== Warm Oak Header ==================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-4 py-2 sm:px-5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-2 sm:px-5">
           {/* Title Crest */}
           <div className="flex min-w-0 items-center gap-2">
-            <PixelUiIcon name="trophy" size={18} />
+            <PixelUiIcon name="trophy" size={18} className="shrink-0" />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               成就殿堂
             </h2>
@@ -541,13 +541,15 @@ export function TownTrophyHallModal({
                   soundEngine.playClick();
                   onOpenDailyQuests();
                 }}
-                className="px-btn !px-2.5 !py-1 text-xs whitespace-nowrap"
+                title="每日悬赏"
+                aria-label="打开每日悬赏"
+                className="px-btn !px-2 !py-1 text-xs whitespace-nowrap sm:!px-2.5"
               >
                 <PixelUiIcon name="notes" size={13} />
-                <span>每日悬赏</span>
+                <span className="hidden sm:inline">每日悬赏</span>
               </button>
             )}
-            <div className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 !px-2 !py-0.5 text-xs whitespace-nowrap tabular-nums sm:!px-2.5">
               <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins.toLocaleString()}</span>
             </div>

@@ -494,16 +494,30 @@ function saveMagicShopSave(next: RfMagicShopSave): boolean {
   }
 }
 
+let bardMelodyAudioCtx: AudioContext | null = null;
+
+function getOrCreateBardMelodyAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!bardMelodyAudioCtx || bardMelodyAudioCtx.state === 'closed') {
+    bardMelodyAudioCtx = new AudioCtx();
+  }
+  if (bardMelodyAudioCtx.state === 'suspended') {
+    void bardMelodyAudioCtx.resume().catch(() => {});
+  }
+  return bardMelodyAudioCtx;
+}
+
 /** Synthesizes a warm plucked-harp/lute healing arpeggio via WebAudio (zero external files!) */
 export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS[0].notes): void {
   const sfxVol = soundEngine.getEffectiveSfxVolume();
   if (sfxVol <= 0.001) return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getOrCreateBardMelodyAudioContext();
+    if (!ctx) return;
     const now = ctx.currentTime + 0.03;
     notes.forEach((freq, idx) => {
       const t = now + idx * 0.145;
@@ -527,14 +541,21 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
       overtone.connect(overGain);
       overGain.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          overtone.disconnect();
+          overGain.disconnect();
+          gain.disconnect();
+        } catch {
+          // ignore disconnect cleanup errors
+        }
+      };
       osc.start(t);
       overtone.start(t);
       osc.stop(t + 0.68);
       overtone.stop(t + 0.42);
     });
-    window.setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, notes.length * 160 + 900);
   } catch {
     soundEngine.playHeal();
   }
@@ -782,7 +803,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       aria-label="星弦魔法铺"
       data-px-theme="magic"
       style={MAGIC_THEME_VARS}
-      className="pixel-ui-scope fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 p-3"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82"
       onPointerDown={(e) => {
         backdropPointerDownRef.current =
           e.button === 0 &&
@@ -799,12 +820,12 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-[min(100%,88dvh)] w-full max-w-[680px] flex-col overflow-hidden"
+        className="px-modal flex max-h-full w-full max-w-[680px] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex items-center justify-between gap-2 px-3.5 py-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="px-modal-head flex items-center justify-between gap-2 px-3.5 py-2.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 [@media(max-height:460px)]:gap-1.5">
             <StorySpeakerPortrait
               speakerId="rf_cui"
               speakerName="崔铭哲"
@@ -816,7 +837,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
               <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)]">
                 RF崔铭哲 · 星弦魔法杂货铺 & 吟游治愈台
               </h2>
-              <div className="truncate text-[10px] font-bold text-sky-200/85">
+              <div className="truncate text-[10px] font-bold text-sky-200/85 [@media(max-height:460px)]:hidden">
                 蓝白金瞳魔导狼店主 · 售卖奇趣魔法小物 · 弹唱治愈吟游曲
               </div>
             </div>
@@ -833,7 +854,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center justify-between border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2">
+        <div className="flex items-center justify-between border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -860,14 +881,14 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
               吟游诗人治愈演出
             </button>
           </div>
-          <span className="hidden items-center gap-1 text-[10px] font-bold text-indigo-200/85 sm:inline-flex">
+          <span className="hidden items-center gap-1 text-[10px] font-bold text-indigo-200/85 sm:inline-flex [@media(max-height:460px)]:hidden">
             <PixelUiIcon name="sparkle" size={12} />
             已接受治愈弹唱 {save.healsCount} 次
           </span>
         </div>
 
         {/* RF Cui Dialogue Banner */}
-        <div className="border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100">
+        <div className="border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100 [@media(max-height:460px)]:truncate [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
           <span className="px-badge mr-1.5 inline-flex items-center gap-1 border-sky-400/70 bg-[#0d1430] text-[10px] text-sky-200">
             <PixelUiIcon name="paw" size={11} />
             <span>RF崔铭哲</span>
@@ -876,7 +897,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto bg-[var(--px-bg)] p-3.5">
+        <div className="flex-1 overflow-y-auto bg-[var(--px-bg)] p-3.5 [@media(max-height:460px)]:p-2">
           {tab === 'shop' ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {RF_MAGIC_TRINKETS.map((item) => {

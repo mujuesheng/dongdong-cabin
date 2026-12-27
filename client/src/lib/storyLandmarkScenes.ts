@@ -16,6 +16,7 @@ import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import { drawHdSceneLiveMotion, drawSwayingIndependentTree } from './hdSceneLiveMotion';
+import { loadGameSettings } from './gameSettings';
 import type { TownSeason } from './townSeason';
 import { drawWorldCharacter, drawWorldPet, hash2d, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -758,6 +759,7 @@ function drawSeasonalParticles(
   skyMode: SkyMode,
   timeMs: number
 ) {
+  if (!loadGameSettings().weatherParticlesEnabled) return;
   const pal = getSeasonPalette(season, skyMode);
   const count = season === 'winter' ? 42 : 24;
   for (let i = 0; i < count; i++) {
@@ -1401,7 +1403,7 @@ function renderSchoolPlaza(
     drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_2', 188, 233, 61, 60, fxTimeMs, { phase: 1.5, swayAmp: 0.032 });
     drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_3', 455.2, 233.5, 65.5, 59, fxTimeMs, { phase: 2.7, swayAmp: 0.032 });
     drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_4', 575.5, 233, 93, 70.5, fxTimeMs, { phase: 3.9, swayAmp: 0.03 });
-    drawHdSceneLiveMotion(ctx, 'landmark_school', fxTimeMs, skyMode);
+    drawHdSceneLiveMotion(ctx, 'landmark_school', fxTimeMs, skyMode, { season });
   } else {
   const pal = getSeasonPalette(season, skyMode);
 
@@ -3032,7 +3034,7 @@ function renderZhaoshengPlaza(
             y: 282,
             draw: () => {
               drawModularSpriteBottom(ctx, 'buildings', 'ext_zhaosheng_fountain', 270, 303.5, 147, 95.5);
-              drawHdSceneLiveMotion(ctx, 'landmark_zhaosheng', fxTimeMs, skyMode);
+              drawHdSceneLiveMotion(ctx, 'landmark_zhaosheng', fxTimeMs, skyMode, { season });
             },
           },
           {
@@ -3352,7 +3354,7 @@ function renderFortressPlaza(
     for (const [nm, cx, by, w, h, ph] of fPines) {
       drawSwayingIndependentTree(ctx, 'props', nm, cx, by, w, h, fxTimeMs, { phase: ph, swayAmp: 0.032 });
     }
-    drawHdSceneLiveMotion(ctx, 'landmark_fortress', fxTimeMs, skyMode);
+    drawHdSceneLiveMotion(ctx, 'landmark_fortress', fxTimeMs, skyMode, { season });
   } else {
   const pal = getSeasonPalette(season, skyMode);
   const alpineSnow = season === 'winter' || season === 'spring';

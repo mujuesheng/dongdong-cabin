@@ -60,8 +60,16 @@ interface AmbientSpark {
   color: string;
 }
 
-const BUF_W = 320;
+const BASE_BUF_W = 320;
 const BUF_H = 180;
+
+function computeBufferWidth(canvas?: HTMLCanvasElement | null): number {
+  if (typeof window === 'undefined') return BASE_BUF_W;
+  const rect = canvas?.getBoundingClientRect();
+  const vw = rect && rect.width > 0 ? rect.width : window.innerWidth;
+  const vh = rect && rect.height > 0 ? rect.height : window.innerHeight;
+  return Math.max(120, Math.min(480, Math.round(BUF_H * (vw / Math.max(1, vh)))));
+}
 
 const NIGHT_STARS: readonly NightStar[] = [
   { x: 14, y: 8, size: 1, phase: 0.4, speed: 1.8, color: '#ffffff', cross: false },
@@ -136,23 +144,25 @@ function drawPixelDisc(
   }
 }
 
-function drawDayLighting(ctx: CanvasRenderingContext2D, tSec: number) {
+function drawDayLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: number) {
+  const scaleX = bufW / BASE_BUF_W;
   // Subtle warm upper-right sunlight corner glow
-  drawPixelDisc(ctx, BUF_W - 14, 10, 56, '#fef3c7', 0.055);
-  drawPixelDisc(ctx, BUF_W - 10, 8, 30, '#fffbeb', 0.075);
+  drawPixelDisc(ctx, bufW - 14, 10, Math.round(56 * Math.max(0.7, Math.min(1.15, scaleX))), '#fef3c7', 0.055);
+  drawPixelDisc(ctx, bufW - 10, 8, Math.round(30 * Math.max(0.7, Math.min(1.15, scaleX))), '#fffbeb', 0.075);
 
   // Soft warm diagonal pixel sunbeam shafts drifting gently from upper-right
   for (let b = 0; b < DAY_SUNBEAMS.length; b++) {
     const beam = DAY_SUNBEAMS[b];
-    const driftX = Math.sin(tSec * 0.42 + beam.phase) * beam.driftAmp;
+    const baseX = beam.baseX * scaleX;
+    const driftX = Math.sin(tSec * 0.42 + beam.phase) * beam.driftAmp * scaleX;
     const pulse = 0.88 + 0.12 * Math.sin(tSec * 0.65 + beam.phase);
     const maxY = 148;
     for (let y = 0; y < maxY; y += 2) {
       const fade = 1 - y / maxY;
       const alpha = beam.alpha * pulse * fade;
       if (alpha < 0.012) continue;
-      const xStart = Math.round(beam.baseX + driftX - y * 0.68);
-      const w = Math.max(4, Math.round(beam.width * (0.78 + (y / maxY) * 0.45)));
+      const xStart = Math.round(baseX + driftX - y * 0.68);
+      const w = Math.max(4, Math.round(beam.width * Math.max(0.55, Math.min(1.25, scaleX)) * (0.78 + (y / maxY) * 0.45)));
       ctx.globalAlpha = alpha;
       ctx.fillStyle = y < 48 ? '#fffbeb' : '#fef3c7';
       ctx.fillRect(xStart, y, w, 2);
@@ -160,7 +170,9 @@ function drawDayLighting(ctx: CanvasRenderingContext2D, tSec: number) {
   }
 }
 
-function drawSunsetLighting(ctx: CanvasRenderingContext2D, tSec: number) {
+function drawSunsetLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: number) {
+  const scaleX = bufW / BASE_BUF_W;
+  const radiusScale = Math.max(0.75, Math.min(1.15, scaleX));
   // Softly feathered golden-amber dusk horizon wash (no harsh mid-screen horizontal cutoff)
   const bands: readonly { y: number; h: number; color: string; alpha: number }[] = [
     { y: 0, h: 16, color: '#7c2d12', alpha: 0.055 },
@@ -176,20 +188,24 @@ function drawSunsetLighting(ctx: CanvasRenderingContext2D, tSec: number) {
     const band = bands[i];
     ctx.globalAlpha = band.alpha;
     ctx.fillStyle = band.color;
-    ctx.fillRect(0, band.y, BUF_W, band.h);
+    ctx.fillRect(0, band.y, bufW, band.h);
   }
 
   // Soft warm glowing streetlamp / lantern bloom circles along the lower-mid ground
   for (let i = 0; i < SUNSET_LANTERN_GLOWS.length; i++) {
     const g = SUNSET_LANTERN_GLOWS[i];
+    const gx = Math.round(g.x * scaleX);
+    const radius = Math.max(6, Math.round(g.radius * radiusScale));
     const breath = 0.85 + 0.15 * Math.sin(tSec * 1.65 + g.phase);
-    drawPixelDisc(ctx, g.x, g.y, g.radius, '#f97316', 0.065 * breath);
-    drawPixelDisc(ctx, g.x, g.y, Math.round(g.radius * 0.58), '#fbbf24', 0.095 * breath);
-    drawPixelDisc(ctx, g.x, g.y, Math.max(3, Math.round(g.radius * 0.24)), '#fef08a', 0.14 * breath);
+    drawPixelDisc(ctx, gx, g.y, radius, '#f97316', 0.065 * breath);
+    drawPixelDisc(ctx, gx, g.y, Math.round(radius * 0.58), '#fbbf24', 0.095 * breath);
+    drawPixelDisc(ctx, gx, g.y, Math.max(3, Math.round(radius * 0.24)), '#fef08a', 0.14 * breath);
   }
 }
 
-function drawNightLighting(ctx: CanvasRenderingContext2D, tSec: number) {
+function drawNightLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: number) {
+  const scaleX = bufW / BASE_BUF_W;
+  const radiusScale = Math.max(0.75, Math.min(1.15, scaleX));
   // Softly feathered deep-indigo starry canopy at the top (no abrupt mid-screen step line)
   const canopy: readonly { y: number; h: number; color: string; alpha: number }[] = [
     { y: 0, h: 14, color: '#090d24', alpha: 0.26 },
@@ -204,38 +220,42 @@ function drawNightLighting(ctx: CanvasRenderingContext2D, tSec: number) {
     const band = canopy[i];
     ctx.globalAlpha = band.alpha;
     ctx.fillStyle = band.color;
-    ctx.fillRect(0, band.y, BUF_W, band.h);
+    ctx.fillRect(0, band.y, bufW, band.h);
   }
 
   // Twinkling 1px / 2px pixel stars in the upper canopy
   for (let i = 0; i < NIGHT_STARS.length; i++) {
     const s = NIGHT_STARS[i];
+    const sx = Math.round(s.x * scaleX);
     const twinkle = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * s.speed + s.phase));
     ctx.fillStyle = s.color;
     if (s.cross && twinkle > 0.65) {
       ctx.globalAlpha = twinkle * 0.35;
-      ctx.fillRect(s.x - 1, s.y, 3, 1);
-      ctx.fillRect(s.x, s.y - 1, 1, 3);
+      ctx.fillRect(sx - 1, s.y, 3, 1);
+      ctx.fillRect(sx, s.y - 1, 1, 3);
     }
     ctx.globalAlpha = twinkle * 0.9;
-    ctx.fillRect(s.x, s.y, s.size, s.size);
+    ctx.fillRect(sx, s.y, s.size, s.size);
   }
 
   // Warm amber window & lantern glow halos along the lower-mid ground
   for (let i = 0; i < NIGHT_LANTERN_GLOWS.length; i++) {
     const g = NIGHT_LANTERN_GLOWS[i];
+    const gx = Math.round(g.x * scaleX);
+    const radius = Math.max(6, Math.round(g.radius * radiusScale));
     const flicker = 0.84 + 0.16 * Math.sin(tSec * 2.1 + g.phase);
-    drawPixelDisc(ctx, g.x, g.y, g.radius, '#d97706', 0.08 * flicker);
-    drawPixelDisc(ctx, g.x, g.y, Math.round(g.radius * 0.6), '#f59e0b', 0.115 * flicker);
-    drawPixelDisc(ctx, g.x, g.y, Math.max(3, Math.round(g.radius * 0.26)), '#fef08a', 0.16 * flicker);
+    drawPixelDisc(ctx, gx, g.y, radius, '#d97706', 0.08 * flicker);
+    drawPixelDisc(ctx, gx, g.y, Math.round(radius * 0.6), '#f59e0b', 0.115 * flicker);
+    drawPixelDisc(ctx, gx, g.y, Math.max(3, Math.round(radius * 0.26)), '#fef08a', 0.16 * flicker);
   }
 }
 
-function createAmbientSparks(skyMode: SkyMode): AmbientSpark[] {
+function createAmbientSparks(skyMode: SkyMode, bufW: number): AmbientSpark[] {
+  const count = Math.max(8, Math.round(14 * Math.min(1.25, bufW / BASE_BUF_W)));
   if (skyMode === 'sunset') {
     const colors = ['#fef08a', '#fde68a', '#fed7aa', '#fbbf24'];
-    return Array.from({ length: 14 }, (_, i) => ({
-      x: Math.random() * BUF_W,
+    return Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * bufW,
       y: 34 + Math.random() * 116,
       vx: -3 - Math.random() * 5,
       vy: -1.5 - Math.random() * 2.5,
@@ -246,8 +266,8 @@ function createAmbientSparks(skyMode: SkyMode): AmbientSpark[] {
   }
   if (skyMode === 'night') {
     const colors = ['#fef08a', '#bef264', '#86efac', '#fde047'];
-    return Array.from({ length: 14 }, (_, i) => ({
-      x: Math.random() * BUF_W,
+    return Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * bufW,
       y: 66 + Math.random() * 98,
       vx: (Math.random() - 0.5) * 7,
       vy: (Math.random() - 0.5) * 5,
@@ -286,13 +306,17 @@ function resolveAtmosphereKind(
   return 'spring';
 }
 
-function createMotes(count: number, kind: ReturnType<typeof resolveAtmosphereKind>): PixelMote[] {
+function createMotes(
+  count: number,
+  kind: ReturnType<typeof resolveAtmosphereKind>,
+  bufW: number
+): PixelMote[] {
   const list: PixelMote[] = [];
   for (let i = 0; i < count; i++) {
     const isFirefly = kind === 'summerNight';
     const isSnow = kind === 'winter';
     list.push({
-      x: Math.random() * BUF_W,
+      x: Math.random() * bufW,
       y: Math.random() * BUF_H,
       vx: isFirefly
         ? (Math.random() - 0.5) * 8
@@ -333,6 +357,7 @@ export function TownAtmosphereOverlay({
   active = true,
 }: TownAtmosphereOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [bufW, setBufW] = useState<number>(() => computeBufferWidth());
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [weatherParticlesEnabled, setWeatherParticlesEnabled] = useState<boolean>(
     () => loadGameSettings().weatherParticlesEnabled
@@ -385,7 +410,20 @@ export function TownAtmosphereOverlay({
   }, []);
 
   const isOutdoor = active && OUTDOOR_ATMOSPHERE_ZONES.has(zone);
-  const kind = resolveAtmosphereKind(zone, season, skyMode);
+  // Defensively lock permanent Night Market to night lighting regardless of caller skyMode
+  const effectiveSkyMode: SkyMode = zone === 'market' ? 'night' : skyMode;
+  const kind = resolveAtmosphereKind(zone, season, effectiveSkyMode);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncBufferWidth = () => {
+      const nextW = computeBufferWidth(canvasRef.current);
+      setBufW((prev) => (prev === nextW ? prev : nextW));
+    };
+    syncBufferWidth();
+    window.addEventListener('resize', syncBufferWidth);
+    return () => window.removeEventListener('resize', syncBufferWidth);
+  }, [isOutdoor]);
 
   useEffect(() => {
     if (!isOutdoor) return;
@@ -397,31 +435,32 @@ export function TownAtmosphereOverlay({
     ctx.imageSmoothingEnabled = false;
 
     const renderLighting = (tSec: number) => {
-      if (skyMode === 'day') {
-        drawDayLighting(ctx, tSec);
-      } else if (skyMode === 'sunset') {
-        drawSunsetLighting(ctx, tSec);
+      if (effectiveSkyMode === 'day') {
+        drawDayLighting(ctx, tSec, bufW);
+      } else if (effectiveSkyMode === 'sunset') {
+        drawSunsetLighting(ctx, tSec, bufW);
       } else {
-        drawNightLighting(ctx, tSec);
+        drawNightLighting(ctx, tSec, bufW);
       }
     };
 
     // When drifting particles are disabled or reduced motion is active, draw a
     // single lightweight static ambient lighting frame with zero rAF overhead.
     if (!weatherParticlesEnabled || reducedMotion) {
-      ctx.clearRect(0, 0, BUF_W, BUF_H);
+      ctx.clearRect(0, 0, bufW, BUF_H);
       renderLighting(0);
       ctx.globalAlpha = 1;
       return;
     }
 
     const palette = SEASON_PALETTES[kind];
-    const moteCount = kind === 'winter' ? 38 : kind === 'summerNight' ? 24 : 26;
-    const motes = createMotes(moteCount, kind);
+    const baseMoteCount = kind === 'winter' ? 38 : kind === 'summerNight' ? 24 : 26;
+    const moteCount = Math.max(12, Math.round(baseMoteCount * Math.min(1.25, bufW / BASE_BUF_W)));
+    const motes = createMotes(moteCount, kind, bufW);
     const ambientSparks =
-      skyMode === 'night' && kind === 'summerNight'
+      effectiveSkyMode === 'night' && kind === 'summerNight'
         ? []
-        : createAmbientSparks(skyMode);
+        : createAmbientSparks(effectiveSkyMode, bufW);
 
     let rafId = 0;
     let lastTs = performance.now();
@@ -441,7 +480,7 @@ export function TownAtmosphereOverlay({
       lastTs = now;
       const tSec = now * 0.001;
 
-      ctx.clearRect(0, 0, BUF_W, BUF_H);
+      ctx.clearRect(0, 0, bufW, BUF_H);
 
       // 1. Dynamic 24-hour day / sunset / night atmospheric lighting pass
       renderLighting(tSec);
@@ -450,12 +489,12 @@ export function TownAtmosphereOverlay({
       for (let i = 0; i < ambientSparks.length; i++) {
         const sp = ambientSparks[i];
         const sway = Math.sin(tSec * sp.speed + sp.phase);
-        sp.x += (sp.vx + sway * (skyMode === 'night' ? 5.5 : 3.5)) * dt;
-        sp.y += (sp.vy + (skyMode === 'night' ? Math.cos(tSec * sp.speed * 0.8 + sp.phase) * 4.5 : 0)) * dt;
+        sp.x += (sp.vx + sway * (effectiveSkyMode === 'night' ? 5.5 : 3.5)) * dt;
+        sp.y += (sp.vy + (effectiveSkyMode === 'night' ? Math.cos(tSec * sp.speed * 0.8 + sp.phase) * 4.5 : 0)) * dt;
 
-        if (sp.x < -4) sp.x = BUF_W + 3;
-        if (sp.x > BUF_W + 4) sp.x = -3;
-        if (skyMode === 'night') {
+        if (sp.x < -4) sp.x = bufW + 3;
+        if (sp.x > bufW + 4) sp.x = -3;
+        if (effectiveSkyMode === 'night') {
           if (sp.y < 58) sp.y = BUF_H - 10;
           if (sp.y > BUF_H - 6) sp.y = 62;
         } else {
@@ -467,7 +506,7 @@ export function TownAtmosphereOverlay({
         const py = Math.round(sp.y);
         const glow = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(tSec * 2.9 + sp.phase));
         ctx.fillStyle = sp.color;
-        if (skyMode === 'night') {
+        if (effectiveSkyMode === 'night') {
           ctx.globalAlpha = glow * 0.28;
           ctx.fillRect(px - 1, py, 3, 1);
           ctx.fillRect(px, py - 1, 1, 3);
@@ -486,15 +525,15 @@ export function TownAtmosphereOverlay({
         m.x += (m.vx + sway * (kind === 'summerNight' ? 6 : 7)) * dt;
         m.y += (m.vy + (kind === 'summerNight' ? Math.cos(tSec * m.speed * 0.8 + m.phase) * 5 : 0)) * dt;
 
-        if (m.x < -6) m.x = BUF_W + 4;
-        if (m.x > BUF_W + 6) m.x = -4;
+        if (m.x < -6) m.x = bufW + 4;
+        if (m.x > bufW + 6) m.x = -4;
         if (m.y > BUF_H + 6) {
           m.y = -4;
-          m.x = Math.random() * BUF_W;
+          m.x = Math.random() * bufW;
         }
         if (m.y < -6) {
           m.y = BUF_H + 4;
-          m.x = Math.random() * BUF_W;
+          m.x = Math.random() * bufW;
         }
 
         const px = Math.round(m.x);
@@ -547,6 +586,10 @@ export function TownAtmosphereOverlay({
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    // Synchronously paint initial/post-resize lighting frame so continuous resize never flashes blank
+    ctx.clearRect(0, 0, bufW, BUF_H);
+    renderLighting(performance.now() * 0.001);
+    ctx.globalAlpha = 1;
     if (!document.hidden) {
       rafId = window.requestAnimationFrame(draw);
     }
@@ -557,14 +600,14 @@ export function TownAtmosphereOverlay({
         rafId = 0;
       }
     };
-  }, [isOutdoor, weatherParticlesEnabled, reducedMotion, kind, skyMode]);
+  }, [isOutdoor, weatherParticlesEnabled, reducedMotion, kind, effectiveSkyMode, bufW]);
 
   if (!isOutdoor) return null;
 
   return (
     <canvas
       ref={canvasRef}
-      width={BUF_W}
+      width={bufW}
       height={BUF_H}
       data-webgl2-ignore="true"
       aria-hidden="true"

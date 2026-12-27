@@ -409,10 +409,10 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       {!hidden && !isSuppressed && (
         <div
           data-px-theme="cabin"
-          className={`pointer-events-none fixed left-3 z-20 select-none [@media(max-height:460px)]:left-2 ${
+          className={`pointer-events-none fixed left-[max(0.75rem,var(--safe-left))] z-20 select-none [@media(max-height:460px)]:left-[max(0.5rem,var(--safe-left))] ${
             currentZone === 'farm'
-              ? 'top-[calc(max(0.45rem,env(safe-area-inset-top))+128px)] md:top-[96px] [@media(max-height:460px)]:top-[84px]'
-              : 'top-[62px] [@media(max-height:640px)]:top-[60px] [@media(max-height:460px)]:top-[46px]'
+              ? 'top-[calc(max(0.45rem,var(--safe-top))+128px)] md:top-[calc(max(0.5rem,var(--safe-top))+88px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+84px)]'
+              : 'top-[calc(max(0.5rem,var(--safe-top))+50px)] [@media(max-height:640px)]:top-[calc(max(0.5rem,var(--safe-top))+48px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+42px)]'
           }`}
         >
           {effectiveCollapsed ? (

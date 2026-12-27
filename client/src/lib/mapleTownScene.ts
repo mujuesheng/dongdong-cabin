@@ -17,6 +17,7 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { loadGameSettings } from './gameSettings';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -4657,7 +4658,9 @@ export function renderMapleTownScene(
       skyMode,
       mapleParadeCleared ? MAPLE_LIVE_OPTS_PURIFIED : MAPLE_LIVE_OPTS_CURSED
     );
-    drawMidHdMapleLeavesLayer(ctx, fxT);
+    if (loadGameSettings().weatherParticlesEnabled) {
+      drawMidHdMapleLeavesLayer(ctx, fxT);
+    }
     return;
   }
 
@@ -4671,7 +4674,9 @@ export function renderMapleTownScene(
   drawAutumnHillsAndTreeline(ctx, t, skyMode);
 
   // 3. Far drifting maple leaves behind trees & curved roofs
-  drawFarMapleLeavesLayer(ctx, t);
+  if (loadGameSettings().weatherParticlesEnabled) {
+    drawFarMapleLeavesLayer(ctx, t);
+  }
 
   // 4. Continuous Mossy Flagstone Street, Koi Stream, Animated Pixel Koi & Vermilion Drum Bridge Back
   drawTerrainStreamAndBridgeBack(ctx, t, skyMode);

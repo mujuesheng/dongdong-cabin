@@ -1090,10 +1090,13 @@ class RhythmAudioController {
   }
 
   public syncGlobalGain(): void {
-    if (this.ctx && this.masterGain) {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    try {
       const st = worldBgmEngine.getStatus();
       const g = this.muted || st.muted ? 0 : 0.78 * st.volume;
       this.masterGain.gain.setValueAtTime(g, this.ctx.currentTime);
+    } catch {
+      // Guard AudioContext teardown races (InvalidStateError)
     }
   }
 

@@ -57,6 +57,7 @@ import {
 interface WorldMapModalProps {
   open: boolean;
   currentZone: WorldZone;
+  skyMode?: LivingSkyMode;
   onSelectZone: (zone: WorldZone) => void;
   onOpenArcade?: () => void;
   onClose: () => void;
@@ -795,6 +796,7 @@ function handleSvgNodeKeyDown(
 export function WorldMapModal({
   open,
   currentZone,
+  skyMode,
   onSelectZone,
   onOpenArcade,
   onClose,
@@ -883,12 +885,12 @@ export function WorldMapModal({
     if (!open) return {} as Record<string, NpcRadarEntry[]>;
     void radarTick;
     try {
-      const snapshot = getLivingWorldSnapshot(resolveMapSkyMode());
+      const snapshot = getLivingWorldSnapshot(skyMode ?? resolveMapSkyMode());
       return buildNpcRadarByZone(snapshot);
     } catch {
       return {} as Record<string, NpcRadarEntry[]>;
     }
-  }, [open, radarTick]);
+  }, [open, radarTick, skyMode]);
 
   const outerExploreTelemetry = useMemo(() => {
     void radarTick;
@@ -4021,7 +4023,7 @@ export function WorldMapModal({
   return (
     <div
       data-px-theme="atlas"
-      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-3 [@media(max-height:500px)]:p-1"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/72"
       onMouseDown={(e) => {
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -4039,9 +4041,9 @@ export function WorldMapModal({
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleModalKeyDown}
-        className="px-modal group flex max-h-[min(100%,94dvh)] flex-col [@media(max-height:720px)]:overflow-y-auto"
+        className="px-modal group flex max-h-full flex-col [@media(max-height:720px)]:overflow-y-auto"
         style={{
-          width: `min(96vw, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
+          width: `min(100%, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
         }}
       >
         {/* ================= TOP GILDED WALNUT ATLAS HEADER (STRICTLY SINGLE-LINE FLEX-NOWRAP) ================= */}
@@ -4052,16 +4054,16 @@ export function WorldMapModal({
               <button
                 type="button"
                 onClick={handleGoUpLevel}
-                className="px-btn shrink-0"
+                className="px-btn min-w-0 max-w-full"
                 title="返回上一级地图"
               >
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{backButtonLabel}</span>
               </button>
             ) : (
-              <span className="px-plate inline-flex shrink-0 items-center gap-1.5">
-                <PixelUiIcon name="map" size={16} />
-                <span className="truncate">绒星联邦全图</span>
+              <span className="px-plate inline-flex min-w-0 max-w-full items-center gap-1.5 truncate">
+                <PixelUiIcon name="map" size={16} className="shrink-0" />
+                <span className="min-w-0 truncate">绒星联邦全图</span>
               </span>
             )}
 
@@ -4077,11 +4079,11 @@ export function WorldMapModal({
               <button
                 type="button"
                 onClick={() => handleGo(activeStoryQuickJump.targetZone)}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-[#78350f] bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#d97706] px-2.5 py-1 text-[11px] font-black text-[#2b1507] shadow-[0_2px_0_#1c1108] transition hover:brightness-105 active:translate-y-[1px]"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-[#78350f] bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#d97706] px-2 py-1 text-[11px] font-black text-[#2b1507] shadow-[0_2px_0_#1c1108] transition hover:brightness-105 active:translate-y-[1px] sm:px-2.5"
                 title={`${activeStoryQuickJump.node.code} ${activeStoryQuickJump.node.title} · ${activeStoryQuickJump.node.objectiveLine}`}
               >
-                <PixelUiIcon name="star" size={12} />
-                <span className="max-w-[180px] truncate sm:max-w-[230px]">
+                <PixelUiIcon name="star" size={12} className="shrink-0" />
+                <span className="max-w-[108px] truncate sm:max-w-[230px]">
                   [!] 追踪主线 · 前往{activeStoryQuickJump.targetLabel}
                 </span>
               </button>

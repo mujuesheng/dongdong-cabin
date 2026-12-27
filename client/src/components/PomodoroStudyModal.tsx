@@ -441,8 +441,121 @@ class StudyAmbientSynth {
   private activeSources: AudioScheduledSourceNode[] = [];
   private activeNodes: AudioNode[] = [];
   private ambientTimerId: number | null = null;
+  private restartAmbientTimer: (() => void) | null = null;
   private mode: AmbientMode = 'off';
   private volume = 0.55;
+  private pausedByVisibility = false;
+  private externalMuteActive = false;
+  private visibilityCleanup: (() => void) | null = null;
+  private bgmUnsub: (() => void) | null = null;
+  private sfxVolumeCleanup: (() => void) | null = null;
+
+  private isGloballyMuted(): boolean {
+    const sfxMuted =
+      soundEngine.isSfxMuted() || soundEngine.getEffectiveSfxVolume() <= 0.001;
+    return worldBgmEngine.getStatus().muted && sfxMuted;
+  }
+
+  private syncMasterGain(timeConstant = 0.05): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    try {
+      const target =
+        this.mode === 'off' || this.isGloballyMuted() ? 0 : this.volume * 0.36;
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
+    } catch {
+      // Ignore AudioContext / AudioParam state races
+    }
+  }
+
+  private setTownExternalMute(active: boolean): void {
+    if (this.externalMuteActive === active) return;
+    this.externalMuteActive = active;
+    try {
+      worldBgmEngine.setExternalMute(active, 'pomodoro_ambient');
+    } catch {
+      // Guard external mute sync errors
+    }
+  }
+
+  private bindGlobalAudioListeners(): void {
+    if (typeof window === 'undefined') return;
+    if (!this.bgmUnsub) {
+      this.bgmUnsub = worldBgmEngine.subscribe(() => {
+        this.syncMasterGain(0.05);
+      });
+    }
+    if (!this.sfxVolumeCleanup) {
+      const onSfxVolumeChanged = () => {
+        this.syncMasterGain(0.05);
+      };
+      window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      this.sfxVolumeCleanup = () => {
+        window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      };
+    }
+  }
+
+  private unbindGlobalAudioListeners(): void {
+    if (this.bgmUnsub) {
+      try {
+        this.bgmUnsub();
+      } catch {
+        // ignore
+      }
+      this.bgmUnsub = null;
+    }
+    if (this.sfxVolumeCleanup) {
+      try {
+        this.sfxVolumeCleanup();
+      } catch {
+        // ignore
+      }
+      this.sfxVolumeCleanup = null;
+    }
+  }
+
+  private bindVisibilityListener(): void {
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        this.pausedByVisibility = true;
+        if (this.ambientTimerId !== null) {
+          window.clearTimeout(this.ambientTimerId);
+          this.ambientTimerId = null;
+        }
+        if (this.ctx && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (!this.pausedByVisibility) return;
+      this.pausedByVisibility = false;
+      if (this.mode !== 'off' && this.ctx && this.ctx.state !== 'closed') {
+        const state = this.ctx.state as string;
+        if (state === 'suspended' || state === 'interrupted') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.syncMasterGain(0.08);
+        this.restartAmbientTimer?.();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }
+
+  private unbindVisibilityListener(): void {
+    if (this.visibilityCleanup) {
+      try {
+        this.visibilityCleanup();
+      } catch {
+        // ignore
+      }
+      this.visibilityCleanup = null;
+    }
+    this.pausedByVisibility = false;
+  }
 
   private createNoiseBuffer(ctx: AudioContext, kind: 'pink' | 'brown' | 'white', seconds = 3): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * seconds);
@@ -493,6 +606,7 @@ class StudyAmbientSynth {
       window.clearTimeout(this.ambientTimerId);
       this.ambientTimerId = null;
     }
+    this.restartAmbientTimer = null;
 
     for (const src of this.activeSources) {
       try {
@@ -521,10 +635,7 @@ class StudyAmbientSynth {
   public setVolume(vol01: number): void {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(vol01) ? vol01 : 0.5));
     this.volume = clamped;
-    if (this.ctx && this.masterGain) {
-      const target = clamped * 0.36;
-      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
-    }
+    this.syncMasterGain(0.05);
   }
 
   public start(mode: AmbientMode, vol01: number): void {
@@ -547,7 +658,10 @@ class StudyAmbientSynth {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
+      if (!AudioCtx) {
+        this.dispose();
+        return;
+      }
       try {
         const ctx = new AudioCtx();
         const masterGain = ctx.createGain();
@@ -558,19 +672,37 @@ class StudyAmbientSynth {
       } catch {
         this.ctx = null;
         this.masterGain = null;
+        this.dispose();
         return;
       }
     }
 
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master) return;
-
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    if (!ctx || !master) {
+      this.dispose();
+      return;
     }
 
-    master.gain.setTargetAtTime(this.volume * 0.36, ctx.currentTime, 0.12);
+    this.bindGlobalAudioListeners();
+    this.bindVisibilityListener();
+    this.setTownExternalMute(true);
+
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    if (isHidden) {
+      this.pausedByVisibility = true;
+      if (ctx.state === 'running') {
+        ctx.suspend().catch(() => {});
+      }
+    } else {
+      this.pausedByVisibility = false;
+      const state = ctx.state as string;
+      if (state === 'suspended' || state === 'interrupted') {
+        ctx.resume().catch(() => {});
+      }
+    }
+
+    this.syncMasterGain(0.12);
 
     if (mode === 'rain') {
       this.buildRain(ctx, master);
@@ -637,8 +769,13 @@ class StudyAmbientSynth {
 
     // Occasional gentle windowpane droplet pings
     const scheduleDroplet = () => {
-      if (this.mode !== 'rain' || !this.ctx || !this.masterGain) return;
-      if (this.ctx.state === 'running') {
+      this.ambientTimerId = null;
+      if (this.mode !== 'rain' || !this.ctx || !this.masterGain || this.pausedByVisibility) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.pausedByVisibility = true;
+        return;
+      }
+      if (this.ctx.state === 'running' && !this.isGloballyMuted()) {
         try {
           const now = this.ctx.currentTime;
           const osc = this.ctx.createOscillator();
@@ -677,7 +814,13 @@ class StudyAmbientSynth {
       const nextDelay = 340 + Math.random() * 980;
       this.ambientTimerId = window.setTimeout(scheduleDroplet, nextDelay);
     };
-    this.ambientTimerId = window.setTimeout(scheduleDroplet, 350);
+    this.restartAmbientTimer = () => {
+      if (this.ambientTimerId !== null || this.mode !== 'rain' || this.pausedByVisibility) return;
+      this.ambientTimerId = window.setTimeout(scheduleDroplet, 350);
+    };
+    if (!this.pausedByVisibility) {
+      this.restartAmbientTimer();
+    }
   }
 
   private buildFireplace(ctx: AudioContext, master: GainNode): void {
@@ -715,8 +858,15 @@ class StudyAmbientSynth {
     this.activeNodes.push(rumbleLp, rumbleGain, lfoGain);
 
     const scheduleCrackle = () => {
-      if (this.mode !== 'fireplace' || !this.ctx || !this.masterGain) return;
-      if (this.ctx.state === 'running') {
+      this.ambientTimerId = null;
+      if (this.mode !== 'fireplace' || !this.ctx || !this.masterGain || this.pausedByVisibility) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.pausedByVisibility = true;
+        return;
+      }
+      if (this.ctx.state === 'running' && !this.isGloballyMuted()) {
         try {
           const now = this.ctx.currentTime;
           const burst = this.ctx.createBufferSource();
@@ -766,7 +916,15 @@ class StudyAmbientSynth {
       this.ambientTimerId = window.setTimeout(scheduleCrackle, nextDelay);
     };
 
-    this.ambientTimerId = window.setTimeout(scheduleCrackle, 180);
+    this.restartAmbientTimer = () => {
+      if (this.ambientTimerId !== null || this.mode !== 'fireplace' || this.pausedByVisibility) {
+        return;
+      }
+      this.ambientTimerId = window.setTimeout(scheduleCrackle, 180);
+    };
+    if (!this.pausedByVisibility) {
+      this.restartAmbientTimer();
+    }
   }
 
   private buildStream(ctx: AudioContext, master: GainNode): void {
@@ -829,8 +987,15 @@ class StudyAmbientSynth {
     this.activeNodes.push(bpA, gainA, lfoAGain, bpB, gainB, lfoBGain);
   }
 
+  public stop(): void {
+    this.dispose();
+  }
+
   public dispose(): void {
     this.mode = 'off';
+    this.unbindVisibilityListener();
+    this.unbindGlobalAudioListeners();
+    this.setTownExternalMute(false);
     this.clearActiveGraph();
     if (this.masterGain) {
       try {
@@ -2116,11 +2281,20 @@ export function PomodoroStudyModal({
                   }}
                   title="快捷开关小镇背景音乐"
                   className={`px-btn min-h-0 px-2 py-0.5 text-[10px] ${
-                    bgmStatus.muted ? '' : 'px-btn-accent'
+                    bgmStatus.muted || ambientMode !== 'off' ? '' : 'px-btn-accent'
                   }`}
                 >
-                  <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'music'} size={11} />
-                  <span>{bgmStatus.muted ? 'BGM 已静音' : 'BGM 播放中'}</span>
+                  <PixelUiIcon
+                    name={bgmStatus.muted || ambientMode !== 'off' ? 'mute' : 'music'}
+                    size={11}
+                  />
+                  <span>
+                    {bgmStatus.muted
+                      ? 'BGM 已静音'
+                      : ambientMode !== 'off'
+                        ? 'BGM 已避让'
+                        : 'BGM 播放中'}
+                  </span>
                 </button>
               </div>
 

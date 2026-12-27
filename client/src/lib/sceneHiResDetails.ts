@@ -1,5 +1,6 @@
 import { hash2d } from './pixelRenderer';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+import { loadGameSettings } from './gameSettings';
 import type { TownSeason } from './townSeason';
 
 export const HIRES_W = 1280;
@@ -35,6 +36,7 @@ export interface IndoorHiResOptions {
   musicPlaying: boolean;
   timeMs: number;
   theme?: string;
+  windowTheme?: string;
   season?: TownSeason;
   reducedMotion?: boolean;
 }
@@ -4847,7 +4849,9 @@ export function renderOutdoorHiResOverlay(
   }
 
   // 3. 4-Season atmospheric pixel layer (spring / summer / autumn / winter)
-  renderOutdoorSeasonAtmosphere(ctx, zone, skyMode, season, t);
+  if (loadGameSettings().weatherParticlesEnabled) {
+    renderOutdoorSeasonAtmosphere(ctx, zone, skyMode, season, t);
+  }
 
   // 4. Gentle floating ambient music notes when BGM is playing outdoors
   if (musicPlaying) {
@@ -5858,6 +5862,7 @@ export function renderIndoorHiResOverlay(
     musicPlaying,
     timeMs,
     theme,
+    windowTheme,
     season = 'spring',
   } = opts;
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
@@ -5868,7 +5873,9 @@ export function renderIndoorHiResOverlay(
   ctx.imageSmoothingEnabled = false;
 
   // 0. 4-Season outdoor weather visible strictly through indoor window panes, skylight & glass conservatory
-  renderIndoorWindowSeasonAtmosphere(ctx, room, skyMode, season, resting, theme, t);
+  if (loadGameSettings().weatherParticlesEnabled) {
+    renderIndoorWindowSeasonAtmosphere(ctx, room, skyMode, season, resting, windowTheme ?? theme, t);
+  }
 
   // 1. Room-specific volumetric shafts, hearth/lamp pools & micro-details
   if (room === 'living') {
@@ -5880,7 +5887,9 @@ export function renderIndoorHiResOverlay(
   }
 
   // 1b. Theme-reactive native 1280x720 atmospheric particles (sakura / cyber / space / candy / magic)
-  renderIndoorThemeAtmosphere(ctx, theme, skyMode, resting, t);
+  if (theme) {
+    renderIndoorThemeAtmosphere(ctx, theme, skyMode, resting, t);
+  }
 
   // 2. Live Music Visualizer Notes when musicPlaying === true
   if (musicPlaying) {

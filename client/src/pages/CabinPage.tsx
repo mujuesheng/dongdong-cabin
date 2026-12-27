@@ -72,6 +72,7 @@ import {
   type SideQuestId,
 } from '../lib/storyArcs/sideQuests';
 import { OPEN_LORE_PICKUP_EVENT } from '../lib/storyArcs/worldLoreEggs';
+import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { MainStoryTrackerHud } from '../components/MainStoryTrackerHud';
 import { WorldLorePickupCard } from '../components/WorldLorePickupCard';
 import { tickAutoFarm } from '../lib/farmState';
@@ -344,7 +345,7 @@ function FpsCounterBadge() {
   return (
     <div
       aria-live="off"
-      className="pointer-events-none fixed top-[58px] right-3 z-[35] inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#1a1226]/88 px-2 py-0.5 font-mono text-[11px] font-black text-[#86efac] shadow-[2px_2px_0_#0b0712]"
+      className="pointer-events-none fixed top-[calc(max(0.5rem,var(--safe-top))+48px)] right-[max(0.75rem,var(--safe-right))] z-[35] inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#1a1226]/88 px-2 py-0.5 font-mono text-[11px] font-black text-[#86efac] shadow-[2px_2px_0_#0b0712]"
     >
       <PixelUiIcon name="clock" size={11} />
       <span>{fps} FPS</span>
@@ -1456,6 +1457,10 @@ export function CabinPage() {
   };
 
   const isOutdoor = OUTDOOR_SET.has(zone);
+  const effectiveAtmosphereSkyMode: SkyMode =
+    zone === 'market' || (zone === 'zoo_plaza' && !isMidnightZooCleared())
+      ? 'night'
+      : skyMode;
 
   return (
     <div
@@ -1972,39 +1977,43 @@ export function CabinPage() {
 
       <TownAtmosphereOverlay
         zone={zone}
-        skyMode={skyMode}
+        skyMode={effectiveAtmosphereSkyMode}
         active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
       />
 
       {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
-        <>
-          <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-2 z-20 flex items-center gap-2 md:bottom-3 md:left-3">
-            <div className="px-hud-bar inline-flex">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setShowGameSettings(true);
-                }}
-                title="打开游戏系统设置中心 (F1 / F2)"
-                aria-label="打开游戏系统设置中心"
-                className="px-btn"
-              >
-                <PixelUiIcon name="settings" size={14} />
-                <span>系统设置</span>
-              </button>
-            </div>
+        <div
+          className={`pointer-events-none fixed bottom-[calc(4.1rem+var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center gap-2 md:bottom-[max(0.75rem,var(--safe-bottom))] md:left-[max(0.75rem,var(--safe-left))] ${
+            zone !== 'living' && zone !== 'loft' && zone !== 'sunroom'
+              ? '[@media(max-width:767px)_and_(orientation:landscape)]:bottom-[max(0.5rem,var(--safe-bottom))]'
+              : ''
+          }`}
+        >
+          <div className="px-hud-bar pointer-events-auto inline-flex">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setShowGameSettings(true);
+              }}
+              title="打开游戏系统设置中心 (F1 / F2)"
+              aria-label="打开游戏系统设置中心"
+              className="px-btn"
+            >
+              <PixelUiIcon name="settings" size={14} />
+              <span>系统设置</span>
+            </button>
           </div>
           {autoSaveFlash && (
             <div
               aria-hidden="true"
-              className="pointer-events-none fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-[118px] z-30 inline-flex items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712] md:bottom-3 md:left-[122px]"
+              className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
             >
               <PixelUiIcon name="save" size={12} />
               <span>已自动存档</span>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {storyTheaterState !== null && (
@@ -2050,6 +2059,7 @@ export function CabinPage() {
           </Suspense>
         </ErrorBoundary>
       )}
+      <FpsCounterBadge />
       </div>
 
       {showTitleScreen && (
@@ -2182,6 +2192,7 @@ export function CabinPage() {
             <WorldMapModal
               open={mapOpen}
               currentZone={zone}
+              skyMode={skyMode}
               onSelectZone={navigateToZone}
               onOpenArcade={() => {
                 setMapOpen(false);
@@ -2679,7 +2690,6 @@ export function CabinPage() {
           </Suspense>
         </ErrorBoundary>
       )}
-      <FpsCounterBadge />
       {zone === 'farm' && (
         <style>{`
           .world-viewport > [role="status"][aria-live="polite"].safe-pt {

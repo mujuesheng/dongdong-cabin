@@ -628,6 +628,20 @@ export function drawHdSceneBackdrop(
   return true;
 }
 
+/** Applies the standard indoor Sunset / Night atmospheric glaze over a composited indoor backdrop or clipped patch. */
+export function applyIndoorSkyGlaze(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  skyMode: SkyMode
+): void {
+  if (skyMode === 'day') return;
+  ctx.save();
+  ctx.fillStyle = skyMode === 'sunset' ? 'rgba(251, 146, 60, 0.09)' : 'rgba(15, 23, 62, 0.14)';
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
 /** Applies consistent twilight / moonlight atmospheric grading over extracted terrain, buildings & trees BEFORE emissive lights/fire! */
 export function applyOutdoorTerrainTimeGrade(
   ctx: CanvasRenderingContext2D,

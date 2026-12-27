@@ -1517,7 +1517,7 @@ export function FishingMiniGameModal({
     <div
       ref={dialogRootRef}
       data-px-theme="seaside"
-      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/60 p-2 sm:p-4"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -1532,20 +1532,20 @@ export function FishingMiniGameModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-[min(100%,94dvh)] w-full max-w-[820px] flex-col overflow-hidden"
+        className="px-modal flex max-h-full w-full max-w-[820px] flex-col overflow-hidden"
       >
         {/* Header (strict single-line, zero subtitle) */}
-        <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-1.5 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-2.5 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59]">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59] sm:h-8 sm:w-8">
               <PixelUiIcon name="compass" size={16} />
             </div>
             <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
-              绒溪鱼塘 · 像素垂钓
+              绒溪鱼塘<span className="hidden sm:inline"> · 像素垂钓</span>
             </h2>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {onOpenAquarium && (
               <button
                 type="button"
@@ -1553,13 +1553,15 @@ export function FishingMiniGameModal({
                   handleClose();
                   onOpenAquarium();
                 }}
-                className="px-btn"
+                title="像素水族馆"
+                aria-label="打开像素水族馆"
+                className="px-btn !px-2 sm:!px-3"
               >
                 <PixelUiIcon name="sparkle" size={14} />
-                <span>像素水族馆</span>
+                <span className="hidden sm:inline">像素水族馆</span>
               </button>
             )}
-            <div className="px-plate text-xs sm:text-sm">
+            <div className="px-plate !px-2 text-xs sm:!px-2.5 sm:text-sm">
               <PixelUiIcon name="honey" size={14} />
               <span className="tabular-nums">{coins}</span>
               <span className="hidden text-[10px] font-bold opacity-80 sm:inline">蜜罐币</span>

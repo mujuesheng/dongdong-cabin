@@ -2341,6 +2341,23 @@
   image-rendering: pixelated;
 }
 
+/* Compact 9-slice border width on narrow/short mobile viewports to recover 16px x 16px content room
+ * while preserving desktop 16px frames and nearest-ancestor --px-modal-bw inheritance! */
+@media (max-width: 639px), (max-height: 460px) {
+  [data-px-theme='cabin'],
+  [data-px-theme='magic'],
+  [data-px-theme='dungeon'],
+  [data-px-theme='aurora'],
+  [data-px-theme='mystery'] {
+    --px-modal-bw: 8px;
+  }
+
+  .px-hd-wood-frame,
+  .px-hd-arcane-frame {
+    border-width: 8px;
+  }
+}
+
 /* Progressive-disclosure drawer summaries stay crisp without double native carets */
 .px-modal details > summary::-webkit-details-marker {
   display: none;

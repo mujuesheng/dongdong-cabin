@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, TrainFront, Volume2, VolumeX, X } from 'lucide-react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
+import { EDITION } from '../lib/editionConfig';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import { worldBgmEngine } from '../lib/worldBgm';
@@ -1238,7 +1239,7 @@ export function K404LuxuryLoungeModal({
       {
         id: 'k404-lounge-jazz',
         primaryUrl: loungeTrack.localPath,
-        fallbackUrl: loungeTrack.remoteUrl,
+        fallbackUrl: EDITION.allowExternalAudio ? loungeTrack.remoteUrl : undefined,
       },
       0.6
     );

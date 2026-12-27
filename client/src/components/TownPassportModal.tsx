@@ -858,7 +858,7 @@ export function TownPassportModal({
     <div
       ref={dialogRef}
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全镇冒险者护照' : '东东小镇全站冒险者护照'}
@@ -875,7 +875,7 @@ export function TownPassportModal({
       }}
     >
       {/* Handcrafted Warm-Oak Outer Frame + Warm Cream Editorial Dossier */}
-      <div className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]">
+      <div className="px-modal flex h-[min(100%,760px)] max-h-full w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]">
         {/* ==================== Slim Warm-Oak Header ==================== */}
         <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
@@ -925,13 +925,13 @@ export function TownPassportModal({
 
         {/* ==================== Editorial Master-Detail Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16] lg:flex-row">
-          {/* Left Navigation Sidebar on wide screens; clean wrapping tab bar on narrow screens */}
+          {/* Left Navigation Sidebar on wide screens; single-row scrollable tab bar on narrow screens */}
           <aside
             role="tablist"
             aria-label="手账目录"
-            className="flex shrink-0 flex-row flex-wrap gap-1 border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-2 lg:w-[192px] lg:flex-col lg:flex-nowrap lg:justify-between lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="no-scrollbar touch-pan-x-smooth flex shrink-0 flex-row flex-nowrap gap-1 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-1.5 lg:w-[192px] lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-full flex-row flex-wrap gap-1 lg:flex-col lg:flex-nowrap lg:gap-0.5">
+            <div className="flex w-max flex-row flex-nowrap gap-1 lg:w-full lg:flex-col lg:gap-0.5">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>

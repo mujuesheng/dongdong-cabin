@@ -640,6 +640,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const stoveSectionRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<KitchenPhase>('idle');
   const lockedGradeRef = useRef<CookGrade | null>(null);
@@ -889,6 +890,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     setPhase('cooking');
     soundEngine.playCookSizzle();
     spawnKitchenBurst('steam');
+    window.requestAnimationFrame(() => {
+      stoveSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   }, [showToast, spawnKitchenBurst]);
 
   const handleLiftPot = useCallback(() => {
@@ -1502,7 +1506,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -1517,7 +1521,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
+        className="px-modal h-[min(100%,760px)] max-h-full w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Line Brick-Hearth & Copper Header (zero subtitles) */}
@@ -1570,9 +1574,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         </div>
 
         {/* Compact Single-Strip Farm, Pond Fresh Fish & Stall Status Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-3 py-1 text-[11px] sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e6f7ec] px-1.5 py-0.5 font-bold text-[#14532d]">
+        <div className="no-scrollbar flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-3 py-1 text-[11px] sm:px-4 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:overflow-x-auto [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1">
+            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e6f7ec] px-1.5 py-0.5 font-bold text-[#14532d] [@media(max-height:460px)]:hidden">
               <PixelUiIcon name="spring" size={11} />
               <span>农场收获</span>
               <strong className="font-black tabular-nums">{farmSave.totalHarvested}</strong>
@@ -1584,7 +1588,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </span>
 
             <span
-              className="inline-flex items-center gap-1 border-2 border-[#0369a1] bg-[#e0f2fe] px-1.5 py-0.5 font-bold text-[#0c4a6e]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-2 border-[#0369a1] bg-[#e0f2fe] px-1.5 py-0.5 font-bold text-[#0c4a6e]"
               title="钓获鱼类自动补充鲜鱼库存，制作海鲜菜谱时免食材费并加宽 25% 完美火候区"
             >
               <PixelUiIcon name="sparkle" size={11} />
@@ -1592,13 +1596,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               <strong className="font-black tabular-nums text-[#0369a1]">
                 ×{freshFishStock}
               </strong>
-              <span className="hidden text-[11px] font-bold text-[#0369a1] sm:inline">
+              <span className="hidden text-[11px] font-bold text-[#0369a1] sm:inline [@media(max-height:460px)]:hidden">
                 (鱼鉴 {caughtFishSpeciesCount}/{FISH_SPECIES.length})
               </span>
             </span>
 
             <span
-              className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-1.5 py-0.5 font-bold text-[#14532d]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-2 border-[#15803d] bg-[#dcfce7] px-1.5 py-0.5 font-bold text-[#14532d]"
               title="收获成熟农场作物自动补充鲜蔬库存，制作农产菜谱时免食材费并加宽 25% 完美火候区"
             >
               <PixelUiIcon name="spring" size={11} />
@@ -1609,13 +1613,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 font-black tabular-nums text-[#78350f]">
+          <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-2 border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 font-black tabular-nums text-[#78350f]">
               <PixelUiIcon name="coin" size={11} />
               <span>今日摆摊余 {sellStatus.remainingToday}/{sellStatus.limit}</span>
             </span>
             {ramianLv5Active && (
-              <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dbeafe] px-1.5 py-0.5 font-black text-[#1e3a8a]">
+              <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dbeafe] px-1.5 py-0.5 font-black text-[#1e3a8a] [@media(max-height:460px)]:hidden">
                 <PixelUiIcon name="star" size={11} />
                 <span>拉面 Lv.5 保底高星</span>
               </span>
@@ -2082,7 +2086,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
           {/* RIGHT: 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
           <div className="flex min-h-0 flex-col gap-1.5 lg:col-span-5 lg:overflow-y-auto pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
-            <div className="px-card flex shrink-0 flex-col overflow-hidden">
+            <div ref={stoveSectionRef} className="px-card flex shrink-0 flex-col overflow-hidden">
               {/* Hearth Title Strip */}
               <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2.5 py-1 text-[#fff3d1] [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-black">

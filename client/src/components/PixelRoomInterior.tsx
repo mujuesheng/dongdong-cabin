@@ -57,6 +57,7 @@ import {
   claimDailyActivityReward,
   FISH_SPECIES,
   getTownHoneyCoins,
+  hasClaimedDailyActivityToday,
   loadTownMeta,
   recordStarDiscovery,
   STAR_CONSTELLATIONS,
@@ -691,7 +692,16 @@ export function PixelRoomInterior({
   const [selectedStarId, setSelectedStarId] = useState<string>(OBSERVATORY_CONSTELLATION_IDS[0]);
   const [discoveredStars, setDiscoveredStars] = useState<string[]>(() => loadTownMeta().discoveredStars);
   const [wishMessage, setWishMessage] = useState<string | null>(null);
-  const [wishClaimedToday, setWishClaimedToday] = useState(false);
+  const [wishClaimedToday, setWishClaimedToday] = useState(() =>
+    hasClaimedDailyActivityToday('observatory_wish' as DailyCozyActivityId, 1)
+  );
+  useEffect(() => {
+    if (observatoryOpen) {
+      setWishClaimedToday(
+        hasClaimedDailyActivityToday('observatory_wish' as DailyCozyActivityId, 1)
+      );
+    }
+  }, [observatoryOpen]);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [activeBlessing, setActiveBlessing] = useState<DailyFortuneBlessingDef | null>(
     () => getActiveDailyFortuneBlessing()
@@ -2879,7 +2889,8 @@ export function PixelRoomInterior({
           resting: s.resting,
           musicPlaying: s.musicOn,
           timeMs,
-          theme: s.decor.wallFloor,
+          theme: s.room === 'living' ? s.decor.wallFloor : undefined,
+          windowTheme: s.room === 'living' ? s.decor.curtains : undefined,
           season: s.season,
         });
         shot?.finish();
@@ -3496,7 +3507,7 @@ export function PixelRoomInterior({
                     <span>高考六科</span>
                   </button>
                 )}
-                {onOpenCSQuiz && (
+                {EDITION.hasStudyFeatures && onOpenCSQuiz && (
                   <button
                     type="button"
                     onClick={() => {

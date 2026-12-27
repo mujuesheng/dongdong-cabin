@@ -1106,7 +1106,7 @@ export function CharacterStudioModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1131,13 +1131,13 @@ export function CharacterStudioModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-5xl"
+        className="px-modal h-[min(100%,720px)] max-h-full w-full max-w-5xl"
       >
         {/* Warm Oak Cabin Header (Strictly Single-Line flex-nowrap) */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelUiIcon name="dressup" size={18} />
-            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+            <PixelUiIcon name="dressup" size={18} className="shrink-0" />
+            <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-lg">
               魔法穿衣镜
             </h2>
           </div>
@@ -1150,10 +1150,12 @@ export function CharacterStudioModal({
                 soundEngine.playClick();
                 setTab('character');
               }}
-              className={`px-btn whitespace-nowrap ${tab === 'character' ? 'px-btn-accent' : ''}`}
+              title="像素小人"
+              aria-label="像素小人"
+              className={`px-btn !px-2 whitespace-nowrap sm:!px-3 ${tab === 'character' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="dressup" size={14} />
-              <span>像素小人</span>
+              <span className="hidden sm:inline">像素小人</span>
             </button>
             <button
               type="button"
@@ -1162,10 +1164,12 @@ export function CharacterStudioModal({
                 soundEngine.playClick();
                 setTab('pet');
               }}
-              className={`px-btn whitespace-nowrap ${tab === 'pet' ? 'px-btn-accent' : ''}`}
+              title="宠物屋"
+              aria-label="宠物屋"
+              className={`px-btn !px-2 whitespace-nowrap sm:!px-3 ${tab === 'pet' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={14} />
-              <span>宠物屋</span>
+              <span className="hidden sm:inline">宠物屋</span>
             </button>
             <button
               type="button"

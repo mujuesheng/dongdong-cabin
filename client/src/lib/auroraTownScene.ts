@@ -17,6 +17,7 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { loadGameSettings } from './gameSettings';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -4268,7 +4269,9 @@ export function renderAuroraTownScene(
     drawAuroraCabinHearthPools(ctx, fxT, skyMode, manorCleared);
     drawRisingSteamPlumes(ctx, AURORA_HD_CHIMNEY_STEAM, fxTimeMs);
     drawWaterSparkles(ctx, AURORA_HD_LAKE_SPARKLE_BOX, 12, fxTimeMs, '#bae6fd', 91);
-    drawFarHdSnowLayer(ctx, fxT);
+    if (loadGameSettings().weatherParticlesEnabled) {
+      drawFarHdSnowLayer(ctx, fxT);
+    }
     return;
   }
 
@@ -4279,7 +4282,9 @@ export function renderAuroraTownScene(
   drawAuroraSkyAndPeaks(ctx, t, skyMode);
 
   // 2. Far snowfall drifting gently behind buildings & pines
-  drawFarSnowLayer(ctx, t);
+  if (loadGameSettings().weatherParticlesEnabled) {
+    drawFarSnowLayer(ctx, t);
+  }
 
   // 3. Cached Multi-Tone Sculpted Snowdrifts, Holly Shrubs & Continuous Cobblestone Promenade
   const terrain = getTerrainCache(skyMode);

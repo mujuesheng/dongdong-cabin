@@ -189,7 +189,7 @@ export type ProjectileKind =
 
 export type MeteorStyle = 'star' | 'crimsonRock' | 'lunarCrescent' | 'kitsuneComet';
 
-export const MAX_SUMMON_SLOTS = 10;
+export const MAX_SUMMON_SLOTS = 14;
 
 export type FurryWeaponId = string;
 

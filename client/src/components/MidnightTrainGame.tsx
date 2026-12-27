@@ -633,7 +633,7 @@ export function MidnightTrainGame({
         {
           id: 'k404-midnight-train',
           primaryUrl: track.localPath,
-          fallbackUrl: track.remoteUrl,
+          fallbackUrl: EDITION.allowExternalAudio ? track.remoteUrl : undefined,
         },
         0.55
       );

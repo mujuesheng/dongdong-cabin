@@ -544,7 +544,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/60 p-3 sm:p-5"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/60"
       onPointerDown={(e) => {
         backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -607,21 +607,21 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-4xl"
+        className="px-modal max-h-full w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+        <div className="px-modal-head flex-nowrap gap-2 px-3 py-2 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] sm:h-9 sm:w-9">
               <PixelUiIcon name="treasure" size={18} />
             </div>
-            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+            <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-lg">
               幸运扭蛋机
             </h2>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
             {onOpen3DViewer && (
               <button
                 type="button"
@@ -633,13 +633,15 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   onClose();
                   onOpen3DViewer(focusedPrize?.item.id ?? 'avatar');
                 }}
-                className="px-btn"
+                title="3D 展柜"
+                aria-label="打开 3D 展柜"
+                className="px-btn !px-2 sm:!px-3"
               >
                 <PixelUiIcon name="cube3d" size={14} />
-                <span>3D 展柜</span>
+                <span className="hidden sm:inline">3D 展柜</span>
               </button>
             )}
-            <div className="px-plate text-xs sm:text-sm">
+            <div className="px-plate !px-2 text-xs sm:!px-2.5 sm:text-sm">
               <PixelUiIcon name="honey" size={14} />
               <span className="tabular-nums">{coins}</span>
             </div>

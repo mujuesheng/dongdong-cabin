@@ -5,6 +5,7 @@ import type { HdSceneId } from './hdSceneBackdrop';
 import { drawModularSpriteBottom, getModularImage } from './modularHdSprites';
 import { SINGLE_HD_BBOXES } from './modularHdBboxes';
 import { hash2d, px, rect } from './pixelRenderer';
+import { loadGameSettings } from './gameSettings';
 
 /**
  * Pure-Integer Live Motion Engine for Unified 1280×720 HD Pixel-Art Scenes.
@@ -316,6 +317,7 @@ export function drawAmbientSceneParticles(
   timeMs: number,
   skyMode: SkyMode
 ): void {
+  if (!loadGameSettings().weatherParticlesEnabled) return;
   for (let i = 0; i < count; i++) {
     const h1 = hash2d(i, 101);
     const h2 = hash2d(i, 211);
@@ -551,7 +553,7 @@ export function drawHdSceneLiveMotion(
 
   // --- 3 STORY LANDMARKS ---
   if (sceneId === 'landmark_school') {
-    drawAmbientSceneParticles(ctx, 'sakura', 12, timeMs, skyMode);
+    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 18 : 12, timeMs, skyMode);
     return;
   }
 
@@ -564,6 +566,7 @@ export function drawHdSceneLiveMotion(
       const fy = Math.round(234 - Math.sin(p * Math.PI) * 18 + p * 30);
       rect(ctx, fx, fy, 2, 2, '#e0f2fe');
     }
+    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 16 : 10, timeMs, skyMode);
     return;
   }
 

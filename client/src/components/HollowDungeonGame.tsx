@@ -8064,6 +8064,15 @@ export function HollowDungeonGame({
       if (isFirstKill && en.hp <= 0 && en.kind === 'boss') {
         sim.bossHazards = [];
         sim.enemyProjectiles = [];
+        for (const other of sim.enemies) {
+          if (other.id.startsWith('boss_esc_') && other.hp > 0) {
+            other.hp = 0;
+            sim.killedEnemyIds.add(other.id);
+            delete sim.enemyRemainingHp[other.id];
+            spawnParticles(other.x, other.y - other.h * 0.5, '#cbd5e1', 8, 2.6, 0.05);
+            spawnRing(other.x, other.y - other.h * 0.5, 22, '#fef08a', 200);
+          }
+        }
         const map = floorMapRef.current;
         const prog = floorProgressRef.current;
         if (isFirstKill) {
@@ -8860,11 +8869,16 @@ export function HollowDungeonGame({
 
       if (shrine.kind === 'tavern') {
         spawnInteractAnim('tavern', shrine.x, shrine.y - 20, '#fbbf24', 1180);
+        const maxAgi = getTalentMaxLevel('agility');
+        const maxWp = getTalentMaxLevel('weaponPower');
+        const bRules = getBindingRules();
+        const hpCap = bRules.maxHpCap ?? 12;
         const drinks = [
           {
             name: '浓缩咖啡',
+            eligible: talentsRef.current.agility < maxAgi,
             apply: () => {
-              const nextT = { ...talentsRef.current, agility: Math.min(3, talentsRef.current.agility + 1) };
+              const nextT = { ...talentsRef.current, agility: Math.min(maxAgi, talentsRef.current.agility + 1) };
               setTalents(nextT);
               talentsRef.current = nextT;
             },
@@ -8873,22 +8887,22 @@ export function HollowDungeonGame({
           },
           {
             name: '草莓牛奶',
+            eligible: sim.maxHp < hpCap || (!bRules.noHeal && sim.hp < sim.maxHp),
             apply: () => {
-              const bRules = getBindingRules();
-              const hpCap = bRules.maxHpCap ?? 12;
               sim.maxHp = Math.min(hpCap, sim.maxHp + 1);
               if (!bRules.noHeal) {
                 sim.hp = Math.min(sim.maxHp, sim.hp + 2);
               }
             },
             desc:
-              getBindingRules().noHeal || getBindingRules().maxHpCap !== null
+              bRules.noHeal || bRules.maxHpCap !== null
                 ? '风味醇厚！（神居束缚生效，跳过锁血/回血增幅）'
                 : '最大生命值 +1 并回复 2 格生命！',
             color: '#fb7185',
           },
           {
             name: '抹茶拿铁',
+            eligible: sim.critChance < 0.75,
             apply: () => {
               sim.critChance = Math.min(0.75, sim.critChance + 0.12);
             },
@@ -8897,8 +8911,12 @@ export function HollowDungeonGame({
           },
           {
             name: '血橙特调',
+            eligible: talentsRef.current.weaponPower < maxWp,
             apply: () => {
-              const nextT = { ...talentsRef.current, weaponPower: talentsRef.current.weaponPower + 1 };
+              const nextT = {
+                ...talentsRef.current,
+                weaponPower: Math.min(maxWp, talentsRef.current.weaponPower + 1),
+              };
               setTalents(nextT);
               talentsRef.current = nextT;
             },
@@ -8906,7 +8924,26 @@ export function HollowDungeonGame({
             color: '#fb923c',
           },
         ];
-        const drink = drinks[Math.floor(Math.random() * drinks.length)];
+        const eligibleDrinks = drinks.filter((d) => d.eligible);
+        const fallbackDrink = {
+          name: '星光秘酿',
+          apply: () => {
+            if (!bRules.noHeal && sim.hp < sim.maxHp) {
+              sim.hp = Math.min(sim.maxHp, sim.hp + 2);
+            }
+            sim.soul = bRules.maxSoulCap;
+            runBonusesRef.current.bonusCritChance += 0.08;
+          },
+          desc:
+            !bRules.noHeal && sim.hp < sim.maxHp
+              ? '全天赋已满！额外回复 2 格生命、补满灵魂且本局暴击率 +8%！'
+              : '全天赋已满！补满灵魂且本局暴击率额外 +8%！',
+          color: '#c084fc',
+        };
+        const drink =
+          eligibleDrinks.length > 0
+            ? eligibleDrinks[Math.floor(Math.random() * eligibleDrinks.length)]
+            : fallbackDrink;
         drink.apply();
         spawnText(shrine.x, shrine.y - 46, `畅饮 ${drink.name}!`, drink.color, true);
         showLootBanner(`福瑞酒馆特调：${drink.name}`, drink.desc);
@@ -11162,6 +11199,7 @@ export function HollowDungeonGame({
               pierceLeft: curWeapon.pierce ?? 3,
               bouncesLeft: curWeapon.bounces ?? 0,
               gravity: 0,
+              explosionRadius: curWeapon.explosionRadius,
               burn: curWeapon.burn,
               homing: curWeapon.homing,
               hitIds: new Set(),
@@ -11601,7 +11639,7 @@ export function HollowDungeonGame({
               life: 2100,
               spin: i * 1.4,
               visualScale: mageChargeT > 0.05 ? 1 + mageChargeT * 1.05 : 1,
-              explosionRadius: Math.round(52 * (1 + mageChargeT * 0.95)),
+              explosionRadius: Math.round((curWeapon.explosionRadius ?? 52) * (1 + mageChargeT * 0.95)),
               colorCore: curWeapon.colorCore,
               colorOuter: curWeapon.colorOuter,
               rainbow: curWeapon.rainbow,
@@ -12200,7 +12238,7 @@ export function HollowDungeonGame({
           const aimCos = Math.cos(aimAng);
           const aimSin = Math.sin(aimAng);
           sim.soul -= 25;
-          sim.spellCooldownMs = 420;
+          sim.spellCooldownMs = Math.max(180, Math.round(420 / Math.max(0.5, moveRelic.chargeSpeedMult)));
           sim.vx -= aimCos * 2.8;
           addShake(sim.cam, 4.0, 140, -aimCos, -aimSin);
           soundEngine.playDash();
@@ -14013,8 +14051,10 @@ export function HollowDungeonGame({
           const dist = Math.hypot(dx, dy);
           if (dist < 155 && dist > 6) {
             const pull = en.kind === 'boss' ? 0.45 : 1.85;
-            en.x += (dx / dist) * pull * step;
-            if (en.kind === 'fungalSpore' || en.kind === 'astralMage') en.y += (dy / dist) * pull * step;
+            en.x = Math.max(28, Math.min(room.width - 28, en.x + (dx / dist) * pull * step));
+            if (!en.grounded && en.kind !== 'boss') {
+              en.y = Math.max(48, Math.min(room.height - 48, en.y + (dy / dist) * pull * step));
+            }
           }
           if (dist < bh.radius + 20 && bh.tickCdMs <= 0) {
             damageEnemy(en, bh.damage, bh.colorOuter || '#c084fc', dx >= 0 ? 1 : -1, false, {
@@ -14407,9 +14447,11 @@ export function HollowDungeonGame({
           if (nextFrostBucket < prevFrostBucket && en.hp > 0) {
             damageEnemy(en, 0.75, '#38bdf8', en.x >= sim.px ? 1 : -1, false, {
               lightHit: true,
+              quietHit: true,
               knockScale: 0,
               soulOrbs: 0,
               skipWeaponTalent: true,
+              skipThunderChain: true,
             });
             pixelFxRef.current.spawn('ice_shatter', en.x, en.y - en.h * 0.45, {
               scale: Math.max(0.45, Math.min(0.9, en.h / 42)),
@@ -14427,9 +14469,11 @@ export function HollowDungeonGame({
           if (nextPoisonBucket < prevPoisonBucket && en.hp > 0) {
             damageEnemy(en, 0.85, '#4ade80', en.x >= sim.px ? 1 : -1, false, {
               lightHit: true,
+              quietHit: true,
               knockScale: 0,
               soulOrbs: 0,
               skipWeaponTalent: true,
+              skipThunderChain: true,
             });
             pixelFxRef.current.spawn('acid_splash', en.x, en.y - en.h * 0.4, {
               scale: Math.max(0.45, Math.min(0.88, en.h / 42)),
@@ -14447,9 +14491,11 @@ export function HollowDungeonGame({
           if (nextBurnBucket < prevBurnBucket && en.hp > 0) {
             damageEnemy(en, 0.7, '#fb923c', en.x >= sim.px ? 1 : -1, false, {
               lightHit: true,
+              quietHit: true,
               knockScale: 0,
               soulOrbs: 0,
               skipWeaponTalent: true,
+              skipThunderChain: true,
             });
             // Contour-hugging pixel flames + smoke + embers from patch-gg/pixelfx!
             pixelFxRef.current.spawn('status_burning', en.x, en.y, {
@@ -15112,6 +15158,9 @@ export function HollowDungeonGame({
           continue;
         }
 
+        // Hovering telegraph spears (time_stop_barrage / spear_array) cannot hurt, graze, or trigger dodge before firing!
+        if (pr.delayedLockMs !== undefined && !pr.lockedFired) continue;
+
         // Forgiving core hurtbox (~25% smaller than visual sprite) + thrilling Bullet Graze micro-reward!
         const projDist = Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18));
         const forgivingHitR = Math.max(8, hitR - 3.5);
@@ -15164,7 +15213,7 @@ export function HollowDungeonGame({
         sim.enemyProjectiles.push(...newlySplitEnemyProjs);
       }
       sim.enemyProjectiles = sim.enemyProjectiles.filter(
-        (p) => p.life > 0 && p.x > 0 && p.x < room.width && p.y > 0 && p.y < room.height
+        (p) => p.life > 0 && p.x > 0 && p.x < room.width && p.y > -64 && p.y < room.height
       );
 
       const dropRelic = getRelicBonuses();
@@ -15180,7 +15229,7 @@ export function HollowDungeonGame({
             endlessTowerRef.current.active && endlessTowerRef.current.affixId === 'blessed' ? 4 : 0;
           sim.soul = Math.min(
             getBindingRules().maxSoulCap,
-            sim.soul + Math.round(8 * mageSoulMult) + blessedSoulBonus
+            sim.soul + Math.round(8 * mageSoulMult * dropRelic.chargeSpeedMult) + blessedSoulBonus
           );
           orb.life = 0;
         } else {

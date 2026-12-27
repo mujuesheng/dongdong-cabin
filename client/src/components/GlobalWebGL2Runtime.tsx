@@ -968,7 +968,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       data-px-theme="dungeon"
       data-webgl2-control="true"
       style={{
-        right: 'calc(max(0px, (100vw - min(100vw, 100dvh * 16 / 9)) / 2) + 6px)',
+        right: 'max(var(--safe-right, 0px), calc(max(0px, (100vw - min(100vw, 100dvh * 16 / 9)) / 2) + 6px))',
       }}
       className="fixed top-[44%] z-[45] flex -translate-y-1/2 items-center select-none"
     >

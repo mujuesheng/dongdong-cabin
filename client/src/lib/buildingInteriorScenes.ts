@@ -170,7 +170,7 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
       '风伯爷爷的黄铜护目镜亮晶晶的',
       '石磨转起来好有节奏感呀～',
     ],
-    welcomeToast: '踏入农场风车塔！听听巨型木齿轮的节拍，转动石磨磨小麦，或向山羊技师「风伯」讨教机械心得',
+    welcomeToast: '踏入农场风车塔！听听巨型木齿轮的节拍，转动石磨磨小麦，或向老獾技师「风伯」讨教机械心得',
   },
   school_interior: {
     id: 'school_interior',
@@ -242,7 +242,7 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
       '黑胶唱机正放着慵懒的海风爵士乐',
       '珠珠头顶的厨师贝雷帽软萌软萌的',
     ],
-    welcomeToast: '欢迎光临海獭阿浪小馆！来吧台细品海盐焦糖拿铁、随黑胶爵士摇摆，或找海豹学徒「珠珠」聊聊甜点',
+    welcomeToast: '欢迎光临海獭阿浪小馆！来吧台细品海盐焦糖拿铁、随黑胶爵士摇摆，或找橘猫学徒「珠珠」聊聊甜点',
   },
   lighthouse_interior: {
     id: 'lighthouse_interior',
@@ -918,7 +918,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
     {
       id: 'npc_fengbo',
       emoji: '◆',
-      label: '山羊老技师「风伯」',
+      label: '老獾技师「风伯」',
       shortLabel: '风伯',
       subLabel: '聊天 / 每日问候礼',
       x: 444,
@@ -1024,7 +1024,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
     {
       id: 'npc_mili',
       emoji: '◆',
-      label: '图书管理员仓鼠「米粒」',
+      label: '图书管理员垂耳兔「米粒」',
       shortLabel: '米粒',
       subLabel: '聊天 / 每日问候礼',
       x: 392,
@@ -1112,7 +1112,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
     {
       id: 'npc_chenrui',
       emoji: '◆',
-      label: '大堂安保杜宾「陈锐」',
+      label: '大堂安保柴犬「陈锐」',
       shortLabel: '陈锐',
       subLabel: '聊天 / 每日问候礼',
       x: 172,
@@ -1218,7 +1218,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
     {
       id: 'npc_zhuzhu',
       emoji: '◆',
-      label: '甜点海豹学徒「珠珠」',
+      label: '甜点橘猫学徒「珠珠」',
       shortLabel: '珠珠',
       subLabel: '聊天 / 每日问候礼',
       x: 422,
@@ -1580,7 +1580,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       h: 76,
       tagX: 320,
       tagY: 180,
-      walkX: 320,
+      walkX: 284,
       walkY: 284,
       accent: '#34d399',
       kind: 'prop',
@@ -1597,7 +1597,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       h: 58,
       tagX: 320,
       tagY: 194,
-      walkX: 320,
+      walkX: 332,
       walkY: 284,
       accent: '#60a5fa',
       kind: 'npc',
@@ -2147,7 +2147,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 5, 39 + bob, 2, 2, '#be185d');
     drawCuteEyes(31 + bob, '#78350f');
   } else if (npcId === 'npc_fengbo') {
-    // 山羊老技师「风伯」: Silver-bearded mountain goat in leather machinist apron & brass goggles!
+    // 老獾技师「风伯」: Badger machinist in leather apron & brass goggles (fallback renderer)
     drawShoes('#451a03', '#334155');
     // Slate machinist shirt + rich leather apron
     fillPixelEllipse(c, cx, 59 + bob, 11, 14, '#475569');
@@ -2238,7 +2238,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 3, 30 + bob, 1, 7, '#cbd5e1');
     rect(c, cx + 9, 30 + bob, 1, 7, '#cbd5e1');
   } else if (npcId === 'npc_mili') {
-    // 图书管理员仓鼠「米粒」: Petite golden hamster in cream cardigan holding stacked textbooks!
+    // 图书管理员垂耳兔「米粒」: Lop-eared bunny librarian in cream cardigan holding stacked textbooks (fallback renderer)
     const hBob = bob + 5; // slightly petite & cute!
     drawShoes('#92400e', '#fef3c7');
     // Cozy cream knit cardigan + pleated skirt
@@ -2308,7 +2308,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     px(c, cx + 1, 37 + bob, '#f472b6'); // dainty pink nose
     drawCuteEyes(31 + bob, '#10b981'); // sparkling emerald eyes
   } else if (npcId === 'npc_chenrui') {
-    // 大堂安保杜宾「陈锐」: Tall dark Doberman in sharp black suit, earpiece & silver badge!
+    // 大堂安保柴犬「陈锐」: Shiba Inu security officer in sharp dark suit, earpiece & silver badge (fallback renderer)
     drawShoes('#09090b', '#18181b', true);
     // Broad tailored black security suit + crisp white shirt + slate tie
     fillPixelEllipse(c, cx, 56 + bob, 13, 15, '#18181b');
@@ -2343,7 +2343,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 4, 34 + bob, 3, 2, '#09090b'); // sleek black nose
     drawCuteEyes(29 + bob, '#f59e0b');
   } else if (npcId === 'npc_zhuzhu') {
-    // 甜点海豹学徒「珠珠」: Adorable cream baby seal in striped baker's apron & chef beret!
+    // 甜点橘猫学徒「珠珠」: Orange tabby pastry apprentice in striped baker's apron & chef beret (fallback renderer)
     // Cute seal flipper tail behind
     fillPixelEllipse(c, cx - 15, 76 + bob, 7, 4, '#e2e8f0');
     drawShoes('#0284c7', '#f1f5f9');
@@ -3662,25 +3662,7 @@ function drawSchoolInteriorScene(
   ctx.arc(312, 142, 14, 0, Math.PI * 2);
   ctx.stroke();
   // Cute little chalk fox sketch on right side (brightens up when drawn!)
-  const fx = 368;
-  const fy = 144;
-  ctx.strokeStyle = chalkFoxDrawn ? '#fef08a' : 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = chalkFoxDrawn ? 1.4 : 1;
-  ctx.beginPath();
-  ctx.moveTo(fx - 12, fy - 4);
-  ctx.lineTo(fx - 10, fy - 16);
-  ctx.lineTo(fx - 2, fy - 8);
-  ctx.lineTo(fx + 4, fy - 8);
-  ctx.lineTo(fx + 10, fy - 16);
-  ctx.lineTo(fx + 12, fy - 4);
-  ctx.lineTo(fx, fy + 8);
-  ctx.closePath();
-  ctx.stroke();
-  if (chalkFoxDrawn) {
-    rect(ctx, fx - 5, fy - 3, 2, 2, '#fef08a');
-    rect(ctx, fx + 3, fy - 3, 2, 2, '#fef08a');
-    px(ctx, fx, fy + 2, '#fda4af');
-  }
+  drawSchoolChalkFox(ctx, 368, 144, chalkFoxDrawn);
   ctx.restore();
   if (hoveredId === 'chalkboard') {
     drawSoftGlow(ctx, 312, 132, 102, 46, '74,222,128', 0.2, 2);
@@ -6747,6 +6729,33 @@ function drawTavernInteriorScene(
   }
 }
 
+function drawSchoolChalkFox(
+  ctx: CanvasRenderingContext2D,
+  fx: number,
+  fy: number,
+  drawn: boolean
+): void {
+  ctx.save();
+  ctx.strokeStyle = drawn ? '#fef08a' : 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = drawn ? 1.4 : 1;
+  ctx.beginPath();
+  ctx.moveTo(fx - 12, fy - 4);
+  ctx.lineTo(fx - 10, fy - 16);
+  ctx.lineTo(fx - 2, fy - 8);
+  ctx.lineTo(fx + 4, fy - 8);
+  ctx.lineTo(fx + 10, fy - 16);
+  ctx.lineTo(fx + 12, fy - 4);
+  ctx.lineTo(fx, fy + 8);
+  ctx.closePath();
+  ctx.stroke();
+  if (drawn) {
+    rect(ctx, fx - 5, fy - 3, 2, 2, '#fef08a');
+    rect(ctx, fx + 3, fy - 3, 2, 2, '#fef08a');
+    px(ctx, fx, fy + 2, '#fda4af');
+  }
+  ctx.restore();
+}
+
 export function renderBuildingInteriorScene(
   ctx: CanvasRenderingContext2D,
   params: BuildingInteriorRenderParams
@@ -6825,6 +6834,9 @@ export function renderBuildingInteriorScene(
       ) {
         drawProceduralBarnHen(ctx, 472, 158 + henBob);
       }
+    }
+    if (buildingId === 'school_interior' && chalkFoxDrawn) {
+      drawSchoolChalkFox(ctx, 368, 142, true);
     }
   } else {
     switch (buildingId) {

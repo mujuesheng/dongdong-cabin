@@ -319,8 +319,12 @@ export function PixelSceneTransition({
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onChange = (ev: MediaQueryListEvent) => setReducedMotion(ev.matches);
     setReducedMotion(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
   }, []);
 
   if (phase === 'idle') {

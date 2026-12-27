@@ -1401,6 +1401,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   onOpenMap,
 }) => {
   const sceneRootRef = useRef<HTMLDivElement | null>(null);
+  const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const hoveredRef = useRef<string | null>(null);
@@ -1422,6 +1423,26 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   onChangeZoneRef.current = onChangeZone;
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
   const lastInteractAtRef = useRef(0);
+
+  // Center panoramic stage horizontally on portrait viewports (404 Zoo Gate centered at x=320)
+  useEffect(() => {
+    let rafId = 0;
+    const centerStage = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const el = stageScrollRef.current;
+        if (!el) return;
+        el.scrollLeft = Math.max(0, Math.round((el.scrollWidth - el.clientWidth) / 2));
+      });
+    };
+    centerStage();
+    window.addEventListener('resize', centerStage);
+    return () => {
+      window.removeEventListener('resize', centerStage);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   useEffect(() => {
     const syncZooCleared = () => {
@@ -2004,7 +2025,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       className="px-theme-zoo game-no-select relative h-full w-full overflow-hidden bg-[#060914] text-[var(--px-fg)] select-none"
     >
       {/* Full-Bleed Responsive 16:9 Stage (edge-to-edge on desktop/landscape, pannable on portrait) */}
-      <div className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden">
+      <div
+        ref={stageScrollRef}
+        className="world-stage-scroll no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
+      >
         <div className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
@@ -2020,8 +2044,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       </div>
 
       {/* Floating Crisp Pixel-Bevel Top HUD Bar */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 pt-[max(0.65rem,var(--safe-top))] pr-[max(0.75rem,var(--safe-right))] pl-[max(0.75rem,var(--safe-left))]">
-        <div className="px-hud-bar pointer-events-auto flex min-w-0 items-center gap-1.5">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center justify-between gap-1 sm:gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
+        <div className="px-hud-bar pointer-events-auto flex min-w-0 items-center gap-1.5 overflow-hidden max-sm:gap-1 max-sm:px-1.5">
           <button
             type="button"
             onClick={(e) => {
@@ -2030,21 +2054,21 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
               onChangeZone('market');
             }}
             title="返回夜市广场"
-            className="px-btn"
+            className="px-btn shrink-0 max-sm:gap-1 max-sm:px-1.5"
           >
             <PixelUiIcon name="door" size={14} />
             <span>← 夜市</span>
           </button>
-          <span className="px-plate inline-flex items-center gap-1 truncate">
+          <span className="px-plate inline-flex min-w-0 items-center gap-1 overflow-hidden max-sm:px-1.5">
             <PixelUiIcon name={zooCleared ? 'sparkle' : 'paw'} size={13} />
-            <span className="truncate">{zooCleared ? '404星海园' : '404动物园'}</span>
+            <span className="min-w-0 truncate">{zooCleared ? '404星海园' : '404动物园'}</span>
           </span>
         </div>
 
-        <div className="px-hud-bar pointer-events-auto flex shrink-0 items-center gap-1.5">
-          <span className="px-plate inline-flex items-center gap-1" title="蜜罐币">
+        <div className="px-hud-bar pointer-events-auto flex shrink-0 items-center gap-1.5 max-sm:gap-1 max-sm:px-1.5">
+          <span className="px-plate inline-flex shrink-0 items-center gap-1 tabular-nums max-sm:px-1.5" title="蜜罐币">
             <PixelUiIcon name="honey" size={12} />
-            <span>{coins}</span>
+            <span className="tabular-nums">{coins}</span>
           </span>
           <button
             type="button"
@@ -2054,7 +2078,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
               onOpenMap();
             }}
             title="世界地图"
-            className="px-btn"
+            className="px-btn shrink-0 max-sm:gap-1 max-sm:px-1.5"
           >
             <PixelUiIcon name="map" size={14} />
             <span>地图</span>

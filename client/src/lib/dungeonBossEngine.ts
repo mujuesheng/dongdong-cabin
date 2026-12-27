@@ -880,7 +880,8 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     } else if (rt.moveStage === 'active') {
       en.vy += 0.44 * step;
       en.x = clampArenaX(room, en.x + en.vx * step);
-      en.y += en.vy * step;
+      en.y = Math.max(54, en.y + en.vy * step);
+      if (en.y <= 54 && en.vy < 0) en.vy = 0;
       spawnAfterimage(en.x, en.y, bossCol);
       // Downward plunge pre-impact danger glint so players can time jump / dash iframes cleanly!
       if (en.vy > 1.8 && en.y < en.homeFloorY - 6) {
@@ -2069,7 +2070,7 @@ function fireMeteorRain(
         : loX + ((i - 1.5 + Math.random() * 0.5) / Math.max(1, count - 2)) * (hiX - loX);
     spawnProjectile({
       x: sx,
-      y: topY - (i % 3) * 14,
+      y: Math.max(6, topY - (i % 3) * 10),
       vx: (px - sx) * 0.009 + (Math.random() - 0.5) * 1.6,
       vy: spd * (0.76 + Math.random() * 0.28),
       life: 2700 + (i % 3) * 240,
@@ -2633,14 +2634,12 @@ export function updateAndCheckBossHazards(
   hitKind?: BossArenaHazard['kind'];
   pullX: number;
   pullY: number;
-  pogoWheels: Array<{ x: number; y: number; r: number }>;
 } {
   let hit = false;
   let sourceX = px;
   let hitKind: BossArenaHazard['kind'] | undefined;
   let pullX = 0;
   let pullY = 0;
-  const pogoWheels: Array<{ x: number; y: number; r: number }> = [];
   const pCx = px;
   const pCy = py - 15;
   const canHurt = dashInvulnMs <= 0;
@@ -2685,7 +2684,6 @@ export function updateAndCheckBossHazards(
         h.x = maxX;
         h.vx = -Math.abs(h.vx);
       }
-      pogoWheels.push({ x: h.x, y: h.y, r: h.radius });
     } else if (h.kind === 'phantom_clone') {
       h.x += h.vx * step;
       h.y += h.vy * step;
@@ -2768,7 +2766,7 @@ export function updateAndCheckBossHazards(
     }
   }
 
-  return { hit, sourceX, hitKind, pullX, pullY, pogoWheels };
+  return { hit, sourceX, hitKind, pullX, pullY };
 }
 
 // ============================================================================

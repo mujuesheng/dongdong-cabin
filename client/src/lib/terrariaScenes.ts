@@ -1,11 +1,13 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import {
+  applyIndoorSkyGlaze,
   applyOutdoorTerrainTimeGrade,
   drawHdSceneBackdrop,
   getLoadedHdSceneImage,
   resolveSeasonalOutdoorSceneId,
   type HdSceneId,
 } from './hdSceneBackdrop';
+import { loadGameSettings } from './gameSettings';
 import { drawHdSceneLiveMotion, drawSwayingIndependentTree, resolveCanonicalTrainVisuals } from './hdSceneLiveMotion';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
@@ -465,6 +467,9 @@ const SEASONAL_PALETTES: Record<TownSeason, Record<SkyMode, OutdoorHiResPalette>
 export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRenderState) {
   ctx.imageSmoothingEnabled = false;
   const season: TownSeason = s.season ?? 'spring';
+  const reducedMotion = Boolean(s.reducedMotion);
+  const fxTimeMs = reducedMotion ? 0 : s.timeMs;
+  const weatherParticlesEnabled = loadGameSettings().weatherParticlesEnabled;
   const outdoorSceneId: HdSceneId = resolveSeasonalOutdoorSceneId(s.zone, season);
   // Preload spring fallback & current seasonal plate; fall back cleanly to spring while a seasonal plate loads
   const drawnScene =
@@ -505,11 +510,11 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     // === TRUE MULTI-LAYER SCENE GRAPH EXTRACTED 1:1 FROM COMPLETE HD SCENES ===
     if (s.zone === 'yard') {
       // L1: Independent root-anchored swaying seasonal pine & deciduous trees (ZERO sky/mountain dragging!)
-      drawSwayingIndependentTree(ctx, 'props', pineTree, 88.5, 227.5, 83, 96, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', pineTree, 88.5, 227.5, 83, 96, fxTimeMs, {
         phase: 0.4,
         swayAmp: 0.026,
       });
-      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 550.5, 237.5, 96, 98, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 550.5, 237.5, 96, 98, fxTimeMs, {
         phase: 2.1,
         swayAmp: 0.032,
       });
@@ -517,7 +522,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       drawModularSpriteBottom(ctx, 'buildings', 'ext_yard_cabin', 318, 281.5, 371, 211);
     } else if (s.zone === 'pond') {
       // L1: Independent root-anchored swaying seasonal weeping willow overhanging the pond
-      drawSwayingIndependentTree(ctx, 'props', willowTree, 56.5, 232, 118, 126, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', willowTree, 56.5, 232, 118, 126, fxTimeMs, {
         phase: 0.8,
         swayAmp: 0.036,
         speed: 0.0013,
@@ -527,7 +532,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // L2b: Subtle integer-pixel submerged piling shadows & animated waterline foam/ripples (y=269..274, zero shadowBlur)
       ctx.save();
       const pierPilingXs = [355, 386, 415, 444, 464] as const;
-      const pierRippleStep = Math.floor(s.timeMs / 280);
+      const pierRippleStep = Math.floor(fxTimeMs / 280);
       // Soft dark-teal water contact shadow band beneath the pier overhang
       ctx.fillStyle = 'rgba(12, 42, 64, 0.34)';
       ctx.fillRect(348, 269, 118, 2);
@@ -556,15 +561,15 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       ctx.restore();
     } else if (s.zone === 'farm') {
       // L1: Independent 100% complete unclipped seasonal swaying trees (layered naturally with zero cropped edges!)
-      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 18, 236, 62, 60, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 18, 236, 62, 60, fxTimeMs, {
         phase: 0.3,
         swayAmp: 0.03,
       });
-      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 576, 240, 56, 64, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 576, 240, 56, 64, fxTimeMs, {
         phase: 1.9,
         swayAmp: 0.028,
       });
-      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 618, 242, 60, 58, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 618, 242, 60, 58, fxTimeMs, {
         phase: 3.1,
         swayAmp: 0.032,
         flipX: true,
@@ -574,7 +579,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_planter', 322, 271.5, 259, 79);
       drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_windmill', 512, 254, 91, 161.5);
       // L2b: Live rotating HD windmill sails mounted on the exact bronze hub (510, 134)
-      const bladeAngle = (s.timeMs / 2600) % (Math.PI * 2);
+      const bladeAngle = (fxTimeMs / 2600) % (Math.PI * 2);
       drawModularSpriteCentered(ctx, 'buildings', 'bld_windmill_blades', 510, 134, 108, 108, {
         rotation: bladeAngle,
       });
@@ -590,16 +595,16 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         const cx = FARM_BED_COLS[col] + subOffset;
         const by = FARM_BED_ROWS[row];
         const sz = stage === 0 ? 18 : stage === 1 ? 24 : stage === 2 ? 30 : 34;
-        const sway = stage >= 2 ? Math.round(Math.sin(s.timeMs / 680 + i * 1.1)) : 0;
+        const sway = stage >= 2 ? Math.round(Math.sin(fxTimeMs / 680 + i * 1.1)) : 0;
         drawModularSpriteBottom(ctx, 'props', `farm_crop_stage${stage}`, cx + sway, by, sz, sz);
       }
     } else if (s.zone === 'station') {
       // L0b: 5 independent 100% complete unclipped seasonal swaying trees behind the steel railway tracks!
-      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 28, 226, 64, 62, s.timeMs, { phase: 0.2, swayAmp: 0.032 });
-      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 73, 226, 52, 58, s.timeMs, { phase: 1.4, swayAmp: 0.028 });
-      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 522, 226, 62, 60, s.timeMs, { phase: 2.3, swayAmp: 0.032, flipX: true });
-      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 572, 226, 56, 64, s.timeMs, { phase: 3.5, swayAmp: 0.028, flipX: true });
-      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 618, 226, 58, 56, s.timeMs, { phase: 4.4, swayAmp: 0.032 });
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 28, 226, 64, 62, fxTimeMs, { phase: 0.2, swayAmp: 0.032 });
+      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 73, 226, 52, 58, fxTimeMs, { phase: 1.4, swayAmp: 0.028 });
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 522, 226, 62, 60, fxTimeMs, { phase: 2.3, swayAmp: 0.032, flipX: true });
+      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 572, 226, 56, 64, fxTimeMs, { phase: 3.5, swayAmp: 0.028, flipX: true });
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 618, 226, 58, 56, fxTimeMs, { phase: 4.4, swayAmp: 0.032 });
 
       // Preload pixel-exact foreground station plate (snow-capped winter version in winter!)
       const stationFgId: HdSceneId = season === 'winter' ? 'outdoor_station_fg_winter' : 'outdoor_station_fg';
@@ -657,7 +662,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       }
 
       // Layer 3: Stationmaster Owl Ticket Agent 阿得/阿彻 sitting visibly inside the wooden arched ticket window!
-      const agentBob = Math.round(Math.sin(s.timeMs * 0.0042) * 0.8);
+      const agentBob = Math.round(Math.sin(fxTimeMs * 0.0042) * 0.8);
       ctx.save();
       ctx.beginPath();
       ctx.rect(209, 172, 45, 30);
@@ -665,7 +670,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       drawNb3Sprite(ctx, 'booth_owl_ticket_agent', 231, 216 + agentBob, {
         facing: 'right',
         moving: false,
-        timeMs: s.timeMs,
+        timeMs: fxTimeMs,
         scale: 0.76,
         drawShadow: false,
         entityKey: 'station_owl_ticket_agent',
@@ -679,12 +684,12 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       ctx.beginPath();
       ctx.rect(0, 0, WORLD_W, 199);
       ctx.clip();
-      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 142, 204, 148, 140, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 142, 204, 148, 140, fxTimeMs, {
         phase: 1.1,
         swayAmp: 0.026,
         flipX: true,
       });
-      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 314, 204, 154, 146, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 314, 204, 154, 146, fxTimeMs, {
         phase: 2.8,
         swayAmp: 0.028,
       });
@@ -695,11 +700,11 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // L2b: Spotless NB3 wooden stargazing observation deck + chalkboard + brass telescope (all gaps transparent!)
       drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_deck', 454, 238, 144, 92);
       // L2c: 2 complete unclipped grand seasonal trees framing Mount Fuji (ZERO flat cut edges!)
-      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 26, 244, 168, 160, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 26, 244, 168, 160, fxTimeMs, {
         phase: 0.3,
         swayAmp: 0.032,
       });
-      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 598, 242, 174, 164, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 598, 242, 174, 164, fxTimeMs, {
         phase: 2.1,
         swayAmp: 0.032,
         flipX: true,
@@ -741,12 +746,12 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       const upperCableY = (wx: number) => {
         const u = wx / WORLD_W;
         const sag = Math.sin(u * Math.PI);
-        return Math.round(3 + sag * 33 + Math.sin(s.timeMs * 0.0015 + u * 3.1) * 0.7 * sag);
+        return Math.round(3 + sag * 33 + Math.sin(fxTimeMs * 0.0015 + u * 3.1) * 0.7 * sag);
       };
       const lowerCableY = (wx: number) => {
         const u = wx / WORLD_W;
         const sag = Math.sin(u * Math.PI);
-        return Math.round(25 + sag * 40 + Math.sin(s.timeMs * 0.0018 + u * 3.4 + 0.8) * 0.9 * sag);
+        return Math.round(25 + sag * 40 + Math.sin(fxTimeMs * 0.0018 + u * 3.4 + 0.8) * 0.9 * sag);
       };
 
       // Draw crisp lower catenary wire & 15 festive pixel triangular bunting flags
@@ -759,7 +764,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         const fx = Math.round(20 + f * 42.8);
         const fy = lowerCableY(fx) + 1;
         const col = MARKET_BUNTING_COLORS[f % MARKET_BUNTING_COLORS.length]!;
-        const flutter = Math.round(Math.sin(s.timeMs * 0.0034 + f * 0.9) * 1.1);
+        const flutter = Math.round(Math.sin(fxTimeMs * 0.0034 + f * 0.9) * 1.1);
         ctx.save();
         ctx.fillStyle = '#241030';
         ctx.beginPath();
@@ -787,14 +792,13 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       }
 
       // Hang 11 copies of our spotless single extracted red lantern, each pendulum-swinging smoothly from its hook!
-      const marketAnimMs = s.reducedMotion ? 0 : s.timeMs;
       for (let i = 0; i < 11; i++) {
         const lx = Math.round(32 + i * 57.6);
         const ly = upperCableY(lx);
-        const swing = s.reducedMotion ? 0 : Math.sin(s.timeMs * 0.0021 + i * 0.85) * 0.055;
+        const swing = reducedMotion ? 0 : Math.sin(fxTimeMs * 0.0021 + i * 0.85) * 0.055;
 
         // Stepped-pixel concentric warm gold dithered light pool behind each lantern (zero shadowBlur, zero ctx.arc, zero alloc!)
-        drawPixelLanternPool(ctx, lx, (ly + 15) | 0, 16, 0.32, marketAnimMs, i * 1.4);
+        drawPixelLanternPool(ctx, lx, (ly + 15) | 0, 16, 0.32, fxTimeMs, i * 1.4);
 
         ctx.save();
         ctx.translate(lx, ly);
@@ -807,25 +811,26 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     // L3b: Apply consistent Sunset / Moonlight atmospheric grading over terrain, buildings & trees
     // (leaves the real starry sky & sunset clouds pure AND leaves Layer 4 emissive windows/lamps/campfire brightly glowing!)
     const effectivePhase = s.zone === 'market' ? 'night' : s.skyMode;
-    const reducedMotion = Boolean(s.reducedMotion);
     if (s.zone !== 'market') {
       applyOutdoorTerrainTimeGrade(ctx, WORLD_W, WORLD_H, s.skyMode);
       // Crisp integer-pixel golden-hour rim warmth & subtle slanted light shafts
-      drawGoldenHourRimPass(ctx, WORLD_W, WORLD_H, season, s.skyMode, s.timeMs, reducedMotion);
+      drawGoldenHourRimPass(ctx, WORLD_W, WORLD_H, season, s.skyMode, fxTimeMs, reducedMotion);
     }
 
     // L3c: Crisp stepped-pixel evening lantern & warm window glow pools (zero shadowBlur / zero gradient alloc)
-    drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], effectivePhase, s.timeMs, reducedMotion);
+    drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], effectivePhase, fxTimeMs, reducedMotion);
 
     // L4: Pure-additive live atmospheric motion & warm emissive lights ON TOP (campfire flames, glowing windows/lamps, steam, water glints)
-    drawHdSceneLiveMotion(ctx, outdoorSceneId, s.timeMs, s.skyMode, { season });
+    drawHdSceneLiveMotion(ctx, outdoorSceneId, fxTimeMs, s.skyMode, { season });
 
     // L4b: Layered integer-pixel seasonal weather particles (2-tone sakura, blinking fireflies/sun-motes, 3x2/2x3 maple leaves, parallax snow)
-    drawSeasonalWeatherParticles(ctx, WORLD_W, WORLD_H, season, effectivePhase, s.timeMs, {
-      reducedMotion,
-      density: s.zone === 'market' ? 0.45 : 0.72,
-      seedOffset: OUTDOOR_ZONE_PARTICLE_SEEDS[s.zone],
-    });
+    if (weatherParticlesEnabled) {
+      drawSeasonalWeatherParticles(ctx, WORLD_W, WORLD_H, season, effectivePhase, fxTimeMs, {
+        reducedMotion,
+        density: s.zone === 'market' ? 0.45 : 0.72,
+        seedOffset: OUTDOOR_ZONE_PARTICLE_SEEDS[s.zone],
+      });
+    }
     return;
   }
 
@@ -945,14 +950,15 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     rect(ctx, 0, 0, WORLD_W, WORLD_H, pal.amb);
     ctx.restore();
   }
-  const fallbackReduced = Boolean(s.reducedMotion);
-  drawGoldenHourRimPass(ctx, WORLD_W, WORLD_H, season, s.skyMode, s.timeMs, fallbackReduced);
-  drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], s.skyMode, s.timeMs, fallbackReduced);
-  drawSeasonalWeatherParticles(ctx, WORLD_W, WORLD_H, season, s.skyMode, s.timeMs, {
-    reducedMotion: fallbackReduced,
-    density: 0.95,
-    seedOffset: OUTDOOR_ZONE_PARTICLE_SEEDS[s.zone],
-  });
+  drawGoldenHourRimPass(ctx, WORLD_W, WORLD_H, season, s.skyMode, fxTimeMs, reducedMotion);
+  drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], s.skyMode, fxTimeMs, reducedMotion);
+  if (weatherParticlesEnabled) {
+    drawSeasonalWeatherParticles(ctx, WORLD_W, WORLD_H, season, s.skyMode, fxTimeMs, {
+      reducedMotion,
+      density: 0.95,
+      seedOffset: OUTDOOR_ZONE_PARTICLE_SEEDS[s.zone],
+    });
+  }
 }
 
 export interface IndoorRenderState {
@@ -975,12 +981,16 @@ function getLivingThemeSceneId(theme: RoomDecorConfig['wallFloor']): HdSceneId {
 }
 
 const LIVING_MIX_SLOT_RECTS: readonly (readonly [keyof RoomDecorConfig, number, number, number, number])[] = [
-  ['bookshelf', 68, 22, 98, 178],
-  ['curtains', 236, 36, 118, 94],
-  ['fireplace', 324, 78, 118, 120],
-  ['desk', 166, 108, 96, 104],
-  ['lamp', 512, 68, 44, 130],
-  ['bed', 516, 132, 122, 138],
+  ['bookshelf', 66, 20, 98, 180],
+  ['curtains', 236, 36, 118, 90],
+  ['fireplace', 354, 88, 88, 112],
+  ['fireplace', 320, 162, 34, 38],
+  ['desk', 166, 108, 70, 104],
+  ['desk', 236, 126, 28, 86],
+  ['lamp', 512, 68, 42, 64],
+  ['lamp', 518, 132, 30, 68],
+  ['bed', 548, 132, 90, 138],
+  ['bed', 506, 200, 42, 70],
   ['rug', 200, 236, 240, 86],
 ];
 
@@ -1027,9 +1037,15 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
             octx.setTransform(2, 0, 0, 2, 0, 0);
             octx.imageSmoothingEnabled = false;
             const drewBase =
-              drawHdSceneBackdrop(octx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }) ||
+              drawHdSceneBackdrop(octx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, {
+                isIndoor: true,
+                deferTimeTint: true,
+              }) ||
               (targetSceneId !== 'indoor_living' &&
-                drawHdSceneBackdrop(octx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }));
+                drawHdSceneBackdrop(octx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, {
+                  isIndoor: true,
+                  deferTimeTint: true,
+                }));
             if (drewBase) {
               for (const [slot, rx, ry, rw, rh] of LIVING_MIX_SLOT_RECTS) {
                 const slotTheme = s.decor[slot];
@@ -1042,6 +1058,7 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
                 const sh = Math.round((rh / WORLD_H) * slotImg.naturalHeight);
                 octx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
               }
+              applyIndoorSkyGlaze(octx, WORLD_W, WORLD_H, s.skyMode);
               if (livingMixPlateCache.size >= MAX_LIVING_MIX_PLATES) {
                 const oldest = livingMixPlateCache.keys().next().value;
                 if (oldest !== undefined) {
@@ -1070,13 +1087,16 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
   }
 
   if (!hdIndoorDrawn) {
+    const hasCustomLivingSlots =
+      s.room === 'living' && LIVING_MIX_SLOT_RECTS.some(([slot]) => s.decor[slot] !== s.decor.wallFloor);
+    const baseOpts = hasCustomLivingSlots ? { isIndoor: true, deferTimeTint: true } : { isIndoor: true };
     hdIndoorDrawn =
-      drawHdSceneBackdrop(ctx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }) ||
+      drawHdSceneBackdrop(ctx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, baseOpts) ||
       (s.room === 'living' &&
         targetSceneId !== 'indoor_living' &&
-        drawHdSceneBackdrop(ctx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }));
+        drawHdSceneBackdrop(ctx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, baseOpts));
 
-    if (hdIndoorDrawn && s.room === 'living') {
+    if (hdIndoorDrawn && hasCustomLivingSlots) {
       // Fallback per-slot blit while individual mix-and-match plates are still warming up
       for (const [slot, rx, ry, rw, rh] of LIVING_MIX_SLOT_RECTS) {
         const slotTheme = s.decor[slot];
@@ -1091,9 +1111,10 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
         } else {
-          drawHdSceneBackdrop(ctx, slotSceneId, 0, 0, s.skyMode, { isIndoor: true });
+          drawHdSceneBackdrop(ctx, slotSceneId, 0, 0, s.skyMode, { isIndoor: true, deferTimeTint: true });
         }
       }
+      applyIndoorSkyGlaze(ctx, WORLD_W, WORLD_H, s.skyMode);
     }
   }
 
@@ -1131,6 +1152,14 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
           const sh = Math.round((64 / WORLD_H) * bedImg.naturalHeight);
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(bedImg, sx, sy, sw, sh, 546, 188, 88, 64);
+          if (s.skyMode !== 'day') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(546, 188, 88, 64);
+            ctx.clip();
+            applyIndoorSkyGlaze(ctx, WORLD_W, WORLD_H, s.skyMode);
+            ctx.restore();
+          }
         }
       }
 

@@ -2083,11 +2083,11 @@ export function PixelCoralIsland({
               </rect>
             ))}
           </svg>
+
+          {/* ========== KOI-DENSITY PARTICLE BURST OVERLAY ========== */}
+          <KoiParticleOverlay ref={koiRef} zIndexClass="z-10" />
         </div>
       </div>
-
-      {/* ========== KOI-DENSITY PARTICLE BURST OVERLAY ========== */}
-      <KoiParticleOverlay ref={koiRef} zIndexClass="z-40" />
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
@@ -2143,8 +2143,8 @@ export function PixelCoralIsland({
       )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
-      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
-        <div className="px-hud-bar pointer-events-auto min-w-0">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1 sm:gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
+        <div className="px-hud-bar pointer-events-auto min-w-0 overflow-hidden max-sm:gap-0.5 max-sm:px-1">
           <button
             type="button"
             onClick={(e) => {
@@ -2153,7 +2153,7 @@ export function PixelCoralIsland({
               onOpenMap();
             }}
             title="世界地图"
-            className="px-btn"
+            className="px-btn shrink-0 max-sm:gap-0.5 max-sm:px-1"
           >
             <PixelUiIcon name="map" size={14} />
             <span>地图</span>
@@ -2167,18 +2167,18 @@ export function PixelCoralIsland({
               onReturnSeaside();
             }}
             title="乘船返回海滨镇"
-            className="px-btn"
+            className="px-btn shrink-0 max-sm:gap-0.5 max-sm:px-1"
           >
             <PixelUiIcon name="door" size={14} />
             <span>返回</span>
           </button>
 
-          <span className="px-plate min-w-0">
-            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+          <span className="px-plate min-w-0 overflow-hidden max-sm:gap-1 max-sm:px-1">
+            <span className="hidden min-w-0 items-center gap-1 overflow-hidden min-[430px]:inline-flex">
               <PixelUiIcon name="summer" size={13} />
-              <span className="truncate">珊瑚岛</span>
+              <span className="min-w-0 truncate">珊瑚岛</span>
             </span>
-            <span className="shrink-0 opacity-45">·</span>
+            <span className="hidden shrink-0 opacity-45 min-[430px]:inline">·</span>
             <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
               <span className="tabular-nums">{coins}</span>
@@ -2187,7 +2187,7 @@ export function PixelCoralIsland({
 
           <span
             title={exploreTitle}
-            className={`px-plate shrink-0 whitespace-nowrap tabular-nums ${
+            className={`px-plate hidden shrink-0 whitespace-nowrap tabular-nums sm:inline-flex ${
               exploreComplete ? '!border-amber-400 !bg-amber-950/90 !text-amber-200' : ''
             }`}
           >
@@ -2198,7 +2198,7 @@ export function PixelCoralIsland({
           </span>
         </div>
 
-        <div className="px-hud-bar pointer-events-auto shrink-0">
+        <div className="px-hud-bar pointer-events-auto shrink-0 max-sm:gap-1 max-sm:px-1">
           {onOpenPhoto && (
             <button
               type="button"

@@ -320,6 +320,11 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio errors
     }
+    try {
+      syncInstanceAmbientVolume(this.ambienceVolume);
+    } catch {
+      // Guard external ambient volume sync
+    }
     this.applyNightGain(0.08);
     this.applyAmbienceGain(0.08);
     if (this.isPlaying) {
