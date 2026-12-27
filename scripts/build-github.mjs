@@ -39,10 +39,11 @@ const includeUploads = process.argv.includes('--include-uploads');
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function runStep(cmd, args, cwd, extraEnv = {}) {
-  const res = spawnSync(cmd, args, {
+  const isNode = cmd === 'node';
+  const res = spawnSync(isNode ? process.execPath : cmd, args, {
     cwd,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell: isNode ? false : process.platform === 'win32',
     env: { ...process.env, ...extraEnv },
   });
   if (res.error) {
@@ -53,6 +54,71 @@ function runStep(cmd, args, cwd, extraEnv = {}) {
     err.exitCode = res.status ?? 1;
     throw err;
   }
+}
+
+function buildNotFoundRedirectHtml() {
+  return `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>正在跳转...</title>
+    <script>
+      (function () {
+        var loc = window.location;
+        var pathname = loc.pathname || '/';
+        var search = loc.search || '';
+        var hash = loc.hash || '';
+        var isGithubIo = /\\.github\\.io$/i.test(loc.hostname || '');
+        var segments = pathname.split('/').filter(Boolean);
+
+        function buildTarget(rootPath, subPath) {
+          var normalizedRoot = rootPath.endsWith('/') ? rootPath : rootPath + '/';
+          if (hash && hash !== '#') {
+            return normalizedRoot + hash;
+          }
+          var cleanSub = subPath.replace(/^\\/+/, '');
+          if (!cleanSub || cleanSub === '404.html' || cleanSub === 'index.html') {
+            return normalizedRoot;
+          }
+          return normalizedRoot + '#/' + cleanSub + search;
+        }
+
+        function redirectTo(target) {
+          if (target && target !== loc.pathname + loc.search + loc.hash) {
+            loc.replace(target);
+          }
+        }
+
+        if (isGithubIo && segments.length >= 1) {
+          var projectRoot = '/' + segments[0] + '/';
+          var projectSub = segments.slice(1).join('/');
+          var fallbackTarget = buildTarget('/', segments.join('/'));
+          var projectTarget = buildTarget(projectRoot, projectSub);
+          if (typeof window.fetch === 'function') {
+            window
+              .fetch(projectRoot + 'index.html', { method: 'HEAD' })
+              .then(function (res) {
+                redirectTo(res && res.ok ? projectTarget : fallbackTarget);
+              })
+              .catch(function () {
+                redirectTo(segments.length > 1 ? projectTarget : fallbackTarget);
+              });
+            return;
+          }
+          redirectTo(segments.length > 1 ? projectTarget : fallbackTarget);
+          return;
+        }
+
+        redirectTo(buildTarget('/', segments.join('/')));
+      })();
+    </script>
+  </head>
+  <body>
+    <p>页面正在跳转至首页，如未自动跳转请点击 <a href="./">返回首页</a> 或 <a href="/">站点根目录</a>。</p>
+  </body>
+</html>
+`;
 }
 
 let cleanedUp = false;
@@ -110,7 +176,7 @@ try {
         `[build-github] Expected static Vite output missing: ${indexHtml}`
       );
     }
-    fs.copyFileSync(indexHtml, path.join(DIST_STATIC_DIR, '404.html'));
+    fs.writeFileSync(path.join(DIST_STATIC_DIR, '404.html'), buildNotFoundRedirectHtml(), 'utf8');
     fs.writeFileSync(path.join(DIST_STATIC_DIR, '.nojekyll'), '', 'utf8');
 
     const cnameSrc = path.join(ROOT_DIR, 'CNAME');

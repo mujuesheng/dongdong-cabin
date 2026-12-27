@@ -25,7 +25,6 @@ import {
 import {
   consumeFreshCropForCooking,
   consumeFreshFishForCooking,
-  decrementPantryDishCount,
   ensureLegacyPantryMigrationSettled,
   getActiveFriendPerks,
   getFreshCropStock,
@@ -658,26 +657,39 @@ export function decrementCookedPantryCount(recipeId: string, count = 1): number 
 }
 
 /**
- * Consumes 1 portion of a cooked dish from `cookedPantry` (e.g. when feeding a pet in PetCareModal)
- * and decrements the matching unit from `townGameplayLoop.dishPantry` to prevent double-usage.
+ * Consumes 1 portion of a cooked dish from the unified pantry (`dishPantry` + `cookedPantry`),
+ * e.g. when feeding a pet in PetCareModal, keeping both maps decremented in lockstep with
+ * transactional rollback if either storage write fails.
  */
 export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryResult {
   const current = loadCookingState();
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
-  const prevCount = safeId ? (current.cookedPantry?.[safeId] ?? 0) : 0;
-  if (!safeId || prevCount <= 0) {
+  if (!safeId) {
     return {
       ok: false,
       remaining: 0,
       state: current,
     };
   }
-  const nextCount = prevCount - 1;
+  const prevCooked = current.cookedPantry?.[safeId] ?? 0;
+  const loopState = loadGameplayLoopState();
+  const prevLoop = loopState.dishPantry[safeId] ?? 0;
+  if (prevCooked <= 0 && prevLoop <= 0) {
+    return {
+      ok: false,
+      remaining: 0,
+      state: current,
+    };
+  }
+
+  const nextLoopCount = prevLoop > 0 ? prevLoop - 1 : 0;
+  const nextCookedCount = prevLoop > 0 ? nextLoopCount : Math.max(0, prevCooked - 1);
+
   const nextPantry: Record<string, number> = {
     ...(current.cookedPantry ?? {}),
   };
-  if (nextCount > 0) {
-    nextPantry[safeId] = nextCount;
+  if (nextCookedCount > 0) {
+    nextPantry[safeId] = nextCookedCount;
   } else {
     delete nextPantry[safeId];
   }
@@ -685,17 +697,52 @@ export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryRe
     ...current,
     cookedPantry: nextPantry,
   });
+
+  if (prevLoop > 0) {
+    const nextDishPantry: Record<string, number> = {
+      ...loopState.dishPantry,
+    };
+    if (nextLoopCount > 0) {
+      nextDishPantry[safeId] = nextLoopCount;
+    } else {
+      delete nextDishPantry[safeId];
+    }
+    const nextLoopState: GameplayLoopState = {
+      ...loopState,
+      dishPantry: nextDishPantry,
+    };
+    if (!saveGameplayLoopState(nextLoopState)) {
+      return {
+        ok: false,
+        remaining: Math.max(prevLoop, prevCooked),
+        state: current,
+      };
+    }
+    if (!saveCookingState(nextState)) {
+      saveGameplayLoopState(loopState);
+      return {
+        ok: false,
+        remaining: Math.max(prevLoop, prevCooked),
+        state: current,
+      };
+    }
+    return {
+      ok: true,
+      remaining: nextLoopCount,
+      state: nextState,
+    };
+  }
+
   if (!saveCookingState(nextState)) {
     return {
       ok: false,
-      remaining: prevCount,
+      remaining: prevCooked,
       state: current,
     };
   }
-  decrementPantryDishCount(safeId, 1);
   return {
     ok: true,
-    remaining: nextCount,
+    remaining: nextCookedCount,
     state: nextState,
   };
 }
@@ -1166,9 +1213,7 @@ export function recordCookOutcome(
     };
     const nextCookedPantry: Record<string, number> = {
       ...baseCookedPantry,
-      ...(pantryAddedCount > 0
-        ? { [recipe.id]: (baseCookedPantry[recipe.id] ?? 0) + pantryAddedCount }
-        : {}),
+      ...(nextDishCount > 0 ? { [recipe.id]: nextDishCount } : {}),
     };
     const nextState = sanitizeCookingState({
       cookedCounts: nextCookedCounts,

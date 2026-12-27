@@ -774,10 +774,13 @@ export function FurryArcadeHubModal({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [recordRev, setRecordRev] = useState(0);
   const [claimFlash, setClaimFlash] = useState(false);
+  const [canScrollToolbarLeft, setCanScrollToolbarLeft] = useState(false);
+  const [canScrollToolbarRight, setCanScrollToolbarRight] = useState(false);
   const directLaunchRef = useRef(false);
   const backdropDownRef = useRef(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
 
   const availableGameIds = useMemo(
     () => getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures),
@@ -957,6 +960,30 @@ export function FurryArcadeHubModal({
       return getArcadeMasteryTier(playCount).stars >= 3;
     });
   }, [categoryAndSearchGames, masteryFilter, metaSummary.playedCounts]);
+
+  useEffect(() => {
+    if (!open || activeMini) return;
+    const el = toolbarRef.current;
+    if (!el) return;
+    const updateScrollCues = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setCanScrollToolbarLeft((prev) => (prev === left ? prev : left));
+      setCanScrollToolbarRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    const rafId = window.requestAnimationFrame(updateScrollCues);
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    ro?.observe(el);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [open, activeMini, activeCat, masteryFilter, searchQuery]);
 
   if (!open) return null;
 
@@ -1226,7 +1253,39 @@ export function FurryArcadeHubModal({
               </div>
 
               {/* Unified Single-Row Category + Mastery + Search Toolbar */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:overflow-x-auto [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1">
+              <div className="relative shrink-0 border-b border-[#dfd6c5] bg-[#f8f3e8]">
+                {canScrollToolbarLeft && (
+                  <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent pr-3 pl-0.5">
+                    <button
+                      type="button"
+                      aria-label="向左滚动工具栏"
+                      onClick={() => {
+                        toolbarRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                      }}
+                      className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#d8cebc] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440]"
+                    >
+                      ‹
+                    </button>
+                  </div>
+                )}
+                {canScrollToolbarRight && (
+                  <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent pr-0.5 pl-3">
+                    <button
+                      type="button"
+                      aria-label="向右滚动工具栏"
+                      onClick={() => {
+                        toolbarRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                      }}
+                      className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#d8cebc] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440]"
+                    >
+                      ›
+                    </button>
+                  </div>
+                )}
+              <div
+                ref={toolbarRef}
+                className="no-scrollbar flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:overflow-x-auto [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1"
+              >
                 <div className="flex items-center gap-1 overflow-x-auto [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:overflow-visible">
                   {ARCADE_CATEGORIES.map((cat) => {
                     const isActive = activeCat === cat.id;
@@ -1328,6 +1387,7 @@ export function FurryArcadeHubModal({
                     </button>
                   )}
                 </div>
+              </div>
               </div>
 
               {/* Clean Handcrafted Cartridge Grid (ZERO Rainbow Gradients) */}

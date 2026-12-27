@@ -1542,9 +1542,9 @@ class WorldBgmEngine {
       const globalMuted = this.muted || this.externalMuteSources.has('android_background');
       if (isTownAmbient) {
         setInstanceAmbientMuted(effectiveMuted);
-      } else if (effectiveMuted && globalMuted) {
+      } else if (globalMuted) {
         setInstanceAmbientMuted(true);
-      } else if (!effectiveMuted && globalMuteChanged && !globalMuted) {
+      } else if (globalMuteChanged && !globalMuted) {
         setInstanceAmbientMuted(false);
       }
     } catch {

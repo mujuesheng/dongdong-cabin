@@ -2231,7 +2231,7 @@ export function PixelPhotoStudioModal({
         <div
           className={
             activeTab === 'studio'
-              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:p-4'
+              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 lg:overflow-clip [[data-px-fullscreen=true]_&]:lg:p-4'
               : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [[data-px-fullscreen=true]_&]:lg:p-5'
           }
         >

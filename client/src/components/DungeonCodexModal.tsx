@@ -922,9 +922,36 @@ export function DungeonCodexModal({
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const tablistRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
+  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const el = tablistRef.current;
+    if (!el) return;
+    const updateScrollCues = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setCanScrollTabsLeft((prev) => (prev === left ? prev : left));
+      setCanScrollTabsRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    const rafId = window.requestAnimationFrame(updateScrollCues);
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    ro?.observe(el);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [open]);
 
   const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
@@ -1419,7 +1446,83 @@ export function DungeonCodexModal({
           </div>
 
             {/* ======================== 5-Tab Single-Line Compact Switcher ======================== */}
-            <div className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-[#DFD6C5] bg-[#F8F3E8] px-2.5 py-1.5 sm:gap-1.5 sm:px-4">
+            <div className="relative shrink-0 border-b border-[#DFD6C5] bg-[#F8F3E8]">
+              {canScrollTabsLeft && (
+                <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#F8F3E8] via-[#F8F3E8]/90 to-transparent pr-3 pl-0.5">
+                  <button
+                    type="button"
+                    aria-label="向左滚动标签"
+                    onClick={() => {
+                      tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                    }}
+                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#D8CEBC] bg-[#FFFDF8] text-sm leading-none font-bold text-[#3B2F22] shadow-xs hover:border-[#1E6B52] hover:text-[#1E6B52]"
+                  >
+                    ‹
+                  </button>
+                </div>
+              )}
+              {canScrollTabsRight && (
+                <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#F8F3E8] via-[#F8F3E8]/90 to-transparent pr-0.5 pl-3">
+                  <button
+                    type="button"
+                    aria-label="向右滚动标签"
+                    onClick={() => {
+                      tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                    }}
+                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#D8CEBC] bg-[#FFFDF8] text-sm leading-none font-bold text-[#3B2F22] shadow-xs hover:border-[#1E6B52] hover:text-[#1E6B52]"
+                  >
+                    ›
+                  </button>
+                </div>
+              )}
+              <div
+                ref={tablistRef}
+                role="tablist"
+                aria-label="地下城百科分类"
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== 'ArrowLeft' &&
+                    e.key !== 'ArrowRight' &&
+                    e.key !== 'Home' &&
+                    e.key !== 'End'
+                  ) {
+                    return;
+                  }
+                  const tabIds: ReadonlyArray<CodexTab> = [
+                    'bosses',
+                    'weapons',
+                    'enemies',
+                    'relics',
+                    'synergies',
+                  ];
+                  const tabs = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  );
+                  if (tabs.length === 0) return;
+                  const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                  const curIdx =
+                    focusedIdx >= 0 ? focusedIdx : Math.max(0, tabIds.indexOf(activeTab));
+                  let nextIdx = curIdx;
+                  if (e.key === 'ArrowRight') {
+                    nextIdx = (curIdx + 1) % tabIds.length;
+                  } else if (e.key === 'ArrowLeft') {
+                    nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
+                  } else if (e.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (e.key === 'End') {
+                    nextIdx = tabIds.length - 1;
+                  }
+                  e.preventDefault();
+                  const nextId = tabIds[nextIdx];
+                  if (nextId !== undefined) {
+                    setActiveTab(nextId);
+                    const target = tabs[nextIdx];
+                    target?.focus();
+                    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                  }
+                }}
+                className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto px-2.5 py-1.5 sm:gap-1.5 sm:px-4"
+              >
             {(
               [
                 {
@@ -1465,8 +1568,14 @@ export function DungeonCodexModal({
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
+                  tabIndex={active ? 0 : -1}
                   data-active={active ? 'true' : undefined}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={(e) => {
+                    setActiveTab(tab.id);
+                    e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                  }}
                   className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border px-2 py-1 text-[11px] transition-colors sm:px-2.5 ${
                     active
                       ? 'border-[#1E6B52] bg-[#1E6B52] font-semibold text-[#FAF6EE]'
@@ -1487,6 +1596,7 @@ export function DungeonCodexModal({
                 </button>
               );
             })}
+              </div>
             </div>
 
             {/* ======================== Tab Body ======================== */}

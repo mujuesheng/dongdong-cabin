@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { isAdminRequest, requireAdmin } from '../auth.js';
+import { parsePositiveInt, parseSafeSortOrder } from '../utils.js';
 
 const router = Router();
 
@@ -40,7 +41,7 @@ router.post('/', requireAdmin, (req, res) => {
   try {
     const result = db
       .prepare('INSERT INTO categories (name, description, sort_order) VALUES (?, ?, ?)')
-      .run(name.trim(), description.trim(), Number(sort_order) || 0);
+      .run(name.trim(), description.trim(), parseSafeSortOrder(sort_order));
     const created = db.prepare('SELECT * FROM categories WHERE id = ?').get(result.lastInsertRowid);
     return res.status(201).json(created);
   } catch (err) {
@@ -52,7 +53,10 @@ router.post('/', requireAdmin, (req, res) => {
 });
 
 router.put('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的分类编号' });
+  }
   const { name, description = '', sort_order = 0 } = req.body || {};
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: '分类名称不能为空' });
@@ -63,7 +67,7 @@ router.put('/:id', requireAdmin, (req, res) => {
   try {
     const result = db
       .prepare('UPDATE categories SET name = ?, description = ?, sort_order = ? WHERE id = ?')
-      .run(name.trim(), description.trim(), Number(sort_order) || 0, id);
+      .run(name.trim(), description.trim(), parseSafeSortOrder(sort_order), id);
     if (result.changes === 0) {
       return res.status(404).json({ error: '分类不存在' });
     }
@@ -78,7 +82,10 @@ router.put('/:id', requireAdmin, (req, res) => {
 });
 
 router.delete('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的分类编号' });
+  }
   const result = db.prepare('DELETE FROM categories WHERE id = ?').run(id);
   if (result.changes === 0) {
     return res.status(404).json({ error: '分类不存在' });

@@ -87,3 +87,28 @@ export function sanitizeDownloadFilename(title, ext = '.md') {
   const base = cleaned || 'note';
   return base.endsWith(ext) ? base : `${base}${ext}`;
 }
+
+export function parsePositiveInt(raw) {
+  if (typeof raw === 'number') {
+    return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+  return null;
+}
+
+export function parseSafeSortOrder(raw) {
+  if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') {
+    return 0;
+  }
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.trunc(n) : 0;
+}
+
+export function escapeLikePattern(q) {
+  return String(q ?? '').trim().replace(/[\\%_]/g, '\\$&');
+}

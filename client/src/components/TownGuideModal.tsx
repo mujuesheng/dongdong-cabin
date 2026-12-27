@@ -1095,7 +1095,9 @@ export function TownGuideModal({
                 e.preventDefault();
                 soundEngine.playClick();
                 setActiveTab(GUIDE_TABS[nextIdx].id);
-                tabButtonRefs.current[nextIdx]?.focus();
+                const target = tabButtonRefs.current[nextIdx];
+                target?.focus();
+                target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
               }
             }}
           >
@@ -1112,9 +1114,10 @@ export function TownGuideModal({
                   aria-selected={active}
                   tabIndex={active ? 0 : -1}
                   data-active={active ? 'true' : 'false'}
-                  onClick={() => {
+                  onClick={(e) => {
                     soundEngine.playClick();
                     setActiveTab(tab.id);
+                    e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   }}
                   className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-xs transition-colors sm:px-3 ${
                     active

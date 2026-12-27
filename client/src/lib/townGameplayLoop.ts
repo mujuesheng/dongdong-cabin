@@ -993,7 +993,15 @@ export function loadGameplayLoopState(): GameplayLoopState {
           }
         }
         state.migratedLegacyPantry = true;
-        saveGameplayLoopState(state);
+        if (saveGameplayLoopState(state) && Object.keys(state.dishPantry).length > 0) {
+          saveCookingState({
+            ...cookState,
+            cookedPantry: {
+              ...(cookState.cookedPantry ?? {}),
+              ...state.dishPantry,
+            },
+          });
+        }
       }
     }
     return state;
@@ -1047,7 +1055,15 @@ export function ensureLegacyPantryMigrationSettled(): void {
         }
       }
     }
-    saveGameplayLoopState(nextState);
+    if (saveGameplayLoopState(nextState) && Object.keys(nextState.dishPantry).length > 0) {
+      saveCookingState({
+        ...cookState,
+        cookedPantry: {
+          ...(cookState.cookedPantry ?? {}),
+          ...nextState.dishPantry,
+        },
+      });
+    }
   } catch {
     // Ignore storage read/write errors
   }
@@ -1228,26 +1244,40 @@ export function consumeFreshCropForCooking(): boolean {
   return saveGameplayLoopState(st);
 }
 
-/** Called when cooking succeeds to add a shareable bento / gift dish into the pantry. */
+/** Called when cooking succeeds to add a shareable bento / gift dish into the unified pantry. */
 export function addDishToPantry(
   recipeId: string,
   qty = 1,
   opts?: { recordDailyPillar?: boolean },
 ): GameplayLoopState {
+  const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
   const safeQty = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
   const st = loadGameplayLoopState();
+  if (!safeId) return st;
   const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
-  st.dishPantry[recipeId] = Math.min(999, (st.dishPantry[recipeId] ?? 0) + safeQty + bonus);
+  const prevCount = st.dishPantry[safeId] ?? 0;
+  const nextCount = Math.min(999, prevCount + safeQty + bonus);
+  const added = Math.max(0, nextCount - prevCount);
+  st.dishPantry[safeId] = nextCount;
   if (opts?.recordDailyPillar !== false) {
     applyDailyLoopPillarOnState(st, 'cooking');
   }
-  saveGameplayLoopState(st);
+  if (saveGameplayLoopState(st) && added > 0) {
+    const cookState = loadCookingState();
+    saveCookingState({
+      ...cookState,
+      cookedPantry: {
+        ...(cookState.cookedPantry ?? {}),
+        [safeId]: nextCount,
+      },
+    });
+  }
   return st;
 }
 
 /**
- * Decrements `dishPantry[recipeId]` by up to `count` units (clamped at 0).
- * Used to synchronize `dishPantry` when `townCooking.consumeCookedPantryDish` consumes a dish.
+ * Decrements `dishPantry[recipeId]` (and keeps `cookedPantry[recipeId]` in lockstep)
+ * by up to `count` units (clamped at 0).
  */
 export function decrementPantryDishCount(recipeId: string, count = 1): number {
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
@@ -1262,7 +1292,10 @@ export function decrementPantryDishCount(recipeId: string, count = 1): number {
   } else {
     delete st.dishPantry[safeId];
   }
-  saveGameplayLoopState(st);
+  if (!saveGameplayLoopState(st)) {
+    return prev;
+  }
+  decrementCookedPantryCount(safeId, safeCount);
   return next;
 }
 

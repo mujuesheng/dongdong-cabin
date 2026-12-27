@@ -2224,13 +2224,14 @@ export function MapleNightParadeGame({
               : [];
 
           if (stageModeRef.current === 'explore' && s.sceneId === 'torii_steps') {
+            const lanternNeutralized = sessionRulesRef.current.includes('flute_guide_rule');
             renderHotspots.push({
               id: 'taboo_100th_lantern',
-              kind: 'taboo',
+              kind: lanternNeutralized ? 'mech' : 'taboo',
               ...MAPLE_MECHANISM_RECTS.taboo100thLantern,
-              emoji: '◆',
-              label: '禁忌 · 第100盏惨白鬼灯',
-              completed: false,
+              emoji: lanternNeutralized ? '✦' : '◆',
+              label: lanternNeutralized ? '第100盏伪灯 · 诡火已镇散' : '禁忌 · 第100盏惨白鬼灯',
+              completed: lanternNeutralized,
             });
             renderHotspots.push({
               id: 'mech_talisman_seal',
@@ -2534,6 +2535,16 @@ export function MapleNightParadeGame({
     const best = resolveCanvasTarget(pt, s, sc);
     if (best) {
       if (best.kind === 'taboo') {
+        if (
+          best.deathId === 'maple_100th_lantern' &&
+          sessionRulesRef.current.includes('flute_guide_rule')
+        ) {
+          if (!mutedRef.current) {
+            horrorAudio.playGlassChime();
+          }
+          pushToast('青竹笛五音已照破惨白伪灯真影，其诡火已被狐镜镇散！', 'info', 3400);
+          return;
+        }
         triggerTabooDeath(best.deathId);
         return;
       }
@@ -4415,6 +4426,7 @@ export function MapleNightParadeGame({
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
         character={character}
+        muted={muted}
         onRetry={() => {
           setUnlockedDeaths(loadHorrorDeaths());
           setActiveDeathId(null);

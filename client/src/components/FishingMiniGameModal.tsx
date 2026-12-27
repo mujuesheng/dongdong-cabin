@@ -478,6 +478,8 @@ export function FishingMiniGameModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiParticlesRef = useRef<KoiParticle[]>([]);
   const holdingRef = useRef<boolean>(false);
+  const pointerHoldingRef = useRef<boolean>(false);
+  const heldKeysRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<number[]>([]);
   const milestoneNoticeTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -500,14 +502,46 @@ export function FishingMiniGameModal({
     }
   }, []);
 
+  const syncHoldState = useCallback(() => {
+    const nextHolding = pointerHoldingRef.current || heldKeysRef.current.size > 0;
+    holdingRef.current = nextHolding;
+    setIsHoldingInput(nextHolding);
+  }, []);
+
+  const setPointerHoldState = useCallback(
+    (holding: boolean) => {
+      pointerHoldingRef.current = holding;
+      syncHoldState();
+    },
+    [syncHoldState]
+  );
+
+  const setKeyHoldState = useCallback(
+    (code: string, holding: boolean) => {
+      if (holding) {
+        heldKeysRef.current.add(code);
+      } else {
+        heldKeysRef.current.delete(code);
+      }
+      syncHoldState();
+    },
+    [syncHoldState]
+  );
+
+  const clearAllHoldStates = useCallback(() => {
+    pointerHoldingRef.current = false;
+    heldKeysRef.current.clear();
+    holdingRef.current = false;
+    setIsHoldingInput(false);
+  }, []);
+
   const handleClose = useCallback(() => {
     clearAllTimers();
     stopLoop();
-    holdingRef.current = false;
-    setIsHoldingInput(false);
+    clearAllHoldStates();
     soundEngine.playClick();
     onClose();
-  }, [clearAllTimers, stopLoop, onClose]);
+  }, [clearAllTimers, stopLoop, clearAllHoldStates, onClose]);
 
   // Sync wallet & codex whenever modal opens (and live across cross-modal/tab updates); clean up on close
   useEffect(() => {
@@ -530,8 +564,7 @@ export function FishingMiniGameModal({
         setSelectedCodexFish(null);
         setProgressPct(30);
         setIsOverlapping(true);
-        holdingRef.current = false;
-        setIsHoldingInput(false);
+        clearAllHoldStates();
         setSessionCatches(0);
         setStreak(0);
         setMilestoneNotice(null);
@@ -543,8 +576,7 @@ export function FishingMiniGameModal({
       setOutcome(null);
       setProgressPct(30);
       setIsOverlapping(true);
-      holdingRef.current = false;
-      setIsHoldingInput(false);
+      clearAllHoldStates();
       setMilestoneNotice(null);
       koiParticlesRef.current = [];
       window.addEventListener('dongdong:coins-changed', syncWalletAndCodex);
@@ -562,11 +594,10 @@ export function FishingMiniGameModal({
         window.clearTimeout(milestoneNoticeTimerRef.current);
         milestoneNoticeTimerRef.current = null;
       }
-      holdingRef.current = false;
-      setIsHoldingInput(false);
+      clearAllHoldStates();
       koiParticlesRef.current = [];
     }
-  }, [open, clearAllTimers, stopLoop]);
+  }, [open, clearAllTimers, stopLoop, clearAllHoldStates]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -580,17 +611,11 @@ export function FishingMiniGameModal({
     };
   }, [clearAllTimers, stopLoop]);
 
-  const setHoldState = useCallback((holding: boolean) => {
-    holdingRef.current = holding;
-    setIsHoldingInput(holding);
-  }, []);
-
   // Start casting the line
   const castLine = useCallback(() => {
     clearAllTimers();
     stopLoop();
-    holdingRef.current = false;
-    setIsHoldingInput(false);
+    clearAllHoldStates();
     setOutcome(null);
     setProgressPct(30);
     setIsOverlapping(true);
@@ -626,13 +651,22 @@ export function FishingMiniGameModal({
       timersRef.current.push(reelTimer);
     }, waitMs);
     timersRef.current.push(biteTimer);
-  }, [clearAllTimers, stopLoop]);
+  }, [clearAllTimers, stopLoop, clearAllHoldStates]);
 
-  const hookBiteNow = useCallback(() => {
-    clearAllTimers();
-    setPhase('reeling');
-    setHoldState(true);
-  }, [clearAllTimers, setHoldState]);
+  const hookBiteNow = useCallback(
+    (source?: { kind: 'pointer' } | { kind: 'key'; code: string }) => {
+      clearAllTimers();
+      setPhase('reeling');
+      if (source?.kind === 'key') {
+        setKeyHoldState(source.code, true);
+      } else if (source?.kind === 'pointer') {
+        setPointerHoldState(true);
+      } else {
+        syncHoldState();
+      }
+    },
+    [clearAllTimers, setKeyHoldState, setPointerHoldState, syncHoldState]
+  );
 
   // Keyboard controls: Space / Enter / ArrowUp / W for full cast → bite hook → hold-to-reel → quick re-cast loop; Esc to close
   useEffect(() => {
@@ -742,13 +776,13 @@ export function FishingMiniGameModal({
       if (phase === 'bite' && isReelKey) {
         e.preventDefault();
         if (!e.repeat) {
-          hookBiteNow();
+          hookBiteNow({ kind: 'key', code: e.code });
         } else {
-          setHoldState(true);
+          setKeyHoldState(e.code, true);
         }
       } else if (phase === 'reeling' && isReelKey) {
         e.preventDefault();
-        setHoldState(true);
+        setKeyHoldState(e.code, true);
       } else if (phase === 'waiting' && isCastKey) {
         e.preventDefault();
       } else if (
@@ -769,25 +803,37 @@ export function FishingMiniGameModal({
         e.code === 'ArrowUp' ||
         e.code === 'KeyW'
       ) {
-        setHoldState(false);
+        setKeyHoldState(e.code, false);
       }
     };
 
-    const releaseHold = () => setHoldState(false);
+    const releasePointerHold = () => setPointerHoldState(false);
+    const releaseAllHolds = () => clearAllHoldStates();
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', releaseHold);
-    window.addEventListener('pointerup', releaseHold);
-    window.addEventListener('pointercancel', releaseHold);
+    window.addEventListener('blur', releaseAllHolds);
+    window.addEventListener('pointerup', releasePointerHold);
+    window.addEventListener('pointercancel', releasePointerHold);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', releaseHold);
-      window.removeEventListener('pointerup', releaseHold);
-      window.removeEventListener('pointercancel', releaseHold);
+      window.removeEventListener('blur', releaseAllHolds);
+      window.removeEventListener('pointerup', releasePointerHold);
+      window.removeEventListener('pointercancel', releasePointerHold);
     };
-  }, [open, tab, phase, selectedCodexFish, handleClose, hookBiteNow, setHoldState, castLine]);
+  }, [
+    open,
+    tab,
+    phase,
+    selectedCodexFish,
+    handleClose,
+    hookBiteNow,
+    setKeyHoldState,
+    setPointerHoldState,
+    clearAllHoldStates,
+    castLine,
+  ]);
 
   // Draw peaceful idle/waiting tank preview when not actively reeling
   useEffect(() => {
@@ -1350,14 +1396,12 @@ export function FishingMiniGameModal({
       if (progress >= 100) {
         finished = true;
         rafRef.current = null;
-        holdingRef.current = false;
-        setIsHoldingInput(false);
+        clearAllHoldStates();
         setProgressPct(100);
         const overlapRatio = totalElapsedSec > 0 ? totalOverlapSec / totalElapsedSec : 0;
         const isPerfect = overlapRatio >= 0.92;
         const bonusCoins = isPerfect ? 3 : 0;
-        const tideBoostActive = dailyForecastRef.current.giantSizeBoost > 0;
-        const sizeRoll = rollFishSizeCm(species.id, tideBoostActive);
+        const sizeRoll = rollFishSizeCm(species.id, dailyForecastRef.current.giantSizeBoost);
         const res = recordFishCatch(species.id, {
           bonusCoins,
           sizeCm: sizeRoll.sizeCm,
@@ -1435,8 +1479,7 @@ export function FishingMiniGameModal({
       if (progress <= 0) {
         finished = true;
         rafRef.current = null;
-        holdingRef.current = false;
-        setIsHoldingInput(false);
+        clearAllHoldStates();
         setProgressPct(0);
         setStreak(0);
         // Tail-flick water splash as the fish escapes
@@ -1454,7 +1497,7 @@ export function FishingMiniGameModal({
       finished = true;
       stopLoop();
     };
-  }, [open, tab, phase, activeFish, stopLoop]);
+  }, [open, tab, phase, activeFish, stopLoop, clearAllHoldStates]);
 
   const unlockedCount = useMemo(
     () => FISH_SPECIES.filter((f) => (meta.caughtFish[f.id] ?? 0) > 0).length,
@@ -1525,8 +1568,7 @@ export function FishingMiniGameModal({
     if (next === 'codex' && (phase === 'waiting' || phase === 'bite' || phase === 'reeling')) {
       clearAllTimers();
       stopLoop();
-      holdingRef.current = false;
-      setIsHoldingInput(false);
+      clearAllHoldStates();
       setPhase('idle');
     }
     setTab(next);
@@ -1703,15 +1745,25 @@ export function FishingMiniGameModal({
                     onPointerDown={(e) => {
                       if (phase === 'bite') {
                         e.preventDefault();
-                        hookBiteNow();
+                        try {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                        } catch {
+                          // Ignore pointer capture errors
+                        }
+                        hookBiteNow({ kind: 'pointer' });
                       } else if (phase === 'reeling') {
                         e.preventDefault();
-                        setHoldState(true);
+                        try {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                        } catch {
+                          // Ignore pointer capture errors
+                        }
+                        setPointerHoldState(true);
                       }
                     }}
-                    onPointerUp={() => setHoldState(false)}
-                    onPointerLeave={() => setHoldState(false)}
-                    onPointerCancel={() => setHoldState(false)}
+                    onPointerUp={() => setPointerHoldState(false)}
+                    onPointerCancel={() => setPointerHoldState(false)}
+                    onLostPointerCapture={() => setPointerHoldState(false)}
                     className={`relative overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#082f49] shadow-[inset_0_0_12px_rgba(0,0,0,0.45),3px_3px_0_0_var(--px-ink)] ${
                       phase === 'reeling' ? 'cursor-pointer touch-none' : ''
                     }`}
@@ -1772,15 +1824,20 @@ export function FishingMiniGameModal({
                       data-fishing-action="true"
                       onPointerDown={(e) => {
                         e.preventDefault();
+                        try {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                        } catch {
+                          // Ignore pointer capture errors
+                        }
                         if (phase === 'bite') {
-                          hookBiteNow();
+                          hookBiteNow({ kind: 'pointer' });
                         } else {
-                          setHoldState(true);
+                          setPointerHoldState(true);
                         }
                       }}
-                      onPointerUp={() => setHoldState(false)}
-                      onPointerLeave={() => setHoldState(false)}
-                      onPointerCancel={() => setHoldState(false)}
+                      onPointerUp={() => setPointerHoldState(false)}
+                      onPointerCancel={() => setPointerHoldState(false)}
+                      onLostPointerCapture={() => setPointerHoldState(false)}
                       className={`w-full touch-none select-none border-2 border-[var(--px-ink)] px-3 py-2 text-xs font-black transition-all ${
                         isHoldingInput
                           ? 'translate-y-0.5 bg-[#34d399] text-[#052e16] shadow-[inset_0_2px_0_#047857,0_1px_0_0_var(--px-ink)]'

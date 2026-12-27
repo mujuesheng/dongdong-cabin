@@ -31,6 +31,7 @@ const STATIC_READONLY_MSG =
 
 let cachedIndexPromise: Promise<StaticIndexPayload> | null = null;
 const cachedNoteDetails = new Map<number, NoteDetail>();
+const inFlightNoteRequests = new Map<number, Promise<NoteDetail>>();
 
 const KNOWN_FILE_TYPES: ReadonlySet<string> = new Set([
   'image',
@@ -328,8 +329,19 @@ export const staticApi = {
     if (!Number.isInteger(numId) || numId <= 0) {
       throw new Error('无效的笔记编号');
     }
-    let detail = cachedNoteDetails.get(numId);
-    if (!detail) {
+    const cached = cachedNoteDetails.get(numId);
+    if (cached) {
+      const extraViews = noView ? getLocalViewMap()[String(numId)] || 0 : bumpLocalNoteView(numId);
+      return {
+        ...cached,
+        views: cached.views + extraViews,
+      };
+    }
+    const existing = inFlightNoteRequests.get(numId);
+    if (existing) {
+      return existing;
+    }
+    const req = (async (): Promise<NoteDetail> => {
       const url = resolveStaticAssetUrl(`static-data/notes/${numId}.json`);
       const res = await fetch(url);
       if (!res.ok) throw new Error('未找到该篇笔记');
@@ -342,7 +354,7 @@ export const staticApi = {
       if (!raw || typeof raw !== 'object') {
         throw new Error('未找到该篇笔记');
       }
-      detail = {
+      const detail: NoteDetail = {
         ...raw,
         content:
           typeof raw.content === 'string' ? resolveNoteContentAssetUrls(raw.content) : '',
@@ -353,12 +365,16 @@ export const staticApi = {
         })),
       };
       cachedNoteDetails.set(numId, detail);
-    }
-    const extraViews = noView ? getLocalViewMap()[String(numId)] || 0 : bumpLocalNoteView(numId);
-    return {
-      ...detail,
-      views: detail.views + extraViews,
-    };
+      const extraViews = noView ? getLocalViewMap()[String(numId)] || 0 : bumpLocalNoteView(numId);
+      return {
+        ...detail,
+        views: detail.views + extraViews,
+      };
+    })().finally(() => {
+      inFlightNoteRequests.delete(numId);
+    });
+    inFlightNoteRequests.set(numId, req);
+    return req;
   },
   createNote: () => readonlyReject(),
   updateNote: () => readonlyReject(),
@@ -418,15 +434,47 @@ export const staticApi = {
     }));
   },
   postGuestbook: async (payload: CreateGuestbookPayload): Promise<GuestbookEntry> => {
+    const message = typeof payload.message === 'string' ? payload.message.trim() : '';
+    if (message.length < 2 || message.length > 240) {
+      throw new Error('留言内容需在 2 至 240 个字符之间');
+    }
     const localEntries = readGuestbookEntries();
+    let seededEntries: GuestbookEntry[] = [];
+    try {
+      const idx = await loadStaticIndex();
+      seededEntries = Array.isArray(idx.guestbook) ? idx.guestbook : [];
+    } catch {
+      // Fall back to local entries when static index is unavailable
+    }
+    const maxExistingId = [...localEntries, ...seededEntries].reduce(
+      (max, entry) => (Number.isFinite(entry.id) ? Math.max(max, entry.id) : max),
+      0
+    );
+    const card_color: GuestbookCardColor =
+      typeof payload.card_color === 'string' &&
+      VALID_GUESTBOOK_COLORS.has(payload.card_color as GuestbookCardColor)
+        ? (payload.card_color as GuestbookCardColor)
+        : 'cream';
     const created: GuestbookEntry = {
-      id: Date.now(),
-      nickname: payload.nickname.trim().slice(0, 24) || '路过小动物',
-      species_emoji: payload.species_emoji || '◆',
-      title_badge: payload.title_badge || '远道访客',
-      mood_sticker: payload.mood_sticker || '✦',
-      card_color: payload.card_color || 'cream',
-      message: payload.message.trim().slice(0, 240),
+      id: Math.max(Date.now(), maxExistingId + 1),
+      nickname:
+        typeof payload.nickname === 'string' && payload.nickname.trim()
+          ? payload.nickname.trim().slice(0, 24)
+          : '路过小动物',
+      species_emoji:
+        typeof payload.species_emoji === 'string' && payload.species_emoji
+          ? payload.species_emoji.slice(0, 8)
+          : '◆',
+      title_badge:
+        typeof payload.title_badge === 'string' && payload.title_badge
+          ? payload.title_badge.slice(0, 24)
+          : '远道访客',
+      mood_sticker:
+        typeof payload.mood_sticker === 'string' && payload.mood_sticker
+          ? payload.mood_sticker.slice(0, 8)
+          : '✦',
+      card_color,
+      message,
       likes: 0,
       created_at: formatLocalTimestamp(new Date()),
     };
@@ -434,13 +482,16 @@ export const staticApi = {
     return created;
   },
   likeGuestbook: async (id: number): Promise<GuestbookEntry> => {
-    const likeBonus = readSafeCountMap(LOCAL_LIKES_KEY);
-    likeBonus[String(id)] = (likeBonus[String(id)] || 0) + 1;
-    writeJsonStorage(LOCAL_LIKES_KEY, likeBonus);
     const list = await staticApi.getGuestbook();
     const found = list.find((e) => e.id === id);
     if (!found) throw new Error('留言不存在');
-    return found;
+    const likeBonus = readSafeCountMap(LOCAL_LIKES_KEY);
+    likeBonus[String(id)] = (likeBonus[String(id)] || 0) + 1;
+    writeJsonStorage(LOCAL_LIKES_KEY, likeBonus);
+    return {
+      ...found,
+      likes: found.likes + 1,
+    };
   },
   deleteGuestbook: async (id: number): Promise<{ ok: boolean }> => {
     const localEntries = readGuestbookEntries();

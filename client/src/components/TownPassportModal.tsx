@@ -428,8 +428,11 @@ export function TownPassportModal({
   const [replayCameo, setReplayCameo] = useState<TriggerCameoResult | null>(null);
   const [bondVersion, setBondVersion] = useState(0);
   const [loopVersion, setLoopVersion] = useState(0);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const navTablistRef = useRef<HTMLElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const radarCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -573,6 +576,31 @@ export function TownPassportModal({
       }
     };
   }, []);
+
+  // Track horizontal overflow on narrow-viewport tablist bar for edge fades & chevrons
+  useEffect(() => {
+    if (!open) return;
+    const el = navTablistRef.current;
+    if (!el) return;
+    const updateScrollCues = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setCanScrollLeft((prev) => (prev === left ? prev : left));
+      setCanScrollRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    const rafId = window.requestAnimationFrame(updateScrollCues);
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    ro?.observe(el);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [open, activeTab, storySubTab]);
 
   // Subscribe to OS prefers-reduced-motion preference (with Safari addListener fallback)
   useEffect(() => {
@@ -972,7 +1000,37 @@ export function TownPassportModal({
         {/* ==================== Editorial Master-Detail Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16] lg:flex-row">
           {/* Left Navigation Sidebar on wide screens; single-row scrollable tab bar on narrow screens */}
+          <div className="relative shrink-0 lg:flex lg:min-h-0">
+          {canScrollLeft && (
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#f1eadc] via-[#f1eadc]/90 to-transparent pr-3 pl-0.5 lg:hidden">
+              <button
+                type="button"
+                aria-label="向左滚动目录"
+                onClick={() => {
+                  navTablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                }}
+                className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440]"
+              >
+                ‹
+              </button>
+            </div>
+          )}
+          {canScrollRight && (
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#f1eadc] via-[#f1eadc]/90 to-transparent pr-0.5 pl-3 lg:hidden">
+              <button
+                type="button"
+                aria-label="向右滚动目录"
+                onClick={() => {
+                  navTablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                }}
+                className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440]"
+              >
+                ›
+              </button>
+            </div>
+          )}
           <aside
+            ref={navTablistRef}
             role="tablist"
             aria-label="手账目录"
             onKeyDown={(e) => {
@@ -1009,6 +1067,7 @@ export function TownPassportModal({
               const target = tabs[nextIdx];
               if (target) {
                 target.focus();
+                target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 target.click();
               }
             }}
@@ -1081,10 +1140,12 @@ export function TownPassportModal({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => {
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={(e) => {
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
                       setStorySubTab(item.sub);
+                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
                     className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-b-2 px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full lg:border-b-0 lg:border-l-[3px] lg:px-2.5 lg:py-2 ${
                       isSelected
@@ -1141,9 +1202,11 @@ export function TownPassportModal({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => {
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={(e) => {
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
+                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
                     className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-b-2 px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full lg:border-b-0 lg:border-l-[3px] lg:px-2.5 lg:py-2 ${
                       isSelected
@@ -1175,6 +1238,7 @@ export function TownPassportModal({
               <div className="mt-1 text-[11px]">按 ESC 或 J 合上手账</div>
             </div>
           </aside>
+          </div>
 
           {/* Right Single-Focus Editorial Paper Content Area */}
           <div className="min-h-0 flex-1 overflow-y-auto bg-[#f8f3e8] p-4 sm:p-5 [[data-px-fullscreen=true]_&]:p-6">

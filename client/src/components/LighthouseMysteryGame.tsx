@@ -4703,6 +4703,7 @@ export function LighthouseMysteryGame({
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
         character={character}
+        muted={muted}
         onRetry={() => {
           setActiveDeathId(null);
           const all = loadHorrorDeaths();

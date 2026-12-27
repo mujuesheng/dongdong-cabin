@@ -552,6 +552,21 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     [meta.gachaOwned]
   );
 
+  const { allEpicPlusOwned, allLegendaryOwned } = useMemo(() => {
+    const epicPlusItems = GACHA_ITEMS.filter(
+      (item) => item.rarity === 'epic' || item.rarity === 'legendary'
+    );
+    const legendaryItems = GACHA_ITEMS.filter((item) => item.rarity === 'legendary');
+    return {
+      allEpicPlusOwned:
+        epicPlusItems.length > 0 &&
+        epicPlusItems.every((item) => (meta.gachaOwned[item.id] ?? 0) > 0),
+      allLegendaryOwned:
+        legendaryItems.length > 0 &&
+        legendaryItems.every((item) => (meta.gachaOwned[item.id] ?? 0) > 0),
+    };
+  }, [meta.gachaOwned]);
+
   const collectionSetStatus = useMemo(
     () => getGachaCollectionSetStatus(meta),
     [meta]
@@ -768,8 +783,13 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   概率：普通 52% · 稀有 30% · 史诗 14% · 传说 4%
                 </div>
                 <div className="border-2 border-[#593318] bg-[#241019] px-2 py-1 text-center text-[10px] font-black text-[#fde68a]">
-                  史诗保底 {meta.gachaPityEpic}/{GACHA_PITY_EPIC_THRESHOLD} · 传说保底{' '}
-                  {meta.gachaPityLegendary}/{GACHA_PITY_LEGENDARY_THRESHOLD}
+                  {allEpicPlusOwned
+                    ? '史诗+已集齐'
+                    : `史诗保底 ${meta.gachaPityEpic}/${GACHA_PITY_EPIC_THRESHOLD}`}{' '}
+                  ·{' '}
+                  {allLegendaryOwned
+                    ? '传说已集齐'
+                    : `传说保底 ${meta.gachaPityLegendary}/${GACHA_PITY_LEGENDARY_THRESHOLD}`}
                 </div>
                 <div className="text-center text-[10px] font-semibold text-amber-100/75">
                   重复返币：普通 +3 · 稀有 +5 · 史诗 +8 · 传说 +12

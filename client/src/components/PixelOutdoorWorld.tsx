@@ -160,6 +160,7 @@ import {
 import {
   buyAutoSprinkler,
   formatDurationZh,
+  getCropBatchDurationMs,
   getFarmGrowthSummary,
   interactFarmPlot,
   loadFarmSave,
@@ -2046,10 +2047,16 @@ export function PixelOutdoorWorld({
       setHoneyCoins(autoRes.coinsTotal);
       if (zone === 'farm' && autoRes.offlineSettled && autoRes.harvestedCount > 0) {
         soundEngine.playSecretUnlock();
+        const signedNetDelta = `${autoRes.netCoinsDelta >= 0 ? '+' : ''}${autoRes.netCoinsDelta}`;
+        const signedTotalEarned = `${autoRes.state.autoEarnedCoins >= 0 ? '+' : ''}${autoRes.state.autoEarnedCoins}`;
+        const netSummary =
+          autoRes.netCoinsDelta >= 0
+            ? `共帮你躺赚 ${signedNetDelta} 蜜罐币`
+            : `扣除补种成本后净变动 ${signedNetDelta} 蜜罐币`;
         setDialogue({
-          speaker: `农场一键托管收益结算！+${autoRes.netCoinsDelta} 蜜罐币`,
+          speaker: `农场一键托管收益结算！${signedNetDelta} 蜜罐币`,
           emoji:'◆',
-          text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，共帮你躺赚 +${autoRes.netCoinsDelta} 蜜罐币（托管累计已赚 +${autoRes.state.autoEarnedCoins} 蜜罐币）！`,
+          text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，${netSummary}（托管累计已赚 ${signedTotalEarned} 蜜罐币）！`,
         });
       } else if (zone === 'farm' && autoRes.events.length > 0) {
         pushFarmEvents(autoRes.events);
@@ -4690,6 +4697,9 @@ export function PixelOutdoorWorld({
     const plotCx = 243 + col * 78;
     const plotCy = 222 + row * 30;
     const etaText = res.remainingToMatureMs ? formatDurationZh(res.remainingToMatureMs) : '';
+    const batchDurationText = formatDurationZh(
+      getCropBatchDurationMs(res.crop, res.state.hasSprinkler)
+    );
     if (res.action === 'watered') {
       soundEngine.playClick();
       interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy,'#38bdf8', 10,'清甜山泉浇灌！');
@@ -4698,7 +4708,7 @@ export function PixelOutdoorWorld({
         emoji:'◆',
         text:
           res.plot.stage === 1
-            ? `浇了清甜山泉水，「${res.crop.name}」顺利抽叶进入成长阶段啦！预计还需 ${etaText} 成熟（整批周期 8 小时）～`
+            ? `浇了清甜山泉水，「${res.crop.name}」顺利抽叶进入成长阶段啦！预计还需 ${etaText} 成熟（整批周期 ${batchDurationText}）～`
             : `「${res.crop.name}」已经结出饱满果实！快点击收获赚取 ${res.crop.sellCoins} 蜜罐币！`,
       });
     } else if (res.action === 'boosted') {
@@ -4707,7 +4717,7 @@ export function PixelOutdoorWorld({
       setDialogue({
         speaker: `像素农场 · 贴心浇水加速 (-30分)`,
         emoji: '✦',
-        text: `给「${res.crop.name}」浇了一桶清甜山泉水，加速了 30 分钟生长！距离成熟预计还需 ${etaText}（开启「一键托管」后离线也会按 8 小时周期自动收卖补种）。`,
+        text: `给「${res.crop.name}」浇了一桶清甜山泉水，加速了 30 分钟生长！距离成熟预计还需 ${etaText}（开启「一键托管」后离线也会按 ${batchDurationText} 周期自动收卖补种）。`,
       });
     } else if (res.action === 'already_watered') {
       soundEngine.playClick();
@@ -6558,8 +6568,8 @@ export function PixelOutdoorWorld({
           title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
           className={`group fixed left-[max(0.75rem,var(--safe-left))] z-[15] hidden w-[11.5%] min-w-[84px] max-w-[126px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block [@media(orientation:landscape)]:block ${
             zone === 'farm'
-              ? 'bottom-[calc(8.4rem+var(--safe-bottom))] md:bottom-[max(4.75rem,calc(var(--safe-bottom)+4.25rem))]'
-              : 'bottom-[calc(6.75rem+var(--safe-bottom))] md:bottom-[max(4.25rem,calc(var(--safe-bottom)+3.75rem))]'
+              ? 'bottom-[calc(8.4rem+var(--safe-bottom))] md:bottom-[max(5.25rem,calc(var(--safe-bottom)+4.75rem))]'
+              : 'bottom-[calc(6.75rem+var(--safe-bottom))] md:bottom-[max(5rem,calc(var(--safe-bottom)+4.5rem))]'
           }`}
         >
           <svg
@@ -7442,7 +7452,7 @@ export function PixelOutdoorWorld({
         !externalDialogOpen && (
         <div
           role="status"
-          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex [@media(max-height:460px)]:hidden"
+          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] md:flex [@media(max-height:460px)]:hidden"
         >
           <span className="whitespace-nowrap">
             WASD 移动 · Shift 奔跑 · E 对话/交互 · M 地图 · F1 设置
@@ -7961,8 +7971,8 @@ export function PixelOutdoorWorld({
                 speaker: '自动山泉洒水器已安装！',
                 emoji:'◆',
                 text: res.state.autoManaged
-                  ? '洒水器已与「一键托管」联动生效，托管速度提升 1.5×，躺着赚蜜罐币更快啦！'
-                  : '以后在农场里每 8 秒就会自动浇水催熟；搭配旁边的「一键托管」还能享 1.5× 极速全自动种收卖哦！',
+                  ? '洒水器已与「一键托管」联动生效，作物实时生长速度永久提升 1.5×，躺着赚蜜罐币更快啦！'
+                  : '自动山泉洒水器已启动，所有作物实时生长速度永久提升 1.5×；搭配旁边的「一键托管」还能享 1.5× 极速全自动种收卖哦！',
               });
             } else if (res.insufficientCoins) {
               soundEngine.playClick();

@@ -24,7 +24,7 @@ import {
 } from '../lib/mainStoryScript';
 import type { WorldZone } from '../lib/world';
 import { PixelUiIcon } from './PixelUiIcons';
-import { StorySpeakerPortrait } from './PixelPortrait';
+import { preloadFriendPortraits, StorySpeakerPortrait } from './PixelPortrait';
 
 const TRACKER_COLLAPSED_STORAGE_KEY = 'furry_town_tracker_collapsed_v1';
 const WELCOME_SEEN_STORAGE_KEY = 'furry_town_welcome_seen_v1';
@@ -195,6 +195,13 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   const refreshState = useCallback(() => {
     setStoryState(loadMainStoryState());
     setSyncTick((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (shouldShowNewPlayerWelcome()) {
+      preloadFriendPortraits('dongdong');
+      preloadFriendPortraits('cuicuisha');
+    }
   }, []);
 
   useEffect(() => {

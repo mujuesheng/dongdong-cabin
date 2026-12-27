@@ -343,6 +343,7 @@ export function PixelCanvasStudioModal({
   const strokeMutatedRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
   const applyConfirmTimerRef = useRef<number | null>(null);
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = useCallback(
     (
@@ -922,6 +923,7 @@ export function PixelCanvasStudioModal({
 
       const moveCell = (dc: number, dr: number) => {
         e.preventDefault();
+        e.stopPropagation();
         setHoverCell((prev) => {
           const cur = prev ?? { col: 0, row: 0 };
           return {
@@ -950,6 +952,7 @@ export function PixelCanvasStudioModal({
 
       if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault();
+        e.stopPropagation();
         const cell = hoverCell ?? { col: 0, row: 0 };
         if (!hoverCell) setHoverCell(cell);
 
@@ -992,11 +995,20 @@ export function PixelCanvasStudioModal({
           strokeMutatedRef.current = false;
           soundEngine.playClick();
         }
+        const savedScrollTop = modalBodyRef.current?.scrollTop;
+        if (savedScrollTop !== undefined) {
+          window.requestAnimationFrame(() => {
+            if (modalBodyRef.current && modalBodyRef.current.scrollTop !== savedScrollTop) {
+              modalBodyRef.current.scrollTop = savedScrollTop;
+            }
+          });
+        }
         return;
       }
 
       if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault();
+        e.stopPropagation();
         const cell = hoverCell ?? { col: 0, row: 0 };
         if (!hoverCell) setHoverCell(cell);
         const snapshot = [...gridRef.current];
@@ -1268,8 +1280,11 @@ export function PixelCanvasStudioModal({
         )}
 
         {/* Main Easel Studio Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] sm:p-2.5 lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:p-4">
-          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] [[data-px-fullscreen=true]_&]:lg:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
+        <div
+          ref={modalBodyRef}
+          className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] [overflow-anchor:none] sm:p-2.5 lg:overflow-clip [[data-px-fullscreen=true]_&]:lg:p-4"
+        >
+          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch [[data-px-fullscreen=true]_&]:lg:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
             {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Curated Palettes */}
             <div className="flex min-h-0 flex-col gap-2 lg:h-full [[data-px-fullscreen=true]_&]:lg:gap-3">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
@@ -1398,11 +1413,11 @@ export function PixelCanvasStudioModal({
               {/* Wooden Easel Canvas Stage */}
               <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:lg:p-3.5">
                 <div
-                  className="relative flex min-h-[240px] w-full flex-1 items-center justify-center lg:min-h-0"
+                  className="relative flex min-h-[240px] w-full flex-1 scroll-mt-2 items-center justify-center lg:min-h-0"
                   style={{ containerType: 'size' }}
                 >
                   <div
-                    className="px-fs-expand aspect-square max-h-[336px] max-w-[336px] border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]"
+                    className="px-fs-expand aspect-square max-h-[336px] max-w-[336px] scroll-mt-2 border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]"
                     style={{
                       width: 'min(100cqw, 100cqh)',
                       height: 'min(100cqw, 100cqh)',
@@ -1418,11 +1433,27 @@ export function PixelCanvasStudioModal({
                       aria-label="16×16 像素画布（方向键移动光标，Space/Enter 绘制，Backspace 擦除）"
                       onFocus={() => {
                         setHoverCell((prev) => prev ?? { col: 0, row: 0 });
+                        if (typeof window !== 'undefined' && window.innerWidth >= 1024 && modalBodyRef.current) {
+                          modalBodyRef.current.scrollTop = 0;
+                        }
                       }}
                       onBlur={() => {
                         setHoverCell(null);
                       }}
                       onKeyDown={handleCanvasKeyDown}
+                      onKeyUp={(e) => {
+                        if (
+                          e.key === ' ' ||
+                          e.code === 'Space' ||
+                          e.key === 'ArrowUp' ||
+                          e.key === 'ArrowDown' ||
+                          e.key === 'ArrowLeft' ||
+                          e.key === 'ArrowRight'
+                        ) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }
+                      }}
                       onPointerDown={handlePointerDown}
                       onPointerMove={handlePointerMove}
                       onPointerUp={finishStroke}
@@ -1540,7 +1571,7 @@ export function PixelCanvasStudioModal({
             </div>
 
             {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Pinned Save Footer */}
-            <div className="flex flex-col gap-1.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
+            <div className="flex flex-col gap-1.5 lg:h-full lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
               <div className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
                 {/* Live Miniature Living Room Wall Preview */}
                 <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">

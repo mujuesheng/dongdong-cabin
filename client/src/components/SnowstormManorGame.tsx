@@ -906,7 +906,10 @@ export function SnowstormManorGame({
       }
 
       cancelCinematicShot(liveRef.current.cinematicCam);
-      const escapedChase = resetHorrorChase(liveRef.current.chase, !opts.silent);
+      const escapedChase = resetHorrorChase(
+        liveRef.current.chase,
+        !opts.silent && !mutedRef.current
+      );
 
       if (caskRevealTimerRef.current !== null) {
         window.clearTimeout(caskRevealTimerRef.current);
@@ -2245,7 +2248,9 @@ export function SnowstormManorGame({
       }
       stepCinematicCamera(s.cinematicCam, dt);
       if (!chasePaused && stageModeRef.current === 'explore' && !modalOpenRef.current) {
-        const chaseRes = stepHorrorChase(s.chase, dt, s.playerX, 246, s.roomId);
+        const chaseRes = stepHorrorChase(s.chase, dt, s.playerX, 246, s.roomId, {
+          muted: mutedRef.current,
+        });
         if (chaseRes === 'caught') {
           if (caskRevealTimerRef.current !== null) {
             window.clearTimeout(caskRevealTimerRef.current);
@@ -2804,6 +2809,7 @@ export function SnowstormManorGame({
           playerX: s.playerX,
           speed: 102,
           bannerText:'血眼诡异从壁炉爬出！快逃向左右房门离开当前场景！',
+          muted: mutedRef.current,
         });
         pushToast('壁炉火焰骤灭！一个眼睛流血的诡异正嘶吼着向你扑来——快逃出房间！','info', 3400);
         pushBacklogEntry({
@@ -4589,6 +4595,7 @@ export function SnowstormManorGame({
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
         character={character}
+        muted={muted}
         onRetry={() => {
           const wasChaseDeath = activeDeathId === 'manor_fireplace_stalker';
           resetHorrorChase(liveRef.current.chase, false);

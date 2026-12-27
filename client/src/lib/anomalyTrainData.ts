@@ -657,7 +657,7 @@ export const TRAIN_ANOMALIES: TrainAnomalyEntry[] = [
     carriageIndex: 2,
     danger: '低危',
     emoji: '◆',
-    summary: '被塞在爬梯缝隙里的旧硬板纸车票，发站栏印着「冬冬镇」，到站栏却不断在 404 与晨曦间闪烁。',
+    summary: '被塞在爬梯缝隙里的旧硬板纸车票，发站栏印着「东东镇」，到站栏却不断在 404 与晨曦间闪烁。',
     truth: '只有抵达驾驶舱做出正确制动选择，车票的目的地才会彻底定格。',
   },
   // Carriage 3: Washroom Corridor

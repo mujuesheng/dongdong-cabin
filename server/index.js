@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { db } from './db.js';
+import { db, UPLOADS_DIR } from './db.js';
 import { requireAdmin } from './auth.js';
+import { parsePositiveInt } from './utils.js';
 import authRoutes from './routes/auth.js';
 import settingsRoutes from './routes/settings.js';
 import categoriesRoutes from './routes/categories.js';
@@ -21,6 +22,14 @@ const CLIENT_PUBLIC_BGM = path.resolve(__dirname, '../client/public/bgm');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
+
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  return next();
+});
 
 const DEFAULT_CORS_ORIGINS = [
   'http://localhost:5173',
@@ -227,8 +236,8 @@ app.post('/api/guestbook', guestbookPostLimiter, (req, res) => {
 });
 
 app.post('/api/guestbook/:id/like', guestbookLikeLimiter, (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
     return res.status(400).json({ error: '无效的明信片编号' });
   }
 
@@ -252,8 +261,8 @@ app.post('/api/guestbook/:id/like', guestbookLikeLimiter, (req, res) => {
 });
 
 app.delete('/api/guestbook/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
     return res.status(400).json({ error: '无效的明信片编号' });
   }
 
@@ -269,15 +278,22 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API 接口不存在' });
 });
 
+const STATIC_ASSET_EXT_RE = /\.[a-z0-9]{1,8}$/i;
+
 // Serve Steam Pure-Game Edition (《福瑞小镇》) at /steam/
 app.use((req, res, next) => {
   if (req.method === 'GET' && req.path === '/steam' && !req.originalUrl.startsWith('/steam/')) {
-    return res.redirect(302, '/steam/');
+    const qIdx = req.originalUrl.indexOf('?');
+    const qs = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+    return res.redirect(302, '/steam/' + qs);
   }
   return next();
 });
 app.use('/steam', express.static(CLIENT_DIST_STEAM));
 app.use('/steam', (req, res, next) => {
+  if (req.method === 'GET' && STATIC_ASSET_EXT_RE.test(req.path)) {
+    return res.status(404).end();
+  }
   const steamIndex = path.join(CLIENT_DIST_STEAM, 'index.html');
   if (req.method === 'GET' && fs.existsSync(steamIndex)) {
     return res.sendFile(steamIndex);
@@ -288,6 +304,9 @@ app.use('/steam', (req, res, next) => {
 // Serve Web Study + Portal Edition (《东东的小屋》) at /
 app.use(express.static(CLIENT_DIST));
 app.use((req, res, next) => {
+  if (req.method === 'GET' && !req.path.startsWith('/api/') && STATIC_ASSET_EXT_RE.test(req.path)) {
+    return res.status(404).end();
+  }
   const webIndex = path.join(CLIENT_DIST, 'index.html');
   if (req.method === 'GET' && !req.path.startsWith('/api/') && fs.existsSync(webIndex)) {
     return res.sendFile(webIndex);
@@ -296,7 +315,32 @@ app.use((req, res, next) => {
 });
 
 // Global error handler (JSON parsing, payload limits, Multer limits, generic 500)
-app.use((err, _req, res, next) => {
+app.use((err, req, res, next) => {
+  const uploadedFiles = [];
+  if (Array.isArray(req?.files)) {
+    uploadedFiles.push(...req.files);
+  } else if (req?.files && typeof req.files === 'object') {
+    for (const group of Object.values(req.files)) {
+      if (Array.isArray(group)) {
+        uploadedFiles.push(...group);
+      }
+    }
+  }
+  if (req?.file) {
+    uploadedFiles.push(req.file);
+  }
+  for (const file of uploadedFiles) {
+    const filePath =
+      file?.path || (file?.filename ? path.join(UPLOADS_DIR, path.basename(file.filename)) : '');
+    if (filePath && fs.existsSync(filePath)) {
+      try {
+        fs.unlinkSync(filePath);
+      } catch {
+        // Ignore unlink race
+      }
+    }
+  }
+
   if (res.headersSent) {
     return next(err);
   }

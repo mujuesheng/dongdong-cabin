@@ -18607,10 +18607,12 @@ export function HollowDungeonGame({
             left: 'max(0.5rem, env(safe-area-inset-left))',
           }}
           className={`pointer-events-none fixed z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1.5 ${
-            isParkourMode
-              ? 'sm:max-w-[calc(100%-31.5rem)]'
-              : 'sm:max-w-[calc(100%-28rem)]'
-          } [@media(max-height:480px)]:!max-w-[calc(100%-25.5rem)]`}
+            trainingMode
+              ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)]:!max-w-[calc(100%-10.5rem)]'
+              : isParkourMode
+                ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)]:!max-w-[calc(100%-25.5rem)]'
+                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)]:!max-w-[calc(100%-25.5rem)]'
+          }`}
         >
           <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-2.5 py-1.5">
             <div className="flex shrink-0 items-center gap-1.5">
@@ -18705,7 +18707,7 @@ export function HollowDungeonGame({
                   </span>
                 )}
                 {trainingMode && (
-                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-300 bg-emerald-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-emerald-50">
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-emerald-300 bg-emerald-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-emerald-50">
                     <PixelUiIcon name="sword" size={12} />
                     <span>靶场 · 无限魂</span>
                   </span>
@@ -19120,7 +19122,7 @@ export function HollowDungeonGame({
 
       {/* ========== TRAINING RANGE LIVE DPS METER & 504-WEAPON SWITCHER ========== */}
       {selectedClass && trainingMode && (
-        <div className="px-hud-bar fixed z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[52px] sm:right-2 sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-18.5rem)] [@media(max-height:480px)]:!top-[48px] [@media(max-height:480px)]:!max-w-[calc(100%-18rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 max-sm:top-[calc(50dvh+28.125vw+6px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
+        <div className="px-hud-bar fixed z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[76px] xl:top-[52px] sm:right-2 sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-1rem)] xl:max-w-[calc(100%-33rem)] [@media(max-height:480px)]:!top-[102px] [@media(max-height:480px)]:!max-w-[calc(100%-1rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 max-sm:top-[calc(50dvh+28.125vw+6px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
           <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-[10px]">
             <div className="flex flex-col items-center rounded-[2px] border border-emerald-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5 [@media(max-height:480px)]:px-1.5">
               <span className="text-[11px] font-bold text-emerald-300/90 [@media(max-height:480px)]:text-[9.5px]">实时秒伤 DPS</span>

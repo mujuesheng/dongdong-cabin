@@ -4717,6 +4717,7 @@ export function GhostShipMysteryGame({
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
         character={character}
+        muted={muted}
         onRetry={() => {
           activeDeathIdRef.current = null;
           modalOpenRef.current =

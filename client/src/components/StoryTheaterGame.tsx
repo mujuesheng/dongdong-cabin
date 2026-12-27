@@ -2137,6 +2137,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return (
       <div
         ref={rootRef}
+        data-fullscreen-minigame="true"
         data-px-theme={pxTheme}
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
       >
@@ -2322,6 +2323,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return (
       <div
         ref={rootRef}
+        data-fullscreen-minigame="true"
         data-px-theme={pxTheme}
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
       >
@@ -2507,6 +2509,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   return (
     <div
       ref={rootRef}
+      data-fullscreen-minigame="true"
       data-px-theme={pxTheme}
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0714] text-[var(--px-fg)] select-none"
     >

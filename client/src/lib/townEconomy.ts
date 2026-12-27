@@ -1376,11 +1376,20 @@ function getFishSizeBounds(speciesId: string): {
 
 /**
  * Rolls a caught fish length in `cm` (rounded to 1 decimal place) scaled by species rarity.
- * Top ~15% (or ~25% when `tideBoost` is active) qualifies as a Crown Giant.
+ * Top ~15% (or ~27% when daily `+12%` `tideBoost` is active) qualifies as a Crown Giant.
  */
-export function rollFishSizeCm(speciesId: string, tideBoost = false): FishSizeRoll {
+export function rollFishSizeCm(
+  speciesId: string,
+  tideBoost: boolean | number = false
+): FishSizeRoll {
   const { baseMinCm, baseMaxCm, crownThresholdCm } = getFishSizeBounds(speciesId);
-  const crownChance = tideBoost ? 0.25 : 0.15;
+  const crownChance =
+    0.15 +
+    (typeof tideBoost === 'number'
+      ? Math.max(0, tideBoost)
+      : tideBoost
+        ? 0.12
+        : 0);
   const rollCrown = Math.random() < crownChance;
 
   let rawCm: number;
@@ -1423,7 +1432,7 @@ export interface RecordFishCatchOptions {
   bonusCoins?: number;
   sizeCm?: number;
   isCrownGiant?: boolean;
-  tideBoost?: boolean;
+  tideBoost?: boolean | number;
 }
 
 export interface FishCatchResult {
@@ -1486,7 +1495,7 @@ export function recordFishCatch(
   const rolledSize =
     typeof parsedOpts.sizeCm === 'number' && Number.isFinite(parsedOpts.sizeCm) && parsedOpts.sizeCm > 0
       ? null
-      : rollFishSizeCm(speciesId, Boolean(parsedOpts.tideBoost));
+      : rollFishSizeCm(speciesId, parsedOpts.tideBoost ?? false);
 
   const bounds = getFishSizeBounds(speciesId);
   const sizeCm = rolledSize

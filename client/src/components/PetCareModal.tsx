@@ -35,13 +35,14 @@ import {
 } from '../lib/petBonding';
 import {
   consumeCookedPantryDish,
-  getCookingRecipeById,
   loadCookingState,
   saveCookingState,
   type CookingRecipeDef,
   type CookingState,
 } from '../lib/townCooking';
 import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  getPantryDishList,
   loadGameplayLoopState,
   saveGameplayLoopState,
 } from '../lib/townGameplayLoop';
@@ -426,6 +427,7 @@ export function PetCareModal({
   const [cookingState, setCookingState] = useState<CookingState>(() =>
     loadCookingState()
   );
+  const [pantryDishes, setPantryDishes] = useState(() => getPantryDishList());
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [homemadeCooldownUntil, setHomemadeCooldownUntil] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -501,17 +503,10 @@ export function PetCareModal({
     () => getPetTrickStatus(bondState),
     [bondState, trickRefreshTick]
   );
-  const pantryCookedDishes = useMemo(() => {
-    const pantry = cookingState.cookedPantry ?? {};
-    const stockedIds = Object.keys(pantry).filter(
-      (id) => (pantry[id] ?? 0) > 0
-    );
-    return stockedIds
-      .slice(-3)
-      .reverse()
-      .map((id) => getCookingRecipeById(id))
-      .filter((recipe): recipe is CookingRecipeDef => Boolean(recipe));
-  }, [cookingState.cookedPantry]);
+  const totalPantryPortions = useMemo(
+    () => pantryDishes.reduce((sum, item) => sum + item.count, 0),
+    [pantryDishes]
+  );
 
   const homemadeCooldownSec = Math.max(
     0,
@@ -556,6 +551,7 @@ export function PetCareModal({
     const latest = loadPetBondState();
     setBondState(latest);
     setCookingState(loadCookingState());
+    setPantryDishes(getPantryDishList());
     setCoins(getTownHoneyCoins());
     setNowMs(Date.now());
     setTrickRefreshTick((n) => n + 1);
@@ -573,8 +569,13 @@ export function PetCareModal({
     const onStorage = () => {
       setBondState(loadPetBondState());
       setCookingState(loadCookingState());
+      setPantryDishes(getPantryDishList());
       setCoins(getTownHoneyCoins());
       setTrickRefreshTick((n) => n + 1);
+    };
+    const onGameplayLoopChanged = () => {
+      setCookingState(loadCookingState());
+      setPantryDishes(getPantryDishList());
     };
     const onCoinsChanged = () => {
       setCoins(getTownHoneyCoins());
@@ -595,6 +596,7 @@ export function PetCareModal({
       const nextBond = loadPetBondState();
       setBondState(nextBond);
       setCookingState(loadCookingState());
+      setPantryDishes(getPantryDishList());
       setCoins(getTownHoneyCoins());
       setHomemadeCooldownUntil(0);
       setNowMs(Date.now());
@@ -611,10 +613,12 @@ export function PetCareModal({
       activeTrickRef.current = null;
     };
     window.addEventListener('storage', onStorage);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onGameplayLoopChanged);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onGameplayLoopChanged);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
     };
@@ -873,7 +877,7 @@ export function PetCareModal({
           const spinCos = Math.cos(t * Math.PI * 6);
           const sign = spinCos >= 0 ? 1 : -1;
           const mag = Math.max(0.28, Math.abs(spinCos));
-          scaleX = 3 * sign * mag;
+          scaleX = 3 * mag;
           facing = sign >= 0 ? 'right' : 'left';
           const orbitAngle = t * Math.PI * 4;
           drawPixelStar(
@@ -1128,7 +1132,7 @@ export function PetCareModal({
         spawnBurst(12, true);
       }
       const actionName = result.action?.name ?? '贴心照顾';
-      const bonusTag = result.usedDailyFreeBrush ? '（每日首梳双倍加赠！）' : '';
+      const bonusTag = result.usedDailyFreeBrush ? '（每日首梳三倍加赠 +15 XP！）' : '';
       showToast(
         'care',
         `${actionName}成功 · +${result.xpGained} XP`,
@@ -1151,6 +1155,7 @@ export function PetCareModal({
 
     const consumed = consumeCookedPantryDish(dish.id);
     setCookingState(consumed.state);
+    setPantryDishes(getPantryDishList());
     if (!consumed.ok) {
       soundEngine.playHurt();
       const emptyLine = `「${dish.name}」的食橱库存已吃完，去像素厨房烹制并装盘入库就能继续投喂啦！`;
@@ -1202,6 +1207,7 @@ export function PetCareModal({
           [dish.id]: Math.min(999, (latestLoop.dishPantry[dish.id] ?? 0) + 1),
         },
       });
+      setPantryDishes(getPantryDishList());
 
       soundEngine.playHurt();
       const failLine = '存档写入失败，亲手料理已退回食橱，请稍后重试～';
@@ -1717,7 +1723,7 @@ export function PetCareModal({
                             ? isBrushCapped
                               ? `今日 ${DAILY_FREE_BRUSH_XP_CAP}/${DAILY_FREE_BRUSH_XP_CAP} 次免费梳毛经验已满，仍可免费温柔顺毛互动～`
                               : dailyBrushFree
-                                ? '今日首次免费双倍亲密度，温柔顺毛超治愈！'
+                                ? '今日首次免费三倍亲密度（+15 XP），温柔顺毛超治愈！'
                                 : `随时可免费温柔梳毛，增进每日陪伴默契（${todayBrushXpCount}/${DAILY_FREE_BRUSH_XP_CAP}）～`
                             : action.description}
                         </div>
@@ -1829,9 +1835,9 @@ export function PetCareModal({
                       <PixelUiIcon name="clock" size={11} />
                       <span>消化中 · {homemadeCooldownSec}s</span>
                     </span>
-                  ) : pantryCookedDishes.length > 0 ? (
+                  ) : pantryDishes.length > 0 ? (
                     <span className="truncate text-[10px] font-bold tabular-nums text-[#754a26]">
-                      消耗 1 份食橱库存 · 可投喂 {pantryCookedDishes.length} 道料理
+                      消耗 1 份食橱库存 · 可投喂 {pantryDishes.length} 道料理（共 {totalPantryPortions} 份）
                     </span>
                   ) : (
                     <span className="shrink-0 text-[10px] font-bold text-[#754a26]">
@@ -1840,10 +1846,9 @@ export function PetCareModal({
                   )}
                 </div>
 
-                {pantryCookedDishes.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2">
-                    {pantryCookedDishes.map((dish) => {
-                      const pantryStock = cookingState.cookedPantry?.[dish.id] ?? 0;
+                {pantryDishes.length > 0 ? (
+                  <div className="grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:max-h-[240px] [[data-px-fullscreen=true]_&]:gap-2">
+                    {pantryDishes.map(({ recipe: dish, count: pantryStock }) => {
                       const perfectCount = cookingState.perfectCounts[dish.id] ?? 0;
                       const xpReward = getHomemadeDishXp(dish, perfectCount);
                       const rarityMeta = TOWN_RARITY_META[dish.rarity];

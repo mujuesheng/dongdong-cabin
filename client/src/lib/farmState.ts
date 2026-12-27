@@ -975,22 +975,38 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
     };
   }
 
+  const refundByIndex = new Map<number, number>();
+  for (const idx of eligibleIndices) {
+    const plot = current.plots[idx];
+    const prevCrop = resolveFarmCrop(plot.cropId);
+    refundByIndex.set(idx, Math.max(0, Math.min(prevCrop.seedCost, plot.paidSeedCost ?? 0)));
+  }
+
+  // Sort eligible plots by descending refund so high-refund plots replenish budget first
+  const sortedEligibleIndices = [...eligibleIndices].sort((a, b) => {
+    const diff = (refundByIndex.get(b) ?? 0) - (refundByIndex.get(a) ?? 0);
+    return diff !== 0 ? diff : a - b;
+  });
+
   let availableCoins = getTownHoneyCoins();
-  const eligibleSet = new Set(eligibleIndices);
+  const fundedIndices = new Set<number>();
   let plantedCount = 0;
   let totalRefunded = 0;
   let netCostDelta = 0;
 
-  const nextPlots: FarmPlotState[] = current.plots.map((plot, idx) => {
-    if (!eligibleSet.has(idx)) return plot;
-    const prevCrop = resolveFarmCrop(plot.cropId);
-    const refund = Math.max(0, Math.min(prevCrop.seedCost, plot.paidSeedCost ?? 0));
+  for (const idx of sortedEligibleIndices) {
+    const refund = refundByIndex.get(idx) ?? 0;
     const netPlotCost = targetCrop.seedCost - refund;
-    if (availableCoins + refund < targetCrop.seedCost) return plot;
+    if (availableCoins + refund < targetCrop.seedCost) continue;
     availableCoins = availableCoins + refund - targetCrop.seedCost;
     totalRefunded += refund;
     netCostDelta += netPlotCost;
     plantedCount += 1;
+    fundedIndices.add(idx);
+  }
+
+  const nextPlots: FarmPlotState[] = current.plots.map((plot, idx) => {
+    if (!fundedIndices.has(idx)) return plot;
     return {
       cropId: targetCrop.id,
       stage: 0 as FarmStage,

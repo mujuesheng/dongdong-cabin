@@ -2,8 +2,9 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { Readable } = require('node:stream');
 const url = require('node:url');
-const { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } = require('electron');
 
 const APP_PROTOCOL_SCHEME = 'app';
 const APP_PROTOCOL_HOST = 'furry-town';
@@ -44,6 +45,7 @@ if (process.platform === 'win32') {
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.exit(0);
+  return;
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +96,9 @@ function initSteamworks() {
   }
 }
 
-initSteamworks();
+if (gotSingleInstanceLock) {
+  initSteamworks();
+}
 
 // ---------------------------------------------------------------------------
 // 2. Local Cloud-Fallback Storage Helpers (Atomic Write + .bak Recovery)
@@ -562,6 +566,67 @@ function resolveDistSteamDir() {
   return path.dirname(path.resolve(resolveEntryHtmlPath()));
 }
 
+const CONTENT_TYPES = Object.freeze(
+  Object.assign(Object.create(null), {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.ico': 'image/x-icon',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.mp3': 'audio/mpeg',
+    '.ogg': 'audio/ogg',
+    '.wav': 'audio/wav',
+    '.m4a': 'audio/mp4',
+    '.webm': 'video/webm',
+    '.mp4': 'video/mp4',
+    '.wasm': 'application/wasm',
+    '.md': 'text/markdown; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+  })
+);
+
+function parseSingleByteRange(rangeHeader, fileSize) {
+  if (typeof rangeHeader !== 'string') return null;
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return { invalid: true };
+  const [, startStr, endStr] = match;
+  if (!startStr && !endStr) return { invalid: true };
+  if (fileSize <= 0) return { invalid: true };
+
+  if (!startStr) {
+    const suffix = Number.parseInt(endStr, 10);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return { invalid: true };
+    const start = Math.max(0, fileSize - suffix);
+    return { start, end: fileSize - 1 };
+  }
+
+  const start = Number.parseInt(startStr, 10);
+  if (!Number.isSafeInteger(start) || start < 0 || start >= fileSize) {
+    return { invalid: true };
+  }
+
+  if (!endStr) {
+    return { start, end: fileSize - 1 };
+  }
+
+  const rawEnd = Number.parseInt(endStr, 10);
+  if (!Number.isSafeInteger(rawEnd) || rawEnd < start) {
+    return { invalid: true };
+  }
+  return { start, end: Math.min(rawEnd, fileSize - 1) };
+}
+
 function registerAppProtocolHandler() {
   const distSteamDir = resolveDistSteamDir();
   const realDistSteamDir = (() => {
@@ -575,6 +640,14 @@ function registerAppProtocolHandler() {
 
   protocol.handle(APP_PROTOCOL_SCHEME, async (request) => {
     try {
+      const method = (request.method || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', {
+          status: 405,
+          headers: { Allow: 'GET, HEAD' },
+        });
+      }
+
       const parsed = new URL(request.url);
       if (!isAppOriginUrl(parsed)) {
         return new Response('Forbidden', { status: 403 });
@@ -606,18 +679,61 @@ function registerAppProtocolHandler() {
         return new Response('Not Found', { status: 404 });
       }
 
-      const stat = fs.statSync(resolved);
-      if (!stat.isFile()) {
-        return new Response('Not Found', { status: 404 });
-      }
-
       const realResolved = fs.realpathSync(resolved);
       const realRel = path.relative(norm(realDistSteamDir), norm(realResolved));
       if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) {
         return new Response('Forbidden', { status: 403 });
       }
 
-      return await net.fetch(url.pathToFileURL(realResolved).href);
+      const stat = await fs.promises.stat(realResolved);
+      if (!stat.isFile()) {
+        return new Response('Not Found', { status: 404 });
+      }
+
+      const ext = path.extname(realResolved).toLowerCase();
+      const contentType = CONTENT_TYPES[ext] || 'application/octet-stream';
+      const fileSize = stat.size;
+      const rangeHeader = request.headers.get('range');
+
+      if (rangeHeader) {
+        const parsedRange = parseSingleByteRange(rangeHeader, fileSize);
+        if (!parsedRange || parsedRange.invalid) {
+          return new Response(null, {
+            status: 416,
+            headers: {
+              'Accept-Ranges': 'bytes',
+              'Content-Range': `bytes */${fileSize}`,
+            },
+          });
+        }
+        const { start, end } = parsedRange;
+        const headers = {
+          'Accept-Ranges': 'bytes',
+          'Content-Type': contentType,
+          'Content-Length': String(end - start + 1),
+          'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+        };
+        if (method === 'HEAD') {
+          return new Response(null, { status: 206, headers });
+        }
+        return new Response(Readable.toWeb(fs.createReadStream(realResolved, { start, end })), {
+          status: 206,
+          headers,
+        });
+      }
+
+      const headers = {
+        'Accept-Ranges': 'bytes',
+        'Content-Type': contentType,
+        'Content-Length': String(fileSize),
+      };
+      if (method === 'HEAD') {
+        return new Response(null, { status: 200, headers });
+      }
+      return new Response(Readable.toWeb(fs.createReadStream(realResolved)), {
+        status: 200,
+        headers,
+      });
     } catch {
       return new Response('Not Found', { status: 404 });
     }
@@ -730,6 +846,21 @@ function createMainWindow() {
 
   const iconPath = resolveAppIconPath();
   const savedState = loadWindowState();
+  const matchedDisplay = savedState.bounds
+    ? screen.getDisplayMatching(savedState.bounds)
+    : screen.getPrimaryDisplay();
+  const workArea =
+    (matchedDisplay && matchedDisplay.workArea) ||
+    (screen.getPrimaryDisplay() && screen.getPrimaryDisplay().workArea) ||
+    null;
+  const minWidth =
+    workArea && workArea.width > 0
+      ? Math.min(WINDOW_MIN_WIDTH, workArea.width)
+      : WINDOW_MIN_WIDTH;
+  const minHeight =
+    workArea && workArea.height > 0
+      ? Math.min(WINDOW_MIN_HEIGHT, workArea.height)
+      : WINDOW_MIN_HEIGHT;
   const boundsOpts = savedState.bounds
     ? {
         x: savedState.bounds.x,
@@ -738,15 +869,21 @@ function createMainWindow() {
         height: savedState.bounds.height,
       }
     : {
-        width: WINDOW_DEFAULT_WIDTH,
-        height: WINDOW_DEFAULT_HEIGHT,
+        width:
+          workArea && workArea.width > 0
+            ? Math.min(WINDOW_DEFAULT_WIDTH, workArea.width)
+            : WINDOW_DEFAULT_WIDTH,
+        height:
+          workArea && workArea.height > 0
+            ? Math.min(WINDOW_DEFAULT_HEIGHT, workArea.height)
+            : WINDOW_DEFAULT_HEIGHT,
         center: true,
       };
 
   mainWindow = new BrowserWindow({
     ...boundsOpts,
-    minWidth: WINDOW_MIN_WIDTH,
-    minHeight: WINDOW_MIN_HEIGHT,
+    minWidth,
+    minHeight,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#1a120b',
@@ -765,6 +902,9 @@ function createMainWindow() {
 
   const restoreWindowPresentation = () => {
     if (!mainWindow || mainWindow.isDestroyed() || windowStateRestored) return;
+    if (savedState.bounds && !savedState.isMaximized && !savedState.isFullScreen) {
+      mainWindow.setBounds(savedState.bounds);
+    }
     if (!mainWindow.isVisible()) {
       mainWindow.show();
     }
@@ -1190,31 +1330,33 @@ process.on('unhandledRejection', (reason) => {
   }
 });
 
-app
-  .whenReady()
-  .then(() => {
-    if (session && session.defaultSession) {
-      const ALLOWED_SESSION_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write']);
-      session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
-        const isMain = Boolean(
-          mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents
-        );
-        cb(isMain && ALLOWED_SESSION_PERMISSIONS.has(permission));
-      });
-    }
-    registerAppProtocolHandler();
-    registerIpcHandlers();
-    createMainWindow();
-
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createMainWindow();
+if (gotSingleInstanceLock) {
+  app
+    .whenReady()
+    .then(() => {
+      if (session && session.defaultSession) {
+        const ALLOWED_SESSION_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write']);
+        session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
+          const isMain = Boolean(
+            mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents
+          );
+          cb(isMain && ALLOWED_SESSION_PERMISSIONS.has(permission));
+        });
       }
+      registerAppProtocolHandler();
+      registerIpcHandlers();
+      createMainWindow();
+
+      app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) {
+          createMainWindow();
+        }
+      });
+    })
+    .catch((err) => {
+      console.error('[FurryTown] Failed during app.whenReady bootstrap:', err);
     });
-  })
-  .catch((err) => {
-    console.error('[FurryTown] Failed during app.whenReady bootstrap:', err);
-  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

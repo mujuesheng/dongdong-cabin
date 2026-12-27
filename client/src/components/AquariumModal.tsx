@@ -1547,7 +1547,7 @@ export function AquariumModal({
     for (let i = 0; i < count; i++) {
       const spreadX = (Math.random() - 0.5) * 84;
       const spreadY = (Math.random() - 0.5) * 18;
-      const px = Math.max(36, Math.min(CANVAS_W - 36, originX + spreadX));
+      const px = Math.max(50, Math.min(CANVAS_W - 50, originX + spreadX));
       const py = Math.max(WATER_TOP_Y + 2, Math.min(SEABED_BASE_Y - 30, clampedY + spreadY));
       pelletsRef.current.push({
         id: nextPelletIdRef.current++,
@@ -1561,9 +1561,12 @@ export function AquariumModal({
       });
     }
 
-    // Water entry ripple & bubbles
+    // Water entry ripple & bubbles (enforce array caps for steady frame times)
+    if (particlesRef.current.length >= 96) {
+      particlesRef.current.splice(0, particlesRef.current.length - 95);
+    }
     particlesRef.current.push({
-      x: originX,
+      x: Math.max(50, Math.min(CANVAS_W - 50, originX)),
       y: clampedY,
       vx: 0,
       vy: 0,
@@ -1574,6 +1577,7 @@ export function AquariumModal({
       size: 6,
     });
     for (let i = 0; i < 4; i++) {
+      if (sceneryRef.current.bubbles.length >= 112) break;
       sceneryRef.current.bubbles.push({
         x: originX + (Math.random() - 0.5) * 32,
         y: clampedY + (Math.random() - 0.5) * 10,
@@ -1815,15 +1819,17 @@ export function AquariumModal({
       }
 
       // Update sinking fish food pellets
+      const seabedRestY = SEABED_BASE_Y - 6;
       for (let i = pellets.length - 1; i >= 0; i--) {
         const p = pellets[i];
-        if (p.y < SEABED_BASE_Y - 3) {
-          p.y += p.vy * dt;
+        if (p.y < seabedRestY) {
+          p.y = Math.min(seabedRestY, p.y + p.vy * dt);
           p.x += (p.vx + Math.sin(elapsed * 3.2 + p.driftPhase) * 9) * dt;
           p.vx *= Math.pow(0.25, dt);
-          p.x = Math.max(24, Math.min(CANVAS_W - 24, p.x));
+          p.x = Math.max(50, Math.min(CANVAS_W - 50, p.x));
         } else {
-          p.y = SEABED_BASE_Y - 3;
+          p.y = seabedRestY;
+          p.x = Math.max(50, Math.min(CANVAS_W - 50, p.x));
           p.restTime += dt;
           if (p.restTime > 4.2) {
             pellets.splice(i, 1);
@@ -1860,14 +1866,20 @@ export function AquariumModal({
           const chaseSpeed = (fish.shape === 'jelly' ? 62 : 108) * fish.depth;
           const desiredVx = (dx / dist) * chaseSpeed;
           const desiredVy = (dy / dist) * chaseSpeed;
-          fish.vx += (desiredVx - fish.vx) * Math.min(1, dt * 5.2);
-          fish.vy += (desiredVy - fish.vy) * Math.min(1, dt * 5.2);
+          const chaseBlend = 1 - Math.exp(-5.2 * dt);
+          fish.vx += (desiredVx - fish.vx) * chaseBlend;
+          fish.vy += (desiredVy - fish.vy) * chaseBlend;
 
           // Munch pellet!
-          if (dist < 18 * fish.baseScale) {
+          if (dist < Math.max(22, 22 * fish.baseScale)) {
             pellets.splice(targetPelletIndex, 1);
             fish.munchCooldown = 0.35;
             fish.excitedTimer = 1.2;
+
+            // Enforce particles cap (<= 96) before adding 5 munch particles
+            if (particles.length > 91) {
+              particles.splice(0, particles.length - 91);
+            }
 
             // Spawn crisp bubble pop + floating +1 heart & sparkles
             particles.push({
@@ -1896,6 +1908,7 @@ export function AquariumModal({
               });
             }
             for (let b = 0; b < 3; b++) {
+              if (scenery.bubbles.length >= 112) break;
               if (scenery.bubbles.length < 52) {
                 scenery.bubbles.push({
                   x: pel.x + (Math.random() - 0.5) * 10,
@@ -1930,8 +1943,8 @@ export function AquariumModal({
           const desiredVx = (dxT / distT) * cruiseSpeed;
           const desiredVy =
             (dyT / distT) * cruiseSpeed * 0.72 + Math.sin(elapsed * 2.1 + fish.swimPhase) * 9;
-          fish.vx += (desiredVx - fish.vx) * Math.min(1, dt * 1.9);
-          fish.vy += (desiredVy - fish.vy) * Math.min(1, dt * 2.1);
+          fish.vx += (desiredVx - fish.vx) * (1 - Math.exp(-1.9 * dt));
+          fish.vy += (desiredVy - fish.vy) * (1 - Math.exp(-2.1 * dt));
         }
 
         // Integrate position & gentle wall turn-around
@@ -1941,16 +1954,16 @@ export function AquariumModal({
         const marginX = 44;
         if (fish.x < marginX) {
           fish.x = marginX;
-          fish.vx = Math.abs(fish.vx) + 12;
+          fish.vx = Math.max(24, Math.abs(fish.vx) * 0.6);
           fish.targetX = 160 + Math.random() * (CANVAS_W - 240);
         } else if (fish.x > CANVAS_W - marginX) {
           fish.x = CANVAS_W - marginX;
-          fish.vx = -Math.abs(fish.vx) - 12;
+          fish.vx = -Math.max(24, Math.abs(fish.vx) * 0.6);
           fish.targetX = 80 + Math.random() * (CANVAS_W - 240);
         }
 
         const minY = WATER_TOP_Y + 26;
-        const maxY = SEABED_BASE_Y - 26;
+        const maxY = SEABED_BASE_Y - 16;
         if (fish.y < minY) {
           fish.y = minY;
           fish.vy = Math.abs(fish.vy) * 0.5 + 4;

@@ -246,8 +246,11 @@ export function TownTrophyHallModal({
   const [storySave, setStorySave] = useState(() => loadStoryTheaterSave());
   const [recentClaimIds, setRecentClaimIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ClaimToastState | null>(null);
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
+  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const tablistRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -301,6 +304,31 @@ export function TownTrophyHallModal({
       clearTransientTimers();
     };
   }, [open, refreshLiveData, clearTransientTimers]);
+
+  // Track horizontal overflow on category tablist for edge fades & chevrons
+  useEffect(() => {
+    if (!open) return;
+    const el = tablistRef.current;
+    if (!el) return;
+    const updateScrollCues = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setCanScrollTabsLeft((prev) => (prev === left ? prev : left));
+      setCanScrollTabsRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    const rafId = window.requestAnimationFrame(updateScrollCues);
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    ro?.observe(el);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [open, statuses]);
 
   // Topmost-dialog & fullscreen-first ESC key dismissal
   useEffect(() => {
@@ -618,7 +646,37 @@ export function TownTrophyHallModal({
 
           {/* Clean Underline Category Tabs + Quiet Status Quick-Filter Bar */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 sm:px-5 lg:flex-nowrap">
+            <div className="relative min-w-0 max-w-full">
+              {canScrollTabsLeft && (
+                <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent pr-3">
+                  <button
+                    type="button"
+                    aria-label="向左滚动分类"
+                    onClick={() => {
+                      tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                    }}
+                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#d8cebc] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#1e6b52]"
+                  >
+                    ‹
+                  </button>
+                </div>
+              )}
+              {canScrollTabsRight && (
+                <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent pl-3">
+                  <button
+                    type="button"
+                    aria-label="向右滚动分类"
+                    onClick={() => {
+                      tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                    }}
+                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#d8cebc] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#1e6b52]"
+                  >
+                    ›
+                  </button>
+                </div>
+              )}
             <div
+              ref={tablistRef}
               role="tablist"
               aria-label="按成就分类筛选"
               onKeyDown={(e) => {
@@ -655,7 +713,9 @@ export function TownTrophyHallModal({
                 const nextId = tabIds[nextIdx];
                 if (nextId !== undefined) {
                   handleSelectTab(nextId);
-                  tabs[nextIdx]?.focus();
+                  const target = tabs[nextIdx];
+                  target?.focus();
+                  target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 }
               }}
               className="flex items-center gap-4 overflow-x-auto overflow-y-hidden no-scrollbar"
@@ -665,7 +725,11 @@ export function TownTrophyHallModal({
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'all'}
-                onClick={() => handleSelectTab('all')}
+                tabIndex={activeTab === 'all' ? 0 : -1}
+                onClick={(e) => {
+                  handleSelectTab('all');
+                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }}
                 data-active={activeTab === 'all' ? 'true' : undefined}
                 className={`-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-xs transition-colors ${
                   activeTab === 'all'
@@ -695,7 +759,11 @@ export function TownTrophyHallModal({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    onClick={() => handleSelectTab(cat.id)}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={(e) => {
+                      handleSelectTab(cat.id);
+                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }}
                     data-active={isActive ? 'true' : undefined}
                     className={`-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-xs transition-colors ${
                       isActive
@@ -716,6 +784,7 @@ export function TownTrophyHallModal({
                   </button>
                 );
               })}
+            </div>
             </div>
 
             {/* Quiet Status Segmented Filter */}

@@ -75,11 +75,12 @@ function patchAndroidManifest() {
       'android:configChanges',
       'orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode',
     );
+    updated = upsertXmlAttr(updated, 'android:windowSoftInputMode', 'adjustResize');
     return updated;
   });
 
   fs.writeFileSync(MANIFEST_PATH, xml, 'utf8');
-  console.log('[configure-android] Patched AndroidManifest.xml (hardwareAccelerated, sensor orientation, configChanges, usesCleartextTraffic=false).');
+  console.log('[configure-android] Patched AndroidManifest.xml (hardwareAccelerated, sensor orientation, configChanges, windowSoftInputMode=adjustResize, usesCleartextTraffic=false).');
 }
 
 function findMainActivityPath() {
@@ -117,6 +118,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.view.WindowCompat;
@@ -152,6 +154,14 @@ public class MainActivity extends BridgeActivity {
         Window window = getWindow();
         if (window == null) {
             return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams params = window.getAttributes();
+            if (params != null) {
+                params.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                window.setAttributes(params);
+            }
         }
         WindowCompat.setDecorFitsSystemWindows(window, false);
         View decorView = window.getDecorView();

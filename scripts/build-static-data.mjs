@@ -435,46 +435,52 @@ function buildStaticDataFromContent() {
     }
   }
 
-  // Check if static uploads exist for resources (fall back to DATA_UPLOADS_DIR when CONTENT_UPLOADS_DIR has no non-hidden files)
+  // Merge allowlisted uploads from content/uploads/ (higher priority) and data/uploads/ (fallback)
   const copiedUploads = new Set();
-  const hasContentUploads =
-    fs.existsSync(CONTENT_UPLOADS_DIR) &&
-    fs.readdirSync(CONTENT_UPLOADS_DIR).some((name) => {
-      if (name.startsWith('.')) return false;
-      try {
-        return fs.statSync(path.join(CONTENT_UPLOADS_DIR, name)).isFile();
-      } catch {
-        return false;
-      }
-    });
-  const sourceUploadsDir = hasContentUploads ? CONTENT_UPLOADS_DIR : DATA_UPLOADS_DIR;
   if (doIncludeUploads) {
     fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
-    if (fs.existsSync(sourceUploadsDir) && allowedUploadNames.size > 0) {
-      fs.mkdirSync(STATIC_UPLOADS_DIR, { recursive: true });
-      let copied = 0;
-      for (const fname of fs.readdirSync(sourceUploadsDir)) {
-        const safeBase = path.basename(fname);
-        if (!allowedUploadNames.has(safeBase)) continue;
-        const src = path.join(sourceUploadsDir, safeBase);
-        const dst = path.join(STATIC_UPLOADS_DIR, safeBase);
-        const srcStat = fs.statSync(src);
-        if (!srcStat.isFile()) continue;
-        const needsCopy =
-          !fs.existsSync(dst) ||
-          (() => {
-            const dstStat = fs.statSync(dst);
-            return dstStat.size !== srcStat.size || dstStat.mtimeMs !== srcStat.mtimeMs;
-          })();
-        if (needsCopy) {
-          fs.copyFileSync(src, dst);
-          copied += 1;
-        }
-        copiedUploads.add(safeBase);
-      }
-      console.log(
-        `[build-static] Synced allowlisted uploads into client/public/uploads (${copied} new/updated files).`
+    if (allowedUploadNames.size > 0) {
+      const uploadDirs = [CONTENT_UPLOADS_DIR, DATA_UPLOADS_DIR].filter((dir) =>
+        fs.existsSync(dir)
       );
+      if (uploadDirs.length > 0) {
+        fs.mkdirSync(STATIC_UPLOADS_DIR, { recursive: true });
+        let copied = 0;
+        for (const sourceDir of uploadDirs) {
+          for (const fname of fs.readdirSync(sourceDir)) {
+            if (fname.startsWith('.')) continue;
+            const safeBase = path.basename(fname);
+            if (!allowedUploadNames.has(safeBase) || copiedUploads.has(safeBase)) continue;
+            const src = path.join(sourceDir, safeBase);
+            let srcStat;
+            try {
+              srcStat = fs.statSync(src);
+            } catch {
+              continue;
+            }
+            if (!srcStat.isFile()) continue;
+            const dst = path.join(STATIC_UPLOADS_DIR, safeBase);
+            const needsCopy =
+              !fs.existsSync(dst) ||
+              (() => {
+                const dstStat = fs.statSync(dst);
+                return dstStat.size !== srcStat.size || dstStat.mtimeMs !== srcStat.mtimeMs;
+              })();
+            if (needsCopy) {
+              fs.copyFileSync(src, dst);
+              copied += 1;
+            }
+            copiedUploads.add(safeBase);
+          }
+        }
+        if (copiedUploads.size === 0) {
+          fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
+        } else {
+          console.log(
+            `[build-static] Synced allowlisted uploads into client/public/uploads (${copied} new/updated files).`
+          );
+        }
+      }
     }
   }
 

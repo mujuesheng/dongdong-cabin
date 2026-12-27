@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   GAME_SETTINGS_CHANGED_EVENT,
   loadGameSettings,
@@ -335,6 +335,7 @@ export function getPortraitSrc(friendId: PortraitFriendId, expression: PortraitE
 }
 
 const PRELOADED_PORTRAITS = new Set<string>();
+const DECODED_PORTRAITS = new Set<string>();
 const ALL_EXPRESSIONS: readonly PortraitExpression[] = ['neutral', 'happy', 'surprised', 'serious'];
 
 /** Silently warms all 4 16-bit expressions for a friend so expression swaps never flash blank. */
@@ -345,8 +346,14 @@ export function preloadFriendPortraits(friendId?: PortraitFriendId | null): void
     if (PRELOADED_PORTRAITS.has(src)) continue;
     PRELOADED_PORTRAITS.add(src);
     const img = new Image();
-    img.decoding = 'async';
+    img.decoding = 'sync';
     img.src = src;
+    if (img.complete && img.naturalWidth > 0) {
+      DECODED_PORTRAITS.add(src);
+    }
+    void img.decode?.().then(() => {
+      DECODED_PORTRAITS.add(src);
+    }).catch(() => {});
   }
 }
 
@@ -685,6 +692,9 @@ const HdPortraitImage: React.FC<{
     forSrc: string;
     stage: 'neutral' | 'canvas';
   } | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(() =>
+    DECODED_PORTRAITS.has(src) ? src : null
+  );
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   const stage: 'primary' | 'neutral' | 'canvas' =
@@ -692,6 +702,16 @@ const HdPortraitImage: React.FC<{
 
   const activeSrc =
     stage === 'neutral' && neutralFallbackSrc ? neutralFallbackSrc : src;
+
+  useLayoutEffect(() => {
+    if (stage === 'canvas') return;
+    const img = imgRef.current;
+    if (!img) return;
+    if (img.complete && img.naturalWidth > 0 && img.getAttribute('src') === activeSrc) {
+      DECODED_PORTRAITS.add(activeSrc);
+      setLoadedSrc(activeSrc);
+    }
+  }, [activeSrc, stage]);
 
   useEffect(() => {
     if (stage === 'canvas') return;
@@ -717,24 +737,54 @@ const HdPortraitImage: React.FC<{
     );
   }
 
+  const isLoaded = loadedSrc === activeSrc || DECODED_PORTRAITS.has(activeSrc);
+
   return (
-    <img
-      ref={imgRef}
-      src={activeSrc}
-      alt={alt}
-      decoding="async"
-      className="block h-full w-full object-cover"
-      style={{ imageRendering: 'pixelated' }}
-      draggable={false}
-      onError={(e) => {
-        if (e.currentTarget.getAttribute('src') !== activeSrc) return;
-        if (stage === 'primary' && neutralFallbackSrc && neutralFallbackSrc !== src) {
-          setErrorState({ forSrc: src, stage: 'neutral' });
-        } else {
-          setErrorState({ forSrc: src, stage: 'canvas' });
-        }
-      }}
-    />
+    <div className="relative h-full w-full">
+      {!isLoaded && (
+        <div className="absolute inset-0">
+          <ProceduralPixelPortraitCanvas
+            friendId={friendId}
+            castId={castId}
+            speakerName={speakerName}
+            expression={expression}
+            label={alt}
+          />
+        </div>
+      )}
+      <img
+        ref={imgRef}
+        src={activeSrc}
+        alt={alt}
+        loading="eager"
+        decoding="sync"
+        fetchPriority="high"
+        width={160}
+        height={160}
+        className={`relative block h-full w-full object-cover object-top ${
+          isLoaded ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{ imageRendering: 'pixelated' }}
+        draggable={false}
+        onLoad={(e) => {
+          if (
+            e.currentTarget.getAttribute('src') === activeSrc &&
+            e.currentTarget.naturalWidth > 0
+          ) {
+            DECODED_PORTRAITS.add(activeSrc);
+            setLoadedSrc(activeSrc);
+          }
+        }}
+        onError={(e) => {
+          if (e.currentTarget.getAttribute('src') !== activeSrc) return;
+          if (stage === 'primary' && neutralFallbackSrc && neutralFallbackSrc !== src) {
+            setErrorState({ forSrc: src, stage: 'neutral' });
+          } else {
+            setErrorState({ forSrc: src, stage: 'canvas' });
+          }
+        }}
+      />
+    </div>
   );
 };
 
@@ -1024,6 +1074,10 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
   const friendId = isNarrator ? null : resolvePortraitId(speakerId, speakerName);
   const castId = isNarrator || friendId ? null : resolveCastPortraitId(speakerId, speakerName);
   const dims = STORY_SIZE_CLASSES[size];
+
+  useEffect(() => {
+    if (friendId) preloadFriendPortraits(friendId);
+  }, [friendId]);
 
   if (friendId) {
     const expr = expression ?? inferDialogueExpression(dialogueText);

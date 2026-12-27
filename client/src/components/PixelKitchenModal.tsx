@@ -635,6 +635,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const [pantryDishes, setPantryDishes] = useState(() => getPantryDishList());
   const [equippedMeal, setEquippedMeal] = useState(() => getEquippedDungeonMealBuff());
   const [giftingRecipeId, setGiftingRecipeId] = useState<string | null>(null);
+  const [perkSyncTick, setPerkSyncTick] = useState<number>(0);
   const [toast, setToast] = useState<KitchenToast | null>(null);
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
@@ -783,6 +784,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       setGiftingRecipeId((prev) =>
         prev && nextPantry.some((item) => item.recipe.id === prev) ? prev : null
       );
+      setPerkSyncTick((n) => n + 1);
+    };
+    const syncCoins = () => {
+      setCoins(getTownHoneyCoins());
     };
     syncAll();
     phaseRef.current = 'idle';
@@ -803,10 +808,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     particlesRef.current = [];
 
     window.addEventListener('storage', syncAll);
+    window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
     return () => {
       window.removeEventListener('storage', syncAll);
+      window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
       // Refund ingredients on unmount / !open ONLY while actively cooking (never after grade reveal!)
@@ -823,6 +830,21 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           refundFish,
           refundCrop
         );
+      } else if (phaseRef.current === 'cooked' && lockedGradeRef.current) {
+        const grade = lockedGradeRef.current;
+        const recipeId = recipeRef.current.id;
+        const usedFreshIngredient =
+          usedFreshFishRef.current || usedFreshCropRef.current;
+        const paidIngredientCost = paidIngredientCostRef.current;
+        phaseRef.current = 'idle';
+        lockedGradeRef.current = null;
+        usedFreshFishRef.current = false;
+        usedFreshCropRef.current = false;
+        paidIngredientCostRef.current = 0;
+        recordCookOutcome(recipeId, grade, 'pantry', {
+          usedFreshIngredient,
+          paidIngredientCost,
+        });
       }
     };
   }, [open]);
@@ -1124,6 +1146,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       const nextPantry = getPantryDishList();
       setPantryDishes(nextPantry);
       setRamianLv5Active(getFriendBondInfo('ramian').level >= 5);
+      setPerkSyncTick((n) => n + 1);
       setGiftingRecipeId((prev) =>
         prev && nextPantry.some((item) => item.recipe.id === prev) ? prev : null
       );
@@ -1501,14 +1524,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   ]);
 
   const activeRewards = useMemo(() => {
+    void perkSyncTick;
     if (!lockedGrade) return null;
     return computeDishRewards(selectedRecipe, lockedGrade);
-  }, [selectedRecipe, lockedGrade]);
+  }, [selectedRecipe, lockedGrade, perkSyncTick]);
 
-  const perfectPreview = useMemo(
-    () => computeDishRewards(selectedRecipe, 'perfect'),
-    [selectedRecipe]
-  );
+  const perfectPreview = useMemo(() => {
+    void perkSyncTick;
+    return computeDishRewards(selectedRecipe, 'perfect');
+  }, [selectedRecipe, perkSyncTick]);
 
   if (!open) return null;
 

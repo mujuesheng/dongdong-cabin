@@ -2131,36 +2131,38 @@ export function CabinPage() {
 
       {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
         <div
-          className={`pointer-events-none fixed bottom-[calc(4.1rem+var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center gap-2 md:bottom-[max(0.75rem,var(--safe-bottom))] md:left-[max(0.75rem,var(--safe-left))] ${
+          className={`pointer-events-none fixed bottom-[calc(4.1rem+var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center md:bottom-[max(0.75rem,var(--safe-bottom))] md:left-[max(0.75rem,var(--safe-left))] ${
             zone !== 'living' && zone !== 'loft' && zone !== 'sunroom'
               ? '[@media(max-width:767px)_and_(orientation:landscape)]:bottom-[max(0.5rem,var(--safe-bottom))]'
               : ''
           }`}
         >
-          <div className="px-hud-bar pointer-events-auto inline-flex">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setShowGameSettings(true);
-              }}
-              title="打开游戏系统设置中心 (F1 / F2)"
-              aria-label="打开游戏系统设置中心"
-              className="px-btn"
-            >
-              <PixelUiIcon name="settings" size={14} />
-              <span>系统设置</span>
-            </button>
-          </div>
-          {autoSaveFlash && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
-            >
-              <PixelUiIcon name="save" size={12} />
-              <span>已自动存档</span>
+          <div className="relative inline-flex">
+            {autoSaveFlash && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-[calc(100%+4px)] left-0 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+              >
+                <PixelUiIcon name="save" size={12} />
+                <span>已自动存档</span>
+              </div>
+            )}
+            <div className="px-hud-bar pointer-events-auto inline-flex">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowGameSettings(true);
+                }}
+                title="打开游戏系统设置中心 (F1 / F2)"
+                aria-label="打开游戏系统设置中心"
+                className="px-btn"
+              >
+                <PixelUiIcon name="settings" size={14} />
+                <span>系统设置</span>
+              </button>
             </div>
-          )}
+          </div>
         </div>
       )}
 

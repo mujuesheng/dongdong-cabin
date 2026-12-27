@@ -1687,7 +1687,7 @@ export function PixelMusicBoxModal({
         </div>
 
         {/* ==================== Viewport-Fit Studio Body ==================== */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-3 py-2 text-[var(--px-fg)] sm:px-4 lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-3 py-2 text-[var(--px-fg)] sm:px-4 lg:overflow-y-auto [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Row 1: Play/Stop + 4 Instruments + BPM Control */}
           <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 p-2 [[data-px-fullscreen=true]_&]:lg:p-2.5">
             {/* Transport Button + Crisp Beat Indicator */}

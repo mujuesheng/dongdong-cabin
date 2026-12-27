@@ -151,11 +151,13 @@ export function FarmSeedBar({
   const [localFarmState, setLocalFarmState] = useState<FarmSaveState>(farmState);
   const [freshCropStock, setFreshCropStock] = useState<number>(() => getFreshCropStock());
   const [batchToast, setBatchToast] = useState<FarmBatchToast | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const toastTimerRef = useRef<number | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setLocalFarmState(farmState);
+    setNowTick(Date.now());
   }, [farmState]);
 
   useEffect(() => {
@@ -255,6 +257,7 @@ export function FarmSeedBar({
   const commitBatchState = useCallback(
     (nextState: FarmSaveState) => {
       setLocalFarmState(nextState);
+      setNowTick(Date.now());
       setFreshCropStock(getFreshCropStock());
       if (onFarmStateChange) {
         onFarmStateChange(nextState);
@@ -302,8 +305,19 @@ export function FarmSeedBar({
 
   const canAffordSprinkler = honeyCoins >= SPRINKLER_COST;
   const autoOn = Boolean(localFarmState.autoManaged);
-  const growthSummary = getFarmGrowthSummary(localFarmState);
+  const growthSummary = getFarmGrowthSummary(localFarmState, nowTick);
+  const readyCount = growthSummary.readyCount;
   const totalPlots = localFarmState.plots.length;
+
+  useEffect(() => {
+    if (readyCount > 0) return;
+    const timer = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 30_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [readyCount]);
 
   let matureCount = 0;
   let plantableCount = 0;

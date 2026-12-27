@@ -10,6 +10,8 @@ import {
   getSafeExtension,
   classifyFile,
   buildContentDisposition,
+  parsePositiveInt,
+  escapeLikePattern,
 } from '../utils.js';
 
 const router = Router();
@@ -86,8 +88,8 @@ function parseOptionalPositiveId(raw) {
   if (raw === null || raw === undefined || raw === '' || raw === 0 || raw === '0') {
     return { valid: true, value: null };
   }
-  const num = Number(raw);
-  if (!Number.isInteger(num) || num <= 0) {
+  const num = parsePositiveInt(raw);
+  if (num === null) {
     return { valid: false, value: null };
   }
   return { valid: true, value: num };
@@ -105,6 +107,21 @@ function cleanupUploadedFiles(files) {
       }
     }
   }
+}
+
+const uploadFiles = upload.array('files', 20);
+
+function handleResourceUpload(req, res, next) {
+  uploadFiles(req, res, (err) => {
+    if (err) {
+      cleanupUploadedFiles(req.files);
+      if (req.file) {
+        cleanupUploadedFiles([req.file]);
+      }
+      return next(err);
+    }
+    return next();
+  });
 }
 
 function normalizeFileType(fileType) {
@@ -159,8 +176,12 @@ router.get('/', (req, res) => {
   }
 
   if (category && category !== 'all') {
+    const categoryId = parsePositiveInt(category);
+    if (!categoryId) {
+      return res.status(400).json({ error: '无效的分类编号' });
+    }
     where.push('r.category_id = ?');
-    params.push(Number(category));
+    params.push(categoryId);
   }
 
   if (type && type !== 'all') {
@@ -179,14 +200,21 @@ router.get('/', (req, res) => {
     }
   }
 
-  if (noteId) {
+  if (noteId !== undefined && noteId !== '') {
+    const parsedNoteId = parsePositiveInt(noteId);
+    if (!parsedNoteId) {
+      return res.status(400).json({ error: '无效的笔记编号' });
+    }
     where.push('r.note_id = ?');
-    params.push(Number(noteId));
+    params.push(parsedNoteId);
   }
 
-  if (q && String(q).trim()) {
-    const kw = `%${String(q).trim()}%`;
-    where.push('(r.title LIKE ? OR r.description LIKE ? OR r.original_name LIKE ?)');
+  const escapedQ = escapeLikePattern(Array.isArray(q) ? q[0] : q);
+  if (escapedQ) {
+    const kw = `%${escapedQ}%`;
+    where.push(
+      "(r.title LIKE ? ESCAPE '\\' OR r.description LIKE ? ESCAPE '\\' OR r.original_name LIKE ? ESCAPE '\\')"
+    );
     params.push(kw, kw, kw);
   }
 
@@ -207,7 +235,7 @@ router.get('/', (req, res) => {
   res.json(rows.map(formatResource));
 });
 
-router.post('/upload', requireAdmin, upload.array('files', 20), (req, res) => {
+router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
   const files = req.files || [];
   if (!files.length) {
     return res.status(400).json({ error: '请选择要上传的文件' });
@@ -304,7 +332,10 @@ router.post('/upload', requireAdmin, upload.array('files', 20), (req, res) => {
 });
 
 router.put('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的资源编号' });
+  }
   const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
   if (!existing) {
     return res.status(404).json({ error: '资源不存在' });
@@ -364,7 +395,10 @@ router.put('/:id', requireAdmin, (req, res) => {
 });
 
 router.delete('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的资源编号' });
+  }
   const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
   if (!existing) {
     return res.status(404).json({ error: '资源不存在' });
@@ -386,7 +420,10 @@ router.delete('/:id', requireAdmin, (req, res) => {
 });
 
 router.get('/:id/view', (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的资源编号' });
+  }
   const resource = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
   if (!canAccessResource(resource, isAdminRequest(req))) {
     return res.status(404).json({ error: '文件不存在或无权访问' });
@@ -422,7 +459,10 @@ router.get('/:id/view', (req, res) => {
 });
 
 router.get('/:id/download', (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的资源编号' });
+  }
   const resource = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
   if (!canAccessResource(resource, isAdminRequest(req))) {
     return res.status(404).json({ error: '文件不存在或无权访问' });

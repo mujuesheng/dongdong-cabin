@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import { db, UPLOADS_DIR } from '../db.js';
 import { isAdminRequest, requireAdmin } from '../auth.js';
+import { parsePositiveInt, parseSafeSortOrder } from '../utils.js';
 
 const router = Router();
 
@@ -19,8 +20,8 @@ function parseOptionalPositiveId(raw) {
   if (raw === null || raw === undefined || raw === '' || raw === 0 || raw === '0') {
     return { valid: true, value: null };
   }
-  const num = Number(raw);
-  if (!Number.isInteger(num) || num <= 0) {
+  const num = parsePositiveInt(raw);
+  if (num === null) {
     return { valid: false, value: null };
   }
   return { valid: true, value: num };
@@ -72,18 +73,41 @@ function formatGame(row) {
 
 router.get('/', (req, res) => {
   const isAdmin = isAdminRequest(req);
-  const where = isAdmin ? '' : 'WHERE g.is_public = 1';
+  if (isAdmin) {
+    const rows = db
+      .prepare(`
+        SELECT g.*, r.original_name AS screenshot_name
+        FROM games g
+        LEFT JOIN resources r ON r.id = g.screenshot_resource_id
+        ORDER BY g.sort_order ASC, g.id DESC
+      `)
+      .all();
+
+    return res.json(rows.map(formatGame));
+  }
+
   const rows = db
     .prepare(`
-      SELECT g.*, r.original_name AS screenshot_name
+      SELECT g.*, r.id AS _visible_screenshot_id, r.original_name AS screenshot_name
       FROM games g
-      LEFT JOIN resources r ON r.id = g.screenshot_resource_id
-      ${where}
+      LEFT JOIN resources r
+        ON r.id = g.screenshot_resource_id
+        AND r.is_public = 1
+        AND (r.note_id IS NULL OR EXISTS (SELECT 1 FROM notes n WHERE n.id = r.note_id AND n.is_published = 1))
+      WHERE g.is_public = 1
       ORDER BY g.sort_order ASC, g.id DESC
     `)
     .all();
 
-  res.json(rows.map(formatGame));
+  return res.json(
+    rows.map(({ _visible_screenshot_id, ...row }) =>
+      formatGame({
+        ...row,
+        screenshot_resource_id: _visible_screenshot_id ? row.screenshot_resource_id : null,
+        screenshot_name: _visible_screenshot_id ? row.screenshot_name : null,
+      })
+    )
+  );
 });
 
 router.post('/', requireAdmin, (req, res) => {
@@ -130,7 +154,7 @@ router.post('/', requireAdmin, (req, res) => {
         server_info.trim(),
         description.trim(),
         screenshotParsed.value,
-        Number(sort_order) || 0,
+        parseSafeSortOrder(sort_order),
         is_public ? 1 : 0
       );
   } catch (err) {
@@ -153,7 +177,10 @@ router.post('/', requireAdmin, (req, res) => {
 });
 
 router.put('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的游戏编号' });
+  }
   const existing = db.prepare('SELECT * FROM games WHERE id = ?').get(id);
   if (!existing) {
     return res.status(404).json({ error: '游戏记录不存在' });
@@ -209,7 +236,7 @@ router.put('/:id', requireAdmin, (req, res) => {
       server_info.trim(),
       description.trim(),
       screenshotParsed.value,
-      Number(sort_order) || 0,
+      parseSafeSortOrder(sort_order),
       is_public ? 1 : 0,
       id
     );
@@ -240,7 +267,10 @@ router.put('/:id', requireAdmin, (req, res) => {
 });
 
 router.delete('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的游戏编号' });
+  }
   const existing = db.prepare('SELECT id, screenshot_resource_id FROM games WHERE id = ?').get(id);
   if (!existing) {
     return res.status(404).json({ error: '游戏记录不存在' });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Lock, Pause, Play, RotateCcw, User, X } from 'lucide-react';
+import { Lock, Minus, Pause, Play, Plus, RotateCcw, User, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   SPECIES_OPTIONS,
@@ -1153,7 +1153,8 @@ function buildLockedCrystalFigurine(rarity: RarityTier): FigurineBuildResult {
     metalness: 0.2,
     transparent: true,
     opacity: 0.78,
-    transmission: 0.28,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.15,
   });
   const coreMat = makeMat(rarityColor, {
     emissive: rarityColor,
@@ -2129,6 +2130,12 @@ export function GachaViewer3DModal({
     orb.targetDistance = HERO_CAMERA_DISTANCE;
   }, []);
 
+  const handleZoomStep = useCallback((deltaDistance: number) => {
+    soundEngine.playClick();
+    const orb = orbitRef.current;
+    orb.targetDistance = Math.max(3.2, Math.min(7.0, orb.targetDistance + deltaDistance));
+  }, []);
+
   // Sync initial selection & refresh owned/pity/coin state whenever modal opens
   useEffect(() => {
     if (!open) return;
@@ -2521,18 +2528,32 @@ export function GachaViewer3DModal({
       applyStudio,
     };
 
-    // Pointer drag & wheel zoom handlers
+    // Pointer drag, 2-finger pinch zoom & wheel zoom handlers
     const dom = renderer.domElement;
     orbitRef.current.dragging = false;
-    let activePointerId: number | null = null;
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let pinchStartDist: number | null = null;
+
+    const getTwoPointerDistance = (): number | null => {
+      if (activePointers.size < 2) return null;
+      const iter = activePointers.values();
+      const p1 = iter.next().value;
+      const p2 = iter.next().value;
+      if (!p1 || !p2) return null;
+      return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    };
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (activePointerId !== null && activePointerId !== e.pointerId) return;
-      activePointerId = e.pointerId;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       orbitRef.current.dragging = true;
-      orbitRef.current.lastX = e.clientX;
-      orbitRef.current.lastY = e.clientY;
+      if (activePointers.size === 1) {
+        orbitRef.current.lastX = e.clientX;
+        orbitRef.current.lastY = e.clientY;
+        pinchStartDist = null;
+      } else if (activePointers.size >= 2) {
+        pinchStartDist = getTwoPointerDistance();
+      }
       try {
         dom.setPointerCapture(e.pointerId);
       } catch {
@@ -2541,7 +2562,23 @@ export function GachaViewer3DModal({
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!orbitRef.current.dragging || activePointerId !== e.pointerId) return;
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size >= 2) {
+        const curDist = getTwoPointerDistance();
+        if (curDist !== null && pinchStartDist !== null) {
+          const deltaDist = pinchStartDist - curDist;
+          orbitRef.current.targetDistance = Math.max(
+            3.2,
+            Math.min(7.0, orbitRef.current.targetDistance + deltaDist * 0.012)
+          );
+        }
+        pinchStartDist = curDist;
+        return;
+      }
+
+      if (!orbitRef.current.dragging) return;
       const dx = e.clientX - orbitRef.current.lastX;
       const dy = e.clientY - orbitRef.current.lastY;
       orbitRef.current.lastX = e.clientX;
@@ -2555,15 +2592,28 @@ export function GachaViewer3DModal({
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (activePointerId !== null && e.pointerId !== activePointerId) return;
-      activePointerId = null;
-      orbitRef.current.dragging = false;
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
       try {
         if (dom.hasPointerCapture(e.pointerId)) {
           dom.releasePointerCapture(e.pointerId);
         }
       } catch {
         // Ignore pointer release errors
+      }
+      if (activePointers.size >= 2) {
+        pinchStartDist = getTwoPointerDistance();
+      } else if (activePointers.size === 1) {
+        const remaining = activePointers.values().next().value;
+        if (remaining) {
+          orbitRef.current.lastX = remaining.x;
+          orbitRef.current.lastY = remaining.y;
+        }
+        pinchStartDist = null;
+        orbitRef.current.dragging = true;
+      } else {
+        pinchStartDist = null;
+        orbitRef.current.dragging = false;
       }
     };
 
@@ -2746,7 +2796,8 @@ export function GachaViewer3DModal({
 
     return () => {
       destroyed = true;
-      activePointerId = null;
+      activePointers.clear();
+      pinchStartDist = null;
       orbitRef.current.dragging = false;
       if (rafId) {
         window.cancelAnimationFrame(rafId);
@@ -2968,6 +3019,24 @@ export function GachaViewer3DModal({
                   </button>
                   <button
                     type="button"
+                    onClick={() => handleZoomStep(-0.55)}
+                    title="放大视角"
+                    aria-label="放大视角"
+                    className="px-btn px-2 py-1 text-[11px]"
+                  >
+                    <Plus className="h-3 w-3 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZoomStep(0.55)}
+                    title="缩小视角"
+                    aria-label="缩小视角"
+                    className="px-btn px-2 py-1 text-[11px]"
+                  >
+                    <Minus className="h-3 w-3 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleResetView}
                     title="重置视角至正面展示角 (快捷键 R)"
                     className="px-btn px-2 py-1 text-[11px]"
@@ -3018,7 +3087,7 @@ export function GachaViewer3DModal({
 
               {/* Bottom-left Interaction Hint */}
               <div className="pointer-events-none absolute bottom-2 left-2.5 border-2 border-[var(--px-ink)] bg-[#120d21]/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">
-                拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放 · R 重置视角
+                拖拽 360° 旋转 · 上下俯仰 · 滚轮/双指缩放 · R 重置视角
               </div>
             </div>
 

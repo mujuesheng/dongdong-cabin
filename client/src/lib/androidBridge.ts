@@ -48,7 +48,7 @@ function countVisibleModalsOrOverlays(): number {
 
   // 1. Explicit ARIA modal / dialog roles
   const dialogs = document.querySelectorAll<HTMLElement>(
-    '[role="dialog"], [aria-modal="true"], [data-modal="true"]',
+    '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-modal="true"]',
   );
   const counted = new Set<HTMLElement>();
   for (const el of dialogs) {

@@ -3,7 +3,12 @@ import path from 'node:path';
 import { Router } from 'express';
 import { db, UPLOADS_DIR } from '../db.js';
 import { isAdminRequest, requireAdmin } from '../auth.js';
-import { buildContentDisposition, sanitizeDownloadFilename } from '../utils.js';
+import {
+  buildContentDisposition,
+  sanitizeDownloadFilename,
+  parsePositiveInt,
+  escapeLikePattern,
+} from '../utils.js';
 
 const router = Router();
 
@@ -20,8 +25,8 @@ function parseOptionalPositiveId(raw) {
   if (raw === null || raw === undefined || raw === '' || raw === 0 || raw === '0') {
     return { valid: true, value: null };
   }
-  const num = Number(raw);
-  if (!Number.isInteger(num) || num <= 0) {
+  const num = parsePositiveInt(raw);
+  if (num === null) {
     return { valid: false, value: null };
   }
   return { valid: true, value: num };
@@ -71,12 +76,12 @@ function formatNoteRow(row) {
 
 function extractInlineResourceIds(content) {
   const ids = new Set();
-  const re = /\/api\/resources\/(\d+)\/view\b/g;
+  const re = /\/api\/resources\/(\d+)\/(?:view|download)\b/g;
   const text = String(content || '');
   let match;
   while ((match = re.exec(text)) !== null) {
-    const num = Number(match[1]);
-    if (Number.isInteger(num) && num > 0) {
+    const num = parsePositiveInt(match[1]);
+    if (num) {
       ids.add(num);
     }
   }
@@ -86,6 +91,7 @@ function extractInlineResourceIds(content) {
 function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = false) {
   const isPublicFlag = isPublished ? 1 : 0;
   const referencedIds = extractInlineResourceIds(content);
+  const referencedSet = new Set(referencedIds);
   if (referencedIds.length > 0) {
     const bindStmt = db.prepare(
       'UPDATE resources SET note_id = ?, is_public = ? WHERE id = ? AND is_inline_asset = 1 AND note_id IS NULL'
@@ -95,9 +101,53 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
     }
   }
   if (syncExisting) {
-    db.prepare(
-      'UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 1'
-    ).run(isPublicFlag, noteId);
+    const existingAssets = db
+      .prepare('SELECT id, stored_name FROM resources WHERE note_id = ? AND is_inline_asset = 1')
+      .all(noteId);
+
+    const syncPublicStmt = db.prepare('UPDATE resources SET is_public = ? WHERE id = ?');
+    const detachStmt = db.prepare('UPDATE resources SET note_id = NULL WHERE id = ?');
+    const gameRefStmt = db.prepare(
+      'SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1'
+    );
+    const otherNoteRefStmt = db.prepare(
+      "SELECT 1 FROM notes WHERE id != ? AND content LIKE ? ESCAPE '\\' LIMIT 1"
+    );
+    const deleteResourceStmt = db.prepare('DELETE FROM resources WHERE id = ?');
+    const sharedFileStmt = db.prepare(
+      'SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1'
+    );
+
+    for (const asset of existingAssets) {
+      if (referencedSet.has(asset.id)) {
+        syncPublicStmt.run(isPublicFlag, asset.id);
+        continue;
+      }
+
+      const gameRef = gameRefStmt.get(asset.id);
+      const otherNoteRef = gameRef
+        ? null
+        : otherNoteRefStmt.get(noteId, `%/api/resources/${asset.id}/%`);
+
+      if (gameRef || otherNoteRef) {
+        detachStmt.run(asset.id);
+      } else {
+        deleteResourceStmt.run(asset.id);
+        if (asset.stored_name) {
+          const sharedRef = sharedFileStmt.get(asset.stored_name);
+          if (!sharedRef) {
+            const filePath = path.join(UPLOADS_DIR, path.basename(asset.stored_name));
+            try {
+              if (fs.existsSync(filePath)) {
+                fs.unlinkSync(filePath);
+              }
+            } catch {
+              // Ignore unlink race
+            }
+          }
+        }
+      }
+    }
   }
 }
 
@@ -137,13 +187,20 @@ router.get('/', (req, res) => {
   }
 
   if (category && category !== 'all') {
+    const categoryId = parsePositiveInt(category);
+    if (!categoryId) {
+      return res.status(400).json({ error: '无效的分类编号' });
+    }
     where.push('n.category_id = ?');
-    params.push(Number(category));
+    params.push(categoryId);
   }
 
-  if (q && String(q).trim()) {
-    const keyword = `%${String(q).trim()}%`;
-    where.push('(n.title LIKE ? OR n.summary LIKE ? OR n.content LIKE ? OR n.tags LIKE ?)');
+  const escapedQ = escapeLikePattern(Array.isArray(q) ? q[0] : q);
+  if (escapedQ) {
+    const keyword = `%${escapedQ}%`;
+    where.push(
+      "(n.title LIKE ? ESCAPE '\\' OR n.summary LIKE ? ESCAPE '\\' OR n.content LIKE ? ESCAPE '\\' OR n.tags LIKE ? ESCAPE '\\')"
+    );
     params.push(keyword, keyword, keyword, keyword);
   }
 
@@ -183,7 +240,10 @@ router.get('/', (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的笔记编号' });
+  }
   const isAdmin = isAdminRequest(req);
   const noView = req.query.noView === '1';
 
@@ -232,7 +292,10 @@ router.get('/:id', (req, res) => {
 });
 
 router.get('/:id/download', (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的笔记编号' });
+  }
   const isAdmin = isAdminRequest(req);
 
   const row = db
@@ -338,7 +401,10 @@ router.post('/', requireAdmin, (req, res) => {
 });
 
 router.put('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的笔记编号' });
+  }
   const existing = db.prepare('SELECT * FROM notes WHERE id = ?').get(id);
   if (!existing) {
     return res.status(404).json({ error: '笔记不存在' });
@@ -415,7 +481,10 @@ router.put('/:id', requireAdmin, (req, res) => {
 });
 
 router.delete('/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: '无效的笔记编号' });
+  }
   const existing = db.prepare('SELECT id FROM notes WHERE id = ?').get(id);
   if (!existing) {
     return res.status(404).json({ error: '笔记不存在' });

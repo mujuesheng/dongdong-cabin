@@ -513,6 +513,7 @@ export function MidnightZooGame({
 
   // Canvas, header & animation refs
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const windowBlurredRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1817,23 +1818,23 @@ export function MidnightZooGame({
     activeDeathId,
   ]);
 
+  const hasExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+      const style = window.getComputedStyle(dialog);
+      if (style.display !== 'none' && style.visibility !== 'hidden') {
+        return true;
+      }
+    }
+    return false;
+  }, []);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
-    const hasExternalDialog = () => {
-      const root = rootRef.current;
-      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-      for (let i = 0; i < dialogs.length; i += 1) {
-        const dialog = dialogs[i];
-        if (root && root.contains(dialog)) continue;
-        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-        const style = window.getComputedStyle(dialog);
-        if (style.display !== 'none' && style.visibility !== 'hidden') {
-          return true;
-        }
-      }
-      return false;
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
@@ -2059,8 +2060,13 @@ export function MidnightZooGame({
     };
 
     const onBlur = () => {
+      windowBlurredRef.current = true;
       liveRef.current.keyLeft = false;
       liveRef.current.keyRight = false;
+    };
+
+    const onFocus = () => {
+      windowBlurredRef.current = false;
     };
 
     const onVisibilityChange = () => {
@@ -2073,11 +2079,13 @@ export function MidnightZooGame({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [
@@ -2091,6 +2099,7 @@ export function MidnightZooGame({
     handleConfirmReturnToLobby,
     handleExitZoo,
     handleRequestHint,
+    hasExternalDialog,
     mobileMenuOpen,
     muted,
     pushToast,
@@ -2104,18 +2113,34 @@ export function MidnightZooGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let chaseWasPaused = false;
 
     const tick = (now: number) => {
       const s = liveRef.current;
-      const dt = document.hidden
-        ? 0
-        : Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       const chaseActive =
         s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
       const chasePaused =
         document.hidden ||
-        (chaseActive && (modalOpenRef.current || stageModeRef.current !== 'explore'));
-      const chaseDt = chasePaused ? 0 : dt;
+        windowBlurredRef.current ||
+        (chaseActive &&
+          (modalOpenRef.current ||
+            stageModeRef.current !== 'explore' ||
+            hasExternalDialog()));
+      const worldPaused =
+        document.hidden ||
+        windowBlurredRef.current ||
+        (chaseActive && hasExternalDialog());
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = worldPaused ? 0 : rawDt;
+      let chaseDt = 0;
+      if (chasePaused) {
+        chaseWasPaused = true;
+      } else if (chaseWasPaused) {
+        chaseWasPaused = false;
+        chaseDt = 0;
+      } else {
+        chaseDt = dt;
+      }
       lastTime = now;
       const tSec = now / 1000;
       const zone = ZOO_ZONES[s.zoneId];
@@ -2451,7 +2476,7 @@ export function MidnightZooGame({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [character, enterZone, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
+  }, [character, enterZone, hasExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {

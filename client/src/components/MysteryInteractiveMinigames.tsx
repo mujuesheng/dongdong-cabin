@@ -2558,6 +2558,31 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
             <circle cx={uvPos.x} cy={uvPos.y} r="46" fill="url(#uvBeam)" pointerEvents="none" />
             <circle cx={uvPos.x} cy={uvPos.y} r="18" fill="none" stroke="#c084fc" strokeWidth="1.5" strokeDasharray="3 3" pointerEvents="none" />
           </svg>
+          <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-[390px]">
+            {UV_REDACTIONS.map((item, idx) => {
+              const isLit = revealed[idx];
+              const cx = item.x + item.w / 2;
+              const cy = item.y + item.h / 2;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isLit}
+                  onClick={() => {
+                    setUvPos({ x: cx, y: cy });
+                    checkUvReveal(cx, cy);
+                  }}
+                  className={`flex-1 min-w-[104px] px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all active:scale-95 ${
+                    isLit
+                      ? 'bg-cyan-950/50 border-cyan-400/50 text-cyan-200 opacity-75 cursor-default'
+                      : 'bg-violet-500/20 hover:bg-violet-500/35 border-violet-400/55 text-violet-100'
+                  }`}
+                >
+                  {isLit ? `✓ 条款#${idx + 1} 已显影` : `紫外扫描 条款#${idx + 1}`}
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3.5 w-full py-1">
@@ -3065,6 +3090,38 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         })}
       </svg>
 
+      {/* Keyboard/Gamepad & Mobile-friendly Numbered Waypoint Pads */}
+      <div className="flex items-center justify-center gap-1.5 w-full max-w-[320px]">
+        {SEAL_NODES.map((node, idx) => {
+          const done = idx < litCount;
+          const isNext = idx === litCount;
+          return (
+            <button
+              key={node.id}
+              type="button"
+              disabled={done || litCount >= SEAL_NODES.length}
+              aria-label={`点亮符印节点 ${node.id}`}
+              onClick={() => {
+                if (completedRef.current) return;
+                if (idx === litRef.current) {
+                  setBrushTrail((prev) => [...prev.slice(-140), { x: node.x, y: node.y }]);
+                }
+                checkPoint(node.x, node.y);
+              }}
+              className={`flex-1 py-2 rounded-none border-2 text-center text-xs font-mono transition-all active:scale-95 ${
+                done
+                  ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200 opacity-80 cursor-default'
+                  : isNext
+                  ? 'bg-amber-500/30 border-amber-300 text-amber-50 font-bold'
+                  : 'bg-[#140f24]/75 border-rose-500/30 text-rose-100 hover:bg-rose-950/50'
+              }`}
+            >
+              {done ? '✓' : node.id}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="flex items-center gap-3 text-[11px] text-rose-200/80 tabular-nums">
         <span>已完成星点：{litCount} / 6</span>
         <button
@@ -3095,9 +3152,9 @@ const POST_Y = 82;
 const TARGET_MHZ = 104.2;
 
 const RADIO_LINES = [
-  '「……风雪已减弱，盘山道北口畅通……」',
-  '「……救援雪橇队将于黎明前抵达山庄……」',
-  '「……切记：勿信落地钟时间，壁炉后有暗道……」',
+  '「……接应雪橇已就位：23:17 落地钟诡计，已把罪名稳稳栽给黑猫墨菲了吧？」',
+  '「……趁老柴犬药效未退，逼他在 1896 酒窖契约按完指印立刻发信号弹……」',
+  '「……滋滋！等等，窗外暴雪里怎么站着另一个我？！——雪正在数窗里的倒影。」',
 ];
 
 export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
@@ -3393,15 +3450,15 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 // ============================================================================
 
 interface EvidenceItem {
-  id: 'barrel' | 'hairpin' | 'passage';
+  id: 'wine_watch' | 'passage' | 'hairpin';
   title: string;
   desc: string;
 }
 
 const EVIDENCE_CARDS: EvidenceItem[] = [
-  { id: 'barrel', title: '「1896空心酒桶」', desc: '酒窖夹层藏有失踪手稿与暗室钥匙' },
-  { id: 'hairpin', title: '「23:17停摆发簪」', desc: '卡死落地钟齿轮伪造案发时间差' },
-  { id: 'passage', title: '「书房冷风暗道」', desc: '壁炉后直通大厅的隐蔽往返廊道' },
+  { id: 'hairpin', title: '「二楼回廊停摆金簪」', desc: '偷来鎏金发簪卡死座钟，嫁祸黑猫墨菲' },
+  { id: 'wine_watch', title: '「黑莓毒酒与内碎怀表」', desc: '掺入水合氯醛镇静剂，砸碎怀表伪造搏斗' },
+  { id: 'passage', title: '「书房壁炉冷风暗道」', desc: '推开壁炉后隐蔽石门，将昏睡老爷转入地下酒窖' },
 ];
 
 const TIMELINE_SLOTS: Array<{
@@ -3410,9 +3467,9 @@ const TIMELINE_SLOTS: Array<{
   label: string;
   expected: EvidenceItem['id'];
 }> = [
-  { slotId: 0, time: '22:40', label: '① 密室转移与藏匿关键手稿', expected: 'barrel' },
-  { slotId: 1, time: '23:17', label: '② 令大厅落地钟停摆制造时间差', expected: 'hairpin' },
-  { slotId: 2, time: '23:35', label: '③ 避开走廊众人迅速折返大厅', expected: 'passage' },
+  { slotId: 0, time: '22:50', label: '① 书房迷晕老爷并伪造搏斗现场', expected: 'wine_watch' },
+  { slotId: 1, time: '22:55', label: '② 借壁炉暗道将老爷秘密转入酒窖', expected: 'passage' },
+  { slotId: 2, time: '23:17', label: '③ 卡死回廊落地钟制造嫁祸时间差', expected: 'hairpin' },
 ];
 
 export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
@@ -4419,6 +4476,33 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
             </g>
           </svg>
 
+          <div className="flex items-center justify-center gap-2 w-full max-w-[400px]">
+            {K404_TICKET_HOLES.map((hole, idx) => {
+              const isDone = punched[idx];
+              const isAligned = !isDone && Math.abs(puncherX - hole.x) <= 22;
+              return (
+                <button
+                  key={hole.id}
+                  type="button"
+                  disabled={isDone}
+                  onClick={() => {
+                    minigameAudio.playRatchet(0.9 + idx * 0.08);
+                    setPuncherX(hole.x);
+                  }}
+                  className={`flex-1 py-1.5 px-2 rounded-none border text-xs font-mono font-semibold transition-all active:scale-95 ${
+                    isDone
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 opacity-75 cursor-default'
+                      : isAligned
+                      ? 'bg-amber-500/35 border-amber-300 text-amber-50'
+                      : 'bg-[#140f24]/75 border-amber-500/35 text-amber-200 hover:bg-amber-950/50'
+                  }`}
+                >
+                  {isDone ? `✓ ${hole.code}` : `对准 ${hole.code}`}
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={() => triggerPunch()}
@@ -4861,6 +4945,27 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
             <line x1={lens.x - 10} y1={lens.y} x2={lens.x + 10} y2={lens.y} stroke="#ddd6fe" strokeWidth="1.2" />
             <line x1={lens.x} y1={lens.y - 10} x2={lens.x} y2={lens.y + 10} stroke="#ddd6fe" strokeWidth="1.2" />
           </svg>
+
+          <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-[380px]">
+            {OMR_SMUDGES.map((s) => {
+              const found = foundIds.includes(s.id);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={found}
+                  onClick={() => inspectAt(s.x, s.y)}
+                  className={`flex-1 min-w-[104px] px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all active:scale-95 ${
+                    found
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 opacity-75 cursor-default'
+                      : 'bg-violet-500/20 hover:bg-violet-500/35 border-violet-400/55 text-violet-100'
+                  }`}
+                >
+                  {found ? `✓ ${s.label}` : `扫描 ${s.label}`}
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2.5 w-full">
