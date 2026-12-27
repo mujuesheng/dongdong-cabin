@@ -282,7 +282,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
       gate: {
         type: 'gameplay_milestone',
         milestoneId: 'valley_hearth',
-        targetZone: 'yard',
+        targetZone: 'farm',
         hintText:
           '先在农场收获作物、在小屋厨房做 1 道热料理，或在鱼塘钓 1 次鱼，体验一天山谷的“完美日常”',
         actionLabel: '体验山谷日常',
@@ -739,8 +739,9 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
       gate: {
         type: 'gameplay_milestone',
         milestoneId: 'valley_bond',
-        targetZone: 'market',
-        hintText: '在小镇各处走动并与亲友交谈（提升任意亲友羁绊，或探索至少 3 处山谷场景）',
+        targetZone: 'ramen_interior',
+        hintText:
+          '给任意亲友送一份免费暖茶提升羁绊，或在小屋/山谷多处互动探索（至少 3 处）',
         actionLabel: '结识小镇居民',
       },
       introducesCastIds: ['lingxun', 'mingsu'],

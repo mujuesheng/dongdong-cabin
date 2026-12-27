@@ -152,7 +152,7 @@ export const WEBGL2_SCENE_PROFILES: Record<WebGL2SceneProfileId, WebGL2SceneShad
     saturation: 1.07,
     vignette: 0.08,
     chromaticAberration: 0.0,
-    waterBand: [0.43, 0.68, 0.34],
+    waterBand: [0, 0, 0],
     godRayStrength: 0.03,
     godRayColor: [0.92, 0.98, 1.0],
     bayerDither: 0.009,

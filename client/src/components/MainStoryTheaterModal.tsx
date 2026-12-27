@@ -39,6 +39,7 @@ import {
   StoryBacklogTriggerButton,
   useStoryBacklog,
 } from './StoryBacklogModal';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 
 export interface MainStoryTheaterModalProps {
   open: boolean;
@@ -138,6 +139,7 @@ function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
   const dialogs = Array.from(
     document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
   ).filter((el) => {
+    if (!el.isConnected || el.hidden) return false;
     if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
     if (el.getClientRects().length === 0) return false;
     const style = window.getComputedStyle(el);
@@ -151,6 +153,13 @@ function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
     }
     return true;
   });
+  if (
+    dialogs.some(
+      (other) => other !== ownDialog && other.getAttribute('aria-modal') === 'true',
+    )
+  ) {
+    return false;
+  }
   const ownIdx = dialogs.indexOf(ownDialog);
   if (ownIdx < 0) return true;
   const ownChain = getDialogZChain(ownDialog);
@@ -220,9 +229,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   );
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
+  const [choiceFocusIdx, setChoiceFocusIdx] = useState(0);
   const lastCueKeyRef = useRef<string>('');
   const finishedAtRef = useRef<number>(0);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const completionCardRef = useRef<HTMLDivElement | null>(null);
+  const choiceButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -878,6 +890,133 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     onClose,
   ]);
 
+  // Reset choice cursor cleanly whenever the active choice beat changes
+  useEffect(() => {
+    setChoiceFocusIdx(0);
+    choiceButtonsRef.current = [];
+  }, [open, nodeId, beatIndex, waitingForChoice]);
+
+  // Gamepad controls: A reveal/advance/confirm choice/dismiss, D-Pad/Stick cycle choices, B close, X/LB backlog
+  const gamepadStateRef = useRef({
+    backlogOpen,
+    puzzleOpen,
+    finished,
+    waitingForChoice,
+    isLineTyping,
+    choiceFocusIdx,
+    choices: (currentBeat?.choices ?? []) as readonly StoryChoice[],
+    handleAdvance,
+    handleSelectChoice,
+    onClose,
+  });
+  gamepadStateRef.current = {
+    backlogOpen,
+    puzzleOpen,
+    finished,
+    waitingForChoice,
+    isLineTyping,
+    choiceFocusIdx,
+    choices: (currentBeat?.choices ?? []) as readonly StoryChoice[],
+    handleAdvance,
+    handleSelectChoice,
+    onClose,
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    return subscribeGamepadFrame((snap) => {
+      if (!snap.connected) return;
+      const st = gamepadStateRef.current;
+      if (st.backlogOpen || st.puzzleOpen) return;
+      if (!isTopmostDialog(dialogRootRef.current)) return;
+      if (isEditableKeyboardTarget(document.activeElement)) return;
+
+      if (snap.justPressed.cancel) {
+        if (exitActiveModalFullscreen()) return;
+        soundEngine.playClick();
+        st.onClose();
+        return;
+      }
+
+      if (snap.justPressed.attack || snap.justPressed.lb) {
+        soundEngine.playClick();
+        setBacklogOpen(true);
+        return;
+      }
+
+      if (st.finished) {
+        const card = completionCardRef.current;
+        if (card && (snap.navUp || snap.navDown || snap.navLeft || snap.navRight)) {
+          const btns = Array.from(
+            card.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+          );
+          if (btns.length > 0) {
+            const curIdx = btns.indexOf(document.activeElement as HTMLButtonElement);
+            const delta = snap.navUp || snap.navLeft ? -1 : 1;
+            const nextIdx =
+              curIdx < 0
+                ? delta > 0
+                  ? 0
+                  : btns.length - 1
+                : (curIdx + delta + btns.length) % btns.length;
+            soundEngine.playClick();
+            btns[nextIdx]?.focus();
+          }
+          return;
+        }
+        if (snap.justPressed.confirm) {
+          const activeBtn =
+            document.activeElement instanceof HTMLButtonElement &&
+            card?.contains(document.activeElement) &&
+            !document.activeElement.disabled
+              ? document.activeElement
+              : null;
+          if (activeBtn) {
+            activeBtn.click();
+          } else {
+            soundEngine.playClick();
+            st.onClose();
+          }
+        }
+        return;
+      }
+
+      if (st.waitingForChoice && st.choices.length > 0) {
+        if (snap.navUp) {
+          const next = (st.choiceFocusIdx - 1 + st.choices.length) % st.choices.length;
+          soundEngine.playClick();
+          setChoiceFocusIdx(next);
+          choiceButtonsRef.current[next]?.focus();
+          return;
+        }
+        if (snap.navDown) {
+          const next = (st.choiceFocusIdx + 1) % st.choices.length;
+          soundEngine.playClick();
+          setChoiceFocusIdx(next);
+          choiceButtonsRef.current[next]?.focus();
+          return;
+        }
+        if (snap.justPressed.confirm) {
+          if (st.isLineTyping) {
+            soundEngine.playClick();
+            setRevealSignal((n) => n + 1);
+            return;
+          }
+          const picked =
+            st.choices[Math.min(st.choiceFocusIdx, st.choices.length - 1)] ?? st.choices[0];
+          if (picked) {
+            st.handleSelectChoice(picked);
+          }
+        }
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        st.handleAdvance();
+      }
+    });
+  }, [open]);
+
   if (!open) return null;
 
   const unlockedRegion = completionResult?.unlockedRegion ?? null;
@@ -891,15 +1030,16 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     : null;
 
   return (
-    <div
-      ref={dialogRootRef}
-      data-px-theme="cabin"
-      data-no-scrim="true"
-      className="pointer-events-none fixed inset-0 z-[58] select-none"
-      role="dialog"
-      aria-modal="false"
-      aria-label={`大世界实机主线对话：${node.title}`}
-    >
+    <>
+      <div
+        ref={dialogRootRef}
+        data-px-theme="cabin"
+        data-no-scrim="true"
+        className="pointer-events-none fixed inset-0 z-[45] select-none"
+        role="dialog"
+        aria-modal="false"
+        aria-label={`大世界实机主线对话：${node.title}`}
+      >
       {/* Subtle non-blocking atmospheric edge vignette keyed to active beat mood (zero full-screen scrim!) */}
       {!finished && !puzzleOpen && (isCrossExamBeat || activeMood !== 'warm') && (
         <div
@@ -1123,7 +1263,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[84px] pb-2.5 [@media(max-height:500px)]:pt-11"
         >
           <div
+            ref={completionCardRef}
             data-no-fullscreen="true"
+            data-gamepad-scope="modal"
+            data-gamepad-owned="true"
             className="flex max-h-full w-full max-w-[540px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf4dc]/97 text-center text-[#3b210e]"
             style={{
               boxShadow: 'inset 0 0 0 2px #b45309, 0 6px 0 rgba(10,6,3,0.75)',
@@ -1438,15 +1581,24 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           {/* Compact floating interactive choice pills right beneath the speech bubble */}
           {waitingForChoice && currentBeat.choices && (
             <div
+              data-gamepad-scope="modal"
+              data-gamepad-owned="true"
               onClick={(e) => e.stopPropagation()}
               className="mt-2 grid shrink-0 gap-1.5"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
+                  ref={(el) => {
+                    choiceButtonsRef.current[idx] = el;
+                  }}
                   type="button"
+                  data-choice-focused={choiceFocusIdx === idx ? 'true' : undefined}
+                  onMouseEnter={() => setChoiceFocusIdx(idx)}
                   onClick={() => handleSelectChoice(choice)}
-                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-2.5 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:-translate-y-0.5 hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047]"
+                  className={`flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] px-2.5 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:-translate-y-0.5 hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047] ${
+                    choiceFocusIdx === idx ? 'bg-[#fef08a]/97 ring-2 ring-[#f59e0b]' : 'bg-[#fff7df]/97'
+                  }`}
                 >
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#f59e0b] font-mono text-[10px] font-black text-[#2a170b]">
                     {idx + 1}
@@ -1471,15 +1623,24 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         >
           {waitingForChoice && currentBeat.choices && (
             <div
+              data-gamepad-scope="modal"
+              data-gamepad-owned="true"
               onClick={(e) => e.stopPropagation()}
               className="mb-2 grid shrink-0 gap-1.5"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
+                  ref={(el) => {
+                    choiceButtonsRef.current[idx] = el;
+                  }}
                   type="button"
+                  data-choice-focused={choiceFocusIdx === idx ? 'true' : undefined}
+                  onMouseEnter={() => setChoiceFocusIdx(idx)}
                   onClick={() => handleSelectChoice(choice)}
-                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-3 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047]"
+                  className={`flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] px-3 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047] ${
+                    choiceFocusIdx === idx ? 'bg-[#fef08a]/97 ring-2 ring-[#f59e0b]' : 'bg-[#fff7df]/97'
+                  }`}
                 >
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#f59e0b] font-mono text-[10px] font-black text-[#2a170b]">
                     {idx + 1}
@@ -1558,7 +1719,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         </div>
       )}
 
-      {/* Story Backlog Overlay */}
+      </div>
+
+      {/* Story Backlog Overlay (rendered outside z-[45] stacking context so z-[75] stays on top) */}
       <StoryBacklogModal
         open={backlogOpen}
         onClose={() => setBacklogOpen(false)}
@@ -1566,6 +1729,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         entries={backlog.entries}
         theme="warm"
       />
-    </div>
+    </>
   );
 };

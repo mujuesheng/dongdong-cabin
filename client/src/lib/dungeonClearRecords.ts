@@ -194,6 +194,7 @@ export function appendDungeonClearRecord(
     } catch {
       // Ignore private-mode storage quota errors
     }
+    window.dispatchEvent(new Event('furrytown:main-story-changed'));
   }
   return record;
 }

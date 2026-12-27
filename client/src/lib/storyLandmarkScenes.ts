@@ -15,7 +15,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion, drawSwayingIndependentTree } from './hdSceneLiveMotion';
+import { drawDancingPixelFire, drawHdSceneLiveMotion, drawSwayingIndependentTree } from './hdSceneLiveMotion';
 import { loadGameSettings } from './gameSettings';
 import type { TownSeason } from './townSeason';
 import { drawWorldCharacter, drawWorldPet, hash2d, shadeHex } from './pixelRenderer';
@@ -2072,6 +2072,7 @@ function renderSchoolPlaza(
 
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
+  const postActorOverlays: Array<() => void> = [];
 
   const drawables: { y: number; draw: () => void }[] = [
     { y: 238, draw: drawSchoolFenceSparrows },
@@ -2100,9 +2101,6 @@ function renderSchoolPlaza(
       y: params.petY,
       draw: () => {
         drawWorldPet(ctx, params.petX, params.petY, params.pet, params.petFacing, params.petState, timeMs);
-        if (params.petBubbleText) {
-          drawPetSpeechBubble(ctx, params.petX, params.petY, params.petBubbleText, timeMs, true);
-        }
       },
     },
     {
@@ -2118,14 +2116,21 @@ function renderSchoolPlaza(
           timeMs,
           activeAction
         );
-        if (params.activeEmote) {
-          const ex = activeAction ? activeAction.x : params.playerX;
-          const ey = activeAction ? activeAction.y : params.playerY;
-          drawPlayerEmote(ctx, ex, ey, params.activeEmote, timeMs);
-        }
       },
     },
   ];
+  if (params.petBubbleText) {
+    const bubble = params.petBubbleText;
+    postActorOverlays.push(() =>
+      drawPetSpeechBubble(ctx, params.petX, params.petY, bubble, timeMs, true)
+    );
+  }
+  if (params.activeEmote) {
+    const emote = params.activeEmote;
+    const ex = activeAction ? activeAction.x : params.playerX;
+    const ey = activeAction ? activeAction.y : params.playerY;
+    postActorOverlays.push(() => drawPlayerEmote(ctx, ex, ey, emote, timeMs));
+  }
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.draw();
 
@@ -2340,6 +2345,7 @@ function renderSchoolPlaza(
         };
 
   applyLandmarkLighting(ctx, timeSec, schoolLighting, reducedMotion);
+  for (const drawOverlay of postActorOverlays) drawOverlay();
 }
 
 // ============================================================================
@@ -3026,6 +3032,7 @@ function renderZhaoshengPlaza(
   // === Y-SORTED PLAZA OBJECTS & ACTORS ===
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
+  const postActorOverlays: Array<() => void> = [];
 
   const drawables: { y: number; draw: () => void }[] = [
     ...(hdZhaoshengDrawn
@@ -3057,9 +3064,6 @@ function renderZhaoshengPlaza(
       y: params.petY,
       draw: () => {
         drawWorldPet(ctx, params.petX, params.petY, params.pet, params.petFacing, params.petState, timeMs);
-        if (params.petBubbleText) {
-          drawPetSpeechBubble(ctx, params.petX, params.petY, params.petBubbleText, timeMs, true);
-        }
       },
     },
     {
@@ -3075,14 +3079,21 @@ function renderZhaoshengPlaza(
           timeMs,
           activeAction
         );
-        if (params.activeEmote) {
-          const ex = activeAction ? activeAction.x : params.playerX;
-          const ey = activeAction ? activeAction.y : params.playerY;
-          drawPlayerEmote(ctx, ex, ey, params.activeEmote, timeMs);
-        }
       },
     },
   ];
+  if (params.petBubbleText) {
+    const bubble = params.petBubbleText;
+    postActorOverlays.push(() =>
+      drawPetSpeechBubble(ctx, params.petX, params.petY, bubble, timeMs, true)
+    );
+  }
+  if (params.activeEmote) {
+    const emote = params.activeEmote;
+    const ex = activeAction ? activeAction.x : params.playerX;
+    const ey = activeAction ? activeAction.y : params.playerY;
+    postActorOverlays.push(() => drawPlayerEmote(ctx, ex, ey, emote, timeMs));
+  }
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.draw();
 
@@ -3210,6 +3221,7 @@ function renderZhaoshengPlaza(
         };
 
   applyLandmarkLighting(ctx, timeSec, zhaoshengLighting, reducedMotion);
+  for (const drawOverlay of postActorOverlays) drawOverlay();
 }
 
 // ============================================================================
@@ -4007,13 +4019,21 @@ function renderFortressPlaza(
   // === Y-SORTED FORTRESS ACTORS & PROPS ===
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
+  const postActorOverlays: Array<() => void> = [];
 
   const drawables: { y: number; draw: () => void }[] = [
     {
       y: 256,
       draw: () => drawNPC_FerretTechnician(ctx, 248, 256, timeMs),
     },
-    ...fallbackDrawables,
+    ...(hdFortressBgDrawn
+      ? [
+          {
+            y: 292,
+            draw: () => drawDancingPixelFire(ctx, 540, 272, 1.0, fxTimeMs, 'warm'),
+          },
+        ]
+      : fallbackDrawables),
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 476, 266, timeMs, 'amber', hoveredId === 'story_npc'),
@@ -4030,9 +4050,6 @@ function renderFortressPlaza(
       y: params.petY,
       draw: () => {
         drawWorldPet(ctx, params.petX, params.petY, params.pet, params.petFacing, params.petState, timeMs);
-        if (params.petBubbleText) {
-          drawPetSpeechBubble(ctx, params.petX, params.petY, params.petBubbleText, timeMs, true);
-        }
       },
     },
     {
@@ -4048,14 +4065,21 @@ function renderFortressPlaza(
           timeMs,
           activeAction
         );
-        if (params.activeEmote) {
-          const ex = activeAction ? activeAction.x : params.playerX;
-          const ey = activeAction ? activeAction.y : params.playerY;
-          drawPlayerEmote(ctx, ex, ey, params.activeEmote, timeMs);
-        }
       },
     },
   ];
+  if (params.petBubbleText) {
+    const bubble = params.petBubbleText;
+    postActorOverlays.push(() =>
+      drawPetSpeechBubble(ctx, params.petX, params.petY, bubble, timeMs, true)
+    );
+  }
+  if (params.activeEmote) {
+    const emote = params.activeEmote;
+    const ex = activeAction ? activeAction.x : params.playerX;
+    const ey = activeAction ? activeAction.y : params.playerY;
+    postActorOverlays.push(() => drawPlayerEmote(ctx, ex, ey, emote, timeMs));
+  }
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.draw();
 
@@ -4182,6 +4206,7 @@ function renderFortressPlaza(
         };
 
   applyLandmarkLighting(ctx, timeSec, fortressLighting, reducedMotion);
+  for (const drawOverlay of postActorOverlays) drawOverlay();
 }
 
 // ============================================================================

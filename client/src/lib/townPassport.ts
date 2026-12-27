@@ -347,7 +347,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
     emoji: '★',
     color: '#451a03',
     bg: '#fef08a',
-    unlockHint: '观看六幕主线终章《星穹归航大祭典》并立下归航誓约',
+    unlockHint: '完成六大地区 36 幕主线终章《终章 · 第 404 号协议的终审》',
     isUnlocked: () => loadMainStoryState().finaleTitleUnlocked,
   },
 ] as const;

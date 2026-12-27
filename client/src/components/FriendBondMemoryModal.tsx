@@ -1021,6 +1021,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     () => getUnlockedFriendKeepsakeIds().length
   );
   const completionSavedRef = useRef<boolean>(false);
+  const syncedFriendIdRef = useRef<FriendBondId | null>(null);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const advanceBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -1033,9 +1034,19 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     ? FRIEND_FAVORITE_DISHES[friendId]
     : null;
 
-  // Reset theater state whenever opened or friend changes
+  // Reset theater state whenever opened, closed, or friend changes
   useEffect(() => {
-    if (!open || !friendId) return;
+    if (!open || !friendId) {
+      syncedFriendIdRef.current = null;
+      setStepIndex(0);
+      setChosenBranch(null);
+      setRevealSignal(0);
+      setAwardedCoins(0);
+      setAlreadyUnlockedBefore(false);
+      completionSavedRef.current = false;
+      return;
+    }
+    syncedFriendIdRef.current = null;
     preloadFriendPortraits(friendId);
     setStepIndex(0);
     setChosenBranch(null);
@@ -1046,6 +1057,14 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     setUnlockedKeepsakeCount(getUnlockedFriendKeepsakeIds().length);
     completionSavedRef.current = false;
   }, [open, friendId]);
+
+  // Mark the active friend as synchronized only after stepIndex === 0 has committed,
+  // preventing same-commit stale-stepIndex Finale unlocks when switching friends.
+  useEffect(() => {
+    if (open && friendId && stepIndex === 0) {
+      syncedFriendIdRef.current = friendId;
+    }
+  }, [open, friendId, stepIndex]);
 
   useEffect(() => {
     if (!open || !friendId) return;
@@ -1078,15 +1097,24 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   }, [script, isFinaleCard, stepIndex, chosenBranch]);
 
   const { visibleText, isTyping } = useTypewriterText(
-    currentBeat?.text ?? '',
+    open ? (currentBeat?.text ?? '') : '',
     22,
-    friendId,
+    open ? friendId : null,
     revealSignal
   );
 
   // Persist memory unlock & grant one-time +100 Honey Coins upon reaching Finale card
   useEffect(() => {
-    if (!open || !friendId || !isFinaleCard || completionSavedRef.current) return;
+    if (
+      !open ||
+      !friendId ||
+      syncedFriendIdRef.current !== friendId ||
+      stepIndex !== 6 ||
+      !isFinaleCard ||
+      completionSavedRef.current
+    ) {
+      return;
+    }
     completionSavedRef.current = true;
     const branch: 0 | 1 = chosenBranch ?? 0;
     const { firstTime, persisted } = saveUnlockedFriendMemory(friendId, branch);
@@ -1098,7 +1126,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       setAwardedCoins(0);
       soundEngine.playSecretUnlock();
     }
-  }, [open, friendId, isFinaleCard, chosenBranch]);
+  }, [open, friendId, stepIndex, isFinaleCard, chosenBranch]);
 
   const handleAdvance = useCallback(() => {
     if (!open || !script) return;

@@ -1309,21 +1309,7 @@ export function PixelStoryLandmarkHub({
 
       if (activeModalRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          const fsModal = document.querySelector<HTMLElement>(
-            '[data-landmark-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-          );
-          if (fsModal) {
-            fsModal.removeAttribute('data-px-fullscreen');
-            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-            fsBtn?.setAttribute('aria-pressed', 'false');
-            soundEngine.playClick();
-            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-            return;
-          }
-          soundEngine.playClick();
-          setActiveModal(null);
-        }
+        // GlobalGamepadFocusNavigator owns fullscreen-first B exit + synthetic Escape -> onEscapeCapture
         return;
       }
 

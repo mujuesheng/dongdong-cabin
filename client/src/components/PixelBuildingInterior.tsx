@@ -1256,7 +1256,7 @@ export function PixelBuildingInterior({
     soundEngine.playClick();
   };
 
-  // Clear held movement keys whenever any modal or popover opens
+  // Clear held movement keys & cancel pending dialogue/logbook timers whenever any modal or popover opens
   useEffect(() => {
     if (
       activeNpcDialog ||
@@ -1269,6 +1269,7 @@ export function PixelBuildingInterior({
     ) {
       keysRef.current.clear();
       clearGamepadDirs();
+      clearPendingDialogTimer();
     }
   }, [
     activeNpcDialog,
@@ -1278,6 +1279,7 @@ export function PixelBuildingInterior({
     tavernGachaOpen,
     magicShopModalTab,
     emoteBarOpen,
+    clearPendingDialogTimer,
   ]);
 
   // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first capture-phase ESC stand-up / close / exit!
@@ -1303,18 +1305,11 @@ export function PixelBuildingInterior({
         e.stopImmediatePropagation();
       };
 
-      const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
-      if (fsModal) {
-        consumeEscape();
-        fsModal.removeAttribute('data-px-fullscreen');
-        const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-        fsBtn?.setAttribute('aria-pressed', 'false');
-        soundEngine.playClick();
-        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      // Yield to active keybind capture or any external/child [role="dialog"] modal (Settings, Guide, WorldMap, Gachapon, MagicShop, Cameo)
+      // so Escape cancels keybind listening or handles the visible topmost dialog instead of hijacking fullscreen or closing a hidden inline panel.
+      if (Boolean(document.querySelector('[data-keybind-capturing="true"]'))) {
         return;
       }
-      // Yield to any external or child [role="dialog"] modal (Settings, Guide, WorldMap, Gachapon, MagicShop, Cameo)
-      // so Escape closes the visible topmost dialog instead of double-firing or closing a hidden inline panel.
       const hasExternalDialog = getFreshVisibleDialogs().some(
         (el) => !el.closest('[data-interior-inline-dialog]')
       );
@@ -1324,6 +1319,19 @@ export function PixelBuildingInterior({
         tavernGachaOpenRef.current ||
         magicShopModalTabRef.current
       ) {
+        return;
+      }
+
+      const fsModal = document.querySelector<HTMLElement>(
+        '[data-interior-inline-dialog] .px-modal[data-px-fullscreen="true"]'
+      );
+      if (fsModal) {
+        consumeEscape();
+        fsModal.removeAttribute('data-px-fullscreen');
+        const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
       if (tavernBoardOpenRef.current) {
@@ -1603,6 +1611,7 @@ export function PixelBuildingInterior({
         clearGamepadDirs();
         if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
         if (pendingHotspotRef.current) pendingHotspotRef.current = null;
+        clearPendingDialogTimer();
         av.moving = false;
       }
 

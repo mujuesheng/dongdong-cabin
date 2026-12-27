@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { WORLD_LORE_EGG_MAP } from '../lib/storyArcs/worldLoreEggs';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { PixelUiIcon } from './PixelUiIcons';
 
 const TOPMOST_DIALOG_SELECTOR =
@@ -39,6 +40,7 @@ function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
   const dialogs = Array.from(
     document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
   ).filter((el) => {
+    if (!el.isConnected || el.hidden) return false;
     if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
     if (el.getClientRects().length === 0) return false;
     const style = window.getComputedStyle(el);
@@ -52,6 +54,13 @@ function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
     }
     return true;
   });
+  if (
+    dialogs.some(
+      (other) => other !== ownDialog && other.getAttribute('aria-modal') === 'true',
+    )
+  ) {
+    return false;
+  }
   const ownIdx = dialogs.indexOf(ownDialog);
   if (ownIdx < 0) return true;
   const ownChain = getDialogZChain(ownDialog);
@@ -61,6 +70,13 @@ function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
     const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
     return cmp > 0 || (cmp === 0 && idx > ownIdx);
   });
+}
+
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
 export interface WorldLorePickupCardProps {
@@ -129,6 +145,22 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [egg, onClose]);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!egg) return;
+    return subscribeGamepadFrame((snap) => {
+      if (!snap.connected) return;
+      if (!isTopmostDialog(dialogRef.current)) return;
+      if (isEditableKeyboardTarget(document.activeElement)) return;
+      if (snap.justPressed.confirm || snap.justPressed.cancel) {
+        soundEngine.playClick();
+        onCloseRef.current();
+      }
+    });
+  }, [egg]);
+
   if (!egg) return null;
 
   const catLabel =
@@ -145,7 +177,8 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
       ref={dialogRef}
       data-px-theme="cabin"
       data-no-scrim="true"
-      className="fixed inset-0 z-[59] flex items-center justify-center bg-[#090604]/42 p-3"
+      data-gamepad-owned="true"
+      className="fixed inset-0 z-[46] flex items-center justify-center bg-[#090604]/42 p-3"
       role="dialog"
       aria-modal="false"
       aria-label={`拾取奇闻残卷：${egg.title}`}
@@ -163,8 +196,10 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
       }}
     >
       <div
+        data-gamepad-scope="modal"
+        data-gamepad-owned="true"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88%] w-full max-w-[540px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf5e0] text-[#3b210e]"
+        className="pointer-events-auto flex max-h-[88%] w-full max-w-[540px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf5e0] text-[#3b210e]"
         style={{
           boxShadow: 'inset 0 0 0 2px #b87c47, 0 6px 0 rgba(10,6,3,0.75)',
         }}

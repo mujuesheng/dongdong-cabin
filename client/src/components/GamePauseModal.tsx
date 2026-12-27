@@ -414,6 +414,7 @@ export function GamePauseModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
 
       const target = e.target as HTMLElement | null;
       const inInput =
@@ -424,7 +425,6 @@ export function GamePauseModal({
           target.isContentEditable);
 
       if (e.key === 'Escape') {
-        if (!isTopmostDialog(modalRef.current)) return;
         if (e.repeat) return;
         if (inInput && target) {
           e.preventDefault();

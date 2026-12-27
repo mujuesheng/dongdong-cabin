@@ -750,6 +750,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           size: pKind === 'steam' ? 5 + Math.floor(Math.random() * 4) : 2,
         });
       }
+      if (particlesRef.current.length > 80) {
+        particlesRef.current.splice(0, particlesRef.current.length - 80);
+      }
     },
     []
   );
@@ -1254,16 +1257,20 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, handleClose, handleLiftPot, handleStartCook]);
 
-  // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur)
+  // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur, dt-normalized, pauses on hidden tab)
   useEffect(() => {
     if (!open) return;
+    let mounted = true;
     let rafId = 0;
     let lastTs = performance.now();
-    let steamTick = 0;
+    let steamAccum = 0;
 
     const frame = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
+      const step = dt * 60;
 
       const currentPhase = phaseRef.current;
       const currentRecipe = recipeRef.current;
@@ -1282,11 +1289,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         needlePosRef.current = Math.max(0.015, Math.min(0.985, nextPos));
       }
 
-      // Ambient cozy steam wisps from copper pot
-      steamTick++;
-      const steamInterval = currentPhase === 'cooking' ? 10 : 28;
-      if (steamTick % steamInterval === 0) {
-        particlesRef.current.push({
+      // Ambient cozy steam wisps from copper pot (dt accumulator for consistent rate across 60/120/240Hz)
+      steamAccum += dt;
+      const steamIntervalSec = currentPhase === 'cooking' ? 10 / 60 : 28 / 60;
+      if (steamAccum >= steamIntervalSec) {
+        steamAccum -= steamIntervalSec;
+        if (steamAccum > steamIntervalSec) steamAccum = 0;
+        const list = particlesRef.current;
+        list.push({
           x: CANVAS_W / 2 + (Math.random() - 0.5) * 58,
           y: 84,
           vx: (Math.random() - 0.5) * 0.25,
@@ -1297,6 +1307,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           maxLife: currentPhase === 'cooking' ? 38 : 48,
           size: currentPhase === 'cooking' ? 6 : 4,
         });
+        if (list.length > 80) {
+          list.splice(0, list.length - 80);
+        }
       }
 
       const canvas = canvasRef.current;
@@ -1333,15 +1346,18 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             freshBoostKind
           );
 
-          // Update & render crisp pixel particles
+          // Update & render crisp pixel particles (60Hz baseline via step = dt * 60)
           const list = particlesRef.current;
+          if (list.length > 80) {
+            list.splice(0, list.length - 80);
+          }
           for (let i = list.length - 1; i >= 0; i--) {
             const p = list[i];
-            p.life += 1;
-            p.x += p.vx;
-            p.y += p.vy;
+            p.life += step;
+            p.x += p.vx * step;
+            p.y += p.vy * step;
             if (p.kind === 'spark') {
-              p.vy += 0.04;
+              p.vy += 0.04 * step;
             }
             if (p.life >= p.maxLife) {
               list.splice(i, 1);
@@ -1375,11 +1391,36 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         }
       }
 
-      rafId = window.requestAnimationFrame(frame);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(frame);
+      }
     };
 
-    rafId = window.requestAnimationFrame(frame);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(frame);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [open]);
 
   const chefTitle = useMemo(

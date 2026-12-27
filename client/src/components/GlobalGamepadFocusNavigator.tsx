@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  getConnectedGamepadName,
+  getConnectedGamepadInfo,
   subscribeGamepadConnection,
   subscribeGamepadFrame,
+  type ConnectedGamepadInfo,
   type GamepadSnapshot,
 } from '../lib/gamepadEngine';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  resolveEffectiveInputPromptStyle,
+  type EffectiveInputPromptStyle,
+  type GameSettings,
+} from '../lib/gameSettings';
 import { soundEngine } from '../lib/sound';
 
 const FOCUSABLE_SELECTOR =
@@ -382,17 +390,31 @@ function PixelGamepadButtonGlyph({
   );
 }
 
+const PROMPT_BAR_GLYPHS: Record<
+  EffectiveInputPromptStyle,
+  { nav: string; confirm: string; cancel: string; tab: string }
+> = {
+  xbox: { nav: '十', confirm: 'A', cancel: 'B', tab: 'LB·RB' },
+  playstation: { nav: '方向', confirm: '×', cancel: '○', tab: 'L1·R1' },
+  switch: { nav: '十', confirm: 'B', cancel: 'A', tab: 'L·R' },
+  keyboard: { nav: '方向', confirm: 'Enter', cancel: 'Esc', tab: 'Tab' },
+};
+
 /**
- * Global Steam Deck / Xbox / PS Gamepad Spatial Focus Navigator.
+ * Global Steam Deck / Xbox / PS / Switch Gamepad Spatial Focus Navigator.
  * Zero idle overhead when no controller is connected; automatically provides 2D
- * nearest-neighbor D-Pad/Stick focus across any open modal, A-confirm, B-close,
- * LB/RB tab cycling, and a crisp 16-bit controller prompt bar.
+ * nearest-neighbor D-Pad/Stick focus across any open modal, confirm/cancel,
+ * shoulder tab cycling, and a crisp 16-bit controller prompt bar.
  */
 export function GlobalGamepadFocusNavigator() {
-  const [connected, setConnected] = useState<boolean>(() => Boolean(getConnectedGamepadName()));
+  const [gamepadInfo, setGamepadInfo] = useState<ConnectedGamepadInfo>(() =>
+    getConnectedGamepadInfo(),
+  );
+  const [gameSettings, setGameSettings] = useState<GameSettings>(() => loadGameSettings());
   const [hasModalScope, setHasModalScope] = useState(false);
   const focusedRef = useRef<HTMLElement | null>(null);
   const lastScopeRef = useRef<HTMLElement | null>(null);
+  const connected = gamepadInfo.connected;
 
   const clearFocusRing = () => {
     if (focusedRef.current) {
@@ -408,7 +430,11 @@ export function GlobalGamepadFocusNavigator() {
     let mounted = true;
     const unsub = subscribeGamepadConnection((info) => {
       if (!mounted) return;
-      setConnected(info.connected);
+      setGamepadInfo({
+        connected: info.connected,
+        name: info.connected ? info.name : '',
+        layout: info.connected ? info.layout : 'generic',
+      });
       if (!info.connected) {
         clearFocusRing();
         setHasModalScope(false);
@@ -418,6 +444,17 @@ export function GlobalGamepadFocusNavigator() {
       mounted = false;
       unsub();
       clearFocusRing();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onSettingsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings> | undefined)?.detail;
+      setGameSettings(detail ?? loadGameSettings());
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    return () => {
+      window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
     };
   }, []);
 
@@ -644,26 +681,34 @@ export function GlobalGamepadFocusNavigator() {
 
   if (!connected || !hasModalScope) return null;
 
+  const promptStyle = resolveEffectiveInputPromptStyle(
+    gameSettings,
+    gamepadInfo.connected,
+    gamepadInfo.layout,
+  );
+  const glyphs = PROMPT_BAR_GLYPHS[promptStyle];
+
   return (
     <div
       aria-hidden="true"
+      data-prompt-style={promptStyle}
       className="pointer-events-none fixed bottom-[max(0.625rem,var(--safe-bottom))] left-1/2 z-[115] -translate-x-1/2"
     >
       <div className="flex items-center gap-3 border-2 border-[#facc15]/85 bg-[#120d1d]/94 px-3 py-1.5 text-[11px] font-black text-[#fef3c7] shadow-[3px_3px_0_#080510]">
         <span className="inline-flex items-center gap-1">
-          <PixelGamepadButtonGlyph label="十" tone="amber" />
+          <PixelGamepadButtonGlyph label={glyphs.nav} tone="amber" />
           <span>移动</span>
         </span>
         <span className="inline-flex items-center gap-1">
-          <PixelGamepadButtonGlyph label="A" tone="green" />
+          <PixelGamepadButtonGlyph label={glyphs.confirm} tone="green" />
           <span>确认</span>
         </span>
         <span className="inline-flex items-center gap-1">
-          <PixelGamepadButtonGlyph label="B" tone="rose" />
+          <PixelGamepadButtonGlyph label={glyphs.cancel} tone="rose" />
           <span>返回</span>
         </span>
         <span className="hidden items-center gap-1 sm:inline-flex">
-          <PixelGamepadButtonGlyph label="LB/RB" tone="sky" />
+          <PixelGamepadButtonGlyph label={glyphs.tab} tone="sky" />
           <span>切页</span>
         </span>
       </div>

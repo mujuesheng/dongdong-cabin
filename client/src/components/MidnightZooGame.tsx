@@ -1828,6 +1828,11 @@ export function MidnightZooGame({
             target.isContentEditable)
       );
 
+      if (showBacklog) {
+        // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
+        return;
+      }
+
       if (e.key === 'Escape') {
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
@@ -1849,11 +1854,6 @@ export function MidnightZooGame({
           return;
         }
         if (activeMinigameId !== null) return;
-        if (showBacklog) {
-          e.preventDefault();
-          setShowBacklog(false);
-          return;
-        }
         if (exitConfirmOpen) {
           e.preventDefault();
           setExitConfirmOpen(false);
@@ -3135,7 +3135,7 @@ export function MidnightZooGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
+        <div data-no-fullscreen="true" data-gamepad-scope="modal" className="px-modal max-h-[96%] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-nowrap">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -3276,7 +3276,7 @@ export function MidnightZooGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
+        <div data-no-fullscreen="true" data-gamepad-scope="modal" className="px-modal max-h-[96%] w-full max-w-2xl">
           <div className="px-modal-head flex-nowrap">
             <div className="flex min-w-0 items-center gap-2.5">
               <button

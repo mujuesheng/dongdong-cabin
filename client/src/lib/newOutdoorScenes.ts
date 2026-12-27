@@ -76,10 +76,15 @@ function drawCachedStaticLayer(
     return;
   }
   let cached = staticLayerCache.get(key);
-  if (cached) {
+  if (cached && cached.width === width && cached.height === height) {
     staticLayerCache.delete(key);
     staticLayerCache.set(key, cached);
   } else {
+    if (cached) {
+      staticLayerCache.delete(key);
+      cached.width = 0;
+      cached.height = 0;
+    }
     cached = document.createElement('canvas');
     cached.width = width;
     cached.height = height;

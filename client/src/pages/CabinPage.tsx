@@ -690,7 +690,12 @@ export function CabinPage() {
     dataUrl: null,
     zoneLabel: '小屋庭院',
   });
-  const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => EDITION.showTitleScreen);
+  const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.titleScreenOpen = EDITION.showTitleScreen ? 'true' : 'false';
+    }
+    return EDITION.showTitleScreen;
+  });
   const showTitleScreenRef = useRef<boolean>(showTitleScreen);
   showTitleScreenRef.current = showTitleScreen;
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
@@ -857,15 +862,16 @@ export function CabinPage() {
     return () => window.clearInterval(timer);
   }, [autoRealTimeSky]);
 
-  // Global background Auto-Farm Manager idle earnings ticker (earns coins even indoors or in mini-games!)
+  // Global background Auto-Farm Manager idle earnings ticker (earns coins indoors or in mini-games; skipped on Title Screen and outdoor zones ticked by PixelOutdoorWorld)
   useEffect(() => {
+    if (showTitleScreen) return;
     const id = window.setInterval(() => {
-      if (zone !== 'farm') {
+      if (!OUTDOOR_SET.has(zone)) {
         tickAutoFarm(Date.now());
       }
     }, 3500);
     return () => window.clearInterval(id);
-  }, [zone]);
+  }, [zone, showTitleScreen]);
 
   // Subtle layered WebAudio town soundscapes (waves / hot-spring stream / hearth / meadow breeze)
   const townAmbientOwnedRef = useRef(false);
@@ -1141,10 +1147,76 @@ export function CabinPage() {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('furrytown:open-settings', onOpenSettingsEvent);
 
+    const hasBlockingModalExcludingPassport = () =>
+      pauseOpen ||
+      studioOpen ||
+      decoratorOpen ||
+      mapOpen ||
+      arcadeOpen ||
+      trophyOpen ||
+      treasureOpen ||
+      viewer3DOpen ||
+      fortuneOpen ||
+      petCareOpen ||
+      aquariumOpen ||
+      musicBoxOpen ||
+      kitchenOpen ||
+      jukeboxOpen ||
+      guestbookOpen ||
+      guideOpen ||
+      questsOpen ||
+      csQuizOpen ||
+      gaokaoAcademyOpen ||
+      pomodoroOpen ||
+      paletteOpen ||
+      muralOpen ||
+      backupOpen ||
+      dailyNewsOpen ||
+      showGameSettings ||
+      keybindsOpen ||
+      photoModal.open ||
+      storyTheaterState !== null ||
+      sideQuestId !== null ||
+      lorePickup !== null;
+
     const unsubscribeGamepad = subscribeGamepadFrame((snap) => {
-      if (!snap.connected || !snap.justPressed.start) return;
-      if (canOpenPauseMenu()) {
-        setPauseOpen(true);
+      if (!snap.connected) return;
+      if (snap.justPressed.start) {
+        if (canOpenPauseMenu()) {
+          setPauseOpen(true);
+        }
+        return;
+      }
+      if (showTitleScreen || FULLSCREEN_MINIGAME_ZONES.has(zone)) return;
+
+      if (snap.justPressed.select) {
+        if (!hasBlockingModalExcludingMap()) {
+          if (mapOpen) {
+            if (getFreshVisibleDialogs(false).length <= 1) {
+              soundEngine.playClick();
+              setMapOpen(false);
+            }
+          } else if (!hasOpenDomDialog()) {
+            soundEngine.playClick();
+            setMapOpen(true);
+          }
+        }
+        return;
+      }
+
+      if (snap.justPressed.attack) {
+        if (!hasBlockingModalExcludingPassport()) {
+          if (passportOpen) {
+            if (getFreshVisibleDialogs(false).length <= 1) {
+              soundEngine.playClick();
+              setPassportOpen(false);
+              refreshAchievements();
+            }
+          } else if (!hasOpenDomDialog()) {
+            soundEngine.playClick();
+            setPassportOpen(true);
+          }
+        }
       }
     });
 
@@ -1270,6 +1342,9 @@ export function CabinPage() {
   };
 
   const handleSaveSlotChanged = () => {
+    clearSceneTransitionTimers();
+    pendingZoneRef.current = null;
+    setSceneTransition((prev) => (prev.phase === 'idle' ? prev : { ...prev, phase: 'idle' }));
     invalidateGameSettingsCache();
     invalidateCustomMuralCache();
     setCharacter(loadOrCreateCharacter());
@@ -2071,6 +2146,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载主线剧情中..." />}>
             <MainStoryTheaterModal
+              key={storyTheaterState.nodeId ?? 'none'}
               open={storyTheaterState !== null}
               nodeId={storyTheaterState.nodeId}
               anchor={storyTheaterState.anchor}

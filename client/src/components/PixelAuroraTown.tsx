@@ -28,6 +28,7 @@ import {
   drawNPC_PenguinCoach,
   drawNPC_PolarRanger,
   renderAuroraForegroundParticles,
+  renderAuroraLightingPass,
   renderAuroraTownScene,
   type AuroraCocoaTreat,
   type AuroraHotspotDef,
@@ -46,7 +47,6 @@ import {
 } from '../lib/worldInteractions';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
-import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { GAME_SETTINGS_CHANGED_EVENT, loadGameSettings } from '../lib/gameSettings';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -1355,21 +1355,7 @@ export function PixelAuroraTown({
 
       if (activePanelRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          const fsModal = document.querySelector<HTMLElement>(
-            '[data-aurora-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-          );
-          if (fsModal) {
-            fsModal.removeAttribute('data-px-fullscreen');
-            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-            fsBtn?.setAttribute('aria-pressed', 'false');
-            soundEngine.playClick();
-            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-            return;
-          }
-          soundEngine.playClick();
-          setActivePanel(null);
-        }
+        // GlobalGamepadFocusNavigator owns fullscreen-first B exit + synthetic Escape -> onEscapeCapture
         return;
       }
 
@@ -1757,42 +1743,22 @@ export function PixelAuroraTown({
           const bellRingElapsedSec =
             bellRingAtRef.current !== null ? (now - bellRingAtRef.current) / 1000 : null;
 
-          // 1. Backdrop sky, aurora, peaks, frozen lake, buildings & street lamps
+          // 1. Backdrop sky, aurora, peaks, frozen lake + stepped ice shimmer, buildings & street lamps
+          const reducedMotion = isPixelcoreReducedMotion();
+          const tSec = now / 1000;
           renderAuroraTownScene(ctx, {
             timeMs: now,
             skyMode: skyModeRef.current,
             hoveredId: hoveredIdRef.current,
             bellRingElapsedSec,
             manorCleared: manorClearedRef.current,
+            reducedMotion,
+            skipLighting: true,
           });
-
-          // 1b. Stepped pixel aurora icy lake shimmer strictly clipped inside the crystal ice basin (0px snow/boulder bleed!)
-          const reducedMotion = isPixelcoreReducedMotion();
-          const tSec = now / 1000;
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = skyModeRef.current === 'night' ? 0.55 : 0.45;
-          ctx.beginPath();
-          ctx.ellipse(328, 242, 56, 18, 0, 0, Math.PI * 2);
-          ctx.clip();
-          drawSteppedPixelWaterSurface(
-            ctx,
-            {
-              x: 272,
-              y: 224,
-              w: 112,
-              h: 36,
-              archetype: 'onsen',
-              swashHeight: 0,
-              pxSize: 2,
-              flowDir: 0,
-            },
-            reducedMotion ? 0 : tSec
-          );
-          ctx.restore();
 
           // 2. Y-sorted foreground props, exclusive outdoor NPCs, companion pet & interactive player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
+          const postActorOverlays: Array<() => void> = [];
           const drawables: Array<{ y: number; draw: () => void }> = [
             // Exclusive NPC #3: 企鹅滑冰教练「圆滚滚」 gliding on Starlight Frozen Lake
             {
@@ -1842,7 +1808,7 @@ export function PixelAuroraTown({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
+                  postActorOverlays.push(() => drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now));
                 }
               },
             },
@@ -1898,15 +1864,19 @@ export function PixelAuroraTown({
                   }
                 );
                 if (!activeAction) {
-                  drawAuroraCameoNamePill(
-                    ctx,
-                    AURORA_RAMIAN_SPOT.x,
-                    AURORA_RAMIAN_SPOT.y,
-                    AURORA_RAMIAN_SPOT.name,
-                    AURORA_RAMIAN_SPOT.accent,
-                    !cameoDiscoveredRef.current.aurora_ramian_snowbowl,
-                    now,
-                    isHover || isNear
+                  const isUndiscovered = !cameoDiscoveredRef.current.aurora_ramian_snowbowl;
+                  const highlighted = isHover || isNear;
+                  postActorOverlays.push(() =>
+                    drawAuroraCameoNamePill(
+                      ctx,
+                      AURORA_RAMIAN_SPOT.x,
+                      AURORA_RAMIAN_SPOT.y,
+                      AURORA_RAMIAN_SPOT.name,
+                      AURORA_RAMIAN_SPOT.accent,
+                      isUndiscovered,
+                      now,
+                      highlighted
+                    )
                   );
                 }
               },
@@ -1930,15 +1900,19 @@ export function PixelAuroraTown({
                   isHovered: isHover,
                 });
                 if (!activeAction) {
-                  drawAuroraCameoNamePill(
-                    ctx,
-                    xy.x,
-                    xy.y,
-                    '萧羽',
-                    '#7dd3fc',
-                    !cameoDiscoveredRef.current.aurora_xiaoyu_starlight,
-                    now,
-                    isHover || isNear
+                  const isUndiscovered = !cameoDiscoveredRef.current.aurora_xiaoyu_starlight;
+                  const highlighted = isHover || isNear;
+                  postActorOverlays.push(() =>
+                    drawAuroraCameoNamePill(
+                      ctx,
+                      xy.x,
+                      xy.y,
+                      '萧羽',
+                      '#7dd3fc',
+                      isUndiscovered,
+                      now,
+                      highlighted
+                    )
                   );
                 }
               },
@@ -1980,15 +1954,19 @@ export function PixelAuroraTown({
                 }
               );
               if (!activeAction) {
-                drawAuroraCameoNamePill(
-                  ctx,
-                  AURORA_STARGAZE_TRIO_SPOT.x,
-                  AURORA_STARGAZE_TRIO_SPOT.y,
-                  AURORA_STARGAZE_TRIO_SPOT.name,
-                  AURORA_STARGAZE_TRIO_SPOT.accent,
-                  !cameoDiscoveredRef.current.aurora_snow_stargaze_trio,
-                  now,
-                  isHover || isNear
+                const isUndiscovered = !cameoDiscoveredRef.current.aurora_snow_stargaze_trio;
+                const highlighted = isHover || isNear;
+                postActorOverlays.push(() =>
+                  drawAuroraCameoNamePill(
+                    ctx,
+                    AURORA_STARGAZE_TRIO_SPOT.x,
+                    AURORA_STARGAZE_TRIO_SPOT.y,
+                    AURORA_STARGAZE_TRIO_SPOT.name,
+                    AURORA_STARGAZE_TRIO_SPOT.accent,
+                    isUndiscovered,
+                    now,
+                    highlighted
+                  )
                 );
               }
             },
@@ -2028,7 +2006,6 @@ export function PixelAuroraTown({
           for (const d of drawables) {
             d.draw();
           }
-          drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
 
           // 3. Foreground corner trees (always drawn!) + falling snowflakes & glittering frost dust
           renderAuroraForegroundParticles(
@@ -2037,6 +2014,20 @@ export function PixelAuroraTown({
             skyModeRef.current,
             !reducedMotion && weatherParticlesEnabledRef.current
           );
+
+          // 4. Scene lighting pass AFTER actors & foreground trees so characters are lit at sunset/night
+          renderAuroraLightingPass(ctx, {
+            timeMs: now,
+            skyMode: skyModeRef.current,
+            manorCleared: manorClearedRef.current,
+            reducedMotion,
+          });
+
+          // 5. Post-actor overlays (pet speech bubbles, cameo nameplates) + Story/Lore beacons + VFX
+          for (const drawOverlay of postActorOverlays) {
+            drawOverlay();
+          }
+          drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
           vfxRef.current.render(ctx, tSec);
         }
       }

@@ -29,6 +29,7 @@ import {
   drawNPC_FoxMiko,
   drawNPC_RaccoonArtisan,
   renderMapleForegroundParticles,
+  renderMapleLightingPass,
   renderMapleTownScene,
   type MapleBurstLeaf,
   type MapleHotspotDef,
@@ -49,7 +50,6 @@ import {
 } from '../lib/worldInteractions';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
-import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { GAME_SETTINGS_CHANGED_EVENT, loadGameSettings } from '../lib/gameSettings';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -1192,21 +1192,7 @@ export function PixelMapleTown({
 
       if (activePanelRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          const fsModal = document.querySelector<HTMLElement>(
-            '[data-maple-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-          );
-          if (fsModal) {
-            fsModal.removeAttribute('data-px-fullscreen');
-            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-            fsBtn?.setAttribute('aria-pressed', 'false');
-            soundEngine.playClick();
-            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-            return;
-          }
-          soundEngine.playClick();
-          setActivePanel(null);
-        }
+        // GlobalGamepadFocusNavigator owns fullscreen-first B exit + synthetic Escape -> onEscapeCapture
         return;
       }
 
@@ -1491,56 +1477,22 @@ export function PixelMapleTown({
           const emaWishElapsedSec =
             emaWishAtRef.current !== null ? (now - emaWishAtRef.current) / 1000 : null;
 
-          // 1. Backdrop autumn sky, rising sky lanterns, hills, koi stream, drum bridge back & buildings
+          // 1. Backdrop autumn sky, rising sky lanterns, hills, koi stream + stepped ripples, drum bridge back & buildings
+          const reducedMotion = isPixelcoreReducedMotion();
+          const tSec = now / 1000;
           renderMapleTownScene(ctx, {
             timeMs: now,
             skyMode: skyModeRef.current,
             hoveredId: hoveredIdRef.current,
             emaWishElapsedSec,
             mapleParadeCleared: mapleParadeClearedRef.current,
+            reducedMotion,
+            skipLighting: true,
           });
-
-          // 1b. Stepped pixel koi creek ripples strictly inside stone embankments above & below the vermilion drum bridge (0px dry-bleed!)
-          const reducedMotion = isPixelcoreReducedMotion();
-          const tSec = now / 1000;
-          const waterTimeSec = reducedMotion ? 0 : tSec;
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = skyModeRef.current === 'night' ? 0.65 : 0.82;
-          // Upper creek channel above drum bridge
-          drawSteppedPixelWaterSurface(
-            ctx,
-            {
-              x: 286,
-              y: 206,
-              w: 60,
-              h: 38,
-              archetype: 'pond',
-              swashHeight: 0,
-              pxSize: 2,
-              flowDir: 0,
-            },
-            waterTimeSec
-          );
-          // Lower creek channel beneath drum bridge
-          drawSteppedPixelWaterSurface(
-            ctx,
-            {
-              x: 286,
-              y: 308,
-              w: 60,
-              h: 48,
-              archetype: 'pond',
-              swashHeight: 0,
-              pxSize: 2,
-              flowDir: 0,
-            },
-            waterTimeSec
-          );
-          ctx.restore();
 
           // 2. Y-sorted foreground props, exclusive outdoor NPCs, front bridge rail, pet & player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
+          const postActorOverlays: Array<() => void> = [];
           const drawables: Array<{ y: number; draw: () => void }> = [
             // Exclusive NPC #3: 浣熊纸伞匠「油纸君」 painting crimson wagasa near the bridge
             {
@@ -1585,7 +1537,7 @@ export function PixelMapleTown({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
+                  postActorOverlays.push(() => drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now));
                 }
               },
             },
@@ -1631,15 +1583,19 @@ export function PixelMapleTown({
                   isHovered: isHover,
                 });
                 if (!activeAction) {
-                  drawMapleCameoNamePill(
-                    ctx,
-                    cameo.x,
-                    cameo.y,
-                    cameo.name,
-                    cameo.accent,
-                    !cameoDiscoveredRef.current[cameo.id],
-                    now,
-                    isHover || isNear
+                  const isUndiscovered = !cameoDiscoveredRef.current[cameo.id];
+                  const highlighted = isHover || isNear;
+                  postActorOverlays.push(() =>
+                    drawMapleCameoNamePill(
+                      ctx,
+                      cameo.x,
+                      cameo.y,
+                      cameo.name,
+                      cameo.accent,
+                      isUndiscovered,
+                      now,
+                      highlighted
+                    )
                   );
                 }
               },
@@ -1676,7 +1632,6 @@ export function PixelMapleTown({
           for (const d of drawables) {
             d.draw();
           }
-          drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
 
           // 3. Foreground corner autumn maples (always drawn!) + drifting maple leaves & amber fireflies
           renderMapleForegroundParticles(
@@ -1686,6 +1641,20 @@ export function PixelMapleTown({
             burstLeavesRef.current,
             !reducedMotion && weatherParticlesEnabledRef.current
           );
+
+          // 4. Scene lighting pass AFTER actors & foreground trees so characters are lit at sunset/night
+          renderMapleLightingPass(ctx, {
+            timeMs: now,
+            skyMode: skyModeRef.current,
+            mapleParadeCleared: mapleParadeClearedRef.current,
+            reducedMotion,
+          });
+
+          // 5. Post-actor overlays (pet speech bubbles, cameo nameplates) + Story/Lore beacons + VFX
+          for (const drawOverlay of postActorOverlays) {
+            drawOverlay();
+          }
+          drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
           vfxRef.current.render(ctx, tSec);
         }
       }
@@ -1796,7 +1765,7 @@ export function PixelMapleTown({
         <div className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-amber-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.78)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
-            data-webgl2-scene="coastal_water"
+            data-webgl2-scene="vivid_outdoor"
             width={MAPLE_W * 2}
             height={MAPLE_H * 2}
             className="pixel-art block h-full w-full"

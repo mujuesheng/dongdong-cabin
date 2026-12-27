@@ -733,7 +733,17 @@ export function createZoneNpcs(
     }
   }
 
-  const csSpot = getCuiCuiShaOutdoorRoamPlacement(zone, snapshot);
+  const yardStoryTargets =
+    zone === 'yard'
+      ? (getActiveStoryGroundSpotForZone('yard')?.node.targetNpcIds ?? [])
+      : [];
+  const forceYardDongdong = yardStoryTargets.includes('dongdong');
+  const forceYardCuiCuiSha = forceYardDongdong && yardStoryTargets.includes('cuicuisha');
+  const YARD_CUICUISHA_SPOT = { homeX: 298, y: 296, minX: 140, maxX: 470, minY: 272, maxY: 334 };
+  const YARD_DONGDONG_SPOT = { homeX: 324, y: 300, minX: 140, maxX: 470, minY: 272, maxY: 334 };
+
+  const scheduledCsSpot = getCuiCuiShaOutdoorRoamPlacement(zone, snapshot);
+  const csSpot = scheduledCsSpot ?? (forceYardCuiCuiSha ? YARD_CUICUISHA_SPOT : null);
   if (csSpot) {
     if (!isPlayerClone('cuicuisha')) {
       const profile = NPC_PROFILES.cuicuisha;
@@ -763,38 +773,41 @@ export function createZoneNpcs(
         greeting: resolveDynamicOutdoorGreeting('cuicuisha', profile.greeting, liveCtx),
       });
     }
+  }
 
-    // 东东 is strictly inseparable from 脆脆鲨 (auto-hidden if player is currently playing as 东东!)
-    if (!isPlayerClone('dongdong')) {
-      const ddSpot = getDongdongOutdoorRoamPlacement(zone, snapshot);
-      if (ddSpot) {
-        const ddProfile = NPC_PROFILES.dongdong;
-        const safeDd = resolveSafeSpawn(ddSpot.homeX, ddSpot.y, ddSpot.minX, ddSpot.maxX);
-        list.push({
-          id: 'dongdong',
-          name: ddProfile.name,
-          emoji: ddProfile.emoji,
-          title: ddProfile.title,
-          zone,
-          x: safeDd.x,
-          y: safeDd.y,
-          facing: 'left',
-          walkPhase: 0,
-          homeX: safeDd.x,
-          minX: ddSpot.minX,
-          maxX: ddSpot.maxX,
-          minY: ddSpot.minY,
-          maxY: ddSpot.maxY,
-          targetX: safeDd.x,
-          targetY: safeDd.y,
-          speed: ddProfile.speed,
-          curSpeed: ddProfile.speed,
-          dir: -1,
-          pauseTimer: 0.5,
-          stuckTime: 0,
-          greeting: resolveDynamicOutdoorGreeting('dongdong', ddProfile.greeting, liveCtx),
-        });
-      }
+  // 东东 is strictly inseparable from 脆脆鲨 (auto-hidden if player is currently playing as 东东!),
+  // and force-spawns in Yard whenever an active Yard main-story node targets him (e.g. q01_1 / q06_5).
+  if (!isPlayerClone('dongdong')) {
+    const ddSpot =
+      (scheduledCsSpot ? getDongdongOutdoorRoamPlacement(zone, snapshot) : null) ??
+      (forceYardDongdong ? YARD_DONGDONG_SPOT : null);
+    if (ddSpot) {
+      const ddProfile = NPC_PROFILES.dongdong;
+      const safeDd = resolveSafeSpawn(ddSpot.homeX, ddSpot.y, ddSpot.minX, ddSpot.maxX);
+      list.push({
+        id: 'dongdong',
+        name: ddProfile.name,
+        emoji: ddProfile.emoji,
+        title: ddProfile.title,
+        zone,
+        x: safeDd.x,
+        y: safeDd.y,
+        facing: 'left',
+        walkPhase: 0,
+        homeX: safeDd.x,
+        minX: ddSpot.minX,
+        maxX: ddSpot.maxX,
+        minY: ddSpot.minY,
+        maxY: ddSpot.maxY,
+        targetX: safeDd.x,
+        targetY: safeDd.y,
+        speed: ddProfile.speed,
+        curSpeed: ddProfile.speed,
+        dir: -1,
+        pauseTimer: 0.5,
+        stuckTime: 0,
+        greeting: resolveDynamicOutdoorGreeting('dongdong', ddProfile.greeting, liveCtx),
+      });
     }
   }
 

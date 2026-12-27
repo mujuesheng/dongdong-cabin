@@ -532,11 +532,17 @@ export function FurryTownTitleScreen({
 
   // Preload bespoke 16:9 Furry Town Panoramic Key Art
   useEffect(() => {
+    let cancelled = false;
     const img = new Image();
-    img.src = titleKeyArtUrl;
     img.onload = () => {
+      if (cancelled) return;
       keyArtRef.current = img;
       setKeyArtReady(true);
+    };
+    img.src = titleKeyArtUrl;
+    return () => {
+      cancelled = true;
+      img.onload = null;
     };
   }, []);
 

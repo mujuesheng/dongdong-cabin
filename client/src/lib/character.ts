@@ -1102,6 +1102,9 @@ export function markExplorationDone(key: string): string[] {
     } catch {
       // ignore
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('furrytown:main-story-changed'));
+    }
     return next;
   }
   return current;

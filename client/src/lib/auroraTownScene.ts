@@ -17,6 +17,7 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
 import { loadGameSettings } from './gameSettings';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
@@ -3855,6 +3856,33 @@ const AURORA_HD_CHIMNEY_STEAM = [
 
 const AURORA_HD_LAKE_SPARKLE_BOX = { x: 266, y: 218, w: 120, h: 44 } as const;
 
+const AURORA_HD_LAKE_WATER_RECT = {
+  x: 272,
+  y: 224,
+  w: 112,
+  h: 36,
+  archetype: 'onsen' as const,
+  swashHeight: 0,
+  pxSize: 2,
+  flowDir: 0 as const,
+};
+
+/** Stepped pixel aurora icy lake shimmer strictly clipped inside the crystal ice basin */
+function drawAuroraIceLakeRipples(
+  ctx: CanvasRenderingContext2D,
+  waterTimeSec: number,
+  skyMode: SkyMode
+): void {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = skyMode === 'night' ? 0.55 : 0.45;
+  ctx.beginPath();
+  ctx.ellipse(328, 242, 56, 18, 0, 0, Math.PI * 2);
+  ctx.clip();
+  drawSteppedPixelWaterSurface(ctx, AURORA_HD_LAKE_WATER_RECT, waterTimeSec);
+  ctx.restore();
+}
+
 /** Stepped-pixel 3-band elliptical hearth glow pool (zero shadowBlur, integer snapped, zero allocs) */
 function drawAuroraSteppedHalo(
   ctx: CanvasRenderingContext2D,
@@ -4207,149 +4235,31 @@ function drawAuroraHdBellFeedback(
   ctx.restore();
 }
 
-export interface RenderAuroraSceneParams {
+export interface RenderAuroraLightingParams {
   timeMs: number;
   skyMode: SkyMode;
-  hoveredId: string | null;
-  bellRingElapsedSec: number | null;
   manorCleared?: boolean;
   reducedMotion?: boolean;
 }
 
-export function renderAuroraTownScene(
+export interface RenderAuroraSceneParams extends RenderAuroraLightingParams {
+  hoveredId: string | null;
+  bellRingElapsedSec: number | null;
+  skipLighting?: boolean;
+}
+
+/**
+ * Pixelcore 2D Alpine Lighting Pass (640×360 logical space).
+ * Call AFTER drawing Y-sorted actors + foreground pines so characters are illuminated
+ * authentically at sunset/night and hearth/lantern/aurora pools sit properly in both HD & fallback modes.
+ */
+export function renderAuroraLightingPass(
   ctx: CanvasRenderingContext2D,
-  params: RenderAuroraSceneParams
+  params: RenderAuroraLightingParams
 ): void {
-  const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
+  const { timeMs, skyMode, manorCleared = false } = params;
   const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
-  const auroraSceneId = manorCleared ? 'outer_aurora' : 'outer_aurora_cursed';
   const t = timeMs / 1000;
-  const fxT = reducedMotion ? 0 : t;
-  const fxTimeMs = reducedMotion ? 0 : timeMs;
-  if (drawHdSceneBackdrop(ctx, auroraSceneId, AURORA_W, AURORA_H, skyMode)) {
-    lastAuroraSceneUsedHd = true;
-    releaseFallbackBackdropCaches();
-    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE AURORA CLEAN PLATE ===
-    // L0.5: Layered stepped-pixel dancing aurora ribbon curtains with vertical shimmer columns (upper sky!)
-    drawSteppedAuroraCurtains(ctx, fxT, skyMode);
-
-    // L1a: Independent swaying background snow-pine trees (rooted at trunk bottom, ZERO background drag!)
-    for (let i = 0; i < AURORA_HD_BG_PINES.length; i++) {
-      const pn = AURORA_HD_BG_PINES[i]!;
-      drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', pn[0], pn[1], pn[2], pn[2], fxTimeMs, pn[3]);
-    }
-
-    // L1b: Canonical 3-livery parked express train flush on LOWER front snowy steel rail (behind Aurora Station!)
-    const trainVis = resolveCanonicalTrainVisuals(skyMode);
-    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 19, 235, 73, 49);
-    const trainSteam =
-      trainVis.variant === 'k404_cursed'
-        ? AURORA_HD_TRAIN_STEAM_CURSED
-        : trainVis.variant === 'k404_express'
-          ? AURORA_HD_TRAIN_STEAM_EXPRESS
-          : AURORA_HD_TRAIN_STEAM_NORMAL;
-    drawRisingSteamPlumes(ctx, trainSteam, fxTimeMs);
-
-    // L2: Independent Buildings & Swappable Cursed/Purified Snowstorm Manor!
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_aurora_station', 88, 260, 91, 107);
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_cocoa_chalet', 181, 261, 118, 112);
-    drawModularSpriteBottom(ctx, 'buildings', 'prop_aurora_belltower', 454, 261, 80, 172);
-    drawAuroraHdBellFeedback(ctx, bellRingElapsedSec, hoveredId === 'auroraBell', reducedMotion);
-    drawModularSpriteBottom(
-      ctx,
-      'buildings',
-      manorCleared ? 'landmark_manor_purified' : 'landmark_manor_cursed',
-      571,
-      262,
-      130,
-      168
-    );
-
-    // L2.5: Warm amber cabin-window hearth glow pools on the snow beneath eaves + chimney steam + lake glints
-    drawAuroraCabinHearthPools(ctx, fxT, skyMode, manorCleared);
-    drawRisingSteamPlumes(ctx, AURORA_HD_CHIMNEY_STEAM, fxTimeMs);
-    drawWaterSparkles(ctx, AURORA_HD_LAKE_SPARKLE_BOX, 12, fxTimeMs, '#bae6fd', 91);
-    if (loadGameSettings().weatherParticlesEnabled) {
-      drawFarHdSnowLayer(ctx, fxT);
-    }
-    return;
-  }
-
-  lastAuroraSceneUsedHd = false;
-  beginHiRes(ctx);
-
-  // 1. Bayer 4×4 Dithered Alpine Sky, Stars, Aurora Borealis, Pixel Clouds, Faceted Peaks & Pine Ridge
-  drawAuroraSkyAndPeaks(ctx, t, skyMode);
-
-  // 2. Far snowfall drifting gently behind buildings & pines
-  if (loadGameSettings().weatherParticlesEnabled) {
-    drawFarSnowLayer(ctx, t);
-  }
-
-  // 3. Cached Multi-Tone Sculpted Snowdrifts, Holly Shrubs & Continuous Cobblestone Promenade
-  const terrain = getTerrainCache(skyMode);
-  if (terrain) {
-    ctx.drawImage(terrain, 0, 0);
-  }
-
-  // Animated twinkling ice-blue frost glints across the snowfield!
-  for (let i = 0; i < 46; i++) {
-    const fx = 16 + Math.floor(hash2d(i, 611) * (HIRES_W - 32));
-    const fy = 368 + Math.floor(hash2d(i, 612) * 336);
-    if (Math.abs(fy - getPromenadeCenterY(fx)) < 32) continue;
-    if (fx > 510 && fx < 820 && fy > 430 && fy < 556) continue;
-    const gl = Math.sin(t * 2.5 + i * 1.9);
-    if (gl > 0.45) {
-      rect(ctx, fx, fy, 2, 2, '#ffffff');
-      if (i % 3 === 0) {
-        px(ctx, fx - 1, fy, '#bae6fd');
-        px(ctx, fx + 2, fy, '#bae6fd');
-      }
-    }
-  }
-
-  // 4. Wooden Split-Rail Alpine Fences with Snow Caps & Twinkling Fairy Bulbs!
-  drawAlpineSplitRailFence(ctx, 456, 536, 424, t, skyMode, 11);
-  drawAlpineSplitRailFence(ctx, 780, 860, 424, t, skyMode, 29);
-
-  // 5. Boulder-Rimmed Crystal Ice Lake with Aurora Reflections & Buried Starlight Crystals
-  drawBoulderRimmedCrystalLake(ctx, t, skyMode, hoveredId === 'frozenLake');
-
-  // 6. Background Sculpted Pixel Spruce Pines framing the alpine town
-  const bgPines: readonly [number, number, number, number][] = [
-    [34, 404, 1.05, 0.2],
-    [86, 390, 0.88, 1.1],
-    [252, 412, 1.18, 2.0],
-    [492, 408, 1.12, 3.1],
-    [548, 392, 0.86, 4.2],
-    [790, 400, 1.08, 5.0],
-    [838, 416, 0.94, 5.8],
-    [1008, 418, 1.15, 6.4],
-    [1248, 406, 1.04, 7.2],
-  ];
-  for (const [px0, py0, sc, sd] of bgPines) {
-    drawHiResSprucePine(ctx, px0, py0, sc, t, sd, skyMode);
-  }
-
-  // 7. Four Hand-Crafted 1280×720 Alpine Landmarks (Station, Cocoa Chalet, Bell Tower, Manor)
-  drawHiResAuroraStation(ctx, fxT, skyMode, hoveredId === 'auroraStation');
-  drawHiResCocoaChalet(ctx, fxT, skyMode, hoveredId === 'cocoaStall');
-  drawHiResBellTower(ctx, fxT, skyMode, hoveredId === 'auroraBell', bellRingElapsedSec);
-  drawHiResSnowstormManor(ctx, fxT, skyMode, hoveredId === 'snowstormManor', manorCleared);
-
-  // 8. Ornate Alpine Street Lanterns casting warm light pools onto the cobblestone promenade
-  const lampSpots: readonly [number, number][] = [
-    [254, 534],
-    [392, 616],
-    [884, 526],
-    [1066, 524],
-  ];
-  lampSpots.forEach(([lx, ly], i) => drawHiResAlpineStreetLamp(ctx, lx, ly, t, skyMode, i));
-
-  endHiRes(ctx);
-
-  // 10. Pixelcore 2D Alpine Lighting (640x360 logical space): Emerald-cyan aurora skylight wash,
-  //     cozy Cocoa Chalet & Belltower amber pools, alpine streetlamps & starlight ice-rink specular shimmer
   const isDay = skyMode === 'day';
   const isSunset = skyMode === 'sunset';
   const poolScale = isDay ? 0.26 : isSunset ? 0.76 : 1.0;
@@ -4447,5 +4357,158 @@ export function renderAuroraTownScene(
     ],
     framing: 'none',
   };
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   applyAuroraLighting(ctx, t, auroraLighting, reducedMotion);
+  ctx.restore();
+}
+
+export function renderAuroraTownScene(
+  ctx: CanvasRenderingContext2D,
+  params: RenderAuroraSceneParams
+): void {
+  const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
+  const auroraSceneId = manorCleared ? 'outer_aurora' : 'outer_aurora_cursed';
+  const t = timeMs / 1000;
+  const fxT = reducedMotion ? 0 : t;
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
+  if (drawHdSceneBackdrop(ctx, auroraSceneId, AURORA_W, AURORA_H, skyMode)) {
+    lastAuroraSceneUsedHd = true;
+    releaseFallbackBackdropCaches();
+    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE AURORA CLEAN PLATE ===
+    // L0.5: Layered stepped-pixel dancing aurora ribbon curtains with vertical shimmer columns (upper sky!)
+    drawSteppedAuroraCurtains(ctx, fxT, skyMode);
+
+    // L0.6: Stepped pixel aurora icy lake shimmer strictly inside the crystal ice basin
+    //       (rendered immediately over the clean plate and strictly BEFORE pines, buildings, hearth pools & snow!)
+    drawAuroraIceLakeRipples(ctx, fxT, skyMode);
+
+    // L1a: Independent swaying background snow-pine trees (rooted at trunk bottom, ZERO background drag!)
+    for (let i = 0; i < AURORA_HD_BG_PINES.length; i++) {
+      const pn = AURORA_HD_BG_PINES[i]!;
+      drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', pn[0], pn[1], pn[2], pn[2], fxTimeMs, pn[3]);
+    }
+
+    // L1b: Canonical 3-livery parked express train flush on LOWER front snowy steel rail (behind Aurora Station!)
+    const trainVis = resolveCanonicalTrainVisuals(skyMode);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 19, 235, 73, 49);
+    const trainSteam =
+      trainVis.variant === 'k404_cursed'
+        ? AURORA_HD_TRAIN_STEAM_CURSED
+        : trainVis.variant === 'k404_express'
+          ? AURORA_HD_TRAIN_STEAM_EXPRESS
+          : AURORA_HD_TRAIN_STEAM_NORMAL;
+    drawRisingSteamPlumes(ctx, trainSteam, fxTimeMs);
+
+    // L2: Independent Buildings & Swappable Cursed/Purified Snowstorm Manor!
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_aurora_station', 88, 260, 91, 107);
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_cocoa_chalet', 181, 261, 118, 112);
+    drawModularSpriteBottom(ctx, 'buildings', 'prop_aurora_belltower', 454, 261, 80, 172);
+    drawAuroraHdBellFeedback(ctx, bellRingElapsedSec, hoveredId === 'auroraBell', reducedMotion);
+    drawModularSpriteBottom(
+      ctx,
+      'buildings',
+      manorCleared ? 'landmark_manor_purified' : 'landmark_manor_cursed',
+      571,
+      262,
+      130,
+      168
+    );
+
+    // L2.5: Warm amber cabin-window hearth glow pools on the snow beneath eaves + chimney steam + lake glints
+    drawAuroraCabinHearthPools(ctx, fxT, skyMode, manorCleared);
+    drawRisingSteamPlumes(ctx, AURORA_HD_CHIMNEY_STEAM, fxTimeMs);
+    drawWaterSparkles(ctx, AURORA_HD_LAKE_SPARKLE_BOX, 12, fxTimeMs, '#bae6fd', 91);
+    if (loadGameSettings().weatherParticlesEnabled) {
+      drawFarHdSnowLayer(ctx, fxT);
+    }
+    if (!params.skipLighting) {
+      renderAuroraLightingPass(ctx, params);
+    }
+    return;
+  }
+
+  lastAuroraSceneUsedHd = false;
+  beginHiRes(ctx);
+
+  // 1. Bayer 4×4 Dithered Alpine Sky, Stars, Aurora Borealis, Pixel Clouds, Faceted Peaks & Pine Ridge
+  drawAuroraSkyAndPeaks(ctx, t, skyMode);
+
+  // 2. Far snowfall drifting gently behind buildings & pines
+  if (loadGameSettings().weatherParticlesEnabled) {
+    drawFarSnowLayer(ctx, t);
+  }
+
+  // 3. Cached Multi-Tone Sculpted Snowdrifts, Holly Shrubs & Continuous Cobblestone Promenade
+  const terrain = getTerrainCache(skyMode);
+  if (terrain) {
+    ctx.drawImage(terrain, 0, 0);
+  }
+
+  // Animated twinkling ice-blue frost glints across the snowfield!
+  for (let i = 0; i < 46; i++) {
+    const fx = 16 + Math.floor(hash2d(i, 611) * (HIRES_W - 32));
+    const fy = 368 + Math.floor(hash2d(i, 612) * 336);
+    if (Math.abs(fy - getPromenadeCenterY(fx)) < 32) continue;
+    if (fx > 510 && fx < 820 && fy > 430 && fy < 556) continue;
+    const gl = Math.sin(t * 2.5 + i * 1.9);
+    if (gl > 0.45) {
+      rect(ctx, fx, fy, 2, 2, '#ffffff');
+      if (i % 3 === 0) {
+        px(ctx, fx - 1, fy, '#bae6fd');
+        px(ctx, fx + 2, fy, '#bae6fd');
+      }
+    }
+  }
+
+  // 4. Wooden Split-Rail Alpine Fences with Snow Caps & Twinkling Fairy Bulbs!
+  drawAlpineSplitRailFence(ctx, 456, 536, 424, t, skyMode, 11);
+  drawAlpineSplitRailFence(ctx, 780, 860, 424, t, skyMode, 29);
+
+  // 5. Boulder-Rimmed Crystal Ice Lake with Aurora Reflections & Buried Starlight Crystals
+  drawBoulderRimmedCrystalLake(ctx, t, skyMode, hoveredId === 'frozenLake');
+
+  // 5b. Stepped pixel icy lake shimmer right over the lake basin & strictly before trees/buildings/lamps
+  endHiRes(ctx);
+  drawAuroraIceLakeRipples(ctx, fxT, skyMode);
+  beginHiRes(ctx);
+
+  // 6. Background Sculpted Pixel Spruce Pines framing the alpine town
+  const bgPines: readonly [number, number, number, number][] = [
+    [34, 404, 1.05, 0.2],
+    [86, 390, 0.88, 1.1],
+    [252, 412, 1.18, 2.0],
+    [492, 408, 1.12, 3.1],
+    [548, 392, 0.86, 4.2],
+    [790, 400, 1.08, 5.0],
+    [838, 416, 0.94, 5.8],
+    [1008, 418, 1.15, 6.4],
+    [1248, 406, 1.04, 7.2],
+  ];
+  for (const [px0, py0, sc, sd] of bgPines) {
+    drawHiResSprucePine(ctx, px0, py0, sc, t, sd, skyMode);
+  }
+
+  // 7. Four Hand-Crafted 1280×720 Alpine Landmarks (Station, Cocoa Chalet, Bell Tower, Manor)
+  drawHiResAuroraStation(ctx, fxT, skyMode, hoveredId === 'auroraStation');
+  drawHiResCocoaChalet(ctx, fxT, skyMode, hoveredId === 'cocoaStall');
+  drawHiResBellTower(ctx, fxT, skyMode, hoveredId === 'auroraBell', bellRingElapsedSec);
+  drawHiResSnowstormManor(ctx, fxT, skyMode, hoveredId === 'snowstormManor', manorCleared);
+
+  // 8. Ornate Alpine Street Lanterns casting warm light pools onto the cobblestone promenade
+  const lampSpots: readonly [number, number][] = [
+    [254, 534],
+    [392, 616],
+    [884, 526],
+    [1066, 524],
+  ];
+  lampSpots.forEach(([lx, ly], i) => drawHiResAlpineStreetLamp(ctx, lx, ly, t, skyMode, i));
+
+  endHiRes(ctx);
+
+  // 10. Optional inline lighting pass when caller does not invoke renderAuroraLightingPass post-actors
+  if (!params.skipLighting) {
+    renderAuroraLightingPass(ctx, params);
+  }
 }

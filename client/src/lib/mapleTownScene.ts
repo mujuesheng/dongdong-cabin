@@ -17,6 +17,7 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
 import { loadGameSettings } from './gameSettings';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
@@ -4258,6 +4259,42 @@ const MAPLE_SHIBA_DRAW_OPTS = {
 const MAPLE_LIVE_OPTS_PURIFIED = { cursed: false } as const;
 const MAPLE_LIVE_OPTS_CURSED = { cursed: true } as const;
 
+const MAPLE_HD_CREEK_UPPER_RECT = {
+  x: 286,
+  y: 206,
+  w: 60,
+  h: 38,
+  archetype: 'pond' as const,
+  swashHeight: 0,
+  pxSize: 2,
+  flowDir: 0 as const,
+};
+
+const MAPLE_HD_CREEK_LOWER_RECT = {
+  x: 286,
+  y: 308,
+  w: 60,
+  h: 48,
+  archetype: 'pond' as const,
+  swashHeight: 0,
+  pxSize: 2,
+  flowDir: 0 as const,
+};
+
+/** Stepped pixel koi creek ripples strictly inside stone embankments above & below the vermilion drum bridge */
+function drawMapleCreekWaterRipples(
+  ctx: CanvasRenderingContext2D,
+  waterTimeSec: number,
+  skyMode: SkyMode
+): void {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = skyMode === 'night' ? 0.65 : 0.82;
+  drawSteppedPixelWaterSurface(ctx, MAPLE_HD_CREEK_UPPER_RECT, waterTimeSec);
+  drawSteppedPixelWaterSurface(ctx, MAPLE_HD_CREEK_LOWER_RECT, waterTimeSec);
+  ctx.restore();
+}
+
 /** Crisp stepped-pixel elliptical halo (3 integer-snapped bands, zero shadowBlur, zero allocations) */
 function drawSteppedPixelHalo(
   ctx: CanvasRenderingContext2D,
@@ -4577,150 +4614,32 @@ function drawMapleHdEmaFeedback(
   ctx.restore();
 }
 
-export interface RenderMapleSceneParams {
+export interface RenderMapleLightingParams {
   timeMs: number;
   skyMode: SkyMode;
-  hoveredId: string | null;
-  emaWishElapsedSec: number | null;
   mapleParadeCleared?: boolean;
   reducedMotion?: boolean;
 }
 
-export function renderMapleTownScene(
+export interface RenderMapleSceneParams extends RenderMapleLightingParams {
+  hoveredId: string | null;
+  emaWishElapsedSec: number | null;
+  skipLighting?: boolean;
+}
+
+/**
+ * Pixelcore 2D Autumn Lantern Lighting Pass (640×360 logical space).
+ * Call AFTER drawing Y-sorted actors + foreground maples so characters are illuminated
+ * authentically at sunset/night and warm lantern pools sit properly in both HD & fallback modes.
+ */
+export function renderMapleLightingPass(
   ctx: CanvasRenderingContext2D,
-  params: RenderMapleSceneParams
+  params: RenderMapleLightingParams
 ): void {
-  const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
+  const { timeMs, skyMode } = params;
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
-  const mapleSceneId = mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed';
   const t = timeMs / 1000;
-  const fxT = reducedMotion ? 0 : t;
-  const fxTimeMs = reducedMotion ? 0 : timeMs;
-  if (drawHdSceneBackdrop(ctx, mapleSceneId, MAPLE_W, MAPLE_H, skyMode)) {
-    lastMapleSceneUsedHd = true;
-    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE MAPLE CLEAN PLATE ===
-    // L0.5: Subtle warm autumn twilight sky shimmer & rising sky-lantern halos strictly behind trees/roofs
-    drawMapleTwilightSkyShimmer(ctx, fxT, skyMode);
-
-    // L1a: Independent swaying crimson autumn maple trees (ZERO background drag!)
-    for (let i = 0; i < MAPLE_HD_BG_TREES.length; i++) {
-      const tr = MAPLE_HD_BG_TREES[i]!;
-      drawSwayingIndependentTree(ctx, 'props', 'nature_maple_tree', tr[0], tr[1], tr[2], tr[2], fxTimeMs, tr[3]);
-    }
-
-    // L1b: Canonical 3-livery parked express train flush on LOWER front steel rail (behind Maple Station!)
-    const trainVis = resolveCanonicalTrainVisuals(skyMode);
-    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 17, 249, 73, 49);
-    const steamSrc =
-      trainVis.variant === 'k404_cursed'
-        ? MAPLE_HD_STEAM_CURSED
-        : trainVis.variant === 'k404_express'
-          ? MAPLE_HD_STEAM_EXPRESS
-          : MAPLE_HD_STEAM_NORMAL;
-    drawRisingSteamPlumes(ctx, steamSrc, fxTimeMs);
-
-    // L2: Independent Buildings, Stalls & Swappable Cursed/Purified Grand Torii Gate!
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_maple_station', 82, 256, 98, 99);
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_taiyaki_stall', 178, 256, 120, 97);
-    // Shiba Chef visibly serving inside the warm golden Taiyaki stall window!
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(139, 206, 78, 26);
-    ctx.clip();
-    MAPLE_SHIBA_DRAW_OPTS.timeMs = fxTimeMs;
-    if (drawNb3Sprite(ctx, 'outer_shiba_chef', 178, 248, MAPLE_SHIBA_DRAW_OPTS)) {
-      releaseMapleNpcCachePrefix('maple_shibachef72_');
-    }
-    ctx.restore();
-
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_umbrella_stall', 398, 256, 94, 86);
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_ema_rack', 479, 256, 81, 86);
-    drawMapleHdEmaFeedback(ctx, emaWishElapsedSec, hoveredId === 'emaRack', reducedMotion);
-    drawModularSpriteBottom(
-      ctx,
-      'buildings',
-      mapleParadeCleared ? 'landmark_torii_purified' : 'landmark_torii_cursed',
-      572,
-      258,
-      125,
-      145
-    );
-
-    // L3: Warm paper-lantern golden stepped-pixel halo pools along shrine, eaves, bridge & stone tōrō!
-    drawMapleEavesLanternPools(ctx, fxT, skyMode, mapleParadeCleared);
-
-    // L4: Koi stream sparkles & mid-depth wind-swayed autumn maple leaves!
-    drawHdSceneLiveMotion(
-      ctx,
-      mapleSceneId,
-      fxTimeMs,
-      skyMode,
-      mapleParadeCleared ? MAPLE_LIVE_OPTS_PURIFIED : MAPLE_LIVE_OPTS_CURSED
-    );
-    if (loadGameSettings().weatherParticlesEnabled) {
-      drawMidHdMapleLeavesLayer(ctx, fxT);
-    }
-    return;
-  }
-
-  lastMapleSceneUsedHd = false;
-  beginHiRes(ctx);
-
-  // 1. Native 1280×720 Bayer-Dithered Autumn Sky, Sculpted Clouds, Sun/Moon & Rising Sky Lanterns
-  drawAutumnSkyAndLanterns(ctx, t, skyMode);
-
-  // 2. Faceted Autumn Mountains, Distant 5-Tier Wooden Pagoda & Crimson/Gold Treeline Silhouette
-  drawAutumnHillsAndTreeline(ctx, t, skyMode);
-
-  // 3. Far drifting maple leaves behind trees & curved roofs
-  if (loadGameSettings().weatherParticlesEnabled) {
-    drawFarMapleLeavesLayer(ctx, t);
-  }
-
-  // 4. Continuous Mossy Flagstone Street, Koi Stream, Animated Pixel Koi & Vermilion Drum Bridge Back
-  drawTerrainStreamAndBridgeBack(ctx, t, skyMode);
-
-  // 5. Lush Sculpted Multi-Puff Autumn Maple Trees Framing Hills, Riverbanks & Shrines
-  const bgMaples: readonly [number, number, number, number, 'crimson' | 'amber' | 'scarlet'][] = [
-    [42, 412, 1.04, 0.3, 'crimson'],
-    [244, 414, 1.12, 1.4, 'amber'],
-    [496, 424, 1.24, 2.5, 'crimson'],
-    [544, 408, 0.92, 3.2, 'scarlet'],
-    [718, 412, 1.04, 4.1, 'amber'],
-    [876, 414, 0.96, 5.0, 'crimson'],
-    [1028, 412, 1.15, 5.9, 'scarlet'],
-    [1246, 416, 1.08, 6.8, 'crimson'],
-  ];
-  for (const [mx, my, sc, sd, vr] of bgMaples) {
-    drawAutumnMapleTreeHiRes(ctx, mx, my, sc, t, sd, skyMode, vr);
-  }
-
-  // 6. Hand-Crafted 1280×720 Eastern Autumn Town Buildings & Sacred Landmarks
-  drawMapleStation(ctx, fxT, skyMode, hoveredId === 'mapleStation');
-  drawTaiyakiMatchaStall(ctx, fxT, skyMode, hoveredId === 'taiyakiStall');
-  drawUmbrellaArtisanStall(ctx, fxT, skyMode, hoveredId === 'umbrellaStall');
-  drawEmaPrayerRack(ctx, fxT, skyMode, hoveredId === 'emaRack', emaWishElapsedSec);
-  drawLanternParadeToriiGate(ctx, fxT, skyMode, hoveredId === 'lanternParadeGate', mapleParadeCleared);
-
-  // 7. Overhead Swaying Crimson Paper Lantern Garlands
-  drawLanternGarlands(ctx, t, skyMode);
-
-  // 8. Warm Glowing Carved Stone Tōrō Garden Lanterns Lining the Flagstone Street!
-  const toroSpots: readonly [number, number, number][] = [
-    [248, 536, 0.88],
-    [312, 620, 0.94],
-    [876, 618, 0.88],
-  ];
-  for (let i = 0; i < toroSpots.length; i++) {
-    const [lx, ly, sc] = toroSpots[i]!;
-    drawHiResStoneToro(ctx, lx, ly, sc, t, skyMode, i * 19 + 5);
-  }
-
-  endHiRes(ctx);
-
-  // 10. Pixelcore 2D Autumn Lantern Lighting (640x360 logical space):
-  //     Warm vermilion bridge-lantern & sky-lantern pools, maple-filtered shafts, river specular bounce & maple_twigs framing
   const isDay = skyMode === 'day';
   const isSunset = skyMode === 'sunset';
   const poolScale = isDay ? 0.26 : isSunset ? 0.78 : 1.0;
@@ -4812,8 +4731,162 @@ export function renderMapleTownScene(
       { x: 316, y: 312, width: 54, height: 18, rgb: streamSpecRgb, alpha: isDay ? 0.18 : 0.26, seed: 518 },
       { x: 318, y: 338, width: 44, height: 12, rgb: '255, 206, 124', alpha: isDay ? 0.14 : 0.22, seed: 519 },
     ],
-    framing: 'maple_twigs',
+    framing: lastMapleSceneUsedHd ? 'none' : 'maple_twigs',
     framingColor: isDay ? '#361414' : '#140b18',
   };
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   applyMapleLighting(ctx, t, mapleLighting, reducedMotion);
+  ctx.restore();
+}
+
+export function renderMapleTownScene(
+  ctx: CanvasRenderingContext2D,
+  params: RenderMapleSceneParams
+): void {
+  const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
+  const mapleParadeCleared = Boolean(params.mapleParadeCleared);
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
+  const mapleSceneId = mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed';
+  const t = timeMs / 1000;
+  const fxT = reducedMotion ? 0 : t;
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
+  if (drawHdSceneBackdrop(ctx, mapleSceneId, MAPLE_W, MAPLE_H, skyMode)) {
+    lastMapleSceneUsedHd = true;
+    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE MAPLE CLEAN PLATE ===
+    // L0.5: Subtle warm autumn twilight sky shimmer & rising sky-lantern halos strictly behind trees/roofs
+    drawMapleTwilightSkyShimmer(ctx, fxT, skyMode);
+
+    // L0.6: Stepped pixel koi creek ripples strictly inside stone embankments above & below drum bridge
+    //       (rendered immediately over the clean plate and strictly BEFORE trees, buildings, eaves lantern pools & leaves!)
+    drawMapleCreekWaterRipples(ctx, fxT, skyMode);
+
+    // L1a: Independent swaying crimson autumn maple trees (ZERO background drag!)
+    for (let i = 0; i < MAPLE_HD_BG_TREES.length; i++) {
+      const tr = MAPLE_HD_BG_TREES[i]!;
+      drawSwayingIndependentTree(ctx, 'props', 'nature_maple_tree', tr[0], tr[1], tr[2], tr[2], fxTimeMs, tr[3]);
+    }
+
+    // L1b: Canonical 3-livery parked express train flush on LOWER front steel rail (behind Maple Station!)
+    const trainVis = resolveCanonicalTrainVisuals(skyMode);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 17, 249, 73, 49);
+    const steamSrc =
+      trainVis.variant === 'k404_cursed'
+        ? MAPLE_HD_STEAM_CURSED
+        : trainVis.variant === 'k404_express'
+          ? MAPLE_HD_STEAM_EXPRESS
+          : MAPLE_HD_STEAM_NORMAL;
+    drawRisingSteamPlumes(ctx, steamSrc, fxTimeMs);
+
+    // L2: Independent Buildings, Stalls & Swappable Cursed/Purified Grand Torii Gate!
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_maple_station', 82, 256, 98, 99);
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_taiyaki_stall', 178, 256, 120, 97);
+    // Shiba Chef visibly serving inside the warm golden Taiyaki stall window!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(139, 206, 78, 26);
+    ctx.clip();
+    MAPLE_SHIBA_DRAW_OPTS.timeMs = fxTimeMs;
+    if (drawNb3Sprite(ctx, 'outer_shiba_chef', 178, 248, MAPLE_SHIBA_DRAW_OPTS)) {
+      releaseMapleNpcCachePrefix('maple_shibachef72_');
+    }
+    ctx.restore();
+
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_umbrella_stall', 398, 256, 94, 86);
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_ema_rack', 479, 256, 81, 86);
+    drawMapleHdEmaFeedback(ctx, emaWishElapsedSec, hoveredId === 'emaRack', reducedMotion);
+    drawModularSpriteBottom(
+      ctx,
+      'buildings',
+      mapleParadeCleared ? 'landmark_torii_purified' : 'landmark_torii_cursed',
+      572,
+      258,
+      125,
+      145
+    );
+
+    // L3: Warm paper-lantern golden stepped-pixel halo pools along shrine, eaves, bridge & stone tōrō!
+    drawMapleEavesLanternPools(ctx, fxT, skyMode, mapleParadeCleared);
+
+    // L4: Koi stream sparkles & mid-depth wind-swayed autumn maple leaves!
+    drawHdSceneLiveMotion(
+      ctx,
+      mapleSceneId,
+      fxTimeMs,
+      skyMode,
+      mapleParadeCleared ? MAPLE_LIVE_OPTS_PURIFIED : MAPLE_LIVE_OPTS_CURSED
+    );
+    if (loadGameSettings().weatherParticlesEnabled) {
+      drawMidHdMapleLeavesLayer(ctx, fxT);
+    }
+    if (!params.skipLighting) {
+      renderMapleLightingPass(ctx, params);
+    }
+    return;
+  }
+
+  lastMapleSceneUsedHd = false;
+  beginHiRes(ctx);
+
+  // 1. Native 1280×720 Bayer-Dithered Autumn Sky, Sculpted Clouds, Sun/Moon & Rising Sky Lanterns
+  drawAutumnSkyAndLanterns(ctx, t, skyMode);
+
+  // 2. Faceted Autumn Mountains, Distant 5-Tier Wooden Pagoda & Crimson/Gold Treeline Silhouette
+  drawAutumnHillsAndTreeline(ctx, t, skyMode);
+
+  // 3. Far drifting maple leaves behind trees & curved roofs
+  if (loadGameSettings().weatherParticlesEnabled) {
+    drawFarMapleLeavesLayer(ctx, t);
+  }
+
+  // 4. Continuous Mossy Flagstone Street, Koi Stream, Animated Pixel Koi & Vermilion Drum Bridge Back
+  drawTerrainStreamAndBridgeBack(ctx, t, skyMode);
+
+  // 4b. Stepped pixel koi creek ripples right over the stream plate & strictly before trees/lanterns
+  endHiRes(ctx);
+  drawMapleCreekWaterRipples(ctx, fxT, skyMode);
+  beginHiRes(ctx);
+
+  // 5. Lush Sculpted Multi-Puff Autumn Maple Trees Framing Hills, Riverbanks & Shrines
+  const bgMaples: readonly [number, number, number, number, 'crimson' | 'amber' | 'scarlet'][] = [
+    [42, 412, 1.04, 0.3, 'crimson'],
+    [244, 414, 1.12, 1.4, 'amber'],
+    [496, 424, 1.24, 2.5, 'crimson'],
+    [544, 408, 0.92, 3.2, 'scarlet'],
+    [718, 412, 1.04, 4.1, 'amber'],
+    [876, 414, 0.96, 5.0, 'crimson'],
+    [1028, 412, 1.15, 5.9, 'scarlet'],
+    [1246, 416, 1.08, 6.8, 'crimson'],
+  ];
+  for (const [mx, my, sc, sd, vr] of bgMaples) {
+    drawAutumnMapleTreeHiRes(ctx, mx, my, sc, t, sd, skyMode, vr);
+  }
+
+  // 6. Hand-Crafted 1280×720 Eastern Autumn Town Buildings & Sacred Landmarks
+  drawMapleStation(ctx, fxT, skyMode, hoveredId === 'mapleStation');
+  drawTaiyakiMatchaStall(ctx, fxT, skyMode, hoveredId === 'taiyakiStall');
+  drawUmbrellaArtisanStall(ctx, fxT, skyMode, hoveredId === 'umbrellaStall');
+  drawEmaPrayerRack(ctx, fxT, skyMode, hoveredId === 'emaRack', emaWishElapsedSec);
+  drawLanternParadeToriiGate(ctx, fxT, skyMode, hoveredId === 'lanternParadeGate', mapleParadeCleared);
+
+  // 7. Overhead Swaying Crimson Paper Lantern Garlands
+  drawLanternGarlands(ctx, t, skyMode);
+
+  // 8. Warm Glowing Carved Stone Tōrō Garden Lanterns Lining the Flagstone Street!
+  const toroSpots: readonly [number, number, number][] = [
+    [248, 536, 0.88],
+    [312, 620, 0.94],
+    [876, 618, 0.88],
+  ];
+  for (let i = 0; i < toroSpots.length; i++) {
+    const [lx, ly, sc] = toroSpots[i]!;
+    drawHiResStoneToro(ctx, lx, ly, sc, t, skyMode, i * 19 + 5);
+  }
+
+  endHiRes(ctx);
+
+  // 10. Optional inline lighting pass when caller does not invoke renderMapleLightingPass post-actors
+  if (!params.skipLighting) {
+    renderMapleLightingPass(ctx, params);
+  }
 }

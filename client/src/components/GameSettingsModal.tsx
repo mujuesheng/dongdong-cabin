@@ -84,6 +84,7 @@ const INPUT_PROMPT_OPTIONS: ReadonlyArray<{
   { id: 'keyboard', label: '键鼠', hint: '固定显示键盘与鼠标按键提示' },
   { id: 'xbox', label: 'Xbox', hint: '固定显示 Xbox (A/B/X/Y) 图标' },
   { id: 'playstation', label: 'PlayStation', hint: '固定显示 DualSense (×/○/□/△)' },
+  { id: 'switch', label: 'Switch', hint: '固定显示 Nintendo Switch (B/A/Y/X) 图标' },
 ];
 
 const LAYOUT_DISPLAY_LABELS: Record<GamepadLayout, string> = {
@@ -348,66 +349,77 @@ const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
   keyboard: string;
   xbox: string;
   playstation: string;
+  switch: string;
 }> = [
   {
     action: '移动 / 菜单导航',
     keyboard: 'W A S D / 方向键',
     xbox: '左摇杆 / 十字键',
     playstation: '左摇杆 / 十字键',
+    switch: '左摇杆 / 十字键',
   },
   {
     action: '跳跃 / 确认 / 推进对话',
     keyboard: 'Space',
     xbox: 'A',
     playstation: '× (Cross)',
+    switch: 'B',
   },
   {
-    action: '冲刺 / 退出全屏或关闭弹窗',
+    action: '冲刺 / 取消 / 关闭弹窗',
     keyboard: 'Shift / Esc',
     xbox: 'B / RT',
     playstation: '○ / R2',
+    switch: 'A / ZR',
   },
   {
     action: '武器攻击（地牢） / 主线手账（大世界）',
     keyboard: '鼠标左键 / J',
-    xbox: 'X / View',
-    playstation: '□ / Touchpad',
+    xbox: 'X',
+    playstation: '□ (Square)',
+    switch: 'Y',
   },
   {
     action: '弹窗全屏 / 桌面全屏',
     keyboard: 'Alt + Enter / F11',
     xbox: '—',
     playstation: '—',
+    switch: '—',
   },
   {
-    action: '场景交互 / 居民对话',
+    action: '场景交互（大世界） / 地牢魂术与长椅',
     keyboard: 'E / F',
-    xbox: 'Y',
-    playstation: '△ (Triangle)',
+    xbox: 'Y / RT',
+    playstation: '△ / R2',
+    switch: 'X / ZR',
   },
   {
-    action: '法术技能 / 副技能',
-    keyboard: '鼠标右键 / K / U',
+    action: '法术技能 / 聚焦回血（地牢）',
+    keyboard: '鼠标右键 / K / Q',
     xbox: 'LT',
     playstation: 'L2',
+    switch: 'ZL',
   },
   {
-    action: '切换武器 / 剧情回看',
+    action: '切换武器 / 切页 / 剧情回看',
     keyboard: '1-6 / 滚轮 / L',
     xbox: 'LB / RB',
     playstation: 'L1 / R1',
+    switch: 'L / R',
   },
   {
-    action: '世界地图 / 小镇快捷指令',
+    action: '世界地图 / 地牢地图 / 快捷指令',
     keyboard: 'M / Ctrl + K',
     xbox: 'Select (View)',
     playstation: 'Share / Create',
+    switch: '- (Minus)',
   },
   {
     action: '暂停菜单 / 设置中心',
     keyboard: 'Esc / F1 / F2',
     xbox: 'Start (Menu)',
     playstation: 'Options',
+    switch: '+ (Plus)',
   },
 ];
 
@@ -827,12 +839,7 @@ export function GameSettingsModal({
     gamepadInfo.connected,
     gamepadInfo.layout,
   );
-  const activeControlsColumn: 'keyboard' | 'xbox' | 'playstation' =
-    effectiveInputPromptStyle === 'keyboard'
-      ? 'keyboard'
-      : effectiveInputPromptStyle === 'playstation'
-      ? 'playstation'
-      : 'xbox';
+  const activeControlsColumn: EffectiveInputPromptStyle = effectiveInputPromptStyle;
 
   return (
     <div
@@ -1309,7 +1316,7 @@ export function GameSettingsModal({
                       </div>
                     </div>
 
-                    {/* 4-Way Input Prompt Style Selector */}
+                    {/* 5-Way Input Prompt Style Selector */}
                     <div className="flex flex-col gap-3 border-b border-[#ebe3d5] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex items-start gap-2.5">
                         <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border border-[#dfd6c5] bg-[#f1eadc]">
@@ -1327,7 +1334,7 @@ export function GameSettingsModal({
                             </span>
                           </div>
                           <div className="mt-0.5 text-xs text-[#6b6052]">
-                            自动识别 Xbox / DualSense，或手动锁定键鼠与手柄图标样式
+                            自动识别 Xbox / DualSense / Switch，或手动锁定键鼠与手柄图标样式
                           </div>
                         </div>
                       </div>
@@ -1335,7 +1342,7 @@ export function GameSettingsModal({
                       <div
                         role="radiogroup"
                         aria-label="按键提示风格"
-                        className="grid shrink-0 grid-cols-4 border border-[#d8cebc] bg-[#f8f3e8]"
+                        className="grid shrink-0 grid-cols-3 border border-[#d8cebc] bg-[#f8f3e8] sm:grid-cols-5"
                       >
                         {INPUT_PROMPT_OPTIONS.map((opt) => {
                           const active = gameSettings.inputPromptMode === opt.id;
@@ -1350,7 +1357,7 @@ export function GameSettingsModal({
                               onClick={() =>
                                 handlePatchSettings({ inputPromptMode: opt.id })
                               }
-                              className={`cursor-pointer px-2.5 py-1.5 text-xs transition-colors ${
+                              className={`cursor-pointer whitespace-nowrap px-2.5 py-1.5 text-xs transition-colors ${
                                 active
                                   ? 'bg-[#1e6b52] font-semibold text-[#faf6ee]'
                                   : 'font-medium text-[#5c5346] hover:bg-[#f1eadc] hover:text-[#1f1b16]'
@@ -1586,11 +1593,7 @@ export function GameSettingsModal({
                                   : ''
                               }`}
                             >
-                              <span>
-                                {effectiveInputPromptStyle === 'switch'
-                                  ? 'Xbox / Switch'
-                                  : 'Xbox'}
-                              </span>
+                              <span>Xbox</span>
                               {activeControlsColumn === 'xbox' && (
                                 <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
                                   当前
@@ -1609,6 +1612,23 @@ export function GameSettingsModal({
                             >
                               <span>PlayStation</span>
                               {activeControlsColumn === 'playstation' && (
+                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                  当前
+                                </span>
+                              )}
+                            </th>
+                            <th
+                              data-active-column={
+                                activeControlsColumn === 'switch' ? 'true' : undefined
+                              }
+                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
+                                activeControlsColumn === 'switch'
+                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                  : ''
+                              }`}
+                            >
+                              <span>Switch</span>
+                              {activeControlsColumn === 'switch' && (
                                 <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
                                   当前
                                 </span>
@@ -1663,6 +1683,18 @@ export function GameSettingsModal({
                                   }`}
                                 >
                                   {row.playstation}
+                                </td>
+                                <td
+                                  data-active-column={
+                                    activeControlsColumn === 'switch' ? 'true' : undefined
+                                  }
+                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    activeControlsColumn === 'switch'
+                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                      : 'font-medium text-[#a63434]'
+                                  }`}
+                                >
+                                  {row.switch}
                                 </td>
                               </tr>
                             );

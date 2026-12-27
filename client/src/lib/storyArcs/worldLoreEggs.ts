@@ -154,17 +154,20 @@ export function drawCanvasLorePickup(
     ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
     const text = `拾取 · ${label}`;
     const tw = Math.ceil(ctx.measureText(text).width) + 10;
-    const bx = Math.round(x - tw / 2);
-    const by = sy - 22;
+    const bx = Math.max(4, Math.min(636 - tw, Math.round(x - tw / 2)));
+    const by = Math.max(4, sy - 22);
+    const bh = 14;
     ctx.fillStyle = 'rgba(12, 22, 38, 0.92)';
-    ctx.fillRect(bx, by, tw, 14);
-    ctx.strokeStyle = '#67e8f9';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 13);
+    ctx.fillRect(bx, by, tw, bh);
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillRect(bx, by, tw, 1);
+    ctx.fillRect(bx, by + bh - 1, tw, 1);
+    ctx.fillRect(bx, by, 1, bh);
+    ctx.fillRect(bx + tw - 1, by, 1, bh);
     ctx.fillStyle = '#e0f2fe';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, by + 7);
+    ctx.fillText(text, bx + tw / 2, by + 7);
   }
   ctx.restore();
 }

@@ -73,7 +73,7 @@ import {
   drawTurretUpgradeSparkle,
   type HoneyPuddle,
 } from '../lib/lyingFlatFurryVfx';
-import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import {
   getBuildingUpgradePreview,
   getLyingFlatMasterySummary,
@@ -792,6 +792,9 @@ export function LyingFlatGame({
     return hasCachedVisibleDialog({
       excludeSelector: '[data-dorm-root="true"] *',
     });
+  }, []);
+  const hasFreshExternalDialog = useCallback((): boolean => {
+    return getFreshVisibleDialogs().some((el) => !el.matches('[data-dorm-root="true"] *'));
   }, []);
   const [shop, setShop] = useState<LyingFlatShopState>(() => loadLyingFlatSave());
   const shopRef = useRef(shop);
@@ -5554,7 +5557,7 @@ export function LyingFlatGame({
       if (isEditable(target) || isEditable(activeEl)) {
         return;
       }
-      if (hasExternalDialog()) return;
+      if (hasFreshExternalDialog()) return;
 
       if (e.key === 'Escape') {
         if (editingTouchLayoutRef.current) {
@@ -7993,6 +7996,7 @@ export function LyingFlatGame({
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 p-1.5 sm:p-2">
             <div
               data-no-fullscreen="true"
+              data-gamepad-scope="modal"
               className="px-modal flex max-h-full w-full max-w-4xl flex-col overflow-hidden"
             >
               <div className="px-modal-head shrink-0 flex-nowrap px-3 py-1.5 sm:px-4">
@@ -8231,6 +8235,7 @@ export function LyingFlatGame({
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2 sm:p-3">
             <div
               data-no-fullscreen="true"
+              data-gamepad-scope="modal"
               className="px-modal my-auto max-h-[calc(100%-12px)] w-full max-w-md text-center"
             >
               <div className="px-modal-head flex-nowrap justify-center py-2">

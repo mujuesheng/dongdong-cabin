@@ -1185,12 +1185,18 @@ export function consumeFreshCropForCooking(): boolean {
 }
 
 /** Called when cooking succeeds to add a shareable bento / gift dish into the pantry. */
-export function addDishToPantry(recipeId: string, qty = 1): GameplayLoopState {
+export function addDishToPantry(
+  recipeId: string,
+  qty = 1,
+  opts?: { recordDailyPillar?: boolean },
+): GameplayLoopState {
   const safeQty = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
   const st = loadGameplayLoopState();
   const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
   st.dishPantry[recipeId] = Math.min(999, (st.dishPantry[recipeId] ?? 0) + safeQty + bonus);
-  applyDailyLoopPillarOnState(st, 'cooking');
+  if (opts?.recordDailyPillar !== false) {
+    applyDailyLoopPillarOnState(st, 'cooking');
+  }
   saveGameplayLoopState(st);
   return st;
 }

@@ -198,7 +198,11 @@ function getOrBuildLightPoolSprite(
   const aspectKey = Math.round(aspect * 50);
   const key = `${r}|${aspectKey}|${rgb}|${ditherRim ? 1 : 0}|${seedBucket}`;
   const hit = lightPoolSpriteCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    lightPoolSpriteCache.delete(key);
+    lightPoolSpriteCache.set(key, hit);
+    return hit;
+  }
 
   if (lightPoolSpriteCache.size >= MAX_LIGHT_POOL_SPRITES) {
     const oldest = lightPoolSpriteCache.keys().next().value;

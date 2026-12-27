@@ -756,11 +756,14 @@ export function PetCareModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    let mounted = true;
     let rafId = 0;
     let lastTs = performance.now();
     let ambientAccum = 0;
 
     const render = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
       const step = dt * 60;
@@ -953,11 +956,36 @@ export function PetCareModal({
         ctx.restore();
       }
 
-      rafId = window.requestAnimationFrame(render);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(render);
+      }
     };
 
-    rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(render);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [open, pet]);
 
   const handleCanvasPat = () => {

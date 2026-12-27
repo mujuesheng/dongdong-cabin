@@ -552,8 +552,9 @@ export function drawHdSceneLiveMotion(
   }
 
   // --- 3 STORY LANDMARKS ---
+  // Note: Seasonal weather particles are rendered once by storyLandmarkScenes.ts drawSeasonalParticles()
+  // so landmark HD live motion only renders scene-specific animated water/fire/smoke effects.
   if (sceneId === 'landmark_school') {
-    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 18 : 12, timeMs, skyMode);
     return;
   }
 
@@ -566,17 +567,14 @@ export function drawHdSceneLiveMotion(
       const fy = Math.round(234 - Math.sin(p * Math.PI) * 18 + p * 30);
       rect(ctx, fx, fy, 2, 2, '#e0f2fe');
     }
-    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 16 : 10, timeMs, skyMode);
     return;
   }
 
   if (sceneId === 'landmark_fortress') {
-    // Live dancing fire on all 3 unlit stone firepits/braziers (foreground campfire + 2 distant castle bridge braziers!)
-    drawDancingPixelFire(ctx, 540, 272, 1.0, timeMs, 'warm');
+    // Live dancing fire on the 2 distant castle bridge braziers (foreground campfire at (540, 272) is Y-sorted at y=292 in renderFortressPlaza)
     drawDancingPixelFire(ctx, 465, 134, 0.44, timeMs + 310, 'warm');
     drawDancingPixelFire(ctx, 559, 134, 0.44, timeMs + 770, 'warm');
     drawRisingSteamPlumes(ctx, [{ x: 364, y: 38, spreadX: 9, riseH: 36, count: 5, color: '#e2e8f0' }], timeMs);
-    drawAmbientSceneParticles(ctx, 'snow', 18, timeMs, skyMode);
     return;
   }
 

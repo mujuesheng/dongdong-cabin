@@ -2095,10 +2095,12 @@ export function PixelRoomInterior({
       }
 
       const h = gamepadHandlersRef.current;
+      const isTitleScreenOpen =
+        document.documentElement.dataset.titleScreenOpen === 'true';
       const hasOtherDialog = hasCachedVisibleDialog({
         excludeSelector: '[aria-label="小屋菜单"]',
       });
-      if (h.modalOpen || hasOtherDialog) {
+      if (isTitleScreenOpen || h.modalOpen || hasOtherDialog) {
         clearGamepadDirs();
         return;
       }
@@ -2183,15 +2185,24 @@ export function PixelRoomInterior({
     let lastTimeMs = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
+    const isLoopPaused = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        document.hidden ||
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+      );
+    };
+
     const scheduleNext = () => {
-      if (mounted && !document.hidden && !raf) {
+      if (mounted && !isLoopPaused() && !raf) {
         raf = requestAnimationFrame(loop);
       }
     };
 
     const loop = (timeMs: number) => {
       raf = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = lastTimeMs > 0 ? Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000)) : 1 / 60;
       lastTimeMs = timeMs;
       const timeSec = timeMs / 1000;
@@ -2942,9 +2953,14 @@ export function PixelRoomInterior({
 
       scheduleNext();
     };
-    const onVisibilityChange = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingActionRef.current) pendingActionRef.current = null;
+        avatarRef.current.moving = false;
         if (raf) {
           cancelAnimationFrame(raf);
           raf = 0;
@@ -2954,13 +2970,15 @@ export function PixelRoomInterior({
         raf = requestAnimationFrame(loop);
       }
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    if (!isLoopPaused()) {
       raf = requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;

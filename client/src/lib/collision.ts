@@ -598,6 +598,19 @@ export function getOutdoorPetCollision(
       ? HOTSPRING_PET_WITH_GAZEBO_COLLISION
       : HOTSPRING_PET_COLLISION;
   }
+  if (zone === 'yard') {
+    const hasFountain = builtProjects.includes('golden_fountain');
+    const hasMonument = builtProjects.includes('furry_golden_monument');
+    if (hasFountain || hasMonument) {
+      const extra: RectBox[] = [];
+      if (hasFountain) extra.push({ x: 96, y: 260, w: 52, h: 20 });
+      if (hasMonument) extra.push({ x: 548, y: 262, w: 28, h: 18 });
+      return {
+        bounds: { ...OUTDOOR_COLLISIONS.yard.bounds },
+        blocked: [...OUTDOOR_COLLISIONS.yard.blocked, ...extra],
+      };
+    }
+  }
   return OUTDOOR_COLLISIONS[zone];
 }
 

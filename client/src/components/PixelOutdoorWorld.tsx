@@ -240,6 +240,20 @@ function getOutdoorZoneCollision(
   if (z === 'hotspring' && projects.includes('sakura_gazebo')) {
     return HOTSPRING_WITH_GAZEBO_COLLISION;
   }
+  if (z === 'yard') {
+    const hasFountain = projects.includes('golden_fountain');
+    const hasMonument = projects.includes('furry_golden_monument');
+    if (hasFountain || hasMonument) {
+      return {
+        ...OUTDOOR_COLLISIONS.yard,
+        blocked: [
+          ...OUTDOOR_COLLISIONS.yard.blocked,
+          ...(hasFountain ? [{ x: 96, y: 260, w: 52, h: 20 }] : []),
+          ...(hasMonument ? [{ x: 548, y: 262, w: 28, h: 18 }] : []),
+        ],
+      };
+    }
+  }
   return OUTDOOR_COLLISIONS[z];
 }
 const ZONE_LABELS: Record<OutdoorZone, string> = {
@@ -1629,18 +1643,22 @@ export function PixelOutdoorWorld({
     return id;
   };
 
+  const clearPendingOutdoorTimers = () => {
+    if (yardCharmTimerRef.current !== null) {
+      window.clearTimeout(yardCharmTimerRef.current);
+      yardCharmTimerRef.current = null;
+    }
+    if (lockHintTimerRef.current !== null) {
+      window.clearTimeout(lockHintTimerRef.current);
+      lockHintTimerRef.current = null;
+    }
+    pendingTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+    pendingTimeoutsRef.current.clear();
+  };
+
   useEffect(() => {
     return () => {
-      if (yardCharmTimerRef.current !== null) {
-        window.clearTimeout(yardCharmTimerRef.current);
-        yardCharmTimerRef.current = null;
-      }
-      if (lockHintTimerRef.current !== null) {
-        window.clearTimeout(lockHintTimerRef.current);
-        lockHintTimerRef.current = null;
-      }
-      pendingTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
-      pendingTimeoutsRef.current.clear();
+      clearPendingOutdoorTimers();
     };
   }, []);
 
@@ -1739,7 +1757,7 @@ export function PixelOutdoorWorld({
     facing: 'left' | 'right';
   } | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
-  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
   const clearGamepadDirs = () => {
     const gp = gamepadDirsRef.current;
     if (gp.left) {
@@ -1757,6 +1775,10 @@ export function PixelOutdoorWorld({
     if (gp.down) {
       gp.down = false;
       keysRef.current.delete('gp_down');
+    }
+    if (gp.sprint) {
+      gp.sprint = false;
+      keysRef.current.delete('gp_sprint');
     }
   };
   const zoneCooldownRef = useRef<number>(0);
@@ -2000,30 +2022,57 @@ export function PixelOutdoorWorld({
     }
   }, [zone, character.mode, character.species, character.outfitStyle]);
 
+  const isTitleScreenActive = () => {
+    if (typeof document === 'undefined') return false;
+    const flag = document.documentElement.dataset.titleScreenOpen;
+    return (
+      flag === 'true' ||
+      (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+    );
+  };
+
   useEffect(() => {
     setSoaking(false);
     wasInOnsenWaterRef.current = false;
     setMarshmallowState('idle');
     treeShakeParticlesRef.current = [];
-    const autoRes = tickAutoFarm(Date.now());
-    setFarmState(autoRes.state);
-    setHoneyCoins(autoRes.coinsTotal);
-    if (zone === 'farm' && autoRes.offlineSettled && autoRes.harvestedCount > 0) {
-      soundEngine.playSecretUnlock();
-      setDialogue({
-        speaker: `农场一键托管收益结算！+${autoRes.netCoinsDelta} 蜜罐币`,
-        emoji:'◆',
-        text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，共帮你躺赚 +${autoRes.netCoinsDelta} 蜜罐币（托管累计已赚 +${autoRes.state.autoEarnedCoins} 蜜罐币）！`,
-      });
-    } else if (zone === 'farm' && autoRes.events.length > 0) {
-      pushFarmEvents(autoRes.events);
-    }
+    const runAutoFarmTick = () => {
+      if (isTitleScreenActive()) {
+        return;
+      }
+      const autoRes = tickAutoFarm(Date.now());
+      setFarmState(autoRes.state);
+      setHoneyCoins(autoRes.coinsTotal);
+      if (zone === 'farm' && autoRes.offlineSettled && autoRes.harvestedCount > 0) {
+        soundEngine.playSecretUnlock();
+        setDialogue({
+          speaker: `农场一键托管收益结算！+${autoRes.netCoinsDelta} 蜜罐币`,
+          emoji:'◆',
+          text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，共帮你躺赚 +${autoRes.netCoinsDelta} 蜜罐币（托管累计已赚 +${autoRes.state.autoEarnedCoins} 蜜罐币）！`,
+        });
+      } else if (zone === 'farm' && autoRes.events.length > 0) {
+        pushFarmEvents(autoRes.events);
+      }
+    };
+    runAutoFarmTick();
+    const onTitleScreenChanged = () => {
+      if (!isTitleScreenActive()) {
+        runAutoFarmTick();
+      }
+    };
+    window.addEventListener('furrytown:title-screen-changed', onTitleScreenChanged);
+    return () => {
+      window.removeEventListener('furrytown:title-screen-changed', onTitleScreenChanged);
+    };
   }, [zone]);
 
   // One-Click Auto-Farm Manager live ticker (runs seamlessly across outdoor zones & spawns plot FX in farm!)
   useEffect(() => {
     if (!farmState.autoManaged) return;
     const id = window.setInterval(() => {
+      if (isTitleScreenActive()) {
+        return;
+      }
       const res = tickAutoFarm(Date.now());
       if (res.ticked) {
         setFarmState(res.state);
@@ -2040,6 +2089,7 @@ export function PixelOutdoorWorld({
   useEffect(() => {
     if (zone !== 'farm' || farmState.autoManaged) return;
     const id = window.setInterval(() => {
+      if (isTitleScreenActive()) return;
       const res = tickAutoSprinkler(Date.now());
       if (res.ticked) {
         setFarmState(res.state);
@@ -2102,7 +2152,7 @@ export function PixelOutdoorWorld({
         x: 320,
         y: 250,
         shortLabel: activeSpot.shortLabel.includes('东东')
-          ? '进屋找东东'
+          ? '敲门唤东东'
           : activeSpot.shortLabel,
         npcNear: false,
         isCabinDoorProxy: true,
@@ -2269,6 +2319,8 @@ export function PixelOutdoorWorld({
   }, [zone, skyMode, character.species]);
 
   useEffect(() => {
+    clearPendingOutdoorTimers();
+    setEntering(false);
     pathQueueRef.current = [];
     pendingActionRef.current = null;
     activeActionRef.current = null;
@@ -2664,6 +2716,7 @@ export function PixelOutdoorWorld({
 
       if (snap.justPressed.cancel) {
         if (s.hasDialogue) {
+          soundEngine.playClick();
           setDialogue(null);
           return;
         }
@@ -2675,6 +2728,10 @@ export function PixelOutdoorWorld({
           setMobileMenuOpen(false);
           return;
         }
+        if (activeActionRef.current) {
+          clearActiveActionRef.current(true);
+          return;
+        }
       }
 
       if (s.mobileMenuOpen) {
@@ -2684,7 +2741,12 @@ export function PixelOutdoorWorld({
 
       if (snap.justPressed.confirm) {
         if (s.hasDialogue) {
-          setDialogue(null);
+          if (dialogueTypingRef.current) {
+            setDialogueReveal((n) => n + 1);
+          } else {
+            soundEngine.playClick();
+            setDialogue(null);
+          }
         } else {
           quickInteractRef.current();
         }
@@ -2718,6 +2780,15 @@ export function PixelOutdoorWorld({
       syncDir('right', 'gp_right', snap.moveX > 0.25);
       syncDir('up', 'gp_up', snap.moveY < -0.35);
       syncDir('down', 'gp_down', snap.moveY > 0.35);
+
+      const sprintActive = Boolean(snap.held.rt || snap.held.rb || snap.held.lt);
+      if (sprintActive && !gp.sprint) {
+        gp.sprint = true;
+        keysRef.current.add('gp_sprint');
+      } else if (!sprintActive && gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
     }, { claimDirectInput: true });
 
     return () => {
@@ -2734,14 +2805,22 @@ export function PixelOutdoorWorld({
     let raf = 0;
     let mounted = true;
     let nearCheckAccum = 0;
+    const isLoopPaused = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        document.hidden ||
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+      );
+    };
     const scheduleNext = () => {
-      if (mounted && !document.hidden && !raf) {
+      if (mounted && !isLoopPaused() && !raf) {
         raf = requestAnimationFrame(loop);
       }
     };
     const loop = (timeMs: number) => {
       raf = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(0, timeMs - lastFrameMsRef.current)) : 16.67;
       lastFrameMsRef.current = timeMs;
 
@@ -2908,7 +2987,8 @@ export function PixelOutdoorWorld({
       let dx = 0;
       let dy = 0;
       if (!activeCutscene.active && !overlayLocked) {
-        const sprintMult = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1;
+        const sprintMult =
+          keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('gp_sprint') ? 1.45 : 1;
         const speed = 128 * sprintMult * dtSec;
         if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
         if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) dx += speed;
@@ -3482,6 +3562,22 @@ export function PixelOutdoorWorld({
           ent.draw();
           if (shot && ent.actor) ctx = shot.layer();
         }
+
+        // Pixelcore 2D time-of-day lighting, sun/moon shafts, practical lantern/window pools & water speculars (640x360 world pass, before interactive Lore Scrolls, Main Story beacons & floating bubbles)
+        applyPixelcoreSceneLighting(
+          ctx,
+          640,
+          360,
+          tSec,
+          buildOutdoorPixelcoreLighting(
+            s.zone,
+            s.skyMode,
+            s.trainDocked,
+            s.railwayPurified,
+            s.zooCleared
+          )
+        );
+
         if (!shot) {
           // 1. Draw uncollected Lore Scrolls / Book pickups cleanly lifted above any overlapping NPC nametag (e.g. 阿橘 in Yard, 叮当 in Night Market!)
           const lorePickups = getUncollectedLorePickupsForZone(s.zone);
@@ -3526,17 +3622,19 @@ export function PixelOutdoorWorld({
               ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
               const tagText = gateReady ? `主线 · ${beaconLabel}` : `主线前置 · ${beaconLabel}`;
               const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, tagText)) + 12;
-              const bx = Math.round(sx - tw / 2);
-              const by = sy - 90;
+              const bx = Math.max(4, Math.min(636 - tw, Math.round(sx - tw / 2)));
+              const by = Math.max(4, sy - 90);
               ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
               ctx.fillRect(bx, by, tw, 15);
-              ctx.strokeStyle = gateReady ? '#facc15' : '#38bdf8';
-              ctx.lineWidth = 1;
-              ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 14);
+              ctx.fillStyle = gateReady ? '#facc15' : '#38bdf8';
+              ctx.fillRect(bx, by, tw, 1);
+              ctx.fillRect(bx, by + 14, tw, 1);
+              ctx.fillRect(bx, by, 1, 15);
+              ctx.fillRect(bx + tw - 1, by, 1, 15);
               ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText(tagText, sx, by + 7.5);
+              ctx.fillText(tagText, bx + tw / 2, by + 7.5);
               ctx.restore();
             } else {
               drawCanvasStorySpot(
@@ -3551,21 +3649,6 @@ export function PixelOutdoorWorld({
             }
           }
         }
-
-        // Pixelcore 2D time-of-day lighting, sun/moon shafts, practical lantern/window pools & water speculars (640x360 world pass, before floating bubbles/popups)
-        applyPixelcoreSceneLighting(
-          ctx,
-          640,
-          360,
-          tSec,
-          buildOutdoorPixelcoreLighting(
-            s.zone,
-            s.skyMode,
-            s.trainDocked,
-            s.railwayPurified,
-            s.zooCleared
-          )
-        );
 
         // Physical interaction VFX (flying wishing coins, surging fountain jets, skipping stones,
         // acoustic bell rings, sakura petal showers, hearts, embers, floating pixel feedback pills!)
@@ -3718,9 +3801,9 @@ export function PixelOutdoorWorld({
 
       scheduleNext();
     };
-    const onVisibilityChange = () => {
+    const syncLoopActivity = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
         if (raf) {
           cancelAnimationFrame(raf);
           raf = 0;
@@ -3730,13 +3813,15 @@ export function PixelOutdoorWorld({
         raf = requestAnimationFrame(loop);
       }
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopActivity);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    if (!isLoopPaused()) {
       raf = requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopActivity);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -4027,7 +4112,7 @@ export function PixelOutdoorWorld({
             return;
           }
         }
-        // Check resolved Main Story beacon (e.g. Yard cabin doorway `主线 · 进屋找东东` or present 东东/脆脆鲨)
+        // Check resolved Main Story beacon (e.g. Yard cabin doorway `主线 · 敲门唤东东` or present 东东/脆脆鲨)
         const beacon = resolveOutdoorStoryBeacon(zone, npcsRef.current);
         if (beacon) {
           const hitCircle = Math.hypot(loc.x - beacon.x, loc.y - (beacon.y - 16)) <= 32;
@@ -5515,13 +5600,6 @@ export function PixelOutdoorWorld({
                   handleEnterCabin();
                 }}
               />
-              {renderOutdoorTag({
-                id: 'cabin',
-                cx: 320,
-                y: 66,
-                text:'推门进屋',
-                onClick: handleEnterCabin,
-              })}
               {/* Sculpted Sakura / Apple Tree (drawn cx=1088, groundY=464 -> cx=544, groundY=232) */}
               <rect
                 x="496"
@@ -5534,88 +5612,44 @@ export function PixelOutdoorWorld({
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleShakeYardTree}
               />
-              {renderOutdoorTag({
-                id: 'sakuraTree',
-                cx: 544,
-                y: 126,
-                text: yardTreeMeta.tagText,
-                fill: yardTreeMeta.fill,
-                stroke: yardTreeMeta.stroke,
-                textColor: yardTreeMeta.textColor,
-                onClick: handleShakeYardTree,
-              })}
               {/* Koi-Density Cherry Wood Bench beneath Yard Tree (drawn cx=528, groundY=266) */}
               <rect
                 x="500"
-                y="244"
-                width="56"
-                height="28"
+                y="246"
+                width="50"
+                height="26"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('yardBench')}
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleSitYardBench}
               />
-              {renderOutdoorTag({
-                id: 'yardBench',
-                cx: 528,
-                y: 234,
-                text: yardTreeMeta.benchTagText,
-                fill: '#fef3c7',
-                stroke: '#78350f',
-                textColor: '#451a03',
-                onClick: handleSitYardBench,
-              })}
               {/* Built Prosperity Landmarks in Courtyard (placed cleanly on lawn above dirt path, full click & E-key interaction!) */}
               {builtProjects.includes('golden_fountain') && (
-                <>
-                  <rect
-                    x="92"
-                    y="210"
-                    width="60"
-                    height="70"
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHovered('yardFountain')}
-                    onMouseLeave={() => setHovered(null)}
-                    onClick={handleInteractYardFountain}
-                  />
-                  {renderOutdoorTag({
-                    id: 'yardFountain',
-                    cx: 122,
-                    y: 202,
-                    text: '星辉喷泉 · 许愿',
-                    fill: '#e0f2fe',
-                    stroke: '#0369a1',
-                    textColor: '#0c4a6e',
-                    onClick: handleInteractYardFountain,
-                  })}
-                </>
+                <rect
+                  x="92"
+                  y="210"
+                  width="60"
+                  height="70"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHovered('yardFountain')}
+                  onMouseLeave={() => setHovered(null)}
+                  onClick={handleInteractYardFountain}
+                />
               )}
               {builtProjects.includes('furry_golden_monument') && (
-                <>
-                  <rect
-                    x="542"
-                    y="200"
-                    width="40"
-                    height="80"
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHovered('yardMonument')}
-                    onMouseLeave={() => setHovered(null)}
-                    onClick={handleInteractYardMonument}
-                  />
-                  {renderOutdoorTag({
-                    id: 'yardMonument',
-                    cx: 562,
-                    y: 192,
-                    text: '荣耀金像 · 瞻仰',
-                    fill: '#fef3c7',
-                    stroke: '#b45309',
-                    textColor: '#78350f',
-                    onClick: handleInteractYardMonument,
-                  })}
-                </>
+                <rect
+                  x="552"
+                  y="206"
+                  width="30"
+                  height="72"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHovered('yardMonument')}
+                  onMouseLeave={() => setHovered(null)}
+                  onClick={handleInteractYardMonument}
+                />
               )}
               {builtProjects.includes('starlight_garland') && (
                 <>
@@ -5641,19 +5675,9 @@ export function PixelOutdoorWorld({
                     onMouseLeave={() => setHovered(null)}
                     onClick={handleCycleGarlandMode}
                   />
-                  {renderOutdoorTag({
-                    id: 'yardGarland',
-                    cx: 198,
-                    y: 174,
-                    text: '星穹灯串 · 切换光韵',
-                    fill: '#fef9c3',
-                    stroke: '#a16207',
-                    textColor: '#713f12',
-                    onClick: handleCycleGarlandMode,
-                  })}
                 </>
               )}
-              {/* Curved-Hood Red Pixel Mailbox rendered LAST in yard SVG for strict click priority above Cabin! */}
+              {/* Curved-Hood Red Pixel Mailbox rendered LAST among hitboxes in yard SVG for strict click priority above Cabin! */}
               <rect
                 x="382"
                 y="222"
@@ -5668,14 +5692,77 @@ export function PixelOutdoorWorld({
                   handleTapMailbox(false);
                 }}
               />
-              {renderOutdoorTag({
-                id: 'dailyQuests',
-                cx: 400,
-                y: 208,
-                text: onOpenDailyQuests ? '邮筒·悬赏' : '门前邮筒',
-                stroke: '#7c2d12',
-                onClick: () => handleTapMailbox(Boolean(onOpenDailyQuests)),
-              })}
+              {/* Dedicated Yard Tags SVG Group rendered AFTER all transparent prop hitboxes so prop rects never steal tag clicks */}
+              <g data-outdoor-tags="yard">
+                {renderOutdoorTag({
+                  id: 'cabin',
+                  cx: 320,
+                  y: 66,
+                  text:'推门进屋',
+                  onClick: handleEnterCabin,
+                })}
+                {renderOutdoorTag({
+                  id: 'sakuraTree',
+                  cx: 544,
+                  y: 126,
+                  text: yardTreeMeta.tagText,
+                  fill: yardTreeMeta.fill,
+                  stroke: yardTreeMeta.stroke,
+                  textColor: yardTreeMeta.textColor,
+                  onClick: handleShakeYardTree,
+                })}
+                {renderOutdoorTag({
+                  id: 'yardBench',
+                  cx: 528,
+                  y: 234,
+                  text: yardTreeMeta.benchTagText,
+                  fill: '#fef3c7',
+                  stroke: '#78350f',
+                  textColor: '#451a03',
+                  onClick: handleSitYardBench,
+                })}
+                {builtProjects.includes('golden_fountain') &&
+                  renderOutdoorTag({
+                    id: 'yardFountain',
+                    cx: 122,
+                    y: 202,
+                    text: '星辉喷泉 · 许愿',
+                    fill: '#e0f2fe',
+                    stroke: '#0369a1',
+                    textColor: '#0c4a6e',
+                    onClick: handleInteractYardFountain,
+                  })}
+                {builtProjects.includes('furry_golden_monument') &&
+                  renderOutdoorTag({
+                    id: 'yardMonument',
+                    cx: 562,
+                    y: 192,
+                    text: '荣耀金像 · 瞻仰',
+                    fill: '#fef3c7',
+                    stroke: '#b45309',
+                    textColor: '#78350f',
+                    onClick: handleInteractYardMonument,
+                  })}
+                {builtProjects.includes('starlight_garland') &&
+                  renderOutdoorTag({
+                    id: 'yardGarland',
+                    cx: 198,
+                    y: 174,
+                    text: '星穹灯串 · 切换光韵',
+                    fill: '#fef9c3',
+                    stroke: '#a16207',
+                    textColor: '#713f12',
+                    onClick: handleCycleGarlandMode,
+                  })}
+                {renderOutdoorTag({
+                  id: 'dailyQuests',
+                  cx: 400,
+                  y: 208,
+                  text: onOpenDailyQuests ? '邮筒·悬赏' : '门前邮筒',
+                  stroke: '#7c2d12',
+                  onClick: () => handleTapMailbox(Boolean(onOpenDailyQuests)),
+                })}
+              </g>
             </>
           )}
 

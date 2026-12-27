@@ -1488,21 +1488,7 @@ export function PixelSeasideTown({
 
       if (activePanelRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          const fsModal = document.querySelector<HTMLElement>(
-            '[data-seaside-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-          );
-          if (fsModal) {
-            fsModal.removeAttribute('data-px-fullscreen');
-            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-            fsBtn?.setAttribute('aria-pressed', 'false');
-            soundEngine.playClick();
-            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-            return;
-          }
-          soundEngine.playClick();
-          setActivePanel(null);
-        }
+        // GlobalGamepadFocusNavigator owns fullscreen-first B exit + synthetic Escape -> onEscapeCapture
         return;
       }
 
@@ -1808,6 +1794,7 @@ export function PixelSeasideTown({
           ctx.setTransform(2, 0, 0, 2, 0, 0);
 
           const playerSortY = activeAction ? activeAction.y : av.y;
+          const postActorOverlays: Array<() => void> = [];
           const overlayDrawables: Array<{ y: number; draw: () => void }> = [
             {
               y: 256,
@@ -1833,7 +1820,7 @@ export function PixelSeasideTown({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
+                  postActorOverlays.push(() => drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now));
                 }
               },
             },
@@ -1852,9 +1839,10 @@ export function PixelSeasideTown({
                   activeAction
                 );
                 if (activeEmoteRef.current) {
+                  const emote = activeEmoteRef.current;
                   const ex = activeAction ? activeAction.x : av.x;
                   const ey = activeAction ? activeAction.y : av.y;
-                  drawPlayerEmote(ctx, ex, ey, activeEmoteRef.current, now);
+                  postActorOverlays.push(() => drawPlayerEmote(ctx, ex, ey, emote, now));
                 }
               },
             },
@@ -1883,15 +1871,19 @@ export function PixelSeasideTown({
                   isHovered: isHover,
                 });
                 if (!activeAction) {
-                  drawCameoNamePill(
-                    ctx,
-                    cameo.x,
-                    cameo.y,
-                    cameo.name,
-                    cameo.accent,
-                    !cameoDiscoveredRef.current[cameo.id],
-                    now,
-                    isHover || isNear
+                  const isUndiscovered = !cameoDiscoveredRef.current[cameo.id];
+                  const highlighted = isHover || isNear;
+                  postActorOverlays.push(() =>
+                    drawCameoNamePill(
+                      ctx,
+                      cameo.x,
+                      cameo.y,
+                      cameo.name,
+                      cameo.accent,
+                      isUndiscovered,
+                      now,
+                      highlighted
+                    )
                   );
                 }
               },
@@ -1949,6 +1941,9 @@ export function PixelSeasideTown({
 
           ctx.save();
           ctx.imageSmoothingEnabled = false;
+          for (const drawOverlay of postActorOverlays) {
+            drawOverlay();
+          }
           if (!shot) {
             drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000);
           }

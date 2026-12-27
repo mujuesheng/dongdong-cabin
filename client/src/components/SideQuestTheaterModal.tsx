@@ -27,6 +27,7 @@ import {
   StoryBacklogTriggerButton,
   useStoryBacklog,
 } from './StoryBacklogModal';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 
 export interface SideQuestTheaterModalProps {
   open: boolean;
@@ -42,65 +43,78 @@ function sanitizeStoryText(text: string): string {
   return text.replace(OS_EMOJI_STRIP_RE, '');
 }
 
-function getEffectiveDialogZIndex(el: Element): number {
-  let maxZ = 0;
-  let cur: Element | null = el;
-  while (cur && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
+const TOPMOST_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function getDialogZChain(el: HTMLElement): number[] {
+  const chain: number[] = [];
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z)) {
+      chain.push(z);
     }
     cur = cur.parentElement;
   }
-  return maxZ;
+  if (chain.length === 0) return [0];
+  chain.reverse();
+  return chain;
 }
 
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
+function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
+  if (!ownDialog || typeof document === 'undefined' || typeof window === 'undefined') {
     return true;
   }
-  const selfDialog =
-    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
-    modalEl;
-  const rawDialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
-    ),
-  );
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical =
-      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
+  ).filter((el) => {
+    if (!el.isConnected || el.hidden) return false;
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(el);
     if (
-      !dlg.isConnected ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
-      dlg.getClientRects().length === 0
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity) === 0
     ) {
-      continue;
+      return false;
     }
-    const style = window.getComputedStyle(dlg);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
+    return true;
+  });
+  if (
+    dialogs.some(
+      (other) => other !== ownDialog && other.getAttribute('aria-modal') === 'true',
+    )
+  ) {
+    return false;
   }
-  return !topDialog || topDialog === selfDialog;
+  const ownIdx = dialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownChain = getDialogZChain(ownDialog);
+  return !dialogs.some((other, idx) => {
+    if (other === ownDialog || other.contains(ownDialog)) return false;
+    if (ownDialog.contains(other)) return true;
+    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
+    return cmp > 0 || (cmp === 0 && idx > ownIdx);
+  });
+}
+
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
 function isInteractiveControlTarget(target: EventTarget | null): boolean {
@@ -156,9 +170,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
+  const [choiceFocusIdx, setChoiceFocusIdx] = useState(0);
   const lastCueKeyRef = useRef<string>('');
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const completionCardRef = useRef<HTMLDivElement | null>(null);
+  const choiceButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const backlog = useStoryBacklog(160);
   const completedRef = useRef(false);
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
@@ -565,6 +582,133 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, backlogOpen, finished, puzzleOpen, waitingForChoice, currentBeat, handleSelectChoice, handleAdvance, onClose]);
 
+  // Reset choice cursor cleanly whenever the active choice beat changes
+  useEffect(() => {
+    setChoiceFocusIdx(0);
+    choiceButtonsRef.current = [];
+  }, [open, questId, beatIndex, waitingForChoice]);
+
+  // Gamepad controls: A reveal/advance/confirm choice/dismiss, D-Pad/Stick cycle choices, B close, X/LB backlog
+  const gamepadStateRef = useRef({
+    backlogOpen,
+    puzzleOpen,
+    finished,
+    waitingForChoice,
+    isLineTyping,
+    choiceFocusIdx,
+    choices: (currentBeat?.choices ?? []) as readonly StoryChoice[],
+    handleAdvance,
+    handleSelectChoice,
+    onClose,
+  });
+  gamepadStateRef.current = {
+    backlogOpen,
+    puzzleOpen,
+    finished,
+    waitingForChoice,
+    isLineTyping,
+    choiceFocusIdx,
+    choices: (currentBeat?.choices ?? []) as readonly StoryChoice[],
+    handleAdvance,
+    handleSelectChoice,
+    onClose,
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    return subscribeGamepadFrame((snap) => {
+      if (!snap.connected) return;
+      const st = gamepadStateRef.current;
+      if (st.backlogOpen || st.puzzleOpen) return;
+      if (!isTopmostDialog(dialogRootRef.current)) return;
+      if (isEditableKeyboardTarget(document.activeElement)) return;
+
+      if (snap.justPressed.cancel) {
+        if (exitActiveModalFullscreen()) return;
+        soundEngine.playClick();
+        st.onClose();
+        return;
+      }
+
+      if (snap.justPressed.attack || snap.justPressed.lb) {
+        soundEngine.playClick();
+        setBacklogOpen(true);
+        return;
+      }
+
+      if (st.finished) {
+        const card = completionCardRef.current;
+        if (card && (snap.navUp || snap.navDown || snap.navLeft || snap.navRight)) {
+          const btns = Array.from(
+            card.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+          );
+          if (btns.length > 0) {
+            const curIdx = btns.indexOf(document.activeElement as HTMLButtonElement);
+            const delta = snap.navUp || snap.navLeft ? -1 : 1;
+            const nextIdx =
+              curIdx < 0
+                ? delta > 0
+                  ? 0
+                  : btns.length - 1
+                : (curIdx + delta + btns.length) % btns.length;
+            soundEngine.playClick();
+            btns[nextIdx]?.focus();
+          }
+          return;
+        }
+        if (snap.justPressed.confirm) {
+          const activeBtn =
+            document.activeElement instanceof HTMLButtonElement &&
+            card?.contains(document.activeElement) &&
+            !document.activeElement.disabled
+              ? document.activeElement
+              : null;
+          if (activeBtn) {
+            activeBtn.click();
+          } else {
+            soundEngine.playClick();
+            st.onClose();
+          }
+        }
+        return;
+      }
+
+      if (st.waitingForChoice && st.choices.length > 0) {
+        if (snap.navUp) {
+          const next = (st.choiceFocusIdx - 1 + st.choices.length) % st.choices.length;
+          soundEngine.playClick();
+          setChoiceFocusIdx(next);
+          choiceButtonsRef.current[next]?.focus();
+          return;
+        }
+        if (snap.navDown) {
+          const next = (st.choiceFocusIdx + 1) % st.choices.length;
+          soundEngine.playClick();
+          setChoiceFocusIdx(next);
+          choiceButtonsRef.current[next]?.focus();
+          return;
+        }
+        if (snap.justPressed.confirm) {
+          if (st.isLineTyping) {
+            soundEngine.playClick();
+            setRevealSignal((n) => n + 1);
+            return;
+          }
+          const picked =
+            st.choices[Math.min(st.choiceFocusIdx, st.choices.length - 1)] ?? st.choices[0];
+          if (picked) {
+            st.handleSelectChoice(picked);
+          }
+        }
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        st.handleAdvance();
+      }
+    });
+  }, [open]);
+
   if (!open) return null;
 
   const categoryLabel =
@@ -575,15 +719,16 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         : '地区奇闻支线';
 
   return (
-    <div
-      ref={dialogRootRef}
-      data-px-theme="cabin"
-      data-no-scrim="true"
-      className="pointer-events-none fixed inset-0 z-[59] select-none"
-      role="dialog"
-      aria-modal="false"
-      aria-label={`支线实机气泡对话：${quest.title}`}
-    >
+    <>
+      <div
+        ref={dialogRootRef}
+        data-px-theme="cabin"
+        data-no-scrim="true"
+        className="pointer-events-none fixed inset-0 z-[46] select-none"
+        role="dialog"
+        aria-modal="false"
+        aria-label={`支线实机气泡对话：${quest.title}`}
+      >
       {/* Subtle non-blocking atmospheric edge glow matching Main Story mood staging */}
       {!finished && !puzzleOpen && activeMood !== 'warm' && (
         <div
@@ -701,6 +846,9 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[52px] pb-3"
         >
           <div
+            ref={completionCardRef}
+            data-gamepad-scope="modal"
+            data-gamepad-owned="true"
             className="flex max-h-[min(92%,calc(100%-64px))] w-full max-w-[480px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf4dc]/97 text-center text-[#3b210e]"
             style={{
               boxShadow: 'inset 0 0 0 2px #7e22ce, 0 6px 0 rgba(10,6,3,0.75)',
@@ -833,13 +981,25 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           )}
 
           {waitingForChoice && currentBeat.choices && (
-            <div onClick={(e) => e.stopPropagation()} className="mt-2.5 grid shrink-0 gap-1.5">
+            <div
+              data-gamepad-scope="modal"
+              data-gamepad-owned="true"
+              onClick={(e) => e.stopPropagation()}
+              className="mt-2.5 grid shrink-0 gap-1.5"
+            >
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
+                  ref={(el) => {
+                    choiceButtonsRef.current[idx] = el;
+                  }}
                   type="button"
+                  data-choice-focused={choiceFocusIdx === idx ? 'true' : undefined}
+                  onMouseEnter={() => setChoiceFocusIdx(idx)}
                   onClick={() => handleSelectChoice(choice)}
-                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-2.5 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:bg-[#fde68a]"
+                  className={`flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] px-2.5 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047] ${
+                    choiceFocusIdx === idx ? 'bg-[#fef08a]/97 ring-2 ring-[#a855f7]' : 'bg-[#fff7df]/97'
+                  }`}
                 >
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#c084fc] font-mono text-[10px] font-black text-[#2e1065]">
                     {idx + 1}
@@ -863,13 +1023,25 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-3xl cursor-pointer flex-col"
         >
           {waitingForChoice && currentBeat.choices && (
-            <div onClick={(e) => e.stopPropagation()} className="mb-2 grid shrink-0 gap-1.5">
+            <div
+              data-gamepad-scope="modal"
+              data-gamepad-owned="true"
+              onClick={(e) => e.stopPropagation()}
+              className="mb-2 grid shrink-0 gap-1.5"
+            >
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
+                  ref={(el) => {
+                    choiceButtonsRef.current[idx] = el;
+                  }}
                   type="button"
+                  data-choice-focused={choiceFocusIdx === idx ? 'true' : undefined}
+                  onMouseEnter={() => setChoiceFocusIdx(idx)}
                   onClick={() => handleSelectChoice(choice)}
-                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-3 py-1.5 text-left text-xs font-black text-[#3b210e] hover:bg-[#fde68a]"
+                  className={`flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] px-3 py-1.5 text-left text-xs font-black text-[#3b210e] hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047] ${
+                    choiceFocusIdx === idx ? 'bg-[#fef08a]/97 ring-2 ring-[#a855f7]' : 'bg-[#fff7df]/97'
+                  }`}
                 >
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#c084fc] font-mono text-[10px] font-black text-[#2e1065]">
                     {idx + 1}
@@ -916,6 +1088,9 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         </div>
       )}
 
+      </div>
+
+      {/* Story Backlog Overlay (rendered outside z-[46] stacking context so z-[75] stays on top) */}
       <StoryBacklogModal
         open={backlogOpen}
         onClose={() => setBacklogOpen(false)}
@@ -923,6 +1098,6 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         entries={backlog.entries}
         theme="warm"
       />
-    </div>
+    </>
   );
 };

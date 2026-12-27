@@ -266,7 +266,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     welcomeClaimedRef.current = true;
     persistWelcomeSeen();
     addTownHoneyCoins(WELCOME_GIFT_COINS);
-    addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1);
+    addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1, { recordDailyPillar: false });
     soundEngine.playSecretUnlock();
     setWelcomeOpen(false);
     refreshState();

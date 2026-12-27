@@ -617,7 +617,7 @@ export function TownPassportModal({
     };
   }, []);
 
-  // Animated Pixel Character + Pet Portrait Canvas
+  // Animated Pixel Character + Pet Portrait Canvas (pauses on hidden tab)
   useEffect(() => {
     if (!open || activeTab !== 'archive') return;
     const canvas = portraitCanvasRef.current;
@@ -625,8 +625,11 @@ export function TownPassportModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    let mounted = true;
     let rafId = 0;
     const render = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       ctx.save();
       ctx.setTransform(PORTRAIT_SCALE, 0, 0, PORTRAIT_SCALE, 0, 0);
       ctx.imageSmoothingEnabled = false;
@@ -642,14 +645,38 @@ export function TownPassportModal({
       drawWorldPet(ctx, 78, 60, pet, 'left', 'happy', now);
 
       ctx.restore();
-      rafId = window.requestAnimationFrame(render);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(render);
+      }
     };
 
-    rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(render);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [open, activeTab, character, pet]);
 
-  // Animated 260x230 6-Axis Radar Chart Canvas
+  // Animated 260x230 6-Axis Radar Chart Canvas (pauses on hidden tab)
   useEffect(() => {
     if (!open || activeTab !== 'archive') return;
     const canvas = radarCanvasRef.current;
@@ -663,9 +690,12 @@ export function TownPassportModal({
 
     const startedAt = performance.now();
     const animDurationMs = 680;
+    let mounted = true;
     let rafId = 0;
 
     const renderRadar = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const elapsed = now - startedAt;
       const progress = Math.min(1, elapsed / animDurationMs);
       const pulsePhase = elapsed / 520;
@@ -675,11 +705,35 @@ export function TownPassportModal({
       drawPassportRadarChart(ctx, profile.axes, progress, pulsePhase);
       ctx.restore();
 
-      rafId = window.requestAnimationFrame(renderRadar);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(renderRadar);
+      }
     };
 
-    rafId = window.requestAnimationFrame(renderRadar);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(renderRadar);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(renderRadar);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [open, activeTab, profile.axes]);
 
   const titleStates = useMemo(() => {
@@ -3291,9 +3345,11 @@ export function TownPassportModal({
       </div>
 
       {typeof document !== 'undefined' &&
+        memoryFriendId !== null &&
         createPortal(
           <FriendBondMemoryModal
-            open={memoryFriendId !== null}
+            key={memoryFriendId}
+            open={true}
             friendId={memoryFriendId}
             onClose={() => setMemoryFriendId(null)}
           />,

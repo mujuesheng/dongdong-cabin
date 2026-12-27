@@ -27,6 +27,7 @@ import {
   drawNPC_TurtleShipwright,
   renderCoralForegroundParticles,
   renderCoralIslandScene,
+  renderCoralLightingPass,
   type CoralBurstPetal,
   type CoralCoconutDrink,
   type CoralHotspotDef,
@@ -1200,21 +1201,7 @@ export function PixelCoralIsland({
 
       if (activePanelRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          const fsModal = document.querySelector<HTMLElement>(
-            '[data-coral-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-          );
-          if (fsModal) {
-            fsModal.removeAttribute('data-px-fullscreen');
-            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-            fsBtn?.setAttribute('aria-pressed', 'false');
-            soundEngine.playClick();
-            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-            return;
-          }
-          soundEngine.playClick();
-          setActivePanel(null);
-        }
+        // GlobalGamepadFocusNavigator owns fullscreen-first B exit + synthetic Escape -> onEscapeCapture
         return;
       }
 
@@ -1511,18 +1498,22 @@ export function PixelCoralIsland({
             pearlGlowAtRef.current !== null ? (now - pearlGlowAtRef.current) / 1000 : null;
 
           // 1. Tropical sky, turquoise lagoon + stepped surf (strictly behind boats/palms/buildings), dolphin 「泡泡」, palms & all 5 landmarks
+          const reducedMotion = isPixelcoreReducedMotion();
           renderCoralIslandScene(ctx, {
             timeMs: now,
             skyMode: skyModeRef.current,
             hoveredId: hoveredIdRef.current,
             pearlGlowElapsedSec,
             ghostShipCleared: ghostShipClearedRef.current,
+            reducedMotion,
+            skipLighting: true,
           });
 
           const tSec = now / 1000;
 
           // 2. Y-sorted foreground props, Sea-Turtle Shipwright 「青壳」, pet & player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
+          const postActorOverlays: Array<() => void> = [];
           const drawables: Array<{ y: number; draw: () => void }> = [
             // Exclusive NPC #2: 海龟老船匠「青壳」 inspecting the docked clipper pier!
             {
@@ -1555,7 +1546,7 @@ export function PixelCoralIsland({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
+                  postActorOverlays.push(() => drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now));
                 }
               },
             },
@@ -1601,15 +1592,19 @@ export function PixelCoralIsland({
                   isHovered: isHover,
                 });
                 if (!activeAction) {
-                  drawCoralCameoNamePill(
-                    ctx,
-                    cameo.x,
-                    cameo.y,
-                    cameo.name,
-                    cameo.accent,
-                    !cameoDiscoveredRef.current[cameo.id],
-                    now,
-                    isHover || isNear
+                  const isUndiscovered = !cameoDiscoveredRef.current[cameo.id];
+                  const highlighted = isHover || isNear;
+                  postActorOverlays.push(() =>
+                    drawCoralCameoNamePill(
+                      ctx,
+                      cameo.x,
+                      cameo.y,
+                      cameo.name,
+                      cameo.accent,
+                      isUndiscovered,
+                      now,
+                      highlighted
+                    )
                   );
                 }
               },
@@ -1646,16 +1641,30 @@ export function PixelCoralIsland({
           for (const d of drawables) {
             d.draw();
           }
-          drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec);
 
-          // 3. Foreground corner palms (always drawn!) + drifting hibiscus petals, palm-shake shower & VFX
+          // 3. Foreground corner palms (always drawn!) + drifting hibiscus petals & palm-shake shower
           renderCoralForegroundParticles(
             ctx,
             now,
             skyModeRef.current,
             burstPetalsRef.current,
-            !isPixelcoreReducedMotion() && weatherParticlesEnabledRef.current
+            !reducedMotion && weatherParticlesEnabledRef.current
           );
+
+          // 4. Scene lighting pass AFTER actors & foreground trees so characters are lit at sunset/night
+          renderCoralLightingPass(ctx, {
+            timeMs: now,
+            skyMode: skyModeRef.current,
+            pearlGlowElapsedSec,
+            ghostShipCleared: ghostShipClearedRef.current,
+            reducedMotion,
+          });
+
+          // 5. Post-actor overlays (pet speech bubbles, cameo nameplates) + Story/Lore beacons + VFX
+          for (const drawOverlay of postActorOverlays) {
+            drawOverlay();
+          }
+          drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec);
           vfxRef.current.render(ctx, tSec);
         }
       }

@@ -1591,7 +1591,7 @@ export function TownGuideModal({
                       <span>夜空烟花 &amp; 巡游 NPC</span>
                     </h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
-                      户外夜空可随时燃放烟花；偶遇狐狸掌柜阿东与柯基教官旺财按 E 互动领赠礼。
+                      户外夜空可随时燃放烟花；偶遇狐狸管家阿东与柴犬警卫旺财按 E 互动领赠礼。
                     </p>
                   </div>
                   <div className="flex justify-end border-t border-[#ebe3d5] pt-2">

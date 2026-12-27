@@ -656,7 +656,16 @@ export function isStoryNodeGateSatisfied(node: StoryQuestNode): boolean {
       case 'valley_bond': {
         const hasBond = Object.values(loadFriendBondState()).some((b) => b.xp > 0);
         const explored = loadExplorationProgress().length >= 3;
-        return hasBond || explored || isRailwayUnlocked();
+        let hasNpcGift = false;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            const rawGift = window.localStorage.getItem('dongdong_npc_gift_v1');
+            hasNpcGift = rawGift !== null && rawGift.length > 0;
+          }
+        } catch {
+          hasNpcGift = false;
+        }
+        return hasBond || explored || hasNpcGift || isRailwayUnlocked();
       }
       case 'seaside_explore':
         return (
@@ -1147,21 +1156,24 @@ export function drawCanvasStorySpot(
   // Bobbing golden [!] diamond beacon floating cleanly above a standing NPC's head
   drawCanvasQuestBeacon(ctx, x, y - 50, tSec, gateReady);
 
-  // Crisp 1-line floating label pill above the beacon
+  // Crisp 1-line floating label pill above the beacon (clamped within 640px canvas)
   ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
   const tagText = gateReady ? `主线 · ${label}` : `主线前置 · ${label}`;
   const tw = Math.ceil(measureStorySpotTextWidth(ctx, tagText)) + 12;
-  const bx = Math.round(x - tw / 2);
-  const by = y - 72;
+  const bx = Math.max(4, Math.min(636 - tw, Math.round(x - tw / 2)));
+  const by = Math.max(4, y - 72);
+  const bh = 15;
   ctx.fillStyle = hovered ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 14, 7, 0.86)';
-  ctx.fillRect(bx, by, tw, 15);
-  ctx.strokeStyle = gateReady ? '#facc15' : '#38bdf8';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 14);
+  ctx.fillRect(bx, by, tw, bh);
+  ctx.fillStyle = gateReady ? '#facc15' : '#38bdf8';
+  ctx.fillRect(bx, by, tw, 1);
+  ctx.fillRect(bx, by + bh - 1, tw, 1);
+  ctx.fillRect(bx, by, 1, bh);
+  ctx.fillRect(bx + tw - 1, by, 1, bh);
   ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tagText, x, by + 7.5);
+  ctx.fillText(tagText, bx + tw / 2, by + 7.5);
   ctx.restore();
 }
 

@@ -38,7 +38,7 @@ import {
   drawModularBiomeBgWall,
   drawModularBiomePlatform,
 } from '../lib/modularHdSprites';
-import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { resolvePlayerNb3ActionId } from '../lib/nb3Customization';
 import { soundEngine } from '../lib/sound';
 import { weaponSfx, playRelicSynergyProcSfx } from '../lib/weaponSfx';
@@ -2705,6 +2705,11 @@ export function HollowDungeonGame({
       excludeSelector: '[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *',
     });
   }, []);
+  const hasFreshExternalDialog = useCallback((): boolean => {
+    return getFreshVisibleDialogs().some(
+      (el) => !el.matches('[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *')
+    );
+  }, []);
   const [isNarrowPortrait, setIsNarrowPortrait] = useState<boolean>(
     () =>
       typeof window !== 'undefined' &&
@@ -2958,7 +2963,7 @@ export function HollowDungeonGame({
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       if (e.key === 'Escape') {
         if (e.repeat) return;
         e.preventDefault();
@@ -6910,7 +6915,7 @@ export function HollowDungeonGame({
       ) {
         return;
       }
-      if (hasExternalDialog()) return;
+      if (hasFreshExternalDialog()) return;
       if (e.key === 'F1' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         if (showKeybindsRef.current) {

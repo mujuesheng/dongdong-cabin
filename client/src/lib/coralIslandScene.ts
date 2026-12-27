@@ -4954,165 +4954,32 @@ export function renderCoralForegroundParticles(
 // 12. Main Backdrop Scene Renderer (640×360 Logical Canvas -> 1280×720 Native)
 // ============================================================================
 
-export interface RenderCoralSceneParams {
+export interface RenderCoralLightingParams {
   timeMs: number;
   skyMode: SkyMode;
-  hoveredId: string | null;
   pearlGlowElapsedSec: number | null;
   ghostShipCleared?: boolean;
   reducedMotion?: boolean;
 }
 
-export function renderCoralIslandScene(
+export interface RenderCoralSceneParams extends RenderCoralLightingParams {
+  hoveredId: string | null;
+  skipLighting?: boolean;
+}
+
+/**
+ * Pixelcore 2D Tropical Lagoon Lighting Pass (640×360 logical space).
+ * Call AFTER drawing Y-sorted actors + foreground palms so characters are illuminated
+ * authentically at sunset/night and tiki-torch / pearl / bioluminescent pools sit properly.
+ */
+export function renderCoralLightingPass(
   ctx: CanvasRenderingContext2D,
-  params: RenderCoralSceneParams
+  params: RenderCoralLightingParams
 ): void {
-  const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
+  const { timeMs, skyMode, pearlGlowElapsedSec } = params;
   const ghostShipCleared = Boolean(params.ghostShipCleared);
   const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
   const t = timeMs / 1000;
-  const fxT = reducedMotion ? 0 : t;
-  const fxTimeMs = reducedMotion ? 0 : timeMs;
-  const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
-  if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
-    lastCoralSceneUsedHd = true;
-    releaseFallbackBackdropCaches();
-    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
-    // L0.5: 7-FPS stepped pixel coral lagoon surf & shimmering water/sun diamond glints rendered STRICTLY UNDER
-    //       all boats, coconut palms, Tiki Bar, Pearl Arch, and Dolphin (zero water-bleed over foreground!).
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = skyMode === 'night' ? 0.78 : 0.92;
-    ctx.beginPath();
-    // Open lagoon water below distant horizon islands (y=160..222) + center beach shoreline swash (y=222..226)
-    ctx.rect(0, 160, CORAL_W, 62);
-    ctx.rect(110, 222, 368, 4);
-    ctx.clip();
-    drawSteppedPixelWaterSurface(ctx, CORAL_HD_WATER_RECT, fxT);
-    drawHdSceneLiveMotion(
-      ctx,
-      coralSceneId,
-      fxTimeMs,
-      skyMode,
-      ghostShipCleared ? CORAL_LIVE_OPTS_PURIFIED : CORAL_LIVE_OPTS_CURSED
-    );
-    drawCoralOceanSunDiamondGlints(ctx, fxT, skyMode, ghostShipCleared);
-    ctx.restore();
-
-    // L1: True alpha-isolated independent bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
-    drawIndependentBobbingBoat(
-      ctx,
-      'prop_coral_sailboat',
-      45,
-      232,
-      66,
-      62,
-      fxTimeMs,
-      ghostShipCleared ? CORAL_SAILBOAT_OPTS_PURIFIED : CORAL_SAILBOAT_OPTS_CURSED
-    );
-    // Raised proud hull waterline (3px keel draft instead of 16px) aligned flush with the grey
-    // gangplank staircase top (y=231) so all 3 lower cabin windows, lanterns & figurehead float proudly!
-    drawIndependentBobbingBoat(
-      ctx,
-      ghostShipCleared ? 'landmark_ghostship_purified' : 'landmark_ghostship_cursed',
-      563,
-      234,
-      142,
-      116,
-      fxTimeMs,
-      ghostShipCleared ? CORAL_GHOSTSHIP_OPTS_PURIFIED : CORAL_GHOSTSHIP_OPTS_CURSED
-    );
-
-    // L2a: Live Lagoon Dolphin Guide 泡泡 + 3 Independent Swaying Midground Coconut Palms!
-    drawNPC_DolphinGuide(ctx, 318, 218, fxT, skyMode);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 100, 256, 105, 105, fxTimeMs, CORAL_PALM_MID_1);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 266, 261, 112, 112, fxTimeMs, CORAL_PALM_MID_2);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 449, 258, 108, 108, fxTimeMs, CORAL_PALM_MID_3);
-
-    // L2b: Independent Coconut Tiki Bar (+ Parrot Bartender!) & Independent Transparent Pearl-Clam Arch!
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_tiki_bar', 177, 258, 126, 105);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(141, 202, 72, 28);
-    ctx.clip();
-    CORAL_PARROT_DRAW_OPTS.timeMs = fxTimeMs;
-    if (drawNb3Sprite(ctx, 'outer_parrot_bartender', 177, 246, CORAL_PARROT_DRAW_OPTS)) {
-      releaseCoralNpcCachePrefix('coral_parrot72_');
-    }
-    ctx.restore();
-
-    drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_pearl_arch', 384, 262, 98, 112);
-
-    // L2.5: Subtle warm pearlescent shimmer around Pearl Gate Arch & evening warm lantern/tiki pools
-    drawPearlArchShimmer(ctx, fxT, skyMode, pearlGlowElapsedSec);
-    drawCoralEveningLanternPools(ctx, fxT, skyMode, ghostShipCleared);
-    return;
-  }
-
-  lastCoralSceneUsedHd = false;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
-  // --- PHASE 1: Native 1280×720 Sky, Horizon Islands, Lagoon Reefs & Fish ---
-  beginHiRes(ctx);
-
-  // 1. Cached Bayer 4×4 Dithered Tropical Sky, Distant Volcanic Atolls & Layered Coral Sea
-  const backdrop = getStaticCoralBackdrop(skyMode);
-  if (backdrop) {
-    ctx.drawImage(backdrop, 0, 0, HIRES_W, HIRES_H);
-  }
-
-  // 2. Twinkling Stars, Celestial Sun/Moon, 3-Tone Sculpted Clouds & Multi-Frame Seagulls
-  drawSkyDynamicElements(ctx, t, skyMode);
-
-  // 3. Underwater Coral Fans, Shimmering Wavelets & Leaping Tropical Fish
-  drawUnderwaterCoralAndFish(ctx, t, skyMode);
-
-  endHiRes(ctx);
-
-  // --- PHASE 2: Exclusive NPC #3: 72×96 Koi-Density Dolphin Guide 「泡泡」 ---
-  drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
-
-  // --- PHASE 3: Native 1280×720 Shoreline, Boardwalk, Palms, Landmarks & Torches ---
-  beginHiRes(ctx);
-
-  // 4. Scalloped Wet-Sand Shoreline, Curling Seafoam, Night Bioluminescent Plankton,
-  //    Golden Sand Dunes & Continuous Driftwood-Plank Beach Boardwalk with Rope Railings!
-  drawBeachSandAndBoardwalk(ctx, t, skyMode);
-
-  // 5. Swaying Sculpted Pixel Coconut Palms framing the lagoon & beach!
-  const bgPalms: readonly [number, number, number, number, number, number][] = [
-    [234, 512, 148, -32, 0.96, 0.4],
-    [504, 522, 168, 36, 1.08, 1.5],
-    [564, 518, 134, -24, 0.88, 2.7],
-    [876, 514, 154, 30, 0.98, 3.8],
-    [928, 510, 126, -20, 0.84, 5.1],
-  ];
-  for (const [px0, py0, h, lean, sc, sd] of bgPalms) {
-    drawCurvedCoconutPalmHiRes(ctx, px0, py0, h, lean, sc, t, sd, skyMode);
-  }
-
-  // 6. Four Signature Coral Pearl Island Landmarks (Bench & Barstool are Y-sorted in TSX!)
-  drawCoralSailboatDockHiRes(ctx, fxT, skyMode, hoveredId === 'coralDock');
-  drawCoconutTikiBarHiRes(ctx, fxT, skyMode, hoveredId === 'coconutBar');
-  drawPearlClamArchHiRes(ctx, fxT, skyMode, hoveredId === 'pearlArch', pearlGlowElapsedSec);
-  drawGhostShipPierHiRes(ctx, fxT, skyMode, hoveredId === 'ghostShipPier', ghostShipCleared);
-
-  // 7. Warm Carved Bamboo Tiki Torches lining the beach boardwalk!
-  const torchSpots: readonly [number, number][] = [
-    [244, 538],
-    [664, 538],
-    [908, 538],
-  ];
-  for (let i = 0; i < torchSpots.length; i++) {
-    const [tx, ty] = torchSpots[i]!;
-    drawTikiTorchHiRes(ctx, tx, ty, fxT, i, skyMode);
-  }
-
-  endHiRes(ctx);
-
-  // 9. Pixelcore 2D Tropical Lagoon Lighting (640x360 logical space):
-  //    Sunlit tropical shafts in day / bioluminescent cyan night-tide pools & warm tiki-torch pools at night + lagoon specular bounce
   const isDay = skyMode === 'day';
   const isSunset = skyMode === 'sunset';
   const poolScale = isDay ? 0.24 : isSunset ? 0.74 : 1.0;
@@ -5230,7 +5097,167 @@ export function renderCoralIslandScene(
     ],
     framing: 'none',
   };
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   applyCoralLighting(ctx, t, coralLighting, reducedMotion);
+  ctx.restore();
+}
+
+export function renderCoralIslandScene(
+  ctx: CanvasRenderingContext2D,
+  params: RenderCoralSceneParams
+): void {
+  const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
+  const ghostShipCleared = Boolean(params.ghostShipCleared);
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
+  const t = timeMs / 1000;
+  const fxT = reducedMotion ? 0 : t;
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
+  const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
+  if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
+    lastCoralSceneUsedHd = true;
+    releaseFallbackBackdropCaches();
+    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
+    // L0.5: 7-FPS stepped pixel coral lagoon surf & shimmering water/sun diamond glints rendered STRICTLY UNDER
+    //       all boats, coconut palms, Tiki Bar, Pearl Arch, and Dolphin (zero water-bleed over foreground!).
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = skyMode === 'night' ? 0.78 : 0.92;
+    ctx.beginPath();
+    // Open lagoon water below distant horizon islands (y=160..222) + center beach shoreline swash (y=222..226)
+    ctx.rect(0, 160, CORAL_W, 62);
+    ctx.rect(110, 222, 368, 4);
+    ctx.clip();
+    drawSteppedPixelWaterSurface(ctx, CORAL_HD_WATER_RECT, fxT);
+    drawHdSceneLiveMotion(
+      ctx,
+      coralSceneId,
+      fxTimeMs,
+      skyMode,
+      ghostShipCleared ? CORAL_LIVE_OPTS_PURIFIED : CORAL_LIVE_OPTS_CURSED
+    );
+    drawCoralOceanSunDiamondGlints(ctx, fxT, skyMode, ghostShipCleared);
+    ctx.restore();
+
+    // L1: True alpha-isolated independent bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
+    drawIndependentBobbingBoat(
+      ctx,
+      'prop_coral_sailboat',
+      45,
+      232,
+      66,
+      62,
+      fxTimeMs,
+      ghostShipCleared ? CORAL_SAILBOAT_OPTS_PURIFIED : CORAL_SAILBOAT_OPTS_CURSED
+    );
+    // Raised proud hull waterline (3px keel draft instead of 16px) aligned flush with the grey
+    // gangplank staircase top (y=231) so all 3 lower cabin windows, lanterns & figurehead float proudly!
+    drawIndependentBobbingBoat(
+      ctx,
+      ghostShipCleared ? 'landmark_ghostship_purified' : 'landmark_ghostship_cursed',
+      563,
+      234,
+      142,
+      116,
+      fxTimeMs,
+      ghostShipCleared ? CORAL_GHOSTSHIP_OPTS_PURIFIED : CORAL_GHOSTSHIP_OPTS_CURSED
+    );
+
+    // L2a: Live Lagoon Dolphin Guide 泡泡 + 3 Independent Swaying Midground Coconut Palms!
+    drawNPC_DolphinGuide(ctx, 318, 218, fxT, skyMode);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 100, 256, 105, 105, fxTimeMs, CORAL_PALM_MID_1);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 266, 261, 112, 112, fxTimeMs, CORAL_PALM_MID_2);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 449, 258, 108, 108, fxTimeMs, CORAL_PALM_MID_3);
+
+    // L2b: Independent Coconut Tiki Bar (+ Parrot Bartender!) & Independent Transparent Pearl-Clam Arch!
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_tiki_bar', 177, 258, 126, 105);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(141, 202, 72, 28);
+    ctx.clip();
+    CORAL_PARROT_DRAW_OPTS.timeMs = fxTimeMs;
+    if (drawNb3Sprite(ctx, 'outer_parrot_bartender', 177, 246, CORAL_PARROT_DRAW_OPTS)) {
+      releaseCoralNpcCachePrefix('coral_parrot72_');
+    }
+    ctx.restore();
+
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_pearl_arch', 384, 262, 98, 112);
+
+    // L2.5: Subtle warm pearlescent shimmer around Pearl Gate Arch & evening warm lantern/tiki pools
+    drawPearlArchShimmer(ctx, fxT, skyMode, pearlGlowElapsedSec);
+    drawCoralEveningLanternPools(ctx, fxT, skyMode, ghostShipCleared);
+    if (!params.skipLighting) {
+      renderCoralLightingPass(ctx, params);
+    }
+    return;
+  }
+
+  lastCoralSceneUsedHd = false;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // --- PHASE 1: Native 1280×720 Sky, Horizon Islands, Lagoon Reefs & Fish ---
+  beginHiRes(ctx);
+
+  // 1. Cached Bayer 4×4 Dithered Tropical Sky, Distant Volcanic Atolls & Layered Coral Sea
+  const backdrop = getStaticCoralBackdrop(skyMode);
+  if (backdrop) {
+    ctx.drawImage(backdrop, 0, 0, HIRES_W, HIRES_H);
+  }
+
+  // 2. Twinkling Stars, Celestial Sun/Moon, 3-Tone Sculpted Clouds & Multi-Frame Seagulls
+  drawSkyDynamicElements(ctx, t, skyMode);
+
+  // 3. Underwater Coral Fans, Shimmering Wavelets & Leaping Tropical Fish
+  drawUnderwaterCoralAndFish(ctx, t, skyMode);
+
+  endHiRes(ctx);
+
+  // --- PHASE 2: Exclusive NPC #3: 72×96 Koi-Density Dolphin Guide 「泡泡」 ---
+  drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
+
+  // --- PHASE 3: Native 1280×720 Shoreline, Boardwalk, Palms, Landmarks & Torches ---
+  beginHiRes(ctx);
+
+  // 4. Scalloped Wet-Sand Shoreline, Curling Seafoam, Night Bioluminescent Plankton,
+  //    Golden Sand Dunes & Continuous Driftwood-Plank Beach Boardwalk with Rope Railings!
+  drawBeachSandAndBoardwalk(ctx, t, skyMode);
+
+  // 5. Swaying Sculpted Pixel Coconut Palms framing the lagoon & beach!
+  const bgPalms: readonly [number, number, number, number, number, number][] = [
+    [234, 512, 148, -32, 0.96, 0.4],
+    [504, 522, 168, 36, 1.08, 1.5],
+    [564, 518, 134, -24, 0.88, 2.7],
+    [876, 514, 154, 30, 0.98, 3.8],
+    [928, 510, 126, -20, 0.84, 5.1],
+  ];
+  for (const [px0, py0, h, lean, sc, sd] of bgPalms) {
+    drawCurvedCoconutPalmHiRes(ctx, px0, py0, h, lean, sc, t, sd, skyMode);
+  }
+
+  // 6. Four Signature Coral Pearl Island Landmarks (Bench & Barstool are Y-sorted in TSX!)
+  drawCoralSailboatDockHiRes(ctx, fxT, skyMode, hoveredId === 'coralDock');
+  drawCoconutTikiBarHiRes(ctx, fxT, skyMode, hoveredId === 'coconutBar');
+  drawPearlClamArchHiRes(ctx, fxT, skyMode, hoveredId === 'pearlArch', pearlGlowElapsedSec);
+  drawGhostShipPierHiRes(ctx, fxT, skyMode, hoveredId === 'ghostShipPier', ghostShipCleared);
+
+  // 7. Warm Carved Bamboo Tiki Torches lining the beach boardwalk!
+  const torchSpots: readonly [number, number][] = [
+    [244, 538],
+    [664, 538],
+    [908, 538],
+  ];
+  for (let i = 0; i < torchSpots.length; i++) {
+    const [tx, ty] = torchSpots[i]!;
+    drawTikiTorchHiRes(ctx, tx, ty, fxT, i, skyMode);
+  }
+
+  endHiRes(ctx);
+
+  // 9. Optional inline lighting pass when caller does not invoke renderCoralLightingPass post-actors
+  if (!params.skipLighting) {
+    renderCoralLightingPass(ctx, params);
+  }
 
   ctx.restore();
 }

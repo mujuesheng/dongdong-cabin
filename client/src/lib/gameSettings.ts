@@ -9,7 +9,7 @@ export const GAME_SETTINGS_STORAGE_KEY = 'furry_town_settings_v1';
 export const GAME_SETTINGS_CHANGED_EVENT = 'furrytown:settings-changed';
 
 export type TypewriterSpeedMode = 'normal' | 'fast' | 'instant';
-export type InputPromptMode = 'auto' | 'keyboard' | 'xbox' | 'playstation';
+export type InputPromptMode = 'auto' | 'keyboard' | 'xbox' | 'playstation' | 'switch';
 export type EffectiveInputPromptStyle = 'keyboard' | 'xbox' | 'playstation' | 'switch';
 
 export interface GameSettings {
@@ -88,6 +88,7 @@ export function loadGameSettings(): GameSettings {
       parsed?.inputPromptMode === 'keyboard' ||
       parsed?.inputPromptMode === 'xbox' ||
       parsed?.inputPromptMode === 'playstation' ||
+      parsed?.inputPromptMode === 'switch' ||
       parsed?.inputPromptMode === 'auto'
         ? parsed.inputPromptMode
         : 'auto';

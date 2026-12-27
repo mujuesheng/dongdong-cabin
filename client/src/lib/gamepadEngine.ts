@@ -1,17 +1,9 @@
 /**
  * Native W3C Gamepad API Engine for 《福瑞小镇》 (Furry Town)
  * Supports Xbox / DualSense / PlayStation / Nintendo Switch / Steam Deck standard controllers,
- * edge-triggered synthetic KeyboardEvent translation bound to user keybinds,
+ * canonical edge-triggered synthetic KeyboardEvent translation for non-direct-input scenes,
  * plus a deterministic `window.__FURRY_VIRTUAL_GAMEPAD__` test override hook.
  */
-
-import {
-  KEYBINDS_CHANGED_EVENT,
-  loadKeybinds,
-  type InputCode,
-  type KeybindMap,
-  type KeybindSlots,
-} from './keybinds';
 
 export const GAMEPAD_CONNECTION_EVENT = 'furrytown:gamepad-connection';
 
@@ -86,7 +78,6 @@ const NAV_AXIS_THRESHOLD = 0.5;
 const NAV_INITIAL_DELAY_MS = 320;
 const NAV_REPEAT_INTERVAL_MS = 120;
 const CONNECTION_WATCH_INTERVAL_MS = 250;
-const KEYBIND_REFRESH_INTERVAL_MS = 600;
 
 interface KeyDescriptor {
   key: string;
@@ -105,63 +96,6 @@ export function detectGamepadLayout(id: string): GamepadLayout {
     return 'xbox';
   }
   return 'generic';
-}
-
-function inputCodeToKeyDescriptor(
-  input: InputCode | null,
-  fallback: KeyDescriptor,
-): KeyDescriptor {
-  if (!input || input.startsWith('mouse')) return fallback;
-  switch (input) {
-    case ' ':
-      return { key: ' ', code: 'Space' };
-    case 'shift':
-      return { key: 'Shift', code: 'ShiftLeft' };
-    case 'control':
-      return { key: 'Control', code: 'ControlLeft' };
-    case 'alt':
-      return { key: 'Alt', code: 'AltLeft' };
-    case 'escape':
-      return { key: 'Escape', code: 'Escape' };
-    case 'enter':
-      return { key: 'Enter', code: 'Enter' };
-    case 'tab':
-      return { key: 'Tab', code: 'Tab' };
-    case 'backspace':
-      return { key: 'Backspace', code: 'Backspace' };
-    case 'arrowup':
-      return { key: 'ArrowUp', code: 'ArrowUp' };
-    case 'arrowdown':
-      return { key: 'ArrowDown', code: 'ArrowDown' };
-    case 'arrowleft':
-      return { key: 'ArrowLeft', code: 'ArrowLeft' };
-    case 'arrowright':
-      return { key: 'ArrowRight', code: 'ArrowRight' };
-    default: {
-      if (input.length === 1) {
-        if (input >= 'a' && input <= 'z') {
-          return { key: input, code: `Key${input.toUpperCase()}` };
-        }
-        if (input >= '0' && input <= '9') {
-          return { key: input, code: `Digit${input}` };
-        }
-      }
-      return fallback;
-    }
-  }
-}
-
-function resolveActionKey(
-  slots: KeybindSlots | undefined,
-  fallback: KeyDescriptor,
-): KeyDescriptor {
-  if (!slots) return fallback;
-  for (const slot of slots) {
-    if (slot && !slot.startsWith('mouse')) {
-      return inputCodeToKeyDescriptor(slot, fallback);
-    }
-  }
-  return fallback;
 }
 
 function isEditableElementFocused(): boolean {
@@ -423,10 +357,7 @@ class GamepadEngine {
   // Edge-triggered synthetic keyboard bridge (strictly 0 idle RAF when no gamepad connected)
   private synthStarted = false;
   private synthRafId: number | null = null;
-  private synthStorageBound = false;
   private heldSynthKeys = new Map<string, KeyDescriptor>();
-  private cachedKeybinds: KeybindMap | null = null;
-  private keybindsLoadedAt = 0;
   private directInputConsumerCount = 0;
   private suppressedUntilRelease = new Set<number>();
 
@@ -607,14 +538,6 @@ class GamepadEngine {
     };
   }
 
-  private getActiveKeybinds(now: number): KeybindMap {
-    if (!this.cachedKeybinds || now - this.keybindsLoadedAt >= KEYBIND_REFRESH_INTERVAL_MS) {
-      this.cachedKeybinds = loadKeybinds();
-      this.keybindsLoadedAt = now;
-    }
-    return this.cachedKeybinds;
-  }
-
   private dispatchSyntheticKey(type: 'keydown' | 'keyup', desc: KeyDescriptor): void {
     if (typeof window === 'undefined') return;
     try {
@@ -684,22 +607,6 @@ class GamepadEngine {
     }
   };
 
-  private handleStorageChange = (): void => {
-    this.cachedKeybinds = null;
-    this.keybindsLoadedAt = 0;
-  };
-
-  private handleKeybindsChanged = (ev: Event): void => {
-    const detail = (ev as CustomEvent<KeybindMap> | undefined)?.detail;
-    if (detail && typeof detail === 'object') {
-      this.cachedKeybinds = detail;
-      this.keybindsLoadedAt = this.getNow();
-    } else {
-      this.cachedKeybinds = null;
-      this.keybindsLoadedAt = 0;
-    }
-  };
-
   private stopSynthLoop(): void {
     if (this.synthRafId !== null && typeof window !== 'undefined') {
       window.cancelAnimationFrame(this.synthRafId);
@@ -723,7 +630,7 @@ class GamepadEngine {
     this.synthRafId = window.requestAnimationFrame(this.synthTick);
   }
 
-  private synthTick = (now: number): void => {
+  private synthTick = (): void => {
     this.synthRafId = null;
 
     if (!this.synthStarted) {
@@ -787,7 +694,6 @@ class GamepadEngine {
     const isSynthBtnDown = (index: number): boolean =>
       !this.suppressedUntilRelease.has(index) && isRawButtonDown(pad, index);
 
-    const kb = this.getActiveKeybinds(now);
     const desired = new Map<string, KeyDescriptor>();
     const addKey = (desc: KeyDescriptor) => {
       if (!desired.has(desc.code)) {
@@ -798,57 +704,55 @@ class GamepadEngine {
     const axisX = Number.isFinite(pad.axes?.[0]) ? pad.axes[0] : 0;
     const axisY = Number.isFinite(pad.axes?.[1]) ? pad.axes[1] : 0;
 
+    // Canonical non-direct-input synthetic key dispatch (decoupled from Dungeon keybind presets;
+    // HollowDungeonGame claims direct input and reads custom keybinds directly).
     // Left Stick / D-Pad (12=Up, 13=Down, 14=Left, 15=Right)
     if (axisX <= -SYNTH_STICK_DEADZONE || isSynthBtnDown(14)) {
-      addKey(resolveActionKey(kb.moveLeft, { key: 'a', code: 'KeyA' }));
+      addKey({ key: 'a', code: 'KeyA' });
     }
     if (axisX >= SYNTH_STICK_DEADZONE || isSynthBtnDown(15)) {
-      addKey(resolveActionKey(kb.moveRight, { key: 'd', code: 'KeyD' }));
+      addKey({ key: 'd', code: 'KeyD' });
     }
     if (axisY <= -SYNTH_STICK_DEADZONE || isSynthBtnDown(12)) {
-      addKey(resolveActionKey(kb.up, { key: 'w', code: 'KeyW' }));
+      addKey({ key: 'w', code: 'KeyW' });
     }
     if (axisY >= SYNTH_STICK_DEADZONE || isSynthBtnDown(13)) {
-      addKey(resolveActionKey(kb.down, { key: 's', code: 'KeyS' }));
+      addKey({ key: 's', code: 'KeyS' });
     }
 
-    // Button 0 (A / Cross) -> Space (jump / confirm / dialogue advance)
+    // Button 0 (A / Cross / Switch B) -> Space (confirm / jump / dialogue advance)
     if (isSynthBtnDown(0)) {
-      addKey(resolveActionKey(kb.jump, { key: ' ', code: 'Space' }));
+      addKey({ key: ' ', code: 'Space' });
     }
-    // Button 1 (B / Circle) -> Dash (UI overlays suppress synthTick above)
+    // Button 1 (B / Circle / Switch A) -> Escape (cancel / back)
     if (isSynthBtnDown(1)) {
-      addKey(resolveActionKey(kb.dash, { key: 'Shift', code: 'ShiftLeft' }));
+      addKey({ key: 'Escape', code: 'Escape' });
     }
-    // Button 2 (X / Square) -> Attack
+    // Button 2 (X / Square / Switch Y) -> KeyJ (attack / passport)
     if (isSynthBtnDown(2)) {
-      addKey(resolveActionKey(kb.attack, { key: 'j', code: 'KeyJ' }));
+      addKey({ key: 'j', code: 'KeyJ' });
     }
-    // Button 3 (Y / Triangle) -> Interact / Skill
+    // Button 3 (Y / Triangle / Switch X) -> KeyE (interact)
     if (isSynthBtnDown(3)) {
-      addKey(resolveActionKey(kb.interact, { key: 'e', code: 'KeyE' }));
+      addKey({ key: 'e', code: 'KeyE' });
     }
-    // Button 4 (LB / L1) -> Heal / Previous Weapon (resolved via user keybinds)
+    // Button 4 (LB / L1 / Switch L) -> KeyQ (heal)
     if (isSynthBtnDown(4)) {
-      addKey(resolveActionKey(kb.heal, { key: 'q', code: 'KeyQ' }));
+      addKey({ key: 'q', code: 'KeyQ' });
     }
-    // Button 5 (RB / R1) -> Interact / Next Weapon (resolved via user keybinds)
-    if (isSynthBtnDown(5)) {
-      addKey(resolveActionKey(kb.interact, { key: 'e', code: 'KeyE' }));
-    }
-    // Button 6 (LT / L2) -> Spell / Secondary Skill (resolved via user keybinds)
+    // Button 6 (LT / L2 / Switch ZL) -> KeyK (spell / secondary skill)
     if (isSynthBtnDown(6)) {
-      addKey(resolveActionKey(kb.spell, { key: 'k', code: 'KeyK' }));
+      addKey({ key: 'k', code: 'KeyK' });
     }
-    // Button 7 (RT / R2) -> Dash (ShiftLeft / configured dash key)
+    // Button 7 (RT / R2 / Switch ZR) -> ShiftLeft (dash)
     if (isSynthBtnDown(7)) {
-      addKey(resolveActionKey(kb.dash, { key: 'Shift', code: 'ShiftLeft' }));
+      addKey({ key: 'Shift', code: 'ShiftLeft' });
     }
-    // Button 8 (Select / Share) -> World Map (KeyM)
+    // Button 8 (Select / Share / Switch -) -> KeyM (world map)
     if (isSynthBtnDown(8)) {
       addKey({ key: 'm', code: 'KeyM' });
     }
-    // Button 9 (Start / Options) -> Pause / Menu (Escape)
+    // Button 9 (Start / Options / Switch +) -> Escape (pause / menu)
     if (isSynthBtnDown(9)) {
       addKey({ key: 'Escape', code: 'Escape' });
     }
@@ -887,14 +791,6 @@ class GamepadEngine {
       return;
     }
     this.synthStarted = true;
-    this.cachedKeybinds = loadKeybinds();
-    this.keybindsLoadedAt = this.getNow();
-
-    if (!this.synthStorageBound) {
-      window.addEventListener('storage', this.handleStorageChange);
-      window.addEventListener(KEYBINDS_CHANGED_EVENT, this.handleKeybindsChanged);
-      this.synthStorageBound = true;
-    }
 
     // Start polling ONLY if a native gamepad is already present (0 idle CPU otherwise)
     const nativePad = readNativeGamepad();
@@ -915,12 +811,6 @@ class GamepadEngine {
     this.stopSynthLoop();
     this.releaseAllSynthKeys();
     this.suppressedUntilRelease.clear();
-
-    if (typeof window !== 'undefined' && this.synthStorageBound) {
-      window.removeEventListener('storage', this.handleStorageChange);
-      window.removeEventListener(KEYBINDS_CHANGED_EVENT, this.handleKeybindsChanged);
-      this.synthStorageBound = false;
-    }
 
     this.syncWatchers();
   }

@@ -4491,6 +4491,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   }
 
   // 8. Y-Sorted Player Character, Companion Pet & Exclusive Seaside Outdoor NPCs
+  const postActorOverlays: Array<() => void> = [];
   const actors: Array<{ y: number; draw: () => void }> = [
     {
       y: 294,
@@ -4500,7 +4501,9 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       y: 290,
       draw: () => drawNPC_BabySeal(ctx, 234, 290, t),
     },
-    {
+  ];
+  if (state.playerX > -100) {
+    actors.push({
       y: state.playerY,
       draw: () => {
         drawWorldCharacter(
@@ -4512,12 +4515,17 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
           state.playerMoving,
           state.timeMs
         );
-        if (state.activeEmote) {
-          drawPlayerEmote(ctx, state.playerX, state.playerY, state.activeEmote, state.timeMs);
-        }
       },
-    },
-    {
+    });
+    if (state.activeEmote) {
+      const emote = state.activeEmote;
+      postActorOverlays.push(() =>
+        drawPlayerEmote(ctx, state.playerX, state.playerY, emote, state.timeMs)
+      );
+    }
+  }
+  if (state.petX > -100) {
+    actors.push({
       y: state.petY,
       draw: () => {
         drawWorldPet(
@@ -4529,12 +4537,15 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
           state.petState,
           state.timeMs
         );
-        if (state.petBubbleText) {
-          drawPetSpeechBubble(ctx, state.petX, state.petY, state.petBubbleText, state.timeMs);
-        }
       },
-    },
-  ];
+    });
+    if (state.petBubbleText) {
+      const bubble = state.petBubbleText;
+      postActorOverlays.push(() =>
+        drawPetSpeechBubble(ctx, state.petX, state.petY, bubble, state.timeMs)
+      );
+    }
+  }
   if (state.extraActors && state.extraActors.length > 0) {
     for (const extra of state.extraActors) {
       actors.push(extra);
@@ -4618,6 +4629,10 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     framing: 'none',
   };
   applySeasideLighting(ctx, t, seasideLighting, reducedMotion);
+
+  for (const drawOverlay of postActorOverlays) {
+    drawOverlay();
+  }
 
   ctx.restore();
 }
