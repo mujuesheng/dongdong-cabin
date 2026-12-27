@@ -1994,6 +1994,10 @@ export function FurryWhackMoleModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        if (engineRef.current.phase === 'playing') {
+          togglePause();
+          return;
+        }
         onClose();
         return;
       }

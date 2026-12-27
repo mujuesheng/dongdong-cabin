@@ -516,12 +516,21 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const handlePuzzleSolved = useCallback(() => {
     setPuzzleSolved(true);
     setPuzzleOpen(false);
+    backlog.pushEntry({
+      speaker: '机关破解',
+      speakerId: null,
+      text: quest.puzzle
+        ? `成功破解机关【${quest.puzzle.title}】：${quest.puzzle.solvedMessage}`
+        : '机关已破解',
+      chapter: `支线 · ${quest.title}`,
+      tag: 'clue',
+    });
     if (beatIndex + 1 >= quest.beats.length) {
       finalizeQuest();
     } else {
       setBeatIndex((idx) => idx + 1);
     }
-  }, [beatIndex, finalizeQuest, quest.beats.length]);
+  }, [backlog, beatIndex, finalizeQuest, quest.beats.length, quest.puzzle, quest.title]);
 
   useEffect(() => {
     if (!open) return;
@@ -975,6 +984,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                 dialogueText={formattedText}
                 expression={activeExpression}
                 typedLength={shownCount}
+                muteBlips={true}
                 isNarrator={isNarratorBeat}
                 size="sm"
                 tone={isNarratorBeat ? 'sky' : 'wood'}
@@ -1095,6 +1105,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                 dialogueText={formattedText}
                 expression={activeExpression}
                 typedLength={shownCount}
+                muteBlips={true}
                 isNarrator={isNarratorBeat}
                 size="sm"
                 tone="amber"

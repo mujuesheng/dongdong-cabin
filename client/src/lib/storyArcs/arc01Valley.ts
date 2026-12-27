@@ -41,7 +41,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
         '初抵福瑞绒谷的清晨阳光温暖得近乎不真实。东东还没听你开口，便精准端出了你的茶饮习惯；而当你掏出口袋里焦黑的 K404 旧车票时，他手里那只瓷盘磕出一道细裂，又在半秒内被笑意掩盖过去。',
       objectiveLine: '在小屋庭院与东东、脆脆鲨交谈，比对 K404 铜票与檐下旧铜铃的铸造声频',
       targetZone: 'yard',
-      targetNpcIds: ['dongdong', 'cuicuisha', 'fox_shopkeeper'],
+      targetNpcIds: ['dongdong', 'cuicuisha'],
       targetNpcLabel: '小屋庭院 · 东东',
       gate: { type: 'none' },
       puzzle: {

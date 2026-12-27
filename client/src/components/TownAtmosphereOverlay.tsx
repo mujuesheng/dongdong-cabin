@@ -43,13 +43,6 @@ interface NightStar {
   cross: boolean;
 }
 
-interface GlowAnchor {
-  x: number;
-  y: number;
-  radius: number;
-  phase: number;
-}
-
 interface AmbientSpark {
   x: number;
   y: number;
@@ -63,12 +56,9 @@ interface AmbientSpark {
 const BASE_BUF_W = 320;
 const BUF_H = 180;
 
-function computeBufferWidth(canvas?: HTMLCanvasElement | null): number {
-  if (typeof window === 'undefined') return BASE_BUF_W;
-  const rect = canvas?.getBoundingClientRect();
-  const vw = rect && rect.width > 0 ? rect.width : window.innerWidth;
-  const vh = rect && rect.height > 0 ? rect.height : window.innerHeight;
-  return Math.max(120, Math.min(480, Math.round(BUF_H * (vw / Math.max(1, vh)))));
+function computeOverlayBufW(width: number, height: number): number {
+  if (width <= 0 || height <= 0) return BASE_BUF_W;
+  return Math.max(120, Math.min(480, Math.round(BUF_H * (width / height))));
 }
 
 const NIGHT_STARS: readonly NightStar[] = [
@@ -98,23 +88,6 @@ const NIGHT_STARS: readonly NightStar[] = [
   { x: 219, y: 43, size: 1, phase: 1.4, speed: 1.7, color: '#e0f2fe', cross: false },
   { x: 267, y: 41, size: 1, phase: 4.0, speed: 2.6, color: '#fef9c3', cross: false },
   { x: 309, y: 32, size: 1, phase: 2.8, speed: 1.9, color: '#ffffff', cross: false },
-];
-
-const SUNSET_LANTERN_GLOWS: readonly GlowAnchor[] = [
-  { x: 44, y: 112, radius: 18, phase: 0.3 },
-  { x: 108, y: 106, radius: 16, phase: 1.5 },
-  { x: 174, y: 114, radius: 20, phase: 2.8 },
-  { x: 238, y: 108, radius: 17, phase: 4.0 },
-  { x: 288, y: 118, radius: 16, phase: 5.1 },
-];
-
-const NIGHT_LANTERN_GLOWS: readonly GlowAnchor[] = [
-  { x: 38, y: 110, radius: 20, phase: 0.4 },
-  { x: 96, y: 104, radius: 18, phase: 1.7 },
-  { x: 152, y: 116, radius: 22, phase: 2.6 },
-  { x: 208, y: 108, radius: 19, phase: 3.9 },
-  { x: 262, y: 112, radius: 21, phase: 4.8 },
-  { x: 300, y: 120, radius: 16, phase: 5.7 },
 ];
 
 const DAY_SUNBEAMS: readonly { baseX: number; width: number; driftAmp: number; phase: number; alpha: number }[] = [
@@ -170,9 +143,7 @@ function drawDayLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: numb
   }
 }
 
-function drawSunsetLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: number) {
-  const scaleX = bufW / BASE_BUF_W;
-  const radiusScale = Math.max(0.75, Math.min(1.15, scaleX));
+function drawSunsetLighting(ctx: CanvasRenderingContext2D, bufW: number) {
   // Softly feathered golden-amber dusk horizon wash (no harsh mid-screen horizontal cutoff)
   const bands: readonly { y: number; h: number; color: string; alpha: number }[] = [
     { y: 0, h: 16, color: '#7c2d12', alpha: 0.055 },
@@ -190,22 +161,10 @@ function drawSunsetLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: n
     ctx.fillStyle = band.color;
     ctx.fillRect(0, band.y, bufW, band.h);
   }
-
-  // Soft warm glowing streetlamp / lantern bloom circles along the lower-mid ground
-  for (let i = 0; i < SUNSET_LANTERN_GLOWS.length; i++) {
-    const g = SUNSET_LANTERN_GLOWS[i];
-    const gx = Math.round(g.x * scaleX);
-    const radius = Math.max(6, Math.round(g.radius * radiusScale));
-    const breath = 0.85 + 0.15 * Math.sin(tSec * 1.65 + g.phase);
-    drawPixelDisc(ctx, gx, g.y, radius, '#f97316', 0.065 * breath);
-    drawPixelDisc(ctx, gx, g.y, Math.round(radius * 0.58), '#fbbf24', 0.095 * breath);
-    drawPixelDisc(ctx, gx, g.y, Math.max(3, Math.round(radius * 0.24)), '#fef08a', 0.14 * breath);
-  }
 }
 
 function drawNightLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: number) {
   const scaleX = bufW / BASE_BUF_W;
-  const radiusScale = Math.max(0.75, Math.min(1.15, scaleX));
   // Softly feathered deep-indigo starry canopy at the top (no abrupt mid-screen step line)
   const canopy: readonly { y: number; h: number; color: string; alpha: number }[] = [
     { y: 0, h: 14, color: '#090d24', alpha: 0.26 },
@@ -236,17 +195,6 @@ function drawNightLighting(ctx: CanvasRenderingContext2D, tSec: number, bufW: nu
     }
     ctx.globalAlpha = twinkle * 0.9;
     ctx.fillRect(sx, s.y, s.size, s.size);
-  }
-
-  // Warm amber window & lantern glow halos along the lower-mid ground
-  for (let i = 0; i < NIGHT_LANTERN_GLOWS.length; i++) {
-    const g = NIGHT_LANTERN_GLOWS[i];
-    const gx = Math.round(g.x * scaleX);
-    const radius = Math.max(6, Math.round(g.radius * radiusScale));
-    const flicker = 0.84 + 0.16 * Math.sin(tSec * 2.1 + g.phase);
-    drawPixelDisc(ctx, gx, g.y, radius, '#d97706', 0.08 * flicker);
-    drawPixelDisc(ctx, gx, g.y, Math.round(radius * 0.6), '#f59e0b', 0.115 * flicker);
-    drawPixelDisc(ctx, gx, g.y, Math.max(3, Math.round(radius * 0.26)), '#fef08a', 0.16 * flicker);
   }
 }
 
@@ -357,7 +305,7 @@ export function TownAtmosphereOverlay({
   active = true,
 }: TownAtmosphereOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [bufW, setBufW] = useState<number>(() => computeBufferWidth());
+  const [bufW, setBufW] = useState<number>(BASE_BUF_W);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [weatherParticlesEnabled, setWeatherParticlesEnabled] = useState<boolean>(
     () => loadGameSettings().weatherParticlesEnabled
@@ -415,14 +363,28 @@ export function TownAtmosphereOverlay({
   const kind = resolveAtmosphereKind(zone, season, effectiveSkyMode);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const syncBufferWidth = () => {
-      const nextW = computeBufferWidth(canvasRef.current);
+    if (!isOutdoor || typeof window === 'undefined') return;
+    const syncBufW = () => {
+      const el = canvasRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nextW = computeOverlayBufW(rect.width, rect.height);
       setBufW((prev) => (prev === nextW ? prev : nextW));
     };
-    syncBufferWidth();
-    window.addEventListener('resize', syncBufferWidth);
-    return () => window.removeEventListener('resize', syncBufferWidth);
+    syncBufW();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.current) {
+      ro = new ResizeObserver(syncBufW);
+      ro.observe(canvasRef.current);
+    }
+    window.addEventListener('resize', syncBufW);
+    window.addEventListener('orientationchange', syncBufW);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncBufW);
+      window.removeEventListener('orientationchange', syncBufW);
+    };
   }, [isOutdoor]);
 
   useEffect(() => {
@@ -438,7 +400,7 @@ export function TownAtmosphereOverlay({
       if (effectiveSkyMode === 'day') {
         drawDayLighting(ctx, tSec, bufW);
       } else if (effectiveSkyMode === 'sunset') {
-        drawSunsetLighting(ctx, tSec, bufW);
+        drawSunsetLighting(ctx, bufW);
       } else {
         drawNightLighting(ctx, tSec, bufW);
       }

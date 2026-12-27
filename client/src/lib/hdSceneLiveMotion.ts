@@ -356,31 +356,6 @@ export function drawAmbientSceneParticles(
 // ============================================================================
 // 6. MASTER SCENE-BY-SCENE LIVE MOTION DISPATCHER
 // ============================================================================
-/** Draws warm additive window/lamp glow halos at Sunset & Night so cabin windows & streetlights shine warmly! */
-function drawWarmNightGlowPoints(
-  ctx: CanvasRenderingContext2D,
-  points: readonly (readonly [number, number, number])[],
-  skyMode: SkyMode,
-  timeMs: number
-): void {
-  if (skyMode === 'day') return;
-  const baseA = skyMode === 'night' ? 0.28 : 0.14;
-  ctx.save();
-  for (let i = 0; i < points.length; i++) {
-    const [x, y, r] = points[i]!;
-    const pulse = 0.92 + Math.sin(timeMs * 0.004 + i * 1.9) * 0.08;
-    ctx.fillStyle = `rgba(254, 215, 110, ${(baseA * pulse).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = `rgba(254, 249, 195, ${(baseA * 0.95 * pulse).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(x, y, Math.max(3, Math.round(r * 0.45)), 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
 export function drawHdSceneLiveMotion(
   ctx: CanvasRenderingContext2D,
   sceneId: HdSceneId,
@@ -397,14 +372,6 @@ export function drawHdSceneLiveMotion(
         : sceneId.endsWith('_summer')
           ? 'summer'
           : 'spring');
-  const seasonalParticle: 'sakura' | 'firefly' | 'maple' | 'snow' =
-    season === 'winter'
-      ? 'snow'
-      : season === 'autumn'
-        ? 'maple'
-        : season === 'summer' || skyMode === 'night'
-          ? 'firefly'
-          : 'sakura';
 
   // --- CABIN LIVING ROOM (All 6 Themes!) ---
   if (sceneId === 'indoor_living' || sceneId.startsWith('indoor_living_')) {
@@ -418,16 +385,9 @@ export function drawHdSceneLiveMotion(
   }
 
   // --- TOWN YARD (All 4 Seasons!) ---
+  // Evening lantern pools & seasonal weather particles are rendered once by terrariaScenes.ts.
   if (sceneId.startsWith('outdoor_yard')) {
     drawRisingSteamPlumes(ctx, [{ x: 378, y: 78, spreadX: 6, riseH: 48, count: 5, color: '#f1f5f9' }], timeMs);
-    drawWarmNightGlowPoints(
-      ctx,
-      [[318, 108, 12], [254, 188, 22], [372, 188, 22], [348, 184, 16], [435, 192, 22]],
-      skyMode,
-      timeMs
-    );
-    drawFlickeringCandlePoints(ctx, [[348, 184], [435, 192]], timeMs, 9);
-    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 18 : 11, timeMs, skyMode);
     return;
   }
 
@@ -437,31 +397,16 @@ export function drawHdSceneLiveMotion(
     // Split water sparkles cleanly around the dry wooden pier so glints NEVER blink on dry planks
     drawWaterSparkles(ctx, { x: 44, y: 196, w: 296, h: 98 }, 17, timeMs, pondSparkleColor, 11);
     drawWaterSparkles(ctx, { x: 340, y: 274, w: 134, h: 20 }, 5, timeMs, pondSparkleColor, 31);
-    drawWarmNightGlowPoints(ctx, [[355, 196, 22]], skyMode, timeMs);
-    drawFlickeringCandlePoints(ctx, [[355, 196]], timeMs, 10);
-    if (season !== 'spring' || skyMode === 'night') {
-      drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 18 : 10, timeMs, skyMode);
-    }
     return;
   }
 
   // --- TOWN FARM (All 4 Seasons!) ---
   if (sceneId.startsWith('outdoor_farm')) {
-    drawWarmNightGlowPoints(ctx, [[62, 178, 16], [156, 178, 16], [110, 152, 14]], skyMode, timeMs);
-    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 18 : 9, timeMs, skyMode);
     return;
   }
 
   // --- TOWN STATION (All 4 Seasons!) ---
   if (sceneId.startsWith('outdoor_station')) {
-    drawWarmNightGlowPoints(
-      ctx,
-      [[175, 162, 18], [356, 162, 18], [231, 188, 20], [418, 206, 22]],
-      skyMode,
-      timeMs
-    );
-    drawFlickeringCandlePoints(ctx, [[175, 160], [356, 160]], timeMs, 8);
-    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 18 : 10, timeMs, skyMode);
     return;
   }
 
@@ -480,14 +425,6 @@ export function drawHdSceneLiveMotion(
       const dp = (timeMs * 0.0032 + i * 0.25) % 1;
       px(ctx, 144 + (i % 2), Math.round(182 + dp * 24), '#e0f2fe');
     }
-    drawWarmNightGlowPoints(
-      ctx,
-      [[135, 142, 18], [218, 142, 18], [302, 142, 18], [70, 188, 12], [364, 186, 12], [566, 188, 12]],
-      skyMode,
-      timeMs
-    );
-    drawFlickeringCandlePoints(ctx, [[135, 142], [218, 142], [302, 142]], timeMs, 10);
-    drawAmbientSceneParticles(ctx, seasonalParticle, season === 'winter' ? 20 : 14, timeMs, skyMode);
     return;
   }
 
@@ -500,12 +437,6 @@ export function drawHdSceneLiveMotion(
         { x: 146, y: 184, spreadX: 10, riseH: 24, count: 3, color: '#ffffff', speed: 0.00046 },
       ],
       timeMs
-    );
-    drawFlickeringCandlePoints(
-      ctx,
-      [[32, 42], [90, 56], [148, 66], [206, 74], [262, 78], [320, 80], [376, 78], [432, 74], [490, 66], [548, 56], [606, 42]],
-      timeMs,
-      9
     );
     drawAmbientSceneParticles(ctx, 'magic', 8, timeMs, 'night');
     return;

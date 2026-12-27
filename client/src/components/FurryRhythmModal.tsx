@@ -1150,13 +1150,13 @@ class RhythmAudioController {
     return (this.ctx.currentTime - this.songStartAudioTime) * 1000;
   }
 
-  public scheduleEvent(ev: ScheduledAudioEvent): void {
+  public scheduleEvent(ev: ScheduledAudioEvent): boolean {
     const ctx = this.ctx;
     const dest = this.masterGain;
-    if (!ctx || !dest || ctx.state !== 'running') return;
+    if (!ctx || !dest || ctx.state !== 'running') return false;
 
     const at = this.songStartAudioTime + ev.timeMs / 1000;
-    if (at < ctx.currentTime - 0.08) return;
+    if (at < ctx.currentTime - 0.08) return true;
     const t = Math.max(ctx.currentTime + 0.002, at);
 
     if (ev.melody) {
@@ -1195,6 +1195,7 @@ class RhythmAudioController {
     if (ev.drum) {
       this.scheduleDrum(ctx, dest, ev.drum, t);
     }
+    return true;
   }
 
   public playHitSfx(judgment: JudgmentType, midi: number, fever: boolean): void {
@@ -3218,6 +3219,16 @@ export function FurryRhythmModal({
           rt.songTimeMs = fallbackSongTimeMs;
         }
 
+        // Fast-forward past stale events once AudioContext is running so audio never bursts late notes
+        if (audioTimeMs !== null && audioTimeMs !== undefined) {
+          while (
+            rt.nextAudioIdx < rt.audioEvents.length &&
+            rt.audioEvents[rt.nextAudioIdx].timeMs < rt.songTimeMs - 80
+          ) {
+            rt.nextAudioIdx += 1;
+          }
+        }
+
         // Lookahead Web Audio Scheduler (140ms lookahead for zero jitter!)
         const lookaheadMs = rt.songTimeMs + 140;
         while (
@@ -3225,7 +3236,9 @@ export function FurryRhythmModal({
           rt.audioEvents[rt.nextAudioIdx].timeMs <= lookaheadMs
         ) {
           const ev = rt.audioEvents[rt.nextAudioIdx];
-          audioRef.current?.scheduleEvent(ev);
+          if (!audioRef.current?.scheduleEvent(ev)) {
+            break;
+          }
           // Pulse equalizer bars according to musical energy
           const energy = ev.eqEnergy ?? 0.5;
           for (let b = 0; b < rt.eqBars.length; b++) {

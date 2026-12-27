@@ -133,7 +133,7 @@ export const STORY_ENDINGS_CATALOG: readonly StoryEndingMeta[] = [
     accent: '#b45309',
     badgeBg: '#fef3c7',
     quote: '「七年来第一次，五座外域的风同时吹进了福瑞绒谷。」',
-    unlockHint: '集齐关键证物与伙伴羁绊，在终章选择「共担记忆的第四百零四拍」。',
+    unlockHint: '在终章《终审长桌》抉择中，选择「真结局 · 第四百零四拍」。',
   },
 ] as const;
 
@@ -608,6 +608,50 @@ export function recordStoryChoiceOutcome(
     collectedCaseClues: nextClues,
     stance: nextStance,
     characterTrust: nextTrust,
+    lastUpdatedAt: Date.now(),
+  };
+  saveMainStoryState(nextState);
+  return nextState;
+}
+
+/**
+ * Unlocks any mandatory Case File clues belonging to an act (Cross-Examination contradiction strikes
+ * and clues awarded by every resolving choice on a beat) when the player skips an act, without
+ * mutating stance/trust or choice flags.
+ */
+export function unlockMandatoryActClues(nodeId: StoryQuestNodeId): MainStorySaveState {
+  const node = getStoryNodeById(nodeId);
+  const cur = loadMainStoryState();
+  const nextClues = [...cur.collectedCaseClues];
+  let changed = false;
+
+  const addClue = (clue?: StoryCaseClue) => {
+    if (!clue || nextClues.some((c) => c.id === clue.id)) return;
+    nextClues.push(clue);
+    changed = true;
+  };
+
+  for (const beat of node.beats) {
+    const choices = beat.choices;
+    if (!choices || choices.length === 0) continue;
+    for (const ch of choices) {
+      if (ch.isContradictionStrike && ch.unlockClue) {
+        addClue(ch.unlockClue);
+      }
+    }
+    const resolvingChoices = choices.filter((ch) => !ch.retryOnMiss);
+    if (
+      resolvingChoices.length > 0 &&
+      resolvingChoices.every((ch) => Boolean(ch.unlockClue))
+    ) {
+      addClue(resolvingChoices[0].unlockClue);
+    }
+  }
+
+  if (!changed) return cur;
+  const nextState: MainStorySaveState = {
+    ...cur,
+    collectedCaseClues: nextClues,
     lastUpdatedAt: Date.now(),
   };
   saveMainStoryState(nextState);
@@ -1427,7 +1471,7 @@ export function getMainStoryFriendLine(
       const lines: Record<string, string> = {
         ramian: `${safeName}，快去夜市东侧的 404 动物园！东东把告别信压在拉面碗底就一个人进去了，绝对不能让他自己扛！`,
         cuicuisha: `东东那个大笨蛋！！${safeName}，带上 104.2MHz 校准核心跟我冲进 404 动物园，哪怕硬拽也要把他拉回阳光底下！`,
-        lingxun: `七年前我没拦住他，今晚绝不会放手第二次。${safeName}，全员都已经就位了，一起终结 404 静默潮汐！`,
+        lingxun: `七年前我没拦住他，今晚绝不会放手第二次。${safeName}，全员都已经就位了，一起终结 104.2MHz 屏蔽回路与第 404 号认知封存协议！`,
         xiaoyu: `五大地区的星穹锚点已经全部就绪，只差最后一步把东东从 404 动物园与地底深渊里带回来。我们并肩上吧，${safeName}！`,
         rf_cui: `104.2MHz 反相消音母带已经就绪，只要穿过 404 午夜动物园赶到蓝鲸馆主控台，就能在第七条合闸前安全终止第 404 号协议！`,
       };

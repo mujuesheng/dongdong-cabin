@@ -1377,7 +1377,14 @@ export function DungeonVictoryCertificateModal({
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 sm:px-4 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-3">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tabular-nums text-amber-200/90">
             <PixelUiIcon name="trophy" size={14} />
-            <span>累计通关 {records.length} 次 · 已永久刻碑</span>
+            <span>
+              累计通关{' '}
+              {Math.max(
+                records.length,
+                records.reduce((m, r) => Math.max(m, r.runNumber || 0), 0)
+              )}{' '}
+              次 · 已永久刻碑
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {onQuickReplay && (

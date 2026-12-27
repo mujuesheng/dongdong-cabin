@@ -459,6 +459,7 @@ export function TownPassportModal({
   // Recompute live data whenever the Passport opens or storage updates
   useEffect(() => {
     if (!open) {
+      setSelectedLoreId(null);
       setReplayCameo(null);
       setMemoryFriendId(null);
       return;
@@ -470,7 +471,17 @@ export function TownPassportModal({
       refreshProfile();
       setBondVersion((v) => v + 1);
     };
+    const handleSaveSlotChanged = () => {
+      setSelectedLoreId(null);
+      setSelectedFriendId(null);
+      setMemoryFriendId(null);
+      setReplayCameo(null);
+      setSelectedStoryRegion(getCurrentActiveStoryNode()?.regionId ?? 'valley');
+      refreshProfile();
+      setBondVersion((v) => v + 1);
+    };
     window.addEventListener('storage', handleRefresh);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener('dongdong:equipped-title-changed', handleRefresh);
     window.addEventListener('dongdong:coins-changed', handleRefresh);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
@@ -483,6 +494,7 @@ export function TownPassportModal({
     window.addEventListener(WORLD_LORE_CHANGED_EVENT, handleRefresh);
     return () => {
       window.removeEventListener('storage', handleRefresh);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener(
         'dongdong:equipped-title-changed',
         handleRefresh

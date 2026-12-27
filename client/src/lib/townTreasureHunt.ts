@@ -67,8 +67,8 @@ export const TREASURE_CLUES: readonly TreasureClueDef[] = [
     orderIndex: 2,
     symbol: '◈',
     zoneName: '福瑞夜市',
-    title: '狐狸灯谜竹签',
-    hint: '逛逛福瑞夜市的狐狸拉面摊，老板在竹签里藏了秘密…',
+    title: '拉面馆灯谜竹签',
+    hint: '逛逛福瑞夜市的拉面蓝熊猫拉面馆，蓝熊猫店长「拉面」与赤狐主厨「阿焰」在竹签里藏了秘密…',
     clueText: '铭文③：在温暖的「◈ 夜市灯火」下歇脚集齐星辉（序列第 3 位）',
   },
   {

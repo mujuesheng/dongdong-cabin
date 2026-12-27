@@ -1476,6 +1476,10 @@ export function FurryNeonBreakoutModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        if (s.phase === 'playing') {
+          togglePause();
+          return;
+        }
         onClose();
         return;
       }

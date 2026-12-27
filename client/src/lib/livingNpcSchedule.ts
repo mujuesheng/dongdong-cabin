@@ -546,8 +546,40 @@ export function getLivingDialogueContext(
 const SESSION_SALT = Math.floor(Math.random() * 100000);
 let manualShuffleBump = 0;
 
+// Short-TTL memoization cache for getLivingWorldSnapshot (prevents per-frame localStorage + JSON.parse storms)
+const LIVING_SNAPSHOT_CACHE_TTL_MS = 4000;
+interface LivingSnapshotCacheEntry {
+  readonly skyMode: LivingSkyMode;
+  readonly epoch: number;
+  readonly shuffleBump: number;
+  readonly cachedAtMs: number;
+  readonly snapshot: LivingWorldSnapshot;
+}
+const livingSnapshotCache = new Map<LivingSkyMode, LivingSnapshotCacheEntry>();
+let livingCacheListenersAttached = false;
+
+export function invalidateLivingWorldSnapshotCache(): void {
+  livingSnapshotCache.clear();
+}
+
+function ensureLivingCacheInvalidationListeners(): void {
+  if (livingCacheListenersAttached || typeof window === 'undefined') return;
+  livingCacheListenersAttached = true;
+  const invalidate = () => {
+    livingSnapshotCache.clear();
+  };
+  window.addEventListener('storage', invalidate);
+  window.addEventListener('furrytown:save-slot-changed', invalidate);
+  window.addEventListener('furrytown:main-story-changed', invalidate);
+  window.addEventListener('dongdong:main-story-changed', invalidate);
+  window.addEventListener('dongdong:season-changed', invalidate);
+  window.addEventListener('dongdong:friend-bond-changed', invalidate);
+  window.addEventListener('furrytown:gameplay-loop-changed', invalidate);
+}
+
 export function bumpLivingWorldMood(): void {
   manualShuffleBump += 1;
+  livingSnapshotCache.clear();
 }
 
 function hash01(seed: number): number {
@@ -1511,7 +1543,18 @@ function resolveCabinRoomGreeting(
  * guaranteeing zero duplicate clones between outdoor zones and Windwhisper Tavern!
  */
 export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = Date.now()): LivingWorldSnapshot {
+  ensureLivingCacheInvalidationListeners();
   const epoch = Math.floor(nowMs / 55000) + manualShuffleBump;
+  const cached = livingSnapshotCache.get(skyMode);
+  if (
+    cached &&
+    cached.epoch === epoch &&
+    cached.shuffleBump === manualShuffleBump &&
+    Math.abs(nowMs - cached.cachedAtMs) < LIVING_SNAPSHOT_CACHE_TTL_MS
+  ) {
+    return cached.snapshot;
+  }
+
   const baseSeed = SESSION_SALT * 31 + epoch * 97 + (skyMode === 'night' ? 701 : skyMode === 'sunset' ? 353 : 109);
   const dialogueContext = getLivingDialogueContext(skyMode, nowMs);
 
@@ -1847,8 +1890,8 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       emoji: XIAOYU_PROFILE.emoji,
       title: XIAOYU_PROFILE.title,
       accent: XIAOYU_PROFILE.accent,
-      x: 422,
-      y: 280,
+      x: 498,
+      y: 266,
       facing: 'left',
       pose: 'hold_item',
       activityLabel: '啜饮极光冰薄荷热可可',
@@ -1916,7 +1959,7 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     });
   });
 
-  return {
+  const snapshot: LivingWorldSnapshot = {
     epoch,
     lingxunLocation,
     lingxunStatusLabel: lingxunStatusMap[lingxunLocation],
@@ -1934,6 +1977,14 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     ramenPatrons,
     dialogueContext,
   };
+  livingSnapshotCache.set(skyMode, {
+    skyMode,
+    epoch,
+    shuffleBump: manualShuffleBump,
+    cachedAtMs: nowMs,
+    snapshot,
+  });
+  return snapshot;
 }
 
 /**

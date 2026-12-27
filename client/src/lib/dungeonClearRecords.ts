@@ -432,8 +432,15 @@ export function getDungeonBestRunStats(
     }
   }
 
+  const lifetimeClears = excludeRecordId
+    ? filtered.length
+    : Math.max(
+        filtered.length,
+        filtered.reduce((m, r) => Math.max(m, r.runNumber || 0), 0)
+      );
+
   return {
-    totalClears: filtered.length,
+    totalClears: lifetimeClears,
     bestElapsedMs,
     bestGrade,
     bestMaxCombo,

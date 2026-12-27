@@ -2134,7 +2134,7 @@ function renderSchoolPlaza(
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.draw();
 
-  drawSeasonalParticles(ctx, season, skyMode, timeMs);
+  drawSeasonalParticles(ctx, season, skyMode, fxTimeMs);
 
   // Subtle sunlit golden light shafts & floating dust motes across courtyard during day/sunset
   if (!night) {
@@ -3097,7 +3097,7 @@ function renderZhaoshengPlaza(
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.draw();
 
-  drawSeasonalParticles(ctx, season, skyMode, timeMs);
+  drawSeasonalParticles(ctx, season, skyMode, fxTimeMs);
 
   // Pixelcore 2D Executive Plaza Lighting: Purple-Gold Marble Speculars, Lobby Pools & Fountain Shimmer
   const timeSec = timeMs * 0.001;
@@ -4083,7 +4083,7 @@ function renderFortressPlaza(
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.draw();
 
-  drawSeasonalParticles(ctx, season, skyMode, timeMs);
+  drawSeasonalParticles(ctx, season, skyMode, fxTimeMs);
 
   // Pixelcore 2D Alpine Fortress Lighting: Hearth-Window Pools, Oil-Drum Campfire, Shafts & Timber Eaves
   const timeSec = timeMs * 0.001;

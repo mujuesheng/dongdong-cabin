@@ -171,10 +171,13 @@ interface BonusProp {
   phase: number;
   points: number;
   instantCoins: number;
+  coinAwarded?: boolean;
   alive: boolean;
   respawnTimer: number;
   hitCooldown: number;
 }
+
+const MAX_RUN_INSTANT_COINS = 10;
 
 interface ArrowEntity {
   id: number;
@@ -192,6 +195,7 @@ interface ArrowEntity {
   starlightBoost: boolean;
   pierceCount: number;
   hitPropIds: Set<number>;
+  countedHit: boolean;
   scoredTarget: boolean;
   trail: Array<{ x: number; y: number }>;
   age: number;
@@ -1768,6 +1772,7 @@ export function FurryArcheryModal({
       starlightBoost: false,
       pierceCount: 0,
       hitPropIds: new Set<number>(),
+      countedHit: false,
       scoredTarget: false,
       trail: [{ x: startX, y: startY }],
       age: 0,
@@ -1922,6 +1927,10 @@ export function FurryArcheryModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        if (engineRef.current.phase === 'playing') {
+          togglePause();
+          return;
+        }
         onClose();
         return;
       }
@@ -2292,8 +2301,17 @@ export function FurryArcheryModal({
           if (check.distSq <= hitR * hitR) {
             arrow.hitPropIds.add(p.id);
             arrow.pierceCount += 1;
-            st.totalHits += 1;
+            if (!arrow.countedHit) {
+              arrow.countedHit = true;
+              st.totalHits += 1;
+            }
             hudDirty = true;
+
+            const remainingCoinCap = Math.max(0, MAX_RUN_INSTANT_COINS - st.instantCoins);
+            const coinGrant =
+              !p.coinAwarded && p.instantCoins > 0
+                ? Math.min(p.instantCoins, remainingCoinCap)
+                : 0;
 
             if (p.kind === 'crownRing') {
               // Arrow passes through Crown Ring -> Starlight Enchantment!
@@ -2304,10 +2322,23 @@ export function FurryArcheryModal({
               const pts = p.points;
               st.score += pts;
               st.roundScore += pts;
-              st.instantCoins += p.instantCoins;
-              addTownHoneyCoins(p.instantCoins);
-              st.lastCallout = `穿透星穹皇冠环！+${pts} 分 · +${p.instantCoins} 蜜罐币 · 箭矢星光增幅×1.5`;
-              pushPopup(st, p.x, p.y - 12, `★ 星环增幅 +${pts}`, '#fde047', `+${p.instantCoins} 蜜罐币`);
+              if (coinGrant > 0) {
+                p.coinAwarded = true;
+                st.instantCoins += coinGrant;
+                addTownHoneyCoins(coinGrant);
+              }
+              st.lastCallout =
+                coinGrant > 0
+                  ? `穿透星穹皇冠环！+${pts} 分 · +${coinGrant} 蜜罐币 · 箭矢星光增幅×1.5`
+                  : `穿透星穹皇冠环！+${pts} 分 · 箭矢星光增幅×1.5`;
+              pushPopup(
+                st,
+                p.x,
+                p.y - 12,
+                `★ 星环增幅 +${pts}`,
+                '#fde047',
+                coinGrant > 0 ? `+${coinGrant} 蜜罐币` : '星光增幅×1.5'
+              );
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.35, 0.52);
               pushParticles(st, p.x, p.y, ['#fde047', '#ffffff', '#38bdf8'], 14, 150);
               emitKoiBurst(st.koiParticles, p.x, p.y, '#fbbf24', {
@@ -2325,12 +2356,25 @@ export function FurryArcheryModal({
               const pts = p.points;
               st.score += pts;
               st.roundScore += pts;
-              st.instantCoins += p.instantCoins;
-              addTownHoneyCoins(p.instantCoins);
+              if (coinGrant > 0) {
+                p.coinAwarded = true;
+                st.instantCoins += coinGrant;
+                addTownHoneyCoins(coinGrant);
+              }
               st.shakeTimer = 0.22;
               st.shakeIntensity = 4;
-              st.lastCallout = `击中黄金蜜罐！立得 +${p.instantCoins} 蜜罐币 (+${pts} 分)`;
-              pushPopup(st, p.x, p.y - 12, `★ +${p.instantCoins} 蜜罐币!`, '#fde047', `+${pts} 分`);
+              st.lastCallout =
+                coinGrant > 0
+                  ? `击中黄金蜜罐！立得 +${coinGrant} 蜜罐币 (+${pts} 分)`
+                  : `击中黄金蜜罐！+${pts} 分`;
+              pushPopup(
+                st,
+                p.x,
+                p.y - 12,
+                coinGrant > 0 ? `★ +${coinGrant} 蜜罐币!` : `★ 黄金蜜罐 +${pts}`,
+                '#fde047',
+                coinGrant > 0 ? `+${pts} 分` : undefined
+              );
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.45, 0.55);
               pushVfx(st, 'critImpact', p.x, p.y, '#fbbf24', '#ffffff', 1.15, 0.36, arrow.angle);
               pushParticles(st, p.x, p.y, ['#f59e0b', '#fde047', '#ffffff'], 18, 170);
@@ -2350,10 +2394,23 @@ export function FurryArcheryModal({
               const pts = p.points;
               st.score += pts;
               st.roundScore += pts;
-              st.instantCoins += p.instantCoins;
-              addTownHoneyCoins(p.instantCoins);
-              st.lastCallout = `穿射红苹果！+${pts} 分 · +${p.instantCoins} 蜜罐币`;
-              pushPopup(st, p.x, p.y - 10, `◆ 穿果 +${pts}`, '#fca5a5', `+${p.instantCoins} 蜜罐币`);
+              if (coinGrant > 0) {
+                p.coinAwarded = true;
+                st.instantCoins += coinGrant;
+                addTownHoneyCoins(coinGrant);
+              }
+              st.lastCallout =
+                coinGrant > 0
+                  ? `穿射红苹果！+${pts} 分 · +${coinGrant} 蜜罐币`
+                  : `穿射红苹果！+${pts} 分`;
+              pushPopup(
+                st,
+                p.x,
+                p.y - 10,
+                `◆ 穿果 +${pts}`,
+                '#fca5a5',
+                coinGrant > 0 ? `+${coinGrant} 蜜罐币` : undefined
+              );
               pushVfx(st, 'critImpact', p.x, p.y, '#ef4444', '#fef08a', 1.0, 0.34, arrow.angle);
               pushParticles(st, p.x, p.y, ['#ef4444', '#fef2f2', '#4ade80'], 12, 130);
               emitKoiBurst(st.koiParticles, p.x, p.y, '#ef4444', {
@@ -2471,7 +2528,10 @@ export function FurryArcheryModal({
           arrow.wobbleTimer = 0.42;
           arrow.scoredTarget = true;
           hitTarget.hitFlash = 0.09;
-          st.totalHits += 1;
+          if (!arrow.countedHit) {
+            arrow.countedHit = true;
+            st.totalHits += 1;
+          }
           hudDirty = true;
 
           const norm = hitDist / hitTarget.radius;

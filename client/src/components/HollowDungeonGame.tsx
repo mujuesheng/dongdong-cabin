@@ -687,6 +687,8 @@ interface FloorTransitionState {
   onSwap: () => void;
 }
 
+const DEFAULT_MAX_HP_CAP = 12;
+
 interface SavedRoguelikeRun {
   floorMap: FloorMap;
   floorProgress: FloorProgress;
@@ -705,6 +707,8 @@ interface SavedRoguelikeRun {
   clearedCombatRooms: Set<string>;
   killedEnemyIds: Set<string>;
   enemyRemainingHp: Record<string, number>;
+  brokenDestructibleIds: Set<string>;
+  claimedSecretWallRoomIds: Set<string>;
   droppedWeaponsByRoom: Record<string, DroppedWeapon[]>;
   clearChestsByRoom: Record<string, RoomClearChestState>;
   pedestalOffersByRoom: Record<string, { weaponIds: [FurryWeaponId, FurryWeaponId]; claimed: boolean }>;
@@ -925,6 +929,7 @@ interface EndlessIntermissionState {
   nextFloor: number;
   honeyEarned: number;
   bonusHoney: number;
+  healAmt: number;
   isNewRecord: boolean;
   bestFloor: number;
   affixId: string;
@@ -1741,6 +1746,7 @@ function createInitialSim() {
     } | null,
     runElapsedMs: 0,
     bossFightStartedAtMs: 0,
+    bossFightElapsedMs: 0,
     enemiesDefeated: 0,
     maxCombo: 0,
     totalRoomsVisited: 1,
@@ -3530,8 +3536,11 @@ export function HollowDungeonGame({
       return rolled;
     } else {
       const bRules = getBindingRules();
-      const hpCap = bRules.maxHpCap ?? 10;
-      sim.maxHp = Math.min(hpCap, sim.maxHp + 1);
+      const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
+      sim.maxHp =
+        bRules.maxHpCap !== null
+          ? Math.min(hpCap, sim.maxHp + 1)
+          : Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + 1));
       if (!bRules.noHeal) {
         sim.hp = sim.maxHp;
       }
@@ -3572,12 +3581,51 @@ export function HollowDungeonGame({
     fxY: number
   ) => {
     const sim = simRef.current;
+    const isBossRush = bossRushRef.current.active;
     if (getBindingRules().lockStarterWeapon) {
-      sim.gold += 25;
-      spawnText(fxX, fxY - 36, '锈刃之锁：仅限初始武器 (+25G)', '#f59e0b');
+      if (isBossRush) {
+        addTownHoneyCoins(15);
+        setBossRushInfo((prev) => ({
+          ...prev,
+          totalHoneyEarned: prev.totalHoneyEarned + 15,
+        }));
+        spawnText(fxX, fxY - 36, '锈刃之锁：仅限初始武器 (+15 蜜罐币)', '#f59e0b');
+      } else {
+        sim.gold += 35;
+        setHud((prev) => ({ ...prev, gold: sim.gold }));
+        spawnText(fxX, fxY - 36, '锈刃之锁：仅限初始武器 (+35G)', '#f59e0b');
+        persistRunFnRef.current(false);
+      }
       return;
     }
     const owned = inventoryRef.current;
+    const existingIdx = owned.indexOf(rolled.id);
+    if (existingIdx !== -1) {
+      const nextLv = (upgradesRef.current[rolled.id] ?? 0) + 1;
+      const nextUp = { ...upgradesRef.current, [rolled.id]: nextLv };
+      setWeaponUpgrades(nextUp);
+      upgradesRef.current = nextUp;
+      const forgedBaseDmg = Math.round(rolled.damage * (1 + nextLv * 0.2) * 10) / 10;
+      for (const m of sim.minions) {
+        if (m.weaponId === rolled.id) {
+          m.damage =
+            m.kind === 'stardustDragon'
+              ? Math.round((forgedBaseDmg + Math.max(0, m.slotCost - 1) * 0.9) * 10) / 10
+              : forgedBaseDmg;
+        }
+      }
+      setActiveSlot(existingIdx);
+      activeSlotRef.current = existingIdx;
+      const rMeta = RARITY_META[rolled.rarity];
+      spawnText(fxX, fxY - 36, `${rolled.name} +${nextLv} 强化!`, rMeta.hex);
+      showLootBanner(
+        `${sourceTitle} 重复融合【${rMeta.label}】${rolled.name} +${nextLv}`,
+        `已拥有该武器，自动锻造升级至 +${nextLv}（伤害永久 +20%）并切换至槽位 [${existingIdx + 1}]！`,
+        rolled
+      );
+      persistRunFnRef.current(false);
+      return;
+    }
     let nextInv: FurryWeaponId[];
     let newSlot: number;
     let replacedOldDef: FurryWeaponDef | null = null;
@@ -3590,17 +3638,19 @@ export function HollowDungeonGame({
       replacedOldDef = getFurryWeaponDef(oldWeaponId);
       const oldForgeLv = upgradesRef.current[oldWeaponId] ?? 0;
 
-      const list = sim.droppedWeaponsByRoom[sim.roomId] ?? [];
-      list.push({
-        id: `drop_${nextEntityUid++}`,
-        weaponId: oldWeaponId,
-        forgeLv: oldForgeLv,
-        x: sim.px,
-        y: sim.py - 16,
-        vx: -sim.facing * (1.4 + Math.random() * 0.8),
-        vy: -4.2,
-      });
-      sim.droppedWeaponsByRoom[sim.roomId] = list;
+      if (!isBossRush) {
+        const list = sim.droppedWeaponsByRoom[sim.roomId] ?? [];
+        list.push({
+          id: `drop_${nextEntityUid++}`,
+          weaponId: oldWeaponId,
+          forgeLv: oldForgeLv,
+          x: sim.px,
+          y: sim.py - 16,
+          vx: -sim.facing * (1.4 + Math.random() * 0.8),
+          vy: -4.2,
+        });
+        sim.droppedWeaponsByRoom[sim.roomId] = list;
+      }
 
       nextInv = owned.map((wid, idx) => (idx === heldIdx ? rolled.id : wid));
       newSlot = heldIdx;
@@ -3615,7 +3665,9 @@ export function HollowDungeonGame({
     showLootBanner(
       `${sourceTitle} 获得【${rMeta.label}】${rolled.name}`,
       replacedOldDef
-        ? `武器栏已满（6/6），已替换手持的「${replacedOldDef.name}」并掉落在地，按交互键可随时拾起换回！`
+        ? isBossRush
+          ? `已替换槽位 [${newSlot + 1}] 的「${replacedOldDef.name}」`
+          : `武器栏已满（6/6），已替换手持的「${replacedOldDef.name}」并掉落在地，按交互键可随时拾起换回！`
         : rolled.desc,
       rolled
     );
@@ -3673,8 +3725,11 @@ export function HollowDungeonGame({
         );
       } else if (cls === 'warrior') {
         const bRules = getBindingRules();
-        const hpCap = bRules.maxHpCap ?? 12;
-        sim.maxHp = Math.min(hpCap, sim.maxHp + 1);
+        const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
+        sim.maxHp =
+          bRules.maxHpCap !== null
+            ? Math.min(hpCap, sim.maxHp + 1)
+            : Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + 1));
         if (!bRules.noHeal) {
           sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         }
@@ -3712,19 +3767,24 @@ export function HollowDungeonGame({
       spawnText(sim.px, sim.py - 44, `致命直觉！暴击率 +10% & 暴伤提升`, '#facc15', true);
     } else if (key === 'vitality') {
       const bRules = getBindingRules();
-      const hpCap = bRules.maxHpCap ?? 12;
-      sim.maxHp = Math.min(hpCap, sim.maxHp + 1);
+      const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
+      sim.maxHp =
+        bRules.maxHpCap !== null
+          ? Math.min(hpCap, sim.maxHp + 1)
+          : Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + 1));
       if (!bRules.noHeal) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 2);
       }
       spawnText(
         sim.px,
         sim.py - 44,
-        bRules.noHeal
+        bRules.noHeal && bRules.maxHpCap !== null
           ? '束缚生效：体魄加血/回血已被封印'
-          : bRules.maxHpCap !== null
-            ? '脆壳之锁：血限已锁定，仅回复 2 生命'
-            : '铁壁体魄！+1最大生命 & 回复2心',
+          : bRules.noHeal
+            ? '铁壁体魄！最大生命 +1（断泉之锁禁回血）'
+            : bRules.maxHpCap !== null
+              ? '脆壳之锁：血限已锁定，仅回复 2 生命'
+              : '铁壁体魄！+1最大生命 & 回复2心',
         '#fb7185',
         true
       );
@@ -3989,6 +4049,7 @@ export function HollowDungeonGame({
     sim.bossFightStartedAtMs = sim.enemies.some((e) => e.kind === 'boss' && e.hp > 0)
       ? performance.now()
       : 0;
+    sim.bossFightElapsedMs = 0;
 
     // Smoothly crossfade biome-native BGM for this room's mood (explore / combat / treasure / special / boss)!
     syncRoomBgm(map, def, sim.enemies.length, 0.72);
@@ -4049,7 +4110,9 @@ export function HollowDungeonGame({
         ],
       });
     }
-    showBannerMsg(`${map.floorCode} · ${def.name}`, def.subtitle);
+    if (!trainingModeRef.current) {
+      showBannerMsg(`${map.floorCode} · ${def.name}`, def.subtitle);
+    }
     persistRunFnRef.current(false);
   };
 
@@ -4161,6 +4224,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.perfectDodgeRings = [];
     sim.bossFightStartedAtMs = 0;
+    sim.bossFightElapsedMs = 0;
     sim.trophyLifted = false;
     if (!inFloorTransitionSwapRef.current) {
       sim.floorTransition = null;
@@ -4308,6 +4372,8 @@ export function HollowDungeonGame({
       clearedCombatRooms: new Set(sim.clearedCombatRooms),
       killedEnemyIds: new Set(sim.killedEnemyIds),
       enemyRemainingHp: { ...sim.enemyRemainingHp },
+      brokenDestructibleIds: new Set(sim.brokenDestructibleIds),
+      claimedSecretWallRoomIds: new Set(sim.claimedSecretWallRoomIds),
       droppedWeaponsByRoom: clonedDrops,
       clearChestsByRoom: clonedChests,
       pedestalOffersByRoom: clonedPeds,
@@ -4364,6 +4430,8 @@ export function HollowDungeonGame({
         sim.clearedCombatRooms.clear();
         sim.killedEnemyIds.clear();
         sim.enemyRemainingHp = {};
+        sim.brokenDestructibleIds.clear();
+        sim.claimedSecretWallRoomIds.clear();
         setRoomsWithUnopenedChest([]);
         sim.checkpointRoom = pkMap.startRoomId;
         sim.checkpointX = startX;
@@ -4387,10 +4455,10 @@ export function HollowDungeonGame({
     ) => {
       if (getBindingRules().lockStarterWeapon) {
         sim.gold += 40;
-        spawnText(fxX, fxY - 36, '古钉之锁：试炼神器转化为 +40G', '#f59e0b', true);
+        spawnText(fxX, fxY - 36, '锈刃之锁：试炼神器转化为 +40G', '#f59e0b', true);
         showLootBanner(
           '绒锋试炼通关！',
-          '古钉之锁生效：临时传奇神器已折算为 +40 金币。'
+          '锈刃之锁生效：临时传奇神器已折算为 +40 金币。'
         );
         return;
       }
@@ -4580,6 +4648,8 @@ export function HollowDungeonGame({
         sim.clearedCombatRooms = new Set(saved.clearedCombatRooms);
         sim.killedEnemyIds = new Set(saved.killedEnemyIds);
         sim.enemyRemainingHp = { ...saved.enemyRemainingHp };
+        sim.brokenDestructibleIds = new Set(saved.brokenDestructibleIds);
+        sim.claimedSecretWallRoomIds = new Set(saved.claimedSecretWallRoomIds);
         sim.droppedWeaponsByRoom = saved.droppedWeaponsByRoom;
         sim.clearChestsByRoom = saved.clearChestsByRoom;
         sim.pedestalOffersByRoom = saved.pedestalOffersByRoom;
@@ -4761,14 +4831,18 @@ export function HollowDungeonGame({
       clearedCombatRooms: clearedArr,
       killedEnemyIds: Array.from(killedIdsSet),
       enemyRemainingHp: enemyHpCopy,
-      brokenDestructibleIds: Array.from(sim.brokenDestructibleIds),
+      brokenDestructibleIds: Array.from(
+        midRunSnap ? midRunSnap.brokenDestructibleIds : sim.brokenDestructibleIds
+      ),
       claimedSecretWallRoomIds: Array.from(
-        new Set([
-          ...sim.claimedSecretWallRoomIds,
-          ...Object.entries(sim.secretWallsByRoom)
-            .filter(([, sw]) => Boolean(sw?.rewardClaimed))
-            .map(([rid]) => rid),
-        ])
+        midRunSnap
+          ? midRunSnap.claimedSecretWallRoomIds
+          : new Set([
+              ...sim.claimedSecretWallRoomIds,
+              ...Object.entries(sim.secretWallsByRoom)
+                .filter(([, sw]) => Boolean(sw?.rewardClaimed))
+                .map(([rid]) => rid),
+            ])
       ),
       droppedWeaponsByRoom: clonedDrops,
       clearChestsByRoom: clonedChests,
@@ -4991,7 +5065,7 @@ export function HollowDungeonGame({
         }
       : { ...DEFAULT_RUN_BONUSES };
     runBonusesRef.current = restoredBonuses;
-    const hpUpper = restoredBindRules.maxHpCap ?? 16;
+    const hpUpper = restoredBindRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
     const safeMaxHp = Math.max(1, Math.min(hpUpper, Math.round(persisted.maxHp || 6)));
     const safeHp = Math.max(1, Math.min(safeMaxHp, Math.round(persisted.hp || safeMaxHp)));
     sim.maxHp = safeMaxHp;
@@ -5881,7 +5955,7 @@ export function HollowDungeonGame({
     showLootBanner(
       `Boss 车轮战 · 第 1/${BOSS_RUSH_TOTAL_ROUNDS} 战开启！`,
       bRules.lockStarterWeapon
-        ? `古钉之锁生效：仅携初始武器连战 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！`
+        ? `锈刃之锁生效：仅携初始武器连战 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！`
         : `已配发满槽战备（1金·2紫·2蓝·1白）：${bonusLegendary ? bonusLegendary.name : ''}${bonusEpics.length > 0 ? ` + ${bonusEpics.map((w) => w.name).join('、')}` : ''}${bonusFines.length > 0 ? ` + 2蓝1白` : ''}（按 1-${rushInv.length} 自由切换）`,
       bonusLegendary ?? bonusEpics[0] ?? bonusFines[0] ?? undefined
     );
@@ -6028,6 +6102,7 @@ export function HollowDungeonGame({
     resetTransientFloorAndRunState(sim);
     sim.runElapsedMs = 0;
     sim.bossFightStartedAtMs = performance.now();
+    sim.bossFightElapsedMs = 0;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -6495,7 +6570,11 @@ export function HollowDungeonGame({
     });
     showLootBanner(
       `无尽深渊爬塔开启！第 1 层 · ${endlessTowerRef.current.affixName}`,
-      `已配发开局稀有武器${bonusRare ? `【${bonusRare.name}】` : ''}！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！`,
+      bRules.lockStarterWeapon
+        ? '锈刃之锁生效：仅携初始武器挑战无尽深渊！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！'
+        : bonusRare
+          ? `已配发开局稀有武器【${bonusRare.name}】！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！`
+          : '每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！',
       bonusRare ?? undefined
     );
   };
@@ -8318,21 +8397,12 @@ export function HollowDungeonGame({
         floorProgressRef.current = nextProg;
 
         // Record statue light-up in Hall of Gods whenever ANY biome Boss is defeated!
-        const bossFightNow = performance.now();
         const hogElapsed = hallOfGodsRef.current.active
           ? Math.max(
               1000,
-              Math.round(
-                sim.runElapsedMs > 0
-                  ? sim.runElapsedMs
-                  : bossFightNow -
-                      (sim.bossFightStartedAtMs || hallOfGodsRef.current.startedAtMs || bossFightNow)
-              )
+              Math.round(sim.runElapsedMs > 0 ? sim.runElapsedMs : sim.bossFightElapsedMs)
             )
-          : Math.max(
-              1000,
-              Math.round(bossFightNow - (sim.bossFightStartedAtMs || bossFightNow))
-            );
+          : Math.max(1000, Math.round(sim.bossFightElapsedMs));
         const hogResult = recordHallOfGodsClear(
           hallOfGodsRef.current.active ? hallOfGodsRef.current.biomeId : map.biome.id,
           hogElapsed,
@@ -9071,7 +9141,7 @@ export function HollowDungeonGame({
         const maxAgi = getTalentMaxLevel('agility');
         const maxWp = getTalentMaxLevel('weaponPower');
         const bRules = getBindingRules();
-        const hpCap = bRules.maxHpCap ?? 12;
+        const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
         const drinks = [
           {
             name: '浓缩咖啡',
@@ -9088,7 +9158,10 @@ export function HollowDungeonGame({
             name: '草莓牛奶',
             eligible: sim.maxHp < hpCap || (!bRules.noHeal && sim.hp < sim.maxHp),
             apply: () => {
-              sim.maxHp = Math.min(hpCap, sim.maxHp + 1);
+              sim.maxHp =
+                bRules.maxHpCap !== null
+                  ? Math.min(hpCap, sim.maxHp + 1)
+                  : Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + 1));
               if (!bRules.noHeal) {
                 sim.hp = Math.min(sim.maxHp, sim.hp + 2);
               }
@@ -9181,7 +9254,7 @@ export function HollowDungeonGame({
         }
         sim.soul = Math.min(bRules.maxSoulCap, 100);
         if (Math.random() < (fountainRb.hasHoneyBonus ? 0.65 : 0.45) && bRules.maxHpCap === null) {
-          sim.maxHp = Math.min(12, sim.maxHp + 1);
+          sim.maxHp = Math.max(sim.maxHp, Math.min(DEFAULT_MAX_HP_CAP, sim.maxHp + 1));
           if (!bRules.noHeal) sim.hp = sim.maxHp;
           spawnText(
             shrine.x,
@@ -9264,20 +9337,34 @@ export function HollowDungeonGame({
         } else {
           const bRules = getBindingRules();
           if (bRules.maxHpCap === null) {
-            sim.maxHp = Math.min(10, sim.maxHp + 1);
+            sim.maxHp = Math.max(sim.maxHp, Math.min(DEFAULT_MAX_HP_CAP, sim.maxHp + 1));
           }
           if (!bRules.noHeal) {
             sim.hp = sim.maxHp;
           }
+          const fullySealed = bRules.maxHpCap !== null && bRules.noHeal;
           spawnText(
             shrine.x,
             shrine.y - 46,
-            bRules.maxHpCap !== null || bRules.noHeal
+            fullySealed
               ? '束缚生效：幸运金心已被封印'
-              : '幸运金心：+1最大生命 & 满血!',
+              : bRules.maxHpCap !== null
+                ? '脆壳之锁：血限已锁，生命回满!'
+                : bRules.noHeal
+                  ? '断泉之锁：+1最大生命（禁回血）!'
+                  : '幸运金心：+1最大生命 & 满血!',
             '#f472b6'
           );
-          showLootBanner('幸运盲盒：福瑞金心！', '最大生命值 +1 并回复全部生命！');
+          showLootBanner(
+            '幸运盲盒：福瑞金心！',
+            fullySealed
+              ? '深渊束缚生效：生命上限与回血均已被封印。'
+              : bRules.maxHpCap !== null
+                ? '脆壳之锁生效：生命上限已锁定，已回复全部生命！'
+                : bRules.noHeal
+                  ? '断泉之锁生效：最大生命值 +1（禁止回血）！'
+                  : '最大生命值 +1 并回复全部生命！'
+          );
         }
       }
       persistRunFnRef.current(false);
@@ -9339,6 +9426,9 @@ export function HollowDungeonGame({
       // Accumulate exact active play duration & max combo for 3-6 Victory Hall Certificate
       if (!sim.trophyLifted && !trainingModeRef.current && !isParkourModeRef.current) {
         sim.runElapsedMs += rawDt;
+        if (sim.enemies.some((e) => e.kind === 'boss' && e.hp > 0)) {
+          sim.bossFightElapsedMs += rawDt;
+        }
       }
       if (sim.comboCount > sim.maxCombo) {
         sim.maxCombo = sim.comboCount;
@@ -9593,7 +9683,10 @@ export function HollowDungeonGame({
       const cutscenePlaying = isCutsceneActive(sim.cam);
 
       // Arcane Flow passive soul trickle when holding spellbooks / alchemy flasks
-      const tickSoulCap = getBindingRules().maxSoulCap;
+      const tickSoulCap =
+        isParkourModeRef.current || trainingModeRef.current
+          ? 100
+          : getBindingRules().maxSoulCap;
       if (curQuirk.kind === 'arcaneFlow' && !cutscenePlaying && sim.soul < tickSoulCap) {
         sim.arcaneSoulAccumMs += dt;
         if (sim.arcaneSoulAccumMs >= 400) {
@@ -12565,7 +12658,12 @@ export function HollowDungeonGame({
       }
 
       // Focus Soul Heal
-      if (wantHeal && getBindingRules().noHeal) {
+      if (
+        wantHeal &&
+        !isParkourModeRef.current &&
+        !trainingModeRef.current &&
+        getBindingRules().noHeal
+      ) {
         sim.healBufferMs = 0;
         if (sim.soulRejectFeedbackCdMs <= 0) {
           sim.soulRejectFeedbackCdMs = 340;
@@ -12852,8 +12950,8 @@ export function HollowDungeonGame({
                 if (getBindingRules().lockStarterWeapon) {
                   sim.gold += 25;
                   soundEngine.playClick();
-                  spawnText(ped.x, ped.y - 36, '古钉之锁：武器祭坛折算 +25G', '#f59e0b', true);
-                  showLootBanner('古钉之锁生效', `无法装备「${chosenDef.name}」，已折算为 +25 金币。`);
+                  spawnText(ped.x, ped.y - 36, '锈刃之锁：武器祭坛折算 +25G', '#f59e0b', true);
+                  showLootBanner('锈刃之锁生效', `无法装备「${chosenDef.name}」，已折算为 +25 金币。`);
                   didInteract = true;
                   break;
                 }
@@ -12941,10 +13039,13 @@ export function HollowDungeonGame({
           sim.grounded = true;
           sim.facing = 1;
           const benchBind = getBindingRules();
-          if (!benchBind.noHeal) {
+          const bypassBenchBindings = isParkourModeRef.current || trainingModeRef.current;
+          if (bypassBenchBindings || !benchBind.noHeal) {
             sim.hp = sim.maxHp;
           }
-          sim.soul = Math.min(benchBind.maxSoulCap, Math.max(sim.soul, 60));
+          sim.soul = bypassBenchBindings
+            ? Math.max(sim.soul, 60)
+            : Math.min(benchBind.maxSoulCap, Math.max(sim.soul, 60));
           sim.checkpointRoom = room.id;
           sim.checkpointX = room.bench.x;
           sim.checkpointY = room.bench.y;
@@ -12962,8 +13063,8 @@ export function HollowDungeonGame({
           spawnText(
             room.bench.x,
             room.bench.y - 48,
-            benchBind.noHeal
-              ? '长椅存档（ 断泉之锁：禁止回血）'
+            !bypassBenchBindings && benchBind.noHeal
+              ? '长椅存档（断泉之锁：禁止回血）'
               : '坐上长椅休憩 · 状态回满 & 存档',
             '#fef08a'
           );
@@ -14431,7 +14532,8 @@ export function HollowDungeonGame({
         sim.perfectDodgeCooldownMs = 1100;
         sim.perfectDodgeCounterMs = 1800;
         sim.didDodgeThisDash = true;
-        sim.soul = Math.min(getBindingRules().maxSoulCap, sim.soul + 10);
+        const dodgeSoulCap = isParkourModeRef.current || trainingModeRef.current ? 100 : getBindingRules().maxSoulCap;
+        sim.soul = Math.min(dodgeSoulCap, sim.soul + 10);
         while (sim.perfectDodgeRings.length >= 6) sim.perfectDodgeRings.shift();
         sim.perfectDodgeRings.push(
           {
@@ -14475,7 +14577,8 @@ export function HollowDungeonGame({
       const triggerDashDodgeReward = (x: number, y: number, label = '闪避!') => {
         if (sim.didDodgeThisDash) return;
         sim.didDodgeThisDash = true;
-        sim.soul = Math.min(getBindingRules().maxSoulCap, sim.soul + 8);
+        const dodgeSoulCap = isParkourModeRef.current || trainingModeRef.current ? 100 : getBindingRules().maxSoulCap;
+        sim.soul = Math.min(dodgeSoulCap, sim.soul + 8);
         soundEngine.playClick();
         triggerHitstop(24);
         triggerPlayerSquash(1.16, 0.88, 120);
@@ -15049,7 +15152,8 @@ export function HollowDungeonGame({
           }
           if (rd < 24) {
             sh.life = 0;
-            sim.soul = Math.min(getBindingRules().maxSoulCap, sim.soul + 5);
+            const shieldSoulCap = isParkourModeRef.current || trainingModeRef.current ? 100 : getBindingRules().maxSoulCap;
+            sim.soul = Math.min(shieldSoulCap, sim.soul + 5);
             spawnRing(sim.px, sim.py - 18, 24, sh.colorOuter, 180);
             // Shield return soul ring only — no noisy text spam!
             continue;
@@ -15247,6 +15351,7 @@ export function HollowDungeonGame({
             nextFloor: curFloor + 1,
             honeyEarned: totalHoney,
             bonusHoney,
+            healAmt: endlessHealAmt,
             isNewRecord,
             bestFloor: newBest,
             affixId: curAffixId,
@@ -16017,13 +16122,15 @@ export function HollowDungeonGame({
       sim.cutsceneLabel = camRes.cutsceneLabel;
 
       // Hard Godhome Binding Invariant Clamp every tick (100% leak-proof!)
-      const tickBindRules = getBindingRules();
-      if (tickBindRules.maxHpCap !== null) {
-        if (sim.maxHp > tickBindRules.maxHpCap) sim.maxHp = tickBindRules.maxHpCap;
-        if (sim.hp > sim.maxHp) sim.hp = sim.maxHp;
-      }
-      if (sim.soul > tickBindRules.maxSoulCap) {
-        sim.soul = tickBindRules.maxSoulCap;
+      if (!isParkourModeRef.current && !trainingModeRef.current) {
+        const tickBindRules = getBindingRules();
+        if (tickBindRules.maxHpCap !== null) {
+          if (sim.maxHp > tickBindRules.maxHpCap) sim.maxHp = tickBindRules.maxHpCap;
+          if (sim.hp > sim.maxHp) sim.hp = sim.maxHp;
+        }
+        if (sim.soul > tickBindRules.maxSoulCap) {
+          sim.soul = tickBindRules.maxSoulCap;
+        }
       }
 
       hudSyncTimer += rawDt;
@@ -18644,7 +18751,8 @@ export function HollowDungeonGame({
               {/* Live Key + Soul Cost Chips (Spell 25 / Heal 33) */}
               {(() => {
                 const spellReady = hud.soul >= 25;
-                const noHealBound = getBindingRules(activeBindings).noHeal;
+                const noHealBound =
+                  !isParkourMode && !trainingMode && getBindingRules(activeBindings).noHeal;
                 const healReady = !noHealBound && hud.soul >= 33 && hud.hp < hud.maxHp;
                 const spellKeyTxt = formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'));
                 const healKeyTxt = formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'));
@@ -19099,7 +19207,11 @@ export function HollowDungeonGame({
           {lootToast && (
             <div
               data-loot-toast="true"
-              className="pointer-events-none max-w-full sm:max-w-[304px] [@media(max-height:480px)]:max-w-[236px] max-sm:fixed max-sm:inset-x-2 max-sm:top-[calc(50dvh+28.125vw+6px)] max-sm:z-20 max-sm:max-w-[calc(100%-1rem)]"
+              className={`pointer-events-none max-w-full sm:max-w-[304px] [@media(max-height:480px)]:max-w-[236px] max-sm:fixed max-sm:inset-x-2 max-sm:z-20 max-sm:max-w-[calc(100%-1rem)] ${
+                trainingMode
+                  ? 'sm:max-xl:mt-5 max-sm:top-[calc(50dvh+28.125vw+96px)]'
+                  : 'max-sm:top-[calc(50dvh+28.125vw+6px)]'
+              }`}
             >
               <div
                 style={
@@ -19901,7 +20013,7 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {banner && selectedClass && !bossIntroBanner && !bossDefeatBanner && (
+      {banner && selectedClass && !trainingMode && !bossIntroBanner && !bossDefeatBanner && (
         <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-[130px] z-20 flex flex-col items-center [@media(max-height:480px)]:top-9">
           <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
             <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">
@@ -20150,7 +20262,11 @@ export function HollowDungeonGame({
             activeWeaponShape={activeTouchWeapon?.weaponShape}
             activeWeaponClass={activeTouchWeapon?.classId ?? selectedClass ?? undefined}
             activeWeaponRarity={activeTouchWeapon?.rarity}
-            canHeal={!getBindingRules(activeBindings).noHeal && hud.soul >= 33 && hud.hp < hud.maxHp}
+            canHeal={
+              (isParkourMode || trainingMode || !getBindingRules(activeBindings).noHeal) &&
+              hud.soul >= 33 &&
+              hud.hp < hud.maxHp
+            }
             canSpell={hud.soul >= 25}
             hasMultipleWeapons={inventory.length > 1}
             editMode={editingTouchLayout}
@@ -20695,7 +20811,9 @@ export function HollowDungeonGame({
                 <span className="px-plate hidden shrink-0 whitespace-nowrap items-center gap-1 text-[10px] text-emerald-200 sm:inline-flex">
                   <PixelUiIcon name={getBindingRules(activeBindings).noHeal ? 'lock' : 'heart'} size={12} />
                   <span>
-                    {getBindingRules(activeBindings).noHeal ? '断泉锁生效 · 魂补满' : '+2 HP · 满魂'}
+                    {getBindingRules(activeBindings).noHeal
+                      ? '断泉锁生效 · 魂补满'
+                      : `+${endlessIntermission.healAmt} HP · 满魂`}
                   </span>
                 </span>
                 <span className="px-plate inline-flex shrink-0 whitespace-nowrap items-center gap-1 font-mono text-[10px] text-fuchsia-200">
@@ -20752,8 +20870,11 @@ export function HollowDungeonGame({
                           const bRules = getBindingRules();
                           const hpDelta = nb.extraMaxHp - prevBonuses.extraMaxHp;
                           if (hpDelta !== 0) {
-                            const hpCap = bRules.maxHpCap ?? 12;
-                            sim.maxHp = Math.max(1, Math.min(hpCap, sim.maxHp + hpDelta));
+                            const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
+                            sim.maxHp =
+                              hpDelta > 0 && bRules.maxHpCap === null
+                                ? Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + hpDelta))
+                                : Math.max(1, Math.min(hpCap, sim.maxHp + hpDelta));
                             sim.hp = bRules.noHeal
                               ? Math.min(sim.maxHp, sim.hp)
                               : Math.max(1, Math.min(sim.maxHp, sim.hp + Math.max(0, hpDelta)));
@@ -20762,6 +20883,12 @@ export function HollowDungeonGame({
                           if (summonDelta > 0) {
                             sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
                           }
+                          setHud((prev) => ({
+                            ...prev,
+                            hp: sim.hp,
+                            maxHp: sim.maxHp,
+                            maxSummonSlots: sim.maxSummonSlots,
+                          }));
                           spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
                           triggerRelicSynergyFeedback(prevOwned, nextOwned);
                           const updated: EndlessIntermissionState = {
@@ -20868,7 +20995,9 @@ export function HollowDungeonGame({
                       </button>
                     );
                   })()
-                ) : (
+                ) : (() => {
+                  const nailLocked = getBindingRules(activeBindings).lockStarterWeapon;
+                  return (
                   <button
                     type="button"
                     disabled={endlessIntermission.claimed}
@@ -20876,13 +21005,14 @@ export function HollowDungeonGame({
                       if (!endlessIntermissionRef.current || endlessIntermissionRef.current.claimed) return;
                       endlessIntermissionRef.current = { ...endlessIntermissionRef.current, claimed: true };
                       if (getBindingRules().lockStarterWeapon) {
-                        soundEngine.playClick();
-                        simRef.current.gold += 40;
-                        spawnText(simRef.current.px, simRef.current.py - 44, '锈刃之锁：锻造已封印 (+40G)', '#f59e0b', true);
+                        soundEngine.playSecretUnlock();
+                        addTownHoneyCoins(10);
+                        endlessTotalHoneyRef.current += 10;
+                        spawnText(simRef.current.px, simRef.current.py - 44, '锈刃之锁：武器奖励折算 +10 蜜罐币', '#f59e0b', true);
                         const updated: EndlessIntermissionState = {
                           ...endlessIntermission,
                           claimed: true,
-                          claimedSummary: '锈刃之锁生效（折算 +40G）',
+                          claimedSummary: '锈刃之锁生效 · 折算 +10 蜜罐币',
                         };
                         endlessIntermissionRef.current = updated;
                         setEndlessIntermission(updated);
@@ -20918,15 +21048,26 @@ export function HollowDungeonGame({
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <PixelUiIcon name="sword" size={28} />
+                      <PixelUiIcon name={nailLocked ? 'honey' : 'sword'} size={28} />
                       <div>
-                        <div className="text-sm font-black text-amber-200">锻造强化当前手持武器 (+20% 伤害)</div>
-                        <p className="text-[11px] text-[var(--px-muted)]">立即提升当前武器锻造等级，火力再攀新高！</p>
+                        <div className="text-sm font-black text-amber-200">
+                          {nailLocked
+                            ? '锈刃之锁生效 · 武器奖励折算 +10 蜜罐币'
+                            : '锻造强化当前手持武器 (+20% 伤害)'}
+                        </div>
+                        <p className="text-[11px] text-[var(--px-muted)]">
+                          {nailLocked
+                            ? '无法更换或锻造初始武器，领取 +10 蜜罐币作为深渊补偿！'
+                            : '立即提升当前武器锻造等级，火力再攀新高！'}
+                        </p>
                       </div>
                     </div>
-                    <span className="px-btn px-btn-accent">立即锻造 →</span>
+                    <span className="px-btn px-btn-accent">
+                      {nailLocked ? '领取 +10 蜜罐币 →' : '立即锻造 →'}
+                    </span>
                   </button>
-                )}
+                  );
+                })()}
               </div>
 
               {/* Advance to Floor X+1 CTA */}
@@ -21191,10 +21332,16 @@ export function HollowDungeonGame({
                       {talentDone ? (
                         <>
                           <PixelUiIcon name="check" size={12} />
-                          <span>{bossPostDraft.talentPicked === 'gold_fallback' ? '已折算 +50G' : '已选择天赋'}</span>
+                          <span>
+                            {bossPostDraft.talentPicked === 'gold_fallback'
+                              ? isRush
+                                ? '已折算 +15 蜜罐币'
+                                : '已折算 +50G'
+                              : '已选择天赋'}
+                          </span>
                         </>
                       ) : bossPostDraft.talentChoices.length === 0 ? (
-                        '点击领取 +50G 折算奖励'
+                        isRush ? '点击领取 +15 蜜罐币折算奖励' : '点击领取 +50G 折算奖励'
                       ) : (
                         '请选择 1 项免费强化'
                       )}
@@ -21204,8 +21351,12 @@ export function HollowDungeonGame({
                   {bossPostDraft.talentChoices.length === 0 ? (
                     <div className="px-card flex flex-wrap items-center justify-between gap-2 border-amber-400/70 p-3 text-xs">
                       <span className="inline-flex items-center gap-1.5 font-bold text-amber-200">
-                        <PixelUiIcon name="coin" size={14} />
-                        <span>所有可用天赋均已满级！可将本次首领免费天赋奖励折算为 +50 金币。</span>
+                        <PixelUiIcon name={isRush ? 'honey' : 'coin'} size={14} />
+                        <span>
+                          {isRush
+                            ? '所有可用天赋均已满级！可将本次首领免费天赋奖励折算为 +15 蜜罐币。'
+                            : '所有可用天赋均已满级！可将本次首领免费天赋奖励折算为 +50 金币。'}
+                        </span>
                       </span>
                       <button
                         type="button"
@@ -21215,9 +21366,18 @@ export function HollowDungeonGame({
                           if (!cur || cur.talentPicked !== null) return;
                           bossPostDraftRef.current = { ...cur, talentPicked: 'gold_fallback' };
                           soundEngine.playSecretUnlock();
-                          simRef.current.gold += 50;
-                          setHud((prev) => ({ ...prev, gold: simRef.current.gold }));
-                          spawnText(simRef.current.px, simRef.current.py - 44, '满级天赋折算 +50G!', '#facc15', true);
+                          if (cur.source === 'boss_rush') {
+                            addTownHoneyCoins(15);
+                            setBossRushInfo((prev) => ({
+                              ...prev,
+                              totalHoneyEarned: prev.totalHoneyEarned + 15,
+                            }));
+                            spawnText(simRef.current.px, simRef.current.py - 44, '满级天赋折算 +15 蜜罐币!', '#facc15', true);
+                          } else {
+                            simRef.current.gold += 50;
+                            setHud((prev) => ({ ...prev, gold: simRef.current.gold }));
+                            spawnText(simRef.current.px, simRef.current.py - 44, '满级天赋折算 +50G!', '#facc15', true);
+                          }
                           setBossPostDraft((prev) => (prev ? { ...prev, talentPicked: 'gold_fallback' } : prev));
                           persistRunFnRef.current(false);
                         }}
@@ -21226,8 +21386,10 @@ export function HollowDungeonGame({
                         {talentDone ? (
                           <>
                             <PixelUiIcon name="check" size={12} />
-                            <span>已领取 +50G</span>
+                            <span>{isRush ? '已领取 +15 蜜罐币' : '已领取 +50G'}</span>
                           </>
+                        ) : isRush ? (
+                          '领取满级折算 +15 蜜罐币'
                         ) : (
                           '领取满级折算 +50 金币'
                         )}
@@ -21236,7 +21398,7 @@ export function HollowDungeonGame({
                   ) : (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     {bossPostDraft.talentChoices.map((tKey) => {
-                      const meta = getTalentDisplayMeta(selectedClass, tKey);
+                      const meta = getTalentDisplayMeta(selectedClass, tKey, bRules);
                       const curLv = talents[tKey];
                       const isExclusive = tKey === 'summonMastery';
                       const picked = bossPostDraft.talentPicked === tKey;
@@ -21325,19 +21487,25 @@ export function HollowDungeonGame({
                           <>
                             <PixelUiIcon name="check" size={12} />
                             <span>
-                              {bossPostDraft.weaponPicked === 'skip' ? '已保留原配装' : '已装备新武器'}
+                              {bossPostDraft.weaponPicked === 'skip'
+                                ? bRules.lockStarterWeapon
+                                  ? isRush
+                                    ? '已折算 +15 蜜罐币'
+                                    : '已折算 +35G'
+                                  : '已保留原配装'
+                                : '已装备新武器'}
                             </span>
                           </>
                         ) : bRules.lockStarterWeapon ? (
                           <>
                             <PixelUiIcon name="lock" size={12} />
-                            <span>古钉之锁生效</span>
+                            <span>锈刃之锁生效</span>
                           </>
                         ) : (
                           '请选择 1 把新武器'
                         )}
                       </span>
-                      {!weaponDone && (
+                      {!weaponDone && !bRules.lockStarterWeapon && (
                         <button
                           type="button"
                           onClick={() => {
@@ -21396,7 +21564,11 @@ export function HollowDungeonGame({
                     <div className="px-card flex flex-wrap items-center justify-between gap-2 border-amber-500/60 p-3 text-xs">
                       <span className="inline-flex items-center gap-1.5 font-bold text-amber-200">
                         <PixelUiIcon name="lock" size={13} />
-                        <span>古钉之锁生效：无法更换初始武器，可将本次武器奖励折算为 +35 金币。</span>
+                        <span>
+                          {isRush
+                            ? '锈刃之锁生效：无法更换初始武器，可将本次武器奖励折算为 +15 蜜罐币。'
+                            : '锈刃之锁生效：无法更换初始武器，可将本次武器奖励折算为 +35 金币。'}
+                        </span>
                       </span>
                       <button
                         type="button"
@@ -21406,16 +21578,29 @@ export function HollowDungeonGame({
                           if (!cur || cur.weaponPicked !== null) return;
                           bossPostDraftRef.current = { ...cur, weaponPicked: 'skip' };
                           soundEngine.playClick();
-                          simRef.current.gold += 35;
+                          if (cur.source === 'boss_rush') {
+                            addTownHoneyCoins(15);
+                            setBossRushInfo((prev) => ({
+                              ...prev,
+                              totalHoneyEarned: prev.totalHoneyEarned + 15,
+                            }));
+                            spawnText(simRef.current.px, simRef.current.py - 44, '锈刃之锁折算 +15 蜜罐币!', '#f59e0b', true);
+                          } else {
+                            simRef.current.gold += 35;
+                            setHud((prev) => ({ ...prev, gold: simRef.current.gold }));
+                          }
                           setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: 'skip' } : prev));
+                          persistRunFnRef.current(false);
                         }}
                         className={`px-btn px-3 py-1 text-xs ${weaponDone ? 'opacity-50' : 'px-btn-accent'}`}
                       >
                         {weaponDone ? (
                           <>
                             <PixelUiIcon name="check" size={12} />
-                            <span>已折算 +35G</span>
+                            <span>{isRush ? '已折算 +15 蜜罐币' : '已折算 +35G'}</span>
                           </>
+                        ) : isRush ? (
+                          '领取折算 +15 蜜罐币'
                         ) : (
                           '领取折算 +35 金币'
                         )}
@@ -21617,8 +21802,11 @@ export function HollowDungeonGame({
                         const bRules = getBindingRules();
                         const hpDelta = nb.extraMaxHp - prevBonuses.extraMaxHp;
                         if (hpDelta !== 0) {
-                          const hpCap = bRules.maxHpCap ?? 12;
-                          sim.maxHp = Math.max(1, Math.min(hpCap, sim.maxHp + hpDelta));
+                          const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
+                          sim.maxHp =
+                            hpDelta > 0 && bRules.maxHpCap === null
+                              ? Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + hpDelta))
+                              : Math.max(1, Math.min(hpCap, sim.maxHp + hpDelta));
                           sim.hp = bRules.noHeal
                             ? Math.min(sim.maxHp, sim.hp)
                             : Math.max(1, Math.min(sim.maxHp, sim.hp + Math.max(0, hpDelta)));
@@ -21627,6 +21815,12 @@ export function HollowDungeonGame({
                         if (summonDelta > 0) {
                           sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
                         }
+                        setHud((prev) => ({
+                          ...prev,
+                          hp: sim.hp,
+                          maxHp: sim.maxHp,
+                          maxSummonSlots: sim.maxSummonSlots,
+                        }));
                         setRelicDraftChoices(null);
                         spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
                         triggerRelicSynergyFeedback(prevOwned, nextOwned);

@@ -82,6 +82,7 @@ interface UndoEntry {
   readonly tileAId: string;
   readonly tileBId: string;
   readonly scoreDelta: number;
+  readonly prevMaxCombo: number;
 }
 
 interface SparkleBurst {
@@ -1379,6 +1380,7 @@ export function FurryMahjongMatchModal({
     readonly tileAId: string;
     readonly tileBId: string;
     readonly scoreDelta: number;
+    readonly prevMaxCombo: number;
     readonly remainingAfter: number;
     readonly nextScore: number;
     readonly nextMaxCombo: number;
@@ -1421,7 +1423,12 @@ export function FurryMahjongMatchModal({
     );
     setUndoStack((prev) => [
       ...prev,
-      { tileAId: pending.tileAId, tileBId: pending.tileBId, scoreDelta: pending.scoreDelta },
+      {
+        tileAId: pending.tileAId,
+        tileBId: pending.tileBId,
+        scoreDelta: pending.scoreDelta,
+        prevMaxCombo: pending.prevMaxCombo,
+      },
     ]);
     setMatchingIds(null);
     if (pending.remainingAfter <= 0) {
@@ -1954,6 +1961,7 @@ export function FurryMahjongMatchModal({
           tileAId: firstTile.tileId,
           tileBId: tile.tileId,
           scoreDelta,
+          prevMaxCombo: maxCombo,
           remainingAfter,
           nextScore,
           nextMaxCombo,
@@ -2036,6 +2044,7 @@ export function FurryMahjongMatchModal({
     koiRef.current?.electricHit(0.5, 0.5, '#22d3ee', 10);
     koiRef.current?.electricHit(0.64, 0.52, '#38bdf8', 8);
     setTiles(nextTiles);
+    setUndoStack([]);
     setSelectedId(null);
     setHintIds(null);
     setCombo(0);
@@ -2064,6 +2073,7 @@ export function FurryMahjongMatchModal({
     );
     setUndoStack((prev) => prev.slice(0, -1));
     setScore((prev) => Math.max(0, prev - last.scoreDelta));
+    setMaxCombo(last.prevMaxCombo);
     setSelectedId(null);
     setHintIds(null);
     setCombo(0);

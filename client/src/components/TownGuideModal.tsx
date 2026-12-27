@@ -20,19 +20,9 @@ import {
   ARCADE_META_UPDATED_EVENT,
   DAILY_ARCADE_CHALLENGE_REWARD,
   getArcadeHubSummary,
+  getCanonicalArcadeRosterIds,
 } from '../lib/arcadeMeta';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-
-const GUIDE_ARCADE_ALL_IDS = [
-  'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
-  'cipher', 'liarsBar', 'landlord', 'pacman', 'minesweeper', 'gomoku', 'furry2048',
-  'neonsnake', 'memory', 'galaga', 'tetris', 'archery', 'monopoly', 'whack',
-  'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
-] as const;
-
-const GUIDE_ARCADE_STUDY_IDS: ReadonlySet<string> = new Set([
-  'gaokao', 'csquiz', 'demidovich', 'leetcode100',
-]);
 
 const GUIDE_ARCADE_TITLES: Readonly<Record<string, string>> = {
   dungeon: '福瑞的地牢冒险',
@@ -67,10 +57,10 @@ const GUIDE_ARCADE_TITLES: Readonly<Record<string, string>> = {
 };
 
 function getGuideArcadeRosterIds(): readonly string[] {
-  return EDITION.hasStudyFeatures
-    ? GUIDE_ARCADE_ALL_IDS
-    : GUIDE_ARCADE_ALL_IDS.filter((id) => !GUIDE_ARCADE_STUDY_IDS.has(id));
+  return getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures);
 }
+
+const GUIDE_ARCADE_COUNT = getGuideArcadeRosterIds().length;
 
 function cleanGuideHighlight(raw: string): string {
   return raw
@@ -224,7 +214,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     highlights: [
       '拉面馆 & 海獭奶茶小馆',
       '风语酒馆（凌巽委托板 + 16款扭蛋机）',
-      EDITION.hasStudyFeatures ? '实体像素电玩城（29款内置游戏）' : '实体像素电玩城（25款内置游戏）',
+      `实体像素电玩城（${GUIDE_ARCADE_COUNT}款内置游戏）`,
     ],
     accentBorder: 'border-orange-700/40',
     accentBg: 'bg-orange-100/80',
@@ -267,11 +257,11 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   arcade: {
     badge: '小屋室内',
     tagline: EDITION.hasStudyFeatures
-      ? '可漫步实体像素游艺厅：18台微缩街机、赛车座舱、牌桌与刷题桌'
-      : '可漫步实体像素游艺厅：微缩街机、赛车座舱、弹珠台与桌游牌桌',
+      ? `可漫步实体像素游艺厅：微缩街机、赛车座舱、牌桌与刷题桌，直达 ${GUIDE_ARCADE_COUNT} 款内置游戏`
+      : `可漫步实体像素游艺厅：微缩街机、赛车座舱、弹珠台与桌游牌桌，直达 ${GUIDE_ARCADE_COUNT} 款内置游戏`,
     highlights: EDITION.hasStudyFeatures
-      ? ['18台微缩可互动机台直达29款游戏', 'OutRun赛车舱 / 弹珠台 / 3D跑酷舱', '吉米多维奇 / 力扣100 / 计科抢答台']
-      : ['多台微缩可互动机台直达25款游戏', 'OutRun赛车舱 / 弹珠台 / 3D跑酷舱', '棋牌茶馆 / 街机经典 / 节奏音游'],
+      ? [`多台微缩可互动机台直达 ${GUIDE_ARCADE_COUNT} 款游戏`, 'OutRun赛车舱 / 弹珠台 / 3D跑酷舱', '吉米多维奇 / 力扣100 / 计科抢答台']
+      : [`多台微缩可互动机台直达 ${GUIDE_ARCADE_COUNT} 款游戏`, 'OutRun赛车舱 / 弹珠台 / 3D跑酷舱', '棋牌茶馆 / 街机经典 / 节奏音游'],
     accentBorder: 'border-fuchsia-700/45',
     accentBg: 'bg-fuchsia-100/85',
     accentText: 'text-fuchsia-950',
@@ -450,8 +440,8 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   ramen_interior: {
     badge: '可进建筑',
-    tagline: '福瑞夜市 · 狐狸拉面奶茶馆内部',
-    highlights: ['拜访赤狐拉面老板「阿焰」领每日欢迎礼', '吧台嗦热腾腾豚骨拉面（每日赏金）+ 现摇波霸奶茶', '暖红灯笼角落伴随夜市轻音乐随节拍摇摆'],
+    tagline: '福瑞夜市 · 拉面蓝熊猫拉面馆内部',
+    highlights: ['拜访蓝熊猫店长「拉面」与赤狐主厨「阿焰」领每日欢迎礼', '吧台嗦热腾腾豚骨拉面（每日赏金）+ 现摇波霸奶茶', '暖红灯笼角落伴随夜市轻音乐随节拍摇摆'],
     accentBorder: 'border-amber-700/50',
     accentBg: 'bg-amber-100/85',
     accentText: 'text-amber-950',
@@ -529,12 +519,12 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
     id: 'arcade',
     icon: 'arcade',
-    title: EDITION.hasStudyFeatures ? '29 款全品类像素电玩城' : '25 款全品类像素电玩城',
+    title: `${GUIDE_ARCADE_COUNT} 款全品类像素电玩城`,
     category: '街机娱乐',
     desc: EDITION.hasStudyFeatures
-      ? '集结 6 室机关密室解谜、100 道计科期末真题（10 大科目）、福瑞霓虹像素弹珠台、星光泡泡龙、21点茶馆、OutRun 像素赛车、3D 星穹滑翔跑酷、躺平发育·猛鬼宿舍、福瑞的地牢冒险等 29 款内置游戏！'
-      : '集结 6 室机关密室解谜、福瑞霓虹像素弹珠台、星光泡泡龙、21点茶馆、OutRun 像素赛车、3D 星穹滑翔跑酷、躺平发育·猛鬼宿舍、福瑞的地牢冒险等 25 款内置游戏！',
-    badgeText: EDITION.hasStudyFeatures ? '29 款内置游戏' : '25 款内置游戏',
+      ? `集结 6 室机关密室解谜、100 道计科期末真题（10 大科目）、福瑞霓虹像素弹珠台、星光泡泡龙、21点茶馆、OutRun 像素赛车、3D 星穹滑翔跑酷、躺平发育·猛鬼宿舍、福瑞的地牢冒险等 ${GUIDE_ARCADE_COUNT} 款内置游戏！`
+      : `集结 6 室机关密室解谜、福瑞霓虹像素弹珠台、星光泡泡龙、21点茶馆、OutRun 像素赛车、3D 星穹滑翔跑酷、躺平发育·猛鬼宿舍、福瑞的地牢冒险等 ${GUIDE_ARCADE_COUNT} 款内置游戏！`,
+    badgeText: `${GUIDE_ARCADE_COUNT} 款内置游戏`,
     modal: 'arcade',
   },
   {
@@ -608,8 +598,8 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     title: `${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就殿堂`,
     category: '荣誉收藏',
     desc: EDITION.hasStudyFeatures
-      ? `横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就勋章，达成即可领取蜜罐币！`
-      : `横跨漫游、垂钓、种植、25 款街机、地牢、羁绊与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就勋章，达成即可领取蜜罐币！`,
+      ? `横跨漫游、垂钓、种植、${GUIDE_ARCADE_COUNT} 款街机、地牢、羁绊、刷题与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就勋章，达成即可领取蜜罐币！`
+      : `横跨漫游、垂钓、种植、${GUIDE_ARCADE_COUNT} 款街机、地牢、羁绊与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就勋章，达成即可领取蜜罐币！`,
     badgeText: `${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就`,
     modal: 'trophy',
   },

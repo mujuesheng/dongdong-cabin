@@ -14,6 +14,7 @@ import {
   isPositionWalkable,
   moveWithCollision,
   OUTDOOR_COLLISIONS,
+  type ZoneCollisionMap,
 } from './collision';
 import type { CharacterSpecies } from './character';
 import {
@@ -617,6 +618,47 @@ const dialogueCursor: Record<TownNpcId, number> = {
   mingsu: 0,
 };
 
+function hasBuiltProject(
+  builtProjects: ReadonlySet<string> | readonly string[] | undefined,
+  id: string
+): boolean {
+  if (!builtProjects) return false;
+  if (Array.isArray(builtProjects)) return builtProjects.includes(id);
+  return (builtProjects as ReadonlySet<string>).has(id);
+}
+
+function resolveNpcZoneCollision(
+  zone: TownNpcZone,
+  collisionMap?: ZoneCollisionMap,
+  builtProjects?: ReadonlySet<string> | readonly string[]
+): ZoneCollisionMap {
+  if (collisionMap) return collisionMap;
+  if (zone === 'hotspring' && hasBuiltProject(builtProjects, 'sakura_gazebo')) {
+    return {
+      ...OUTDOOR_COLLISIONS.hotspring,
+      blocked: [
+        ...OUTDOOR_COLLISIONS.hotspring.blocked,
+        { x: 498, y: 236, w: 104, h: 38 },
+      ],
+    };
+  }
+  if (zone === 'yard') {
+    const hasFountain = hasBuiltProject(builtProjects, 'golden_fountain');
+    const hasMonument = hasBuiltProject(builtProjects, 'furry_golden_monument');
+    if (hasFountain || hasMonument) {
+      return {
+        ...OUTDOOR_COLLISIONS.yard,
+        blocked: [
+          ...OUTDOOR_COLLISIONS.yard.blocked,
+          ...(hasFountain ? [{ x: 96, y: 260, w: 52, h: 20 }] : []),
+          ...(hasMonument ? [{ x: 548, y: 262, w: 28, h: 18 }] : []),
+        ],
+      };
+    }
+  }
+  return OUTDOOR_COLLISIONS[zone];
+}
+
 /**
  * Spawns the living wandering NPCs currently outdoors in a given zone.
  * Automatically filters out residents who are currently visiting Windwhisper Tavern
@@ -629,11 +671,13 @@ export function createZoneNpcs(
     hideDongdong?: boolean;
     hideMingsu?: boolean;
     playerSpecies?: CharacterSpecies;
+    builtProjects?: ReadonlySet<string> | readonly string[];
+    collisionMap?: ZoneCollisionMap;
   }
 ): TownNpcRuntime[] {
   const snapshot = getLivingWorldSnapshot(skyMode);
   const liveCtx = snapshot.dialogueContext ?? getLivingDialogueContext(skyMode);
-  const colMap = OUTDOOR_COLLISIONS[zone];
+  const colMap = resolveNpcZoneCollision(zone, options?.collisionMap, options?.builtProjects);
 
   // Prevent spawning a twin of the player when controlling any named living friend!
   const playerSpecies = options?.playerSpecies;
@@ -887,6 +931,8 @@ export function createZoneNpcs(
         initialStorySpot.x,
         initialStorySpot.y,
         idx,
+        undefined,
+        colMap,
       );
       target.x = pt.x;
       target.y = pt.y;
@@ -906,8 +952,9 @@ function resolveWalkableStagePoint(
   zone: TownNpcZone,
   rawX: number,
   rawY: number,
+  collisionMap?: ZoneCollisionMap,
 ): { x: number; y: number } {
-  const colMap = OUTDOOR_COLLISIONS[zone];
+  const colMap = collisionMap ?? OUTDOOR_COLLISIONS[zone];
   const cx = Math.max(24, Math.min(616, rawX));
   const cy = Math.max(200, Math.min(344, rawY));
   if (isPositionWalkable(cx, cy, colMap)) return { x: cx, y: cy };
@@ -925,20 +972,21 @@ function resolvePinnedQuestNpcPoint(
   anchorY: number,
   slotIdx: number,
   playerPos?: { readonly x: number; readonly y: number },
+  collisionMap?: ZoneCollisionMap,
 ): { x: number; y: number } {
   if (slotIdx === 0) {
-    return resolveWalkableStagePoint(zone, anchorX, anchorY);
+    return resolveWalkableStagePoint(zone, anchorX, anchorY, collisionMap);
   }
   const baseY = anchorY + 2;
-  const primary = resolveWalkableStagePoint(zone, anchorX - 24, baseY);
+  const primary = resolveWalkableStagePoint(zone, anchorX - 24, baseY, collisionMap);
   if (!playerPos || Math.hypot(primary.x - playerPos.x, primary.y - playerPos.y) >= 20) {
     return primary;
   }
   const candidates = [
-    resolveWalkableStagePoint(zone, anchorX + 24, baseY),
-    resolveWalkableStagePoint(zone, anchorX - 44, baseY),
-    resolveWalkableStagePoint(zone, anchorX + 44, baseY),
-    resolveWalkableStagePoint(zone, anchorX - 24, baseY + 18),
+    resolveWalkableStagePoint(zone, anchorX + 24, baseY, collisionMap),
+    resolveWalkableStagePoint(zone, anchorX - 44, baseY, collisionMap),
+    resolveWalkableStagePoint(zone, anchorX + 44, baseY, collisionMap),
+    resolveWalkableStagePoint(zone, anchorX - 24, baseY + 18, collisionMap),
   ];
   let best = primary;
   let bestDist = Math.hypot(primary.x - playerPos.x, primary.y - playerPos.y);
@@ -980,8 +1028,8 @@ function resolvePinnedQuestNpcIds(
  * roaming area so residents stroll organically in all directions instead of
  * pacing robotically on a 1D rail!
  */
-function pickOrganicRoamTarget(npc: TownNpcRuntime): void {
-  const colMap = OUTDOOR_COLLISIONS[npc.zone];
+function pickOrganicRoamTarget(npc: TownNpcRuntime, collisionMap?: ZoneCollisionMap): void {
+  const colMap = collisionMap ?? OUTDOOR_COLLISIONS[npc.zone];
   const spanX = Math.max(12, npc.maxX - npc.minX);
   const spanY = Math.max(6, npc.maxY - npc.minY);
   let bestX = npc.x;
@@ -1017,6 +1065,8 @@ export interface UpdateZoneNpcsOptions {
   readonly zone?: TownNpcZone;
   readonly playerPos?: { readonly x: number; readonly y: number };
   readonly storySpot?: ActiveStoryGroundSpot | null;
+  readonly builtProjects?: ReadonlySet<string> | readonly string[];
+  readonly collisionMap?: ZoneCollisionMap;
 }
 
 /**
@@ -1055,12 +1105,18 @@ export function updateZoneNpcs(
       npc.pauseTimer = Math.max(npc.pauseTimer, 0.45);
       const stageIdx = stagedIds.indexOf(npc.id);
       if (stageIdx >= 0) {
+        const stageColMap = resolveNpcZoneCollision(
+          npc.zone,
+          options?.collisionMap,
+          options?.builtProjects,
+        );
         const pt = resolvePinnedQuestNpcPoint(
           npc.zone,
           cutscene.triggerX,
           cutscene.triggerY,
           stageIdx,
           playerPos,
+          stageColMap,
         );
         npc.x = pt.x;
         npc.y = pt.y;
@@ -1088,6 +1144,21 @@ export function updateZoneNpcs(
   const cuicuishaLeader = npcs.find((n) => n.id === 'cuicuisha') ?? null;
 
   for (const npc of npcs) {
+    const colMap = resolveNpcZoneCollision(
+      npc.zone,
+      options?.collisionMap,
+      options?.builtProjects,
+    );
+
+    // If a newly built landmark now occupies the NPC's tile, nudge them smoothly to the nearest walkable spot
+    if (!isPositionWalkable(npc.x, npc.y, colMap)) {
+      const safe = findNearestWalkable(npc.x, npc.y, colMap, 48);
+      if (safe) {
+        npc.x = safe.x;
+        npc.y = safe.y;
+      }
+    }
+
     // Option A: Quest-giver NPC waits calmly at the golden [!] trigger spot ready to talk
     const pinIdx = pinnedQuestIds.indexOf(npc.id);
     if (activeStorySpot && pinIdx >= 0) {
@@ -1097,6 +1168,7 @@ export function updateZoneNpcs(
         activeStorySpot.y,
         pinIdx,
         options?.playerPos,
+        colMap,
       );
       npc.x = pt.x;
       npc.y = pt.y;
@@ -1120,7 +1192,6 @@ export function updateZoneNpcs(
     // Tethered inseparable companion steering: 东东 always stays warmly beside 脆脆鲨
     // with Schmitt-trigger hysteresis, proportional speed matching, and side-lock (ZERO chattering!).
     if (npc.id === 'dongdong' && cuicuishaLeader) {
-      const colMap = OUTDOOR_COLLISIONS[npc.zone];
       const leaderMoving = cuicuishaLeader.pauseTimer <= 0 && cuicuishaLeader.curSpeed > 4;
 
       // Keep trailing side locked while leader is paused/glancing so casual head-turns never teleport target 48px!
@@ -1236,7 +1307,7 @@ export function updateZoneNpcs(
       }
       if (npc.pauseTimer <= 0) {
         npc.idlePose = null;
-        pickOrganicRoamTarget(npc);
+        pickOrganicRoamTarget(npc, colMap);
       }
       continue;
     }
@@ -1253,7 +1324,6 @@ export function updateZoneNpcs(
       continue;
     }
 
-    const colMap = OUTDOOR_COLLISIONS[npc.zone];
     const stepLen = Math.min(dist, npc.curSpeed * dt);
     const vx = (dx / dist) * stepLen;
     const vy = (dy / dist) * stepLen;

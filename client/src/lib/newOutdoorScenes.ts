@@ -1,7 +1,7 @@
 /**
  * Museum-grade native 1280×720 hi-res pixel-art outdoor scene renderers
  * for 《东东的小屋》 (Stardew Valley / Eastward / Sea of Stars density):
- *   1. `drawHotSpringScene`   — 樱花温泉山谷 (Sakura Onsen, Observatory Deck & Campfire)
+ *   1. `drawHotSpringScene`   — 樱花温泉山谷 (Sakura Onsen & Observatory Deck)
  *   2. `drawNightMarketScene` — 福瑞夜市一条街 (Fox Ramen & Boba, Gachapon Boutique & RF's Starstring Magic Shop)
  *
  * Called while `ctx` is scaled 2× for 640×360 world coordinates; each renderer wraps its
@@ -34,7 +34,8 @@ export type SceneSkyMode = 'day' | 'sunset' | 'night';
 export interface HotSpringSceneOptions {
   skyMode: SceneSkyMode;
   soaking: boolean;
-  marshmallowState: 'idle' | 'roasting' | 'golden';
+  /** @deprecated Hotspring campfire permanently removed; kept optional for caller compatibility. */
+  marshmallowState?: 'idle' | 'roasting' | 'golden';
   timeMs: number;
   season?: TownSeason;
   reducedMotion?: boolean;
@@ -427,7 +428,7 @@ const NIGHT_MARKET_UPPER_LAMPS: readonly (readonly [number, number, number, numb
 ];
 
 /**
- * Hot Spring golden-hour rim accents & evening warm stepped-pixel lantern/campfire pools.
+ * Hot Spring golden-hour rim accents & evening warm stepped-pixel lantern/deck pools.
  */
 function drawHotSpringGoldenHourAndEveningLighting(
   ctx: CanvasRenderingContext2D,
@@ -466,7 +467,7 @@ function drawHotSpringGoldenHourAndEveningLighting(
     ctx.globalAlpha = 1;
   }
 
-  // 2. Crisp Evening Warm Stepped-Pixel Lantern, Deck & Campfire Pools (sunset & night)
+  // 2. Crisp Evening Warm Stepped-Pixel Lantern & Deck Pools (sunset & night)
   if (skyMode !== 'day') {
     const modeScale = skyMode === 'night' ? 1.0 : 0.62;
     const winterBoost = season === 'winter' ? 1.12 : 1.0;
@@ -493,11 +494,11 @@ function drawHotSpringAmbientMotes(
   ctx.save();
 
   if (skyMode !== 'day' && season !== 'summer') {
-    // Evening lantern-attracted warm golden motes / moonlit frost glints (so every season glows at night!)
+    // Evening lantern-attracted warm golden motes / moonlit frost glints around pool & observatory deck
     const moteCount = skyMode === 'night' ? 10 : 7;
     for (let i = 0; i < moteCount; i++) {
-      const anchorX = i < 6 ? 210 + i * 86 : 1015 + (i - 6) * 44;
-      const anchorY = i < 6 ? 278 + (i % 3) * 58 : 448 + (i % 2) * 54;
+      const anchorX = i < 6 ? 210 + i * 86 : 856 + (i - 6) * 52;
+      const anchorY = i < 6 ? 278 + (i % 3) * 58 : 322 + (i % 2) * 44;
       const mx = Math.round(anchorX + Math.sin(t * 1.15 + i * 2.1) * 20);
       const my = Math.round(anchorY + Math.cos(t * 1.35 + i * 1.7) * 14);
       const pulse = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.8 + i * 1.9));
@@ -3400,7 +3401,7 @@ export function drawHotSpringScene(
     }
   }
 
-  // 8b. Golden-Hour Rim Accents, Stepped Evening Warm Lantern/Campfire Pools & Subtle Valley Ambient Motes
+  // 8b. Golden-Hour Rim Accents, Stepped Evening Warm Lantern/Deck Pools & Subtle Valley Ambient Motes
   drawHotSpringGoldenHourAndEveningLighting(ctx, skyMode, season, particleTimeMs);
   drawHotSpringAmbientMotes(ctx, skyMode, season, particleTimeMs);
 

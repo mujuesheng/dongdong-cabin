@@ -158,8 +158,8 @@ export const STUDIO_WORLD_TRACKS: Readonly<Record<StudioWorldTrackId, StudioWorl
     ),
     sunroom: makeWorldTrack(
       'sunroom',
-      '玻璃花房',
-      '星穹玻璃花房 · Midsummer Sky',
+      '星穹展馆',
+      '星穹观星展馆 · Midsummer Sky',
       'Midsummer Sky',
       'Midsummer Sky.mp3',
       './music/sunroom.mp3',

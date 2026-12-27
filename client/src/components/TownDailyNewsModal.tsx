@@ -37,6 +37,7 @@ import {
   getDynamicTownHeadlines,
   getFreshCropStock,
 } from '../lib/townGameplayLoop';
+import { MAIN_STORY_CHANGED_EVENT } from '../lib/mainStoryScript';
 import {
   ARCADE_META_UPDATED_EVENT,
   DAILY_ARCADE_CHALLENGE_REWARD,
@@ -729,10 +730,10 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
   {
     id: 'attic_404_door',
     icon: 'door',
-    title: '阁楼 404 幽灵奇异门',
-    tag: '神秘彩蛋',
-    body: '推开小屋二楼阁楼角落那扇若隐若现的「404 奇异门」，仿佛踏入星雾笼罩的午夜像素异空间——小心门缝里探出的神秘注视与意想不到的彩蛋页面！',
-    hint: '小贴士：胆子大的冒险者不妨在夜深人静时去二楼阁楼亲自敲门一探究竟。',
+    title: '阁楼 404 号门 · 躺平发育猛鬼宿舍',
+    tag: '诡异副本',
+    body: '推开小屋二楼阁楼角落那扇「404 号宿舍门」，即可直通反向塔防生存副本《躺平发育·猛鬼宿舍》——抢床关门躺平赚金币、升床升门建炮台，或亲自化身猎梦者破门出击！',
+    hint: '小贴士：前两波优先升级床铺与铁门再补防御炮台，蜜罐商店里的开局金币升级性价比最高。',
     jumpZone: 'loft',
     jumpLabel: '去二楼阁楼',
   },
@@ -1086,6 +1087,8 @@ export function TownDailyNewsModal({
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     window.addEventListener(ARCADE_META_UPDATED_EVENT, onSync);
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
+    window.addEventListener('furrytown:save-slot-changed', onSync);
     window.addEventListener('dongdong:coins-changed', onSync);
     return () => {
       window.removeEventListener('storage', onSync);
@@ -1093,6 +1096,8 @@ export function TownDailyNewsModal({
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, onSync);
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
+      window.removeEventListener('furrytown:save-slot-changed', onSync);
       window.removeEventListener('dongdong:coins-changed', onSync);
     };
   }, [open, refreshLive]);

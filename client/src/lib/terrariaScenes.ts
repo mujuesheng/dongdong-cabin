@@ -8,6 +8,7 @@ import {
   type HdSceneId,
 } from './hdSceneBackdrop';
 import { loadGameSettings } from './gameSettings';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import { drawHdSceneLiveMotion, drawSwayingIndependentTree, resolveCanonicalTrainVisuals } from './hdSceneLiveMotion';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
@@ -253,6 +254,7 @@ export interface OutdoorRenderState {
   trainProgress: number | null;
   trainDocked?: boolean;
   soaking?: boolean;
+  /** @deprecated Hotspring campfire permanently removed; kept optional for caller compatibility. */
   marshmallowState?: 'idle' | 'roasting' | 'golden';
   gachaSpinning?: boolean;
   autoManaged?: boolean;
@@ -809,7 +811,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     }
 
     // L3b: Apply consistent Sunset / Moonlight atmospheric grading over terrain, buildings & trees
-    // (leaves the real starry sky & sunset clouds pure AND leaves Layer 4 emissive windows/lamps/campfire brightly glowing!)
+    // (leaves the real starry sky & sunset clouds pure AND leaves Layer 4 emissive windows/lamps brightly glowing!)
     const effectivePhase = s.zone === 'market' ? 'night' : s.skyMode;
     if (s.zone !== 'market') {
       applyOutdoorTerrainTimeGrade(ctx, WORLD_W, WORLD_H, s.skyMode);
@@ -820,8 +822,8 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     // L3c: Crisp stepped-pixel evening lantern & warm window glow pools (zero shadowBlur / zero gradient alloc)
     drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], effectivePhase, fxTimeMs, reducedMotion);
 
-    // L4: Pure-additive live atmospheric motion & warm emissive lights ON TOP (campfire flames, glowing windows/lamps, steam, water glints)
-    drawHdSceneLiveMotion(ctx, outdoorSceneId, fxTimeMs, s.skyMode, { season });
+    // L4: Pure-additive live atmospheric motion & warm emissive lights ON TOP (glowing windows/lamps, steam, water glints)
+    drawHdSceneLiveMotion(ctx, outdoorSceneId, fxTimeMs, effectivePhase, { season });
 
     // L4b: Layered integer-pixel seasonal weather particles (2-tone sakura, blinking fireflies/sun-motes, 3x2/2x3 maple leaves, parallax snow)
     if (weatherParticlesEnabled) {
@@ -838,7 +840,6 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     drawHotSpringScene(ctx, {
       skyMode: s.skyMode,
       soaking: Boolean(s.soaking),
-      marshmallowState: s.marshmallowState ?? 'idle',
       season,
       timeMs: s.timeMs,
       reducedMotion: s.reducedMotion,
@@ -847,7 +848,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
   }
   if (s.zone === 'market') {
     drawNightMarketScene(ctx, {
-      skyMode: s.skyMode,
+      skyMode: 'night',
       gachaSpinning: Boolean(s.gachaSpinning),
       season,
       timeMs: s.timeMs,
@@ -1120,15 +1121,16 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
 
   if (hdIndoorDrawn) {
     if (s.room === 'living') {
+      const indoorFxTimeMs = isPixelcoreReducedMotion() ? 0 : s.timeMs;
       // Live dancing fireplace hearth flames + flickering mantel candles (or dim firebox when extinguished!)
       if (s.fireOn) {
-        drawHdSceneLiveMotion(ctx, targetSceneId, s.timeMs, s.skyMode, {
+        drawHdSceneLiveMotion(ctx, targetSceneId, indoorFxTimeMs, s.skyMode, {
           fireOn: true,
           livingTheme: s.decor.fireplace,
         });
       } else {
         rect(ctx, 368, 152, 42, 34, 'rgba(15, 10, 12, 0.72)');
-        drawHdSceneLiveMotion(ctx, targetSceneId, s.timeMs, s.skyMode, {
+        drawHdSceneLiveMotion(ctx, targetSceneId, indoorFxTimeMs, s.skyMode, {
           fireOn: false,
           livingTheme: s.decor.fireplace,
         });

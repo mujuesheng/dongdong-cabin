@@ -1558,7 +1558,6 @@ export function PixelOutdoorWorld({
   const [fishingModalOpen, setFishingModalOpen] = useState(false);
   const [soaking, setSoaking] = useState(false);
   const wasInOnsenWaterRef = useRef(false);
-  const [marshmallowState, setMarshmallowState] = useState<'idle' | 'roasting' | 'golden'>('idle');
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const trainProgressRef = useRef<number | null>(null);
@@ -1788,6 +1787,8 @@ export function PixelOutdoorWorld({
       hideDongdong: character.species === 'dongdong',
       hideMingsu: character.species === 'mingsu',
       playerSpecies: character.species,
+      builtProjects,
+      collisionMap: getOutdoorZoneCollision(zone, builtProjects),
     })
   );
   const hoveredNpcIdRef = useRef<string | null>(null);
@@ -1850,7 +1851,6 @@ export function PixelOutdoorWorld({
     autoManaged: farmState.autoManaged,
     fishing: fishingModalOpen,
     soaking,
-    marshmallowState,
     trainDocked: trainPhase === 'docked',
     character,
     pet,
@@ -1876,7 +1876,6 @@ export function PixelOutdoorWorld({
     autoManaged: farmState.autoManaged,
     fishing: fishingModalOpen,
     soaking,
-    marshmallowState,
     trainDocked: trainPhase === 'docked',
     character,
     pet,
@@ -2036,7 +2035,6 @@ export function PixelOutdoorWorld({
   useEffect(() => {
     setSoaking(false);
     wasInOnsenWaterRef.current = false;
-    setMarshmallowState('idle');
     treeShakeParticlesRef.current = [];
     const runAutoFarmTick = () => {
       if (isTitleScreenActive()) {
@@ -2287,14 +2285,16 @@ export function PixelOutdoorWorld({
   // Living world organic NPC refresh: re-sync outdoor residents when sky phase or player species changes or every ~55s
   // so NPCs organically head to Windwhisper Tavern/Ramen Shop and NPC Dongdong/MingSu auto-hide when player plays as them!
   useEffect(() => {
-    const opts = {
+    const buildNpcOpts = () => ({
       hideDongdong: character.species === 'dongdong',
       hideMingsu: character.species === 'mingsu',
       playerSpecies: character.species,
-    };
-    npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone, skyMode);
+      builtProjects: stateRef.current.builtProjects,
+      collisionMap: getOutdoorZoneCollision(zone, stateRef.current.builtProjects),
+    });
+    npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, buildNpcOpts()), zone, skyMode);
     const id = window.setInterval(() => {
-      const freshNpcs = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone, skyMode);
+      const freshNpcs = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, buildNpcOpts()), zone, skyMode);
       const prevById = new Map(npcsRef.current.map((npc) => [npc.id, npc]));
       npcsRef.current = clampZoneNpcsInBounds(
         freshNpcs.map((fresh) => {
@@ -2354,6 +2354,8 @@ export function PixelOutdoorWorld({
         hideDongdong: character.species === 'dongdong',
         hideMingsu: character.species === 'mingsu',
         playerSpecies: character.species,
+        builtProjects: stateRef.current.builtProjects,
+        collisionMap: getOutdoorZoneCollision(zone, stateRef.current.builtProjects),
       }),
       zone,
       skyMode
@@ -2936,6 +2938,8 @@ export function PixelOutdoorWorld({
       updateZoneNpcs(npcsToUpdate, dtMs / 1000, {
         zone: s.zone,
         playerPos: { x: av.x, y: av.y },
+        builtProjects: s.builtProjects,
+        collisionMap: colMap,
       });
       if (skipButlerStoryPin) {
         const butler = npcsRef.current.find((n) => n.id === 'fox_shopkeeper');
@@ -3263,7 +3267,6 @@ export function PixelOutdoorWorld({
           autoManaged: s.autoManaged,
           fishing: s.fishing,
           soaking: s.soaking,
-          marshmallowState: s.marshmallowState,
           trainProgress: trainProgressRef.current,
           trainDocked: s.trainDocked,
           season: s.season,
@@ -3804,7 +3807,7 @@ export function PixelOutdoorWorld({
         ctx.imageSmoothingEnabled = false;
         renderOutdoorHiResOverlay(ctx, {
           zone: s.zone,
-          skyMode: s.skyMode,
+          skyMode: s.zone === 'market' ? 'night' : s.skyMode,
           timeMs,
           musicPlaying: !s.bgmMuted,
           season: s.season,

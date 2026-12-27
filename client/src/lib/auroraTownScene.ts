@@ -4102,7 +4102,7 @@ export function renderAuroraForegroundParticles(
 ): void {
   const t = timeMs / 1000;
   const fxT = isPixelcoreReducedMotion() ? 0 : t;
-  const windGust = Math.sin(t * 0.38) * 14 + Math.sin(t * 0.92 + 1.1) * 5;
+  const windGust = Math.sin(fxT * 0.38) * 14 + Math.sin(fxT * 0.92 + 1.1) * 5;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -4127,9 +4127,9 @@ export function renderAuroraForegroundParticles(
   // 1. Mid-depth crisp 1×1 integer-pixel snowflakes
   for (let i = 0; i < AURORA_MID_SNOW_SEEDS.length; i++) {
     const sf = AURORA_MID_SNOW_SEEDS[i]!;
-    const rawX = sf.x0 + t * sf.driftX + windGust * 0.72 + Math.sin(t * sf.swayFreq + sf.phase) * sf.swayAmp;
+    const rawX = sf.x0 + fxT * sf.driftX + windGust * 0.72 + Math.sin(fxT * sf.swayFreq + sf.phase) * sf.swayAmp;
     const x = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
-    const y = Math.round((sf.y0 + t * sf.speedY) % AURORA_H);
+    const y = Math.round((sf.y0 + fxT * sf.speedY) % AURORA_H);
     ctx.globalAlpha = sf.isBright ? 0.84 : 0.64;
     ctx.fillStyle = sf.isBright ? '#ffffff' : '#e0f2fe';
     ctx.fillRect(x, y, 1, 1);
@@ -4138,9 +4138,9 @@ export function renderAuroraForegroundParticles(
   // 2. Near-depth crisp 2×2 integer-pixel snowflakes & tiny crystal frost glints
   for (let i = 0; i < AURORA_NEAR_SNOW_SEEDS.length; i++) {
     const sf = AURORA_NEAR_SNOW_SEEDS[i]!;
-    const rawX = sf.x0 + t * sf.driftX + windGust + Math.sin(t * sf.swayFreq + sf.phase) * sf.swayAmp;
+    const rawX = sf.x0 + fxT * sf.driftX + windGust + Math.sin(fxT * sf.swayFreq + sf.phase) * sf.swayAmp;
     const x = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
-    const y = Math.round((sf.y0 + t * sf.speedY) % AURORA_H);
+    const y = Math.round((sf.y0 + fxT * sf.speedY) % AURORA_H);
     ctx.globalAlpha = sf.isBright ? 0.92 : 0.78;
     ctx.fillStyle = sf.isBright ? '#ffffff' : '#f0f9ff';
     ctx.fillRect(x, y, 2, 2);
@@ -4156,10 +4156,10 @@ export function renderAuroraForegroundParticles(
   const moteCount = skyMode === 'night' ? 28 : 18;
   for (let m = 0; m < moteCount; m++) {
     const mt = AURORA_MOTE_SEEDS[m]!;
-    const rawX = mt.x0 + Math.sin(t * 0.7 + mt.phase) * 13;
+    const rawX = mt.x0 + Math.sin(fxT * 0.7 + mt.phase) * 13;
     const mx = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
-    const my = Math.round(150 + (((mt.y0 - t * 4.5) % 190) + 190) % 190);
-    const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3.4 + mt.phase * 1.1));
+    const my = Math.round(150 + (((mt.y0 - fxT * 4.5) % 190) + 190) % 190);
+    const tw = 0.25 + 0.75 * Math.abs(Math.sin(fxT * 3.4 + mt.phase * 1.1));
     ctx.globalAlpha = tw * AURORA_MOTE_ALPHAS[mt.colIdx]!;
     ctx.fillStyle = AURORA_MOTE_COLORS[mt.colIdx]!;
     ctx.fillRect(mx, my, 2, 2);

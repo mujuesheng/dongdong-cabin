@@ -1374,6 +1374,10 @@ export function CabinPage() {
     setSideQuestId(null);
     setLorePickup(null);
     setZoneLockToast(null);
+    setTreasureOpen(false);
+    setDailyNewsOpen(false);
+    setPassportOpen(false);
+    setGuideOpen(false);
     setSaveSlotEpoch((n) => n + 1);
     refreshAchievements();
     if (typeof window !== 'undefined') {
@@ -2406,6 +2410,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载星尘寻宝图中..." />}>
             <TreasureHuntModal
+              key={saveSlotEpoch}
               open={treasureOpen}
               onClose={() => {
                 setTreasureOpen(false);
@@ -2570,6 +2575,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载小镇居民护照中..." />}>
             <TownPassportModal
+              key={saveSlotEpoch}
               open={passportOpen}
               character={character}
               pet={pet}
@@ -2651,6 +2657,7 @@ export function CabinPage() {
             }
           >
             <TownGuideModal
+              key={saveSlotEpoch}
               open={guideOpen}
               onClose={() => setGuideOpen(false)}
               onJumpZone={(z) => navigateToZone(z)}
@@ -2824,6 +2831,7 @@ export function CabinPage() {
             }
           >
             <TownDailyNewsModal
+              key={saveSlotEpoch}
               open={dailyNewsOpen}
               onClose={() => {
                 setDailyNewsOpen(false);

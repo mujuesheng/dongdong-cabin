@@ -4488,7 +4488,7 @@ export function renderMapleForegroundParticles(
 ): void {
   const t = timeMs / 1000;
   const fxT = isPixelcoreReducedMotion() ? 0 : t;
-  const windGust = Math.sin(t * 0.42) * 34 + Math.sin(t * 1.07 + 0.8) * 12;
+  const windGust = Math.sin(fxT * 0.42) * 34 + Math.sin(fxT * 1.07 + 0.8) * 12;
   beginHiRes(ctx);
 
   // Foreground corner autumn maples drawn AFTER actors so characters never walk in front of south-rooted trunks
@@ -4505,10 +4505,10 @@ export function renderMapleForegroundParticles(
   // Foreground swirling crimson, amber & gold 5-lobe pixel maple leaves (zero per-frame allocs!)
   for (let i = 0; i < MAPLE_FG_LEAF_SEEDS.length; i++) {
     const lf = MAPLE_FG_LEAF_SEEDS[i]!;
-    const rawX = lf.x0 - t * lf.speedX + windGust * lf.gustWeight + Math.sin(t * lf.swayFreq + lf.phase) * lf.swayAmp;
+    const rawX = lf.x0 - fxT * lf.speedX + windGust * lf.gustWeight + Math.sin(fxT * lf.swayFreq + lf.phase) * lf.swayAmp;
     const x = Math.round(((rawX % HIRES_W) + HIRES_W) % HIRES_W);
-    const y = Math.round((lf.y0 + t * lf.speedY) % HIRES_H);
-    const tilt = Math.sin(t * 3.6 + lf.phase);
+    const y = Math.round((lf.y0 + fxT * lf.speedY) % HIRES_H);
+    const tilt = Math.sin(fxT * 3.6 + lf.phase);
     const pair = MAPLE_FG_LEAF_PAIRS[lf.colIdx]!;
     drawHiResMapleLeaf(ctx, x, y, pair[0], pair[1], lf.size === 2 ? 1.5 : 1, tilt);
   }
@@ -4521,7 +4521,7 @@ export function renderMapleForegroundParticles(
       const p = Math.min(1, lf.life / lf.maxLife);
       const alpha = Math.max(0, 1 - p * p);
       ctx.globalAlpha = alpha;
-      const tilt = Math.sin(t * 5.2 + lf.phase);
+      const tilt = Math.sin(fxT * 5.2 + lf.phase);
       drawHiResMapleLeaf(ctx, lf.x * 2, lf.y * 2, lf.color, lf.hiColor, Math.max(1, lf.size), tilt);
     }
     ctx.restore();
@@ -4532,9 +4532,9 @@ export function renderMapleForegroundParticles(
   ctx.save();
   for (let m = 0; m < moteCount; m++) {
     const mt = MAPLE_MOTE_SEEDS[m]!;
-    const mx = Math.round((((mt.x0 + Math.sin(t * 0.8 + mt.phase) * 26) % HIRES_W) + HIRES_W) % HIRES_W);
-    const my = Math.round(310 + (((mt.y0 - t * 10) % 380) + 380) % 380);
-    const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3.6 + mt.phase * 1.19));
+    const mx = Math.round((((mt.x0 + Math.sin(fxT * 0.8 + mt.phase) * 26) % HIRES_W) + HIRES_W) % HIRES_W);
+    const my = Math.round(310 + (((mt.y0 - fxT * 10) % 380) + 380) % 380);
+    const tw = 0.25 + 0.75 * Math.abs(Math.sin(fxT * 3.6 + mt.phase * 1.19));
     const col = MAPLE_MOTE_COLORS[mt.colIdx]!;
     ctx.globalAlpha = tw * 0.86;
     rect(ctx, mx, my, 3, 3, col);
@@ -4640,13 +4640,14 @@ export function renderMapleLightingPass(
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
   const t = timeMs / 1000;
+  const fxT = reducedMotion ? 0 : t;
   const isDay = skyMode === 'day';
   const isSunset = skyMode === 'sunset';
   const poolScale = isDay ? 0.26 : isSunset ? 0.78 : 1.0;
   const shaftRgb = isDay ? '255, 226, 156' : isSunset ? '255, 162, 92' : '168, 206, 255';
   const streamSpecRgb = isDay ? '255, 232, 168' : isSunset ? '255, 168, 92' : '255, 152, 84';
-  const skyDrift1 = Math.sin(t * 0.55) * 8;
-  const skyDrift2 = Math.cos(t * 0.48 + 1.4) * 10;
+  const skyDrift1 = Math.sin(fxT * 0.55) * 8;
+  const skyDrift2 = Math.cos(fxT * 0.48 + 1.4) * 10;
 
   const maplePools: NonNullable<PixelcoreLightingPreset['pools']> = [
     // Vermilion drum bridge lanterns flanking the koi stream

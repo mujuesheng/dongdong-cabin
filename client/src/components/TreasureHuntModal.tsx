@@ -180,11 +180,19 @@ export function TreasureHuntModal({
     setIsShaking(false);
 
     const onStorage = () => refreshState();
+    const onSaveSlotChanged = () => {
+      refreshState();
+      setFeedback(null);
+      setJustSolvedCoins(null);
+      setIsShaking(false);
+    };
     const onCoinsChanged = () => setWalletCoins(getTownHoneyCoins());
     window.addEventListener('storage', onStorage);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     return () => {
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       clearShakeAnimation();
     };

@@ -13,6 +13,7 @@ import {
   STORY_ENDINGS_CATALOG,
   STORY_NODE_WORLD_SPOTS,
   triggerMainStoryWayfindZone,
+  unlockMandatoryActClues,
   type CompleteStoryNodeResult,
   type StoryChoice,
   type StoryQuestNodeId,
@@ -238,6 +239,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
+  const loggedBeatKeysRef = useRef<Set<string>>(new Set());
 
   // Track a stable speaker-slot side so multi-character exchanges bounce naturally left/right in-world
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
@@ -277,6 +279,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     completedRef.current = false;
     finishedAtRef.current = 0;
     speakerSideMapRef.current.clear();
+    loggedBeatKeysRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
   }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex]);
@@ -501,9 +504,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     };
   }, [open, node.id, node.targetZone, node.targetNpcIds, anchor, activeSpeakerId, castSpeakers]);
 
-  // Log spoken lines into Story Backlog
+  // Log spoken lines into Story Backlog (deduplicated per beat key so Cross-Exam retryOnMiss never duplicates witness testimony)
   useEffect(() => {
     if (!open || finished || !formattedText) return;
+    const beatLogKey = `${node.id}:${beatIndex}:${activeReply?.id ?? 'beat'}:${replyFollowUpIdx}`;
+    if (loggedBeatKeysRef.current.has(beatLogKey)) return;
+    loggedBeatKeysRef.current.add(beatLogKey);
     backlog.pushEntry({
       speaker: activeSpeakerName,
       speakerId: activeSpeakerId,
@@ -515,6 +521,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   }, [
     open,
     finished,
+    node.id,
+    beatIndex,
+    activeReply?.id,
+    replyFollowUpIdx,
     formattedText,
     activeSpeakerName,
     activeSpeakerId,
@@ -596,10 +606,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   );
 
   const handleSkipClick = useCallback(() => {
-    if (finished || completedRef.current || skipBlockedForFinale) return;
+    if (finished || puzzleOpen || completedRef.current || skipBlockedForFinale) return;
     soundEngine.playClick();
+    unlockMandatoryActClues(node.id);
     finalizeNode();
-  }, [finished, skipBlockedForFinale, finalizeNode]);
+  }, [finished, puzzleOpen, skipBlockedForFinale, node.id, finalizeNode]);
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
@@ -1167,7 +1178,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           }}
           variant="compact"
         />
-        {!finished && (
+        {!finished && !puzzleOpen && (
           <button
             type="button"
             disabled={skipBlockedForFinale}
@@ -1516,6 +1527,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 dialogueText={formattedText}
                 expression={activeExpression}
                 typedLength={shownCount}
+                muteBlips={true}
                 isNarrator={isNarratorBeat}
                 size="sm"
                 tone={isNarratorBeat ? 'sky' : 'wood'}
@@ -1689,6 +1701,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 dialogueText={formattedText}
                 expression={activeExpression}
                 typedLength={shownCount}
+                muteBlips={true}
                 isNarrator={isNarratorBeat}
                 size="sm"
                 tone="amber"

@@ -1773,6 +1773,10 @@ export function FurrySpaceInvadersModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        if (s.phase === 'playing') {
+          togglePause();
+          return;
+        }
         onClose();
         return;
       }
@@ -1971,9 +1975,9 @@ export function FurrySpaceInvadersModal({
       syncHudNow();
     };
 
-    const damagePlayer = () => {
+    const damagePlayer = (): number => {
       const s = stateRef.current;
-      if (s.invulnTimer > 0) return;
+      if (s.invulnTimer > 0) return 0;
 
       if (s.hasShield) {
         s.hasShield = false;
@@ -1998,7 +2002,7 @@ export function FurrySpaceInvadersModal({
           (b) => Math.hypot(b.x - s.playerX, b.y - s.playerY) > 78
         );
         syncHudNow();
-        return;
+        return 78;
       }
 
       s.lives -= 1;
@@ -2033,6 +2037,7 @@ export function FurrySpaceInvadersModal({
         updateBestIfNeeded(s.score, s.waveNumber);
       }
       syncHudNow();
+      return 120;
     };
 
     const firePlayerWeapons = (nowSec: number) => {
@@ -2642,6 +2647,7 @@ export function FurrySpaceInvadersModal({
 
       // 6. Update Enemy Bullets & Hitbox Check
       const nextEnemyBullets: EnemyBullet[] = [];
+      let maxClearRadius = 0;
       for (const b of s.enemyBullets) {
         b.x += b.vx * dt;
         b.y += b.vy * dt;
@@ -2652,12 +2658,17 @@ export function FurrySpaceInvadersModal({
           s.invulnTimer <= 0 &&
           Math.hypot(b.x - s.playerX, b.y - s.playerY) < b.r + PLAYER_HITBOX_R
         ) {
-          damagePlayer();
+          maxClearRadius = Math.max(maxClearRadius, damagePlayer());
           continue;
         }
         nextEnemyBullets.push(b);
       }
-      s.enemyBullets = nextEnemyBullets;
+      s.enemyBullets =
+        maxClearRadius > 0
+          ? nextEnemyBullets.filter(
+              (b) => Math.hypot(b.x - s.playerX, b.y - s.playerY) > maxClearRadius
+            )
+          : nextEnemyBullets;
 
       // 7. Update Power-Up Drops
       const nextDrops: PowerUpDrop[] = [];
@@ -3122,9 +3133,9 @@ export function FurrySpaceInvadersModal({
         </div>
 
         {/* Main Body: Vertical Arcade Canvas + Right HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row">
           {/* Playfield Canvas */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
+          <div className="flex min-h-[240px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 sm:min-h-0">
             <div className="px-arcade-stage min-h-[220px] w-full">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]"
@@ -3429,7 +3440,7 @@ export function FurrySpaceInvadersModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 md:w-[252px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[228px] md:w-[252px]">
             {/* Score, Lives & Smart Bombs Card */}
             <div className="px-card p-2">
               <div className="flex items-center justify-between">

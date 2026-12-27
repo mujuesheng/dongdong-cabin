@@ -23,6 +23,7 @@ import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop, type HdSceneId } from './hdSceneBackdrop';
 import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 import type { WorldBgmZone } from './worldBgm';
 import { drawWorldPet, hash2d, px, rect, shadeHex } from './pixelRenderer';
@@ -6756,6 +6757,20 @@ function drawSchoolChalkFox(
   ctx.restore();
 }
 
+const tavernGachaGlowCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+
+function getTavernGachaGlowGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let grad = tavernGachaGlowCache.get(ctx);
+  if (!grad) {
+    grad = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+    grad.addColorStop(0, 'rgba(254, 240, 138, 1)');
+    grad.addColorStop(0.55, 'rgba(251, 191, 36, 0.42)');
+    grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    tavernGachaGlowCache.set(ctx, grad);
+  }
+  return grad;
+}
+
 export function renderBuildingInteriorScene(
   ctx: CanvasRenderingContext2D,
   params: BuildingInteriorRenderParams
@@ -6785,7 +6800,9 @@ export function renderBuildingInteriorScene(
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   const tSec = timeMs / 1000;
+  const fxTSec = fxTimeMs / 1000;
 
   // 1. Draw HD remastered backdrop if installed, otherwise bespoke procedural interior architecture
   const hdBuildingDrawn = drawHdSceneBackdrop(
@@ -6797,7 +6814,7 @@ export function renderBuildingInteriorScene(
     { isIndoor: true }
   );
   if (hdBuildingDrawn) {
-    drawHdSceneLiveMotion(ctx, (`building_${buildingId}`) as HdSceneId, timeMs, skyMode);
+    drawHdSceneLiveMotion(ctx, (`building_${buildingId}`) as HdSceneId, fxTimeMs, skyMode);
     // Restore live animated farm animals cleanly inside the HD Barn stalls & nest boxes
     // (falls back to crisp procedural pixel-art livestock whenever NB3 animal sprites are absent)!
     if (buildingId === 'barn') {
@@ -6878,7 +6895,7 @@ export function renderBuildingInteriorScene(
     const gx = 439;
     const gBottomY = 242;
     const gHovered = hoveredId === 'tavernGacha';
-    const lanternPulse = 0.55 + 0.45 * Math.sin(tSec * 3.1);
+    const lanternPulse = 0.55 + 0.45 * Math.sin(fxTSec * 3.1);
 
     ctx.save();
     // Warm grounded oak floor shadow directly under the claw feet
@@ -6887,15 +6904,17 @@ export function renderBuildingInteriorScene(
     ctx.ellipse(gx, gBottomY - 1, 20, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle warm golden aura behind the top brass lantern & marquee bulbs
-    const lanternGlow = ctx.createRadialGradient(gx, gBottomY - 68, 2, gx, gBottomY - 68, gHovered ? 30 : 22);
-    lanternGlow.addColorStop(0, `rgba(254, 240, 138, ${(gHovered ? 0.42 : 0.24 * lanternPulse).toFixed(3)})`);
-    lanternGlow.addColorStop(0.55, `rgba(251, 191, 36, ${(gHovered ? 0.18 : 0.09 * lanternPulse).toFixed(3)})`);
-    lanternGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-    ctx.fillStyle = lanternGlow;
+    // Subtle warm golden aura behind the top brass lantern & marquee bulbs (cached unit radial gradient, zero per-frame allocs)
+    const glowRadius = gHovered ? 30 : 22;
+    ctx.save();
+    ctx.translate(gx, gBottomY - 68);
+    ctx.scale(glowRadius, glowRadius);
+    ctx.globalAlpha = gHovered ? 0.42 : 0.24 * lanternPulse;
+    ctx.fillStyle = getTavernGachaGlowGradient(ctx);
     ctx.beginPath();
-    ctx.arc(gx, gBottomY - 68, gHovered ? 30 : 22, 0, Math.PI * 2);
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
     // Draw the crisp chroma-keyed HD pixel Gachapon Machine prop (101x240 aspect -> 36x84 fits beneath moon window)
     const gachaDrawn = drawModularSpriteBottom(ctx, 'props', 'prop_tavern_gachapon', gx, gBottomY, 38, 84);

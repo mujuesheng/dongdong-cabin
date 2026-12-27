@@ -163,6 +163,8 @@ interface MonopolyGameState {
   players: PlayerState[];
   properties: Record<number, PropertyState>;
   pendingDecision: PendingDecision | null;
+  pendingTargetTile?: number | null;
+  pendingPassStartBonus?: boolean;
   banner: EventBanner | null;
   logs: LogEntry[];
   bankruptCounter: number;
@@ -882,6 +884,8 @@ function createLobbyState(
     players: createInitialPlayers(character, difficulty),
     properties: {},
     pendingDecision: null,
+    pendingTargetTile: null,
+    pendingPassStartBonus: false,
     banner: null,
     logs: [
       {
@@ -1150,7 +1154,42 @@ export function FurryMonopolyModal({
         const resumeRunId = ++runIdRef.current;
         clearAllTimers();
         const activePlayer = cur.players[cur.turnIndex];
-        if (!activePlayer || activePlayer.bankrupt || cur.phase === 'resolving') {
+        if (!activePlayer || activePlayer.bankrupt) {
+          advanceTurnRef.current(resumeRunId);
+        } else if (
+          cur.pendingTargetTile !== null &&
+          cur.pendingTargetTile !== undefined
+        ) {
+          const targetTile = cur.pendingTargetTile;
+          const applyPassStart = Boolean(cur.pendingPassStartBonus);
+          commitState((prev) => {
+            const nextPlayers = prev.players.map((p, idx) =>
+              idx === prev.turnIndex
+                ? {
+                    ...p,
+                    pos: targetTile,
+                    cash: p.cash + (applyPassStart ? 300 : 0),
+                  }
+                : p
+            );
+            return {
+              ...prev,
+              players: nextPlayers,
+              pendingTargetTile: null,
+              pendingPassStartBonus: false,
+              logs: applyPassStart
+                ? pushLogEntry(
+                    prev.logs,
+                    prev.round,
+                    'door',
+                    `${activePlayer.name} 经过起点小屋，领取 +300 金币津贴！`,
+                    'good'
+                  )
+                : prev.logs,
+            };
+          });
+          resolveLandingRef.current(resumeRunId, targetTile, false);
+        } else if (cur.phase === 'resolving') {
           advanceTurnRef.current(resumeRunId);
         } else if (cur.phase === 'moving') {
           resolveLandingRef.current(resumeRunId, activePlayer.pos, false);
@@ -1197,7 +1236,7 @@ export function FurryMonopolyModal({
       runIdRef.current += 1;
       clearAllTimers();
     }
-  }, [open, clearAllTimers, commitState, makeBanner, schedule]);
+  }, [open, clearAllTimers, commitState, makeBanner, pushLogEntry, schedule]);
 
   // Keep lobby preview synced when character or difficulty changes while idle in lobby
   useEffect(() => {
@@ -1533,6 +1572,13 @@ export function FurryMonopolyModal({
   const resolveLanding = useCallback(
     (runId: number, tileIndex: number, fromCardTeleport = false) => {
       const cur = stateRef.current;
+      if (cur.pendingTargetTile != null || cur.pendingPassStartBonus) {
+        commitState((prev) => ({
+          ...prev,
+          pendingTargetTile: null,
+          pendingPassStartBonus: false,
+        }));
+      }
       const playerIdx = cur.turnIndex;
       const activePlayer = cur.players[playerIdx];
       const tile = BOARD_TILES[tileIndex];
@@ -1829,6 +1875,8 @@ export function FurryMonopolyModal({
               ...prev,
               phase: 'resolving',
               players: nextPlayers,
+              pendingTargetTile: nextPos,
+              pendingPassStartBonus: false,
               banner: makeBanner(
                 card.icon,
                 `◆ 命运卡 · ${card.title}`,
@@ -1864,6 +1912,8 @@ export function FurryMonopolyModal({
               ...prev,
               phase: 'resolving',
               players: nextPlayers,
+              pendingTargetTile: targetTile === 19 ? targetTile : null,
+              pendingPassStartBonus: false,
               banner: makeBanner(
                 card.icon,
                 `${tile.kind === 'fate' ? '◆ 命运卡' : '✦ 机会卡'} · ${card.title}`,
@@ -2244,10 +2294,16 @@ export function FurryMonopolyModal({
       const settleDelay = tumbleSteps * tumbleInterval + (fastModeRef.current ? 20 : 40);
       schedule(
         () => {
+          const startPos = stateRef.current.players[playerIdx].pos;
+          const finalTargetTile = (startPos + finalRoll) % BOARD_TILES.length;
+          const willPassStart = startPos + finalRoll >= BOARD_TILES.length;
+
           commitState((prev) => ({
             ...prev,
             phase: 'moving',
             diceValue: finalRoll,
+            pendingTargetTile: finalTargetTile,
+            pendingPassStartBonus: willPassStart,
             banner: makeBanner(
               'star',
               `${activePlayer.name} 掷出了 ${finalRoll} 点！`,
@@ -2263,7 +2319,7 @@ export function FurryMonopolyModal({
             : activePlayer.isAI
               ? 110
               : 145;
-          let simulatedPos = stateRef.current.players[playerIdx].pos;
+          let simulatedPos = startPos;
 
           for (let step = 1; step <= finalRoll; step++) {
             simulatedPos = (simulatedPos + 1) % BOARD_TILES.length;
@@ -2290,6 +2346,7 @@ export function FurryMonopolyModal({
                   return {
                     ...prev,
                     players: nextPlayers,
+                    pendingPassStartBonus: passedStart ? false : prev.pendingPassStartBonus,
                     logs: passedStart
                       ? pushLogEntry(
                           prev.logs,
@@ -2432,6 +2489,8 @@ export function FurryMonopolyModal({
         players,
         properties: {},
         pendingDecision: null,
+        pendingTargetTile: null,
+        pendingPassStartBonus: false,
         banner: makeBanner(
           players[0].icon,
           '比赛开始！轮到你先手掷骰',

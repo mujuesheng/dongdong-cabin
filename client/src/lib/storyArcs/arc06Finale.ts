@@ -1056,7 +1056,7 @@ export const ARC_06_FINALE: StoryRegionArcDef = {
         '破晓时分回到小屋庭院——回到序章第一天东东摔裂瓷盘的原处。你手持 K404 铜票依次拨动檐下五枚铁道青铜阻尼铃，完成 104.2MHz 的五段平稳衰减。七年来的第一缕真实山风吹转了远处的农场风车，而东东站在木栅栏旁，向你抛出了最后的问题。',
       objectiveLine: '回到小屋庭院，依序完成五段 104.2MHz 声学阻尼衰减并回应东东的提问',
       targetZone: 'yard',
-      targetNpcIds: ['dongdong', 'cuicuisha', 'fox_shopkeeper'],
+      targetNpcIds: ['dongdong', 'cuicuisha'],
       targetNpcLabel: '小屋庭院 · 跨出界线的第一步',
       gate: { type: 'none' },
       introducesCastIds: [

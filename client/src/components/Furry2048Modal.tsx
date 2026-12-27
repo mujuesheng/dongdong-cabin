@@ -845,6 +845,36 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     soundEngine.playClick();
     const freshTiles = createInitialTiles();
     const maxInit = freshTiles.reduce((m, t) => Math.max(m, t.value), 2);
+    const prevSave = stateRef.current.saveData;
+    const nextDiscovered = Array.from(
+      new Set([...prevSave.discoveredTiers, ...freshTiles.map((t) => t.value)])
+    ).sort((a, b) => a - b);
+    const nextSave: Furry2048SaveData = {
+      ...prevSave,
+      highestTile: Math.max(prevSave.highestTile, maxInit),
+      discoveredTiers: nextDiscovered,
+      gamesPlayed: prevSave.gamesPlayed + 1,
+    };
+    persistSaveData(nextSave);
+
+    // Synchronously update stateRef so a same-tick key press never reads stale pre-restart state
+    stateRef.current = {
+      ...stateRef.current,
+      tiles: freshTiles,
+      score: 0,
+      moves: 0,
+      highestTileInRun: maxInit,
+      history: [],
+      undosLeft: MAX_UNDOS,
+      claimedMilestones: [],
+      gameOver: false,
+      gameOverRewardClaimed: false,
+      showVictoryOverlay: false,
+      reached2048InRun: false,
+      reached4096InRun: false,
+      saveData: nextSave,
+    };
+
     setTiles(freshTiles);
     setScore(0);
     setMoves(0);
@@ -860,20 +890,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     setReached2048InRun(false);
     setReached4096InRun(false);
     setLastScoreGain(null);
-
-    setSaveData((prev) => {
-      const nextDiscovered = Array.from(
-        new Set([...prev.discoveredTiers, ...freshTiles.map((t) => t.value)])
-      ).sort((a, b) => a - b);
-      const next: Furry2048SaveData = {
-        ...prev,
-        highestTile: Math.max(prev.highestTile, maxInit),
-        discoveredTiers: nextDiscovered,
-        gamesPlayed: prev.gamesPlayed + 1,
-      };
-      persistSaveData(next);
-      return next;
-    });
+    setSaveData(nextSave);
   }, [clearAllTimers, createInitialTiles]);
 
   const handleUndo = useCallback(() => {

@@ -1494,8 +1494,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       return;
     }
 
-    const chuteBall = s.balls.find((b) => !b.inPlayfield);
-    if (chuteBall && chuteBall.y > 540) {
+    const chuteBall = s.balls.find((b) => !b.inPlayfield && b.y > 460 && b.vy >= -20);
+    if (chuteBall) {
       // Ensure even a crisp tap launches cleanly out of the chute (0.42 min), while holding scales up to 1.0
       const effectiveCharge = Math.max(0.42, s.plungerCharge);
       const launchSpeed = 890 + effectiveCharge * 410; // 1062..1300 px/s
@@ -1539,7 +1539,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const startPlungerHold = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== 'playing') return;
-    const hasChuteBall = s.balls.some((b) => !b.inPlayfield);
+    const hasChuteBall = s.balls.some((b) => !b.inPlayfield && b.y > 460 && b.vy >= -20);
     if (!hasChuteBall) return;
     s.plungerHolding = true;
     syncHud();
@@ -1700,6 +1700,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         }
         e.preventDefault();
         e.stopPropagation();
+        if (stateRef.current.phase === 'playing') {
+          togglePause();
+          return;
+        }
         onClose();
         return;
       }
@@ -1826,6 +1830,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     let hudAccumulator = 0;
 
     const triggerMultiball = (s: PinballGameState) => {
+      const currentPlayfieldCount = s.balls.filter((b) => b.inPlayfield).length;
+      const alreadyInMultiball = currentPlayfieldCount > 1;
       s.multiballCount += 1;
       s.dropTargetResetTimer = 2.6;
       s.shakeTimer = 0.34;
@@ -1851,7 +1857,6 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       });
 
       // Spawn 2 extra glowing balls (up to 3 active balls total in playfield)
-      const currentPlayfieldCount = s.balls.filter((b) => b.inPlayfield).length;
       const toSpawn = Math.max(0, Math.min(2, 3 - currentPlayfieldCount));
       for (let i = 0; i < toSpawn; i++) {
         const angle = i === 0 ? -Math.PI * 0.68 : -Math.PI * 0.32;
@@ -1874,9 +1879,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         emitKoiElectricHit(s.koiParticles, spawnX, spawnY, '#c084fc', 8);
       }
 
-      // Grant brief 4s ball-save grace on Multiball start so chaos stays super fun!
-      s.ballSaveTimer = Math.max(s.ballSaveTimer, 4.5);
-      s.ballSaveArmed = true;
+      // Grant brief 4.5s ball-save grace on Multiball start only when transitioning from single-ball play
+      if (!alreadyInMultiball) {
+        s.ballSaveTimer = Math.max(s.ballSaveTimer, 4.5);
+        s.ballSaveArmed = true;
+      }
     };
 
     const collideBallWithSegment = (
@@ -2036,8 +2043,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         }
       }
 
-      // Drop target reset timer after multiball trigger
-      if (s.dropTargetResetTimer > 0) {
+      // Drop target reset timer after multiball trigger (only advance/re-raise once back to single-ball play)
+      if (s.dropTargetResetTimer > 0 && s.balls.filter((b) => b.inPlayfield).length <= 1) {
         s.dropTargetResetTimer = Math.max(0, s.dropTargetResetTimer - dt);
         if (s.dropTargetResetTimer === 0) {
           s.dropTargetsDown = [false, false, false, false];

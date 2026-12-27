@@ -4859,7 +4859,7 @@ export function renderCoralForegroundParticles(
 ): void {
   const t = timeMs / 1000;
   const fxT = isPixelcoreReducedMotion() ? 0 : t;
-  const seaBreeze = Math.sin(t * 0.45) * 20;
+  const seaBreeze = Math.sin(fxT * 0.45) * 20;
 
   // 0. Foreground corner coconut palms drawn AFTER actors so characters never walk in front of south-rooted trunks
   if (lastCoralSceneUsedHd) {
@@ -4882,10 +4882,10 @@ export function renderCoralForegroundParticles(
   // 1. Ambient drifting pink hibiscus petals & sea-breeze blossoms (zero per-frame allocs!)
   for (let i = 0; i < CORAL_PETAL_SEEDS.length; i++) {
     const pt = CORAL_PETAL_SEEDS[i]!;
-    const rawX = pt.x0 - t * pt.speedX + seaBreeze + Math.sin(t * 2.0 + pt.phase) * pt.swayAmp;
+    const rawX = pt.x0 - fxT * pt.speedX + seaBreeze + Math.sin(fxT * 2.0 + pt.phase) * pt.swayAmp;
     const x = Math.round(((rawX % HIRES_W) + HIRES_W) % HIRES_W);
-    const y = Math.round((pt.y0 + t * pt.speedY) % HIRES_H);
-    const tilt = Math.sin(t * 3.5 + pt.phase * 1.3);
+    const y = Math.round((pt.y0 + fxT * pt.speedY) % HIRES_H);
+    const tilt = Math.sin(fxT * 3.5 + pt.phase * 1.3);
     const pair = CORAL_PETAL_PAIRS[pt.colIdx]!;
     drawPixelHibiscusPetalHiRes(ctx, x, y, pt.size, pair[0], pair[1], tilt);
   }
@@ -4901,7 +4901,7 @@ export function renderCoralForegroundParticles(
       if (pt.isSparkle) {
         drawPixelSparkleHiRes(ctx, pt.x * 2, pt.y * 2, (pt.size + 0.6) * 2, pt.color);
       } else {
-        const tilt = Math.sin(t * 5.2 + pt.phase);
+        const tilt = Math.sin(fxT * 5.2 + pt.phase);
         drawPixelHibiscusPetalHiRes(ctx, pt.x * 2, pt.y * 2, pt.size, pt.color, pt.hiColor, tilt);
       }
     }
@@ -4913,10 +4913,10 @@ export function renderCoralForegroundParticles(
   ctx.save();
   for (let m = 0; m < moteCount; m++) {
     const mt = CORAL_FIREFLY_SEEDS[m]!;
-    const rawX = mt.x0 + Math.sin(t * 0.82 + mt.phase) * 32;
+    const rawX = mt.x0 + Math.sin(fxT * 0.82 + mt.phase) * 32;
     const mx = Math.round(((rawX % HIRES_W) + HIRES_W) % HIRES_W);
-    const my = Math.round(448 + (((mt.y0 - t * 9.5) % 260) + 260) % 260);
-    const tw = 0.22 + 0.78 * Math.abs(Math.sin(t * mt.speed + mt.phase * 1.14));
+    const my = Math.round(448 + (((mt.y0 - fxT * 9.5) % 260) + 260) % 260);
+    const tw = 0.22 + 0.78 * Math.abs(Math.sin(fxT * mt.speed + mt.phase * 1.14));
 
     // Warm golden beach-fireflies at sunset/night + subtle bioluminescent aqua sea-mist sparkles
     const col =

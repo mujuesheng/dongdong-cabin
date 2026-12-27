@@ -225,6 +225,8 @@ interface HudSnapshot {
   lastCallout: string;
   // Finish summary
   finalRank: RaceRank;
+  basePrizeAwarded: number;
+  afkNoInputPenalty: boolean;
   rankCoinsBonus: number;
   totalCoinsEarned: number;
   isNewBestTime: boolean;
@@ -279,6 +281,10 @@ interface EngineState {
   coinsCollected: number;
   lastCallout: string;
   finalRank: RaceRank;
+  basePrizeAwarded: number;
+  afkNoInputPenalty: boolean;
+  manualInputTicks: number;
+  nitroUses: number;
   rankCoinsBonus: number;
   totalCoinsEarned: number;
   isNewBestTime: boolean;
@@ -815,6 +821,10 @@ function createInitialEngine(trackId: TrackId): EngineState {
     coinsCollected: 0,
     lastCallout: `准备出发！${cfg.name}（${cfg.distanceM}m）`,
     finalRank: 'B',
+    basePrizeAwarded: 0,
+    afkNoInputPenalty: false,
+    manualInputTicks: 0,
+    nitroUses: 0,
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
     isNewBestTime: false,
@@ -1744,6 +1754,8 @@ export function FurryPixelRacerModal({
     coinsCollected: 0,
     lastCallout: `准备出发！${TRACK_CONFIGS.sunset.name}`,
     finalRank: 'B',
+    basePrizeAwarded: 0,
+    afkNoInputPenalty: false,
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
     isNewBestTime: false,
@@ -1777,6 +1789,8 @@ export function FurryPixelRacerModal({
       coinsCollected: eng.coinsCollected,
       lastCallout: eng.lastCallout,
       finalRank: eng.finalRank,
+      basePrizeAwarded: eng.basePrizeAwarded,
+      afkNoInputPenalty: eng.afkNoInputPenalty,
       rankCoinsBonus: eng.rankCoinsBonus,
       totalCoinsEarned: eng.totalCoinsEarned,
       isNewBestTime: eng.isNewBestTime,
@@ -1879,6 +1893,9 @@ export function FurryPixelRacerModal({
     setAutoCruise((prev) => {
       const next = !prev;
       autoCruiseRef.current = next;
+      if (engineRef.current.phase === 'playing') {
+        engineRef.current.manualInputTicks += 1;
+      }
       if (sfxRef.current) soundEngine.playClick();
       return next;
     });
@@ -1924,8 +1941,11 @@ export function FurryPixelRacerModal({
       (rank === 'S' ? 1200 : rank === 'A' ? 600 : rank === 'B' ? 250 : 120);
 
     // Honey Coin reward (track base prize + rank bonus + collected road honey orbs)
-    const totalEarned = cfg.basePrize + rankBonus + eng.coinsCollected;
-    const updatedWallet = addTownHoneyCoins(totalEarned);
+    // Gate basePrize to 0 if player stayed completely AFK on auto-cruise with zero manual input
+    const isAfkZeroInput = eng.manualInputTicks < 12 && eng.nitroUses === 0;
+    const basePrizeAwarded = isAfkZeroInput ? 0 : cfg.basePrize;
+    const totalEarned = basePrizeAwarded + rankBonus + eng.coinsCollected;
+    const updatedWallet = totalEarned > 0 ? addTownHoneyCoins(totalEarned) : getTownHoneyCoins();
     setWalletCoins(updatedWallet);
 
     // Persist best time & rank under 'dongdong_racer_best_v1'
@@ -1943,10 +1963,14 @@ export function FurryPixelRacerModal({
     setBestRecords(nextRecords);
 
     eng.finalRank = rank;
+    eng.basePrizeAwarded = basePrizeAwarded;
+    eng.afkNoInputPenalty = isAfkZeroInput;
     eng.rankCoinsBonus = rankBonus;
     eng.totalCoinsEarned = totalEarned;
     eng.isNewBestTime = isNewBestTime;
-    eng.lastCallout = `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 蜜罐币`;
+    eng.lastCallout = isAfkZeroInput
+      ? `自动巡航全程未操作，本局不发放完赛底薪 · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 蜜罐币`
+      : `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 蜜罐币`;
 
     // Celebration confetti & starburst VFX!
     const confettiColors = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#f97316', '#ffffff'];
@@ -2013,6 +2037,8 @@ export function FurryPixelRacerModal({
         return;
       }
 
+      const eng = engineRef.current;
+
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         if (e.repeat) {
@@ -2031,11 +2057,13 @@ export function FurryPixelRacerModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        if (eng.phase === 'playing' || eng.phase === 'countdown') {
+          togglePause();
+          return;
+        }
         onClose();
         return;
       }
-
-      const eng = engineRef.current;
 
       if ((e.code === 'KeyP' || e.key === 'p' || e.key === 'P') && !e.repeat) {
         if (eng.phase === 'playing' || eng.phase === 'countdown' || eng.phase === 'paused') {
@@ -2185,11 +2213,17 @@ export function FurryPixelRacerModal({
         if (eng.bumpCooldown > 0) eng.bumpCooldown = Math.max(0, eng.bumpCooldown - dt);
         if (eng.shakeTimer > 0) eng.shakeTimer = Math.max(0, eng.shakeTimer - dt);
 
+        // Track meaningful manual player input (steering, braking, or manual throttle)
+        if (inp.left || inp.right || inp.down || (!autoCruiseRef.current && inp.up)) {
+          eng.manualInputTicks += 1;
+        }
+
         // Nitro Boost Activation / Drain
         const wantsNitro = inp.nitro && !inp.down;
         if (wantsNitro && (eng.nitroActive ? eng.nitro > 0.5 : eng.nitro >= 12)) {
           if (!eng.nitroActive) {
             eng.nitroActive = true;
+            eng.nitroUses += 1;
             eng.lastCallout = '氮气冲刺启动！超音速突破！';
             spawnVfx('dashCone', CANVAS_W / 2, CANVAS_H - 48, '#38bdf8', '#fde047', 1.25, -Math.PI / 2);
             const kartCx = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
@@ -3219,11 +3253,16 @@ export function FurryPixelRacerModal({
                     <PixelUiIcon name="honey" size={14} />
                     <span>完赛奖励 +{hud.totalCoinsEarned} 蜜罐币</span>
                     <span className="ml-1 text-[11px] text-amber-300/90">
-                      (赛道 +{cfg.basePrize}
+                      (赛道 +{hud.basePrizeAwarded}
                       {hud.rankCoinsBonus > 0 ? ` · ${hud.finalRank}级 +${hud.rankCoinsBonus}` : ''}
                       {hud.coinsCollected > 0 ? ` · 拾取 +${hud.coinsCollected}` : ''})
                     </span>
                   </div>
+                  {hud.afkNoInputPenalty && (
+                    <p className="mt-1 text-[11px] font-bold text-amber-300/90">
+                      自动巡航全程未操作，本局不发放完赛底薪
+                    </p>
+                  )}
                   <div className="mt-3 flex gap-2.5">
                     <button
                       type="button"

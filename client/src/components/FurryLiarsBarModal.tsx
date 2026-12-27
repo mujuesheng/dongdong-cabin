@@ -1171,6 +1171,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const [selectedTableId, setSelectedTableId] = useState<DifficultyId>('beginner');
   const [isFreePractice, setIsFreePractice] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [confirmExitTarget, setConfirmExitTarget] = useState<'close' | 'lobby' | null>(null);
 
   const [roundNumber, setRoundNumber] = useState(1);
   const [targetRank, setTargetRank] = useState<TargetRank>('K');
@@ -1228,6 +1229,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const setPhaseSync = useCallback((next: GamePhase) => {
     phaseRef.current = next;
     setPhase(next);
+    if (next === 'lobby' || next === 'match_over') {
+      setConfirmExitTarget(null);
+    }
   }, []);
 
   seatsRef.current = seats;
@@ -1277,6 +1281,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       setCareerStats(loadLiarsBarStats());
       setPhaseSync('lobby');
       setShowRules(false);
+      setConfirmExitTarget(null);
       setChallengeState(null);
       setRouletteState(null);
       setIsAutoResolving(false);
@@ -1289,6 +1294,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       entryCostPaidRef.current = 0;
       winPayoutRef.current = 0;
     } else {
+      setConfirmExitTarget(null);
       clearAllTimers();
       matchTokenRef.current += 1;
     }
@@ -1312,6 +1318,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           e.preventDefault();
           return;
         }
+        if (confirmExitTarget !== null) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          setConfirmExitTarget(null);
+          return;
+        }
         if (showRules) {
           e.preventDefault();
           e.stopPropagation();
@@ -1333,12 +1346,20 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
+        if (
+          phaseRef.current !== 'lobby' &&
+          phaseRef.current !== 'match_over' &&
+          !isFreePracticeRef.current
+        ) {
+          setConfirmExitTarget('close');
+          return;
+        }
         onClose();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose, showRules]);
+  }, [open, onClose, showRules, confirmExitTarget]);
 
   const buildInitialSeats = useCallback((): SeatState[] => {
     const playerName = character.nickname?.trim() || '小镇旅人';
@@ -2148,10 +2169,11 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     resolveChallenge(0, playerMustChallenge);
   };
 
-  const handleBackToLobby = () => {
+  const performBackToLobby = () => {
     soundEngine.playClick();
     clearAllTimers();
     matchTokenRef.current += 1;
+    setConfirmExitTarget(null);
     setCoins(getTownHoneyCoins());
     setPhaseSync('lobby');
     setChallengeState(null);
@@ -2159,6 +2181,47 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     setIsAutoResolving(false);
     setSelectedCardIds([]);
     setTableHistory([]);
+  };
+
+  const handleBackToLobby = () => {
+    if (
+      phaseRef.current !== 'lobby' &&
+      phaseRef.current !== 'match_over' &&
+      !isFreePracticeRef.current
+    ) {
+      soundEngine.playClick();
+      setConfirmExitTarget('lobby');
+      return;
+    }
+    performBackToLobby();
+  };
+
+  const handleRequestClose = () => {
+    soundEngine.playClick();
+    if (
+      phaseRef.current !== 'lobby' &&
+      phaseRef.current !== 'match_over' &&
+      !isFreePracticeRef.current
+    ) {
+      setConfirmExitTarget('close');
+      return;
+    }
+    clearAllTimers();
+    matchTokenRef.current += 1;
+    onClose();
+  };
+
+  const handleConfirmExit = () => {
+    const target = confirmExitTarget;
+    setConfirmExitTarget(null);
+    if (target === 'lobby') {
+      performBackToLobby();
+    } else if (target === 'close') {
+      soundEngine.playClick();
+      clearAllTimers();
+      matchTokenRef.current += 1;
+      onClose();
+    }
   };
 
   if (!open) return null;
@@ -2277,10 +2340,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onClose();
-              }}
+              onClick={handleRequestClose}
               className="px-close"
               aria-label="关闭酒馆"
             >
@@ -2288,6 +2348,44 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             </button>
           </div>
         </div>
+
+        {/* Paid Mid-Match Exit Confirmation Bar */}
+        {confirmExitTarget !== null && (
+          <div
+            role="alert"
+            className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#33130e] border-b-2 border-amber-400/80 text-xs text-amber-50 liars-pop-in"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <PixelUiIcon name="warning" size={16} className="shrink-0" />
+              <span className="font-bold leading-snug">
+                对局进行中，现在退出将直接放弃已缴纳的{' '}
+                <span className="text-amber-300 tabular-nums">
+                  {entryCostPaidRef.current > 0 ? entryCostPaidRef.current : activeTable.entryFee}
+                </span>{' '}
+                蜜罐币入场费，确定要退出吗？
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setConfirmExitTarget(null);
+                }}
+                className="px-btn px-btn-accent text-xs whitespace-nowrap"
+              >
+                继续对局
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmExit}
+                className="px-btn text-xs whitespace-nowrap border-rose-400/70 bg-rose-950/80 text-rose-100 hover:bg-rose-900/90"
+              >
+                {confirmExitTarget === 'lobby' ? '确认放弃并返回' : '确认放弃并关闭'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Collapsible Quick Rules Drawer */}
         {showRules && (

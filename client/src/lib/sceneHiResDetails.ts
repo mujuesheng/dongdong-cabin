@@ -131,9 +131,9 @@ const POND_DRAGONFLIES = [
   { cx: 562, cy: 536, rx: 64, ry: 16, spd: -1.12, ph: 5.5, body: '#eab308', tail: '#67e8f9', wing: '#fef9c3', skim: true },
 ] as const;
 
-// Pond lily-pad frog (right lily pad, clear of left lotus flower) & drifting weeping-willow leaves
+// Pond lily-pad frog on open pond water clear of wooden pier & drifting weeping-willow leaves
 const POND_LILY_FROGS = [
-  { x: 804, y: 532, facing: -1, phase: 3.1, period: 6.4 },
+  { x: 240, y: 530, facing: 1, phase: 3.1, period: 6.4 },
 ] as const;
 
 const POND_WILLOW_LEAVES = Array.from({ length: 14 }, (_, i) => ({
@@ -321,8 +321,7 @@ const ONSEN_SWIRL_BLOSSOMS = Array.from({ length: 14 }, (_, i) => ({
   scale: i % 3 === 0 ? 1.15 : 0.92,
 }));
 
-// Market upper garland lanterns (exact 1280x720 sync with drawNightMarketScene: 68 + i * 114) & food stall steam
-const MARKET_UPPER_LANTERN_XS = [68, 182, 296, 410, 524, 638, 752, 866, 980, 1094, 1208] as const;
+// Market stall accents & food stall steam (aligned to HD Ramen Stall, Windwhisper Tavern & Star-String Magic Shop)
 const MARKET_STALL_CORNER_LANTERNS = [
   { x: 96, y: 318, ph: 0.4 },
   { x: 420, y: 318, ph: 2.2 },
@@ -334,15 +333,25 @@ const MARKET_FOOD_STEAM_ORIGINS = [
   { x: 268, y: 392, phase: 0.18, height: 84 }, // Savory counter steam
   { x: 316, y: 394, phase: 0.81, height: 78 }, // Snack counter warmth
 ] as const;
-const MARKET_SPARK_COLS = ['#fef08a', '#fda4af', '#38bdf8', '#fb923c', '#a7f3d0'] as const;
-const MARKET_NEON_PALETTE = ['#22d3ee', '#f43f5e', '#facc15', '#34d399', '#a855f7'] as const;
-const MARKET_DISTANT_NEON_SIGNS = [
-  { x: 176, y: 242, col: '#f472b6', ph: 0.4 },
-  { x: 722, y: 252, col: '#38bdf8', ph: 1.9 },
-  { x: 1258, y: 236, col: '#facc15', ph: 3.4 },
+const MARKET_TAVERN_GLINTS = [
+  { x: 562, y: 374, ph: 0.4 },
+  { x: 636, y: 342, ph: 1.8 },
+  { x: 710, y: 374, ph: 3.1 },
+  { x: 604, y: 424, ph: 4.5 },
+  { x: 672, y: 424, ph: 5.4 },
 ] as const;
-const MARKET_GACHA_DOME_XS = [548, 628, 708] as const;
-const MARKET_ARCADE_EQ_COLS = ['#22d3ee', '#38bdf8', '#a855f7', '#f43f5e', '#facc15', '#34d399'] as const;
+const MARKET_MAGIC_MOTE_COLS = ['#c084fc', '#67e8f9', '#fef08a', '#e9d5ff'] as const;
+const MARKET_MAGIC_MOTES = Array.from({ length: 16 }, (_, i) => ({
+  baseX: 912 + hash2d(i, 646) * 248,
+  baseY: 276 + hash2d(i, 647) * 210,
+  rx: 10 + hash2d(i, 648) * 18,
+  ry: 8 + hash2d(i, 649) * 14,
+  spd: 0.45 + hash2d(i, 650) * 0.55,
+  phase: hash2d(i, 645) * Math.PI * 2,
+  colIdx: i % 4,
+  isStar: i % 3 === 0,
+}));
+const MARKET_SPARK_COLS = ['#fef08a', '#fda4af', '#38bdf8', '#fb923c', '#a7f3d0'] as const;
 const MARKET_FOUNTAIN_MIST = Array.from({ length: 22 }, (_, i) => ({
   ox: (hash2d(i, 651) - 0.5) * 96,
   speed: 0.28 + hash2d(i, 652) * 0.3,
@@ -510,7 +519,6 @@ const SUNROOM_TEA_STEAM_SOURCES = [
   { x: 1118, y: 444, height: 40, curls: 2, phase: 0.68, amp: 4.0 }, // Star Tea Desk porcelain teacup
 ] as const;
 
-const SUNROOM_POLLEN_COLS = ['#fef08a', '#fef9c3', '#bbf7d0', '#fbcfe8', '#ffffff'] as const;
 const SUNROOM_STARDUST_COLS = ['#fef08a', '#7dd3fc', '#e9d5ff', '#a5f3fc', '#ffffff'] as const;
 const SUNROOM_STARDUST = Array.from({ length: 30 }, (_, i) => ({
   baseX: 48 + hash2d(i, 841) * 1184,
@@ -531,91 +539,13 @@ const INDOOR_NOTE_COLS = ['#fef08a', '#fda4af', '#7dd3fc', '#86efac', '#e9d5ff']
 // 4-Season Outdoor Atmospheric Particle Tables (Hoisted, Zero Per-Frame Alloc)
 // ---------------------------------------------------------------------------
 
-interface SpringPetalSpec {
-  readonly x0: number;
-  readonly y0: number;
-  readonly speedX: number;
-  readonly speedY: number;
-  readonly swayAmp: number;
-  readonly swaySpd: number;
-  readonly tumbleSpd: number;
-  readonly phase: number;
-  readonly colIdx: number;
-  readonly small: boolean;
-}
-
 const SPRING_PETAL_COLS = ['#fbcfe8', '#f9a8d4', '#fce7f3', '#fda4af', '#ffffff'] as const;
-
-const SPRING_PETALS: readonly SpringPetalSpec[] = Array.from({ length: 26 }, (_, i) => {
-  const h1 = hash2d(i, 901);
-  const h2 = hash2d(i, 902);
-  const h3 = hash2d(i, 903);
-  const small = i % 3 === 2;
-  return {
-    x0: h1 * (HIRES_W + 80),
-    y0: h2 * (HIRES_H + 60),
-    speedX: small ? 18 + h3 * 14 : 26 + h3 * 20,
-    speedY: small ? 11 + h1 * 10 : 15 + h2 * 14,
-    swayAmp: small ? 9 + h2 * 8 : 13 + h1 * 12,
-    swaySpd: 1.4 + h3 * 1.3,
-    tumbleSpd: 2.2 + h1 * 2.1,
-    phase: h2 * Math.PI * 2 + i * 0.7,
-    colIdx: i % SPRING_PETAL_COLS.length,
-    small,
-  };
-});
-
-const SPRING_NOTCHED_BLOSSOMS = Array.from({ length: 10 }, (_, i) => {
-  const h1 = hash2d(i, 905);
-  const h2 = hash2d(i, 906);
-  const h3 = hash2d(i, 907);
-  return {
-    x0: h1 * (HIRES_W + 90),
-    y0: h2 * (HIRES_H + 80),
-    speedX: 20 + h3 * 16,
-    speedY: 12 + h1 * 12,
-    swayAmp: 14 + h2 * 14,
-    swaySpd: 1.25 + h3 * 1.1,
-    rotSpd: (i % 2 === 0 ? 1 : -1) * (1.1 + h1 * 1.4),
-    phase: h2 * Math.PI * 2 + i * 1.1,
-    scale: i % 3 === 0 ? 1.12 : 0.88,
-  };
-});
-
-interface SummerFireflySpec {
-  readonly baseX: number;
-  readonly baseY: number;
-  readonly rx: number;
-  readonly ry: number;
-  readonly speedX: number;
-  readonly speedY: number;
-  readonly pulseSpd: number;
-  readonly phase: number;
-  readonly palIdx: number;
-}
 
 const SUMMER_FIREFLY_PALETTES = [
   { outer: '#10b981', mid: '#a3e635', core: '#fef9c3', sparkle: '#d9f99d' },
   { outer: '#34d399', mid: '#fde047', core: '#ffffff', sparkle: '#fef08a' },
   { outer: '#84cc16', mid: '#facc15', core: '#fef9c3', sparkle: '#bef264' },
 ] as const;
-
-const SUMMER_FIREFLIES: readonly SummerFireflySpec[] = Array.from({ length: 22 }, (_, i) => {
-  const h1 = hash2d(i, 911);
-  const h2 = hash2d(i, 912);
-  const h3 = hash2d(i, 913);
-  return {
-    baseX: 48 + h1 * (HIRES_W - 96),
-    baseY: 220 + h2 * 430,
-    rx: 18 + h3 * 28,
-    ry: 10 + h1 * 18,
-    speedX: 0.45 + h2 * 0.55,
-    speedY: 0.55 + h3 * 0.65,
-    pulseSpd: 1.55 + h1 * 1.75,
-    phase: h3 * Math.PI * 2 + i * 1.3,
-    palIdx: i % SUMMER_FIREFLY_PALETTES.length,
-  };
-});
 
 interface SummerPollenSpec {
   readonly x0: number;
@@ -648,70 +578,7 @@ const SUMMER_AIR_POLLEN: readonly SummerPollenSpec[] = Array.from({ length: 24 }
   };
 });
 
-interface AutumnLeafSpec {
-  readonly x0: number;
-  readonly y0: number;
-  readonly speedX: number;
-  readonly speedY: number;
-  readonly swayAmp: number;
-  readonly swaySpd: number;
-  readonly tumbleSpd: number;
-  readonly phase: number;
-  readonly colIdx: number;
-  readonly isGinkgo: boolean;
-}
-
 const AUTUMN_LEAF_COLS = ['#ef4444', '#f97316', '#f59e0b', '#fde047', '#b91c1c'] as const;
-
-const AUTUMN_LEAVES: readonly AutumnLeafSpec[] = Array.from({ length: 38 }, (_, i) => {
-  const h1 = hash2d(i, 931);
-  const h2 = hash2d(i, 932);
-  const h3 = hash2d(i, 933);
-  const colIdx = i % AUTUMN_LEAF_COLS.length;
-  // Ginkgo leaves naturally favor golden-amber tones (#f59e0b, #fde047)
-  const isGinkgo = colIdx === 2 || colIdx === 3 || i % 5 === 3;
-  return {
-    x0: h1 * (HIRES_W + 90),
-    y0: h2 * (HIRES_H + 80),
-    speedX: 22 + h3 * 24,
-    speedY: 16 + h1 * 18,
-    swayAmp: 16 + h2 * 18,
-    swaySpd: 1.25 + h3 * 1.15,
-    tumbleSpd: 2.1 + h1 * 2.3,
-    phase: h2 * Math.PI * 2 + i * 1.1,
-    colIdx,
-    isGinkgo,
-  };
-});
-
-interface WinterSnowflakeSpec {
-  readonly x0: number;
-  readonly y0: number;
-  readonly speedX: number;
-  readonly speedY: number;
-  readonly swayAmp: number;
-  readonly swaySpd: number;
-  readonly phase: number;
-  /** 0 = far 1x1 powder, 1 = mid 2x2 flake, 2 = near 3x3 cross-flake, 3 = foreground 5x5 crystal star */
-  readonly depth: 0 | 1 | 2 | 3;
-}
-
-const WINTER_SNOWFLAKES: readonly WinterSnowflakeSpec[] = Array.from({ length: 68 }, (_, i) => {
-  const h1 = hash2d(i, 941);
-  const h2 = hash2d(i, 942);
-  const h3 = hash2d(i, 943);
-  const depth: 0 | 1 | 2 | 3 = i < 24 ? 0 : i < 46 ? 1 : i < 58 ? 2 : 3;
-  return {
-    x0: h1 * (HIRES_W + 80),
-    y0: h2 * (HIRES_H + 60),
-    speedX: depth === 3 ? 26 + h3 * 18 : depth === 2 ? 20 + h3 * 16 : depth === 1 ? 14 + h3 * 12 : 8 + h3 * 9,
-    speedY: depth === 3 ? 38 + h1 * 20 : depth === 2 ? 30 + h1 * 16 : depth === 1 ? 21 + h1 * 13 : 12 + h1 * 9,
-    swayAmp: depth === 3 ? 18 + h2 * 12 : depth === 2 ? 14 + h2 * 10 : depth === 1 ? 10 + h2 * 8 : 6 + h2 * 5,
-    swaySpd: depth >= 2 ? 1.45 + h3 * 0.9 : depth === 1 ? 1.15 + h3 * 0.8 : 0.85 + h3 * 0.7,
-    phase: h1 * Math.PI * 2 + i * 0.85,
-    depth,
-  };
-});
 
 interface WinterHorizonGlintSpec {
   readonly x: number;
@@ -875,12 +742,16 @@ function pRect(
   color: string,
   alpha?: number
 ): void {
+  const prevAlpha = ctx.globalAlpha;
   if (alpha !== undefined) {
     if (alpha <= 0.004) return;
     ctx.globalAlpha = alpha;
   }
   ctx.fillStyle = color;
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  if (alpha !== undefined) {
+    ctx.globalAlpha = prevAlpha;
+  }
 }
 
 function drawPixelSparkle(
@@ -893,6 +764,7 @@ function drawPixelSparkle(
   alpha: number
 ): void {
   if (alpha <= 0.01) return;
+  const prevAlpha = ctx.globalAlpha;
   const rx = Math.round(cx);
   const ry = Math.round(cy);
   const a = Math.max(1, Math.round(arm));
@@ -903,6 +775,7 @@ function drawPixelSparkle(
   ctx.globalAlpha = alpha;
   ctx.fillStyle = coreColor;
   ctx.fillRect(rx, ry, 2, 2);
+  ctx.globalAlpha = prevAlpha;
 }
 
 const MAX_HIRES_GRADIENTS_PER_CTX = 96;
@@ -929,6 +802,26 @@ function getCachedHiResGradient(
   return grad;
 }
 
+interface ParsedRgba {
+  rgb: string;
+  a: number;
+}
+
+function parseRgbaColor(color: string): ParsedRgba | null {
+  if (!color.startsWith('rgba(') || !color.endsWith(')')) return null;
+  const inner = color.slice(5, -1);
+  const lastComma = inner.lastIndexOf(',');
+  if (lastComma <= 0) return null;
+  const a = Number(inner.slice(lastComma + 1));
+  if (!Number.isFinite(a)) return null;
+  const rgb = inner.slice(0, lastComma).replace(/\s+/g, '');
+  return { rgb, a: clamp01(a) };
+}
+
+function quantizeRatio(v: number): number {
+  return Math.round(clamp01(v) * 20) / 20;
+}
+
 function drawRadialGlow(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -936,23 +829,57 @@ function drawRadialGlow(
   radius: number,
   innerColor: string,
   midColor: string,
-  outerColor: string
+  outerColor: string,
+  alphaScale = 1
 ): void {
   const r = Math.max(1, radius);
-  const key = `rg|${r.toFixed(1)}|${innerColor}|${midColor}|${outerColor}`;
+  const p0 = parseRgbaColor(innerColor);
+  const p1 = parseRgbaColor(midColor);
+  const p2 = parseRgbaColor(outerColor);
+
+  if (p0 && p1 && p2) {
+    const peak = Math.max(p0.a, p1.a, p2.a);
+    const drawAlpha = clamp01(peak * alphaScale);
+    if (drawAlpha <= 0.002) return;
+    const n0 = quantizeRatio(p0.a / peak);
+    const n1 = quantizeRatio(p1.a / peak);
+    const n2 = quantizeRatio(p2.a / peak);
+    const key = `rg1|${p0.rgb}|${p1.rgb}|${p2.rgb}|${n0}|${n1}|${n2}`;
+    const grad = getCachedHiResGradient(ctx, key, () => {
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, `rgba(${p0.rgb}, ${n0})`);
+      g.addColorStop(0.48, `rgba(${p1.rgb}, ${n1})`);
+      g.addColorStop(1, `rgba(${p2.rgb}, ${n2})`);
+      return g;
+    });
+    ctx.save();
+    ctx.globalAlpha = drawAlpha;
+    ctx.translate(cx, cy);
+    ctx.scale(r, r);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // Fallback for non-rgba color strings (still uses unit-radius cached gradient)
+  const key = `rg1|${innerColor}|${midColor}|${outerColor}`;
   const grad = getCachedHiResGradient(ctx, key, () => {
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0, innerColor);
     g.addColorStop(0.48, midColor);
     g.addColorStop(1, outerColor);
     return g;
   });
-  ctx.globalAlpha = 1;
   ctx.save();
+  ctx.globalAlpha = clamp01(alphaScale);
   ctx.translate(cx, cy);
+  ctx.scale(r, r);
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -969,24 +896,62 @@ function drawLightShaft(
   y3: number,
   c0: string,
   c1: string,
-  c2: string
+  c2: string,
+  alphaScale = 1
 ): void {
+  ctx.globalAlpha = 1;
   const gx0 = (x0 + x1) * 0.5;
   const gy0 = (y0 + y1) * 0.5;
   const gx1 = (x2 + x3) * 0.5;
   const gy1 = (y2 + y3) * 0.5;
-  const grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
-  grad.addColorStop(0, c0);
-  grad.addColorStop(0.55, c1);
-  grad.addColorStop(1, c2);
-  ctx.fillStyle = grad;
+  const dx = gx1 - gx0;
+  const dy = gy1 - gy0;
+  if (dx * dx + dy * dy < 1e-4) return;
+
+  const p0 = parseRgbaColor(c0);
+  const p1 = parseRgbaColor(c1);
+  const p2 = parseRgbaColor(c2);
+
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.lineTo(x3, y3);
   ctx.closePath();
+
+  if (p0 && p1 && p2) {
+    const peak = Math.max(p0.a, p1.a, p2.a);
+    const drawAlpha = clamp01(peak * alphaScale);
+    if (drawAlpha <= 0.002) return;
+    const n0 = quantizeRatio(p0.a / peak);
+    const n1 = quantizeRatio(p1.a / peak);
+    const n2 = quantizeRatio(p2.a / peak);
+    const key = `ls1|${p0.rgb}|${p1.rgb}|${p2.rgb}|${n0}|${n1}|${n2}`;
+    const grad = getCachedHiResGradient(ctx, key, () => {
+      const g = ctx.createLinearGradient(0, 0, 1, 0);
+      g.addColorStop(0, `rgba(${p0.rgb}, ${n0})`);
+      g.addColorStop(0.55, `rgba(${p1.rgb}, ${n1})`);
+      g.addColorStop(1, `rgba(${p2.rgb}, ${n2})`);
+      return g;
+    });
+    ctx.save();
+    ctx.globalAlpha = drawAlpha;
+    ctx.transform(dx, dy, -dy, dx, gx0, gy0);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  const grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+  grad.addColorStop(0, c0);
+  grad.addColorStop(0.55, c1);
+  grad.addColorStop(1, c2);
+  ctx.save();
+  ctx.globalAlpha = clamp01(alphaScale);
+  ctx.fillStyle = grad;
   ctx.fill();
+  ctx.restore();
 }
 
 /**
@@ -1709,12 +1674,16 @@ function renderOutdoorSkyLayer(
   }
 
   if (skyMode === 'sunset') {
-    // Warm amber / rose horizon atmospheric glow
-    const horizG = ctx.createLinearGradient(0, 180, 0, 460);
-    horizG.addColorStop(0, 'rgba(244, 114, 182, 0)');
-    horizG.addColorStop(0.42, 'rgba(251, 113, 133, 0.13)');
-    horizG.addColorStop(0.72, 'rgba(251, 146, 60, 0.21)');
-    horizG.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    // Warm amber / rose horizon atmospheric glow (cached gradient, zero per-frame alloc)
+    const horizG = getCachedHiResGradient(ctx, 'sunset-horiz', () => {
+      const g = ctx.createLinearGradient(0, 180, 0, 460);
+      g.addColorStop(0, 'rgba(244, 114, 182, 0)');
+      g.addColorStop(0.42, 'rgba(251, 113, 133, 0.13)');
+      g.addColorStop(0.72, 'rgba(251, 146, 60, 0.21)');
+      g.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      return g;
+    });
+    ctx.globalAlpha = 1;
     ctx.fillStyle = horizG;
     ctx.fillRect(0, 180, HIRES_W, 280);
 
@@ -1991,11 +1960,11 @@ const KOI_LIST: KoiDef[] = [
     accentCol: '#1e293b',
     finCol: '#e2e8f0',
   },
-  // Deep Tangerine Kohaku
+  // Deep Tangerine Kohaku (clear of wooden pier corner)
   {
-    cx: 655,
+    cx: 550,
     cy: 556,
-    rx: 110,
+    rx: 92,
     ry: 18,
     speed: -0.45,
     phase: 1.1,
@@ -2539,6 +2508,14 @@ function renderPondEcology(
   t: number,
   season: TownSeason
 ): void {
+  // Even-odd clip excluding the dry wooden fishing pier rect (688, 486, 300, 62) so underwater koi,
+  // tree reflections, caustics, and water ripples never overlap the dry pier planks.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, HIRES_W, HIRES_H);
+  ctx.rect(688, 486, 300, 62);
+  ctx.clip('evenodd');
+
   // 0. Soft shimmering Bayer-dithered surface reflections of shoreline willow & north bank trees
   renderPondTreeReflections(ctx, skyMode, t, season);
 
@@ -2576,8 +2553,6 @@ function renderPondEcology(
     const h2 = hash2d(i, 412);
     const wx = 112 + h1 * 810 + Math.sin(t * 1.4 + i) * 14;
     const wy = 418 + h2 * 164;
-    // Skip wooden pier footprint (x: 688..984, y: 486..546)
-    if (wx > 682 && wx < 984 && wy > 484 && wy < 548) continue;
     const tw = Math.pow(0.5 + 0.5 * Math.sin(t * (2.4 + h1 * 2) + i * 2.1), 3);
     if (tw > 0.25) {
       const w = 4 + Math.round(tw * 12);
@@ -2587,6 +2562,7 @@ function renderPondEcology(
       }
     }
   }
+  ctx.restore();
 
   // Warm pier lantern halo & shimmering water reflection at sunset / night
   if (skyMode !== 'day') {
@@ -4217,43 +4193,8 @@ function renderMarketEcology(
     (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.42) *
     (season === 'winter' ? 1.16 : 1.0);
 
-  // 1a. Gently swaying warm radial-gradient paper-lantern glow halos along the upper market garland
-  //     (exact 1280x720 sync with drawNightMarketScene's top festival garland, vivid in sunset & night)
-  for (let i = 0; i < MARKET_UPPER_LANTERN_XS.length; i++) {
-    const baseX = MARKET_UPPER_LANTERN_XS[i];
-    const baseY = 64 + Math.sin((baseX / HIRES_W) * Math.PI) * 56 + 20;
-    const sway = Math.sin(t * 1.14 + i * 0.85) * 2.8;
-    const bob = Math.sin(t * 2.15 + i * 0.85) * 2.0;
-    const gx = baseX + sway;
-    const gy = baseY + bob;
-    const isGold = i % 3 === 1;
-    const isPink = i % 3 === 2;
-    const flick = 0.92 + 0.08 * Math.sin(t * 5.6 + i * 1.7);
-    const radius = (skyMode === 'day' ? 56 : 88) * flick;
-
-    drawRadialGlow(
-      ctx,
-      gx,
-      gy,
-      radius,
-      isGold
-        ? `rgba(254, 240, 138, ${(0.38 * nightGlow * flick).toFixed(3)})`
-        : isPink
-        ? `rgba(251, 207, 232, ${(0.34 * nightGlow * flick).toFixed(3)})`
-        : `rgba(251, 146, 60, ${(0.36 * nightGlow * flick).toFixed(3)})`,
-      isGold
-        ? `rgba(250, 204, 21, ${(0.14 * nightGlow * flick).toFixed(3)})`
-        : isPink
-        ? `rgba(236, 72, 153, ${(0.12 * nightGlow * flick).toFixed(3)})`
-        : `rgba(239, 68, 68, ${(0.12 * nightGlow * flick).toFixed(3)})`,
-      'rgba(239, 68, 68, 0)'
-    );
-    if (skyMode !== 'day') {
-      pRect(ctx, gx - 2, gy - 2, 4, 4, '#fef9c3', 0.36 * nightGlow * flick);
-    }
-  }
-
   // Warm swaying radial halos around Stall 1's hanging corner paper lanterns
+  // (Upper garland lantern glow pools are rendered strictly aligned to the HD lanterns in terrariaScenes.ts)
   for (let i = 0; i < MARKET_STALL_CORNER_LANTERNS.length; i++) {
     const cl = MARKET_STALL_CORNER_LANTERNS[i];
     const sway = Math.sin(t * 1.14 + cl.ph) * 2.8;
@@ -4301,8 +4242,8 @@ function renderMarketEcology(
     }
   }
 
-  // 3. Subtle twinkling neon / pixel signage highlights across all 3 stalls & distant alley signs
-  const stepTick = Math.floor(t * 7);
+  // 3. Subtle shopfront accents tailored to the canonical HD Night Market trio
+  //    (Ramen Stall, Windwhisper Tavern, Star-String Magic Shop)
 
   // 3a. Stall 1 Ramen signboard brass corner & warm rim sparkles (x: 142..374, y: 256..292)
   const s1Tw = 0.5 + 0.5 * Math.sin(t * 3.1);
@@ -4311,104 +4252,51 @@ function renderMarketEcology(
     drawPixelSparkle(ctx, 365, 283, 2.5, '#fde047', '#ffffff', (s1Tw - 0.5) * 1.5 * nightGlow);
   }
 
-  // 3b. Stall 2 Gachapon neon marquee twinkle highlights (502..754, y: 226 & 266) + dome glass glints
-  for (let b = 0; b < 8; b++) {
-    const bx = 516 + b * 30;
-    const topHot = (b + stepTick) % 4 === 0;
-    const botHot = (b + stepTick + 2) % 4 === 0;
-    if (topHot) {
-      drawPixelSparkle(ctx, bx, 228, 3, b % 2 === 0 ? '#fde047' : '#f472b6', '#ffffff', 0.82 * nightGlow);
-    }
-    if (botHot) {
-      drawPixelSparkle(ctx, bx + 12, 268, 2.5, b % 2 === 0 ? '#38bdf8' : '#4ade80', '#ffffff', 0.76 * nightGlow);
-    }
-  }
-  for (let g = 0; g < MARKET_GACHA_DOME_XS.length; g++) {
-    const domeTw = Math.pow(0.5 + 0.5 * Math.sin(t * 2.5 + g * 2.1), 3);
-    if (domeTw > 0.42) {
-      drawPixelSparkle(ctx, MARKET_GACHA_DOME_XS[g] - 18, 332, 2.5, '#e0f2fe', '#ffffff', domeTw * 0.75);
-    }
-  }
-
-  // 3c. Stall 3 Arcade pavilion cyan/magenta neon roof strips (y: 268, 288) & vertical neon tube pillars (x: 846, 1150)
-  for (let k = 0; k < 16; k++) {
-    const bx = 842 + k * 20;
-    const active = (k + stepTick) % 4 === 0;
-    const col = MARKET_NEON_PALETTE[(k + Math.floor(t * 2)) % MARKET_NEON_PALETTE.length];
-    pRect(ctx, bx, 288, 10, 2, col, active ? 0.92 : 0.28 * nightGlow);
-    if (active) {
-      drawPixelSparkle(ctx, bx + 5, 289, 3, col, '#ffffff', 0.85 * (0.5 + 0.5 * nightGlow));
-    }
-    if ((k + stepTick + 2) % 5 === 0 && bx >= 852 && bx <= 1140) {
-      drawPixelSparkle(ctx, bx + 4, 270, 2.5, '#f472b6', '#ffffff', 0.78 * nightGlow);
-    }
-  }
-  for (let k = 0; k < 8; k++) {
-    const by = 304 + k * 20;
-    const active = (k + stepTick + 2) % 3 === 0;
-    pRect(ctx, 847, by, 2, 8, '#22d3ee', active ? 0.92 : 0.24 * nightGlow);
-    pRect(ctx, 1151, by, 2, 8, '#f472b6', active ? 0.92 : 0.24 * nightGlow);
-    if (active && k % 2 === 0) {
-      drawPixelSparkle(ctx, 848, by + 4, 2, '#67e8f9', '#ffffff', 0.72 * nightGlow);
-      drawPixelSparkle(ctx, 1152, by + 4, 2, '#fbcfe8', '#ffffff', 0.72 * nightGlow);
-    }
-  }
-  // Distant vertical neon signs asynchronous pulse glints
-  for (let d = 0; d < MARKET_DISTANT_NEON_SIGNS.length; d++) {
-    const dn = MARKET_DISTANT_NEON_SIGNS[d];
-    const pulse = 0.4 + 0.6 * Math.sin(t * 3.4 + dn.ph);
-    if (pulse > 0.62) {
-      drawPixelSparkle(ctx, dn.x, dn.y, 2.5, dn.col, '#ffffff', (pulse - 0.5) * 1.4 * nightGlow);
-    }
-  }
-
-  // 3d. Animated pulsing neon RGB equalizer bars flanking the Night Arcade booth header (x=868..898 & 1100..1130, y=240..268)
+  // 3b. Center Stall: Windwhisper Tavern warm amber lantern & mullioned window glints
   {
-    const eqLeftX = 870;
-    const eqRightX = 1098;
-    const eqBaseY = 266;
-    const eqBars = 5;
-    for (let side = 0; side < 2; side++) {
-      const startX = side === 0 ? eqLeftX : eqRightX;
-      // Dark recessed equalizer panel frame
-      pRect(ctx, startX - 3, eqBaseY - 26, eqBars * 6 + 4, 28, '#09090b', 0.88);
-      for (let b = 0; b < eqBars; b++) {
-        const bx = startX + b * 6;
-        const beat =
-          0.25 +
-          0.45 * (0.5 + 0.5 * Math.sin(t * (7.2 + b * 1.3) + side * 2.1 + b * 0.9)) +
-          0.3 * (0.5 + 0.5 * Math.cos(t * (11.5 - b * 1.1) + b * 1.7));
-        const litSegs = Math.max(1, Math.min(6, Math.round(beat * 6)));
-        for (let seg = 0; seg < litSegs; seg++) {
-          const sy = eqBaseY - 4 - seg * 4;
-          const segCol = MARKET_ARCADE_EQ_COLS[(b + seg) % MARKET_ARCADE_EQ_COLS.length];
-          pRect(ctx, bx, sy, 4, 3, segCol, 0.94);
-          if (seg === litSegs - 1) {
-            pRect(ctx, bx, sy, 4, 1, '#ffffff', 0.85);
-          }
-        }
+    const tavernFlick = 0.92 + 0.08 * Math.sin(t * 4.4);
+    drawRadialGlow(
+      ctx,
+      636,
+      404,
+      118 * tavernFlick,
+      `rgba(254, 215, 110, ${(0.18 * nightGlow * tavernFlick).toFixed(3)})`,
+      `rgba(245, 158, 11, ${(0.08 * nightGlow * tavernFlick).toFixed(3)})`,
+      'rgba(245, 158, 11, 0)'
+    );
+    for (let i = 0; i < MARKET_TAVERN_GLINTS.length; i++) {
+      const tg = MARKET_TAVERN_GLINTS[i];
+      const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.9 + tg.ph));
+      if (tw > 0.62) {
+        drawPixelSparkle(ctx, tg.x, tg.y, 2.2, '#fde047', '#fffbeb', (tw - 0.55) * 1.6 * nightGlow);
       }
     }
-    // Subtle neon pulse halo behind equalizer speakers
-    const eqPulse = 0.75 + 0.25 * Math.sin(t * 8.4);
+  }
+
+  // 3c. Right Stall: Star-String Magic Shop gentle arcane shimmer motes & soft amethyst/cyan aura
+  {
+    const arcanePulse = 0.9 + 0.1 * Math.sin(t * 2.4);
     drawRadialGlow(
       ctx,
-      884,
-      254,
-      36 * eqPulse,
-      `rgba(34, 211, 238, ${(0.22 * nightGlow * eqPulse).toFixed(3)})`,
-      'rgba(168, 85, 247, 0.08)',
-      'rgba(168, 85, 247, 0)'
+      1038,
+      392,
+      128 * arcanePulse,
+      `rgba(192, 132, 252, ${(0.15 * nightGlow * arcanePulse).toFixed(3)})`,
+      `rgba(56, 189, 248, ${(0.07 * nightGlow * arcanePulse).toFixed(3)})`,
+      'rgba(56, 189, 248, 0)'
     );
-    drawRadialGlow(
-      ctx,
-      1112,
-      254,
-      36 * eqPulse,
-      `rgba(244, 63, 94, ${(0.22 * nightGlow * eqPulse).toFixed(3)})`,
-      'rgba(250, 204, 21, 0.08)',
-      'rgba(250, 204, 21, 0)'
-    );
+    for (let i = 0; i < MARKET_MAGIC_MOTES.length; i++) {
+      const mm = MARKET_MAGIC_MOTES[i];
+      const mx = mm.baseX + Math.sin(t * mm.spd + mm.phase) * mm.rx;
+      const my = mm.baseY + Math.cos(t * (mm.spd * 1.15) + mm.phase * 1.3) * mm.ry;
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.6 + mm.phase));
+      const col = MARKET_MAGIC_MOTE_COLS[mm.colIdx];
+      if (mm.isStar && tw > 0.6) {
+        drawPixelSparkle(ctx, mx, my, 2.2, col, '#ffffff', tw * 0.82 * nightGlow);
+      } else {
+        pRect(ctx, mx, my, 2, 2, col, tw * 0.62 * nightGlow);
+      }
+    }
   }
 
   // 3e. Sparkling starlight golden mist & shimmering water ripples rising around the Starlight Fountain (756, 600)
@@ -4466,24 +4354,14 @@ function renderMarketEcology(
     }
   }
 
-  // Soft neon ambient bounce & subtle shimmering cobble reflections at sunset/night
+  // Subtle shimmering cobblestone wet-light specular bars beneath stalls
   if (skyMode !== 'day') {
-    drawRadialGlow(
-      ctx,
-      1000,
-      362,
-      152,
-      `rgba(34, 211, 238, ${(0.13 * nightGlow).toFixed(3)})`,
-      `rgba(244, 63, 94, ${(0.07 * nightGlow).toFixed(3)})`,
-      'rgba(168, 85, 247, 0)'
-    );
-    // Subtle shimmering cobblestone wet-light specular bars beneath stalls
     for (let r = 0; r < 6; r++) {
       const rx = 140 + r * 195 + Math.sin(t * 1.8 + r * 1.4) * 8;
       const ry = 504 + (r % 3) * 18;
       const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.9 + r * 1.7));
-      const cCol = r < 2 ? '#fde047' : r < 4 ? '#f472b6' : '#22d3ee';
-      pRect(ctx, rx, ry, 14 + tw * 10, 1, cCol, tw * 0.32 * nightGlow);
+      const cCol = r < 2 ? '#fde047' : r < 4 ? '#fbbf24' : r === 4 ? '#c084fc' : '#67e8f9';
+      pRect(ctx, rx, ry, 14 + tw * 10, 1, cCol, tw * 0.3 * nightGlow);
     }
   }
 
@@ -4592,111 +4470,38 @@ function drawAutumnLeaf(
 }
 
 /**
- * Native 1280x720 4-Season Atmospheric Engine layer for the outdoor overworld.
- * Strictly crisp pixel art, zero blur filters, zero per-frame allocations.
+ * Native 1280x720 4-Season Atmospheric veil & horizon-glint accent layer for Home Valley zones.
+ * Full-screen falling sakura/leaves/snowflakes/fireflies are already rendered once by
+ * `terrariaScenes.ts` (`drawSeasonalWeatherParticles`), so we keep only lightweight
+ * seasonal veils, summer daytime lens-motes, and winter upper-horizon starlight shimmer
+ * to avoid stacking conflicting multi-speed weather storms.
  */
 function renderOutdoorSeasonAtmosphere(
   ctx: CanvasRenderingContext2D,
-  zone: HiResOutdoorZone,
+  _zone: HiResOutdoorZone,
   skyMode: HiResSkyMode,
   season: TownSeason,
   t: number
 ): void {
   if (season === 'spring') {
-    // 1. Crisp notched 5-petal pink sakura blossoms drifting across ALL 6 outdoor zones!
-    const bSpanX = HIRES_W + 90;
-    const bSpanY = HIRES_H + 80;
-    const bCount = zone === 'hotspring' ? 6 : SPRING_NOTCHED_BLOSSOMS.length;
-    const skyScale = skyMode === 'night' ? 0.58 : skyMode === 'sunset' ? 0.86 : 0.92;
-    const hiCol = skyMode === 'sunset' ? '#fef08a' : '#fff1f2';
-
-    for (let i = 0; i < bCount; i++) {
-      const b = SPRING_NOTCHED_BLOSSOMS[i];
-      const rawX = b.x0 - t * b.speedX;
-      const bx = (((rawX % bSpanX) + bSpanX) % bSpanX) - 45 + Math.sin(t * b.swaySpd + b.phase) * b.swayAmp;
-      const by = (((b.y0 + t * b.speedY) % bSpanY) + bSpanY) % bSpanY - 40;
-      const col = i % 2 === 0 ? '#fbcfe8' : '#f9a8d4';
-      drawNotchedSakuraBlossom(ctx, bx, by, t * b.rotSpd + b.phase, b.scale, col, hiCol, '#f59e0b', 0.86 * skyScale);
-    }
-
-    // 2. Soft drifting pink/white pixel cherry-blossom petals across every outdoor zone
-    const spanX = HIRES_W + 80;
-    const spanY = HIRES_H + 60;
-    const count = zone === 'hotspring' ? 14 : SPRING_PETALS.length;
-
-    for (let i = 0; i < count; i++) {
-      const p = SPRING_PETALS[i];
-      const rawX = p.x0 - t * p.speedX;
-      const px = (((rawX % spanX) + spanX) % spanX) - 40 + Math.sin(t * p.swaySpd + p.phase) * p.swayAmp;
-      const py = (((p.y0 + t * p.speedY) % spanY) + spanY) % spanY - 30;
-      const col = SPRING_PETAL_COLS[p.colIdx];
-      const alpha = (p.small ? 0.62 : 0.82) * skyScale;
-
-      if (p.small) {
-        const flip = Math.sin(t * p.tumbleSpd + p.phase) >= 0;
-        pRect(ctx, px, py, flip ? 3 : 2, 2, col, alpha);
-        pRect(ctx, px + (flip ? 1 : 0), py, 1, 1, hiCol, alpha);
-      } else {
-        drawBlossomPetal(ctx, px, py, t * p.tumbleSpd + p.phase, col, hiCol, alpha);
-      }
-    }
     ctx.globalAlpha = 1;
     return;
   }
 
   if (season === 'summer') {
-    // 1. Extra warm emerald-gold pulsing fireflies (vivid in sunset & night, gentle glints in day)
-    const ffCount = skyMode === 'day' ? 8 : SUMMER_FIREFLIES.length;
-    const ffIntensity = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.84 : 0.34;
-
-    for (let i = 0; i < ffCount; i++) {
-      const f = SUMMER_FIREFLIES[i];
-      const pal = SUMMER_FIREFLY_PALETTES[f.palIdx];
-      const fx = f.baseX + Math.sin(t * f.speedX + f.phase) * f.rx;
-      const fy = f.baseY + Math.cos(t * f.speedY + f.phase * 1.3) * f.ry;
-      const wave = 0.5 + 0.5 * Math.sin(t * f.pulseSpd + f.phase);
-      const pulse = wave * wave;
-      const a = (0.2 + 0.8 * pulse) * ffIntensity;
-
-      if (skyMode === 'day') {
-        pRect(ctx, fx, fy, 2, 2, pal.mid, a * 0.85);
-        pRect(ctx, fx, fy, 1, 1, '#ffffff', a);
-      } else {
-        // Crisp layered pixel firefly halo (zero blur filters, zero gradient allocation)
-        pRect(ctx, fx - 3, fy - 3, 8, 8, pal.outer, a * 0.16);
-        pRect(ctx, fx - 1, fy - 1, 4, 4, pal.mid, a * 0.48);
-        pRect(ctx, fx, fy, 2, 2, pal.core, a * 0.95);
-        if (pulse > 0.72) {
-          drawPixelSparkle(ctx, fx, fy, 3, pal.sparkle, '#ffffff', (pulse - 0.72) * 2.6 * ffIntensity);
-        }
-      }
-    }
-
-    // 2. Shimmering air-pollen glints & sunlit lens-mote sparkles
-    const spanX = HIRES_W + 60;
-    const pollenScale = skyMode === 'day' ? 0.72 : skyMode === 'sunset' ? 0.88 : 0.64;
-
-    for (let i = 0; i < SUMMER_AIR_POLLEN.length; i++) {
-      const m = SUMMER_AIR_POLLEN[i];
-      const rawX = m.x0 + t * m.speedX;
-      const mx = (((rawX % spanX) + spanX) % spanX) - 30;
-      const my = m.y0 + Math.sin(t * m.bobSpd + m.phase) * m.bobAmp;
-      const tw = 0.5 + 0.5 * Math.sin(t * m.glintSpd + m.phase);
-      const glint = tw * tw;
-      const col = SUMMER_POLLEN_COLS[m.colIdx];
-
-      if (skyMode === 'day' && m.isLensMote) {
-        // Subtle sunlit lens-mote pixel cross sparkle
-        if (glint > 0.32) {
-          drawPixelSparkle(ctx, mx, my, 2 + glint * 2, '#fef08a', '#ffffff', (glint - 0.32) * 0.95);
-        } else {
-          pRect(ctx, mx, my, 2, 2, '#fef9c3', 0.28);
-        }
-      } else {
-        const sz = m.isLensMote ? 2 : 1;
-        pRect(ctx, mx, my, sz, sz, col, (0.2 + glint * 0.62) * pollenScale);
-        if (glint > 0.82) {
-          drawPixelSparkle(ctx, mx, my, 2, col, '#ffffff', (glint - 0.82) * 3.4 * pollenScale);
+    // Subtle sunlit daytime lens-mote sparkles (fireflies are rendered in sky/terraria passes)
+    if (skyMode === 'day') {
+      const spanX = HIRES_W + 60;
+      for (let i = 0; i < SUMMER_AIR_POLLEN.length; i++) {
+        const m = SUMMER_AIR_POLLEN[i];
+        if (!m.isLensMote) continue;
+        const rawX = m.x0 + t * m.speedX;
+        const mx = (((rawX % spanX) + spanX) % spanX) - 30;
+        const my = m.y0 + Math.sin(t * m.bobSpd + m.phase) * m.bobAmp;
+        const tw = 0.5 + 0.5 * Math.sin(t * m.glintSpd + m.phase);
+        const glint = tw * tw;
+        if (glint > 0.36) {
+          drawPixelSparkle(ctx, mx, my, 2 + glint * 1.8, '#fef08a', '#ffffff', (glint - 0.36) * 0.85);
         }
       }
     }
@@ -4705,36 +4510,18 @@ function renderOutdoorSeasonAtmosphere(
   }
 
   if (season === 'autumn') {
-    // 1. Warm subtle golden-amber seasonal light veil (strictly alpha <= 0.055)
+    // Warm subtle golden-amber seasonal light veil (strictly alpha <= 0.055)
     const veilAlpha = skyMode === 'sunset' ? 0.052 : skyMode === 'day' ? 0.044 : 0.024;
     pRect(ctx, 0, 0, HIRES_W, HIRES_H, '#f59e0b', veilAlpha);
-
-    // 2. 28 multi-tone pixel maple & ginkgo leaves tumbling with gentle sinusoidal sway
-    const spanX = HIRES_W + 90;
-    const spanY = HIRES_H + 80;
-    const leafAlpha = skyMode === 'night' ? 0.66 : skyMode === 'sunset' ? 0.92 : 0.88;
-
-    for (let i = 0; i < AUTUMN_LEAVES.length; i++) {
-      const leaf = AUTUMN_LEAVES[i];
-      const rawX = leaf.x0 + t * leaf.speedX;
-      const lx =
-        (((rawX % spanX) + spanX) % spanX) - 45 + Math.sin(t * leaf.swaySpd + leaf.phase) * leaf.swayAmp;
-      const ly =
-        (((leaf.y0 + t * leaf.speedY) % spanY) + spanY) % spanY -
-        40 +
-        Math.cos(t * (leaf.swaySpd * 0.8) + leaf.phase) * 5;
-      const col = AUTUMN_LEAF_COLS[leaf.colIdx];
-      drawAutumnLeaf(ctx, lx, ly, t * leaf.tumbleSpd + leaf.phase, col, leaf.isGinkgo, leafAlpha);
-    }
     ctx.globalAlpha = 1;
     return;
   }
 
-  // Winter: subtle frosty ice-blue starlight shimmer along upper horizon + 48 multi-depth crisp pixel snowflakes
+  // Winter: subtle frosty ice-blue veil + upper-horizon starlight shimmer glints
+  // (Falling snowflakes are rendered once by terrariaScenes.ts drawSeasonalWeatherParticles)
   const frostVeilAlpha = skyMode === 'night' ? 0.032 : skyMode === 'sunset' ? 0.02 : 0.026;
   pRect(ctx, 0, 0, HIRES_W, HIRES_H, '#bae6fd', frostVeilAlpha);
 
-  // 1. Frosty ice-blue starlight shimmer along the upper horizon (y: 18..162)
   const shimmerBoost = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.72 : 0.56;
   for (let band = 0; band < 3; band++) {
     const by = 38 + band * 34;
@@ -4757,52 +4544,6 @@ function renderOutdoorSeasonAtmosphere(
       );
     }
   }
-
-  // 2. 68 multi-layer parallax crisp pixel snowflakes (5x5 6-point crystal stars, 3x3 cross-flakes, 2x2 mid flakes, 1x1 far powder)
-  const spanX = HIRES_W + 80;
-  const spanY = HIRES_H + 60;
-  const snowBright = skyMode === 'night' ? 0.96 : skyMode === 'sunset' ? 0.9 : 0.88;
-
-  for (let i = 0; i < WINTER_SNOWFLAKES.length; i++) {
-    const f = WINTER_SNOWFLAKES[i];
-    const rawX = f.x0 - t * f.speedX;
-    const sx = Math.round(
-      (((rawX % spanX) + spanX) % spanX) - 40 + Math.sin(t * f.swaySpd + f.phase) * f.swayAmp
-    );
-    const sy = Math.round((((f.y0 + t * f.speedY) % spanY) + spanY) % spanY - 30);
-
-    if (f.depth === 3) {
-      // Foreground crisp 5x5 6-point pixel crystal snowflake
-      const a = 0.92 * snowBright;
-      ctx.globalAlpha = a;
-      ctx.fillStyle = '#bae6fd';
-      ctx.fillRect(sx - 2, sy, 5, 1);
-      ctx.fillRect(sx, sy - 2, 1, 5);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(sx - 1, sy - 1, 3, 3);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(sx, sy, 1, 1);
-      ctx.fillRect(sx - 2, sy - 1, 1, 1);
-      ctx.fillRect(sx + 2, sy + 1, 1, 1);
-    } else if (f.depth === 2) {
-      // Near-mid crisp 3x3 pixel cross-flake
-      const a = 0.88 * snowBright;
-      ctx.globalAlpha = a;
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(sx - 1, sy, 3, 1);
-      ctx.fillRect(sx, sy - 1, 1, 3);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(sx, sy, 1, 1);
-    } else if (f.depth === 1) {
-      // Mid-depth crisp 2x2 pixel flake
-      const a = 0.74 * snowBright;
-      pRect(ctx, sx, sy, 2, 2, i % 3 === 0 ? '#e0f2fe' : '#ffffff', a);
-    } else {
-      // Far background crisp 1x1 powder pixel flake
-      const a = (0.46 + 0.18 * (i % 2)) * snowBright;
-      pRect(ctx, sx, sy, 1, 1, i % 2 === 0 ? '#e0f2fe' : '#bae6fd', a);
-    }
-  }
   ctx.globalAlpha = 1;
 }
 
@@ -4815,6 +4556,8 @@ export function renderOutdoorHiResOverlay(
   opts: OutdoorHiResOptions
 ): void {
   const { zone, skyMode, timeMs, musicPlaying, season = 'spring' } = opts;
+  // Permanent Night Market is strictly locked to night lighting so day/sunset sunbeams never bleed over it
+  const effectiveSkyMode: HiResSkyMode = zone === 'market' ? 'night' : skyMode;
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
   const effectiveTimeMs = reducedMotion ? 0 : timeMs;
   const t = effectiveTimeMs * 0.001;
@@ -4824,33 +4567,33 @@ export function renderOutdoorHiResOverlay(
   ctx.imageSmoothingEnabled = false;
 
   // 1. Sky & atmospheric lighting layer (season-aware!)
-  renderOutdoorSkyLayer(ctx, zone, skyMode, effectiveTimeMs, season, reducedMotion);
+  renderOutdoorSkyLayer(ctx, zone, effectiveSkyMode, effectiveTimeMs, season, reducedMotion);
 
   // 2. Zone-specific native 1280x720 living micro-ecology (season-aware!)
   switch (zone) {
     case 'pond':
-      renderPondEcology(ctx, skyMode, t, season);
+      renderPondEcology(ctx, effectiveSkyMode, t, season);
       break;
     case 'farm':
-      renderFarmEcology(ctx, skyMode, t, season);
+      renderFarmEcology(ctx, effectiveSkyMode, t, season);
       break;
     case 'yard':
-      renderYardEcology(ctx, skyMode, t, season);
+      renderYardEcology(ctx, effectiveSkyMode, t, season);
       break;
     case 'station':
-      renderStationEcology(ctx, skyMode, t, season);
+      renderStationEcology(ctx, effectiveSkyMode, t, season);
       break;
     case 'hotspring':
-      renderHotspringEcology(ctx, skyMode, t, season);
+      renderHotspringEcology(ctx, effectiveSkyMode, t, season);
       break;
     case 'market':
-      renderMarketEcology(ctx, skyMode, t, season);
+      renderMarketEcology(ctx, effectiveSkyMode, t, season);
       break;
   }
 
-  // 3. 4-Season atmospheric pixel layer (spring / summer / autumn / winter)
+  // 3. 4-Season atmospheric veil & shimmer layer (spring / summer / autumn / winter)
   if (loadGameSettings().weatherParticlesEnabled) {
-    renderOutdoorSeasonAtmosphere(ctx, zone, skyMode, season, t);
+    renderOutdoorSeasonAtmosphere(ctx, zone, effectiveSkyMode, season, t);
   }
 
   // 4. Gentle floating ambient music notes when BGM is playing outdoors
@@ -4875,8 +4618,8 @@ export function renderOutdoorHiResOverlay(
   // 5. Subtle crisp diorama edge framing
   drawCrispVignette(
     ctx,
-    skyMode === 'night' ? '8, 12, 28' : skyMode === 'sunset' ? '40, 18, 28' : '18, 28, 22',
-    skyMode === 'day' ? 0.11 : 0.15
+    effectiveSkyMode === 'night' ? '8, 12, 28' : effectiveSkyMode === 'sunset' ? '40, 18, 28' : '18, 28, 22',
+    effectiveSkyMode === 'day' ? 0.11 : 0.15
   );
 
   ctx.restore();
@@ -4899,7 +4642,6 @@ function renderLivingRoomOverlay(
   const winPal = LIVING_WIN_PALS[skyMode];
   const shaftBreath = resting ? 0.65 : 0.92 + 0.08 * Math.sin(t * 0.7);
   ctx.save();
-  ctx.globalAlpha = shaftBreath;
   // Twin windowpane shafts separated cleanly by the center mullion (x ~ 596)
   drawLightShaft(
     ctx,
@@ -4913,7 +4655,8 @@ function renderLivingRoomOverlay(
     586,
     winPal.c0,
     winPal.c1,
-    winPal.c2
+    winPal.c2,
+    shaftBreath
   );
   drawLightShaft(
     ctx,
@@ -4927,14 +4670,15 @@ function renderLivingRoomOverlay(
     606,
     winPal.c0,
     winPal.c1,
-    winPal.c2
+    winPal.c2,
+    shaftBreath
   );
   // Crisp Bayer-dithered pixel beam volume layered inside both angled shafts
   const ditherBeamA = (skyMode === 'night' ? 0.075 : 0.115) * shaftBreath;
   drawBayerLightShaft(ctx, 510, 102, 588, 102, 544, 594, 394, 578, winPal.ditherCol, ditherBeamA, 4);
   drawBayerLightShaft(ctx, 604, 102, 682, 102, 658, 606, 558, 596, winPal.ditherCol, ditherBeamA, 4);
   // Soft sunlit / moonlit reflection pool on the center rug
-  drawRadialGlow(ctx, 530, 560, 132, winPal.floor, winPal.c1, winPal.c2);
+  drawRadialGlow(ctx, 530, 560, 132, winPal.floor, winPal.c1, winPal.c2, shaftBreath);
   ctx.restore();
 
   // 28 lazily drifting golden dust specks illuminated inside the window light shaft
@@ -5108,7 +4852,6 @@ function renderLoftOverlay(
   const beamVis = resting ? 0.7 : breath;
 
   ctx.save();
-  ctx.globalAlpha = beamVis;
   drawLightShaft(
     ctx,
     700,
@@ -5121,7 +4864,8 @@ function renderLoftOverlay(
     556,
     skyBeam.c0,
     skyBeam.c1,
-    skyBeam.c2
+    skyBeam.c2,
+    beamVis
   );
   drawBayerLightShaft(
     ctx,
@@ -5138,7 +4882,7 @@ function renderLoftOverlay(
     4
   );
   // Subtle glow pool around the brass telescope eyepiece & loft floor
-  drawRadialGlow(ctx, 784, 300, 118, skyBeam.c1, skyBeam.c1, skyBeam.c2);
+  drawRadialGlow(ctx, 784, 300, 118, skyBeam.c1, skyBeam.c1, skyBeam.c2, beamVis);
   ctx.restore();
 
   // Twinkling skylight stars & 26 softly pulsing cosmic star-motes drifting through skylight & around telescope
@@ -5275,7 +5019,7 @@ function renderSunroomOverlay(
   resting: boolean,
   t: number
 ): void {
-  // 1. Multiple crisp angled Bayer-dithered glass-roof sunbeams illuminating the lush plants
+  // 1. Multiple crisp angled Bayer-dithered observatory glass-roof beams
   const pal = SUNROOM_PALS[skyMode];
   const ditherBeamBase = skyMode === 'night' ? 0.068 : 0.1;
 
@@ -5283,7 +5027,6 @@ function renderSunroomOverlay(
     const b = SUNROOM_ROOF_BEAMS[i];
     const breath = (resting ? 0.65 : 1.0) * (0.86 + 0.14 * Math.sin(t * 0.75 + b.ph));
     ctx.save();
-    ctx.globalAlpha = breath;
     drawLightShaft(
       ctx,
       b.x,
@@ -5296,7 +5039,8 @@ function renderSunroomOverlay(
       b.botY,
       pal.c0,
       pal.c1,
-      pal.c2
+      pal.c2,
+      breath
     );
     drawBayerLightShaft(
       ctx,
@@ -5322,23 +5066,8 @@ function renderSunroomOverlay(
     pRect(ctx, gx - 48, 36, 20, 1, '#ffffff', gl * 0.8);
   }
 
-  // 2. Floating sunlit botanical pollen motes dancing around hanging ivy vines & conservatory beams
+  // 2. Twinkling celestial star dust shimmering across the observatory glass gallery
   const pollenVis = resting ? 0.62 : 1.0;
-  for (let i = 0; i < 38; i++) {
-    const h1 = hash2d(i, 811);
-    const h2 = hash2d(i, 812);
-    const px = 56 + h1 * 1168 + Math.sin(t * (0.55 + h1 * 0.45) + i * 2.1) * 24;
-    const py = 72 + h2 * 510 + Math.cos(t * (0.48 + h2 * 0.45) + i * 1.7) * 16;
-    const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.3 + i * 2.6));
-    const pCol = skyMode === 'night' ? pal.pollen : SUNROOM_POLLEN_COLS[i % SUNROOM_POLLEN_COLS.length];
-    if (i % 4 === 0 && tw > 0.58) {
-      drawPixelSparkle(ctx, px, py, 2.5, pCol, '#ffffff', tw * 0.8 * pollenVis);
-    } else {
-      pRect(ctx, px, py, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, pCol, tw * 0.68 * pollenVis);
-    }
-  }
-
-  // 2b. Twinkling celestial star dust shimmering across the sunroom glass observatory!
   const starBoost = (skyMode === 'night' ? 1.05 : skyMode === 'sunset' ? 0.86 : 0.52) * pollenVis;
   for (let i = 0; i < SUNROOM_STARDUST.length; i++) {
     const sd = SUNROOM_STARDUST[i];

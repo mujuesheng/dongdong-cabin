@@ -1541,9 +1541,14 @@ export function SpookyPacManModal({
       if (w.phase === 'ready') {
         w.phase = 'playing';
         w.player.nextDir = dir;
-        w.player.dir = dir;
-        w.player.facingAngle = DIR_VEC[dir].angle;
-        w.player.aimAngle = DIR_VEC[dir].angle;
+        const pCol = Math.max(0, Math.min(COLS - 1, Math.floor(w.player.x / TILE)));
+        const pRow = Math.max(0, Math.min(ROWS - 1, Math.floor(w.player.y / TILE)));
+        const dv = DIR_VEC[dir];
+        if (isTileWalkableForPlayer(w, pCol + dv.dx, pRow + dv.dy)) {
+          w.player.dir = dir;
+          w.player.facingAngle = dv.angle;
+          w.player.aimAngle = dv.angle;
+        }
         syncHudFromWorld(w);
         return;
       }
@@ -1751,13 +1756,21 @@ export function SpookyPacManModal({
         p.facingAngle = DIR_VEC[p.dir].angle;
       }
 
-      const curCol = Math.floor(p.x / TILE);
-      const curRow = Math.floor(p.y / TILE);
+      const rawCol = Math.floor(p.x / TILE);
+      const inWarpOverhang = rawCol < 0 || rawCol >= COLS;
+      const curCol = Math.max(0, Math.min(COLS - 1, rawCol));
+      const curRow = Math.max(0, Math.min(ROWS - 1, Math.floor(p.y / TILE)));
       const centerX = curCol * TILE + TILE / 2;
       const centerY = curRow * TILE + TILE / 2;
 
+      // Inside the warp tunnel overhang, disallow perpendicular turns and keep horizontal movement
+      if (inWarpOverhang && DIR_VEC[p.dir].dx === 0) {
+        p.dir = rawCol < 0 ? 'right' : 'left';
+        p.facingAngle = DIR_VEC[p.dir].angle;
+      }
+
       // Generous classic Pac-Man corner-buffering (snaps smoothly into perpendicular turn!)
-      if (p.nextDir !== p.dir) {
+      if (!inWarpOverhang && p.nextDir !== p.dir) {
         const nv = DIR_VEC[p.nextDir];
         const targetCol = curCol + nv.dx;
         const targetRow = curRow + nv.dy;
@@ -1794,7 +1807,7 @@ export function SpookyPacManModal({
           const crossedCenter =
             (v.dx > 0 && p.x < centerX && proposedX >= centerX) ||
             (v.dx < 0 && p.x > centerX && proposedX <= centerX);
-          if (crossedCenter && p.nextDir !== p.dir) {
+          if (!inWarpOverhang && crossedCenter && p.nextDir !== p.dir) {
             const nv = DIR_VEC[p.nextDir];
             if (isTileWalkableForPlayer(w, curCol + nv.dx, curRow + nv.dy)) {
               const leftover = Math.abs(proposedX - centerX);
@@ -1827,7 +1840,7 @@ export function SpookyPacManModal({
           const crossedCenter =
             (v.dy > 0 && p.y < centerY && proposedY >= centerY) ||
             (v.dy < 0 && p.y > centerY && proposedY <= centerY);
-          if (crossedCenter && p.nextDir !== p.dir) {
+          if (!inWarpOverhang && crossedCenter && p.nextDir !== p.dir) {
             const nv = DIR_VEC[p.nextDir];
             if (isTileWalkableForPlayer(w, curCol + nv.dx, curRow + nv.dy)) {
               const leftover = Math.abs(proposedY - centerY);

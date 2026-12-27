@@ -1301,10 +1301,63 @@ function getLighthouseBeaconFactor(t: number, lighthouseCleared: boolean, reduce
   return Math.max(0.18, Math.min(1.0, jitter));
 }
 
+interface SeasideBeamPaletteGradients {
+  readonly outerCone: CanvasGradient;
+  readonly coreCone: CanvasGradient;
+  readonly seaPool: CanvasGradient;
+}
+
+interface SeasideBeamGradientCache {
+  readonly cleared: SeasideBeamPaletteGradients;
+  readonly haunted: SeasideBeamPaletteGradients;
+}
+
+const seasideBeamGradientCache = new WeakMap<CanvasRenderingContext2D, SeasideBeamGradientCache>();
+
+function buildSeasideBeamPaletteGradients(
+  ctx: CanvasRenderingContext2D,
+  coreRgb: string,
+  outerRgb: string
+): SeasideBeamPaletteGradients {
+  const makeConeGrad = (rgb: string): CanvasGradient => {
+    const grad = ctx.createLinearGradient(0, 0, 1, 0);
+    grad.addColorStop(0.0, `rgba(${rgb}, 1)`);
+    grad.addColorStop(0.24, `rgba(${rgb}, 0.80)`);
+    grad.addColorStop(0.72, `rgba(${rgb}, 0.365)`);
+    grad.addColorStop(0.92, `rgba(${rgb}, 0.104)`);
+    grad.addColorStop(1.0, `rgba(${rgb}, 0)`);
+    return grad;
+  };
+  const seaPool = ctx.createRadialGradient(0, 0, 0.04, 0, 0, 1);
+  seaPool.addColorStop(0, `rgba(${coreRgb}, 1)`);
+  seaPool.addColorStop(0.42, `rgba(${outerRgb}, 0.544)`);
+  seaPool.addColorStop(1, `rgba(${outerRgb}, 0)`);
+  return {
+    outerCone: makeConeGrad(outerRgb),
+    coreCone: makeConeGrad(coreRgb),
+    seaPool,
+  };
+}
+
+function getSeasideBeamGradients(
+  ctx: CanvasRenderingContext2D,
+  lighthouseCleared: boolean
+): SeasideBeamPaletteGradients {
+  let entry = seasideBeamGradientCache.get(ctx);
+  if (!entry) {
+    entry = {
+      cleared: buildSeasideBeamPaletteGradients(ctx, '255, 252, 224', '255, 226, 132'),
+      haunted: buildSeasideBeamPaletteGradients(ctx, '204, 251, 241', '94, 224, 212'),
+    };
+    seasideBeamGradientCache.set(ctx, entry);
+  }
+  return lighthouseCleared ? entry.cleared : entry.haunted;
+}
+
 /**
  * Shared Sea-Surface Searchlight Sweep Renderer (Option B):
  * Sweeps horizontally back and forth across the open ocean surface (x: 92..468, y: 176..204),
- * never pitching upward into the sky, with smooth linear-gradient falloff (zero hard cutoff)
+ * never pitching upward into the sky, with cached beam-local gradients (zero per-frame allocations)
  * and a synchronized sea-surface grazing reflection & pixel wave glint band.
  */
 function drawSeasideLighthouseBeam(
@@ -1351,38 +1404,37 @@ function drawSeasideLighthouseBeam(
 
   // Extend slightly past target so the gradient dissolves seamlessly across the water
   const farDist = dist + 28;
-  const farX = originX + ux * farDist;
-  const farY = originY + uy * farDist;
+  const beamAngle = Math.atan2(dy, dx);
 
   const coreRgb = lighthouseCleared ? '255, 252, 224' : '204, 251, 241';
   const outerRgb = lighthouseCleared ? '255, 226, 132' : '94, 224, 212';
+  const beamGrads = getSeasideBeamGradients(ctx, lighthouseCleared);
 
   ctx.save();
 
-  // 1. Two nested volumetric light cones with smooth axial linear-gradient falloff (zero hard edge!)
+  // 1. Two nested volumetric light cones in beam-local coordinates using cached unit gradients (zero per-frame allocs!)
+  ctx.save();
+  ctx.translate(originX, originY);
+  ctx.rotate(beamAngle);
+  ctx.scale(farDist, 1);
+
   const coneLayers = [
-    { startHalfW: 4.5, endHalfW: 30, alphaScale: 0.56, rgb: outerRgb },
-    { startHalfW: 2.2, endHalfW: 14.5, alphaScale: 0.88, rgb: coreRgb },
+    { startHalfW: 4.5, endHalfW: 30, alphaScale: 0.56, grad: beamGrads.outerCone },
+    { startHalfW: 2.2, endHalfW: 14.5, alphaScale: 0.88, grad: beamGrads.coreCone },
   ] as const;
 
   for (const layer of coneLayers) {
-    const grad = ctx.createLinearGradient(originX, originY, farX, farY);
-    const a0 = baseAlpha * layer.alphaScale;
-    grad.addColorStop(0.0, `rgba(${layer.rgb}, ${(a0 * 1.15).toFixed(3)})`);
-    grad.addColorStop(0.24, `rgba(${layer.rgb}, ${(a0 * 0.92).toFixed(3)})`);
-    grad.addColorStop(0.72, `rgba(${layer.rgb}, ${(a0 * 0.42).toFixed(3)})`);
-    grad.addColorStop(0.92, `rgba(${layer.rgb}, ${(a0 * 0.12).toFixed(3)})`);
-    grad.addColorStop(1.0, `rgba(${layer.rgb}, 0)`);
-
-    ctx.fillStyle = grad;
+    ctx.globalAlpha = Math.min(1, baseAlpha * layer.alphaScale * 1.15);
+    ctx.fillStyle = layer.grad;
     ctx.beginPath();
-    ctx.moveTo(originX + px * layer.startHalfW, originY + py * layer.startHalfW);
-    ctx.lineTo(farX + px * layer.endHalfW, farY + py * layer.endHalfW);
-    ctx.lineTo(farX - px * layer.endHalfW, farY - py * layer.endHalfW);
-    ctx.lineTo(originX - px * layer.startHalfW, originY - py * layer.startHalfW);
+    ctx.moveTo(0, layer.startHalfW);
+    ctx.lineTo(1, layer.endHalfW);
+    ctx.lineTo(1, -layer.endHalfW);
+    ctx.lineTo(0, -layer.startHalfW);
     ctx.closePath();
     ctx.fill();
   }
+  ctx.restore();
 
   // 2. Synchronized sea-surface illuminated pool & dancing pixel wave glints (strictly clipped to ocean band)
   ctx.save();
@@ -1394,14 +1446,11 @@ function drawSeasideLighthouseBeam(
   const poolRy = 9 + u * 3.5;
   ctx.save();
   ctx.translate(targetX, targetY);
-  ctx.scale(1, poolRy / poolRx);
-  const poolGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, poolRx);
-  poolGrad.addColorStop(0, `rgba(${coreRgb}, ${(baseAlpha * 1.25).toFixed(3)})`);
-  poolGrad.addColorStop(0.42, `rgba(${outerRgb}, ${(baseAlpha * 0.68).toFixed(3)})`);
-  poolGrad.addColorStop(1, `rgba(${outerRgb}, 0)`);
-  ctx.fillStyle = poolGrad;
+  ctx.scale(poolRx, poolRy);
+  ctx.globalAlpha = Math.min(1, baseAlpha * 1.25);
+  ctx.fillStyle = beamGrads.seaPool;
   ctx.beginPath();
-  ctx.arc(0, 0, poolRx, 0, Math.PI * 2);
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -1425,17 +1474,7 @@ function drawSeasideLighthouseBeam(
   }
   ctx.restore();
 
-  // 3. Soft Fresnel lantern glass core bloom right at the lamp room
-  const lampGrad = ctx.createRadialGradient(originX, originY, 1, originX, originY, 18);
-  lampGrad.addColorStop(0, `rgba(${coreRgb}, ${Math.min(0.85, baseAlpha * 2.2).toFixed(3)})`);
-  lampGrad.addColorStop(0.45, `rgba(${outerRgb}, ${(baseAlpha * 0.72).toFixed(3)})`);
-  lampGrad.addColorStop(1, `rgba(${outerRgb}, 0)`);
-  ctx.fillStyle = lampGrad;
-  ctx.beginPath();
-  ctx.arc(originX, originY, 18, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 4. Subtle drifting sea-mist sparkles strictly inside the downward beam cone
+  // 3. Subtle drifting sea-mist sparkles strictly inside the downward beam cone
   if (skyMode !== 'day' || !lighthouseCleared) {
     const moteCount = skyMode === 'night' ? 14 : 9;
     for (let m = 0; m < moteCount; m++) {
@@ -4655,8 +4694,8 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     pools: [
       // Lighthouse Fresnel lantern & arched stone doorway / ghost-fog base
       lighthouseCleared
-        ? { x: 582, y: 72, radius: 56, rgb: '255, 228, 132', intensity: 0.38 * Math.max(0.35, poolScale), aspect: 0.88, flicker: 0.03, seed: 303 }
-        : { x: 582, y: 72, radius: 52, rgb: '110, 210, 200', intensity: 0.38 * Math.max(0.55, poolScale) * beaconFactor, aspect: 0.88, flicker: 0.16, seed: 303 },
+        ? { x: 584, y: 58, radius: 56, rgb: '255, 228, 132', intensity: 0.38 * Math.max(0.35, poolScale), aspect: 0.88, flicker: 0.03, seed: 303 }
+        : { x: 584, y: 58, radius: 52, rgb: '110, 210, 200', intensity: 0.38 * Math.max(0.55, poolScale) * beaconFactor, aspect: 0.88, flicker: 0.16, seed: 303 },
       lighthouseCleared
         ? { x: 582, y: 178, radius: 44, rgb: '255, 218, 122', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.03, seed: 304 }
         : { x: 582, y: 184, radius: 54, rgb: '110, 210, 200', intensity: 0.26 * Math.max(0.45, poolScale), aspect: 0.48, flicker: 0.14, seed: 304 },

@@ -332,7 +332,7 @@ export const SPECIES_BESPOKE_OUTFITS: Readonly<Record<Exclude<CharacterSpecies, 
   cuicuisha: {
     none: { emoji: '', name: '浪花深海泳裤', vibe: '深海浪纹 · 粉色肉垫' },
     hoodie: { emoji: '', name: '复古格纹短袖日常', vibe: '原设格纹 · 蓝白格方巾' },
-    overalls: { emoji: '', name: '鲨鲨海盐背带工装', vibe: '靛蓝丹宁 · 小鲨鱼贴布' },
+    overalls: { emoji: '', name: '鲨鲨海盐背带工装', vibe: '靛蓝丹宁 · 深蓝小狐贴布' },
     cloak: { emoji: '', name: '潮汐星海魔导披风', vibe: '星蓝浪纹 · 蓝宝石胸扣' },
     plaid: { emoji: '', name: '海滨冲浪连帽卫衣', vibe: '冰青撞色 · 浪花胸徽' },
     sweater: { emoji: '', name: '暖绒海盐条纹毛衣', vibe: '蓝白绞花 · 浅蓝小围巾' },

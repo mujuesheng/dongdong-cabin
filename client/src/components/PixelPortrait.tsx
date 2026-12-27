@@ -937,8 +937,9 @@ export function useTypewriterText(
   }, [speedMode, shownCount, total, text]);
 
   useEffect(() => {
-    if (revealSignal !== lastRevealRef.current) {
-      lastRevealRef.current = revealSignal;
+    const prev = lastRevealRef.current;
+    lastRevealRef.current = revealSignal;
+    if (revealSignal > prev) {
       setProgress({ text, count: total });
       onStateRef.current?.(false);
     }
@@ -1037,6 +1038,8 @@ export interface StorySpeakerPortraitProps {
   expression?: PortraitExpression;
   /** Pass current typewriter character count to automatically emit Stardew/Undertale voice blips. */
   typedLength?: number;
+  /** Suppress built-in voice blips when the caller already plays blips via useTypewriterText. */
+  muteBlips?: boolean;
   isNarrator?: boolean;
   size?: 'xs' | 'sm' | 'md';
   tone?: 'wood' | 'sky' | 'amber';
@@ -1060,6 +1063,7 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
   dialogueText = '',
   expression,
   typedLength,
+  muteBlips = false,
   isNarrator = false,
   size = 'sm',
   tone = 'amber',
@@ -1069,7 +1073,7 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
     typedLength ?? 0,
     dialogueText,
     speakerId || speakerName,
-    typeof typedLength === 'number' && typedLength > 0
+    !muteBlips && typeof typedLength === 'number' && typedLength > 0
   );
   const friendId = isNarrator ? null : resolvePortraitId(speakerId, speakerName);
   const castId = isNarrator || friendId ? null : resolveCastPortraitId(speakerId, speakerName);

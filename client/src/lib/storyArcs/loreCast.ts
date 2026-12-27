@@ -72,7 +72,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
     group: 'core',
     teaser: '冷峻凌厉、常年独自巡查雾海与深渊边界的赤瞳先锋。',
     bondNote:
-      '表面不近人情，实则是七年前唯一目睹东东钉下锚钉却被迫立誓保密的见证者，默默在界外替他挡了七年风雨。',
+      '表面不近人情，实则是七年前唯一目睹东东签下第 404 号认知封存协议却被迫立誓保密的见证者，默默在界外替他挡了七年风雨。',
   },
   {
     id: 'xiaoyu',
@@ -225,7 +225,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
     regionName: '极光雪松镇',
     group: 'regional',
     teaser: '提着黄铜暖灯夜夜巡山的北极熊，也是雪松古堡旧案的唯一外部知情者。',
-    bondNote: '暴雪停歇后，他敲响了祈愿铜钟，把北方雪岭的星脉回响送回了福瑞小镇。',
+    bondNote: '暴雪停歇后，他敲响了祈愿铜钟，把北方雪岭的 104.2MHz 回传校准信号送回了福瑞小镇。',
   },
   {
     id: 'yuangungun',
@@ -235,7 +235,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
     regionName: '极光雪松镇',
     group: 'regional',
     teaser: '戴着条纹冷帽在冰湖上吹哨教花滑的圆润企鹅，最擅长察觉冰层底下的微弱震动。',
-    bondNote: '正是他发现冰湖下的极光倒影并非天空折射，而是指向福瑞小镇地底深渊的星脉导流管。',
+    bondNote: '正是他发现冰湖下的幽蓝微光并非天空折射，而是通向福瑞小镇的铁道直埋铜缆与遥测回路。',
   },
   {
     id: 'yexiao',
@@ -245,7 +245,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
     regionName: '404 星海动物园',
     group: 'regional',
     teaser: '被困在零点零四分矛盾守则里的老馆长，掌管着整座星海档案室的原始记录。',
-    bondNote: '守则净化后，他亲手交出了七年前静默坍缩的完整档案，见证 404 节拍重获新生。',
+    bondNote: '守则净化后，他亲手交出了七年前十月十四日停机事故的完整档案，见证 404 节拍重获新生。',
   },
 ] as const;
 

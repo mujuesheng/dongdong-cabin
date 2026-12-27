@@ -216,6 +216,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'valley',
     regionName: '福瑞绒谷',
     category: 'friend',
+    requiresNodeId: 'q01_3',
     title: '红 M 帽檐下的深夜食谱',
     subtitle: '凌晨两点的暖雾拉面屋，流云狼压在帽檐下的温柔秘密',
     leadSpeakerId: 'mingsu',
@@ -593,7 +594,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
         speakerTitle: '巡境先锋 · 赤瞳守卫',
         expression: 'serious',
         mood: 'sorrow',
-        text: '后来我赶回来时，他已经替整座镇子钉下了锚钉，反倒逼着我发誓不许把真相告诉任何人。这七年，每回我在界外守到快撑不住，就摸一摸这截旧剑穗——提醒自己，篱笆里还有个傻瓜在等海风吹回来。',
+        text: '后来我赶回来时，他已经替整座镇子签下了第 404 号认知封存协议、接通了 104.2MHz 屏蔽回路，反倒逼着我发誓不许把真相告诉任何人。这七年，每回我在界外守到快撑不住，就摸一摸这截旧剑穗——提醒自己，篱笆里还有个傻瓜在等海风吹回来。',
       },
       {
         id: 'sq4_b08',
@@ -1100,6 +1101,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'maple',
     regionName: '赤枫古镇',
     category: 'friend',
+    requiresNodeId: 'q04_6',
     title: '鲷鱼烧尊严辩论赛',
     subtitle: '从头咬起还是从尾开吃？一场轰动赤枫茶寮的世纪甜品大辩论',
     leadSpeakerId: 'tuanziwan',
@@ -1265,6 +1267,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'aurora',
     regionName: '极光雪松镇',
     category: 'regional',
+    requiresNodeId: 'q05_6',
     title: '星光冰湖三连跳特训',
     subtitle: '绚烂极光下的银冰华尔兹，与圆滚滚教练最热血的零度花滑课',
     leadSpeakerId: 'yuangungun',
@@ -1463,7 +1466,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
         speakerTitle: '霜翼龙狼 · 守星旅者',
         expression: 'neutral',
         mood: 'sorrow',
-        text: '七年前浓雾切断铁道后，地面无路可走，唯有高空云层之上还留着一条狭窄的星脉气流。每隔几夜，我都会趁着夜色飞去福瑞绒谷上空绕一圈，听一听小屋屋檐下的风铃是不是还在跳动。',
+        text: '七年前浓雾切断铁道后，地面无路可走，唯有高空云层之上还留着一条避开 104.2MHz 屏蔽回路干扰的狭窄气流。每隔几夜，我都会趁着夜色飞去福瑞绒谷上空绕一圈，听一听小屋屋檐下的风铃是不是还在跳动。',
       },
       {
         id: 'sq10_b06',
@@ -1610,7 +1613,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
         coStarName: '夜鸮',
         coStarExpression: 'serious',
         mood: 'mystery',
-        text: '哦豁？连我的频谱库里都没收录过 000 号！别急，我正好把便携式星轨示波器带在包里——难不成里面录着比「静默坍缩」更早的星海起源机密？',
+        text: '哦豁？连我的频谱库里都没收录过 000 号！别急，我正好把便携式频谱示波器带在包里——难不成里面录着比「十月十四日停机事故」更早的建镇原始档案？',
       },
       {
         id: 'sq11_b04',
@@ -1725,7 +1728,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     leadSpeakerName: '东东',
     backdrop: 'outer_seaside.webp',
     synopsis:
-      '404 静默潮汐彻底落幕后的第一个晴朗清晨，卸下七年活体锚钉的东东终于拿着那张「往返不限期」的烫金车票来到潮汐灯塔海滨镇。在脆脆鲨、凌巽、阿浪与你的簇拥下，他拍下了人生第一张海滨拍立得。',
+      '终审长桌落幕后的第一个晴朗清晨，卸下七年独担重负（或在伙伴们暂代值守下终于得以喘息）的东东拿着那张「往返不限期」的烫金车票来到潮汐灯塔海滨镇。在脆脆鲨、凌巽、阿浪与你的簇拥下，他拍下了人生第一张海滨拍立得。',
     keepsakeName: '东东的海滨初见拍立得',
     rewardCoins: 150,
     beats: [
@@ -1735,7 +1738,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
         speakerName: '旁白',
         chapterBanner: '终章后日谈 · 四海零距离的晴晨',
         mood: 'festival',
-        text: '碧蓝的海水在晨光下碎成千万片跳跃的金箔，洁白的浪花一层层漫上细软的沙滩。从绒谷开出的清晨头班车刚鸣过欢快的汽笛，一道熟悉的红金身影便深吸了一口带着海盐味的风，小心翼翼地把脚踩上了温热的细沙。',
+        text: '碧蓝的海水在晨光下碎成千万片跳跃的金箔，洁白的浪花一层层漫上细软的沙滩。终审落幕后，伙伴们轮流替东东搭起值守班次，头一回把清晨的空闲硬塞进他怀里；头班列车刚鸣过欢快的汽笛，一道熟悉的红金身影便深吸了一口带着海盐味的风，小心翼翼地把脚踩上了温热的细沙。',
       },
       {
         id: 'sq12_b02',

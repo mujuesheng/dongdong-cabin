@@ -79,7 +79,18 @@ export interface TalentDisplayMeta {
   getNextDelta: (lv: number) => string;
 }
 
-export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
+export type TalentBindingRules = Pick<
+  ReturnType<typeof resolveBindingRules>,
+  'maxHpCap' | 'noHeal' | 'isRadiant'
+>;
+
+export function getClassMasteryMeta(
+  classId: FurryClassId,
+  bindingRules?: TalentBindingRules
+): TalentDisplayMeta {
+  const maxHpLocked = Boolean(
+    bindingRules && (bindingRules.isRadiant || bindingRules.maxHpCap !== null)
+  );
   if (classId === 'ranger') {
     return {
       key: 'summonMastery',
@@ -103,17 +114,26 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
       key: 'summonMastery',
       emoji: '◆',
       name: '狂刃横扫（战士专属）',
-      subtitle: '扩大近战斩击范围、提升剑技伤害并强化战士血脉上限',
+      subtitle: maxHpLocked
+        ? '扩大近战斩击范围并提升剑技伤害（当前束缚已锁定血量上限）'
+        : '扩大近战斩击范围、提升剑技伤害并强化战士血脉上限',
       accentHex: '#f97316',
       pillClass: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
       pipActiveClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,146,60,0.75)]',
       getStatPreview: (lv, maxLv) => {
         const curRng = lv * 18;
         const curDmg = lv * 12;
+        if (maxHpLocked) {
+          if (lv >= maxLv) return `斩击范围 +${curRng}% · 剑伤 +${curDmg}%（已满 3 层）`;
+          return `斩击范围 +${curRng}% → +${curRng + 18}% · 剑伤 +${curDmg}% → +${curDmg + 12}%`;
+        }
         if (lv >= maxLv) return `斩击范围 +${curRng}% · 剑伤 +${curDmg}% · 最大生命 +${lv}（已满 3 层）`;
         return `斩击范围 +${curRng}% → +${curRng + 18}% · 剑伤 +${curDmg}% → +${curDmg + 12}% · 最大生命 +${lv} → +${lv + 1}`;
       },
-      getNextDelta: () => '+18% 斩击范围 · +12% 伤害 · +1 最大生命',
+      getNextDelta: () =>
+        maxHpLocked
+          ? '+18% 斩击范围 · +12% 伤害'
+          : '+18% 斩击范围 · +12% 伤害 · +1 最大生命',
     };
   }
   if (classId === 'student') {
@@ -263,9 +283,38 @@ export const UNIVERSAL_TALENT_KEYS: readonly TalentKey[] = [
   'agility',
 ];
 
-export function getTalentDisplayMeta(classId: FurryClassId, key: TalentKey): TalentDisplayMeta {
-  if (key === 'summonMastery') return getClassMasteryMeta(classId);
-  return UNIVERSAL_TALENT_LIST.find((t) => t.key === key) ?? UNIVERSAL_TALENT_LIST[0];
+export function getTalentDisplayMeta(
+  classId: FurryClassId,
+  key: TalentKey,
+  bindingRules?: TalentBindingRules
+): TalentDisplayMeta {
+  if (key === 'summonMastery') return getClassMasteryMeta(classId, bindingRules);
+  const base = UNIVERSAL_TALENT_LIST.find((t) => t.key === key) ?? UNIVERSAL_TALENT_LIST[0];
+  if (key === 'vitality' && bindingRules) {
+    const isShellOnly = !bindingRules.isRadiant && bindingRules.maxHpCap !== null && !bindingRules.noHeal;
+    const isNoHealOnly = !bindingRules.isRadiant && bindingRules.maxHpCap === null && bindingRules.noHeal;
+    if (isShellOnly) {
+      return {
+        ...base,
+        subtitle: `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`,
+        getStatPreview: (_lv, _maxLv) =>
+          `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`,
+        getNextDelta: () => `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`,
+      };
+    }
+    if (isNoHealOnly) {
+      return {
+        ...base,
+        subtitle: '强化毛茸体格，永久提升血量上限（断泉之锁禁回血）',
+        getStatPreview: (lv, maxLv) => {
+          if (lv >= maxLv) return `最大生命 +${lv}（已满 · 断泉之锁禁回血）`;
+          return `最大生命 +${lv} → +${lv + 1} · 断泉之锁禁回血`;
+        },
+        getNextDelta: () => '最大生命 +1 · 断泉之锁禁回血',
+      };
+    }
+  }
+  return base;
 }
 
 function getInvestedGoldForTalent(key: TalentKey, level: number): number {
@@ -337,6 +386,7 @@ export function InstructorUpgradeModal({
     bindingRules.isRadiant || (bindingRules.maxHpCap !== null && bindingRules.noHeal);
   const isShellVitalityMode =
     !bindingRules.isRadiant && bindingRules.maxHpCap !== null && !bindingRules.noHeal;
+  const isNoHealOnly = bindingRules.noHeal && !isShellVitalityMode && !vitalitySealed;
   const vitalityBlockedByFullHp =
     isShellVitalityMode &&
     typeof currentHp === 'number' &&
@@ -344,7 +394,10 @@ export function InstructorUpgradeModal({
     maxHp > 0 &&
     currentHp >= maxHp;
 
-  const classMastery = useMemo(() => getClassMasteryMeta(classId), [classId]);
+  const classMastery = useMemo(
+    () => getClassMasteryMeta(classId, bindingRules),
+    [classId, bindingRules.isRadiant, bindingRules.maxHpCap, bindingRules.noHeal]
+  );
   const allTalents = useMemo(
     () => [classMastery, ...UNIVERSAL_TALENT_LIST],
     [classMastery],
@@ -468,6 +521,7 @@ export function InstructorUpgradeModal({
     const cost = getTalentCost(item.key, lv);
     const sealed = item.key === 'vitality' && vitalitySealed;
     const isShellVitality = item.key === 'vitality' && isShellVitalityMode;
+    const isNoHealOnlyVitality = item.key === 'vitality' && isNoHealOnly;
     const blockedByFullHp = item.key === 'vitality' && vitalityBlockedByFullHp;
     const canAfford = !sealed && !blockedByFullHp && !isMaxed && gold >= cost;
     const shortfall = Math.max(0, cost - gold);
@@ -475,10 +529,21 @@ export function InstructorUpgradeModal({
       ? isMaxed
         ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}（已满）`
         : `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
-      : item.getStatPreview(lv, maxLv);
+      : isNoHealOnlyVitality
+        ? isMaxed
+          ? `最大生命 +${lv}（已满 · 断泉之锁禁回血）`
+          : `最大生命 +${lv} → +${lv + 1} · 断泉之锁禁回血`
+        : item.getStatPreview(lv, maxLv);
     const nextDeltaText = isShellVitality
       ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
-      : item.getNextDelta(lv);
+      : isNoHealOnlyVitality
+        ? '最大生命 +1 · 断泉之锁禁回血'
+        : item.getNextDelta(lv);
+    const subtitleText = isShellVitality
+      ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
+      : isNoHealOnlyVitality
+        ? '强化毛茸体格，永久提升血量上限（断泉之锁禁回血）'
+        : item.subtitle;
 
     return (
       <div
@@ -625,15 +690,9 @@ export function InstructorUpgradeModal({
                   </div>
                   <div
                     className="mt-0.5 truncate text-[10px] font-bold text-[var(--px-muted)]"
-                    title={
-                      isShellVitality
-                        ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
-                        : item.subtitle
-                    }
+                    title={subtitleText}
                   >
-                    {isShellVitality
-                      ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
-                      : item.subtitle}
+                    {subtitleText}
                   </div>
                 </div>
               </div>
