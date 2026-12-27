@@ -2609,6 +2609,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         .csquiz-pop-in {
           animation: csQuizPopIn 180ms ease-out;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .csquiz-pop-in { animation: none !important; }
+        }
       `}</style>
 
       <div

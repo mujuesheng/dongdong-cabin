@@ -2,6 +2,11 @@ import { bevelRect, hash2d, shadeHex } from './pixelRenderer';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import { EDITION } from './editionConfig';
+import {
+  getCanonicalArcadeRosterIds,
+  getDailyFeaturedArcadeId,
+  getLocalArcadeDateStr,
+} from './arcadeMeta';
 
 export const ARCADE_W = 1280;
 export const ARCADE_H = 720;
@@ -562,44 +567,50 @@ function drawStationHighlight(
 }
 
 // ============================================================================
-// Daily Featured Cabinet Rotation (Deterministic Local YYYY-MM-DD Hash, Zero Alloc)
+// Daily Featured Cabinet Rotation (Synced with Canonical ArcadeMeta Daily Pick)
 // ============================================================================
 
-const FEATURED_CANDIDATE_STATIONS: readonly ArcadeStationDef[] = ARCADE_STATIONS.filter(
-  (s) =>
-    s.id !== 'exit_loft' &&
-    s.id !== 'hub_kiosk' &&
-    (EDITION.hasStudyFeatures ||
-      (s.id !== 'demidovich' && s.id !== 'leetcode100' && s.id !== 'csquiz'))
-);
+const ARCADE_GAME_TO_STATION_ID: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const st of ARCADE_STATIONS) {
+    if (st.id === 'exit_loft' || st.id === 'hub_kiosk') continue;
+    if (
+      !EDITION.hasStudyFeatures &&
+      (st.id === 'demidovich' || st.id === 'leetcode100' || st.id === 'csquiz')
+    ) {
+      continue;
+    }
+    if (st.pickerOptions && st.pickerOptions.length > 0) {
+      for (const opt of st.pickerOptions) {
+        map.set(opt.gameId, st.id);
+      }
+    }
+    if (!map.has(st.id)) {
+      map.set(st.id, st.id);
+    }
+  }
+  return map;
+})();
 
-let cachedFeaturedDayStamp = -1;
-let cachedFeaturedStationId: string = FEATURED_CANDIDATE_STATIONS[0]?.id ?? 'pacman';
-let lastFeaturedCheckMs = 0;
-
-function hashLocalDateKey(year: number, month1Based: number, day: number): number {
-  // Deterministic FNV-1a over "YYYY-MM-DD" using pure integer arithmetic (zero string allocations)
-  let h = 2166136261;
-  h = Math.imul(h ^ (48 + (Math.floor(year / 1000) % 10)), 16777619);
-  h = Math.imul(h ^ (48 + (Math.floor(year / 100) % 10)), 16777619);
-  h = Math.imul(h ^ (48 + (Math.floor(year / 10) % 10)), 16777619);
-  h = Math.imul(h ^ (48 + (year % 10)), 16777619);
-  h = Math.imul(h ^ 45, 16777619);
-  h = Math.imul(h ^ (48 + (Math.floor(month1Based / 10) % 10)), 16777619);
-  h = Math.imul(h ^ (48 + (month1Based % 10)), 16777619);
-  h = Math.imul(h ^ 45, 16777619);
-  h = Math.imul(h ^ (48 + (Math.floor(day / 10) % 10)), 16777619);
-  h = Math.imul(h ^ (48 + (day % 10)), 16777619);
-  return h >>> 0;
+function mapArcadeGameIdToStationId(gameId: string): string {
+  if (!gameId) return 'hub_kiosk';
+  return ARCADE_GAME_TO_STATION_ID.get(gameId) ?? 'hub_kiosk';
 }
 
-/** Deterministic daily featured arcade station ID based on local YYYY-MM-DD date. */
+let cachedFeaturedDayStamp = -1;
+let cachedFeaturedStationId = 'hub_kiosk';
+let lastFeaturedCheckMs = 0;
+
+/**
+ * Deterministic daily featured arcade station ID mapped directly from the canonical
+ * `getDailyFeaturedArcadeId` roster pick so the Hall crown, Hub modal, and Daily News
+ * always highlight the exact same game.
+ */
 export function getDailyFeaturedArcadeStationId(date?: Date): string {
-  const count = FEATURED_CANDIDATE_STATIONS.length;
-  if (count === 0) return 'pacman';
+  const roster = getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures);
   if (date) {
-    const idx = hashLocalDateKey(date.getFullYear(), date.getMonth() + 1, date.getDate()) % count;
-    return FEATURED_CANDIDATE_STATIONS[idx]!.id;
+    const featuredGameId = getDailyFeaturedArcadeId(roster, getLocalArcadeDateStr(date));
+    return mapArcadeGameIdToStationId(featuredGameId);
   }
   const nowMs = Date.now();
   if (cachedFeaturedDayStamp === -1 || nowMs - lastFeaturedCheckMs > 60_000) {
@@ -608,8 +619,8 @@ export function getDailyFeaturedArcadeStationId(date?: Date): string {
     const stamp = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
     if (stamp !== cachedFeaturedDayStamp) {
       cachedFeaturedDayStamp = stamp;
-      const idx = hashLocalDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate()) % count;
-      cachedFeaturedStationId = FEATURED_CANDIDATE_STATIONS[idx]!.id;
+      const featuredGameId = getDailyFeaturedArcadeId(roster, getLocalArcadeDateStr(d));
+      cachedFeaturedStationId = mapArcadeGameIdToStationId(featuredGameId);
     }
   }
   return cachedFeaturedStationId;

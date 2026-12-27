@@ -47,6 +47,10 @@ import {
   type ActivePlayerEmote,
   type PlayerEmoteId,
 } from '../lib/playerEmotes';
+import {
+  getCanonicalArcadeRosterIds,
+  recordArcadeGameLaunch,
+} from '../lib/arcadeMeta';
 import { claimDailyActivityReward, getTownHoneyCoins } from '../lib/townEconomy';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -466,10 +470,18 @@ export function PixelArcadeHall({
         onChangeZone('loft');
         break;
       case 'dungeon':
+        recordArcadeGameLaunch(
+          'dungeon',
+          getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures)
+        );
         soundEngine.playDoorOpen();
         onChangeZone('dungeon');
         break;
       case 'dorm':
+        recordArcadeGameLaunch(
+          'dorm',
+          getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures)
+        );
         soundEngine.playDoorOpen();
         onChangeZone('dorm');
         break;

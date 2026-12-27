@@ -26,6 +26,7 @@ import {
   consumeFreshCropForCooking,
   consumeFreshFishForCooking,
   decrementPantryDishCount,
+  ensureLegacyPantryMigrationSettled,
   getActiveFriendPerks,
   getFreshCropStock,
   getFreshFishStock,
@@ -1105,6 +1106,7 @@ export function recordCookOutcome(
       dailySellDate: today,
       dailySellCount: nextUsedToday,
     });
+    ensureLegacyPantryMigrationSettled();
     if (!saveCookingState(nextState)) {
       return buildSaveFailedResult();
     }
@@ -1149,6 +1151,7 @@ export function recordCookOutcome(
   }
 
   if (action === 'pantry') {
+    ensureLegacyPantryMigrationSettled();
     const loopBefore = loadGameplayLoopState();
     const beforeCount = loopBefore.dishPantry[recipe.id] ?? 0;
     const gazeboBonus = loopBefore.builtProjects.includes('sakura_gazebo') ? 1 : 0;
@@ -1254,6 +1257,7 @@ export function recordCookOutcome(
     dailySellDate: currentState.dailySellDate,
     dailySellCount: currentState.dailySellCount,
   });
+  ensureLegacyPantryMigrationSettled();
   if (!saveCookingState(nextState)) {
     trySavePetBondState(petState);
     return buildSaveFailedResult();

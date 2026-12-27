@@ -340,22 +340,32 @@ interface MathToken {
 const KNOWN_FUNCTIONS = new Set([
   'ln',
   'log',
+  'lg',
   'exp',
   'sin',
   'cos',
   'tan',
+  'tg',
   'cot',
+  'ctg',
   'sec',
   'csc',
   'arcsin',
   'arccos',
   'arctan',
+  'arctg',
+  'arcctg',
+  'arccot',
+  'acot',
   'asin',
   'acos',
   'atan',
   'sinh',
+  'sh',
   'cosh',
+  'ch',
   'tanh',
+  'th',
   'arsinh',
   'asinh',
   'arcosh',
@@ -365,16 +375,85 @@ const KNOWN_FUNCTIONS = new Set([
   'abs',
 ]);
 
+const COSMETIC_COMMANDS = new Set([
+  'limits',
+  'nolimits',
+  'space',
+  'enspace',
+  'thinspace',
+  'medspace',
+  'thickspace',
+  'strut',
+  'displaystyle',
+  'textstyle',
+  'scriptstyle',
+  'scriptscriptstyle',
+  'quad',
+  'qquad',
+  'big',
+  'Big',
+  'bigg',
+  'Bigg',
+  'bigl',
+  'bigr',
+  'Bigl',
+  'Bigr',
+  'biggl',
+  'biggr',
+  'Biggl',
+  'Biggr',
+  'bigm',
+  'Bigm',
+  'biggm',
+  'Biggm',
+  'left',
+  'right',
+  'middle',
+  'rm',
+  'bf',
+  'it',
+  'cal',
+  'mathbf',
+  'mathrm',
+  'mathit',
+  'mathcal',
+  'boldsymbol',
+  'bm',
+  'operatorname',
+  'text',
+  'mbox',
+  'hbox',
+  'phantom',
+  'vphantom',
+  'hphantom',
+  'allowbreak',
+  'nonumber',
+  'notag',
+]);
+
+const LATEX_ENV_RE = /\\(?:begin|end)\{(?:aligned|align\*?|gather\*?|equation\*?)\}/g;
+
+function stripLatexEnvironments(raw: string): string {
+  return raw
+    .replace(LATEX_ENV_RE, ' ')
+    .replace(/&/g, ' ')
+    .replace(/(?:\\\\(?:\[[^\]]*\])?\s*)+$/g, '')
+    .trim();
+}
+
 function normalizeLatexInput(raw: string): string {
   let s = raw.trim();
   // Strip wrapping $ or $$
   s = s.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').trim();
+  // Strip multi-line alignment environments, alignment tabs, and trailing line breaks
+  s = stripLatexEnvironments(s);
   // Normalize common LaTeX display/sizing commands
   s = s
     .replace(/\\displaystyle/g, ' ')
     .replace(/\\textstyle/g, ' ')
     .replace(/\\scriptstyle/g, ' ')
     .replace(/\\operatorname\{([a-zA-Z]+)\}/g, '\\$1')
+    .replace(/\\(?:text|mbox)\{\s*([eC])\s*\}/g, ' $1 ')
     .replace(/\\mathrm\{([a-zA-Z]+)\}/g, '$1')
     .replace(/\\left\s*\|/g, ' «ABS_L» ')
     .replace(/\\right\s*\|/g, ' «ABS_R» ')
@@ -477,8 +556,15 @@ function tokenizeMath(raw: string): MathToken[] {
         tokens.push({ kind: 'func', value: cmd });
       } else if (cmd === 'alpha' || cmd === 'beta' || cmd === 'theta' || cmd === 'varphi' || cmd === 'phi') {
         tokens.push({ kind: 'var', value: cmd });
-      } else if (cmd === 'text' || cmd === 'mbox') {
-        // Skip \text{...} if it appears inside a formula
+      } else if (
+        cmd === 'text' ||
+        cmd === 'mbox' ||
+        cmd === 'hbox' ||
+        cmd === 'phantom' ||
+        cmd === 'vphantom' ||
+        cmd === 'hphantom'
+      ) {
+        // Skip \text{...} / \mbox{...} / \hbox{...} / \phantom{...} if it appears inside a formula
         while (i < n && /\s/.test(s[i])) i++;
         if (s[i] === '{') {
           let depth = 1;
@@ -489,8 +575,11 @@ function tokenizeMath(raw: string): MathToken[] {
             i++;
           }
         }
+      } else if (COSMETIC_COMMANDS.has(cmd)) {
+        // Explicitly allowlisted cosmetic/formatting command
+      } else {
+        throw new Error(`Unknown command: \\${cmd}`);
       }
-      // Unknown cosmetic commands (e.g., \limits, \space) are ignored
       continue;
     }
 
@@ -652,7 +741,8 @@ class LatexMathParser {
       tok.kind === 'sqrt' ||
       tok.kind === 'lparen' ||
       tok.kind === 'lbrace' ||
-      tok.kind === 'absOpen'
+      tok.kind === 'absOpen' ||
+      (tok.kind === 'bar' && this.barDepth === 0)
     );
   }
 
@@ -844,9 +934,13 @@ class LatexMathParser {
           sin: 'arcsin',
           cos: 'arccos',
           tan: 'arctan',
+          tg: 'arctan',
           sinh: 'arsinh',
+          sh: 'arsinh',
           cosh: 'arcosh',
+          ch: 'arcosh',
           tanh: 'artanh',
+          th: 'artanh',
         };
         if (isNegOne && Object.prototype.hasOwnProperty.call(inverseMap, fnName)) {
           return { type: 'func', name: inverseMap[fnName], arg };
@@ -982,6 +1076,8 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
         }
         case 'ln':
           return Math.log(v);
+        case 'lg':
+          return Math.log10(v);
         case 'log': {
           if (node.extra) {
             const baseVal = evalMathAst(node.extra, env);
@@ -1005,8 +1101,10 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
         case 'cos':
           return Math.cos(v);
         case 'tan':
+        case 'tg':
           return Math.tan(v);
         case 'cot':
+        case 'ctg':
           return 1 / Math.tan(v);
         case 'sec':
           return 1 / Math.cos(v);
@@ -1020,12 +1118,20 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
           return Math.acos(v);
         case 'arctan':
         case 'atan':
+        case 'arctg':
           return Math.atan(v);
+        case 'arcctg':
+        case 'arccot':
+        case 'acot':
+          return Math.PI / 2 - Math.atan(v);
         case 'sinh':
+        case 'sh':
           return Math.sinh(v);
         case 'cosh':
+        case 'ch':
           return Math.cosh(v);
         case 'tanh':
+        case 'th':
           return Math.tanh(v);
         case 'arsinh':
         case 'asinh':
@@ -1129,29 +1235,120 @@ function stripTrailingPunctuation(s: string): string {
     .trim();
 }
 
+function findLastTopLevelEquals(str: string): number {
+  let braceDepth = 0;
+  let lastIdx = -1;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '\\') {
+      i++;
+      continue;
+    }
+    if (ch === '{') {
+      braceDepth++;
+    } else if (ch === '}') {
+      if (braceDepth > 0) braceDepth--;
+    } else if (ch === '=' && braceDepth === 0) {
+      const prev = i > 0 ? str[i - 1] : '';
+      if (prev === '<' || prev === '>' || prev === '!') continue;
+      lastIdx = i;
+    }
+  }
+  return lastIdx;
+}
+
+function unwrapOuterParens(expr: string): string {
+  let s = expr.trim();
+  while (s.length >= 2) {
+    if (s.startsWith('\\left(') && s.endsWith('\\right)')) {
+      const inner = s.slice('\\left('.length, s.length - '\\right)'.length);
+      let depth = 1;
+      let wrapsAll = true;
+      for (let i = 0; i < inner.length; i++) {
+        if (inner[i] === '(') depth++;
+        else if (inner[i] === ')') {
+          depth--;
+          if (depth === 0) {
+            wrapsAll = false;
+            break;
+          }
+        }
+      }
+      if (wrapsAll && depth === 1) {
+        s = inner.trim();
+        continue;
+      }
+    }
+    if (s[0] === '(' && s[s.length - 1] === ')') {
+      let depth = 0;
+      let wrapsAll = true;
+      for (let i = 0; i < s.length; i++) {
+        if (s[i] === '(') depth++;
+        else if (s[i] === ')') {
+          depth--;
+          if (depth === 0 && i < s.length - 1) {
+            wrapsAll = false;
+            break;
+          }
+        }
+      }
+      if (wrapsAll && depth === 0) {
+        s = s.slice(1, -1).trim();
+        continue;
+      }
+    }
+    break;
+  }
+  return s;
+}
+
+function astUsesVar(node: MathAstNode, varNameLower: string): boolean {
+  switch (node.type) {
+    case 'num':
+    case 'const':
+      return false;
+    case 'var':
+      return node.name.toLowerCase() === varNameLower;
+    case 'unary':
+    case 'fact':
+      return astUsesVar(node.arg, varNameLower);
+    case 'binary':
+      return astUsesVar(node.left, varNameLower) || astUsesVar(node.right, varNameLower);
+    case 'func':
+      return (
+        astUsesVar(node.arg, varNameLower) ||
+        (node.extra ? astUsesVar(node.extra, varNameLower) : false)
+      );
+  }
+}
+
 function stripConstantC(expr: string, allowVars: readonly string[]): { cleaned: string; hasC: boolean } {
   const hasLowerC = allowVars.includes('c') || allowVars.includes('C');
   if (hasLowerC) return { cleaned: expr, hasC: false };
 
-  let cleaned = expr.trim();
+  let cleaned = unwrapOuterParens(expr.trim());
   let hasC = false;
 
   // Strip leading C (e.g. "C + \sin x" or "C - \cos x"), keeping unary '-' and stripping leading '+'
-  const leadRegex = /^\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?\s*(?=[+-])/;
+  const leadRegex = /^\\?(?:(?:mathrm|text|mbox)\{\s*)?[Cc](?:_\{?[0-9]+\}?)?(?:\s*\})?\s*(?=[+-])/;
   if (leadRegex.test(cleaned)) {
     cleaned = cleaned.replace(leadRegex, '').replace(/^\+\s*/, '').trim();
     hasC = true;
   }
 
-  // Strip standalone mid-expression or trailing additive ±C (e.g. "-\cos x + C + 1", "\sin x + C_1")
-  const additiveCRegex = /[+-]\s*\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?(?=\s*[+-]|\s*$)/g;
+  // Strip standalone mid-expression or trailing additive ±C (e.g. "-\cos x + C + 1", "\sin x + C_1", "\sin x + \text{C}")
+  const additiveCRegex =
+    /[+-]\s*\\?(?:(?:mathrm|text|mbox)\{\s*)?[Cc](?:_\{?[0-9]+\}?)?(?:\s*\})?(?=\s*[+-]|\s*$)/g;
   const afterAdditive = cleaned.replace(additiveCRegex, '').replace(/^\+\s*/, '').trim();
   if (afterAdditive !== cleaned) {
     cleaned = afterAdditive;
     hasC = true;
   }
 
-  return { cleaned, hasC: hasC || /\+\s*[Cc]\b/.test(expr) };
+  return {
+    cleaned,
+    hasC: hasC || /[+-]\s*\\?(?:(?:mathrm|text|mbox)\{\s*)?[Cc]\b/.test(expr),
+  };
 }
 
 /**
@@ -1166,8 +1363,10 @@ export function extractCandidateAnswer(submission: string): string {
   if (boxedIdx !== -1) {
     const inner = extractBalancedGroup(trimmed, boxedIdx + '\\boxed'.length);
     if (inner !== null && inner.trim()) {
-      const cleanedBox = stripTrailingDomainQualifier(stripTrailingPunctuation(inner));
-      const eqPos = cleanedBox.lastIndexOf('=');
+      const cleanedBox = stripTrailingDomainQualifier(
+        stripTrailingPunctuation(stripLatexEnvironments(inner))
+      );
+      const eqPos = findLastTopLevelEquals(cleanedBox);
       if (eqPos !== -1 && eqPos < cleanedBox.length - 1) {
         return stripTrailingDomainQualifier(stripTrailingPunctuation(cleanedBox.slice(eqPos + 1)));
       }
@@ -1188,8 +1387,10 @@ export function extractCandidateAnswer(submission: string): string {
       const mathBlocks = [...lastLine.matchAll(/\$\$?([^$]+)\$\$?/g)];
       const candidateRaw =
         mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1][1] : lastLine;
-      const strippedRaw = stripTrailingDomainQualifier(stripTrailingPunctuation(candidateRaw));
-      const eqPos = strippedRaw.lastIndexOf('=');
+      const strippedRaw = stripTrailingDomainQualifier(
+        stripTrailingPunctuation(stripLatexEnvironments(candidateRaw))
+      );
+      const eqPos = findLastTopLevelEquals(strippedRaw);
       const rhs = eqPos !== -1 ? strippedRaw.slice(eqPos + 1) : strippedRaw;
       const cleaned = stripTrailingDomainQualifier(stripTrailingPunctuation(rhs));
       if (cleaned && parseLatexMathAst(stripConstantC(cleaned, []).cleaned)) {
@@ -1198,21 +1399,30 @@ export function extractCandidateAnswer(submission: string): string {
     }
   }
 
-  // Priority 3: inspect the last math block / line first, then fall back to earlier '=' blocks
-  const allMathBlocks = [...trimmed.matchAll(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g)].map(
-    (m) => (m[1] ?? m[2] ?? '').trim()
-  );
+  // Priority 3: inspect the last math block / row first, then fall back to earlier '=' rows
+  const allMathBlocks = [...trimmed.matchAll(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g)].flatMap((m) => {
+    if (m[1] !== undefined) {
+      const cleanedBlock = m[1].replace(LATEX_ENV_RE, ' ').trim();
+      return cleanedBlock
+        .split(/\\\\(?:\[[^\]]*\])?/)
+        .map((row) => row.replace(/&/g, ' ').trim())
+        .filter(Boolean);
+    }
+    const inline = stripLatexEnvironments(m[2] ?? '');
+    return inline ? [inline] : [];
+  });
   const searchPool =
     allMathBlocks.length > 0
       ? allMathBlocks
       : trimmed
-          .split('\n')
-          .map((l) => l.trim())
+          .replace(LATEX_ENV_RE, '\n')
+          .split(/\\\\(?:\[[^\]]*\])?|\n/)
+          .map((l) => l.replace(/&/g, ' ').trim())
           .filter(Boolean);
 
   if (searchPool.length > 0) {
     const lastSeg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[searchPool.length - 1]));
-    const lastEqIdx = lastSeg.lastIndexOf('=');
+    const lastEqIdx = findLastTopLevelEquals(lastSeg);
     if (lastEqIdx !== -1 && lastEqIdx < lastSeg.length - 1) {
       const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(lastSeg.slice(lastEqIdx + 1)));
       if (rhs) return rhs;
@@ -1224,7 +1434,7 @@ export function extractCandidateAnswer(submission: string): string {
 
     for (let i = searchPool.length - 2; i >= 0; i--) {
       const seg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[i]));
-      const eqIdx = seg.lastIndexOf('=');
+      const eqIdx = findLastTopLevelEquals(seg);
       if (eqIdx !== -1 && eqIdx < seg.length - 1) {
         const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(seg.slice(eqIdx + 1)));
         if (rhs) return rhs;
@@ -1234,7 +1444,7 @@ export function extractCandidateAnswer(submission: string): string {
     // Priority 4: last math block or last non-empty line
     return lastSeg;
   }
-  return stripTrailingDomainQualifier(stripTrailingPunctuation(trimmed));
+  return stripTrailingDomainQualifier(stripTrailingPunctuation(stripLatexEnvironments(trimmed)));
 }
 
 function buildSamplePoints(
@@ -1281,7 +1491,8 @@ export function checkNumericEquivalence(
   problem: DemidovichProblem,
   submission: string
 ): EquivalenceCheckResult | null {
-  if (!problem.evalSpec) return null;
+  const evalSpec = problem.evalSpec;
+  if (!evalSpec) return null;
 
   const extractedRaw = extractCandidateAnswer(submission);
   if (!extractedRaw) {
@@ -1303,7 +1514,7 @@ export function checkNumericEquivalence(
     };
   }
 
-  let candidateExpr = stripTrailingDomainQualifier(extractedRaw);
+  let candidateExpr = unwrapOuterParens(stripTrailingDomainQualifier(extractedRaw));
   let hasC = false;
   if (problem.evalSpec.upToConstant) {
     const stripped = stripConstantC(candidateExpr, problem.evalSpec.vars);
@@ -1326,7 +1537,7 @@ export function checkNumericEquivalence(
         }
       }
       if (closeIdx !== -1) {
-        hasTrailingBoxedC = /^\s*[+-]\s*\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?\b/.test(
+        hasTrailingBoxedC = /^\s*[+-]\s*\\?(?:(?:mathrm|text|mbox)\{\s*)?[Cc](?:_\{?[0-9]+\}?)?(?:\s*\})?\b/.test(
           trimmedSub.slice(closeIdx + 1)
         );
       }
@@ -1344,66 +1555,59 @@ export function checkNumericEquivalence(
     };
   }
 
+  const cInVars = problem.evalSpec.vars.some((v) => v.toLowerCase() === 'c');
+  const astStillHasC = Boolean(
+    problem.evalSpec.upToConstant && !cInVars && astUsesVar(candAst, 'c')
+  );
+  if (astStillHasC) {
+    hasC = true;
+  }
+
   const points = buildSamplePoints(problem.evalSpec.vars, problem.evalSpec.domain, 12);
-  const diffs: number[] = [];
-  const targetVals: number[] = [];
-  let validCount = 0;
-
-  for (const pt of points) {
-    const tVal = evalMathAst(targetAst, pt);
-    const cVal = evalMathAst(candAst, pt);
-    if (Number.isNaN(tVal)) continue;
-    if (!Number.isFinite(tVal)) {
-      if (cVal === tVal) {
-        validCount++;
-        diffs.push(0);
-        continue;
-      }
-      return {
-        matched: false,
-        parsedOk: true,
-        constantCMissing: Boolean(problem.evalSpec.upToConstant && !hasC),
-        extractedCandidate: extractedRaw,
-      };
-    }
-    if (!Number.isFinite(cVal)) {
-      return {
-        matched: false,
-        parsedOk: true,
-        constantCMissing: Boolean(problem.evalSpec.upToConstant && !hasC),
-        extractedCandidate: extractedRaw,
-      };
-    }
-    validCount++;
-    targetVals.push(Math.abs(tVal));
-    diffs.push(cVal - tVal);
-  }
-
   const minValid = problem.evalSpec.vars.length === 0 ? 1 : 8;
-  if (validCount < minValid) {
-    return {
-      matched: false,
-      parsedOk: true,
-      constantCMissing: Boolean(problem.evalSpec.upToConstant && !hasC),
-      extractedCandidate: extractedRaw,
-    };
-  }
 
-  const scale = Math.max(1, ...targetVals);
+  const evaluatePass = (extraEnv?: Readonly<Record<string, number>>): boolean => {
+    const diffs: number[] = [];
+    const targetVals: number[] = [];
+    let validCount = 0;
 
-  if (problem.evalSpec.upToConstant) {
-    const meanDiff = diffs.reduce((acc, d) => acc + d, 0) / diffs.length;
-    const maxDev = Math.max(...diffs.map((d) => Math.abs(d - meanDiff)));
-    const matched = maxDev <= 1e-4 * scale;
-    return {
-      matched,
-      parsedOk: true,
-      constantCMissing: matched && !hasC,
-      extractedCandidate: extractedRaw,
-    };
-  } else {
+    for (const pt of points) {
+      const tVal = evalMathAst(targetAst, pt);
+      const cVal = evalMathAst(candAst, extraEnv ? { ...pt, ...extraEnv } : pt);
+      if (Number.isNaN(tVal)) continue;
+      if (!Number.isFinite(tVal)) {
+        if (cVal === tVal) {
+          validCount++;
+          diffs.push(0);
+          continue;
+        }
+        return false;
+      }
+      if (!Number.isFinite(cVal)) {
+        return false;
+      }
+      validCount++;
+      targetVals.push(Math.abs(tVal));
+      diffs.push(cVal - tVal);
+    }
+
+    if (validCount < minValid) return false;
+
+    const scale = Math.max(1, ...targetVals);
+    if (evalSpec.upToConstant) {
+      const meanDiff = diffs.reduce((acc, d) => acc + d, 0) / diffs.length;
+      const maxDev = Math.max(...diffs.map((d) => Math.abs(d - meanDiff)));
+      return maxDev <= 1e-4 * scale;
+    }
     const maxErr = Math.max(...diffs.map((d) => Math.abs(d)));
-    const matched = maxErr <= 1e-4 * scale;
+    return maxErr <= 1e-4 * scale;
+  };
+
+  if (astStillHasC) {
+    // Verify constant offset across all sample points at TWO distinct positive values of C
+    // (accepts forms like \ln|Cx| while rejecting invalid multiplicative forms like C * \sin x)
+    const matched =
+      evaluatePass({ C: 1.7, c: 1.7 }) && evaluatePass({ C: 3.1, c: 3.1 });
     return {
       matched,
       parsedOk: true,
@@ -1411,6 +1615,14 @@ export function checkNumericEquivalence(
       extractedCandidate: extractedRaw,
     };
   }
+
+  const matched = evaluatePass();
+  return {
+    matched,
+    parsedOk: true,
+    constantCMissing: Boolean(problem.evalSpec.upToConstant && matched && !hasC),
+    extractedCandidate: extractedRaw,
+  };
 }
 
 // ============================================================================

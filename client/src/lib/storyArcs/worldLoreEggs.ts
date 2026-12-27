@@ -425,7 +425,7 @@ const zoneLorePickupsCache = new Map<
 >();
 let worldLoreListenersBound = false;
 
-function invalidateWorldLoreCache(): void {
+export function invalidateWorldLoreCache(): void {
   cachedWorldLoreRaw = undefined;
   cachedWorldLoreState = null;
   worldLoreStateRevision += 1;

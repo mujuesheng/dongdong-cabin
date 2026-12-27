@@ -6,6 +6,7 @@
  * so the Hub modal and the walkable Pixel Arcade Hall stay seamlessly synchronized.
  */
 
+import { EDITION } from './editionConfig';
 import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
 import { recordDailyLoopPillar } from './townGameplayLoop';
 
@@ -13,6 +14,37 @@ export const ARCADE_META_STORAGE_KEY = 'dongdong_arcade_meta_v1';
 export const ARCADE_META_UPDATED_EVENT = 'furry-arcade-meta-updated';
 export const DAILY_ARCADE_CHALLENGE_REWARD = 25;
 export const MAX_RECENT_ARCADE_GAMES = 4;
+
+/**
+ * Canonical 29-game Arcade Hall roster in stable deterministic order.
+ * Shared across FurryArcadeHubModal, TownDailyNewsModal, and PixelArcadeHall
+ * so the Daily Featured Game & Mastery stats never drift across views.
+ */
+export const CANONICAL_ARCADE_ROSTER_ALL_IDS: readonly string[] = [
+  'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
+  'cipher', 'liarsBar', 'landlord', 'pacman', 'minesweeper', 'gomoku', 'furry2048',
+  'neonsnake', 'memory', 'galaga', 'tetris', 'archery', 'monopoly', 'whack',
+  'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
+];
+
+const ARCADE_STUDY_GAME_IDS: ReadonlySet<string> = new Set([
+  'gaokao',
+  'csquiz',
+  'demidovich',
+  'leetcode100',
+]);
+
+/**
+ * Returns the canonical Arcade Hall roster IDs (29 games in full/study mode,
+ * 25 games in pure-game mode). Defaults to the active `EDITION` setting.
+ */
+export function getCanonicalArcadeRosterIds(pureGameMode?: boolean): string[] {
+  const isPure =
+    typeof pureGameMode === 'boolean' ? pureGameMode : !EDITION.hasStudyFeatures;
+  return isPure
+    ? CANONICAL_ARCADE_ROSTER_ALL_IDS.filter((id) => !ARCADE_STUDY_GAME_IDS.has(id))
+    : [...CANONICAL_ARCADE_ROSTER_ALL_IDS];
+}
 
 export interface ArcadeDailyChallengeState {
   date: string;

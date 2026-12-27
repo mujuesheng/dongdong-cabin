@@ -653,7 +653,7 @@ export function InstructorUpgradeModal({
                       <PixelUiIcon name="lock" size={11} />
                       <span>契约封印</span>
                     </span>
-                    <span className="text-[9px] font-bold opacity-85">
+                    <span className="text-[10px] font-bold opacity-85">
                       {bindingRules.isRadiant ? '一击必杀' : '锁血禁回血'}
                     </span>
                   </div>
@@ -673,7 +673,7 @@ export function InstructorUpgradeModal({
                       <PixelUiIcon name="lock" size={12} />
                       <span>已满血</span>
                     </span>
-                    <span className="text-[9px] font-bold opacity-90">无需回血</span>
+                    <span className="text-[10px] font-bold opacity-90">无需回血</span>
                   </button>
                 ) : (
                   <button
@@ -692,7 +692,7 @@ export function InstructorUpgradeModal({
                       <PixelUiIcon name={canAfford ? 'coin' : 'lock'} size={12} />
                       <span>{cost} 金币</span>
                     </span>
-                    <span className="text-[9px] font-bold opacity-90">
+                    <span className="text-[10px] font-bold opacity-90">
                       {canAfford ? (isShellVitality ? '回复 2 生命' : `升至 Lv.${lv + 1}`) : `差 ${shortfall} 金币`}
                     </span>
                   </button>

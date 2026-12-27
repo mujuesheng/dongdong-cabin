@@ -198,6 +198,8 @@ export function GamePauseModal({
   // Guard against immediately closing on the exact frame Start opened the pause modal
   const openedAtRef = useRef<number>(0);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const menuButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const backdropDownRef = useRef(false);
   const mountedRef = useRef(true);
   const openRef = useRef(open);
@@ -459,17 +461,22 @@ export function GamePauseModal({
 
       if (inInput || view !== 'main') return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (mainMenuItems.length === 0) return;
 
       if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev + 1) % mainMenuItems.length);
+        const next = (focusedIdx + 1) % mainMenuItems.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
       } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev - 1 + mainMenuItems.length) % mainMenuItems.length);
+        const next = (focusedIdx - 1 + mainMenuItems.length) % mainMenuItems.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
       } else if (e.key === 'Enter' || e.key === ' ') {
         const interactiveTarget = target?.closest('button, a, [role="button"]');
         if (interactiveTarget && !interactiveTarget.hasAttribute('data-pause-action')) {
@@ -477,7 +484,11 @@ export function GamePauseModal({
         }
         e.preventDefault();
         e.stopPropagation();
-        mainMenuItems[focusedIdx]?.run();
+        const actionId = interactiveTarget?.getAttribute('data-pause-action');
+        const matchedItem = actionId
+          ? mainMenuItems.find((item) => item.id === actionId)
+          : mainMenuItems[focusedIdx];
+        matchedItem?.run();
       }
     };
 
@@ -542,10 +553,14 @@ export function GamePauseModal({
 
       if (snap.navDown) {
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev + 1) % st.mainMenuItems.length);
+        const next = (st.focusedIdx + 1) % st.mainMenuItems.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
       } else if (snap.navUp) {
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev - 1 + st.mainMenuItems.length) % st.mainMenuItems.length);
+        const next = (st.focusedIdx - 1 + st.mainMenuItems.length) % st.mainMenuItems.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
       } else if (snap.justPressed.confirm) {
         st.mainMenuItems[st.focusedIdx]?.run();
       }
@@ -814,13 +829,48 @@ export function GamePauseModal({
         </div>
 
         {/* Clean View Switcher Tabs */}
-        <div className="grid shrink-0 grid-cols-4 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-3 py-2">
-          {VIEW_TABS.map((tab) => {
+        <div
+          role="tablist"
+          aria-label="暂停菜单分页"
+          onKeyDown={(e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            const focusedTabIdx = tabButtonRefs.current.findIndex((btn) => btn === e.target);
+            const curIdx =
+              focusedTabIdx >= 0 ? focusedTabIdx : VIEW_TABS.findIndex((t) => t.id === view);
+            if (curIdx < 0) return;
+            let nextIdx: number | null = null;
+            if (e.key === 'ArrowRight') {
+              nextIdx = (curIdx + 1) % VIEW_TABS.length;
+            } else if (e.key === 'ArrowLeft') {
+              nextIdx = (curIdx - 1 + VIEW_TABS.length) % VIEW_TABS.length;
+            } else if (e.key === 'Home') {
+              nextIdx = 0;
+            } else if (e.key === 'End') {
+              nextIdx = VIEW_TABS.length - 1;
+            }
+            if (nextIdx === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const nextTab = VIEW_TABS[nextIdx];
+            if (!nextTab) return;
+            soundEngine.playClick();
+            setConfirmDeleteSlot(null);
+            setView(nextTab.id);
+            tabButtonRefs.current[nextIdx]?.focus({ preventScroll: true });
+          }}
+          className="grid shrink-0 grid-cols-4 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-3 py-2"
+        >
+          {VIEW_TABS.map((tab, idx) => {
             const active = view === tab.id;
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  tabButtonRefs.current[idx] = el;
+                }}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 data-pause-tab={tab.id}
                 data-active={active ? 'true' : 'false'}
                 onClick={() => {
@@ -856,9 +906,13 @@ export function GamePauseModal({
                 return (
                   <button
                     key={item.id}
+                    ref={(el) => {
+                      menuButtonRefs.current[idx] = el;
+                    }}
                     type="button"
                     data-pause-action={item.id}
                     onMouseEnter={() => setFocusedIdx(idx)}
+                    onFocus={() => setFocusedIdx(idx)}
                     onClick={item.run}
                     className={`px-touch-pill flex w-full items-center justify-between !px-3.5 !py-2.5 text-left ${
                       item.primary ? 'px-touch-honey' : 'px-touch-parchment'
@@ -935,7 +989,7 @@ export function GamePauseModal({
                         <div className="flex items-center gap-1.5">
                           <span className="px-plate !py-0.5 text-[11px]">存档 {slot.slotId}</span>
                           {isActive && (
-                            <span className="border-2 border-[#2a170b] bg-[#3bb873] px-1.5 py-0.5 text-[10px] font-black text-[#f3fff8]">
+                            <span className="border-2 border-[#2a170b] bg-[#166534] px-1.5 py-0.5 text-[10px] font-black text-[#f3fff8]">
                               当前游玩
                             </span>
                           )}

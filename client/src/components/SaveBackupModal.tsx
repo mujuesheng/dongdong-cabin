@@ -18,8 +18,11 @@ import {
   type SyncCodePreviewResult,
 } from '../lib/saveSyncCodec';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from '../lib/saveSlotManager';
+import { invalidateAnomalyTrainSaveCache } from '../lib/anomalyTrainData';
 import { invalidateGameSettingsCache } from '../lib/gameSettings';
+import { invalidateMainStoryCache } from '../lib/mainStoryScript';
 import { invalidateCustomMuralCache } from '../lib/pixelMural';
+import { invalidateWorldLoreCache } from '../lib/storyArcs/worldLoreEggs';
 import {
   downloadHonorCardPng,
   renderHonorCardDataUrl,
@@ -843,10 +846,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       }
       invalidateGameSettingsCache();
       invalidateCustomMuralCache();
+      invalidateAnomalyTrainSaveCache();
+      invalidateMainStoryCache();
+      invalidateWorldLoreCache();
       reloadAllAudioPersistence();
+      onRestored?.();
       refreshScan();
       refreshHonorCard();
-      onRestored?.();
       soundEngine.playSecretUnlock();
       setRestoreResult({
         restoredCount,
@@ -999,10 +1005,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
       invalidateGameSettingsCache();
       invalidateCustomMuralCache();
+      invalidateAnomalyTrainSaveCache();
+      invalidateMainStoryCache();
+      invalidateWorldLoreCache();
       reloadAllAudioPersistence();
+      onRestored?.();
       refreshScan();
       refreshHonorCard();
-      onRestored?.();
       soundEngine.playSecretUnlock();
       setRestoreResult({
         restoredCount: writtenKeys.length,
@@ -1157,11 +1166,39 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
             className="flex shrink-0 items-center gap-5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 sm:px-5"
             role="tablist"
             aria-label="存档工具切换"
+            onKeyDown={(e) => {
+              if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
+              const order: readonly VaultTabId[] = ['json', 'sync', 'card'];
+              const currentIdx = order.indexOf(activeTab);
+              let nextIdx = -1;
+              if (e.key === 'ArrowRight') {
+                nextIdx = (currentIdx + 1) % order.length;
+              } else if (e.key === 'ArrowLeft') {
+                nextIdx = (currentIdx - 1 + order.length) % order.length;
+              } else if (e.key === 'Home') {
+                nextIdx = 0;
+              } else if (e.key === 'End') {
+                nextIdx = order.length - 1;
+              } else {
+                return;
+              }
+              e.preventDefault();
+              const nextTab = order[nextIdx];
+              soundEngine.playClick();
+              setActiveTab(nextTab);
+              if (nextTab === 'card') {
+                refreshHonorCard();
+              }
+              const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+              tabs[nextIdx]?.focus();
+            }}
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'json'}
+              tabIndex={activeTab === 'json' ? 0 : -1}
               data-active={activeTab === 'json' ? 'true' : 'false'}
               onClick={() => {
                 soundEngine.playClick();
@@ -1181,6 +1218,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
               type="button"
               role="tab"
               aria-selected={activeTab === 'sync'}
+              tabIndex={activeTab === 'sync' ? 0 : -1}
               data-active={activeTab === 'sync' ? 'true' : 'false'}
               onClick={() => {
                 soundEngine.playClick();
@@ -1200,6 +1238,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
               type="button"
               role="tab"
               aria-selected={activeTab === 'card'}
+              tabIndex={activeTab === 'card' ? 0 : -1}
               data-active={activeTab === 'card' ? 'true' : 'false'}
               onClick={() => {
                 soundEngine.playClick();

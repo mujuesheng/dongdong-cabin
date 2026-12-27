@@ -1200,7 +1200,7 @@ export function CharacterStudioModal({
                   <CharacterPreviewCanvas config={character} />
                   <div className="mt-1.5 flex w-full flex-col items-center gap-1">
                     <div className="inline-flex max-w-full items-start gap-1.5 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 px-2 py-1 text-[10px] font-black text-[#593318]">
-                      <span className="mt-0.5 shrink-0 whitespace-nowrap bg-[#fde08d] px-1 text-[9px] text-[#451a03]">
+                      <span className="mt-0.5 shrink-0 whitespace-nowrap bg-[#fde08d] px-1 text-[10px] text-[#451a03]">
                         {activeSpeciesProfile.buildTag}
                       </span>
                       <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
@@ -1408,7 +1408,7 @@ export function CharacterStudioModal({
                               </span>
                               {slot ? (
                                 <span className="inline-flex shrink-0 items-center gap-1">
-                                  <span className="bg-[#fde08d] px-1 py-0.25 text-[9px] font-black text-[#451a03]">
+                                  <span className="bg-[#fde08d] px-1 py-0.25 text-[10px] font-black text-[#451a03]">
                                     {slot.speciesLabel}
                                   </span>
                                 </span>
@@ -1538,7 +1538,7 @@ export function CharacterStudioModal({
                             </div>
                             <span
                               title={spProfile.traitBadge}
-                              className={`mt-1 line-clamp-2 w-full break-words px-1 py-0.5 text-center text-[9.5px] leading-tight font-bold ${
+                              className={`mt-1 line-clamp-2 w-full break-words px-1 py-0.5 text-center text-[10px] leading-tight font-bold ${
                                 active
                                   ? 'bg-[#593318]/15 text-[#3d2210]'
                                   : 'bg-[#f7ebd2] text-[#754822]'
@@ -1602,7 +1602,7 @@ export function CharacterStudioModal({
                                 <span className="truncate text-xs font-black text-[var(--px-fg)]">
                                   {bespoke.name}
                                 </span>
-                                <span className="shrink-0 bg-[#593318]/12 px-1.5 py-0.5 text-[9px] font-black text-[#593318]">
+                                <span className="shrink-0 bg-[#593318]/12 px-1.5 py-0.5 text-[10px] font-black text-[#593318]">
                                   {o.category}
                                 </span>
                               </div>

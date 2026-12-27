@@ -87,15 +87,31 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
       const fid = getFriendBondInfo(npcId).friendId;
       setMemoryUnlocked(fid ? isFriendMemoryUnlocked(fid) : false);
     };
+    const syncSlot = () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      const nextInfo = getFriendBondInfo(npcId);
+      setInfo(nextInfo);
+      setCoins(getTownHoneyCoins());
+      setPantryDishes(getPantryDishList());
+      setMemoryUnlocked(nextInfo.friendId ? isFriendMemoryUnlocked(nextInfo.friendId) : false);
+      setNotice(null);
+      setShowMaxQuote(false);
+      setMemoryOpen(false);
+    };
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncLoop);
     window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, syncMemory);
+    window.addEventListener('furrytown:save-slot-changed', syncSlot);
     return () => {
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncLoop);
       window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, syncMemory);
+      window.removeEventListener('furrytown:save-slot-changed', syncSlot);
     };
   }, [bondable, npcId]);
 

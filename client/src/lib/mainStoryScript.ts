@@ -210,7 +210,7 @@ function invalidateActiveStorySpotCache(): void {
   activeStorySpotCache.clear();
 }
 
-function invalidateMainStoryCache(): void {
+export function invalidateMainStoryCache(): void {
   cachedStoryRaw = undefined;
   cachedStoryState = null;
   activeStorySpotCache.clear();

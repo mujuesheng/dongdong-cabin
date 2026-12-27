@@ -2679,7 +2679,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               width={1280}
               height={720}
               onPointerDown={handleStagePointerDown}
-              className={`block h-full w-full ${
+              className={`block h-full w-full touch-manipulation ${
                 actStep === 'walk' ? 'cursor-crosshair' : 'cursor-pointer'
               }`}
               style={{ imageRendering: 'pixelated' }}

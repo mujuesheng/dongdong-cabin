@@ -326,19 +326,38 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     }
   }, [open, clearAllTimers, clearSetBonusToastTimer]);
 
-  // Keep honey coin balance live while open
+  // Keep honey coin balance & gachapon inventory live while open
   useEffect(() => {
     if (!open) return;
     const syncCoins = () => {
       setCoins(getTownHoneyCoins());
     };
+    const syncStorage = () => {
+      setCoins(getTownHoneyCoins());
+      setMeta(loadTownMeta());
+    };
+    const syncSlot = () => {
+      clearAllTimers();
+      clearSetBonusToastTimer();
+      spinningRef.current = false;
+      setIsSpinning(false);
+      setCoins(getTownHoneyCoins());
+      setMeta(loadTownMeta());
+      setRevealedPrizes([]);
+      setFocusedPrizeIdx(0);
+      setSelectedShelfItem(null);
+      setLowCoinNotice(null);
+      setSetBonusToast(null);
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
-    window.addEventListener('storage', syncCoins);
+    window.addEventListener('storage', syncStorage);
+    window.addEventListener('furrytown:save-slot-changed', syncSlot);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
-      window.removeEventListener('storage', syncCoins);
+      window.removeEventListener('storage', syncStorage);
+      window.removeEventListener('furrytown:save-slot-changed', syncSlot);
     };
-  }, [open]);
+  }, [open, clearAllTimers, clearSetBonusToastTimer]);
 
   useEffect(() => {
     return () => {

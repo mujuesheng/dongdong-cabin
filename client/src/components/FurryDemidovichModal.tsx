@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import 'katex/dist/katex.min.css';
 import {
   AlertCircle,
   BookOpen,
@@ -361,7 +362,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const [difficultyFilter, setDifficultyFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [selectedId, setSelectedId] = useState<string>(DEMIDOVICH_PROBLEMS[0].id);
 
   // Workspace state
@@ -389,6 +392,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
   useEffect(() => {
     if (open) {
+      const loadedProgress = loadProgressSave();
+      progressRef.current = loadedProgress;
+      setProgress(loadedProgress);
+      setAiConfig(loadAiGraderConfig());
       setHoneyCoins(getTownHoneyCoins());
       setSessionGraded(0);
       setSessionPassed(0);
@@ -548,6 +555,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     setShowSolution(false);
     setReport(null);
     setCoinReward(null);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
   }, []);
 
   const handleStepProblem = useCallback(
@@ -806,6 +816,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (sidebarOpen && typeof window !== 'undefined' && window.innerWidth < 1024) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSidebarOpen(false);
+          soundEngine.playClick();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -814,7 +831,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleGrade, settingsOpen, onClose]);
+  }, [open, handleGrade, settingsOpen, sidebarOpen, onClose]);
 
   // Memoized KaTeX HTML renderings (including inline-math problem titles)
   const problemTitleHtmlMap = useMemo(() => {
@@ -1237,11 +1254,30 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         </div>
 
         {/* ============================ EDITORIAL PAPER WORKSPACE ============================ */}
-        <div className="editorial-surface flex flex-1 min-h-0 overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
+        <div className="editorial-surface relative flex flex-1 min-h-0 overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ---------------- LEFT SIDEBAR: PRINTED PROBLEM INDEX ---------------- */}
           {sidebarOpen && (
-            <aside className="flex w-[268px] xl:w-[296px] [[data-px-fullscreen=true]_&]:lg:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc]">
-              {/* Search + Filters */}
+            <div
+              className="absolute inset-0 z-40 flex lg:static lg:inset-auto lg:z-auto lg:shrink-0"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) {
+                  setSidebarOpen(false);
+                }
+              }}
+            >
+              <aside className="flex h-full w-[268px] max-w-[85vw] xl:w-[296px] [[data-px-fullscreen=true]_&]:lg:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc] shadow-lg lg:shadow-none">
+                <div className="flex items-center justify-between border-b border-[#dfd6c5] bg-[#e9e0cf] px-3 py-2 lg:hidden">
+                  <span className="text-xs font-bold text-[#1f1b16]">吉米多维奇题单</span>
+                  <button
+                    type="button"
+                    onClick={() => setSidebarOpen(false)}
+                    className="p-1 text-[#5c5346] hover:text-[#1f1b16] cursor-pointer"
+                    aria-label="关闭题单侧栏"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                {/* Search + Filters */}
               <div className="space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:lg:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#786c5c]" />
@@ -1416,7 +1452,15 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   })
                 )}
               </div>
-            </aside>
+              </aside>
+              <button
+                type="button"
+                aria-label="关闭题单抽屉背景"
+                className="flex-1 bg-[#18120c]/55 cursor-pointer lg:hidden"
+                onMouseDown={() => setSidebarOpen(false)}
+                onClick={() => setSidebarOpen(false)}
+              />
+            </div>
           )}
 
           {/* ---------------- RIGHT WORKSPACE: PRINTED MATH ANALYSIS WORKBOOK ---------------- */}

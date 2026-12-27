@@ -1009,6 +1009,50 @@ export function loadGameplayLoopState(): GameplayLoopState {
   }
 }
 
+/**
+ * Settles one-time legacy pantry migration BEFORE a new cook is persisted to `dongdong_cooking_v1`.
+ * - On fresh saves (`furry_town_gameplay_loop_v1` absent and `totalCooked === 0`), initializes
+ *   `migratedLegacyPantry: true` with an empty pantry so the very first sold/gifted/stored dish
+ *   is never misclassified as a legacy cook and granted a phantom duplicate pantry dish.
+ * - On genuine legacy saves (`totalCooked > 0` already in `dongdong_cooking_v1`), runs the
+ *   one-time backfill once before the new cook is saved.
+ */
+export function ensureLegacyPantryMigrationSettled(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw) as Partial<GameplayLoopState> | null;
+      if (parsed && parsed.migratedLegacyPantry) return;
+      loadGameplayLoopState();
+      return;
+    }
+    const cookState = loadCookingState();
+    const hasLegacyCooks =
+      cookState.totalCooked > 0 ||
+      Object.values(cookState.cookedCounts).some((c) => c > 0);
+    const nextState: GameplayLoopState = {
+      ...DEFAULT_LOOP_STATE,
+      dishPantry: {},
+      builtProjects: [],
+      claimedChapters: [],
+      dailyLoopCategories: [],
+      dailyComboClaimedTiers: [],
+      migratedLegacyPantry: true,
+    };
+    if (hasLegacyCooks) {
+      for (const [rid, count] of Object.entries(cookState.cookedCounts)) {
+        if (count > 0 && !nextState.dishPantry[rid]) {
+          nextState.dishPantry[rid] = Math.min(3, count);
+        }
+      }
+    }
+    saveGameplayLoopState(nextState);
+  } catch {
+    // Ignore storage read/write errors
+  }
+}
+
 export function saveGameplayLoopState(state: GameplayLoopState): boolean {
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {

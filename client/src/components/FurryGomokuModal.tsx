@@ -1055,6 +1055,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
         const size = rect.width;
         const pad = size * 0.068;
         const step = (size - pad * 2) / (BOARD_SIZE - 1);
@@ -1403,6 +1404,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     const size = rect.width;
@@ -2022,7 +2024,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               >
                 <canvas
                   ref={canvasRef}
-                  className={`w-full h-full block select-none ${
+                  className={`w-full h-full block select-none touch-manipulation ${
                     isPlayerTurn ? 'cursor-pointer' : 'cursor-default'
                   }`}
                   onMouseMove={(e) => {

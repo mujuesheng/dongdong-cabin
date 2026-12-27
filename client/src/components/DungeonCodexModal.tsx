@@ -1838,6 +1838,8 @@ export function DungeonCodexModal({
                         <button
                           type="button"
                           onClick={() => setEnemyQuery('')}
+                          aria-label="清空怪物搜索"
+                          title="清空搜索"
                           className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -2597,7 +2599,7 @@ function BossCodexCard({
                 className={`border px-1 py-0.5 ${
                   record?.attuned
                     ? 'border-[#1E6B52]/50 bg-[#EAF4EF] text-[#1E6B52]'
-                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#9A8E7D]'
+                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#6B6052]'
                 }`}
               >
                 调
@@ -2606,7 +2608,7 @@ function BossCodexCard({
                 className={`border px-1 py-0.5 ${
                   record?.ascended
                     ? 'border-[#2C4E73]/50 bg-[#EDF3F9] text-[#2C4E73]'
-                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#9A8E7D]'
+                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#6B6052]'
                 }`}
               >
                 升
@@ -2615,7 +2617,7 @@ function BossCodexCard({
                 className={`border px-1 py-0.5 ${
                   record?.radiant
                     ? 'border-[#8C5A14] bg-[#F6E6C4] text-[#8C5A14]'
-                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#9A8E7D]'
+                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#6B6052]'
                 }`}
               >
                 辉

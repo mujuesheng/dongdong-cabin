@@ -2597,6 +2597,11 @@
   animation: steamToastRise 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+.px-toast-drain {
+  transform-origin: left center;
+  animation: steamToastDrain var(--px-toast-duration, 5600ms) linear forwards;
+}
+
 /* Portrait expression pop & Boss intro/phase spectacle animations (reduced-motion safe) */
 @keyframes pxBossCurtainTop {
   0% { transform: translateY(-100%); opacity: 0; }
@@ -2662,6 +2667,7 @@
 @media (prefers-reduced-motion: reduce) {
   .px-modal,
   .px-toast-rise,
+  .px-toast-drain,
   .px-portrait-pop,
   .px-boss-curtain-top,
   .px-boss-curtain-bottom,

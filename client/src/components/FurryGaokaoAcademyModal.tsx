@@ -538,8 +538,11 @@ export function FurryGaokaoAcademyModal({
   );
 
   // Sync wallet & save on open + live coin updates; reset transient Blitz / Wrong-Battle state on close/reopen
+  const blitzPausedAtRef = useRef<number | null>(null);
+
   useEffect(() => {
     blitzSettledRef.current = false;
+    blitzPausedAtRef.current = null;
     setBlitzPhase('ready');
     setBlitzStartTs(0);
     setBlitzElapsedSec(0);
@@ -579,10 +582,30 @@ export function FurryGaokaoAcademyModal({
     };
   }, []);
 
+  // Pause Blitz timer when leaving Blitz tab (e.g., "对照本节讲义") and shift blitzStartTs on return
   useEffect(() => {
-    if (!open || activeTab !== 'blitz' || blitzPhase !== 'playing') return;
+    if (!open || blitzPhase !== 'playing') {
+      blitzPausedAtRef.current = null;
+      return;
+    }
+    if (activeTab !== 'blitz') {
+      if (blitzPausedAtRef.current === null) {
+        blitzPausedAtRef.current = Date.now();
+      }
+      return;
+    }
+    let effectiveStartTs = blitzStartTs;
+    if (blitzPausedAtRef.current !== null) {
+      const pausedMs = Math.max(0, Date.now() - blitzPausedAtRef.current);
+      blitzPausedAtRef.current = null;
+      if (pausedMs > 0) {
+        effectiveStartTs = blitzStartTs + pausedMs;
+        setBlitzStartTs(effectiveStartTs);
+      }
+    }
+    setBlitzElapsedSec(Math.max(0, Math.floor((Date.now() - effectiveStartTs) / 1000)));
     const id = window.setInterval(() => {
-      setBlitzElapsedSec(Math.floor((Date.now() - blitzStartTs) / 1000));
+      setBlitzElapsedSec(Math.max(0, Math.floor((Date.now() - effectiveStartTs) / 1000)));
     }, 500);
     return () => window.clearInterval(id);
   }, [open, activeTab, blitzPhase, blitzStartTs]);
@@ -1014,6 +1037,7 @@ export function FurryGaokaoAcademyModal({
     setBlitzShowHint(false);
     setBlitzSelectedOpt(null);
     setBlitzInstantBonus(null);
+    blitzPausedAtRef.current = null;
     setBlitzStartTs(Date.now());
     setBlitzElapsedSec(0);
     setBlitzRewardCoins(0);
@@ -1486,6 +1510,9 @@ export function FurryGaokaoAcademyModal({
           100% { transform: translateY(0); opacity: 1; }
         }
         .gk-pop { animation: gkPopIn 180ms ease-out; }
+        @media (prefers-reduced-motion: reduce) {
+          .gk-pop { animation: none !important; }
+        }
       `}</style>
 
       <div
@@ -2224,7 +2251,9 @@ export function FurryGaokaoAcademyModal({
                                 {difficultyText(currentBattleQuestion.difficulty)}
                               </strong>
                               <span className="mx-1.5 text-[#c5b9a5]">·</span>
-                              <span>{currentBattleQuestion.topic}</span>
+                              <span>
+                                <GaokaoRichText text={currentBattleQuestion.topic} />
+                              </span>
                             </span>
                             {masteredSet.has(currentBattleQuestion.id) ? (
                               <span className="text-xs font-medium text-[#1e6b52]">已掌握</span>
@@ -2929,7 +2958,9 @@ export function FurryGaokaoAcademyModal({
                           {SUBJECT_BY_ID[currentWrongQ.subjectId].name}
                         </strong>
                         <span className="mx-1.5 text-[#c5b9a5]">·</span>
-                        <span>{currentWrongQ.topic}</span>
+                        <span>
+                          <GaokaoRichText text={currentWrongQ.topic} />
+                        </span>
                       </span>
                       <button
                         type="button"
@@ -3074,7 +3105,9 @@ export function FurryGaokaoAcademyModal({
                             className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5 space-y-2"
                           >
                             <div className="flex items-center justify-between gap-2 text-[11px] text-[#786c5c]">
-                              <span className="font-medium text-[#1e6b52]">{q.modelTag}</span>
+                              <span className="font-medium text-[#1e6b52]">
+                                <GaokaoRichText text={q.modelTag} />
+                              </span>
                               <span>{difficultyText(q.difficulty)}</span>
                             </div>
                             <div className="text-[13px] font-medium text-[#1f1b16] leading-relaxed">

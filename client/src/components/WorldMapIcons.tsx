@@ -4,6 +4,15 @@ export interface MapEmblemProps {
   x?: number;
   y?: number;
   scale?: number;
+  reducedMotion?: boolean;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }
 
 /* ============================================================================
@@ -195,12 +204,15 @@ export function CurrentLocationBeacon({
   y = 0,
   color = '#ef4444',
   ringRadius = 30,
+  reducedMotion,
 }: {
   x?: number;
   y?: number;
   color?: string;
   ringRadius?: number;
+  reducedMotion?: boolean;
 }) {
+  const isReducedMotion = reducedMotion ?? prefersReducedMotion();
   const s1 = Math.round(ringRadius * 1.15);
   const s2 = Math.round(ringRadius * 1.55);
   return (
@@ -215,11 +227,15 @@ export function CurrentLocationBeacon({
         strokeWidth="2.4"
         opacity="0.88"
       >
-        <animate attributeName="x" values={`${-s1 / 2};${-s2 / 2};${-s1 / 2}`} dur="2s" repeatCount="indefinite" />
-        <animate attributeName="y" values={`${-s1 / 2};${-s2 / 2};${-s1 / 2}`} dur="2s" repeatCount="indefinite" />
-        <animate attributeName="width" values={`${s1};${s2};${s1}`} dur="2s" repeatCount="indefinite" />
-        <animate attributeName="height" values={`${s1};${s2};${s1}`} dur="2s" repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.9;0.1;0.9" dur="2s" repeatCount="indefinite" />
+        {!isReducedMotion && (
+          <>
+            <animate attributeName="x" values={`${-s1 / 2};${-s2 / 2};${-s1 / 2}`} dur="2s" repeatCount="indefinite" />
+            <animate attributeName="y" values={`${-s1 / 2};${-s2 / 2};${-s1 / 2}`} dur="2s" repeatCount="indefinite" />
+            <animate attributeName="width" values={`${s1};${s2};${s1}`} dur="2s" repeatCount="indefinite" />
+            <animate attributeName="height" values={`${s1};${s2};${s1}`} dur="2s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.9;0.1;0.9" dur="2s" repeatCount="indefinite" />
+          </>
+        )}
       </rect>
       <rect
         x={-s1 / 2 + 4}
@@ -229,7 +245,9 @@ export function CurrentLocationBeacon({
         fill="#fde047"
         opacity="0.22"
       >
-        <animate attributeName="opacity" values="0.32;0.08;0.32" dur="1.6s" repeatCount="indefinite" />
+        {!isReducedMotion && (
+          <animate attributeName="opacity" values="0.32;0.08;0.32" dur="1.6s" repeatCount="indefinite" />
+        )}
       </rect>
     </g>
   );
@@ -452,7 +470,8 @@ export function TownDongdongIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProps) {
 }
 
 /** 2. 潮汐灯塔海滨镇 — Striped Lighthouse + Sea Waves */
-export function TownSeasideIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProps) {
+export function TownSeasideIcon({ x = 0, y = 0, scale = 1, reducedMotion }: MapEmblemProps) {
+  const isReducedMotion = reducedMotion ?? prefersReducedMotion();
   return (
     <g transform={`translate(${x}, ${y}) scale(${scale})`}>
       <PixelCrestShell rimColor="#0284c7" rimHighlight="#bae6fd" bgTop="#7dd3fc" bgBottom="#0284c7">
@@ -460,7 +479,9 @@ export function TownSeasideIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProps) {
         <rect x="-10" y="2" width="10" height="6" fill="#fde68a" />
         {/* Beacon glow */}
         <rect x="0" y="-8" width="9" height="3" fill="#fef08a" opacity="0.78">
-          <animate attributeName="opacity" values="0.25;0.88;0.25" dur="2.1s" repeatCount="indefinite" />
+          {!isReducedMotion && (
+            <animate attributeName="opacity" values="0.25;0.88;0.25" dur="2.1s" repeatCount="indefinite" />
+          )}
         </rect>
         {/* Pixel red-white lighthouse */}
         <rect x="-5" y="-5" width="6" height="11" fill="#ffffff" />
@@ -626,7 +647,8 @@ export function SeasideFishingPierIcon({ x = 0, y = 0, scale = 1 }: MapEmblemPro
 }
 
 /** 4. 星穹古灯塔 — Handcrafted 16-bit Pixel Striped Lighthouse on the Grassy Headland Summit! */
-export function SeasideLighthouseIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProps) {
+export function SeasideLighthouseIcon({ x = 0, y = 0, scale = 1, reducedMotion }: MapEmblemProps) {
+  const isReducedMotion = reducedMotion ?? prefersReducedMotion();
   return (
     <g transform={`translate(${x}, ${y}) scale(${scale})`} shapeRendering="crispEdges">
       {/* Ground shadow on grassy cliff */}
@@ -635,10 +657,14 @@ export function SeasideLighthouseIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProp
       {/* Pulsing Stepped Pixel Golden Lighthouse Beams */}
       <g opacity="0.55">
         <polygon points="-4,-24 -48,-36 -48,-12" fill="#fef08a">
-          <animate attributeName="opacity" values="0.22;0.75;0.22" dur="2.6s" repeatCount="indefinite" />
+          {!isReducedMotion && (
+            <animate attributeName="opacity" values="0.22;0.75;0.22" dur="2.6s" repeatCount="indefinite" />
+          )}
         </polygon>
         <polygon points="4,-24 44,-34 44,-14" fill="#fde047">
-          <animate attributeName="opacity" values="0.68;0.18;0.68" dur="2.6s" repeatCount="indefinite" />
+          {!isReducedMotion && (
+            <animate attributeName="opacity" values="0.68;0.18;0.68" dur="2.6s" repeatCount="indefinite" />
+          )}
         </polygon>
       </g>
 
@@ -668,7 +694,9 @@ export function SeasideLighthouseIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProp
       <rect x="-6" y="-29" width="12" height="7" fill="#1e293b" />
       <rect x="-4" y="-27" width="8" height="5" fill="#fef08a" />
       <rect x="-2" y="-26" width="4" height="3" fill="#ffffff">
-        <animate attributeName="opacity" values="1;0.45;1" dur="1.5s" repeatCount="indefinite" />
+        {!isReducedMotion && (
+          <animate attributeName="opacity" values="1;0.45;1" dur="1.5s" repeatCount="indefinite" />
+        )}
       </rect>
 
       {/* Red Stepped Pixel Cupola & Star Finial */}

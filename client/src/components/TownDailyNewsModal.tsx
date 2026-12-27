@@ -41,6 +41,7 @@ import {
   ARCADE_META_UPDATED_EVENT,
   DAILY_ARCADE_CHALLENGE_REWARD,
   getArcadeHubSummary,
+  getCanonicalArcadeRosterIds,
   type ArcadeHubSummary,
 } from '../lib/arcadeMeta';
 import {
@@ -171,17 +172,6 @@ interface LiveNewspaperSnapshot {
   keepsakeIds: FriendBondId[];
   freshCropStock: number;
 }
-
-const ARCADE_ROSTER_ALL_IDS: readonly PixelArcadeIconId[] = [
-  'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
-  'cipher', 'liarsBar', 'landlord', 'pacman', 'minesweeper', 'gomoku', 'furry2048',
-  'neonsnake', 'memory', 'galaga', 'tetris', 'archery', 'monopoly', 'whack',
-  'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
-];
-
-const ARCADE_STUDY_IDS: ReadonlySet<string> = new Set([
-  'gaokao', 'csquiz', 'demidovich', 'leetcode100',
-]);
 
 const ARCADE_EXTRA_TITLES: Readonly<Record<string, string>> = {
   train: 'K404 午夜规则怪谈列车',
@@ -868,9 +858,7 @@ function readLiveFortuneSnapshot(todayKey: string): LiveFortuneSnapshot {
 }
 
 function getActiveArcadeRosterIds(): readonly string[] {
-  return EDITION.hasStudyFeatures
-    ? ARCADE_ROSTER_ALL_IDS
-    : ARCADE_ROSTER_ALL_IDS.filter((id) => !ARCADE_STUDY_IDS.has(id));
+  return getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures);
 }
 
 function resolveArcadeGameTitle(gameId: string): string {
@@ -1044,13 +1032,14 @@ export function TownDailyNewsModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
 
-  const activeFeaturedPool = useMemo(
-    () =>
-      EDITION.isPureGame || !EDITION.hasStudyFeatures
-        ? FEATURED_ARCADE_GAMES.filter((g) => !g.isCSQuiz && !ARCADE_STUDY_IDS.has(g.id))
-        : FEATURED_ARCADE_GAMES,
-    []
-  );
+  const activeFeaturedPool = useMemo(() => {
+    const allowedIds = new Set(
+      getCanonicalArcadeRosterIds(EDITION.isPureGame || !EDITION.hasStudyFeatures)
+    );
+    return EDITION.isPureGame || !EDITION.hasStudyFeatures
+      ? FEATURED_ARCADE_GAMES.filter((g) => !g.isCSQuiz && allowedIds.has(g.id))
+      : FEATURED_ARCADE_GAMES;
+  }, []);
 
   // Deterministic daily indices
   const dailyGameIndex = useMemo(
@@ -1497,7 +1486,7 @@ export function TownDailyNewsModal({
                         className={`px-1.5 py-0.5 font-mono text-[11px] font-bold ${
                           dungeonBestGrade
                             ? 'bg-[#2a221b] text-[#f6d98a]'
-                            : 'bg-[#f1eadc] text-[#786c5c]'
+                            : 'bg-[#f1eadc] text-[#5c5346]'
                         }`}
                       >
                         {dungeonBestGrade ? `最高 ${dungeonBestGrade.grade}` : '待首通'}

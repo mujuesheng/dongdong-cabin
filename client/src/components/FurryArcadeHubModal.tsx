@@ -12,6 +12,7 @@ import {
   computeArcadeCareerStats,
   getArcadeHubSummary,
   getArcadeMasteryTier,
+  getCanonicalArcadeRosterIds,
   recordArcadeGameLaunch,
 } from '../lib/arcadeMeta';
 import { soundEngine } from '../lib/sound';
@@ -778,14 +779,14 @@ export function FurryArcadeHubModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const availableGames = useMemo(
-    () =>
-      EDITION.hasStudyFeatures
-        ? ARCADE_GAMES
-        : ARCADE_GAMES.filter((g) => !STUDY_GAME_IDS.has(g.id)),
+  const availableGameIds = useMemo(
+    () => getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures),
     []
   );
-  const availableGameIds = useMemo(() => availableGames.map((g) => g.id), [availableGames]);
+  const availableGames = useMemo(() => {
+    const allowed = new Set(availableGameIds);
+    return ARCADE_GAMES.filter((g) => allowed.has(g.id));
+  }, [availableGameIds]);
 
   useEffect(() => {
     backdropDownRef.current = false;

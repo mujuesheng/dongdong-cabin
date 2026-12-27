@@ -10,12 +10,15 @@
  * Strictly collects and restores only `dongdong_*` and `furry_town_*` localStorage keys.
  */
 
+import { invalidateAnomalyTrainSaveCache } from './anomalyTrainData';
 import { dungeonBgmEngine } from './dungeonBgm';
 import { EDITION } from './editionConfig';
 import { invalidateGameSettingsCache } from './gameSettings';
 import { instanceAmbientAudio } from './instanceAmbientAudio';
 import { lyingFlatBgm } from './lyingFlatBgm';
+import { invalidateMainStoryCache } from './mainStoryScript';
 import { invalidateCustomMuralCache } from './pixelMural';
+import { invalidateWorldLoreCache } from './storyArcs/worldLoreEggs';
 import { findCorruptedJsonEntries, isManagedSaveKey } from '../utils/saveIntegrity';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
 import { soundEngine } from './sound';
@@ -539,6 +542,9 @@ export function applyCompactSyncData(
     }
     invalidateCustomMuralCache();
     invalidateGameSettingsCache();
+    invalidateAnomalyTrainSaveCache();
+    invalidateMainStoryCache();
+    invalidateWorldLoreCache();
     reloadAllAudioPersistence();
     return writtenKeys.length;
   } catch (err) {

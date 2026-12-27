@@ -1363,6 +1363,7 @@ function LaserPuzzleCanvas({
       const canvas = canvasRef.current;
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
       const x = ((clientX - rect.left) / rect.width) * LASER_CANVAS_SIZE;
       const y = ((clientY - rect.top) / rect.height) * LASER_CANVAS_SIZE;
       const cell = LASER_CANVAS_SIZE / level.gridSize;
@@ -1403,7 +1404,7 @@ function LaserPuzzleCanvas({
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           style={{ width: 'min(396px, 52dvh, 88vw)', height: 'min(396px, 52dvh, 88vw)' }}
-          className={`px-fs-expand block ${hoveringMirror ? 'cursor-pointer' : 'cursor-default'}`}
+          className={`px-fs-expand block touch-manipulation ${hoveringMirror ? 'cursor-pointer' : 'cursor-default'}`}
         />
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs text-[#3b210e]">

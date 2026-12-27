@@ -368,9 +368,26 @@ export function FurryLeetCode100Modal({
   const copyResetTimerRef = useRef<number | null>(null);
   const caretRafRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
-  const activeSubmissionSeqRef = useRef(0);
+  const judgeSeqRef = useRef(0);
+  const reviewSeqRef = useRef(0);
+  const judgeAbortRef = useRef<AbortController | null>(null);
+  const reviewAbortRef = useRef<AbortController | null>(null);
   const runningRef = useRef(false);
   const reviewingRef = useRef(false);
+
+  const abortJudge = useCallback(() => {
+    if (judgeAbortRef.current) {
+      judgeAbortRef.current.abort();
+      judgeAbortRef.current = null;
+    }
+  }, []);
+
+  const abortReview = useCallback(() => {
+    if (reviewAbortRef.current) {
+      reviewAbortRef.current.abort();
+      reviewAbortRef.current = null;
+    }
+  }, []);
 
   const solvedSet = useMemo(() => new Set(save.solvedIds), [save.solvedIds]);
   const starredSet = useMemo(() => new Set(save.starredIds), [save.starredIds]);
@@ -446,9 +463,13 @@ export function FurryLeetCode100Modal({
     return map;
   }, [solvedSet]);
 
-  // Sync coins & reset session stats when opened; invalidate in-flight async submissions on close
+  // Sync coins, reload latest localStorage save & reset session stats when opened;
+  // abort and invalidate in-flight async submissions on close
   useEffect(() => {
     if (open) {
+      const loaded = loadSave();
+      saveRef.current = loaded;
+      setSave(loaded);
       setHoneyCoins(getTownHoneyCoins());
       setSessionAttempts(0);
       setSessionAcCount(0);
@@ -458,7 +479,10 @@ export function FurryLeetCode100Modal({
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
       return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     } else {
-      activeSubmissionSeqRef.current += 1;
+      abortJudge();
+      abortReview();
+      judgeSeqRef.current += 1;
+      reviewSeqRef.current += 1;
       runningRef.current = false;
       reviewingRef.current = false;
       setRunning(false);
@@ -466,7 +490,7 @@ export function FurryLeetCode100Modal({
       setSidebarOpenMobile(false);
       setIsFullscreen(false);
     }
-  }, [open]);
+  }, [open, abortJudge, abortReview]);
 
   // Keep built-in Fullscreen button state in sync with Alt+Enter / Escape / enhancer toggles
   useEffect(() => {
@@ -506,11 +530,13 @@ export function FurryLeetCode100Modal({
     return () => window.removeEventListener('resize', onResize);
   }, [sidebarOpenMobile]);
 
-  // Clean up timers & rAF on unmount
+  // Clean up timers, rAF & in-flight judge/review requests on unmount
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      abortJudge();
+      abortReview();
       if (copyResetTimerRef.current !== null) {
         window.clearTimeout(copyResetTimerRef.current);
         copyResetTimerRef.current = null;
@@ -520,33 +546,61 @@ export function FurryLeetCode100Modal({
         caretRafRef.current = null;
       }
     };
-  }, []);
+  }, [abortJudge, abortReview]);
 
   // Persist save state
   useEffect(() => {
     persistSave(save);
   }, [save]);
 
-  const selectProblem = useCallback((id: number) => {
-    soundEngine.playClick();
-    activeSubmissionSeqRef.current += 1;
-    runningRef.current = false;
-    reviewingRef.current = false;
-    setRunning(false);
-    setReviewing(false);
-    setSelectedId(id);
-    setShowHint(false);
-    setShowSolution(false);
-    setJudgeResult(null);
-    setSelectedCaseIdx(0);
-    setAcCoinReward(null);
-    setReviewCoinReward(null);
-    setLastCoachEvent('idle');
-    setAiReview(null);
-    setNonJsNotice(false);
-    setSidebarOpenMobile(false);
-    setSave((prev) => ({ ...prev, lastProblemId: id }));
-  }, []);
+  const handleLanguageChange = useCallback(
+    (next: CodeLanguage) => {
+      abortJudge();
+      abortReview();
+      judgeSeqRef.current += 1;
+      reviewSeqRef.current += 1;
+      runningRef.current = false;
+      reviewingRef.current = false;
+      setRunning(false);
+      setReviewing(false);
+      setLanguage(next);
+      setSolutionLang(next);
+      setJudgeResult(null);
+      setAcCoinReward(null);
+      setAiReview(null);
+      setReviewCoinReward(null);
+      setNonJsNotice(false);
+      setLastCoachEvent('idle');
+    },
+    [abortJudge, abortReview],
+  );
+
+  const selectProblem = useCallback(
+    (id: number) => {
+      soundEngine.playClick();
+      abortJudge();
+      abortReview();
+      judgeSeqRef.current += 1;
+      reviewSeqRef.current += 1;
+      runningRef.current = false;
+      reviewingRef.current = false;
+      setRunning(false);
+      setReviewing(false);
+      setSelectedId(id);
+      setShowHint(false);
+      setShowSolution(false);
+      setJudgeResult(null);
+      setSelectedCaseIdx(0);
+      setAcCoinReward(null);
+      setReviewCoinReward(null);
+      setLastCoachEvent('idle');
+      setAiReview(null);
+      setNonJsNotice(false);
+      setSidebarOpenMobile(false);
+      setSave((prev) => ({ ...prev, lastProblemId: id }));
+    },
+    [abortJudge, abortReview],
+  );
 
   const updateCode = useCallback(
     (nextCode: string) => {
@@ -598,18 +652,19 @@ export function FurryLeetCode100Modal({
       setNonJsNotice(true);
       return;
     }
-    const seq = ++activeSubmissionSeqRef.current;
+    abortJudge();
+    const controller = new AbortController();
+    judgeAbortRef.current = controller;
+    const seq = ++judgeSeqRef.current;
     runningRef.current = true;
-    reviewingRef.current = false;
-    setReviewing(false);
     setNonJsNotice(false);
     setRunning(true);
     setAcCoinReward(null);
     soundEngine.playClick();
 
     try {
-      const result = await runLeetCodeJS(currentProblem, currentCode);
-      if (!mountedRef.current || seq !== activeSubmissionSeqRef.current) return;
+      const result = await runLeetCodeJS(currentProblem, currentCode, controller.signal);
+      if (!mountedRef.current || seq !== judgeSeqRef.current) return;
       setJudgeResult(result);
       setLastCoachEvent('judge');
       setSessionAttempts((n) => n + 1);
@@ -706,26 +761,31 @@ export function FurryLeetCode100Modal({
           setSave(nextSave);
         }
       }
-    } catch {
-      if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      if (mountedRef.current && seq === judgeSeqRef.current) {
         soundEngine.playHurt();
       }
     } finally {
-      if (seq === activeSubmissionSeqRef.current) {
+      if (judgeAbortRef.current === controller) {
+        judgeAbortRef.current = null;
+      }
+      if (seq === judgeSeqRef.current) {
         runningRef.current = false;
         if (mountedRef.current) {
           setRunning(false);
         }
       }
     }
-  }, [running, language, currentProblem, currentCode]);
+  }, [running, language, currentProblem, currentCode, abortJudge]);
 
   const handleAiReview = useCallback(async () => {
     if (reviewingRef.current || reviewing) return;
-    const seq = ++activeSubmissionSeqRef.current;
+    abortReview();
+    const controller = new AbortController();
+    reviewAbortRef.current = controller;
+    const seq = ++reviewSeqRef.current;
     reviewingRef.current = true;
-    runningRef.current = false;
-    setRunning(false);
     soundEngine.playClick();
     setReviewing(true);
     setReviewCoinReward(null);
@@ -735,8 +795,9 @@ export function FurryLeetCode100Modal({
         language,
         currentCode,
         language === 'js' ? judgeResult : null,
+        controller.signal,
       );
-      if (!mountedRef.current || seq !== activeSubmissionSeqRef.current) return;
+      if (!mountedRef.current || seq !== reviewSeqRef.current) return;
       setAiReview(review);
       setLastCoachEvent('review');
 
@@ -755,19 +816,23 @@ export function FurryLeetCode100Modal({
         setReviewCoinReward(AI_REVIEW_BONUS_COIN);
         soundEngine.playHeal();
       }
-    } catch {
-      if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      if (mountedRef.current && seq === reviewSeqRef.current) {
         soundEngine.playHurt();
       }
     } finally {
-      if (seq === activeSubmissionSeqRef.current) {
+      if (reviewAbortRef.current === controller) {
+        reviewAbortRef.current = null;
+      }
+      if (seq === reviewSeqRef.current) {
         reviewingRef.current = false;
         if (mountedRef.current) {
           setReviewing(false);
         }
       }
     }
-  }, [reviewing, currentProblem, language, currentCode, judgeResult]);
+  }, [reviewing, currentProblem, language, currentCode, judgeResult, abortReview]);
 
   const handleCopySolution = useCallback(() => {
     const txt = currentProblem.solution[solutionLang];
@@ -1735,14 +1800,7 @@ export function FurryLeetCode100Modal({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <select
                         value={language}
-                        onChange={(e) => {
-                          const next = e.target.value as CodeLanguage;
-                          setLanguage(next);
-                          setSolutionLang(next);
-                          setNonJsNotice(false);
-                          setJudgeResult(null);
-                          setAcCoinReward(null);
-                        }}
+                        onChange={(e) => handleLanguageChange(e.target.value as CodeLanguage)}
                         className="border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1 text-xs font-semibold text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
                       >
                         {LANG_OPTIONS.map((opt) => (
@@ -1840,13 +1898,7 @@ export function FurryLeetCode100Modal({
                         </span>
                         <button
                           type="button"
-                          onClick={() => {
-                            setLanguage('js');
-                            setSolutionLang('js');
-                            setNonJsNotice(false);
-                            setJudgeResult(null);
-                            setAcCoinReward(null);
-                          }}
+                          onClick={() => handleLanguageChange('js')}
                           className="bg-[#1e6b52] hover:bg-[#175440] px-3 py-1 text-xs font-semibold text-[#faf6ee] transition-colors cursor-pointer"
                         >
                           切回 JS 判题

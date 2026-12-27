@@ -579,11 +579,44 @@ export function PetCareModal({
     const onCoinsChanged = () => {
       setCoins(getTownHoneyCoins());
     };
+    const onSlotChanged = () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (streakBurstTimerRef.current !== null) {
+        window.clearTimeout(streakBurstTimerRef.current);
+        streakBurstTimerRef.current = null;
+      }
+      if (trickCueTimerRef.current !== null) {
+        window.clearTimeout(trickCueTimerRef.current);
+        trickCueTimerRef.current = null;
+      }
+      const nextBond = loadPetBondState();
+      setBondState(nextBond);
+      setCookingState(loadCookingState());
+      setCoins(getTownHoneyCoins());
+      setHomemadeCooldownUntil(0);
+      setNowMs(Date.now());
+      setTrickRefreshTick((n) => n + 1);
+      setDialogue(
+        nextBond.mood === 'ecstatic'
+          ? `${pet.name}眼睛亮晶晶地看着你，围着地毯开心转圈圈～`
+          : `${pet.name}凑到你脚边蹭了蹭，点点我或给我梳毛喂小零食吧！`
+      );
+      setToast(null);
+      setSessionStreak(0);
+      setStreakBurstActive(false);
+      setActiveTrickCue(null);
+      activeTrickRef.current = null;
+    };
     window.addEventListener('storage', onStorage);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
     };
   }, [open, pet.name]);
 

@@ -1281,6 +1281,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
     const svg = svgRef.current;
     if (!svg || completedRef.current) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const scale = 260 / rect.width;
     const x = (e.clientX - rect.left) * scale - 130;
     const y = (e.clientY - rect.top) * scale - 130;
@@ -1497,6 +1498,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
     const svg = railRef.current;
     if (!svg || stage !== 1) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const relY = clamp((e.clientY - rect.top) / rect.height, 0, 1);
     // Top = 100%, Bottom = 0%
     const pct = clamp(Math.round((1 - relY) * 115 - 8), 8, 98);
@@ -2191,6 +2193,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
     const svg = scopeRef.current;
     if (!svg || completedRef.current) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const rx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
     const ry = clamp((e.clientY - rect.top) / rect.height, 0, 1);
     const nextFreq = Number((1.0 + rx * 3.5).toFixed(2));
@@ -2426,6 +2429,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
     const svg = parchmentRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = clamp(((e.clientX - rect.left) / rect.width) * 340, 12, 328);
     const y = clamp(((e.clientY - rect.top) / rect.height) * 200, 12, 188);
     setUvPos({ x, y });
@@ -2877,6 +2881,7 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
     const svg = svgRef.current;
     if (!svg) return { x: 140, y: 140 };
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { x: 140, y: 140 };
     return {
       x: ((e.clientX - rect.left) / rect.width) * 280,
       y: ((e.clientY - rect.top) / rect.height) * 260,
@@ -3163,6 +3168,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     const svg = chassisRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = clamp(((e.clientX - rect.left) / rect.width) * 340, 26, 314);
     const y = clamp(((e.clientY - rect.top) / rect.height) * 165, 22, 148);
     setWireTip({ x, y });
@@ -4208,6 +4214,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
     const svg = ticketSvgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = clamp(((e.clientX - rect.left) / rect.width) * 360, 56, 304);
     setPuncherX(x);
   };
@@ -4237,6 +4244,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
     const svg = leverSvgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const svgY = ((e.clientY - rect.top) / rect.height) * 215;
     // Track bottom y = 178 (0%) -> top y = 36 (100%)
     const pct = ((178 - svgY) / (178 - 36)) * 100;
@@ -4628,6 +4636,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
   const toSvgCoords = (e: React.PointerEvent<SVGSVGElement>, svg: SVGSVGElement | null) => {
     if (!svg) return { x: 180, y: 115 };
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { x: 180, y: 115 };
     return {
       x: clamp(((e.clientX - rect.left) / rect.width) * 360, 14, 346),
       y: clamp(((e.clientY - rect.top) / rect.height) * 230, 14, 216),
@@ -5127,6 +5136,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
     const svg = breakerSvgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const svgY = ((e.clientY - rect.top) / rect.height) * 210;
     // Top y = 44 (0%) -> Bottom y = 166 (100%)
     const pct = ((svgY - 44) / (166 - 44)) * 100;
@@ -5603,6 +5613,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     const svg = doorSvgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const svgX = ((e.clientX - rect.left) / rect.width) * 360;
     // Left rest handle x = 136 (0%) -> Right locked x = 258 (100%)
     const pct = ((svgX - 136) / (258 - 136)) * 100;
@@ -5671,6 +5682,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
               const svg = doorSvgRef.current;
               if (!svg) return;
               const rect = svg.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) return;
               const svgY = ((e.clientY - rect.top) / rect.height) * 228;
               let bestIdx = -1;
               let bestDist = 42;
@@ -5837,14 +5849,16 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                   <div
                     className="relative w-12 h-[min(136px,24vh)] min-h-[104px] rounded-none bg-[#09110e] border border-emerald-900/85 touch-none select-none cursor-ns-resize overflow-hidden"
                     onPointerDown={(e) => {
-                      e.currentTarget.setPointerCapture(e.pointerId);
                       const rect = e.currentTarget.getBoundingClientRect();
+                      if (rect.width <= 0 || rect.height <= 0) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
                       const pct = ((rect.bottom - e.clientY) / rect.height) * 100;
                       updateFader(idx, pct);
                     }}
                     onPointerMove={(e) => {
                       if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
                       const rect = e.currentTarget.getBoundingClientRect();
+                      if (rect.width <= 0 || rect.height <= 0) return;
                       const pct = ((rect.bottom - e.clientY) / rect.height) * 100;
                       updateFader(idx, pct);
                     }}

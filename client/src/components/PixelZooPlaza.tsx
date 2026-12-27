@@ -1961,6 +1961,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     }
     blurFocusedSceneButton(sceneRootRef.current);
     const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
     const s = liveRef.current;
@@ -2010,6 +2011,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
     if (x >= 196 && x <= 444 && y >= 40 && y <= 274) setHovered('zooGate');

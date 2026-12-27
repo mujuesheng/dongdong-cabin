@@ -2127,6 +2127,7 @@ export function PixelSeasideTown({
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * SEASIDE_W;
     const y = ((e.clientY - rect.top) / rect.height) * SEASIDE_H;
 

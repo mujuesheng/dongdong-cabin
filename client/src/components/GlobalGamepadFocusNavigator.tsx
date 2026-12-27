@@ -15,6 +15,26 @@ import {
 } from '../lib/gameSettings';
 import { soundEngine } from '../lib/sound';
 
+type FocusableEl = HTMLElement | SVGElement;
+
+function isFocusableDomEl(el: unknown): el is FocusableEl {
+  return el instanceof HTMLElement || el instanceof SVGElement;
+}
+
+function activateFocusTarget(el: FocusableEl): void {
+  if (el instanceof HTMLElement) {
+    el.click();
+    return;
+  }
+  el.dispatchEvent(
+    new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+    })
+  );
+}
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), .px-fullscreen-btn:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), [role="button"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), a[href]:not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), summary:not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), select:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), textarea:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), input:not([type="hidden"]):not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])';
 
@@ -87,11 +107,11 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-function isElementDisabledOrInert(el: HTMLElement): boolean {
+function isElementDisabledOrInert(el: FocusableEl): boolean {
   if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') {
     return true;
   }
-  if ((el as HTMLElement & { inert?: boolean }).inert === true) {
+  if ((el as FocusableEl & { inert?: boolean }).inert === true) {
     return true;
   }
   try {
@@ -102,8 +122,8 @@ function isElementDisabledOrInert(el: HTMLElement): boolean {
   return Boolean(el.closest('[aria-hidden="true"], [inert], [hidden]'));
 }
 
-function hasBlockedAncestor(el: HTMLElement): boolean {
-  let parent: HTMLElement | null = el.parentElement;
+function hasBlockedAncestor(el: FocusableEl): boolean {
+  let parent: Element | null = el.parentElement;
   while (parent && parent !== document.body && parent !== document.documentElement) {
     const pStyle = window.getComputedStyle(parent);
     if (
@@ -119,10 +139,10 @@ function hasBlockedAncestor(el: HTMLElement): boolean {
   return false;
 }
 
-function isElementVisible(el: HTMLElement, _boundary?: HTMLElement | null): boolean {
+function isElementVisible(el: FocusableEl, _boundary?: HTMLElement | null): boolean {
   if (!el.isConnected) return false;
   if (isElementDisabledOrInert(el)) return false;
-  if (el.getClientRects().length === 0) return false;
+  if (!(el instanceof SVGElement) && el.getClientRects().length === 0) return false;
   const style = window.getComputedStyle(el);
   if (
     style.display === 'none' ||
@@ -248,7 +268,7 @@ function getHigherModalOverlays(scope: HTMLElement): Array<{ el: HTMLElement; re
 }
 
 function isOccludedByHigherModal(
-  el: HTMLElement,
+  el: FocusableEl,
   higherOverlays: Array<{ el: HTMLElement; rect: DOMRect }>
 ): boolean {
   if (higherOverlays.length === 0) return false;
@@ -264,22 +284,25 @@ function isOccludedByHigherModal(
   return false;
 }
 
-function getFocusableElements(scope: HTMLElement): HTMLElement[] {
+function getFocusableElements(scope: HTMLElement): FocusableEl[] {
   const activeTop = findTopmostGamepadScope();
   if (activeTop && activeTop !== scope && !activeTop.contains(scope)) {
     return [];
   }
   const higherOverlays = getHigherModalOverlays(scope);
-  return Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
-    if (!scope.contains(el) || !isElementVisible(el, scope)) return false;
-    const nearestScope = el.closest<HTMLElement>(MODAL_SCOPE_SELECTOR);
-    if (nearestScope && nearestScope !== scope) return false;
-    if (activeTop && !activeTop.contains(el)) return false;
-    return !isOccludedByHigherModal(el, higherOverlays);
-  });
+  return Array.from(scope.querySelectorAll<Element>(FOCUSABLE_SELECTOR)).filter(
+    (el): el is FocusableEl => {
+      if (!isFocusableDomEl(el)) return false;
+      if (!scope.contains(el) || !isElementVisible(el, scope)) return false;
+      const nearestScope = el.closest<HTMLElement>(MODAL_SCOPE_SELECTOR);
+      if (nearestScope && nearestScope !== scope) return false;
+      if (activeTop && !activeTop.contains(el)) return false;
+      return !isOccludedByHigherModal(el, higherOverlays);
+    }
+  );
 }
 
-function pickPreferredInitialFocus(focusables: HTMLElement[]): HTMLElement | null {
+function pickPreferredInitialFocus(focusables: FocusableEl[]): FocusableEl | null {
   return (
     focusables.find(
       (el) =>
@@ -292,15 +315,15 @@ function pickPreferredInitialFocus(focusables: HTMLElement[]): HTMLElement | nul
 }
 
 function pickSpatialNext(
-  current: HTMLElement,
-  candidates: HTMLElement[],
+  current: FocusableEl,
+  candidates: FocusableEl[],
   dir: 'up' | 'down' | 'left' | 'right'
-): HTMLElement {
+): FocusableEl {
   const curRect = current.getBoundingClientRect();
   const cx = curRect.left + curRect.width / 2;
   const cy = curRect.top + curRect.height / 2;
 
-  let best: HTMLElement | null = null;
+  let best: FocusableEl | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
 
   for (const el of candidates) {
@@ -352,17 +375,20 @@ function cycleModalTab(scope: HTMLElement, delta: -1 | 1): boolean {
   if (!activeTab || !activeTab.parentElement) return false;
   const higherOverlays = getHigherModalOverlays(scope);
   const siblings = Array.from(
-    activeTab.parentElement.querySelectorAll<HTMLElement>(
+    activeTab.parentElement.querySelectorAll<Element>(
       'button:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), [role="tab"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])'
     )
-  ).filter((el) => isElementVisible(el, scope) && !isOccludedByHigherModal(el, higherOverlays));
+  ).filter(
+    (el): el is FocusableEl =>
+      isFocusableDomEl(el) && isElementVisible(el, scope) && !isOccludedByHigherModal(el, higherOverlays)
+  );
   if (siblings.length < 2) return false;
   const curIdx = siblings.indexOf(activeTab);
   if (curIdx < 0) return false;
   const next = siblings[(curIdx + delta + siblings.length) % siblings.length];
   if (!next) return false;
   soundEngine.playClick();
-  next.click();
+  activateFocusTarget(next);
   return true;
 }
 
@@ -412,7 +438,7 @@ export function GlobalGamepadFocusNavigator() {
   );
   const [gameSettings, setGameSettings] = useState<GameSettings>(() => loadGameSettings());
   const [hasModalScope, setHasModalScope] = useState(false);
-  const focusedRef = useRef<HTMLElement | null>(null);
+  const focusedRef = useRef<FocusableEl | null>(null);
   const lastScopeRef = useRef<HTMLElement | null>(null);
   const connected = gamepadInfo.connected;
 
@@ -421,7 +447,7 @@ export function GlobalGamepadFocusNavigator() {
       focusedRef.current.removeAttribute('data-gp-focus');
       focusedRef.current = null;
     }
-    document.querySelectorAll<HTMLElement>('[data-gp-focus="true"]').forEach((el) => {
+    document.querySelectorAll<Element>('[data-gp-focus="true"]').forEach((el) => {
       el.removeAttribute('data-gp-focus');
     });
   };
@@ -462,7 +488,7 @@ export function GlobalGamepadFocusNavigator() {
     if (!connected) return;
     let active = true;
 
-    const applyFocus = (el: HTMLElement | null, scope?: HTMLElement | null) => {
+    const applyFocus = (el: FocusableEl | null, scope?: HTMLElement | null) => {
       if (!active) return;
       if (el && scope && !scope.contains(el)) return;
       if (focusedRef.current && focusedRef.current !== el) {
@@ -490,9 +516,9 @@ export function GlobalGamepadFocusNavigator() {
       const scope = findTopmostGamepadScope();
       if (!scope) return;
       const target = e.target;
-      if (!(target instanceof HTMLElement)) return;
+      if (!isFocusableDomEl(target)) return;
       if (scope.contains(target)) {
-        const el: HTMLElement = target;
+        const el: FocusableEl = target;
         if (focusedRef.current && focusedRef.current !== el) {
           focusedRef.current.removeAttribute('data-gp-focus');
         }
@@ -570,7 +596,7 @@ export function GlobalGamepadFocusNavigator() {
         current = pickPreferredInitialFocus(focusables);
         applyFocus(current, scope);
       } else if (
-        document.activeElement instanceof HTMLElement &&
+        isFocusableDomEl(document.activeElement) &&
         document.activeElement !== document.body &&
         !scope.contains(document.activeElement)
       ) {
@@ -630,7 +656,7 @@ export function GlobalGamepadFocusNavigator() {
 
         if (!activeEditableInScope && snap.justPressed.confirm && current) {
           soundEngine.playClick();
-          current.click();
+          activateFocusTarget(current);
           return;
         }
       }
@@ -644,9 +670,9 @@ export function GlobalGamepadFocusNavigator() {
         // Match Escape ergonomics: exit fullscreen first before closing the modal,
         // unless keybind capture is active (let Escape cancel keybind recording).
         if (scope.getAttribute('data-px-fullscreen') === 'true' && !isCapturingKeybind) {
-          const fsBtn = scope.querySelector<HTMLElement>('.px-fullscreen-btn');
-          if (fsBtn && isElementVisible(fsBtn, scope)) {
-            fsBtn.click();
+          const fsBtn = scope.querySelector<Element>('.px-fullscreen-btn');
+          if (isFocusableDomEl(fsBtn) && isElementVisible(fsBtn, scope)) {
+            activateFocusTarget(fsBtn);
             return;
           }
         }
@@ -660,9 +686,9 @@ export function GlobalGamepadFocusNavigator() {
         });
         (document.activeElement || window).dispatchEvent(ev);
         if (!ev.defaultPrevented && !isCapturingKeybind) {
-          const closeBtn = scope.querySelector<HTMLElement>('.px-close, [aria-label*="关闭"]');
-          if (closeBtn && isElementVisible(closeBtn, scope)) {
-            closeBtn.click();
+          const closeBtn = scope.querySelector<Element>('.px-close, [aria-label*="关闭"]');
+          if (isFocusableDomEl(closeBtn) && isElementVisible(closeBtn, scope)) {
+            activateFocusTarget(closeBtn);
           }
         }
       }

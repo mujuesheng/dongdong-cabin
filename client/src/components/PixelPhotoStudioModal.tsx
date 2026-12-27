@@ -2264,6 +2264,7 @@ export function PixelPhotoStudioModal({
                         ref={canvasRef}
                         width={CANVAS_W}
                         height={CANVAS_H}
+                        data-webgl2-ignore="true"
                         className="w-full h-full block pixel-art"
                       />
                       {/* Crisp Shutter Flash Overlay */}

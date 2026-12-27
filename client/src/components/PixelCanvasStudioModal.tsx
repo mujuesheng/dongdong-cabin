@@ -915,6 +915,103 @@ export function PixelCanvasStudioModal({
     strokeMutatedRef.current = false;
   }, [pushUndoSnapshot]);
 
+  const handleCanvasKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const moveCell = (dc: number, dr: number) => {
+        e.preventDefault();
+        setHoverCell((prev) => {
+          const cur = prev ?? { col: 0, row: 0 };
+          return {
+            col: Math.max(0, Math.min(MURAL_SIZE - 1, cur.col + dc)),
+            row: Math.max(0, Math.min(MURAL_SIZE - 1, cur.row + dr)),
+          };
+        });
+      };
+
+      if (e.key === 'ArrowUp') {
+        moveCell(0, -1);
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        moveCell(0, 1);
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        moveCell(-1, 0);
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        moveCell(1, 0);
+        return;
+      }
+
+      if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault();
+        const cell = hoverCell ?? { col: 0, row: 0 };
+        if (!hoverCell) setHoverCell(cell);
+
+        if (tool === 'eyedropper') {
+          const picked = gridRef.current[cell.row * MURAL_SIZE + cell.col];
+          if (picked) {
+            setActiveColor(picked);
+            setTool('brush');
+            soundEngine.playClick();
+            showToast(`已吸取颜色 ${picked.toUpperCase()}，自动切换回画笔`, 'info', 'wand');
+          } else {
+            showToast('该格子为透明空白，请移动到已涂色像素取色', 'info', 'wand');
+          }
+          return;
+        }
+
+        if (tool === 'fill') {
+          const snapshot = [...gridRef.current];
+          const next = [...snapshot];
+          const changedPrimary = floodFillAt(next, cell.col, cell.row, activeColor);
+          let changedMirror = false;
+          if (mirrorMode) {
+            const mirrorCol = MURAL_SIZE - 1 - cell.col;
+            changedMirror = floodFillAt(next, mirrorCol, cell.row, activeColor);
+          }
+          if (changedPrimary || changedMirror) {
+            pushUndoSnapshot(snapshot);
+            gridRef.current = next;
+            setGrid(next);
+            soundEngine.playClick();
+          }
+          return;
+        }
+
+        const snapshot = [...gridRef.current];
+        strokeMutatedRef.current = false;
+        applyBrushLine(cell, cell, tool === 'eraser' ? 'erase' : 'paint');
+        if (strokeMutatedRef.current) {
+          pushUndoSnapshot(snapshot);
+          strokeMutatedRef.current = false;
+          soundEngine.playClick();
+        }
+        return;
+      }
+
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        const cell = hoverCell ?? { col: 0, row: 0 };
+        if (!hoverCell) setHoverCell(cell);
+        const snapshot = [...gridRef.current];
+        strokeMutatedRef.current = false;
+        applyBrushLine(cell, cell, 'erase');
+        if (strokeMutatedRef.current) {
+          pushUndoSnapshot(snapshot);
+          strokeMutatedRef.current = false;
+          soundEngine.playClick();
+        }
+      }
+    },
+    [hoverCell, tool, activeColor, mirrorMode, applyBrushLine, pushUndoSnapshot, showToast]
+  );
+
   const handleApplyTemplate = (tpl: MuralTemplate) => {
     pushUndoSnapshot([...grid]);
     const next = [...tpl.grid];
@@ -1313,8 +1410,19 @@ export function PixelCanvasStudioModal({
                   >
                     <canvas
                       ref={editorCanvasRef}
+                      data-webgl2-ignore="true"
                       width={EDITOR_CANVAS_PX}
                       height={EDITOR_CANVAS_PX}
+                      tabIndex={0}
+                      role="application"
+                      aria-label="16×16 像素画布（方向键移动光标，Space/Enter 绘制，Backspace 擦除）"
+                      onFocus={() => {
+                        setHoverCell((prev) => prev ?? { col: 0, row: 0 });
+                      }}
+                      onBlur={() => {
+                        setHoverCell(null);
+                      }}
+                      onKeyDown={handleCanvasKeyDown}
                       onPointerDown={handlePointerDown}
                       onPointerMove={handlePointerMove}
                       onPointerUp={finishStroke}
@@ -1324,7 +1432,7 @@ export function PixelCanvasStudioModal({
                         setHoverCell(null);
                       }}
                       onContextMenu={(e) => e.preventDefault()}
-                      className="block h-full w-full cursor-crosshair touch-none select-none border-2 border-[#2a170b] bg-[#fffdf7]"
+                      className="block h-full w-full cursor-crosshair touch-none select-none border-2 border-[#2a170b] bg-[#fffdf7] focus-visible:outline-2 focus-visible:outline-[#f59e0b]"
                       style={{ imageRendering: 'pixelated' }}
                     />
                   </div>
@@ -1444,7 +1552,7 @@ export function PixelCanvasStudioModal({
                     <span
                       className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
                         justAppliedToCabin
-                          ? 'bg-[#248f55] text-[#fffbeb]'
+                          ? 'bg-[#1b7042] text-[#fffbeb]'
                           : hasSavedOnWall && !hasUnsavedChanges
                           ? 'bg-[#dcfce7] text-[#14532d]'
                           : hasSavedOnWall && hasUnsavedChanges
@@ -1515,7 +1623,7 @@ export function PixelCanvasStudioModal({
                   onClick={handleSaveToWall}
                   className={`px-btn w-full py-1.5 text-sm ${
                     justAppliedToCabin
-                      ? '!bg-[#248f55] !bg-none !text-[#fffbeb]'
+                      ? '!bg-[#1b7042] !bg-none !text-[#fffbeb]'
                       : 'px-btn-accent'
                   }`}
                 >

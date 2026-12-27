@@ -119,6 +119,11 @@ const LEGACY_TAVERN_COMM_DATE_PREFIX = 'dongdong_tavern_comm_';
 const LEGACY_TAVERN_COMM_DATE_RE = /^dongdong_tavern_comm_\d{4}-\d{2}-\d{2}$/;
 
 const sessionClaimedCommissions = new Set<string>();
+if (typeof window !== 'undefined') {
+  window.addEventListener('furrytown:save-slot-changed', () => {
+    sessionClaimedCommissions.clear();
+  });
+}
 
 function cleanupLegacyTavernCommKeys(preserveDateKey?: string): void {
   try {
@@ -1824,6 +1829,7 @@ export function PixelBuildingInterior({
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const r = svg.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
     const x = ((e.clientX - r.left) / r.width) * INTERIOR_W;
     const y = ((e.clientY - r.top) / r.height) * INTERIOR_H;
 

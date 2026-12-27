@@ -737,7 +737,7 @@ export function KeybindSettingsModal({
                                 ? isMouseCode
                                   ? 'border-[#c084fc] bg-[#3b1c52] text-[#f5d0fe] hover:border-[#e879f9]'
                                   : 'border-[#716394] bg-[#312947] text-[#fef3c7] hover:border-[#f59e0b]'
-                                : 'border-dashed border-[#4a3f66] bg-[#161321] text-[#7c7296] hover:border-[#716394] hover:text-[#c7bddc]'
+                                : 'border-dashed border-[#4a3f66] bg-[#161321] text-[#9b91b8] hover:border-[#716394] hover:text-[#c7bddc]'
                             }`}
                           >
                             {isListeningThis ? '请按键...' : formatInputCode(code)}

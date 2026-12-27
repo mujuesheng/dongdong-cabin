@@ -68,6 +68,7 @@ import { getEquippedTitle } from '../lib/townPassport';
 import { getAchievementSummary } from '../lib/townAchievements';
 import { loadTownSeason } from '../lib/townSeason';
 import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
+import { GAMEPLAY_LOOP_CHANGED_EVENT } from '../lib/townGameplayLoop';
 import {
   MAIN_STORY_CHANGED_EVENT,
   MAIN_STORY_WAYFIND_EVENT,
@@ -1328,6 +1329,7 @@ export function CabinPage() {
       prev.backdrop?.dispose?.();
       return { open: false, dataUrl: null, zoneLabel: '' };
     });
+    refreshAchievements();
   };
   const [unclaimedAch, setUnclaimedAch] = useState<number>(() => getAchievementSummary().unclaimedReady);
   const [menuBadgeDismissed, setMenuBadgeDismissed] = useState<boolean>(() =>
@@ -1454,9 +1456,23 @@ export function CabinPage() {
   }, [zone, explored, arcadeOpen, studioOpen, trophyOpen, treasureOpen, fortuneOpen, petCareOpen, aquariumOpen, kitchenOpen, passportOpen]);
 
   useEffect(() => {
-    const onBondChange = () => refreshAchievements();
-    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onBondChange);
-    return () => window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onBondChange);
+    const onAchSync = () => refreshAchievements();
+    const events = [
+      'dongdong:coins-changed',
+      'dongdong:achievement-check',
+      'dongdong:equipped-title-changed',
+      GAMEPLAY_LOOP_CHANGED_EVENT,
+      'dongdong:pet-bond-changed',
+      FRIEND_BOND_CHANGED_EVENT,
+    ] as const;
+    for (const ev of events) {
+      window.addEventListener(ev, onAchSync);
+    }
+    return () => {
+      for (const ev of events) {
+        window.removeEventListener(ev, onAchSync);
+      }
+    };
   }, []);
 
   const handleUpdateCharacter = (next: CharacterConfig) => {

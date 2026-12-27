@@ -1540,7 +1540,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black opacity-75 tabular-nums">
                     {autoPlay && !waitingForChoice && (
-                      <span className="border border-amber-500/55 bg-amber-500/15 px-1 py-0.2 font-mono text-[9.5px]">
+                      <span className="border border-amber-500/55 bg-amber-500/15 px-1 py-0.2 font-mono text-[10px]">
                         自动 {autoSpeed}×
                       </span>
                     )}

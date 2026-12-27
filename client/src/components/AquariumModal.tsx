@@ -2391,6 +2391,7 @@ export function AquariumModal({
     const canvas = canvasRef.current;
     if (!canvas) return { x: CANVAS_W / 2, y: CANVAS_H / 2 };
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { x: CANVAS_W / 2, y: CANVAS_H / 2 };
     const scaleX = CANVAS_W / rect.width;
     const scaleY = CANVAS_H / rect.height;
     return {
@@ -2619,7 +2620,7 @@ export function AquariumModal({
                   onMouseMove={handleCanvasMouseMove}
                   onMouseLeave={handleCanvasMouseLeave}
                   style={{ imageRendering: 'pixelated' }}
-                  className={`block w-full h-full select-none ${
+                  className={`block w-full h-full select-none touch-manipulation ${
                     isHoveringFish ? 'cursor-pointer' : 'cursor-crosshair'
                   }`}
                 />

@@ -2124,6 +2124,7 @@ export function PixelAuroraTown({
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * AURORA_W;
     const y = ((e.clientY - rect.top) / rect.height) * AURORA_H;
 
@@ -2241,6 +2242,7 @@ export function PixelAuroraTown({
                 const xy = xiaoyuRef.current;
                 if (!svg || !xy.active) return;
                 const rect = svg.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return;
                 const mx = ((e.clientX - rect.left) / rect.width) * AURORA_W;
                 const my = ((e.clientY - rect.top) / rect.height) * AURORA_H;
                 const hit = Math.hypot(mx - xy.x, my - (xy.y - 22)) < 24;

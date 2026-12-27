@@ -1714,6 +1714,7 @@ export function PixelCoralIsland({
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * CORAL_W;
     const y = ((e.clientY - rect.top) / rect.height) * CORAL_H;
 

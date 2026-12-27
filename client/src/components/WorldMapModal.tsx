@@ -542,6 +542,7 @@ function MapNodePlaque({
   sub,
   isCurrent,
   isHovered,
+  isFocused,
   isOpen,
   accentColor,
   width = 138,
@@ -554,6 +555,7 @@ function MapNodePlaque({
   sub: string;
   isCurrent?: boolean;
   isHovered?: boolean;
+  isFocused?: boolean;
   isOpen?: boolean;
   accentColor: string;
   width?: number;
@@ -581,6 +583,20 @@ function MapNodePlaque({
           rx={0}
           fill="#fde047"
           opacity={0.48}
+        />
+      )}
+      {/* Unconditional crisp keyboard focus halo (visible even when isCurrent is true) */}
+      {isFocused && (
+        <rect
+          x={-width / 2 - 5}
+          y={-h / 2 - 5}
+          width={width + 10}
+          height={h + 10}
+          rx={0}
+          fill="none"
+          stroke="#facc15"
+          strokeWidth={2.6}
+          pointerEvents="none"
         />
       )}
       {/* Parchment / slate pixel plaque */}
@@ -808,6 +824,13 @@ export function WorldMapModal({
   const [selectedTown, setSelectedTown] = useState<TownId>(() => resolveInitialMapView(currentZone).town);
   const [hoveredZone, setHoveredZone] = useState<WorldZone | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [focusedPinId, setFocusedPinId] = useState<string | null>(null);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
   const [inspectedNode, setInspectedNode] = useState<InspectedNode | null>(null);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [storyVersion, setStoryVersion] = useState(0);
@@ -818,6 +841,24 @@ export function WorldMapModal({
     locked: boolean;
   } | null>(null);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = (ev?: MediaQueryListEvent) => {
+      setReducedMotion(ev ? ev.matches : mq.matches);
+    };
+    sync();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', sync);
+      return () => mq.removeEventListener('change', sync);
+    }
+    if (typeof mq.addListener === 'function') {
+      mq.addListener(sync);
+      return () => mq.removeListener(sync);
+    }
+    return undefined;
+  }, []);
+
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
     if (!open) return;
@@ -827,6 +868,7 @@ export function WorldMapModal({
     setInspectedNode(null);
     setHoveredZone(null);
     setHoveredNodeId(null);
+    setFocusedPinId(null);
     setSeason(loadTownSeason());
     setStoryVersion((v) => v + 1);
     setLockNotice(null);
@@ -1139,6 +1181,7 @@ export function WorldMapModal({
     setInspectedNode(null);
     setHoveredNodeId(null);
     setHoveredZone(null);
+    setFocusedPinId(null);
     setLockNotice(null);
     setFocusedRegionCrumb(null);
   };
@@ -1433,6 +1476,7 @@ export function WorldMapModal({
           currentZone === 'magic_shop_interior' ||
           currentZone === 'tavern_interior'));
     const isHovered = hoveredZone === pin.id;
+    const isFocused = focusedPinId === pin.id;
     const friendsHere = npcRadarByZone[pin.id] ?? [];
     const friendPillLabel = formatCompactFriendPill(friendsHere, isCurrent);
     const friendDots = friendsHere.slice(0, 3);
@@ -1451,8 +1495,14 @@ export function WorldMapModal({
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
         onMouseEnter={() => setHoveredZone(pin.id)}
         onMouseLeave={() => setHoveredZone(null)}
-        onFocus={() => setHoveredZone(pin.id)}
-        onBlur={() => setHoveredZone(null)}
+        onFocus={() => {
+          setHoveredZone(pin.id);
+          setFocusedPinId(pin.id);
+        }}
+        onBlur={() => {
+          setHoveredZone(null);
+          setFocusedPinId((prev) => (prev === pin.id ? null : prev));
+        }}
         className="cursor-pointer focus:outline-none"
         role="button"
         tabIndex={0}
@@ -1461,17 +1511,37 @@ export function WorldMapModal({
         {isCurrent && (
           <>
             <circle cx={0} cy={-2} r={20} fill="none" stroke="#ef4444" strokeWidth={2.2} opacity={0.75}>
-              <animate attributeName="r" values="14;34;14" dur="2.1s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values="0.85;0.04;0.85" dur="2.1s" repeatCount="indefinite" />
+              {!reducedMotion && (
+                <>
+                  <animate attributeName="r" values="14;34;14" dur="2.1s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.85;0.04;0.85" dur="2.1s" repeatCount="indefinite" />
+                </>
+              )}
             </circle>
             <circle cx={0} cy={-2} r={14} fill="#fde047" opacity={0.3}>
-              <animate attributeName="r" values="11;20;11" dur="1.7s" repeatCount="indefinite" />
+              {!reducedMotion && (
+                <animate attributeName="r" values="11;20;11" dur="1.7s" repeatCount="indefinite" />
+              )}
             </circle>
           </>
         )}
 
         {isHovered && !isCurrent && (
           <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} rx={0} fill="#fde047" opacity={0.45} />
+        )}
+
+        {isFocused && (
+          <rect
+            x={-w / 2 - 5}
+            y={-h / 2 - 5}
+            width={w + 10}
+            height={h + 10}
+            rx={0}
+            fill="none"
+            stroke="#facc15"
+            strokeWidth={2.6}
+            pointerEvents="none"
+          />
         )}
 
         <rect x={-w / 2 + 2.5} y={-h / 2 + 3.5} width={w} height={h} rx={0} fill="#2b1709" opacity={0.45} />
@@ -1584,6 +1654,7 @@ export function WorldMapModal({
   const renderIndoorPin = (pin: PinDef) => {
     const isCurrent = currentZone === pin.id;
     const isHovered = hoveredZone === pin.id;
+    const isFocused = focusedPinId === pin.id;
     const isArcade = pin.id === 'arcade';
     const friendsHere = npcRadarByZone[pin.id] ?? [];
     const friendPillLabel = formatCompactFriendPill(friendsHere, true);
@@ -1599,8 +1670,14 @@ export function WorldMapModal({
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
         onMouseEnter={() => setHoveredZone(pin.id)}
         onMouseLeave={() => setHoveredZone(null)}
-        onFocus={() => setHoveredZone(pin.id)}
-        onBlur={() => setHoveredZone(null)}
+        onFocus={() => {
+          setHoveredZone(pin.id);
+          setFocusedPinId(pin.id);
+        }}
+        onBlur={() => {
+          setHoveredZone(null);
+          setFocusedPinId((prev) => (prev === pin.id ? null : prev));
+        }}
         className="cursor-pointer focus:outline-none"
         role="button"
         tabIndex={0}
@@ -1617,8 +1694,24 @@ export function WorldMapModal({
             stroke="#ef4444"
             strokeWidth={2}
           >
-            <animate attributeName="opacity" values="1;0.25;1" dur="1.6s" repeatCount="indefinite" />
+            {!reducedMotion && (
+              <animate attributeName="opacity" values="1;0.25;1" dur="1.6s" repeatCount="indefinite" />
+            )}
           </rect>
+        )}
+
+        {isFocused && (
+          <rect
+            x={-w / 2 - 5}
+            y={-h / 2 - 5}
+            width={w + 10}
+            height={h + 10}
+            rx={0}
+            fill="none"
+            stroke="#facc15"
+            strokeWidth={2.6}
+            pointerEvents="none"
+          />
         )}
 
         <rect x={-w / 2 + 2} y={-h / 2 + 2.5} width={w} height={h} rx={0} fill="#2b1709" opacity={0.42} />
@@ -1902,38 +1995,44 @@ export function WorldMapModal({
         <g pointerEvents="none">
           {/* Train 1: Aurora Snow Express */}
           {auroraRegionOpen && (
-            <g>
+            <g transform={reducedMotion ? 'translate(305, 215) rotate(-146)' : undefined}>
               <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1.1" />
               <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
               <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
               <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#bae6fd" />
-              <animateMotion dur="7.2s" repeatCount="indefinite" rotate="auto">
-                <mpath href="#cmRailAurora" />
-              </animateMotion>
+              {!reducedMotion && (
+                <animateMotion dur="7.2s" repeatCount="indefinite" rotate="auto">
+                  <mpath href="#cmRailAurora" />
+                </animateMotion>
+              )}
             </g>
           )}
           {/* Train 2: Maple Highland Express */}
           {mapleRegionOpen && (
-            <g>
+            <g transform={reducedMotion ? 'translate(541, 208) rotate(-32)' : undefined}>
               <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill="#dc2626" stroke="#fef08a" strokeWidth="1.1" />
               <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
               <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
               <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#fed7aa" />
-              <animateMotion dur="8.0s" repeatCount="indefinite" rotate="auto">
-                <mpath href="#cmRailMaple" />
-              </animateMotion>
+              {!reducedMotion && (
+                <animateMotion dur="8.0s" repeatCount="indefinite" rotate="auto">
+                  <mpath href="#cmRailMaple" />
+                </animateMotion>
+              )}
             </g>
           )}
           {/* Train 3: Coral Sea-Rail Express */}
           {coralRegionOpen && (
-            <g>
+            <g transform={reducedMotion ? 'translate(581, 342) rotate(11)' : undefined}>
               <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill={railwayPurified ? '#6d28d9' : '#0d9488'} stroke="#fde047" strokeWidth="1.1" />
               <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
               <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
               <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#67e8f9" />
-              <animateMotion dur="7.6s" repeatCount="indefinite" rotate="auto">
-                <mpath href="#cmRailCoral" />
-              </animateMotion>
+              {!reducedMotion && (
+                <animateMotion dur="7.6s" repeatCount="indefinite" rotate="auto">
+                  <mpath href="#cmRailCoral" />
+                </animateMotion>
+              )}
             </g>
           )}
         </g>
@@ -1968,11 +2067,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('city'))}
           onMouseEnter={focusProvEmerald}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusProvEmerald}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_emerald' ? null : prev))}
+          onFocus={() => {
+            focusProvEmerald();
+            setFocusedPinId('prov_emerald');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'prov_emerald' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'prov_emerald' ? null : prev));
+          }}
         >
           {playerInEmeraldProvince && (
-            <CurrentLocationBeacon x={410} y={292} color="#ef4444" ringRadius={38} />
+            <CurrentLocationBeacon x={410} y={292} color="#ef4444" ringRadius={38} reducedMotion={reducedMotion} />
           )}
           <CountryEmeraldBayIcon x={410} y={292} scale={1.12} />
           <MapNodePlaque
@@ -1982,6 +2087,7 @@ export function WorldMapModal({
             sub={playerInEmeraldProvince ? '当前所在 · 点击进入城市图' : '点击进入城市图'}
             isCurrent={playerInEmeraldProvince}
             isHovered={hoveredNodeId === 'prov_emerald'}
+            isFocused={focusedPinId === 'prov_emerald'}
             isOpen
             accentColor="#16a34a"
             width={160}
@@ -1999,11 +2105,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
           onMouseEnter={focusProvAurora}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusProvAurora}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_aurora' ? null : prev))}
+          onFocus={() => {
+            focusProvAurora();
+            setFocusedPinId('prov_aurora');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'prov_aurora' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'prov_aurora' ? null : prev));
+          }}
         >
           {playerInAurora && auroraRegionOpen && (
-            <CurrentLocationBeacon x={212} y={152} color="#38bdf8" ringRadius={36} />
+            <CurrentLocationBeacon x={212} y={152} color="#38bdf8" ringRadius={36} reducedMotion={reducedMotion} />
           )}
           <g opacity={auroraRegionOpen ? 1 : 0.62}>
             <CountryAuroraPeaksIcon x={212} y={152} scale={1.06} />
@@ -2050,6 +2162,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInAurora && auroraRegionOpen}
             isHovered={hoveredNodeId === 'prov_aurora'}
+            isFocused={focusedPinId === 'prov_aurora'}
             isOpen={auroraRegionOpen}
             accentColor={!auroraRegionOpen ? '#64748b' : snowstormCleared ? '#f59e0b' : '#0ea5e9'}
             width={154}
@@ -2071,11 +2184,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
           onMouseEnter={focusProvMaple}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusProvMaple}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_maple' ? null : prev))}
+          onFocus={() => {
+            focusProvMaple();
+            setFocusedPinId('prov_maple');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'prov_maple' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'prov_maple' ? null : prev));
+          }}
         >
           {playerInMaple && mapleRegionOpen && (
-            <CurrentLocationBeacon x={648} y={140} color="#ef4444" ringRadius={36} />
+            <CurrentLocationBeacon x={648} y={140} color="#ef4444" ringRadius={36} reducedMotion={reducedMotion} />
           )}
           <g opacity={mapleRegionOpen ? 1 : 0.62}>
             <CountryCrimsonHighlandIcon x={648} y={140} scale={1.06} />
@@ -2122,6 +2241,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInMaple && mapleRegionOpen}
             isHovered={hoveredNodeId === 'prov_maple'}
+            isFocused={focusedPinId === 'prov_maple'}
             isOpen={mapleRegionOpen}
             accentColor={!mapleRegionOpen ? '#64748b' : mapleParadeCleared ? '#f59e0b' : '#ea580c'}
             width={154}
@@ -2142,11 +2262,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
           onMouseEnter={focusProvCoral}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusProvCoral}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_coral' ? null : prev))}
+          onFocus={() => {
+            focusProvCoral();
+            setFocusedPinId('prov_coral');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'prov_coral' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'prov_coral' ? null : prev));
+          }}
         >
           {playerInCoral && coralRegionOpen && (
-            <CurrentLocationBeacon x={716} y={352} color="#06b6d4" ringRadius={36} />
+            <CurrentLocationBeacon x={716} y={352} color="#06b6d4" ringRadius={36} reducedMotion={reducedMotion} />
           )}
           <g opacity={coralRegionOpen ? 1 : 0.62}>
             <CountryCoralIslesIcon x={716} y={352} scale={1.06} />
@@ -2193,6 +2319,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInCoral && coralRegionOpen}
             isHovered={hoveredNodeId === 'prov_coral'}
+            isFocused={focusedPinId === 'prov_coral'}
             isOpen={coralRegionOpen}
             accentColor={!coralRegionOpen ? '#64748b' : ghostShipCleared ? '#f59e0b' : '#06b6d4'}
             width={158}
@@ -2341,13 +2468,15 @@ export function WorldMapModal({
           strokeDasharray="5 6"
           opacity="0.9"
         />
-        <g pointerEvents="none">
+        <g pointerEvents="none" transform={reducedMotion ? 'translate(582, 170) rotate(-39)' : undefined}>
           <ellipse cx="0" cy="0" rx="8" ry="4" fill="#f59e0b" stroke="#451a03" strokeWidth="1.2" />
           <line x1="-7" y1="0" x2="7" y2="0" stroke="#fef3c7" strokeWidth="1.2" />
           <rect x="-2.5" y="4" width="5" height="2.2" fill="#7c2d12" />
-          <animateMotion dur="8.6s" repeatCount="indefinite" rotate="auto">
-            <mpath href="#skyAirshipRoute" />
-          </animateMotion>
+          {!reducedMotion && (
+            <animateMotion dur="8.6s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#skyAirshipRoute" />
+            </animateMotion>
+          )}
         </g>
 
         {/* Compass Rose in Open Lower-Right Ocean */}
@@ -2364,11 +2493,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('towns'))}
           onMouseEnter={focusCityFluffbay}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusCityFluffbay}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_fluffbay' ? null : prev))}
+          onFocus={() => {
+            focusCityFluffbay();
+            setFocusedPinId('city_fluffbay');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'city_fluffbay' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'city_fluffbay' ? null : prev));
+          }}
         >
           {playerInVelvetSeaCity && (
-            <CurrentLocationBeacon x={505} y={248} color="#ef4444" ringRadius={38} />
+            <CurrentLocationBeacon x={505} y={248} color="#ef4444" ringRadius={38} reducedMotion={reducedMotion} />
           )}
           <CityFluffbayIcon x={505} y={248} scale={1.14} />
           <MapNodePlaque
@@ -2382,6 +2517,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInVelvetSeaCity}
             isHovered={hoveredNodeId === 'city_fluffbay'}
+            isFocused={focusedPinId === 'city_fluffbay'}
             isOpen
             accentColor="#16a34a"
             width={168}
@@ -2399,11 +2535,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
           onMouseEnter={focusCityFrostcrown}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusCityFrostcrown}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_frostcrown' ? null : prev))}
+          onFocus={() => {
+            focusCityFrostcrown();
+            setFocusedPinId('city_frostcrown');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'city_frostcrown' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'city_frostcrown' ? null : prev));
+          }}
         >
           {playerInAurora && auroraRegionOpen && (
-            <CurrentLocationBeacon x={236} y={128} color="#38bdf8" ringRadius={34} />
+            <CurrentLocationBeacon x={236} y={128} color="#38bdf8" ringRadius={34} reducedMotion={reducedMotion} />
           )}
           <g opacity={auroraRegionOpen ? 1 : 0.62}>
             <CityFrostcrownIcon x={236} y={128} scale={1.06} />
@@ -2423,6 +2565,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInAurora && auroraRegionOpen}
             isHovered={hoveredNodeId === 'city_frostcrown'}
+            isFocused={focusedPinId === 'city_frostcrown'}
             isOpen={auroraRegionOpen}
             accentColor={!auroraRegionOpen ? '#64748b' : snowstormCleared ? '#f59e0b' : '#0284c7'}
             width={154}
@@ -2463,8 +2606,14 @@ export function WorldMapModal({
           }
           onMouseEnter={focusCitySkyport}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusCitySkyport}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_skyport' ? null : prev))}
+          onFocus={() => {
+            focusCitySkyport();
+            setFocusedPinId('city_skyport');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'city_skyport' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'city_skyport' ? null : prev));
+          }}
         >
           <CitySkyportIcon x={648} y={114} scale={1.04} />
           <MapNodePlaque
@@ -2473,6 +2622,7 @@ export function WorldMapModal({
             title="苍穹星港城"
             sub="敬请期待 · 飞艇试航中"
             isHovered={hoveredNodeId === 'city_skyport'}
+            isFocused={focusedPinId === 'city_skyport'}
             accentColor="#8b5cf6"
             width={146}
           />
@@ -2510,8 +2660,14 @@ export function WorldMapModal({
           }
           onMouseEnter={focusCityOasis}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusCityOasis}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_oasis' ? null : prev))}
+          onFocus={() => {
+            focusCityOasis();
+            setFocusedPinId('city_oasis');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'city_oasis' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'city_oasis' ? null : prev));
+          }}
         >
           <CityAmberOasisIcon x={168} y={344} scale={1.04} />
           <MapNodePlaque
@@ -2520,6 +2676,7 @@ export function WorldMapModal({
             title="琥珀砂海城"
             sub="敬请期待 · 砂海商路未通"
             isHovered={hoveredNodeId === 'city_oasis'}
+            isFocused={focusedPinId === 'city_oasis'}
             accentColor="#d97706"
             width={148}
           />
@@ -2785,14 +2942,16 @@ export function WorldMapModal({
 
         {/* Live Animated Snow Express Train on the Dongdong <-> Aurora Snow Line (when unlocked)! */}
         {auroraRegionOpen && (
-          <g pointerEvents="none">
+          <g pointerEvents="none" transform={reducedMotion ? 'translate(308, 142) rotate(-55)' : undefined}>
             <rect x="-9" y="-3.2" width="18" height="6.4" rx="1" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1" />
             <rect x="-6" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
             <rect x="-0.5" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
             <rect x="4.5" y="-1.4" width="3" height="2.2" fill="#bae6fd" />
-            <animateMotion dur="6.4s" repeatCount="indefinite" rotate="auto">
-              <mpath href="#townsAuroraRail" />
-            </animateMotion>
+            {!reducedMotion && (
+              <animateMotion dur="6.4s" repeatCount="indefinite" rotate="auto">
+                <mpath href="#townsAuroraRail" />
+              </animateMotion>
+            )}
           </g>
         )}
 
@@ -2810,9 +2969,18 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
           onMouseEnter={focusSignMaple}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusSignMaple}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_maple' ? null : prev))}
+          onFocus={() => {
+            focusSignMaple();
+            setFocusedPinId('sign_maple');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'sign_maple' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'sign_maple' ? null : prev));
+          }}
         >
+          {focusedPinId === 'sign_maple' && (
+            <rect x="-80" y="-17" width="160" height="34" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+          )}
           <rect x="-74" y="-11" width="152" height="26" rx="0" fill="#1c1108" opacity="0.48" />
           <rect
             x="-76"
@@ -2861,9 +3029,18 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
           onMouseEnter={focusSignCoral}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusSignCoral}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_coral' ? null : prev))}
+          onFocus={() => {
+            focusSignCoral();
+            setFocusedPinId('sign_coral');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'sign_coral' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'sign_coral' ? null : prev));
+          }}
         >
+          {focusedPinId === 'sign_coral' && (
+            <rect x="-80" y="-17" width="160" height="34" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+          )}
           <rect x="-74" y="-11" width="152" height="26" rx="0" fill="#1c1108" opacity="0.48" />
           <rect
             x="-76"
@@ -2912,11 +3089,20 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
           onMouseEnter={focusSignZoo}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusSignZoo}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_zoo' ? null : prev))}
+          onFocus={() => {
+            focusSignZoo();
+            setFocusedPinId('sign_zoo');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'sign_zoo' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'sign_zoo' ? null : prev));
+          }}
         >
           {playerInZoo && zooRegionOpen && (
-            <CurrentLocationBeacon x={0} y={0} color="#38bdf8" ringRadius={32} />
+            <CurrentLocationBeacon x={0} y={0} color="#38bdf8" ringRadius={32} reducedMotion={reducedMotion} />
+          )}
+          {focusedPinId === 'sign_zoo' && (
+            <rect x="-86" y="-18" width="172" height="36" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
           )}
           <rect x="-80" y="-12" width="164" height="28" rx="0" fill="#1c1108" opacity="0.52" />
           <rect
@@ -2993,7 +3179,7 @@ export function WorldMapModal({
 
         {/* Live Animated Miniature Pixel Train gliding along the Coastal Main Line (when Seaside unlocked)! */}
         {seasideRegionOpen && (
-          <g pointerEvents="none">
+          <g pointerEvents="none" transform={reducedMotion ? 'translate(480, 195) rotate(-3)' : undefined}>
             {railwayPurified && <ellipse cx="-12" cy="0" rx="10" ry="4" fill="#c084fc" opacity="0.5" />}
             <rect
               x="-13"
@@ -3009,9 +3195,11 @@ export function WorldMapModal({
             <rect x="-3.5" y="-2.2" width="4.5" height="3.2" fill="#fde047" />
             <rect x="3" y="-2.2" width="4.5" height="3.2" fill={railwayPurified ? '#38bdf8' : '#e0f2fe'} />
             <polygon points="11,-3 16,0 11,3" fill="#fde047" opacity="0.85" />
-            <animateMotion dur="7.8s" repeatCount="indefinite" rotate="auto">
-              <mpath href="#townsMainRail" />
-            </animateMotion>
+            {!reducedMotion && (
+              <animateMotion dur="7.8s" repeatCount="indefinite" rotate="auto">
+                <mpath href="#townsMainRail" />
+              </animateMotion>
+            )}
           </g>
         )}
 
@@ -3032,11 +3220,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('town_interior', 'dongdong'))}
           onMouseEnter={focusTownDongdong}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTownDongdong}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_dongdong' ? null : prev))}
+          onFocus={() => {
+            focusTownDongdong();
+            setFocusedPinId('town_dongdong');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'town_dongdong' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'town_dongdong' ? null : prev));
+          }}
         >
           <rect x={182} y={156} width={160} height={138} fill="transparent" pointerEvents="all" />
-          {playerInDongdong && <CurrentLocationBeacon x={262} y={214} color="#ef4444" ringRadius={38} />}
+          {playerInDongdong && <CurrentLocationBeacon x={262} y={214} color="#ef4444" ringRadius={38} reducedMotion={reducedMotion} />}
           <TownDongdongIcon x={262} y={214} scale={1.12} />
           <g transform="translate(262, 168)">
             <rect x="-30" y="-9" width="60" height="16" rx="0" fill="#15803d" stroke="#dcfce7" strokeWidth="1.2" />
@@ -3051,6 +3245,7 @@ export function WorldMapModal({
             sub={playerInDongdong ? '当前所在 · 点击看内部' : '点击进入小镇内部全图'}
             isCurrent={playerInDongdong}
             isHovered={hoveredNodeId === 'town_dongdong'}
+            isFocused={focusedPinId === 'town_dongdong'}
             isOpen
             accentColor="#16a34a"
             width={154}
@@ -3079,15 +3274,21 @@ export function WorldMapModal({
           }
           onMouseEnter={focusTownSeaside}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTownSeaside}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_seaside' ? null : prev))}
+          onFocus={() => {
+            focusTownSeaside();
+            setFocusedPinId('town_seaside');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'town_seaside' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'town_seaside' ? null : prev));
+          }}
         >
           <rect x={628} y={136} width={168} height={140} fill="transparent" pointerEvents="all" />
           {playerInSeaside && seasideRegionOpen && (
-            <CurrentLocationBeacon x={712} y={194} color="#ef4444" ringRadius={38} />
+            <CurrentLocationBeacon x={712} y={194} color="#ef4444" ringRadius={38} reducedMotion={reducedMotion} />
           )}
           <g opacity={seasideRegionOpen ? 1 : 0.62}>
-            <TownSeasideIcon x={712} y={194} scale={1.12} />
+            <TownSeasideIcon x={712} y={194} scale={1.12} reducedMotion={reducedMotion} />
           </g>
           <g transform="translate(712, 148)">
             <rect
@@ -3131,6 +3332,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInSeaside && seasideRegionOpen}
             isHovered={hoveredNodeId === 'town_seaside'}
+            isFocused={focusedPinId === 'town_seaside'}
             isOpen={seasideRegionOpen}
             accentColor={!seasideRegionOpen ? '#64748b' : lighthouseCleared ? '#f59e0b' : '#0284c7'}
             width={162}
@@ -3151,11 +3353,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
           onMouseEnter={focusTownK404}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTownK404}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_k404' ? null : prev))}
+          onFocus={() => {
+            focusTownK404();
+            setFocusedPinId('town_k404');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'town_k404' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'town_k404' ? null : prev));
+          }}
         >
           <rect x={390} y={292} width={172} height={134} fill="transparent" pointerEvents="all" />
-          {playerInTrain && <CurrentLocationBeacon x={476} y={346} color="#c084fc" ringRadius={36} />}
+          {playerInTrain && <CurrentLocationBeacon x={476} y={346} color="#c084fc" ringRadius={36} reducedMotion={reducedMotion} />}
           <TownK404TrainIcon x={476} y={346} scale={1.08} purified={railwayPurified} />
           <g transform="translate(476, 304)">
             <rect
@@ -3185,6 +3393,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInTrain}
             isHovered={hoveredNodeId === 'town_k404'}
+            isFocused={focusedPinId === 'town_k404'}
             isOpen
             accentColor={railwayPurified ? '#f59e0b' : '#e11d48'}
             width={166}
@@ -3204,11 +3413,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('fortress'))}
           onMouseEnter={focusTownSpruce}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTownSpruce}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_spruce' ? null : prev))}
+          onFocus={() => {
+            focusTownSpruce();
+            setFocusedPinId('town_spruce');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'town_spruce' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'town_spruce' ? null : prev));
+          }}
         >
           <rect x={60} y={46} width={144} height={124} fill="transparent" pointerEvents="all" />
-          {playerInFortress && <CurrentLocationBeacon x={132} y={100} color="#f59e0b" ringRadius={34} />}
+          {playerInFortress && <CurrentLocationBeacon x={132} y={100} color="#f59e0b" ringRadius={34} reducedMotion={reducedMotion} />}
           <TownSpruceOnsenIcon x={132} y={100} scale={1.02} />
           <g transform="translate(132, 58)">
             <rect
@@ -3232,6 +3447,7 @@ export function WorldMapModal({
             sub={playerInFortress ? '当前所在 · 点击返回' : '点击进入雪岭广场'}
             isCurrent={playerInFortress}
             isHovered={hoveredNodeId === 'town_spruce'}
+            isFocused={focusedPinId === 'town_spruce'}
             isOpen
             accentColor="#0f766e"
             width={136}
@@ -3252,11 +3468,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('school'))}
           onMouseEnter={focusTownMaple}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTownMaple}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_maple' ? null : prev))}
+          onFocus={() => {
+            focusTownMaple();
+            setFocusedPinId('town_maple');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'town_maple' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'town_maple' ? null : prev));
+          }}
         >
           <rect x={82} y={305} width={156} height={128} fill="transparent" pointerEvents="all" />
-          {playerInSchool && <CurrentLocationBeacon x={160} y={360} color="#ef4444" ringRadius={36} />}
+          {playerInSchool && <CurrentLocationBeacon x={160} y={360} color="#ef4444" ringRadius={36} reducedMotion={reducedMotion} />}
           <TownMapleAcademyIcon x={160} y={360} scale={1.04} />
           <g transform="translate(160, 316)">
             <rect
@@ -3280,6 +3502,7 @@ export function WorldMapModal({
             sub={playerInSchool ? '当前所在 · 点击进入' : '点击前往校园演剧本'}
             isCurrent={playerInSchool}
             isHovered={hoveredNodeId === 'town_maple'}
+            isFocused={focusedPinId === 'town_maple'}
             isOpen
             accentColor="#2563eb"
             width={150}
@@ -3300,11 +3523,17 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zhaosheng'))}
           onMouseEnter={focusTownZhaosheng}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTownZhaosheng}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_zhaosheng' ? null : prev))}
+          onFocus={() => {
+            focusTownZhaosheng();
+            setFocusedPinId('town_zhaosheng');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'town_zhaosheng' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'town_zhaosheng' ? null : prev));
+          }}
         >
           <rect x={480} y={42} width={144} height={124} fill="transparent" pointerEvents="all" />
-          {playerInZhaosheng && <CurrentLocationBeacon x={552} y={96} color="#f59e0b" ringRadius={34} />}
+          {playerInZhaosheng && <CurrentLocationBeacon x={552} y={96} color="#f59e0b" ringRadius={34} reducedMotion={reducedMotion} />}
           <TownZhaoshengTowerIcon x={552} y={96} scale={1.04} />
           <g transform="translate(552, 54)">
             <rect
@@ -3328,6 +3557,7 @@ export function WorldMapModal({
             sub={playerInZhaosheng ? '当前所在 · 点击返回' : '点击前往金融港广场'}
             isCurrent={playerInZhaosheng}
             isHovered={hoveredNodeId === 'town_zhaosheng'}
+            isFocused={focusedPinId === 'town_zhaosheng'}
             isOpen
             accentColor="#7c3aed"
             width={138}
@@ -3348,12 +3578,18 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
           onMouseEnter={focusTownAurora}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTownAurora}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_aurora' ? null : prev))}
+          onFocus={() => {
+            focusTownAurora();
+            setFocusedPinId('town_aurora');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'town_aurora' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'town_aurora' ? null : prev));
+          }}
         >
           <rect x={273} y={26} width={150} height={120} fill="transparent" pointerEvents="all" />
           {playerInAurora && auroraRegionOpen && (
-            <CurrentLocationBeacon x={348} y={78} color="#38bdf8" ringRadius={32} />
+            <CurrentLocationBeacon x={348} y={78} color="#38bdf8" ringRadius={32} reducedMotion={reducedMotion} />
           )}
           <g opacity={auroraRegionOpen ? 1 : 0.62}>
             <CountryAuroraPeaksIcon x={348} y={78} scale={0.74} />
@@ -3400,6 +3636,7 @@ export function WorldMapModal({
             }
             isCurrent={playerInAurora && auroraRegionOpen}
             isHovered={hoveredNodeId === 'town_aurora'}
+            isFocused={focusedPinId === 'town_aurora'}
             isOpen={auroraRegionOpen}
             accentColor={!auroraRegionOpen ? '#64748b' : snowstormCleared ? '#f59e0b' : '#0284c7'}
             width={144}
@@ -3567,8 +3804,14 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[0]))}
           onMouseEnter={focusCoastStation}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusCoastStation}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'coast_station' ? null : prev))}
+          onFocus={() => {
+            focusCoastStation();
+            setFocusedPinId('coast_station');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'coast_station' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'coast_station' ? null : prev));
+          }}
         >
           <SeasideStationIcon x={132} y={178} scale={1.12} isK404Skin={railwayPurified} />
           <MapNodePlaque
@@ -3577,6 +3820,7 @@ export function WorldMapModal({
             title="潮汐海滨车站"
             sub="点击乘车返回森林车站"
             isHovered={hoveredNodeId === 'coast_station'}
+            isFocused={focusedPinId === 'coast_station'}
             isOpen
             accentColor="#0284c7"
             width={138}
@@ -3593,10 +3837,16 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1]))}
           onMouseEnter={focusTideCove}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusTideCove}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'tide_cove' ? null : prev))}
+          onFocus={() => {
+            focusTideCove();
+            setFocusedPinId('tide_cove');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'tide_cove' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'tide_cove' ? null : prev));
+          }}
         >
-          {playerInSeaside && <CurrentLocationBeacon x={218} y={338} color="#0284c7" ringRadius={34} />}
+          {playerInSeaside && <CurrentLocationBeacon x={218} y={338} color="#0284c7" ringRadius={34} reducedMotion={reducedMotion} />}
           <SeasideTidePoolIcon x={218} y={338} scale={1.12} />
           <MapNodePlaque
             x={218}
@@ -3605,6 +3855,7 @@ export function WorldMapModal({
             sub="3大潮汐池 · 拾贝捉蟹"
             isCurrent={playerInSeaside}
             isHovered={hoveredNodeId === 'tide_cove'}
+            isFocused={focusedPinId === 'tide_cove'}
             isOpen
             accentColor="#0ea5e9"
             width={142}
@@ -3621,8 +3872,14 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2]))}
           onMouseEnter={focusOtterCafe}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusOtterCafe}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'otter_cafe' ? null : prev))}
+          onFocus={() => {
+            focusOtterCafe();
+            setFocusedPinId('otter_cafe');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'otter_cafe' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'otter_cafe' ? null : prev));
+          }}
         >
           <SeasideOtterCafeIcon x={424} y={152} scale={1.12} />
           <MapNodePlaque
@@ -3631,6 +3888,7 @@ export function WorldMapModal({
             title="海獭阿浪小馆"
             sub="海鲜浓汤 · 露台下午茶"
             isHovered={hoveredNodeId === 'otter_cafe'}
+            isFocused={focusedPinId === 'otter_cafe'}
             isOpen
             accentColor="#d97706"
             width={144}
@@ -3647,8 +3905,14 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3]))}
           onMouseEnter={focusFishingPier}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusFishingPier}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'fishing_pier' ? null : prev))}
+          onFocus={() => {
+            focusFishingPier();
+            setFocusedPinId('fishing_pier');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'fishing_pier' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'fishing_pier' ? null : prev));
+          }}
         >
           <SeasideFishingPierIcon x={528} y={326} scale={1.12} />
           <MapNodePlaque
@@ -3657,6 +3921,7 @@ export function WorldMapModal({
             title="栈桥深海钓台"
             sub="原木栈桥 · 远海甩竿"
             isHovered={hoveredNodeId === 'fishing_pier'}
+            isFocused={focusedPinId === 'fishing_pier'}
             isOpen
             accentColor="#2563eb"
             width={144}
@@ -3673,10 +3938,16 @@ export function WorldMapModal({
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]))}
           onMouseEnter={focusLighthouse}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusLighthouse}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'lighthouse' ? null : prev))}
+          onFocus={() => {
+            focusLighthouse();
+            setFocusedPinId('lighthouse');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'lighthouse' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'lighthouse' ? null : prev));
+          }}
         >
-          <SeasideLighthouseIcon x={748} y={174} scale={1.14} />
+          <SeasideLighthouseIcon x={748} y={174} scale={1.14} reducedMotion={reducedMotion} />
           <g transform="translate(748, 118)">
             <rect
               x="-50"
@@ -3698,6 +3969,7 @@ export function WorldMapModal({
             title={lighthouseCleared ? '星光古灯塔' : '雾海古灯塔'}
             sub={lighthouseCleared ? '已净化 · 星光灯塔重燃' : '雾海异象笼罩 · 待净化'}
             isHovered={hoveredNodeId === 'lighthouse'}
+            isFocused={focusedPinId === 'lighthouse'}
             isOpen
             accentColor={lighthouseCleared ? '#f59e0b' : '#dc2626'}
             width={154}
@@ -3710,14 +3982,23 @@ export function WorldMapModal({
           onClick={() => handleGo('train')}
           onMouseEnter={focusK404Status}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={focusK404Status}
-          onBlur={() => setHoveredNodeId((prev) => (prev === 'k404_status' ? null : prev))}
+          onFocus={() => {
+            focusK404Status();
+            setFocusedPinId('k404_status');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'k404_status' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'k404_status' ? null : prev));
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
           className="cursor-pointer focus:outline-none"
           role="button"
           tabIndex={0}
           aria-label="K404 列车状态"
         >
+          {focusedPinId === 'k404_status' && (
+            <rect x="-4" y="-4" width="236" height="36" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+          )}
           <rect x="2" y="3" width="228" height="28" rx="0" fill="#0f172a" opacity="0.48" />
           <rect
             x="0"
@@ -3811,18 +4092,22 @@ export function WorldMapModal({
               height={season === 'winter' ? 3 : 2.5}
               fill={season === 'winter' ? '#ffffff' : season === 'spring' ? '#fbcfe8' : '#fb923c'}
             >
-              <animate
-                attributeName="y"
-                values={`${py};${py + 28};${py}`}
-                dur={`${3.4 + (i % 3) * 0.9}s`}
-                repeatCount="indefinite"
-              />
-              <animate
-                attributeName="opacity"
-                values="0.2;0.9;0.2"
-                dur={`${3.4 + (i % 3) * 0.9}s`}
-                repeatCount="indefinite"
-              />
+              {!reducedMotion && (
+                <>
+                  <animate
+                    attributeName="y"
+                    values={`${py};${py + 28};${py}`}
+                    dur={`${3.4 + (i % 3) * 0.9}s`}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="opacity"
+                    values="0.2;0.9;0.2"
+                    dur={`${3.4 + (i % 3) * 0.9}s`}
+                    repeatCount="indefinite"
+                  />
+                </>
+              )}
             </rect>
           ))}
         </g>
@@ -3851,13 +4136,22 @@ export function WorldMapModal({
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
         onMouseEnter={() => setHoveredZone('train')}
         onMouseLeave={() => setHoveredZone(null)}
-        onFocus={() => setHoveredZone('train')}
-        onBlur={() => setHoveredZone(null)}
+        onFocus={() => {
+          setHoveredZone('train');
+          setFocusedPinId('train');
+        }}
+        onBlur={() => {
+          setHoveredZone(null);
+          setFocusedPinId((prev) => (prev === 'train' ? null : prev));
+        }}
         className="cursor-pointer focus:outline-none"
         role="button"
         tabIndex={0}
         aria-label="K404 午夜怪谈列车"
       >
+        {focusedPinId === 'train' && (
+          <rect x="-4" y="-4" width="176" height="31" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+        )}
         <rect x="2" y="2.5" width="168" height="23" rx="0" fill="#0f172a" opacity="0.48" />
         <rect
           x="0"
@@ -3881,13 +4175,22 @@ export function WorldMapModal({
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
         onMouseEnter={() => setHoveredZone('zoo_plaza')}
         onMouseLeave={() => setHoveredZone(null)}
-        onFocus={() => setHoveredZone('zoo_plaza')}
-        onBlur={() => setHoveredZone(null)}
+        onFocus={() => {
+          setHoveredZone('zoo_plaza');
+          setFocusedPinId('zoo_plaza');
+        }}
+        onBlur={() => {
+          setHoveredZone(null);
+          setFocusedPinId((prev) => (prev === 'zoo_plaza' ? null : prev));
+        }}
         className="cursor-pointer focus:outline-none"
         role="button"
         tabIndex={0}
         aria-label={zooRegionOpen ? '404 动物园' : '404 动物园（迷雾封锁）'}
       >
+        {focusedPinId === 'zoo_plaza' && (
+          <rect x="-4" y="-4" width="152" height="30" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+        )}
         <rect x="2" y="2.5" width="144" height="22" rx="0" fill="#0f172a" opacity="0.48" />
         <rect
           x="0"
@@ -4327,7 +4630,7 @@ export function WorldMapModal({
                   </span>
                 ))}
                 {activeBottomFriends.length > 3 && (
-                  <span className="text-[9.5px] font-black text-amber-300">
+                  <span className="text-[10px] font-black text-amber-300">
                     +{activeBottomFriends.length - 3}
                   </span>
                 )}

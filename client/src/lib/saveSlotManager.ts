@@ -17,8 +17,11 @@ import {
   type CharacterSpecies,
   type PetConfig,
 } from './character';
+import { invalidateAnomalyTrainSaveCache } from './anomalyTrainData';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { invalidateMainStoryCache } from './mainStoryScript';
 import { invalidateCustomMuralCache } from './pixelMural';
+import { invalidateWorldLoreCache } from './storyArcs/worldLoreEggs';
 import { getAchievementSummary, TOWN_ACHIEVEMENTS } from './townAchievements';
 import { getTownHoneyCoins } from './townEconomy';
 
@@ -204,6 +207,9 @@ function clearLiveDongdongData(): void {
     // Ignore storage errors
   } finally {
     invalidateCustomMuralCache();
+    invalidateAnomalyTrainSaveCache();
+    invalidateMainStoryCache();
+    invalidateWorldLoreCache();
   }
 }
 
@@ -265,6 +271,9 @@ function applyDongdongDataToLive(
     return false;
   } finally {
     invalidateCustomMuralCache();
+    invalidateAnomalyTrainSaveCache();
+    invalidateMainStoryCache();
+    invalidateWorldLoreCache();
   }
 }
 

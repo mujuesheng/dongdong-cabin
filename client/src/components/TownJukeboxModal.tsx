@@ -402,6 +402,30 @@ export function TownJukeboxModal({
   const [progress, setProgress] = useState<{ currentTime: number; duration: number }>(() =>
     worldBgmEngine.getPlaybackProgress()
   );
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = (ev?: MediaQueryListEvent) => {
+      setReducedMotion(ev ? ev.matches : mq.matches);
+    };
+    sync();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', sync);
+      return () => mq.removeEventListener('change', sync);
+    }
+    if (typeof mq.addListener === 'function') {
+      mq.addListener(sync);
+      return () => mq.removeListener(sync);
+    }
+    return undefined;
+  }, []);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
@@ -633,20 +657,13 @@ export function TownJukeboxModal({
     );
   }, [bgmStatus.ambience]);
 
-  // Animated Spinning Pixel Vinyl Turntable + 16-Bar Live Pixel Visualizer Canvas
-  useEffect(() => {
-    if (!open) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let rafId = 0;
-    let lastTs = performance.now();
-
-    const drawFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
+  // Render a single frame of the Pixel Vinyl Turntable + 16-Bar Visualizer Canvas
+  const renderJukeboxFrame = useCallback(
+    (now: number, dt: number, isStaticReduced: boolean) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
       const status = bgmStatusRef.current;
       const vol = bgmVolumeRef.current;
@@ -656,57 +673,67 @@ export function TownJukeboxModal({
       const trackMeta =
         WORLD_BGM_CATALOG.find((t) => t.id === activeZone) ?? WORLD_BGM_CATALOG[0];
 
-      // Smooth platter inertia & brass tonearm sweep
-      const targetSpeed = isSpinning ? 1.85 : 0;
-      vinylSpeedRef.current += (targetSpeed - vinylSpeedRef.current) * Math.min(1, dt * 4.5);
-      vinylAngleRef.current = (vinylAngleRef.current + vinylSpeedRef.current * dt) % (Math.PI * 2);
+      if (isStaticReduced) {
+        // Resting vinyl platter, resting tonearm, resting equalizer bars (no 60fps motion)
+        vinylAngleRef.current = 0;
+        vinylSpeedRef.current = 0;
+        tonearmProgressRef.current = 0;
+        smoothBarsRef.current.fill(0);
+        peakCapsRef.current.fill(0);
+        peakHoldRef.current.fill(0);
+      } else {
+        // Smooth platter inertia & brass tonearm sweep
+        const targetSpeed = isSpinning ? 1.85 : 0;
+        vinylSpeedRef.current += (targetSpeed - vinylSpeedRef.current) * Math.min(1, dt * 4.5);
+        vinylAngleRef.current = (vinylAngleRef.current + vinylSpeedRef.current * dt) % (Math.PI * 2);
 
-      const targetArm = isSpinning ? 1 : 0;
-      tonearmProgressRef.current +=
-        (targetArm - tonearmProgressRef.current) * Math.min(1, dt * 5.2);
+        const targetArm = isSpinning ? 1 : 0;
+        tonearmProgressRef.current +=
+          (targetArm - tonearmProgressRef.current) * Math.min(1, dt * 5.2);
 
-      if (isSpinning) {
-        notePhaseRef.current += dt * (trackMeta.bpm / 60);
-      }
-
-      // Compute 16 visualizer bars from live Web Audio AnalyserNode + gentle floor pulse
-      const liveBars = worldBgmEngine.getVisualizerBars(BAR_COUNT);
-      const tSec = now * 0.001;
-      const beatHz = trackMeta.bpm / 60;
-      let liveEnergySum = 0;
-      for (let i = 0; i < BAR_COUNT; i++) {
-        liveEnergySum += liveBars[i];
-      }
-
-      for (let i = 0; i < BAR_COUNT; i++) {
-        let target = 0;
         if (isSpinning) {
-          const liveVal = liveBars[i];
-          // Subtle musical wave keeps the meter lively during soft rests or warm-up
-          const harmonic =
-            0.22 +
-            0.16 * Math.sin(tSec * beatHz * Math.PI + i * 0.55) +
-            0.12 * Math.cos(tSec * beatHz * 1.5 + i * 0.92);
-          const arch = 1 - Math.abs((i - 6.5) / 10.5) * 0.42;
-          const fallback = Math.max(0.08, harmonic * arch * (0.45 + vol * 0.55));
-          target =
-            liveEnergySum > 0.25
-              ? Math.min(1, Math.max(liveVal * 1.15, fallback * 0.58))
-              : Math.min(1, fallback);
+          notePhaseRef.current += dt * (trackMeta.bpm / 60);
         }
 
-        const prev = smoothBarsRef.current[i];
-        const riseRate = target > prev ? 18 : 7.5;
-        const nextVal = prev + (target - prev) * Math.min(1, dt * riseRate);
-        smoothBarsRef.current[i] = nextVal;
+        // Compute 16 visualizer bars from live Web Audio AnalyserNode + gentle floor pulse
+        const liveBars = worldBgmEngine.getVisualizerBars(BAR_COUNT);
+        const tSec = now * 0.001;
+        const beatHz = trackMeta.bpm / 60;
+        let liveEnergySum = 0;
+        for (let i = 0; i < BAR_COUNT; i++) {
+          liveEnergySum += liveBars[i];
+        }
 
-        if (nextVal >= peakCapsRef.current[i]) {
-          peakCapsRef.current[i] = nextVal;
-          peakHoldRef.current[i] = 0.42;
-        } else if (peakHoldRef.current[i] > 0) {
-          peakHoldRef.current[i] -= dt;
-        } else {
-          peakCapsRef.current[i] = Math.max(0, peakCapsRef.current[i] - dt * 0.85);
+        for (let i = 0; i < BAR_COUNT; i++) {
+          let target = 0;
+          if (isSpinning) {
+            const liveVal = liveBars[i];
+            // Subtle musical wave keeps the meter lively during soft rests or warm-up
+            const harmonic =
+              0.22 +
+              0.16 * Math.sin(tSec * beatHz * Math.PI + i * 0.55) +
+              0.12 * Math.cos(tSec * beatHz * 1.5 + i * 0.92);
+            const arch = 1 - Math.abs((i - 6.5) / 10.5) * 0.42;
+            const fallback = Math.max(0.08, harmonic * arch * (0.45 + vol * 0.55));
+            target =
+              liveEnergySum > 0.25
+                ? Math.min(1, Math.max(liveVal * 1.15, fallback * 0.58))
+                : Math.min(1, fallback);
+          }
+
+          const prev = smoothBarsRef.current[i];
+          const riseRate = target > prev ? 18 : 7.5;
+          const nextVal = prev + (target - prev) * Math.min(1, dt * riseRate);
+          smoothBarsRef.current[i] = nextVal;
+
+          if (nextVal >= peakCapsRef.current[i]) {
+            peakCapsRef.current[i] = nextVal;
+            peakHoldRef.current[i] = 0.42;
+          } else if (peakHoldRef.current[i] > 0) {
+            peakHoldRef.current[i] -= dt;
+          } else {
+            peakCapsRef.current[i] = Math.max(0, peakCapsRef.current[i] - dt * 0.85);
+          }
         }
       }
 
@@ -796,7 +823,7 @@ export function TownJukeboxModal({
       ctx.fillRect(cx - 2, cy - 2, 2, 2);
 
       // Turntable speed strobe LED (bottom-left)
-      const strobeOn = isSpinning && Math.sin(now * 0.012) > -0.3;
+      const strobeOn = isSpinning && (isStaticReduced || Math.sin(now * 0.012) > -0.3);
       ctx.fillStyle = '#3b1d0d';
       ctx.fillRect(16, CANVAS_H - 26, 22, 10);
       ctx.fillStyle = strobeOn ? '#fbbf24' : '#78350f';
@@ -834,7 +861,7 @@ export function TownJukeboxModal({
       ctx.fillRect(hx - 2, hy - 2, 4, 4);
 
       // Tiny rising pixel musical notes when spinning
-      if (isSpinning) {
+      if (isSpinning && !isStaticReduced) {
         for (let n = 0; n < 3; n++) {
           const p = (notePhaseRef.current * 0.45 + n * 0.33) % 1;
           const nx = Math.round((hx - 6 - p * 18 + Math.sin(p * 6 + n) * 4) / 2) * 2;
@@ -861,7 +888,9 @@ export function TownJukeboxModal({
 
       // Dual Retro Vacuum Tubes (top-right inside amp header)
       const filamentPulse = isSpinning
-        ? 0.8 + 0.2 * Math.sin(now * 0.008)
+        ? isStaticReduced
+          ? 0.9
+          : 0.8 + 0.2 * Math.sin(now * 0.008)
         : 0.2;
       for (let tIdx = 0; tIdx < 2; tIdx++) {
         const tx = ampX + ampW - 56 + tIdx * 26;
@@ -1010,7 +1039,20 @@ export function TownJukeboxModal({
         const fx = startX + Math.round((f / (freqTicks.length - 1)) * (totalBarsW - 28));
         ctx.fillText(freqTicks[f], fx, vizY + vizH - 5);
       }
+    },
+    []
+  );
 
+  // Continuous 60fps animation loop only when reduced-motion is NOT active
+  useEffect(() => {
+    if (!open || reducedMotion) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const drawFrame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+      renderJukeboxFrame(now, dt, false);
       rafId = window.requestAnimationFrame(drawFrame);
     };
 
@@ -1018,7 +1060,15 @@ export function TownJukeboxModal({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [open]);
+  }, [open, reducedMotion, renderJukeboxFrame]);
+
+  // Single crisp static frame on open / state changes when reduced-motion IS active
+  useEffect(() => {
+    if (!open || !reducedMotion) return;
+    bgmStatusRef.current = bgmStatus;
+    bgmVolumeRef.current = bgmVolume;
+    renderJukeboxFrame(performance.now(), 0, true);
+  }, [open, reducedMotion, bgmStatus, bgmVolume, renderJukeboxFrame]);
 
   const handleToggleMute = () => {
     worldBgmEngine.unlock();

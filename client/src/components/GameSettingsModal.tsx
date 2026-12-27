@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
@@ -53,6 +60,42 @@ export interface GameSettingsModalProps {
 }
 
 type SettingsModalTab = 'settings' | 'guide';
+
+const SETTINGS_TABS: ReadonlyArray<SettingsModalTab> = ['settings', 'guide'];
+
+function handleHorizontalOptionKeyDown<T>(
+  e: ReactKeyboardEvent<HTMLDivElement>,
+  items: readonly T[],
+  currentIndex: number,
+  onSelect: (item: T, nextIndex: number) => void,
+) {
+  if (e.altKey || e.ctrlKey || e.metaKey || items.length === 0) return;
+  const buttons = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+  );
+  const focusedIdx = buttons.findIndex((btn) => btn === e.target);
+  const baseIdx = focusedIdx >= 0 ? focusedIdx : currentIndex;
+  if (baseIdx < 0) return;
+
+  let nextIdx: number | null = null;
+  if (e.key === 'ArrowRight') {
+    nextIdx = (baseIdx + 1) % items.length;
+  } else if (e.key === 'ArrowLeft') {
+    nextIdx = (baseIdx - 1 + items.length) % items.length;
+  } else if (e.key === 'Home') {
+    nextIdx = 0;
+  } else if (e.key === 'End') {
+    nextIdx = items.length - 1;
+  }
+  if (nextIdx === null) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+  const nextItem = items[nextIdx];
+  if (nextItem === undefined) return;
+  onSelect(nextItem, nextIdx);
+  buttons[nextIdx]?.focus({ preventScroll: true });
+}
 
 const AMBIENCE_CHIP_META: Record<
   TownAmbienceId,
@@ -908,6 +951,17 @@ export function GameSettingsModal({
           <div
             role="tablist"
             aria-label="设置中心分页"
+            onKeyDown={(e) =>
+              handleHorizontalOptionKeyDown(
+                e,
+                SETTINGS_TABS,
+                SETTINGS_TABS.indexOf(activeTab),
+                (nextTab) => {
+                  playTactileClick();
+                  setActiveTab(nextTab);
+                },
+              )
+            }
             className="flex shrink-0 items-center gap-5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 sm:px-5"
           >
             <button
@@ -1240,6 +1294,17 @@ export function GameSettingsModal({
                       <div
                         role="radiogroup"
                         aria-label="对话打字机语速"
+                        onKeyDown={(e) =>
+                          handleHorizontalOptionKeyDown(
+                            e,
+                            TYPEWRITER_OPTIONS,
+                            TYPEWRITER_OPTIONS.findIndex(
+                              (opt) => opt.id === gameSettings.typewriterSpeed,
+                            ),
+                            (opt) =>
+                              handlePatchSettings({ typewriterSpeed: opt.id }),
+                          )
+                        }
                         className="grid shrink-0 grid-cols-3 border border-[#d8cebc] bg-[#f8f3e8]"
                       >
                         {TYPEWRITER_OPTIONS.map((opt) => {
@@ -1342,6 +1407,17 @@ export function GameSettingsModal({
                       <div
                         role="radiogroup"
                         aria-label="按键提示风格"
+                        onKeyDown={(e) =>
+                          handleHorizontalOptionKeyDown(
+                            e,
+                            INPUT_PROMPT_OPTIONS,
+                            INPUT_PROMPT_OPTIONS.findIndex(
+                              (opt) => opt.id === gameSettings.inputPromptMode,
+                            ),
+                            (opt) =>
+                              handlePatchSettings({ inputPromptMode: opt.id }),
+                          )
+                        }
                         className="grid shrink-0 grid-cols-3 border border-[#d8cebc] bg-[#f8f3e8] sm:grid-cols-5"
                       >
                         {INPUT_PROMPT_OPTIONS.map((opt) => {

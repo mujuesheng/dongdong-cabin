@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   getAllAchievementStatuses,
   type AchievementCategory,
@@ -296,12 +302,13 @@ export function SteamAchievementToast() {
         {/* Animated Pixel Countdown Bar */}
         <div className="mt-2.5 h-1.5 w-full border border-[#2B1C12]/35 bg-[#EBDDC0]">
           <div
-            style={{
-              backgroundColor: style.bar,
-              transformOrigin: 'left center',
-              animation: `steamToastDrain ${TOAST_DURATION_MS}ms linear forwards`,
-            }}
-            className="h-full w-full"
+            style={
+              {
+                backgroundColor: style.bar,
+                '--px-toast-duration': `${TOAST_DURATION_MS}ms`,
+              } as CSSProperties
+            }
+            className="px-toast-drain h-full w-full"
           />
         </div>
       </button>

@@ -41,6 +41,14 @@ interface SurfaceGeometryCache {
   t: number;
   w: number;
   h: number;
+  cliL: number;
+  cliT: number;
+  cliW: number;
+  cliH: number;
+  padL: number;
+  padT: number;
+  padR: number;
+  padB: number;
   srcW: number;
   srcH: number;
   br: string;
@@ -206,37 +214,39 @@ function computeObjectFitUvRect(
 
 function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
   const { source, output, geom } = s;
-  const w = source.offsetWidth;
-  const h = source.offsetHeight;
-  const l = source.offsetLeft;
-  const t = source.offsetTop;
+  const offL = source.offsetLeft;
+  const offT = source.offsetTop;
+  const cliL = source.clientLeft;
+  const cliT = source.clientTop;
+  const cliW = source.clientWidth;
+  const cliH = source.clientHeight;
   const srcW = source.width;
   const srcH = source.height;
-  const resized = geom.w !== w || geom.h !== h;
+  const boxChanged =
+    geom.cliW !== cliW ||
+    geom.cliH !== cliH ||
+    geom.cliL !== cliL ||
+    geom.cliT !== cliT;
   const srcResized = geom.srcW !== srcW || geom.srcH !== srcH;
 
-  // Fast path: only read computed style & mutate DOM when box geometry actually changed!
-  if (geom.l !== l) {
-    output.style.left = `${l}px`;
-    geom.l = l;
-  }
-  if (geom.t !== t) {
-    output.style.top = `${t}px`;
-    geom.t = t;
-  }
-  if (geom.w !== w) {
-    output.style.width = `${w}px`;
-    geom.w = w;
-  }
-  if (geom.h !== h) {
-    output.style.height = `${h}px`;
-    geom.h = h;
-  }
-
-  // Re-sync visual styles & CSS object-fit / object-position when needed (init, resize, or dirty)
+  // Re-sync padding, visual styles & CSS object-fit / object-position only when needed
+  // (init, box change, or dirty) to avoid per-frame getComputedStyle allocations at 60fps.
   let fitChanged = false;
-  if (!geom.z || resized || s.geomDirty) {
+  if (!geom.z || boxChanged || s.geomDirty) {
     const cs = window.getComputedStyle(source);
+    const padL = Number.parseFloat(cs.paddingLeft) || 0;
+    const padT = Number.parseFloat(cs.paddingTop) || 0;
+    const padR = Number.parseFloat(cs.paddingRight) || 0;
+    const padB = Number.parseFloat(cs.paddingBottom) || 0;
+    geom.padL = padL;
+    geom.padT = padT;
+    geom.padR = padR;
+    geom.padB = padB;
+    geom.cliL = cliL;
+    geom.cliT = cliT;
+    geom.cliW = cliW;
+    geom.cliH = cliH;
+
     const br = cs.borderRadius;
     const z = cs.zIndex === 'auto' ? '0' : cs.zIndex;
     const tf = cs.transform === 'none' ? '' : cs.transform;
@@ -267,6 +277,31 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
       geom.objectPosition = objectPosition;
       fitChanged = true;
     }
+  }
+
+  // Align WebGL2 overlay to source's content box (offset + border + padding)
+  const l = offL + cliL + geom.padL;
+  const t = offT + cliT + geom.padT;
+  const w = Math.max(0, cliW - geom.padL - geom.padR);
+  const h = Math.max(0, cliH - geom.padT - geom.padB);
+  const resized = geom.w !== w || geom.h !== h;
+
+  // Fast path: only mutate DOM when content-box geometry actually changed!
+  if (geom.l !== l) {
+    output.style.left = `${l}px`;
+    geom.l = l;
+  }
+  if (geom.t !== t) {
+    output.style.top = `${t}px`;
+    geom.t = t;
+  }
+  if (geom.w !== w) {
+    output.style.width = `${w}px`;
+    geom.w = w;
+  }
+  if (geom.h !== h) {
+    output.style.height = `${h}px`;
+    geom.h = h;
   }
 
   if (resized || srcResized || fitChanged || !geom.srcW || !geom.srcH) {
@@ -552,6 +587,14 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           t: -1,
           w: -1,
           h: -1,
+          cliL: -1,
+          cliT: -1,
+          cliW: -1,
+          cliH: -1,
+          padL: 0,
+          padT: 0,
+          padR: 0,
+          padB: 0,
           srcW: 0,
           srcH: 0,
           br: '',

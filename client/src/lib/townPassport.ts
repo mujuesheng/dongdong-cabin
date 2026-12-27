@@ -612,16 +612,25 @@ export function computePassportProfile(): PassportProfile {
   const dormUpgradeScore = Math.min(30, (dormUpgrades / 8) * 30);
   const dormScore = clampScore(dormWinScore + dormWaveScore + dormUpgradeScore);
 
-  // Pillar 4: 街机游艺 (arcade achievements & live high-score progress)
+  // Pillar 4: 街机游艺 (arcade achievements, live high-score progress & mastery star floor)
   const arcadeStatuses = allStatuses.filter((st) => st.def.category === 'arcade');
   const arcadeUnlocked = arcadeStatuses.filter((st) => st.unlocked).length;
   const arcadeAvgPct =
     arcadeStatuses.length > 0
       ? arcadeStatuses.reduce((sum, st) => sum + st.pct, 0) / arcadeStatuses.length
       : 0;
-  const arcadeScore = clampScore(
+  const arcadeBaseScore = clampScore(
     Math.min(70, (arcadeUnlocked / 9) * 70) + (arcadeAvgPct / 100) * 30
   );
+  const arcadeMasteryFloor =
+    arcadeTotalStars > 0 || arcadePlayedGames > 0
+      ? Math.min(45, arcadeTotalStars * 6 + arcadePlayedGames * 2)
+      : 0;
+  const arcadeScore = Math.max(arcadeBaseScore, arcadeMasteryFloor);
+  const arcadeDetail =
+    arcadeTotalStars > 0 || arcadePlayedGames > 0
+      ? `已游玩 ${arcadePlayedGames} 款 · ★${arcadeTotalStars} · 街机成就 ${arcadeUnlocked}/${arcadeStatuses.length}`
+      : `街机成就 ${arcadeUnlocked}/${arcadeStatuses.length}`;
 
   // Pillar 5: 收藏图鉴 (gachapon, constellations, photos, treasure clues)
   const gachaScore = Math.min(35, (gachaOwnedCount / 8) * 35);
@@ -672,7 +681,7 @@ export function computePassportProfile(): PassportProfile {
       label: '街机游艺',
       emoji: '★',
       score: arcadeScore,
-      detail: `街机成就 ${arcadeUnlocked}/${arcadeStatuses.length}`,
+      detail: arcadeDetail,
     },
     {
       key: 'collection',

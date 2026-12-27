@@ -79,11 +79,9 @@ import {
   loadWorldLoreState,
 } from '../lib/storyArcs/worldLoreEggs';
 import {
-  EXPLORER_RANK_META,
   PASSPORT_TITLES,
   computePassportProfile,
   saveEquippedTitleId,
-  type ExplorerRank,
   type PassportProfile,
   type PassportRadarAxis,
   type PassportRadarAxisKey,
@@ -391,51 +389,6 @@ function drawPassportRadarChart(
   }
 }
 
-function resolveAlignedExplorerRank(totalScore: number): ExplorerRank {
-  if (totalScore >= 500) return 'SSS';
-  if (totalScore >= 400) return 'S';
-  if (totalScore >= 300) return 'A';
-  if (totalScore >= 200) return 'B';
-  if (totalScore >= 120) return 'C';
-  if (totalScore >= 50) return 'D';
-  return 'E';
-}
-
-function alignArcadeRadarProfile(raw: PassportProfile): PassportProfile {
-  const { arcadeTotalStars, arcadePlayedGames } = raw.mastery;
-  if (arcadeTotalStars <= 0 && arcadePlayedGames <= 0) return raw;
-
-  const masteryFloor = Math.min(45, arcadeTotalStars * 6 + arcadePlayedGames * 2);
-  let changed = false;
-  const alignedAxes: readonly PassportRadarAxis[] = raw.axes.map((axis) => {
-    if (axis.key !== 'arcade') return axis;
-    const nextScore = Math.max(axis.score, masteryFloor);
-    const masteryNote = `已游玩 ${arcadePlayedGames} 款 · ★${arcadeTotalStars}`;
-    const nextDetail = axis.detail.includes('★')
-      ? axis.detail
-      : `${masteryNote} · ${axis.detail}`;
-    if (nextScore !== axis.score || nextDetail !== axis.detail) {
-      changed = true;
-      return { ...axis, score: nextScore, detail: nextDetail };
-    }
-    return axis;
-  });
-
-  if (!changed) return raw;
-  const totalScore = Math.min(
-    600,
-    alignedAxes.reduce((sum, axis) => sum + axis.score, 0)
-  );
-  const rank = resolveAlignedExplorerRank(totalScore);
-  return {
-    ...raw,
-    axes: alignedAxes,
-    totalScore,
-    rank,
-    rankMeta: EXPLORER_RANK_META[rank],
-  };
-}
-
 export function TownPassportModal({
   open,
   character,
@@ -444,8 +397,12 @@ export function TownPassportModal({
   onOpenBackup,
 }: TownPassportModalProps) {
   const [profile, setProfile] = useState<PassportProfile>(() =>
-    alignArcadeRadarProfile(computePassportProfile())
+    computePassportProfile()
   );
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
   const [activeTab, setActiveTab] = useState<PassportTabId>('story');
   const [storySubTab, setStorySubTab] = useState<
     'arcs' | 'endings' | 'sidequests' | 'lore' | 'cast' | 'milestones'
@@ -480,7 +437,7 @@ export function TownPassportModal({
   const actionToastTimerRef = useRef<number | null>(null);
 
   const refreshProfile = useCallback(() => {
-    setProfile(alignArcadeRadarProfile(computePassportProfile()));
+    setProfile(computePassportProfile());
     setCameoSave(loadFriendCameoSave());
     setLoopVersion((v) => v + 1);
   }, []);
@@ -617,7 +574,25 @@ export function TownPassportModal({
     };
   }, []);
 
-  // Animated Pixel Character + Pet Portrait Canvas (pauses on hidden tab)
+  // Subscribe to OS prefers-reduced-motion preference (with Safari addListener fallback)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (ev: MediaQueryListEvent) => {
+      setPrefersReducedMotion(ev.matches);
+    };
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    if (typeof mq.addListener === 'function') {
+      mq.addListener(onChange);
+      return () => mq.removeListener(onChange);
+    }
+  }, []);
+
+  // Animated Pixel Character + Pet Portrait Canvas (pauses on hidden tab; static frame on reduced motion)
   useEffect(() => {
     if (!open || activeTab !== 'archive') return;
     const canvas = portraitCanvasRef.current;
@@ -625,11 +600,7 @@ export function TownPassportModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let mounted = true;
-    let rafId = 0;
-    const render = (now: number) => {
-      rafId = 0;
-      if (!mounted || document.hidden) return;
+    const drawPortraitFrame = (now: number) => {
       ctx.save();
       ctx.setTransform(PORTRAIT_SCALE, 0, 0, PORTRAIT_SCALE, 0, 0);
       ctx.imageSmoothingEnabled = false;
@@ -645,6 +616,19 @@ export function TownPassportModal({
       drawWorldPet(ctx, 78, 60, pet, 'left', 'happy', now);
 
       ctx.restore();
+    };
+
+    if (prefersReducedMotion) {
+      drawPortraitFrame(0);
+      return;
+    }
+
+    let mounted = true;
+    let rafId = 0;
+    const render = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
+      drawPortraitFrame(now);
       if (mounted && !document.hidden) {
         rafId = window.requestAnimationFrame(render);
       }
@@ -674,9 +658,9 @@ export function TownPassportModal({
         rafId = 0;
       }
     };
-  }, [open, activeTab, character, pet]);
+  }, [open, activeTab, character, pet, prefersReducedMotion]);
 
-  // Animated 260x230 6-Axis Radar Chart Canvas (pauses on hidden tab)
+  // Animated 260x230 6-Axis Radar Chart Canvas (pauses on hidden tab; static settled frame on reduced motion)
   useEffect(() => {
     if (!open || activeTab !== 'archive') return;
     const canvas = radarCanvasRef.current;
@@ -687,6 +671,14 @@ export function TownPassportModal({
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = RADAR_W * dpr;
     canvas.height = RADAR_H * dpr;
+
+    if (prefersReducedMotion) {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPassportRadarChart(ctx, profile.axes, 1, 0);
+      ctx.restore();
+      return;
+    }
 
     const startedAt = performance.now();
     const animDurationMs = 680;
@@ -734,7 +726,7 @@ export function TownPassportModal({
         rafId = 0;
       }
     };
-  }, [open, activeTab, profile.axes]);
+  }, [open, activeTab, profile.axes, prefersReducedMotion]);
 
   const titleStates = useMemo(() => {
     return PASSPORT_TITLES.map((def) => ({
@@ -983,6 +975,43 @@ export function TownPassportModal({
           <aside
             role="tablist"
             aria-label="手账目录"
+            onKeyDown={(e) => {
+              if (
+                e.key !== 'ArrowLeft' &&
+                e.key !== 'ArrowRight' &&
+                e.key !== 'ArrowUp' &&
+                e.key !== 'ArrowDown' &&
+                e.key !== 'Home' &&
+                e.key !== 'End'
+              ) {
+                return;
+              }
+              const tabs = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              );
+              if (tabs.length === 0) return;
+              const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+              const selectedIdx = tabs.findIndex(
+                (btn) => btn.getAttribute('aria-selected') === 'true'
+              );
+              const curIdx = focusedIdx >= 0 ? focusedIdx : Math.max(0, selectedIdx);
+              let nextIdx = curIdx;
+              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                nextIdx = (curIdx + 1) % tabs.length;
+              } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                nextIdx = (curIdx - 1 + tabs.length) % tabs.length;
+              } else if (e.key === 'Home') {
+                nextIdx = 0;
+              } else if (e.key === 'End') {
+                nextIdx = tabs.length - 1;
+              }
+              e.preventDefault();
+              const target = tabs[nextIdx];
+              if (target) {
+                target.focus();
+                target.click();
+              }
+            }}
             className="no-scrollbar touch-pan-x-smooth flex shrink-0 flex-row flex-nowrap gap-1 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-1.5 lg:w-[192px] lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
             <div className="flex w-max flex-row flex-nowrap gap-1 lg:w-full lg:flex-col lg:gap-0.5">
@@ -1683,7 +1712,7 @@ export function TownPassportModal({
                         )}
                       </button>
                     ) : (
-                      <div className="flex w-full items-center justify-center gap-1 border border-[#e3dac9] bg-[#efe8da] px-2 py-1 text-center text-[11px] font-medium text-[#786c5c]">
+                      <div className="flex w-full items-center justify-center gap-1 border border-[#e3dac9] bg-[#efe8da] px-2 py-1 text-center text-[11px] font-medium text-[#5c5346]">
                         <PixelUiIcon name="lock" size={11} />
                         <span>达成条件后自动解锁</span>
                       </div>
@@ -1825,7 +1854,7 @@ export function TownPassportModal({
                           ? memoryRecord
                             ? 'border-[#d2b174] bg-[#f9f1de] font-semibold text-[#70470e]'
                             : 'border-[#d2b174] bg-[#fffdf8] font-semibold text-[#8c5a14]'
-                          : 'border-[#e3dac9] bg-[#f1eadc] text-[#786c5c]'
+                          : 'border-[#e3dac9] bg-[#f1eadc] text-[#5c5346]'
                       }`}
                     >
                       <span
@@ -2358,7 +2387,7 @@ export function TownPassportModal({
                                           ? 'bg-[#f3e3bd] text-[#70470e]'
                                           : status === 'active_gated'
                                             ? 'bg-[#eaf1f6] text-[#2f5d7c]'
-                                            : 'bg-[#ebe3d3] text-[#786c5c]'
+                                            : 'bg-[#ebe3d3] text-[#5c5346]'
                                     }`}
                                   >
                                     <PixelUiIcon
@@ -2465,7 +2494,7 @@ export function TownPassportModal({
                                   )}
 
                                   {status === 'locked' && (
-                                    <span className="inline-flex items-center gap-1 bg-[#efe8da] px-2 py-0.5 text-[11px] font-medium text-[#786c5c]">
+                                    <span className="inline-flex items-center gap-1 bg-[#efe8da] px-2 py-0.5 text-[11px] font-medium text-[#5c5346]">
                                       <PixelUiIcon name="lock" size={10} />
                                       <span>待解锁</span>
                                     </span>
@@ -2918,7 +2947,7 @@ export function TownPassportModal({
                               tone={entry.group === 'core' ? 'amber' : 'wood'}
                             />
                           ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-[#cbbda6] bg-[#e5dccb] text-[#786c5c]">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-[#cbbda6] bg-[#e5dccb] text-[#5c5346]">
                               <PixelUiIcon name="lock" size={16} />
                             </div>
                           )}
@@ -2933,7 +2962,7 @@ export function TownPassportModal({
                                   className={`shrink-0 px-1.5 py-0.5 text-[11px] font-semibold ${
                                     entry.met
                                       ? 'bg-[#e6f2ec] text-[#175440]'
-                                      : 'bg-[#ebe3d3] text-[#786c5c]'
+                                      : 'bg-[#ebe3d3] text-[#5c5346]'
                                   }`}
                                 >
                                   {entry.met ? '已结识' : '未结识'}
@@ -3070,7 +3099,7 @@ export function TownPassportModal({
                               <span>领奖</span>
                             </button>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-[#f1eadc] px-2.5 py-1 text-[11px] font-medium text-[#786c5c]">
+                            <span className="inline-flex items-center gap-1 bg-[#f1eadc] px-2.5 py-1 text-[11px] font-medium text-[#5c5346]">
                               <PixelUiIcon name="clock" size={11} />
                               <span>进行中</span>
                             </span>
@@ -3202,7 +3231,7 @@ export function TownPassportModal({
                               className={`inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-semibold transition-colors ${
                                 canAfford
                                   ? 'bg-[#8c5a14] text-[#faf6ee] hover:bg-[#70470e]'
-                                  : 'border border-[#d8cebc] bg-[#efe8da] text-[#786c5c]'
+                                  : 'border border-[#d8cebc] bg-[#efe8da] text-[#5c5346]'
                               }`}
                             >
                               <PixelUiIcon name="coin" size={12} />
@@ -3291,7 +3320,7 @@ export function TownPassportModal({
                                     ? 'bg-[#f3e3bd] text-[#70470e]'
                                     : isHalf
                                       ? 'bg-[#e6f2ec] text-[#175440]'
-                                      : 'bg-[#f1eadc] text-[#786c5c]'
+                                      : 'bg-[#f1eadc] text-[#5c5346]'
                                 }`}
                               >
                                 <PixelUiIcon name="heart" size={10} />
@@ -3318,7 +3347,7 @@ export function TownPassportModal({
                                   <span>Lv.3 生效中 · {row.perk.lv3Summary}</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 bg-[#f1eadc] px-2 py-1 text-[11px] font-medium text-[#786c5c]">
+                                <span className="inline-flex items-center gap-1 bg-[#f1eadc] px-2 py-1 text-[11px] font-medium text-[#5c5346]">
                                   <PixelUiIcon name="lock" size={10} />
                                   <span>{row.activeLabel}</span>
                                 </span>

@@ -621,11 +621,26 @@ if (typeof self !== 'undefined' && typeof self.onmessage !== 'undefined') {
 `;
 }
 
+function createAbortError(): Error {
+  const err = new Error('Operation aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
 /**
  * Runs user JavaScript code inside an isolated Blob Web Worker with a hard 2000ms timeout.
  */
-export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promise<JudgeResult> {
-  return new Promise((resolve) => {
+export function runLeetCodeJS(
+  problem: LeetCodeProblem,
+  userCode: string,
+  signal?: AbortSignal,
+): Promise<JudgeResult> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(createAbortError());
+      return;
+    }
+
     if (typeof Worker === 'undefined' || typeof Blob === 'undefined') {
       resolve({
         status: 'RE',
@@ -673,7 +688,15 @@ export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promi
     }
 
     let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      reject(createAbortError());
+    };
     const cleanup = () => {
+      signal?.removeEventListener('abort', onAbort);
       try {
         worker.terminate();
       } catch {
@@ -703,6 +726,14 @@ export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promi
         ],
       });
     }, WORKER_TIMEOUT_MS);
+
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
 
     const runToken =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -969,7 +1000,12 @@ export async function reviewLeetCodeSolution(
   language: CodeLanguage,
   code: string,
   lastJudge: JudgeResult | null,
+  signal?: AbortSignal,
 ): Promise<AiCodeReviewResult> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
   const localFallback = () => buildLocalHeuristicReview(problem, language, code, lastJudge);
   const cfg = loadSharedAiConfig();
   const apiKey = cfg?.apiKey?.trim() || '';
@@ -989,6 +1025,10 @@ export async function reviewLeetCodeSolution(
   const userPrompt = `题目：LC ${problem.id} ${problem.title} (${problem.enTitle})\n题意：${problem.statement}\n参考思路：${problem.solution.approach} (${problem.solution.complexity})\n语言：${langLabel}\n${judgeSummary}\n用户代码：\n${code}`;
 
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   const timeoutId = window.setTimeout(() => controller.abort(), 22000);
 
   try {
@@ -1059,6 +1099,9 @@ export async function reviewLeetCodeSolution(
       note: `由已配置的 ${provider.toUpperCase()} 大模型生成`,
     };
   } catch (err) {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const fb = localFallback();
     const reason =
       err instanceof Error && err.name === 'AbortError'
@@ -1072,5 +1115,6 @@ export async function reviewLeetCodeSolution(
     };
   } finally {
     window.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onExternalAbort);
   }
 }

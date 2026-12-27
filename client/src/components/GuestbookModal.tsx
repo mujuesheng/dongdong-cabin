@@ -1090,9 +1090,8 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                         onChange={(e) => setNickname(e.target.value)}
                         onKeyDown={handleNicknameKeyDown}
                         placeholder="你的昵称"
-                        className="mt-0.5 w-full min-w-0 border-2 bg-white/95 px-2 py-0.5 text-xs font-extrabold outline-none focus:bg-white"
+                        className="mt-0.5 w-full min-w-0 border-2 border-[#2a170b] bg-white/95 px-2 py-0.5 text-xs font-extrabold focus-visible:outline-2 focus-visible:outline-[#f59e0b] focus:border-[#b47822] focus:bg-white"
                         style={{
-                          borderColor: '#2a170b',
                           color: activePaper.textColor,
                         }}
                       />
@@ -1110,7 +1109,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                   >
                     <PixelUiIcon name={activeSticker.icon} size={17} />
                     <span
-                      className="mt-0.5 text-[7px] font-extrabold tracking-tight leading-none"
+                      className="mt-0.5 text-[10px] font-extrabold tracking-tight leading-none"
                       style={{ color: activePaper.subTextColor }}
                     >
                       POST
@@ -1239,9 +1238,8 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                     }}
                     onKeyDown={handleTextareaKeyDown}
                     placeholder="写下你的来访感言、心情小记、钓鱼战绩或好友码～（Ctrl+Enter 快捷钉上墙）"
-                    className="w-full resize-none border-2 bg-white/90 px-2.5 py-1.5 text-[13px] leading-6 outline-none focus:bg-white"
+                    className="w-full resize-none border-2 border-[#2a170b] bg-white/90 px-2.5 py-1.5 text-[13px] leading-6 focus-visible:outline-2 focus-visible:outline-[#f59e0b] focus:border-[#b47822] focus:bg-white"
                     style={{
-                      borderColor: '#2a170b',
                       color: activePaper.textColor,
                       backgroundImage: `repeating-linear-gradient(transparent, transparent 23px, ${activePaper.ruleColor} 24px)`,
                     }}
@@ -1537,7 +1535,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                               >
                                 <PixelUiIcon name={entrySticker.icon} size={15} />
                                 <span
-                                  className="mt-0.5 font-mono text-[7px] font-extrabold tracking-tight tabular-nums leading-none"
+                                  className="mt-0.5 font-mono text-[10px] font-extrabold tracking-tight tabular-nums leading-none"
                                   style={{ color: paper.subTextColor }}
                                 >
                                   #{entry.id}

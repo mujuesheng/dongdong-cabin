@@ -12,6 +12,8 @@ import {
   type TownAchievementDef,
 } from '../lib/townAchievements';
 import { getTownHoneyCoins } from '../lib/townEconomy';
+import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
+import { GAMEPLAY_LOOP_CHANGED_EVENT } from '../lib/townGameplayLoop';
 import { loadStoryTheaterSave, type StoryBookId } from '../lib/storyTheaterTypes';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
@@ -283,9 +285,19 @@ export function TownTrophyHallModal({
     };
     window.addEventListener('storage', onSync);
     window.addEventListener('dongdong:coins-changed', onSync);
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
+    window.addEventListener('dongdong:achievement-check', onSync);
+    window.addEventListener('dongdong:pet-bond-changed', onSync);
+    window.addEventListener('furrytown:save-slot-changed', onSync);
     return () => {
       window.removeEventListener('storage', onSync);
       window.removeEventListener('dongdong:coins-changed', onSync);
+      window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
+      window.removeEventListener('dongdong:achievement-check', onSync);
+      window.removeEventListener('dongdong:pet-bond-changed', onSync);
+      window.removeEventListener('furrytown:save-slot-changed', onSync);
       clearTransientTimers();
     };
   }, [open, refreshLiveData, clearTransientTimers]);
@@ -609,6 +621,43 @@ export function TownTrophyHallModal({
             <div
               role="tablist"
               aria-label="按成就分类筛选"
+              onKeyDown={(e) => {
+                if (
+                  e.key !== 'ArrowLeft' &&
+                  e.key !== 'ArrowRight' &&
+                  e.key !== 'Home' &&
+                  e.key !== 'End'
+                ) {
+                  return;
+                }
+                const tabIds: ReadonlyArray<'all' | AchievementCategory> = [
+                  'all',
+                  ...ACHIEVEMENT_CATEGORIES.map((c) => c.id),
+                ];
+                const tabs = Array.from(
+                  e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                );
+                if (tabs.length === 0) return;
+                const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                const curIdx =
+                  focusedIdx >= 0 ? focusedIdx : Math.max(0, tabIds.indexOf(activeTab));
+                let nextIdx = curIdx;
+                if (e.key === 'ArrowRight') {
+                  nextIdx = (curIdx + 1) % tabIds.length;
+                } else if (e.key === 'ArrowLeft') {
+                  nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
+                } else if (e.key === 'Home') {
+                  nextIdx = 0;
+                } else if (e.key === 'End') {
+                  nextIdx = tabIds.length - 1;
+                }
+                e.preventDefault();
+                const nextId = tabIds[nextIdx];
+                if (nextId !== undefined) {
+                  handleSelectTab(nextId);
+                  tabs[nextIdx]?.focus();
+                }
+              }}
               className="flex items-center gap-4 overflow-x-auto overflow-y-hidden no-scrollbar"
             >
               {/* All Tab */}

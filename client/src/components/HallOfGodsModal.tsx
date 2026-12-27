@@ -671,7 +671,7 @@ export function HallOfGodsModal({
                   className={`border px-2 py-1 text-[11px] font-medium transition ${
                     bindingRules.count > 0
                       ? 'cursor-pointer border-[#C8BEA9] bg-[#FFFDF8] text-[#5C5346] hover:border-[#B83B3B] hover:text-[#B83B3B]'
-                      : 'cursor-not-allowed border-[#DFD6C5] bg-[#F1EADC] text-[#9A8E7D]'
+                      : 'cursor-not-allowed border-[#DFD6C5] bg-[#F1EADC] text-[#6B6052]'
                   }`}
                 >
                   清空束缚

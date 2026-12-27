@@ -26,8 +26,16 @@ const FOCUSABLE_SELECTOR = [
   'summary',
 ].join(', ');
 
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+type FocusableDomElement = HTMLElement | SVGElement;
+
+function isFocusableDomElement(el: unknown): el is FocusableDomElement {
+  return el instanceof HTMLElement || el instanceof SVGElement;
+}
+
+function getFocusableElements(container: HTMLElement): FocusableDomElement[] {
+  const candidates = Array.from(container.querySelectorAll<Element>(FOCUSABLE_SELECTOR)).filter(
+    isFocusableDomElement
+  );
   const checkedRadioNames = new Set<string>();
   for (const el of candidates) {
     if (el instanceof HTMLInputElement && el.type === 'radio' && el.name && el.checked) {
@@ -36,7 +44,10 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   }
   return candidates.filter((el) => {
     if (!el.isConnected) return false;
-    if (el.tabIndex < 0) return false;
+    const rawTabIndex = el.getAttribute('tabindex');
+    const parsedTabIndex = rawTabIndex !== null ? Number.parseInt(rawTabIndex, 10) : el.tabIndex;
+    const effectiveTabIndex = Number.isFinite(parsedTabIndex) ? parsedTabIndex : el.tabIndex;
+    if (effectiveTabIndex < 0) return false;
     if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
     try {
       if (el.matches(':disabled')) return false;
@@ -44,7 +55,14 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
       // ignore unsupported selector
     }
     if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
-    if (el.getClientRects().length === 0) return false;
+    if (el.getClientRects().length === 0) {
+      if (el instanceof SVGElement) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 && rect.height <= 0) return false;
+      } else {
+        return false;
+      }
+    }
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     if (
@@ -141,7 +159,7 @@ function getTopmostActiveOverlay(requireModal = false): HTMLElement | null {
   return sorted[sorted.length - 1];
 }
 
-function isModalChromeUtilityButton(el: HTMLElement): boolean {
+function isModalChromeUtilityButton(el: FocusableDomElement): boolean {
   if (el.classList.contains('px-close') || el.classList.contains('px-fullscreen-btn')) {
     return true;
   }
@@ -151,7 +169,7 @@ function isModalChromeUtilityButton(el: HTMLElement): boolean {
 
 interface FocusStackEntry {
   modal: HTMLElement;
-  returnFocusTo: HTMLElement | null;
+  returnFocusTo: FocusableDomElement | null;
 }
 
 function syncButtonState(btn: HTMLButtonElement, isFs: boolean) {
@@ -195,8 +213,8 @@ function getActiveModalOverlays(): HTMLElement[] {
   });
 }
 
-function isRestorableFocusTarget(el: Element | null): el is HTMLElement {
-  if (!(el instanceof HTMLElement)) return false;
+function isRestorableFocusTarget(el: Element | null): el is FocusableDomElement {
+  if (!isFocusableDomElement(el)) return false;
   if (!el.isConnected) return false;
   if (el === document.body || el === document.documentElement) return false;
   if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
@@ -206,7 +224,14 @@ function isRestorableFocusTarget(el: Element | null): el is HTMLElement {
     // ignore unsupported selector
   }
   if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
-  if (el.getClientRects().length === 0) return false;
+  if (el.getClientRects().length === 0) {
+    if (el instanceof SVGElement) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 && rect.height <= 0) return false;
+    } else {
+      return false;
+    }
+  }
   const style = window.getComputedStyle(el);
   if (
     style.display === 'none' ||
@@ -233,8 +258,8 @@ export function GlobalModalFullscreenEnhancer() {
     const abortController = new AbortController();
     const injectedButtons = new Set<HTMLButtonElement>();
     const focusStack: FocusStackEntry[] = [];
-    const pendingReturnFocus = new WeakMap<HTMLElement, HTMLElement>();
-    let lastFocusedEl: HTMLElement | null = null;
+    const pendingReturnFocus = new WeakMap<HTMLElement, FocusableDomElement>();
+    let lastFocusedEl: FocusableDomElement | null = null;
     let suppressEscapeUntilKeyUp = false;
 
     const scheduleResizeDispatch = () => {
@@ -426,17 +451,17 @@ export function GlobalModalFullscreenEnhancer() {
       const replacedReturnTarget =
         removedEntries
           .map((r) => r.entry.returnFocusTo)
-          .find((candidate): candidate is HTMLElement => Boolean(candidate && isRestorableFocusTarget(candidate))) ??
+          .find((candidate): candidate is FocusableDomElement => Boolean(candidate && isRestorableFocusTarget(candidate))) ??
         null;
 
       for (const modal of addedModals) {
-        let returnFocusTo: HTMLElement | null = pendingReturnFocus.get(modal) ?? null;
+        let returnFocusTo: FocusableDomElement | null = pendingReturnFocus.get(modal) ?? null;
         pendingReturnFocus.delete(modal);
 
         if (!returnFocusTo) {
           const activeEl = document.activeElement;
           if (
-            activeEl instanceof HTMLElement &&
+            isFocusableDomElement(activeEl) &&
             activeEl.isConnected &&
             activeEl !== document.body &&
             activeEl !== document.documentElement &&
@@ -449,7 +474,7 @@ export function GlobalModalFullscreenEnhancer() {
             lastFocusedEl !== document.body &&
             lastFocusedEl !== document.documentElement &&
             !modal.contains(lastFocusedEl) &&
-            activeEl instanceof HTMLElement &&
+            isFocusableDomElement(activeEl) &&
             modal.contains(activeEl)
           ) {
             returnFocusTo = lastFocusedEl;
@@ -472,9 +497,9 @@ export function GlobalModalFullscreenEnhancer() {
             const topModal = getTopmostActiveOverlay(true);
             if (topModal && topModal !== modal && !modal.contains(topModal)) return;
             const activeEl = document.activeElement;
-            if (activeEl instanceof HTMLElement && modal.contains(activeEl)) return;
+            if (isFocusableDomElement(activeEl) && modal.contains(activeEl)) return;
             if (
-              activeEl instanceof HTMLElement &&
+              isFocusableDomElement(activeEl) &&
               activeEl !== document.body &&
               activeEl !== document.documentElement
             ) {
@@ -527,7 +552,7 @@ export function GlobalModalFullscreenEnhancer() {
         if (noOtherElementTookFocus) {
           // removedEntries is collected in reverse-pop order (topmost child B -> parent A):
           // walk it to find the first restorable opener allowed by the remaining stack.
-          let target: HTMLElement | null = null;
+          let target: FocusableDomElement | null = null;
           for (const removed of removedEntries) {
             const candidate = removed.entry.returnFocusTo;
             if (!candidate || !isRestorableFocusTarget(candidate)) continue;
@@ -559,7 +584,7 @@ export function GlobalModalFullscreenEnhancer() {
 
     const onFocusIn = (e: FocusEvent) => {
       const target = e.target;
-      if (!(target instanceof HTMLElement)) return;
+      if (!isFocusableDomElement(target)) return;
       const owningModal = target.closest<HTMLElement>(MODAL_OVERLAY_SELECTOR);
       if (
         owningModal &&
@@ -571,7 +596,7 @@ export function GlobalModalFullscreenEnhancer() {
         )
       ) {
         const prev =
-          e.relatedTarget instanceof HTMLElement && !owningModal.contains(e.relatedTarget)
+          isFocusableDomElement(e.relatedTarget) && !owningModal.contains(e.relatedTarget)
             ? e.relatedTarget
             : lastFocusedEl && !owningModal.contains(lastFocusedEl)
               ? lastFocusedEl
@@ -754,8 +779,9 @@ export function GlobalModalFullscreenEnhancer() {
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      const activeEl =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const activeEl = isFocusableDomElement(document.activeElement)
+        ? document.activeElement
+        : null;
       const insideOverlay = Boolean(activeEl && trapOverlay.contains(activeEl));
 
       if (!insideOverlay) {

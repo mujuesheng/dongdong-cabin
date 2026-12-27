@@ -810,6 +810,7 @@ export function TownGuideModal({
   const [liveRev, setLiveRev] = useState(0);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -994,7 +995,7 @@ export function TownGuideModal({
                   title={isLocked ? lockInfo.lockReason : `前往 ${zone.name}`}
                   className={`inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                     isLocked
-                      ? 'border border-[#d8cebc] bg-[#efe8da] text-[#786c5c]'
+                      ? 'border border-[#d8cebc] bg-[#efe8da] text-[#5c5346]'
                       : 'cursor-pointer bg-[#1e6b52] text-[#faf6ee] hover:bg-[#175440]'
                   }`}
                 >
@@ -1076,15 +1077,40 @@ export function TownGuideModal({
             className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 sm:gap-2 sm:px-5"
             role="tablist"
             aria-label="百科指南栏目切换"
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
+              const currentIdx = GUIDE_TABS.findIndex((t) => t.id === activeTab);
+              let nextIdx = -1;
+              if (e.key === 'ArrowRight') {
+                nextIdx = (currentIdx + 1) % GUIDE_TABS.length;
+              } else if (e.key === 'ArrowLeft') {
+                nextIdx = (currentIdx - 1 + GUIDE_TABS.length) % GUIDE_TABS.length;
+              } else if (e.key === 'Home') {
+                nextIdx = 0;
+              } else if (e.key === 'End') {
+                nextIdx = GUIDE_TABS.length - 1;
+              }
+              if (nextIdx >= 0) {
+                e.preventDefault();
+                soundEngine.playClick();
+                setActiveTab(GUIDE_TABS[nextIdx].id);
+                tabButtonRefs.current[nextIdx]?.focus();
+              }
+            }}
           >
-            {GUIDE_TABS.map((tab) => {
+            {GUIDE_TABS.map((tab, idx) => {
               const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabButtonRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  tabIndex={active ? 0 : -1}
                   data-active={active ? 'true' : 'false'}
                   onClick={() => {
                     soundEngine.playClick();
@@ -1362,7 +1388,7 @@ export function TownGuideModal({
                           title={isZoneLocked ? zoneLock?.lockReason : undefined}
                           className={`inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                             isZoneLocked
-                              ? 'border border-[#d8cebc] bg-[#efe8da] text-[#786c5c]'
+                              ? 'border border-[#d8cebc] bg-[#efe8da] text-[#5c5346]'
                               : 'cursor-pointer bg-[#1e6b52] text-[#faf6ee] hover:bg-[#175440]'
                           }`}
                         >

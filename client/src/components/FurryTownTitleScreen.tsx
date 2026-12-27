@@ -1425,7 +1425,7 @@ export function FurryTownTitleScreen({
                     {displayIdentity}
                   </span>
                 </div>
-                <span className="shrink-0 border border-[#2a170b] bg-[#462410] px-1.5 py-0.5 text-[9px] font-black leading-none tracking-wider text-[#fde59c]">
+                <span className="shrink-0 border border-[#2a170b] bg-[#462410] px-1.5 py-0.5 text-[10px] font-black leading-none tracking-wider text-[#fde59c]">
                   存档 {activeSlotId}
                 </span>
               </div>
@@ -1655,7 +1655,7 @@ export function FurryTownTitleScreen({
                               存档 {slot.slotId}
                             </span>
                             {isActive && (
-                              <span className="border-2 border-[#2a170b] bg-[#3bb873] px-1.5 py-0.5 text-[10px] font-black text-[#f3fff8]">
+                              <span className="border-2 border-[#2a170b] bg-[#166534] px-1.5 py-0.5 text-[10px] font-black text-[#f3fff8]">
                                 当前
                               </span>
                             )}

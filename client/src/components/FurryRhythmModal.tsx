@@ -3405,7 +3405,7 @@ export function FurryRhythmModal({
                 width={CANVAS_W}
                 height={CANVAS_H}
                 onPointerDown={handleCanvasPointerDown}
-                className="block h-full w-full select-none"
+                className="block h-full w-full select-none touch-none"
                 style={{ imageRendering: 'pixelated' }}
               />
 

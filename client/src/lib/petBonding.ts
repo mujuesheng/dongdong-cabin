@@ -458,6 +458,10 @@ export function trySavePetBondState(state: PetBondState): { ok: boolean; state: 
       PET_BOND_STORAGE_KEY,
       JSON.stringify(sanitized)
     );
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+      window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
+    }
     return { ok: true, state: sanitized };
   } catch {
     return { ok: false, state: sanitized };

@@ -1581,6 +1581,31 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     };
   }, [open, clearAllTimers]);
 
+  // Reload daily fortune state cleanly when switching or resetting save slots
+  useEffect(() => {
+    const onSaveSlotChanged = () => {
+      clearAllTimers();
+      pendingSpinRef.current = null;
+      confettiRef.current = [];
+      vfxRef.current = [];
+      highlightWedgeRef.current = null;
+      setIsShaking(false);
+      setIsSpinning(false);
+      setCheckInRewardFlash(null);
+      setLastWheelWin(null);
+      setWheelNotice(null);
+      const latest = loadDailyFortuneState();
+      const today = getTodayDateStr();
+      setFortuneState(latest);
+      setHoneyCoins(getTownHoneyCoins());
+      setActiveBlessing(getActiveDailyFortuneBlessing(today));
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [clearAllTimers]);
+
   // Fullscreen-first ESC key dismissal (only when topmost visible dialog)
   useEffect(() => {
     if (!open) return;
@@ -1980,6 +2005,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
           animation: fortuneBlessingGleam 4.2s steps(12) infinite;
         }
         @media (prefers-reduced-motion: reduce) {
+          .fortune-bamboo-shake {
+            animation: none !important;
+          }
           .fortune-blessing-sheen {
             animation: none;
             display: none;

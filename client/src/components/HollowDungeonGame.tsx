@@ -18690,18 +18690,18 @@ export function HollowDungeonGame({
             <div className="min-w-0 flex-1">
               <div className="mb-0.5 flex flex-wrap items-center gap-1">
                 {bossRushInfo.active && (
-                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-300 bg-gradient-to-r from-amber-700 via-rose-700 to-red-800 px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-50">
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-[2px] border border-amber-300 bg-gradient-to-r from-amber-700 via-rose-700 to-red-800 px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-50">
                     <PixelUiIcon name="crown" size={12} />
-                    <span>BOSS RUSH · {bossRushInfo.round}/{bossRushInfo.totalRounds}</span>
+                    <span className="truncate">BOSS RUSH · {bossRushInfo.round}/{bossRushInfo.totalRounds}</span>
                   </span>
                 )}
                 {endlessTowerInfo.active && (
                   <span
                     title={`${stripUiEmojis(endlessTowerInfo.affixName)}：${stripUiEmojis(endlessTowerInfo.affixDesc)}（历史最高：第 ${endlessTowerInfo.bestFloor} 层）`}
-                    className="inline-flex items-center gap-1 rounded-[2px] border border-violet-300 bg-violet-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-violet-50"
+                    className="inline-flex max-w-full items-center gap-1 rounded-[2px] border border-violet-300 bg-violet-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-violet-50"
                   >
                     <PixelUiIcon name="dungeon" size={12} />
-                    <span>无尽 F{endlessTowerInfo.floor} · [{stripUiEmojis(endlessTowerInfo.affixName)}]</span>
+                    <span className="truncate">无尽 F{endlessTowerInfo.floor} · [{stripUiEmojis(endlessTowerInfo.affixName)}]</span>
                   </span>
                 )}
                 {trainingMode && (
@@ -18807,11 +18807,11 @@ export function HollowDungeonGame({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <div className="flex items-center gap-0.5">
+                <div className="flex max-w-full flex-wrap items-center gap-0.5">
                   {Array.from({ length: hud.maxHp }).map((_, i) => (
                     <div
                       key={i}
-                      className={`flex h-4 w-3.5 items-center justify-center border-2 transition-all ${
+                      className={`flex h-4 w-3.5 shrink-0 items-center justify-center border-2 transition-all ${
                         i < hud.hp
                           ? 'border-[#09080f] bg-[#f8fafc] text-[#09080f] shadow-[inset_0_2px_0_#ffffff,inset_0_-2px_0_#94a3b8,0_2px_0_#09080f]'
                           : 'border-[#09080f] bg-[#1a1626] text-[#3f3856] shadow-[inset_0_2px_0_rgba(0,0,0,0.5)]'
@@ -18825,7 +18825,7 @@ export function HollowDungeonGame({
                       <div
                         key={`shield-${i}`}
                         title="星穹护盾（抵挡 1 次伤害）"
-                        className="flex h-4 w-3.5 items-center justify-center border-2 border-[#09080f] bg-[#38bdf8] text-[#09080f] shadow-[inset_0_2px_0_#e0f2fe,inset_0_-2px_0_#0284c7,0_2px_0_#09080f]"
+                        className="flex h-4 w-3.5 shrink-0 items-center justify-center border-2 border-[#09080f] bg-[#38bdf8] text-[#09080f] shadow-[inset_0_2px_0_#e0f2fe,inset_0_-2px_0_#0284c7,0_2px_0_#09080f]"
                       >
                         <PixelUiIcon name="shield" size={10} />
                       </div>
@@ -19121,7 +19121,7 @@ export function HollowDungeonGame({
       {/* ========== TRAINING RANGE LIVE DPS METER & 504-WEAPON SWITCHER ========== */}
       {selectedClass && trainingMode && (
         <div className="px-hud-bar fixed z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[52px] sm:right-2 sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-18.5rem)] [@media(max-height:480px)]:!top-[48px] [@media(max-height:480px)]:!max-w-[calc(100%-18rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 max-sm:top-[calc(50dvh+28.125vw+6px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
-          <div className="flex items-center gap-1.5 text-[10px]">
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-[10px]">
             <div className="flex flex-col items-center rounded-[2px] border border-emerald-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5 [@media(max-height:480px)]:px-1.5">
               <span className="text-[11px] font-bold text-emerald-300/90 [@media(max-height:480px)]:text-[9.5px]">实时秒伤 DPS</span>
               <span className="font-mono text-xs font-black text-emerald-200">

@@ -1090,6 +1090,7 @@ export function PomodoroStudyModal({
   persistedRef.current = persisted;
   const secondsLeftRef = useRef<number>(secondsLeft);
   secondsLeftRef.current = secondsLeft;
+  const remainingMsRef = useRef<number>(getPresetById('focus25').durationSec * 1000);
   const endAtRef = useRef<number | null>(null);
   const completedRef = useRef<boolean>(false);
 
@@ -1121,6 +1122,8 @@ export function PomodoroStudyModal({
   }, [character, pet, ambientMode, running, presetId]);
 
   const activePreset = useMemo(() => getPresetById(presetId), [presetId]);
+  const completedPresetRef = useRef(activePreset);
+  completedPresetRef.current = activePreset;
   const studyRank = useMemo(
     () => getStudyRank(persisted.totalMinutes),
     [persisted.totalMinutes]
@@ -1145,17 +1148,31 @@ export function PomodoroStudyModal({
     return worldBgmEngine.subscribe(setBgmStatus);
   }, [open]);
 
-  // Refresh coin balance & reset transient audio when modal opens/closes
+  // Refresh coin balance, subscribe to live coin changes & reset transient state when modal opens/closes
   useEffect(() => {
     if (open) {
       setCoins(getTownHoneyCoins());
       const loaded = loadPomodoroState();
       persistedRef.current = loaded;
       setPersisted(loaded);
+      setCelebration(null);
+      if (secondsLeftRef.current <= 0) {
+        const resetSec = completedPresetRef.current.durationSec;
+        secondsLeftRef.current = resetSec;
+        remainingMsRef.current = resetSec * 1000;
+        setSecondsLeft(resetSec);
+      }
+      const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+      window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+      return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     } else {
+      if (endAtRef.current !== null && !completedRef.current) {
+        remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      }
       endAtRef.current = null;
       completedRef.current = false;
       setRunning(false);
+      setCelebration(null);
       setAmbientMode('off');
       setTemplateNotice(null);
       synthRef.current?.dispose();
@@ -1277,11 +1294,6 @@ export function PomodoroStudyModal({
   );
 
   // Countdown tick timer (pure wall-clock endAtRef + completedRef; triggers completion outside state updaters)
-  const completedPresetRef = useRef(activePreset);
-  useEffect(() => {
-    completedPresetRef.current = activePreset;
-  }, [activePreset]);
-
   const onCompleteRef = useRef(handleSessionComplete);
   useEffect(() => {
     onCompleteRef.current = handleSessionComplete;
@@ -1289,11 +1301,18 @@ export function PomodoroStudyModal({
 
   useEffect(() => {
     if (!open || !running) {
+      if (endAtRef.current !== null && !completedRef.current) {
+        const rem = Math.max(0, endAtRef.current - Date.now());
+        remainingMsRef.current = rem;
+        const nextSec = Math.ceil(rem / 1000);
+        secondsLeftRef.current = nextSec;
+        setSecondsLeft((prev) => (prev === nextSec ? prev : nextSec));
+      }
       endAtRef.current = null;
       return;
     }
-    const startSec = Math.max(0, secondsLeftRef.current);
-    endAtRef.current = Date.now() + startSec * 1000;
+    const startMs = Math.max(0, remainingMsRef.current);
+    endAtRef.current = Date.now() + startMs;
     completedRef.current = false;
 
     const tick = () => {
@@ -1303,12 +1322,14 @@ export function PomodoroStudyModal({
       if (remainingMs <= 0) {
         completedRef.current = true;
         endAtRef.current = null;
+        remainingMsRef.current = 0;
         window.clearInterval(intervalId);
         setSecondsLeft(0);
         setRunning(false);
         onCompleteRef.current(completedPresetRef.current);
         return;
       }
+      remainingMsRef.current = remainingMs;
       const nextSec = Math.ceil(remainingMs / 1000);
       setSecondsLeft((prev) => (prev === nextSec ? prev : nextSec));
     };
@@ -1319,6 +1340,9 @@ export function PomodoroStudyModal({
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', tick);
+      if (endAtRef.current !== null && !completedRef.current) {
+        remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      }
       endAtRef.current = null;
     };
   }, [open, running]);
@@ -1326,9 +1350,13 @@ export function PomodoroStudyModal({
   // Clean close handler
   const handleClose = useCallback(() => {
     soundEngine.playClick();
+    if (endAtRef.current !== null && !completedRef.current) {
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+    }
     endAtRef.current = null;
     completedRef.current = false;
     setRunning(false);
+    setCelebration(null);
     setAmbientMode('off');
     synthRef.current?.dispose();
     onClose();
@@ -1846,6 +1874,7 @@ export function PomodoroStudyModal({
     completedRef.current = false;
     const next = getPresetById(id);
     secondsLeftRef.current = next.durationSec;
+    remainingMsRef.current = next.durationSec * 1000;
     setPresetId(id);
     setRunning(false);
     setSecondsLeft(next.durationSec);
@@ -1854,8 +1883,9 @@ export function PomodoroStudyModal({
 
   const handleToggleRun = () => {
     soundEngine.playClick();
-    if (!running && secondsLeft <= 0) {
+    if (!running && (secondsLeft <= 0 || remainingMsRef.current <= 0)) {
       secondsLeftRef.current = activePreset.durationSec;
+      remainingMsRef.current = activePreset.durationSec * 1000;
       setSecondsLeft(activePreset.durationSec);
     }
     completedRef.current = false;
@@ -1868,6 +1898,7 @@ export function PomodoroStudyModal({
     endAtRef.current = null;
     completedRef.current = false;
     secondsLeftRef.current = activePreset.durationSec;
+    remainingMsRef.current = activePreset.durationSec * 1000;
     setRunning(false);
     setSecondsLeft(activePreset.durationSec);
     setCelebration(null);
@@ -1983,7 +2014,10 @@ export function PomodoroStudyModal({
   const activeAmbient =
     AMBIENT_OPTIONS.find((o) => o.id === ambientMode) ?? AMBIENT_OPTIONS[0];
 
-  const quickDemoClaimedToday = persisted.quickDemoRewardedDate === getTodayDateKey();
+  const todayDateKey = getTodayDateKey();
+  const quickDemoClaimedToday = persisted.quickDemoRewardedDate === todayDateKey;
+  const quickDemoRewardSuppressed = presetId === 'quick10s' && quickDemoClaimedToday;
+  const todaySessionsCount = persisted.todayDate === todayDateKey ? persisted.todaySessions : 0;
 
   return (
     <div
@@ -2032,7 +2066,7 @@ export function PomodoroStudyModal({
               title="今日已完成的专注番茄钟轮数（每日零点自动重置）"
             >
               <span>
-                今日专注 <strong className="text-[#86efac]">{persisted.todaySessions}</strong> 轮
+                今日专注 <strong className="text-[#86efac]">{todaySessionsCount}</strong> 轮
               </span>
             </span>
             <span className="px-plate hidden shrink-0 whitespace-nowrap py-0.5 text-[10px] tabular-nums md:inline-flex">
@@ -2211,7 +2245,7 @@ export function PomodoroStudyModal({
                     <div className="flex flex-wrap items-center gap-1 text-xs font-black text-[#5c2614]">
                       <PixelUiIcon name={activePreset.icon} size={13} />
                       <span className="truncate">{activePreset.label}</span>
-                      {activePreset.rewardCoins > 0 && (
+                      {activePreset.rewardCoins > 0 && !quickDemoRewardSuppressed && (
                         <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] tabular-nums text-[#9a3412]">
                           <span>+{activePreset.rewardCoins}</span>
                           <PixelUiIcon name="honey" size={11} />
@@ -2222,7 +2256,9 @@ export function PomodoroStudyModal({
                       {running
                         ? activePreset.isBreak
                           ? '闭目养神喝口温水，稍后再战~'
-                          : '保持专注！完成后自动发放蜜罐币奖学金'
+                          : quickDemoRewardSuppressed
+                            ? '10 秒快速体验进行中（今日体验奖已领，可切换 25m 赚蜜罐币）'
+                            : '保持专注！完成后自动发放蜜罐币奖学金'
                         : secondsLeft === 0
                           ? '本轮已圆满完成！点击再开一轮'
                           : '选好白噪音与今日清单，点击开始自习'}
