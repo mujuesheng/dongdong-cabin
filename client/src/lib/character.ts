@@ -652,6 +652,109 @@ const RANDOM_NAMES = [
   '拾光小友', '柴火守望者', '奇遇小客', '晚风行者', '松果收集家',
 ];
 
+const SPECIES_DEFAULT_COLORS: Readonly<Record<CharacterSpecies, { fur: string[]; skin: string[] }>> = {
+  human: {
+    fur: ['#3b2214', '#1e293b', '#92400e', '#ec4899', '#6366f1', '#0ea5e9', '#f59e0b'],
+    skin: ['#fed7aa', '#fde68a', '#f5c7a9'],
+  },
+  fox: {
+    fur: ['#ea580c', '#f97316', '#f8fafc', '#be123c'],
+    skin: ['#fff7ed', '#fef3c7'],
+  },
+  cat: {
+    fur: ['#f59e0b', '#334155', '#f8fafc', '#94a3b8', '#ec4899'],
+    skin: ['#fff7ed', '#fbcfe8'],
+  },
+  bunny: {
+    fur: ['#f8fafc', '#fde68a', '#fbcfe8', '#94a3b8'],
+    skin: ['#fbcfe8', '#fff7ed'],
+  },
+  wolf: {
+    fur: ['#94a3b8', '#64748b', '#334155', '#f8fafc', '#0ea5e9'],
+    skin: ['#f1f5f9', '#e2e8f0'],
+  },
+  bear: {
+    fur: ['#78350f', '#92400e', '#f8fafc', '#b45309'],
+    skin: ['#fde68a', '#fed7aa'],
+  },
+  panda: {
+    fur: ['#f8fafc', '#f1f5f9'],
+    skin: ['#fff7ed', '#f1f5f9'],
+  },
+  dragon: {
+    fur: ['#8b5cf6', '#10b981', '#0ea5e9', '#be123c'],
+    skin: ['#fef08a', '#fde68a', '#f1f5f9'],
+  },
+  deer: {
+    fur: ['#b45309', '#ea580c', '#d69e7a', '#fbcfe8'],
+    skin: ['#fed7aa', '#fff7ed', '#fbcfe8'],
+  },
+  snowleopard: {
+    fur: ['#f8fafc', '#94a3b8', '#0ea5e9'],
+    skin: ['#f1f5f9', '#fff7ed'],
+  },
+  dragonwolf: {
+    fur: ['#94a3b8', '#0ea5e9', '#8b5cf6', '#f8fafc'],
+    skin: ['#f1f5f9', '#fef08a'],
+  },
+  tiger: {
+    fur: ['#ea580c', '#f59e0b', '#f8fafc', '#be123c'],
+    skin: ['#fff7ed', '#fed7aa'],
+  },
+  owl: {
+    fur: ['#b45309', '#f8fafc', '#94a3b8'],
+    skin: ['#fff7ed', '#fde68a'],
+  },
+  corgi: {
+    fur: ['#f59e0b', '#ea580c', '#b45309'],
+    skin: ['#fff7ed', '#fed7aa'],
+  },
+  panther: {
+    fur: ['#1e293b', '#3b2214', '#8b5cf6'],
+    skin: ['#f1f5f9', '#fde68a'],
+  },
+  shiba: {
+    fur: ['#f59e0b', '#ea580c', '#f8fafc'],
+    skin: ['#fff7ed', '#fed7aa'],
+  },
+  raccoon: {
+    fur: ['#94a3b8', '#b45309', '#3b2214'],
+    skin: ['#f1f5f9', '#fed7aa'],
+  },
+  otter: {
+    fur: ['#b45309', '#3b2214', '#94a3b8'],
+    skin: ['#fed7aa', '#fff7ed'],
+  },
+  ramian: {
+    fur: ['#0ea5e9', '#3b82f6'],
+    skin: ['#f1f5f9'],
+  },
+  rf_cui: {
+    fur: ['#2563eb', '#1d4ed8', '#3b82f6'],
+    skin: ['#f8fafc', '#f1f5f9'],
+  },
+  lingxun: {
+    fur: ['#3b6796', '#2563eb', '#0284c7'],
+    skin: ['#f8fafc', '#e0f2fe'],
+  },
+  cuicuisha: {
+    fur: ['#0e2c66', '#1d4ed8', '#0284c7'],
+    skin: ['#f8fafc', '#e0f2fe'],
+  },
+  xiaoyu: {
+    fur: ['#f8fafc', '#7dd3fc', '#1e3a8a'],
+    skin: ['#f8fafc', '#bae6fd'],
+  },
+  dongdong: {
+    fur: ['#f59e0b', '#ea580c', '#fbbf24'],
+    skin: ['#fef3c7', '#fff7ed'],
+  },
+  mingsu: {
+    fur: ['#374151', '#1f2937', '#facc15'],
+    skin: ['#f8fafc', '#fef9c3'],
+  },
+};
+
 export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): CharacterConfig {
   const speciesPool: CharacterSpecies[] = [
     'fox',
@@ -681,117 +784,14 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
   ];
   const species = preferredSpecies || pick(speciesPool);
 
-  const speciesDefaultColors: Record<CharacterSpecies, { fur: string[]; skin: string[] }> = {
-    human: {
-      fur: ['#3b2214', '#1e293b', '#92400e', '#ec4899', '#6366f1', '#0ea5e9', '#f59e0b'],
-      skin: ['#fed7aa', '#fde68a', '#f5c7a9'],
-    },
-    fox: {
-      fur: ['#ea580c', '#f97316', '#f8fafc', '#be123c'],
-      skin: ['#fff7ed', '#fef3c7'],
-    },
-    cat: {
-      fur: ['#f59e0b', '#334155', '#f8fafc', '#94a3b8', '#ec4899'],
-      skin: ['#fff7ed', '#fbcfe8'],
-    },
-    bunny: {
-      fur: ['#f8fafc', '#fde68a', '#fbcfe8', '#94a3b8'],
-      skin: ['#fbcfe8', '#fff7ed'],
-    },
-    wolf: {
-      fur: ['#94a3b8', '#64748b', '#334155', '#f8fafc', '#0ea5e9'],
-      skin: ['#f1f5f9', '#e2e8f0'],
-    },
-    bear: {
-      fur: ['#78350f', '#92400e', '#f8fafc', '#b45309'],
-      skin: ['#fde68a', '#fed7aa'],
-    },
-    panda: {
-      fur: ['#f8fafc', '#f1f5f9'],
-      skin: ['#fff7ed', '#f1f5f9'],
-    },
-    dragon: {
-      fur: ['#8b5cf6', '#10b981', '#0ea5e9', '#be123c'],
-      skin: ['#fef08a', '#fde68a', '#f1f5f9'],
-    },
-    deer: {
-      fur: ['#b45309', '#ea580c', '#d69e7a', '#fbcfe8'],
-      skin: ['#fed7aa', '#fff7ed', '#fbcfe8'],
-    },
-    snowleopard: {
-      fur: ['#f8fafc', '#94a3b8', '#0ea5e9'],
-      skin: ['#f1f5f9', '#fff7ed'],
-    },
-    dragonwolf: {
-      fur: ['#94a3b8', '#0ea5e9', '#8b5cf6', '#f8fafc'],
-      skin: ['#f1f5f9', '#fef08a'],
-    },
-    tiger: {
-      fur: ['#ea580c', '#f59e0b', '#f8fafc', '#be123c'],
-      skin: ['#fff7ed', '#fed7aa'],
-    },
-    owl: {
-      fur: ['#b45309', '#f8fafc', '#94a3b8'],
-      skin: ['#fff7ed', '#fde68a'],
-    },
-    corgi: {
-      fur: ['#f59e0b', '#ea580c', '#b45309'],
-      skin: ['#fff7ed', '#fed7aa'],
-    },
-    panther: {
-      fur: ['#1e293b', '#3b2214', '#8b5cf6'],
-      skin: ['#f1f5f9', '#fde68a'],
-    },
-    shiba: {
-      fur: ['#f59e0b', '#ea580c', '#f8fafc'],
-      skin: ['#fff7ed', '#fed7aa'],
-    },
-    raccoon: {
-      fur: ['#94a3b8', '#b45309', '#3b2214'],
-      skin: ['#f1f5f9', '#fed7aa'],
-    },
-    otter: {
-      fur: ['#b45309', '#3b2214', '#94a3b8'],
-      skin: ['#fed7aa', '#fff7ed'],
-    },
-    ramian: {
-      fur: ['#0ea5e9', '#3b82f6'],
-      skin: ['#f1f5f9'],
-    },
-    rf_cui: {
-      fur: ['#2563eb', '#1d4ed8', '#3b82f6'],
-      skin: ['#f8fafc', '#f1f5f9'],
-    },
-    lingxun: {
-      fur: ['#3b6796', '#2563eb', '#0284c7'],
-      skin: ['#f8fafc', '#e0f2fe'],
-    },
-    cuicuisha: {
-      fur: ['#0e2c66', '#1d4ed8', '#0284c7'],
-      skin: ['#f8fafc', '#e0f2fe'],
-    },
-    xiaoyu: {
-      fur: ['#f8fafc', '#7dd3fc', '#1e3a8a'],
-      skin: ['#f8fafc', '#bae6fd'],
-    },
-    dongdong: {
-      fur: ['#f59e0b', '#ea580c', '#fbbf24'],
-      skin: ['#fef3c7', '#fff7ed'],
-    },
-    mingsu: {
-      fur: ['#374151', '#1f2937', '#facc15'],
-      skin: ['#f8fafc', '#fef9c3'],
-    },
-  };
-
   const num = Math.floor(100 + Math.random() * 900);
   return {
     nickname: `${pick(RANDOM_NAMES)}#${num}`,
     mode: 'procedural',
     species,
     hairStyle: 'short',
-    hairColor: speciesDefaultColors[species].fur[0],
-    skinColor: speciesDefaultColors[species].skin[0],
+    hairColor: SPECIES_DEFAULT_COLORS[species].fur[0],
+    skinColor: SPECIES_DEFAULT_COLORS[species].skin[0],
     outfitStyle: pick(['hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber'] as const),
     outfitColor: 'native',
     pantsColor: 'native',
@@ -909,74 +909,16 @@ export function updateSpeciesNickname(prev: CharacterConfig, rawInput: string): 
   };
 }
 
-export function loadOrCreateCharacter(): CharacterConfig {
-  try {
-    const raw = localStorage.getItem(CHAR_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.species) {
-        let changed = false;
-        if (parsed.species === 'human') {
-          parsed.species = 'fox';
-          parsed.hairColor = '#ea580c';
-          parsed.skinColor = '#fff7ed';
-          changed = true;
-        }
-        if (parsed.mode !== 'procedural') {
-          parsed.mode = 'procedural';
-          changed = true;
-        }
-        if (parsed.outfitColor !== 'native') {
-          parsed.outfitColor = 'native';
-          changed = true;
-        }
-        if (parsed.pantsColor !== 'native') {
-          parsed.pantsColor = 'native';
-          changed = true;
-        }
-        if (parsed.accessory && parsed.accessory !== 'none') {
-          parsed.accessory = 'none';
-          changed = true;
-        }
-        const sp = parsed.species as CharacterSpecies;
-        const nextMap: Partial<Record<CharacterSpecies, string>> = {
-          ...(parsed.speciesNicknames && typeof parsed.speciesNicknames === 'object'
-            ? parsed.speciesNicknames
-            : {}),
-        };
-        if (isSpeciesNicknameLocked(sp)) {
-          const lockedName = LOCKED_CHARACTER_NAMES[sp]!;
-          if (parsed.nickname !== lockedName) {
-            parsed.nickname = lockedName;
-            changed = true;
-          }
-        } else {
-          const curName = typeof parsed.nickname === 'string' ? parsed.nickname.trim() : '';
-          if (curName && !nextMap[sp] && curName !== DEFAULT_CHARACTER_NAMES[sp]) {
-            nextMap[sp] = curName;
-            changed = true;
-          }
-          const resolved = resolveSpeciesNickname(sp, nextMap);
-          if (parsed.nickname !== resolved) {
-            parsed.nickname = resolved;
-            changed = true;
-          }
-        }
-        if (!parsed.speciesNicknames) {
-          parsed.speciesNicknames = nextMap;
-          changed = true;
-        } else {
-          parsed.speciesNicknames = nextMap;
-        }
-        if (changed) saveCharacter(parsed as CharacterConfig);
-        return parsed as CharacterConfig;
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const VALID_CHARACTER_SPECIES_SET = new Set<CharacterSpecies>(
+  SPECIES_OPTIONS.map((opt) => opt.id)
+);
+const VALID_HAIR_STYLE_SET = new Set<HairStyle>(['short', 'ahoge', 'twintails', 'curly', 'bob']);
+const VALID_OUTFIT_STYLE_SET = new Set<OutfitStyle>(OUTFIT_OPTIONS.map((opt) => opt.id));
+
+function createDefaultCharacterConfig(): CharacterConfig {
   if (EDITION.isPureGame) {
-    const freshPureGame: CharacterConfig = {
+    return {
       nickname: '阿绒',
       speciesNicknames: { fox: '阿绒' },
       mode: 'procedural',
@@ -990,9 +932,8 @@ export function loadOrCreateCharacter(): CharacterConfig {
       accessory: 'none',
       customSpriteDataUrl: null,
     };
-    return freshPureGame;
   }
-  const fresh: CharacterConfig = {
+  return {
     nickname: '东东',
     speciesNicknames: {},
     mode: 'procedural',
@@ -1006,14 +947,122 @@ export function loadOrCreateCharacter(): CharacterConfig {
     accessory: 'none',
     customSpriteDataUrl: null,
   };
-  return fresh;
+}
+
+export function sanitizeCharacterConfig(raw: unknown): CharacterConfig {
+  const fallback = createDefaultCharacterConfig();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return fallback;
+  }
+  const obj = raw as Record<string, unknown>;
+
+  const wasLegacyHuman = obj.species === 'human';
+  let species: CharacterSpecies;
+  if (wasLegacyHuman) {
+    species = 'fox';
+  } else if (
+    typeof obj.species === 'string' &&
+    VALID_CHARACTER_SPECIES_SET.has(obj.species as CharacterSpecies)
+  ) {
+    species = obj.species as CharacterSpecies;
+  } else {
+    species = fallback.species;
+  }
+
+  const speciesColors = SPECIES_DEFAULT_COLORS[species] ?? SPECIES_DEFAULT_COLORS.fox;
+  const hairColor = wasLegacyHuman
+    ? '#ea580c'
+    : typeof obj.hairColor === 'string' && HEX_COLOR_RE.test(obj.hairColor)
+      ? obj.hairColor
+      : speciesColors.fur[0];
+  const skinColor = wasLegacyHuman
+    ? '#fff7ed'
+    : typeof obj.skinColor === 'string' && HEX_COLOR_RE.test(obj.skinColor)
+      ? obj.skinColor
+      : speciesColors.skin[0];
+
+  const hairStyle: HairStyle =
+    typeof obj.hairStyle === 'string' && VALID_HAIR_STYLE_SET.has(obj.hairStyle as HairStyle)
+      ? (obj.hairStyle as HairStyle)
+      : 'short';
+  const outfitStyle: OutfitStyle =
+    typeof obj.outfitStyle === 'string' && VALID_OUTFIT_STYLE_SET.has(obj.outfitStyle as OutfitStyle)
+      ? (obj.outfitStyle as OutfitStyle)
+      : 'hoodie';
+
+  // Player recolor & accessories remain permanently disabled ('native' / 'none' / 'procedural').
+  const outfitColor = 'native';
+  const pantsColor = 'native';
+
+  const nextMap: Partial<Record<CharacterSpecies, string>> = {};
+  if (
+    obj.speciesNicknames &&
+    typeof obj.speciesNicknames === 'object' &&
+    !Array.isArray(obj.speciesNicknames)
+  ) {
+    for (const [key, val] of Object.entries(obj.speciesNicknames as Record<string, unknown>)) {
+      if (
+        VALID_CHARACTER_SPECIES_SET.has(key as CharacterSpecies) &&
+        !isSpeciesNicknameLocked(key as CharacterSpecies) &&
+        typeof val === 'string'
+      ) {
+        const trimmed = val.trim();
+        if (trimmed && trimmed !== DEFAULT_CHARACTER_NAMES[key as CharacterSpecies]) {
+          nextMap[key as CharacterSpecies] = trimmed;
+        }
+      }
+    }
+  }
+
+  let nickname: string;
+  if (isSpeciesNicknameLocked(species)) {
+    nickname = LOCKED_CHARACTER_NAMES[species]!;
+  } else {
+    const curName = typeof obj.nickname === 'string' ? obj.nickname.trim() : '';
+    if (curName && !nextMap[species] && curName !== DEFAULT_CHARACTER_NAMES[species]) {
+      nextMap[species] = curName;
+    }
+    nickname = resolveSpeciesNickname(species, nextMap);
+  }
+
+  return {
+    nickname,
+    speciesNicknames: nextMap,
+    mode: 'procedural',
+    species,
+    hairStyle,
+    hairColor,
+    skinColor,
+    outfitStyle,
+    outfitColor,
+    pantsColor,
+    accessory: 'none',
+    customSpriteDataUrl: null,
+  };
+}
+
+export function loadOrCreateCharacter(): CharacterConfig {
+  try {
+    const raw = localStorage.getItem(CHAR_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const sanitized = sanitizeCharacterConfig(parsed);
+        if (JSON.stringify(sanitized) !== raw) {
+          saveCharacter(sanitized);
+        }
+        return sanitized;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return createDefaultCharacterConfig();
 }
 
 export function saveCharacter(cfg: CharacterConfig) {
   try {
-    const normalized: CharacterConfig = isSpeciesNicknameLocked(cfg.species)
-      ? { ...cfg, nickname: LOCKED_CHARACTER_NAMES[cfg.species]! }
-      : cfg;
+    const normalized = sanitizeCharacterConfig(cfg);
     localStorage.setItem(CHAR_STORAGE_KEY, JSON.stringify(normalized));
   } catch {
     // ignore quota errors
@@ -1084,8 +1133,10 @@ export function loadExplorationProgress(): string[] {
   try {
     const raw = localStorage.getItem(EXPLORE_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((x): x is string => typeof x === 'string');
+      }
     }
   } catch {
     // ignore

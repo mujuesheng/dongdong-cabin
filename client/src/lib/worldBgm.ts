@@ -20,6 +20,7 @@ import {
 import type { FurnitureStyleId } from './world';
 import { EDITION } from './editionConfig';
 import {
+  getActiveInstanceAmbient,
   setInstanceAmbientMuted,
   syncInstanceAmbientVolume,
 } from './instanceAmbientAudio';
@@ -321,7 +322,10 @@ class WorldBgmEngine {
       // Guard HTML5 audio errors
     }
     try {
-      syncInstanceAmbientVolume(this.ambienceVolume);
+      const activeAmbient = getActiveInstanceAmbient();
+      if (activeAmbient && activeAmbient.startsWith('town_')) {
+        syncInstanceAmbientVolume(Math.max(0, Math.min(1, this.ambienceVolume * 0.72)));
+      }
     } catch {
       // Guard external ambient volume sync
     }
@@ -481,7 +485,7 @@ class WorldBgmEngine {
       this.syncNightAmbience(0.08);
     }
     if (patch.muted !== undefined) {
-      this.applyEffectiveMuteState(0.14);
+      this.applyEffectiveMuteState(0.14, true);
     } else if (changed) {
       this.syncAutoAdvanceTimer();
       this.emit();
@@ -1450,7 +1454,20 @@ class WorldBgmEngine {
 
   public dispose(): void {
     this.isPlaying = false;
+    const hadExternalMute = this.externalMuteSources.size > 0;
     this.externalMuteSources.clear();
+    if (hadExternalMute) {
+      try {
+        dungeonBgmEngine.setExternalMuted(false);
+      } catch {
+        // Guard dungeon BGM external mute reset
+      }
+      try {
+        lyingFlatBgm.setExternalMuted(false);
+      } catch {
+        // Guard dorm BGM external mute reset
+      }
+    }
     this.legacyBgmActive = false;
     this.ducked = false;
     if (this.legacyBgmCleanup) {
@@ -1501,15 +1518,35 @@ class WorldBgmEngine {
     return this.muted;
   }
 
-  private applyEffectiveMuteState(rampSec = 0.14): void {
+  private applyEffectiveMuteState(rampSec = 0.14, globalMuteChanged = false): void {
     const effectiveMuted = this.isEffectivelyMuted();
+    const externalMuted = this.externalMuteSources.size > 0;
     try {
       this.player.setMuted(effectiveMuted, rampSec);
     } catch {
       // Guard HTML5 audio mute errors
     }
     try {
-      setInstanceAmbientMuted(effectiveMuted);
+      dungeonBgmEngine.setExternalMuted(externalMuted);
+    } catch {
+      // Guard dungeon BGM external mute sync
+    }
+    try {
+      lyingFlatBgm.setExternalMuted(externalMuted);
+    } catch {
+      // Guard dorm BGM external mute sync
+    }
+    try {
+      const activeAmbient = getActiveInstanceAmbient();
+      const isTownAmbient = Boolean(activeAmbient && activeAmbient.startsWith('town_'));
+      const globalMuted = this.muted || this.externalMuteSources.has('android_background');
+      if (isTownAmbient) {
+        setInstanceAmbientMuted(effectiveMuted);
+      } else if (effectiveMuted && globalMuted) {
+        setInstanceAmbientMuted(true);
+      } else if (!effectiveMuted && globalMuteChanged && !globalMuted) {
+        setInstanceAmbientMuted(false);
+      }
     } catch {
       // Guard external ambient mute sync
     }
@@ -1533,7 +1570,7 @@ class WorldBgmEngine {
     this.muted = next;
     this.savePersistence();
     this.dispatchBgmPrefsSync();
-    this.applyEffectiveMuteState(0.14);
+    this.applyEffectiveMuteState(0.14, true);
     this.syncSubBgmEngines({ muted: next });
   }
 
@@ -1554,8 +1591,9 @@ class WorldBgmEngine {
     }
     if (this.externalMuteSources.size === prevSize) return;
     const isNowMuted = this.externalMuteSources.size > 0;
-    if (wasMuted !== isNowMuted) {
-      this.applyEffectiveMuteState(0.14);
+    const isAndroidBg = key === 'android_background';
+    if (wasMuted !== isNowMuted || isAndroidBg) {
+      this.applyEffectiveMuteState(0.14, isAndroidBg);
     } else {
       this.emit();
     }
@@ -1601,7 +1639,10 @@ class WorldBgmEngine {
     this.ambienceVolume = clamp(vol, 0, 1);
     this.savePersistence();
     try {
-      syncInstanceAmbientVolume(this.ambienceVolume);
+      const activeAmbient = getActiveInstanceAmbient();
+      if (activeAmbient && activeAmbient.startsWith('town_')) {
+        syncInstanceAmbientVolume(Math.max(0, Math.min(1, this.ambienceVolume * 0.72)));
+      }
     } catch {
       // Guard external ambient volume sync
     }

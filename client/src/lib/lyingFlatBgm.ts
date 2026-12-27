@@ -41,6 +41,7 @@ export interface LyingFlatBgmStatus {
   title: string;
   moodLabel: string;
   muted: boolean;
+  externalMuted?: boolean;
   volume: number;
   playing: boolean;
 }
@@ -684,6 +685,7 @@ class LyingFlatBgmEngine {
   private currentMood: LyingFlatBgmMood = 'countdown';
   private desiredMood: LyingFlatBgmMood | null = null;
   private muted = false;
+  private externalMuted = false;
   private volume = 0.42;
   private isRunning = false;
   private syncingPrefs = false;
@@ -781,18 +783,23 @@ class LyingFlatBgmEngine {
     };
   }
 
+  private isEffectivelyMuted(): boolean {
+    return this.muted || this.externalMuted;
+  }
+
   public reloadPersistence(): void {
     this.loadPersistence();
+    const effectiveMuted = this.isEffectivelyMuted();
     try {
       this.studioPlayer.setVolume(this.volume);
-      this.studioPlayer.setMuted(this.muted);
+      this.studioPlayer.setMuted(effectiveMuted);
     } catch {
       // Guard HTML5 audio errors
     }
     if (this.ctx && this.ctx.state !== 'closed') {
       const now = this.ctx.currentTime;
       if (this.bgmMasterGain) {
-        this.rampParamSmooth(this.bgmMasterGain.gain, now, this.muted ? 0 : this.volume, 0.14);
+        this.rampParamSmooth(this.bgmMasterGain.gain, now, effectiveMuted ? 0 : this.volume, 0.14);
       }
       if (this.sfxMasterGain) {
         this.rampParamSmooth(this.sfxMasterGain.gain, now, this.computeSfxGain(), 0.04);
@@ -897,8 +904,9 @@ class LyingFlatBgmEngine {
       title: meta.title,
       moodLabel: meta.moodLabel,
       muted: this.muted,
+      externalMuted: this.externalMuted,
       volume: this.volume,
-      playing: this.isRunning && !this.muted && this.volume > 0.001,
+      playing: this.isRunning && !this.isEffectivelyMuted() && this.volume > 0.001,
     };
   }
 
@@ -961,7 +969,8 @@ class LyingFlatBgmEngine {
         masterWarmth.Q.value = 0.5;
 
         const bgmMasterGain = ctx.createGain();
-        bgmMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0.0001 : this.volume;
+        bgmMasterGain.gain.value =
+          this.isEffectivelyMuted() || this.volume <= 0.001 ? 0.0001 : this.volume;
 
         const sfxMasterGain = ctx.createGain();
         sfxMasterGain.gain.value = this.computeSfxGain();
@@ -1135,9 +1144,30 @@ class LyingFlatBgmEngine {
     param.linearRampToValueAtTime(target, now + safeDur);
   }
 
+  public setExternalMuted(muted: boolean): void {
+    const next = Boolean(muted);
+    if (this.externalMuted === next) return;
+    this.externalMuted = next;
+    const effectiveMuted = this.isEffectivelyMuted();
+    try {
+      this.studioPlayer.setMuted(effectiveMuted);
+    } catch {
+      // Guard HTML5 audio errors
+    }
+    if (this.ctx && this.bgmMasterGain && this.ctx.state !== 'closed') {
+      const now = this.ctx.currentTime;
+      this.rampParamSmooth(this.bgmMasterGain.gain, now, effectiveMuted ? 0 : this.volume, 0.14);
+    }
+    if (!effectiveMuted && this.desiredMood && !this.isRunning) {
+      this.setMood(this.desiredMood, 0.7);
+    }
+    this.emit();
+  }
+
   public setMuted(mute: boolean, fromSync = false): void {
     this.muted = Boolean(mute);
-    this.studioPlayer.setMuted(this.muted);
+    const effectiveMuted = this.isEffectivelyMuted();
+    this.studioPlayer.setMuted(effectiveMuted);
     try {
       window.localStorage.setItem(STORAGE_MUTE_KEY, this.muted ? '1' : '0');
     } catch {
@@ -1145,9 +1175,9 @@ class LyingFlatBgmEngine {
     }
     if (this.ctx && this.bgmMasterGain) {
       const now = this.ctx.currentTime;
-      this.rampParamSmooth(this.bgmMasterGain.gain, now, this.muted ? 0 : this.volume, 0.14);
+      this.rampParamSmooth(this.bgmMasterGain.gain, now, effectiveMuted ? 0 : this.volume, 0.14);
     }
-    if (!this.muted && this.desiredMood && !this.isRunning) {
+    if (!effectiveMuted && this.desiredMood && !this.isRunning) {
       this.setMood(this.desiredMood, 0.7);
     }
     if (!fromSync && !this.syncingPrefs) {
@@ -1175,7 +1205,7 @@ class LyingFlatBgmEngine {
     } catch {
       // ignore
     }
-    if (this.ctx && this.bgmMasterGain && !this.muted) {
+    if (this.ctx && this.bgmMasterGain && !this.isEffectivelyMuted()) {
       const now = this.ctx.currentTime;
       this.rampParamSmooth(this.bgmMasterGain.gain, now, this.volume, 0.08);
     }
@@ -1280,7 +1310,7 @@ class LyingFlatBgmEngine {
     this.currentMood = mood;
     this.isRunning = true;
     this.studioPlayer.setVolume(this.volume);
-    this.studioPlayer.setMuted(this.muted);
+    this.studioPlayer.setMuted(this.isEffectivelyMuted());
     this.studioPlayer.play(DORM_STUDIO_TRACKS[mood], Math.max(0.15, crossfadeSec));
     this.emit();
   }
@@ -1312,6 +1342,7 @@ class LyingFlatBgmEngine {
   public dispose(): void {
     this.isRunning = false;
     this.desiredMood = null;
+    this.externalMuted = false;
     this.hiddenSuspendedCtx = false;
     this.studioPlayer.dispose();
 

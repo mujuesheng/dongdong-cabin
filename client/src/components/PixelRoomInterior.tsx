@@ -4007,13 +4007,13 @@ export function PixelRoomInterior({
           <div className="px-hud-bar relative w-full max-w-md justify-between">
             <div className="relative">
               {emotePickerOpen && (
-                <div className="stardew-wood absolute bottom-full left-0 mb-2 flex w-40 flex-col gap-1 p-1.5">
+                <div className="stardew-wood absolute bottom-full left-0 mb-2 flex max-h-[calc(100dvh-120px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:460px)]:grid [@media(max-height:460px)]:w-72 [@media(max-height:460px)]:grid-cols-2">
                   {PLAYER_EMOTES.map((em) => (
                     <button
                       key={em.id}
                       type="button"
                       onClick={() => triggerPlayerEmote(em.id)}
-                      className="px-btn justify-between px-2 py-1 text-left max-md:!min-h-9"
+                      className="px-btn shrink-0 justify-between px-2 py-1 text-left max-md:!min-h-9"
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <PixelUiIcon
@@ -4084,13 +4084,13 @@ export function PixelRoomInterior({
         <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.6rem,var(--safe-bottom))] z-20 hidden !gap-1 !px-1.5 !py-1 md:inline-flex">
           <div className="relative">
             {emotePickerOpen && (
-              <div className="stardew-wood absolute right-0 bottom-full mb-2 flex w-40 flex-col gap-1 p-1.5">
+              <div className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5">
                 {PLAYER_EMOTES.map((em) => (
                   <button
                     key={em.id}
                     type="button"
                     onClick={() => triggerPlayerEmote(em.id)}
-                    className="px-btn justify-between px-2 py-1 text-left"
+                    className="px-btn shrink-0 justify-between px-2 py-1 text-left"
                   >
                     <span className="flex items-center gap-1.5">
                       <PixelUiIcon
@@ -4157,7 +4157,7 @@ export function PixelRoomInterior({
 
       {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
       {activeAction && !activeAction.durationMs && !resting && !dialogue && (
-        <div className="stardew-wood fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 md:bottom-[max(1rem,var(--safe-bottom))] md:flex-nowrap md:gap-2">
+        <div className="stardew-wood fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] md:flex-nowrap md:gap-2 [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
           <PixelUiIcon name="sparkle" size={12} />
           <span className="truncate text-xs font-black text-[#3d2210]">
             {stripLeadingEmoji(activeAction.label)}

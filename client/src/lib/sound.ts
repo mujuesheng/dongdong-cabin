@@ -8,6 +8,7 @@ const WORLD_BGM_PREFS_EVENT = 'dongdong:world-bgm-prefs';
 const RELOAD_AUDIO_PREFS_EVENT = 'furrytown:reload-audio-prefs';
 const DEFAULT_SFX_VOLUME = 0.8;
 const DEFAULT_BGM_VOLUME = 0.72;
+const MAX_SYNTH_VOICES = 16;
 
 function clampUnit(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -18,8 +19,11 @@ export type FootstepSurface = 'grass' | 'wood' | 'stone' | 'sand' | 'snow' | 'wa
 class PixelSoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private bgmGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private activeSynthVoices = 0;
+  private synthVoiceTimers = new Set<number>();
   private lastFootstepAt = 0;
   private lastSfxAt = new Map<string, number>();
   private lastOggAt = new Map<string, number>();
@@ -412,11 +416,50 @@ class PixelSoundEngine {
     }
   }
 
+  private clearSynthVoiceTimers(): void {
+    if (typeof window !== 'undefined') {
+      for (const timerId of this.synthVoiceTimers) {
+        window.clearTimeout(timerId);
+      }
+    }
+    this.synthVoiceTimers.clear();
+  }
+
+  private acquireSynthVoice(fallbackDelaySec: number): () => void {
+    this.activeSynthVoices += 1;
+    let released = false;
+    let fallbackTimer: number | null = null;
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (fallbackTimer !== null) {
+        if (typeof window !== 'undefined') {
+          window.clearTimeout(fallbackTimer);
+        }
+        this.synthVoiceTimers.delete(fallbackTimer);
+        fallbackTimer = null;
+      }
+      this.activeSynthVoices = Math.max(0, this.activeSynthVoices - 1);
+    };
+    if (typeof window !== 'undefined') {
+      const safeMs = Math.max(80, Math.ceil(fallbackDelaySec * 1000));
+      fallbackTimer = window.setTimeout(() => {
+        fallbackTimer = null;
+        release();
+      }, safeMs);
+      this.synthVoiceTimers.add(fallbackTimer);
+    }
+    return release;
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
+      this.clearSynthVoiceTimers();
+      this.activeSynthVoices = 0;
       this.ctx = null;
       this.masterGain = null;
+      this.compressor = null;
       this.bgmGain = null;
       this.noiseBuffer = null;
       this.ctxSuspendedByVisibility = false;
@@ -439,10 +482,25 @@ class PixelSoundEngine {
       }
       try {
         const now = ctx.currentTime;
+        let compressor: DynamicsCompressorNode | null = null;
+        if (typeof ctx.createDynamicsCompressor === 'function') {
+          try {
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.setValueAtTime(-14, now);
+            comp.knee.setValueAtTime(16, now);
+            comp.ratio.setValueAtTime(6, now);
+            comp.attack.setValueAtTime(0.003, now);
+            comp.release.setValueAtTime(0.12, now);
+            comp.connect(ctx.destination);
+            compressor = comp;
+          } catch {
+            compressor = null;
+          }
+        }
         const effectiveVol = this.getEffectiveSfxVolume();
         const master = ctx.createGain();
         master.gain.setValueAtTime(effectiveVol <= 0.001 ? 0.0001 : effectiveVol, now);
-        master.connect(ctx.destination);
+        master.connect(compressor ?? ctx.destination);
 
         const bgmBus = ctx.createGain();
         bgmBus.gain.setValueAtTime(this.isBgmAudible() ? this.bgmVolume : 0.0001, now);
@@ -450,10 +508,12 @@ class PixelSoundEngine {
 
         this.ctx = ctx;
         this.masterGain = master;
+        this.compressor = compressor;
         this.bgmGain = bgmBus;
       } catch {
         this.ctx = null;
         this.masterGain = null;
+        this.compressor = null;
         this.bgmGain = null;
         this.noiseBuffer = null;
         try {
@@ -480,7 +540,7 @@ class PixelSoundEngine {
     return this.ctx;
   }
 
-  private playTone(
+  public playTone(
     freq: number,
     duration: number,
     type: OscillatorType = 'triangle',
@@ -498,10 +558,12 @@ class PixelSoundEngine {
       effectiveVol = this.getEffectiveSfxVolume();
       if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
     }
+    if (this.activeSynthVoices >= MAX_SYNTH_VOICES) return;
 
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
 
+    let releaseVoice: (() => void) | null = null;
     try {
       const dest = targetBus ?? this.masterGain ?? ctx.destination;
       const voiceVol = Math.max(
@@ -528,7 +590,10 @@ class PixelSoundEngine {
 
       osc.connect(gain);
       gain.connect(dest);
+      releaseVoice = this.acquireSynthVoice(safeDelay + safeDur + 0.12);
+      const release = releaseVoice;
       osc.onended = () => {
+        release();
         try {
           osc.disconnect();
           gain.disconnect();
@@ -539,6 +604,7 @@ class PixelSoundEngine {
       osc.start(now);
       osc.stop(now + safeDur + 0.02);
     } catch {
+      releaseVoice?.();
       // Guard blocked or closed AudioContext races
     }
   }
@@ -572,9 +638,11 @@ class PixelSoundEngine {
     if (!this.isAudible()) return;
     const effectiveVol = this.getEffectiveSfxVolume();
     if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
+    if (this.activeSynthVoices >= MAX_SYNTH_VOICES) return;
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
 
+    let releaseVoice: (() => void) | null = null;
     try {
       const dest = this.masterGain ?? ctx.destination;
       const voiceVol = Math.max(0.0002, this.masterGain ? volume : volume * effectiveVol);
@@ -599,7 +667,10 @@ class PixelSoundEngine {
 
       osc.connect(gain);
       gain.connect(dest);
+      releaseVoice = this.acquireSynthVoice(safeDelay + safeDur + 0.12);
+      const release = releaseVoice;
       osc.onended = () => {
+        release();
         try {
           osc.disconnect();
           gain.disconnect();
@@ -610,6 +681,7 @@ class PixelSoundEngine {
       osc.start(now);
       osc.stop(now + safeDur + 0.02);
     } catch {
+      releaseVoice?.();
       // Guard blocked or closed AudioContext races
     }
   }
@@ -625,9 +697,11 @@ class PixelSoundEngine {
     if (!this.isAudible()) return;
     const effectiveVol = this.getEffectiveSfxVolume();
     if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
+    if (this.activeSynthVoices >= MAX_SYNTH_VOICES) return;
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
 
+    let releaseVoice: (() => void) | null = null;
     try {
       const buf = this.getNoiseBuffer(ctx);
       if (!buf) return;
@@ -655,7 +729,10 @@ class PixelSoundEngine {
       src.connect(filter);
       filter.connect(gain);
       gain.connect(dest);
+      releaseVoice = this.acquireSynthVoice(safeDelay + safeDur + 0.12);
+      const release = releaseVoice;
       src.onended = () => {
+        release();
         try {
           src.disconnect();
           filter.disconnect();
@@ -669,6 +746,7 @@ class PixelSoundEngine {
       src.start(now, offset);
       src.stop(now + safeDur + 0.02);
     } catch {
+      releaseVoice?.();
       // Guard blocked or closed AudioContext races
     }
   }
@@ -693,6 +771,7 @@ class PixelSoundEngine {
 
   public playCatMeow() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('cat_meow', 90)) return;
     if (this.safePlayEarshot('pet_chirp', 0.88)) return;
     this.playTone(740, 0.09, 'triangle', 0.06, 0);
     this.playTone(987.77, 0.13, 'sine', 0.06, 0.07);
@@ -763,6 +842,7 @@ class PixelSoundEngine {
 
   public playBossRoar() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('boss_roar', 120)) return;
     if (this.safePlayEarshot('boss_roar', 0.95)) return;
     // Deep ominous sub-bass growl + gritty mid-roar sweep
     this.playPitchSweep(140, 44, 0.42, 'sawtooth', 0.085, 0);
@@ -835,6 +915,7 @@ class PixelSoundEngine {
 
   public playLevelUp() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('level_up', 100)) return;
     if (this.safePlayEarshot('level_up', 0.95)) return;
     this.playSecretUnlock();
   }
@@ -950,6 +1031,7 @@ class PixelSoundEngine {
 
   public playBellChime() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('bell_chime', 80)) return;
     if (this.safePlayEarshot('bell_chime', 0.94)) return;
     // Clear windchime harmonic bell
     this.playTone(1318.51, 0.28, 'sine', 0.042, 0);
@@ -1018,6 +1100,7 @@ class PixelSoundEngine {
   /** Expanding sub-bass shockwave + ominous phase roar for Boss P2/P3 awakening. */
   public playBossPhaseShockwave() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('boss_phase_shockwave', 120)) return;
     this.playPitchSweep(130, 38, 0.48, 'sawtooth', 0.085, 0);
     this.playPitchSweep(310, 88, 0.42, 'triangle', 0.058, 0.04);
     this.playFilteredNoise(0.38, 'lowpass', 880, 1.2, 0.07, 0);
@@ -1049,6 +1132,7 @@ class PixelSoundEngine {
   /** Warm 4-note secret arpeggio when discovering a cross-scene Friend Cameo Easter Egg. */
   public playEasterEggChime() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('easter_egg_chime', 100)) return;
     this.playTone(587.33, 0.11, 'triangle', 0.048, 0);
     this.playTone(739.99, 0.11, 'triangle', 0.048, 0.075);
     this.playTone(880.0, 0.14, 'sine', 0.052, 0.15);
@@ -1102,6 +1186,7 @@ class PixelSoundEngine {
 
   public playSecretUnlock() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('secret_unlock', 100)) return;
     if (this.safePlayEarshot('bounty_stamp', 0.92)) return;
     if (this.playPixelSfx('achievement', 0.9)) return;
     this.playTone(523.25, 0.09, 'square', 0.04, 0);
@@ -1148,6 +1233,7 @@ class PixelSoundEngine {
 
   public playHeal() {
     if (!this.isAudible()) return;
+    if (!this.canTrigger('heal', 80)) return;
     if (this.tryPixelSfx('heal', 0.9, 140)) return;
     this.playTone(523.25, 0.16, 'sine', 0.055, 0);
     this.playTone(659.25, 0.18, 'sine', 0.055, 0.1);
@@ -1291,6 +1377,16 @@ class PixelSoundEngine {
     }
     if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
       this.smoothGainTo(this.masterGain.gain, 0.0001, 0.025);
+    }
+    this.clearSynthVoiceTimers();
+    this.activeSynthVoices = 0;
+    if (this.compressor) {
+      try {
+        this.compressor.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.compressor = null;
     }
     const ctx = this.ctx;
     this.ctx = null;

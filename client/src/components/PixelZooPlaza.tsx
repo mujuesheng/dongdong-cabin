@@ -2088,7 +2088,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       {/* Floating Notice Toast */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.75rem))] left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.75rem))] left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
           <div className="px-hud-bar w-full justify-center px-3.5 py-1.5 text-center text-xs font-bold text-[var(--px-fg)]">
             {toast}
           </div>
@@ -2096,7 +2096,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       )}
 
       {/* Floating Bottom Quick-Action Pill */}
-      <div className="pointer-events-none fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center">
+      <div className="pointer-events-none fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
         <div className="px-hud-bar pointer-events-auto flex items-center gap-2 px-3 py-1.5 text-xs">
           <span className="truncate text-[var(--px-muted)]">
             {zooCleared

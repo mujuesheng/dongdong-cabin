@@ -24,6 +24,23 @@ function getEffectiveDialogZ(el: HTMLElement): number {
   return maxZ;
 }
 
+function sanitizePreviewUrl(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return '';
+  if (trimmed.startsWith('//') || trimmed.startsWith('\\')) return '';
+  if (trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
+    return trimmed;
+  }
+  if (/^https?:\/\//i.test(trimmed) || /^blob:/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
 interface PreviewModalProps {
   resource: ResourceItem | null;
   imageUrl?: { src: string; alt?: string } | null;
@@ -80,8 +97,8 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
 
   const effectiveType = resource ? inferEffectiveFileType(resource) : null;
   const title = resource?.title || imageUrl?.alt || '图片预览';
-  const viewUrl = resource?.view_url || imageUrl?.src || '';
-  const downloadUrl = resource?.download_url || imageUrl?.src || '';
+  const viewUrl = sanitizePreviewUrl(resource?.view_url || imageUrl?.src);
+  const downloadUrl = sanitizePreviewUrl(resource?.download_url || imageUrl?.src);
   const hasViewUrl = Boolean(viewUrl);
   const hasDownloadUrl = Boolean(downloadUrl);
   const downloadFilename = resource?.original_name || imageUrl?.alt || true;
@@ -126,7 +143,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
               <a
                 href={viewUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 <ExternalLink className="h-3.5 w-3.5" />

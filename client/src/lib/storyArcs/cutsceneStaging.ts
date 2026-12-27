@@ -15,6 +15,8 @@
  */
 
 import type { WorldZone } from '../world';
+import { setWorldBgmDucked } from '../worldBgm';
+import { setInstanceAmbientDucked } from '../instanceAmbientAudio';
 
 export const STORY_CUTSCENE_CHANGED_EVENT = 'furrytown:story-cutscene-changed';
 export const STORY_SPEAKER_POSITIONS_EVENT = 'furrytown:story-speaker-positions';
@@ -319,6 +321,7 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
         }
       : INACTIVE_CUTSCENE;
 
+  const prevActive = currentCutscene.active;
   const changed =
     currentCutscene.active !== normalized.active ||
     currentCutscene.kind !== normalized.kind ||
@@ -332,6 +335,19 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
 
   if (!normalized.active) {
     speakerPositions = {};
+  }
+
+  if (prevActive !== normalized.active || !normalized.active) {
+    try {
+      setWorldBgmDucked(normalized.active);
+    } catch {
+      // Guard BGM ducking errors in non-browser/test environments
+    }
+    try {
+      setInstanceAmbientDucked(normalized.active);
+    } catch {
+      // Guard ambient ducking errors in non-browser/test environments
+    }
   }
 
   if (changed && typeof window !== 'undefined') {

@@ -2431,8 +2431,8 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
     rect(ctx, x - 1, crownY + 3, 2, 1, (crownStep & 1) === 0 ? '#ff2e55' : '#ffffff');
   }
 
-  // Slow (Frost Whip chill): subtle cyan ice crystal glint at feet
-  if ((en.slowMs ?? 0) > 0) {
+  // Slow (Frost Whip chill or Frost Ring relic): subtle cyan ice crystal glint at feet
+  if ((en.slowMs ?? 0) > 0 || (en.frostRelicSlowMs ?? 0) > 0) {
     const glint = Math.floor(now / 140) % 2;
     const hw = Math.max(7, Math.round(en.w * 0.42));
     ctx.save();

@@ -2667,7 +2667,7 @@ export function updateAndCheckBossHazards(
   let pullY = 0;
   const pCx = px;
   const pCy = py - 15;
-  const canHurt = dashInvulnMs <= 0;
+  void dashInvulnMs;
   const step = dt / 16.667;
 
   for (let i = hazards.length - 1; i >= 0; i--) {
@@ -2725,7 +2725,7 @@ export function updateAndCheckBossHazards(
       }
     }
 
-    if (!canHurt || hit) continue;
+    if (hit) continue;
 
     if (h.kind === 'laser_line') {
       const dist = pointToSegmentDist(pCx, pCy, h.x1, h.y1, h.x2, h.y2);

@@ -137,6 +137,7 @@ const CORE_PRELOAD: readonly EarshotSfxId[] = [
 class EarshotAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private buffers = new Map<EarshotSfxId, AudioBuffer>();
   private loading = new Set<EarshotSfxId>();
   private retryAfterMs = new Map<EarshotSfxId, number>();
@@ -247,6 +248,14 @@ class EarshotAudioEngine {
       }
       this.masterGain = null;
     }
+    if (this.compressor) {
+      try {
+        this.compressor.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.compressor = null;
+    }
     const ctxToClose = this.ctx;
     this.ctx = null;
     if (ctxToClose && ctxToClose.state !== 'closed') {
@@ -276,6 +285,7 @@ class EarshotAudioEngine {
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
       this.masterGain = null;
+      this.compressor = null;
     }
     if (!this.ctx) {
       const AudioCtx =
@@ -289,14 +299,32 @@ class EarshotAudioEngine {
         return null;
       }
       try {
+        const now = ctx.currentTime;
+        let compressor: DynamicsCompressorNode | null = null;
+        if (typeof ctx.createDynamicsCompressor === 'function') {
+          try {
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.setValueAtTime(-14, now);
+            comp.knee.setValueAtTime(16, now);
+            comp.ratio.setValueAtTime(6, now);
+            comp.attack.setValueAtTime(0.003, now);
+            comp.release.setValueAtTime(0.12, now);
+            comp.connect(ctx.destination);
+            compressor = comp;
+          } catch {
+            compressor = null;
+          }
+        }
         const masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(this.getEffectiveSfxVolume(), ctx.currentTime);
-        masterGain.connect(ctx.destination);
+        masterGain.gain.setValueAtTime(this.getEffectiveSfxVolume(), now);
+        masterGain.connect(compressor ?? ctx.destination);
         this.ctx = ctx;
         this.masterGain = masterGain;
+        this.compressor = compressor;
       } catch {
         this.ctx = null;
         this.masterGain = null;
+        this.compressor = null;
         try {
           void ctx.close().catch(() => {});
         } catch {

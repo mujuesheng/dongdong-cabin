@@ -22,6 +22,7 @@ import {
   setInstanceAmbientMuted,
   startInstanceAmbient,
   stopInstanceAmbient,
+  syncInstanceAmbientVolume,
   unlockInstanceAmbient,
 } from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
@@ -699,10 +700,11 @@ export function LighthouseMysteryGame({
   // ---- Studio BGM Lifecycle (Local BGM preserved!) ----
   useEffect(() => {
     const initialBgm = worldBgmEngine.getStatus();
+    const initialEffectiveMuted = Boolean(initialBgm.muted || initialBgm.externalMuted);
     const player = new StudioAudioPlayer({
       volume: initialBgm.volume,
       volumeCeiling: 0.28,
-      muted: initialBgm.muted,
+      muted: initialEffectiveMuted,
     });
     bgmPlayerRef.current = player;
     let lastGlobalMuted = initialBgm.muted;
@@ -710,8 +712,15 @@ export function LighthouseMysteryGame({
       player.setVolume(status.volume, 0.08);
       if (status.muted !== lastGlobalMuted) {
         lastGlobalMuted = status.muted;
+        mutedRef.current = status.muted;
         setMuted(status.muted);
       }
+      const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
+      const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
+      const ambientSilenced = effectiveMuted || status.volume <= 0.001;
+      player.setMuted(effectiveMuted, 0.12);
+      syncInstanceAmbientVolume(scaledAmbientVol);
+      setInstanceAmbientMuted(ambientSilenced);
     });
     return () => {
       unsubBgm();
@@ -719,7 +728,8 @@ export function LighthouseMysteryGame({
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
-      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
+      const st = worldBgmEngine.getStatus();
+      setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
     };
   }, [clearTimers]);
 
@@ -737,15 +747,19 @@ export function LighthouseMysteryGame({
   useEffect(() => {
     const player = bgmPlayerRef.current;
     if (!player) return;
-    const effectiveMuted = muted || worldBgmEngine.getStatus().muted;
+    const status = worldBgmEngine.getStatus();
+    const effectiveMuted = Boolean(muted || status.muted || status.externalMuted);
+    const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
+    const ambientSilenced = effectiveMuted || status.volume <= 0.001;
     player.setMuted(effectiveMuted, 0.15);
-    setInstanceAmbientMuted(effectiveMuted);
+    syncInstanceAmbientVolume(scaledAmbientVol);
+    setInstanceAmbientMuted(ambientSilenced);
     if (phase === 'playing') {
       if (!effectiveMuted) {
         player.unlock();
         unlockInstanceAmbient();
       }
-      startInstanceAmbient('lighthouse', 0.9);
+      startInstanceAmbient('lighthouse', scaledAmbientVol);
       const track = STUDIO_WORLD_TRACKS.dorm;
       player.play(
         {
@@ -3781,10 +3795,14 @@ export function LighthouseMysteryGame({
             className="pixel-art h-full w-full cursor-pointer"
           />
 
-          {/* Stage Toast Pill */}
+          {/* Stage Toast Pill (Shifts cleanly away from top-center narrator dialogue header when active) */}
           {toast && (
             <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 inline-flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:max-w-[60%] [@media(max-height:540px)]:max-w-[60%] ${
+              className={`pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[90cqw] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] transition-all duration-150 ${
+                stageMode === 'cutscene' && currentBeat && bubbleMode && (isNarratorBeat || !bubbleAnchor)
+                  ? 'bottom-3'
+                  : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9'
+              } ${
                 toast.tone === 'starlight'
                   ? 'border-amber-300/85 bg-amber-950/92 text-amber-100'
                   : toast.tone === 'good'
@@ -4217,7 +4235,9 @@ export function LighthouseMysteryGame({
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
-          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
+          className={`px-float-pill fixed top-1.5 right-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black ${
+            mobileMenuOpen ? 'z-[55]' : 'z-30'
+          }`}
         >
           <span className="inline-flex items-center gap-1">
             <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />

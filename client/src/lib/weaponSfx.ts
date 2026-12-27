@@ -890,10 +890,11 @@ class WeaponSfxEngine {
   private syncMasterGain(): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     const now = this.ctx.currentTime;
-    const shouldMute = this.muted || this.isGlobalSfxMuted();
+    const volScale = this.getVolumeScale();
+    const shouldMute = this.muted || volScale <= 0;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setTargetAtTime(
-      shouldMute ? 0 : this.BASE_MASTER_GAIN,
+      shouldMute ? 0 : this.BASE_MASTER_GAIN * volScale,
       now,
       0.015
     );
@@ -954,7 +955,7 @@ class WeaponSfxEngine {
         const masterGain = ctx.createGain();
         // Calibrated slightly softer than BGM (~0.42 vs old 0.92) for a cozy, non-fatiguing mix!
         masterGain.gain.setValueAtTime(
-          this.muted || this.isGlobalSfxMuted() ? 0 : this.BASE_MASTER_GAIN,
+          this.muted ? 0 : this.BASE_MASTER_GAIN * this.getVolumeScale(),
           ctx.currentTime
         );
         masterGain.connect(warmLowpass);
@@ -973,7 +974,10 @@ class WeaponSfxEngine {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -1236,7 +1240,7 @@ class WeaponSfxEngine {
           : clipId.includes('ice') || clipId.includes('dagger')
           ? 2400
           : 1200;
-      this.playFilteredNoiseTransient(ctx, safeGain * volScale, freq, 0.065);
+      this.playFilteredNoiseTransient(ctx, safeGain, freq, 0.065);
       return;
     }
 
@@ -1244,7 +1248,7 @@ class WeaponSfxEngine {
 
     const randFactor = 1 + (Math.random() * 2 - 1) * safeJitter;
     const finalRate = Math.max(0.5, Math.min(2.0, safeRate * randFactor));
-    const finalGain = Math.max(0.001, Math.min(1.2, safeGain * volScale));
+    const finalGain = Math.max(0.001, Math.min(1.2, safeGain));
 
     const now = ctx.currentTime + safeDelay;
     const trimOffset = this.trimOffsets.get(clipId) ?? 0;
@@ -1950,7 +1954,7 @@ class WeaponSfxEngine {
     swellFilter.frequency.exponentialRampToValueAtTime(isPhase3 ? 460 : 380, now + 0.7);
 
     const swellGain = ctx.createGain();
-    const swellPeak = Math.min(0.85, (isPhase3 ? 0.46 : 0.42) * volScale);
+    const swellPeak = Math.min(0.85, isPhase3 ? 0.46 : 0.42);
     swellGain.gain.setValueAtTime(0.0001, now);
     swellGain.gain.linearRampToValueAtTime(swellPeak, now + 0.095);
     swellGain.gain.linearRampToValueAtTime(swellPeak * 0.84, now + 0.3);
@@ -2016,7 +2020,7 @@ class WeaponSfxEngine {
         shimmerOsc.frequency.exponentialRampToValueAtTime(note.endFreq * 2, t + 0.055);
       }
 
-      const peak = Math.min(0.85, note.gain * volScale);
+      const peak = Math.min(0.85, note.gain);
       bodyGain.gain.setValueAtTime(0.0001, t);
       bodyGain.gain.linearRampToValueAtTime(peak, t + 0.012);
       bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
@@ -2080,7 +2084,7 @@ class WeaponSfxEngine {
     triOsc.frequency.exponentialRampToValueAtTime(1396, now + 0.032);
 
     const sineGain = ctx.createGain();
-    const primaryPeak = Math.min(0.6, 0.3 * volScale);
+    const primaryPeak = Math.min(0.6, 0.3);
     sineGain.gain.setValueAtTime(0.0001, now);
     sineGain.gain.linearRampToValueAtTime(primaryPeak, now + 0.008);
     sineGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
@@ -2206,7 +2210,7 @@ class WeaponSfxEngine {
 
     cfg.notes.forEach((freq, idx) => {
       const t = now + idx * cfg.spacing;
-      const peak = Math.min(0.75, cfg.gain * (idx === 1 ? 1.08 : 0.92) * volScale);
+      const peak = Math.min(0.75, cfg.gain * (idx === 1 ? 1.08 : 0.92));
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';

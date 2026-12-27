@@ -1078,6 +1078,8 @@ export function AquariumModal({
   const toastTimerRef = useRef<number | null>(null);
   const feedingComboTimerRef = useRef<number | null>(null);
   const bloopAudioCtxRef = useRef<AudioContext | null>(null);
+  const bloopMasterGainRef = useRef<GainNode | null>(null);
+  const bloopSuspendedByVisRef = useRef<boolean>(false);
 
   // Simulation state refs (kept out of React state for buttery 60fps canvas animation)
   const sceneryRef = useRef(createScenery());
@@ -1330,13 +1332,66 @@ export function AquariumModal({
     };
   }, [open]);
 
-  // Close raw AudioContext whenever modal closes so browser audio resources are released
-  useEffect(() => {
-    if (!open && bloopAudioCtxRef.current) {
+  const disposeBloopAudio = useCallback(() => {
+    bloopSuspendedByVisRef.current = false;
+    if (bloopMasterGainRef.current) {
+      try {
+        bloopMasterGainRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      bloopMasterGainRef.current = null;
+    }
+    if (bloopAudioCtxRef.current) {
       bloopAudioCtxRef.current.close().catch(() => {});
       bloopAudioCtxRef.current = null;
     }
-  }, [open]);
+  }, []);
+
+  // Close raw AudioContext whenever modal closes; sync live SFX volume & visibility while open
+  useEffect(() => {
+    if (!open) {
+      disposeBloopAudio();
+      return;
+    }
+    const onSfxVolumeChanged = () => {
+      const ctx = bloopAudioCtxRef.current;
+      const master = bloopMasterGainRef.current;
+      if (!ctx || !master || ctx.state === 'closed') return;
+      const vol = soundEngine.getEffectiveSfxVolume();
+      try {
+        master.gain.setTargetAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime, 0.015);
+      } catch {
+        // ignore
+      }
+    };
+    const onVisibilityChange = () => {
+      const ctx = bloopAudioCtxRef.current;
+      if (!ctx || ctx.state === 'closed') return;
+      if (document.hidden) {
+        if (ctx.state === 'running') {
+          bloopSuspendedByVisRef.current = true;
+          ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (bloopSuspendedByVisRef.current) {
+        bloopSuspendedByVisRef.current = false;
+        if (
+          (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') &&
+          soundEngine.getEffectiveSfxVolume() > 0.001
+        ) {
+          ctx.resume().catch(() => {});
+        }
+      }
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [open, disposeBloopAudio]);
 
   // Cleanup toast timer, feeding combo timer & bloop audio context on unmount
   useEffect(() => {
@@ -1347,12 +1402,9 @@ export function AquariumModal({
       if (feedingComboTimerRef.current !== null) {
         window.clearTimeout(feedingComboTimerRef.current);
       }
-      if (bloopAudioCtxRef.current) {
-        bloopAudioCtxRef.current.close().catch(() => {});
-        bloopAudioCtxRef.current = null;
-      }
+      disposeBloopAudio();
     };
-  }, []);
+  }, [disposeBloopAudio]);
 
   // Gentle aquatic rising bloop chime for the starlight bubble curtain
   const playBubbleBloopChime = useCallback(() => {
@@ -1367,11 +1419,27 @@ export function AquariumModal({
         soundEngine.playJump();
         return;
       }
-      if (!bloopAudioCtxRef.current || bloopAudioCtxRef.current.state === 'closed') {
-        bloopAudioCtxRef.current = new AudioCtx();
+      if (
+        !bloopAudioCtxRef.current ||
+        bloopAudioCtxRef.current.state === 'closed' ||
+        !bloopMasterGainRef.current
+      ) {
+        const ctx = new AudioCtx();
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(
+          sfxVol <= 0.001 ? 0.0001 : Math.min(1, sfxVol),
+          ctx.currentTime
+        );
+        master.connect(ctx.destination);
+        bloopAudioCtxRef.current = ctx;
+        bloopMasterGainRef.current = master;
       }
       const audioCtx = bloopAudioCtxRef.current;
-      if (audioCtx.state === 'suspended') {
+      const masterGain = bloopMasterGainRef.current;
+      if (
+        !(typeof document !== 'undefined' && document.hidden) &&
+        (audioCtx.state === 'suspended' || (audioCtx.state as string) === 'interrupted')
+      ) {
         audioCtx.resume().catch(() => {});
       }
       const notes = [
@@ -1380,7 +1448,7 @@ export function AquariumModal({
         { startFreq: 600, endFreq: 940, delay: 0.16, dur: 0.17 },
       ];
       const baseTime = audioCtx.currentTime;
-      const peakGain = Math.max(0.0005, 0.045 * sfxVol);
+      const peakGain = 0.045;
       for (const n of notes) {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -1397,7 +1465,15 @@ export function AquariumModal({
           baseTime + n.delay + n.dur
         );
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(masterGain);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch {
+            // ignore disconnect cleanup errors
+          }
+        };
         osc.start(baseTime + n.delay);
         osc.stop(baseTime + n.delay + n.dur + 0.02);
       }

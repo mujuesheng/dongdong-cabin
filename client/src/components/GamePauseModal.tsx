@@ -18,9 +18,6 @@ import {
   type SaveSlotSummary,
 } from '../lib/saveSlotManager';
 import { soundEngine } from '../lib/sound';
-import { dungeonBgmEngine } from '../lib/dungeonBgm';
-import { lyingFlatBgm } from '../lib/lyingFlatBgm';
-import { setInstanceAmbientMuted } from '../lib/instanceAmbientAudio';
 import {
   getLastSteamCloudError,
   getSteamBridgeStatus,
@@ -625,11 +622,7 @@ export function GamePauseModal({
   const handleToggleMute = () => {
     worldBgmEngine.unlock();
     worldBgmEngine.toggleMute();
-    const nextMuted = worldBgmEngine.getStatus().muted;
-    dungeonBgmEngine.setMuted(nextMuted);
-    lyingFlatBgm.setMuted(nextMuted);
-    setInstanceAmbientMuted(nextMuted);
-    setMuted(nextMuted);
+    setMuted(worldBgmEngine.getStatus().muted);
   };
 
   const handleBgmVolumeChange = (nextVol: number) => {
@@ -637,21 +630,13 @@ export function GamePauseModal({
     worldBgmEngine.unlock();
     if (clamped <= 0.001) {
       worldBgmEngine.setMuted(true);
-      dungeonBgmEngine.setMuted(true);
-      lyingFlatBgm.setMuted(true);
-      setInstanceAmbientMuted(true);
       setMuted(true);
       return;
     }
     worldBgmEngine.setVolume(clamped);
-    dungeonBgmEngine.setVolume(clamped);
-    lyingFlatBgm.setVolume(clamped);
     setBgmVolume(worldBgmEngine.getStatus().volume);
     if (muted) {
       worldBgmEngine.setMuted(false);
-      dungeonBgmEngine.setMuted(false);
-      lyingFlatBgm.setMuted(false);
-      setInstanceAmbientMuted(false);
       setMuted(false);
     }
   };

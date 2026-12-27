@@ -495,20 +495,108 @@ function saveMagicShopSave(next: RfMagicShopSave): boolean {
 }
 
 let bardMelodyAudioCtx: AudioContext | null = null;
+let bardMelodyMasterGain: GainNode | null = null;
+let bardMelodySfxCleanup: (() => void) | null = null;
+let bardMelodyVisibilityCleanup: (() => void) | null = null;
+let bardMelodySuspendedByVis = false;
 
-function getOrCreateBardMelodyAudioContext(): AudioContext | null {
+function syncBardMelodyMasterGain(): void {
+  if (!bardMelodyAudioCtx || !bardMelodyMasterGain || bardMelodyAudioCtx.state === 'closed') {
+    return;
+  }
+  const vol = soundEngine.getEffectiveSfxVolume();
+  const target = vol <= 0.001 ? 0.0001 : Math.min(1, vol);
+  try {
+    bardMelodyMasterGain.gain.setTargetAtTime(target, bardMelodyAudioCtx.currentTime, 0.015);
+  } catch {
+    // ignore teardown races
+  }
+}
+
+function disposeBardMelodyAudio(): void {
+  if (bardMelodySfxCleanup) {
+    bardMelodySfxCleanup();
+    bardMelodySfxCleanup = null;
+  }
+  if (bardMelodyVisibilityCleanup) {
+    bardMelodyVisibilityCleanup();
+    bardMelodyVisibilityCleanup = null;
+  }
+  bardMelodySuspendedByVis = false;
+  if (bardMelodyMasterGain) {
+    try {
+      bardMelodyMasterGain.disconnect();
+    } catch {
+      // ignore
+    }
+    bardMelodyMasterGain = null;
+  }
+  if (bardMelodyAudioCtx) {
+    const toClose = bardMelodyAudioCtx;
+    bardMelodyAudioCtx = null;
+    if (toClose.state !== 'closed') {
+      void toClose.close().catch(() => {});
+    }
+  }
+}
+
+function getOrCreateBardMelodyAudioContext(): { ctx: AudioContext; master: GainNode } | null {
   if (typeof window === 'undefined') return null;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!bardMelodyAudioCtx || bardMelodyAudioCtx.state === 'closed') {
-    bardMelodyAudioCtx = new AudioCtx();
+  if (!bardMelodyAudioCtx || bardMelodyAudioCtx.state === 'closed' || !bardMelodyMasterGain) {
+    const ctx = new AudioCtx();
+    const master = ctx.createGain();
+    const vol = soundEngine.getEffectiveSfxVolume();
+    master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
+    master.connect(ctx.destination);
+    bardMelodyAudioCtx = ctx;
+    bardMelodyMasterGain = master;
+
+    if (!bardMelodySfxCleanup) {
+      const onSfxVolumeChanged = () => syncBardMelodyMasterGain();
+      window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      bardMelodySfxCleanup = () => {
+        window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      };
+    }
+    if (typeof document !== 'undefined' && !bardMelodyVisibilityCleanup) {
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          if (bardMelodyAudioCtx && bardMelodyAudioCtx.state === 'running') {
+            bardMelodySuspendedByVis = true;
+            void bardMelodyAudioCtx.suspend().catch(() => {});
+          }
+          return;
+        }
+        if (bardMelodySuspendedByVis) {
+          bardMelodySuspendedByVis = false;
+          if (
+            bardMelodyAudioCtx &&
+            (bardMelodyAudioCtx.state === 'suspended' ||
+              (bardMelodyAudioCtx.state as string) === 'interrupted') &&
+            soundEngine.getEffectiveSfxVolume() > 0.001
+          ) {
+            void bardMelodyAudioCtx.resume().catch(() => {});
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      bardMelodyVisibilityCleanup = () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
   }
-  if (bardMelodyAudioCtx.state === 'suspended') {
+  if (
+    !(typeof document !== 'undefined' && document.hidden) &&
+    (bardMelodyAudioCtx.state === 'suspended' ||
+      (bardMelodyAudioCtx.state as string) === 'interrupted')
+  ) {
     void bardMelodyAudioCtx.resume().catch(() => {});
   }
-  return bardMelodyAudioCtx;
+  return { ctx: bardMelodyAudioCtx, master: bardMelodyMasterGain };
 }
 
 /** Synthesizes a warm plucked-harp/lute healing arpeggio via WebAudio (zero external files!) */
@@ -516,8 +604,9 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
   const sfxVol = soundEngine.getEffectiveSfxVolume();
   if (sfxVol <= 0.001) return;
   try {
-    const ctx = getOrCreateBardMelodyAudioContext();
-    if (!ctx) return;
+    const graph = getOrCreateBardMelodyAudioContext();
+    if (!graph) return;
+    const { ctx, master } = graph;
     const now = ctx.currentTime + 0.03;
     notes.forEach((freq, idx) => {
       const t = now + idx * 0.145;
@@ -530,7 +619,7 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
       overtone.frequency.setValueAtTime(freq * 2, t);
 
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(Math.max(0.0002, 0.11 * sfxVol), t + 0.025);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.62);
 
       const overGain = ctx.createGain();
@@ -540,7 +629,7 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
       osc.connect(gain);
       overtone.connect(overGain);
       overGain.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(master);
       osc.onended = () => {
         try {
           osc.disconnect();
@@ -602,6 +691,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     window.addEventListener(BARD_BGM_EVENT, syncBardStatus);
     return () => {
       window.removeEventListener(BARD_BGM_EVENT, syncBardStatus);
+      disposeBardMelodyAudio();
     };
   }, []);
 

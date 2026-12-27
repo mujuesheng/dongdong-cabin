@@ -339,13 +339,13 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
             />
           ),
           a: ({ href, children, onClick, ...props }) => {
-            const isExternal = href?.startsWith('http://') || href?.startsWith('https://');
+            const isExternal = Boolean(href && /^(https?:)?\/\//i.test(href));
             const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (
               <a
                 href={href}
                 target={isExternal ? '_blank' : undefined}
-                rel={isExternal ? 'noreferrer' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
                 onClick={(e) => {
                   onClick?.(e);
                   if (e.defaultPrevented || !isHashAnchor || !href) return;

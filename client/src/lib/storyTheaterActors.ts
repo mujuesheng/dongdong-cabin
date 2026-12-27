@@ -533,8 +533,13 @@ function stripOuterOutline(src: HTMLCanvasElement): HTMLCanvasElement {
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
+  const oCtx = out.getContext('2d');
+  const sCtx = src.getContext('2d');
+  if (!oCtx || !sCtx || w <= 0 || h <= 0) {
+    out.width = 0;
+    out.height = 0;
+    return src;
+  }
   const img = sCtx.getImageData(0, 0, w, h);
   const d = img.data;
   const [or, og, ob] = hexToRgb(OUTLINE);
@@ -558,8 +563,13 @@ function applyHiResOutline(src: HTMLCanvasElement, outlineHex = OUTLINE): HTMLCa
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
+  const oCtx = out.getContext('2d');
+  const sCtx = src.getContext('2d');
+  if (!oCtx || !sCtx || w <= 0 || h <= 0) {
+    out.width = 0;
+    out.height = 0;
+    return src;
+  }
   const sData = sCtx.getImageData(0, 0, w, h).data;
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
@@ -1931,7 +1941,7 @@ function applyExpressionOverlay72(
   expr: ExprState
 ): void {
   if (expr === 'normal') return;
-  const meta = ACTOR_META[species];
+  const meta = ACTOR_META[species] ?? ACTOR_META.snow_fox;
   const cx = 36;
   const bobY = walkPhase === 1 || walkPhase === 3 ? -2 : 0;
   const eyeY = meta.eyeY + bobY;
@@ -2037,43 +2047,60 @@ function getStoryActorSprite72x96(
   // These four sprites read back both the ear tint and the final outline.
   const recolorsEars = species === 'snow_fox' || species === 'fox_mom' ||
     species === 'shiba_friend' || species === 'shiba_hero';
-  const c = raw.getContext('2d', { willReadFrequently: recolorsEars })!;
-  c.imageSmoothingEnabled = false;
+  let outlined: HTMLCanvasElement;
+  try {
+    const c = raw.getContext('2d', { willReadFrequently: recolorsEars });
+    if (!c) {
+      const empty = document.createElement('canvas');
+      empty.width = HIRES_CHAR_W;
+      empty.height = HIRES_CHAR_H;
+      return empty;
+    }
+    c.imageSmoothingEnabled = false;
 
-  if (meta.isAvian) {
-    drawAvianBase72x96(
-      c,
-      species as 'owl_teacher' | 'courier_owl' | 'peacock_fiance',
-      outfitHex,
-      walkPhase
-    );
-  } else {
-    const cx = 36;
-    const bobY = walkPhase === 1 || walkPhase === 3 ? -2 : 0;
-    const baseSp = meta.baseSpecies ?? 'fox';
-    const profile = SPECIES_PROFILES[baseSp];
-    const headY = profile.headTop + bobY;
+    if (meta.isAvian) {
+      drawAvianBase72x96(
+        c,
+        species as 'owl_teacher' | 'courier_owl' | 'peacock_fiance',
+        outfitHex,
+        walkPhase
+      );
+    } else {
+      const cx = 36;
+      const bobY = walkPhase === 1 || walkPhase === 3 ? -2 : 0;
+      const baseSp = meta.baseSpecies ?? 'fox';
+      const profile = SPECIES_PROFILES[baseSp];
+      const headY = profile.headTop + bobY;
 
-    // 1. Back hair / lion mane behind the protagonist-engine base body
-    drawBackHair72(c, species, cx, headY, walkPhase);
+      // 1. Back hair / lion mane behind the protagonist-engine base body
+      drawBackHair72(c, species, cx, headY, walkPhase);
 
-    // 2. Un-outlined hiResCharacterSprites base body (100% 1:1 protagonist anatomy & shading!)
-    const cfg = buildMammalCharacterConfig(species, outfitHex);
-    const baseOutlined = getHiResCharacterSpriteCanvas(cfg, walkPhase, false);
-    const baseClean = stripOuterOutline(baseOutlined);
-    c.drawImage(baseClean, 0, 0);
+      // 2. Un-outlined hiResCharacterSprites base body (100% 1:1 protagonist anatomy & shading!)
+      const cfg = buildMammalCharacterConfig(species, outfitHex);
+      const baseOutlined = getHiResCharacterSpriteCanvas(cfg, walkPhase, false);
+      const baseClean = stripOuterOutline(baseOutlined);
+      c.drawImage(baseClean, 0, 0);
 
-    // 3. Species & gender front craft overlays (lashes, spots, ears, outfits, jewelry)
-    applyMammalFrontCraft72(c, species, outfitHex, walkPhase);
+      // 3. Species & gender front craft overlays (lashes, spots, ears, outfits, jewelry)
+      applyMammalFrontCraft72(c, species, outfitHex, walkPhase);
+    }
+
+    // 4. Live expression pass (blink, talk, sleep, shock, defeat) at native 72x96 pixel grid
+    applyExpressionOverlay72(c, species, walkPhase, expr);
+
+    // 5. Single crisp 1px #21130d outer pixel outline!
+    outlined = applyHiResOutline(raw, OUTLINE);
+  } finally {
+    raw.width = 0;
+    raw.height = 0;
   }
 
-  // 4. Live expression pass (blink, talk, sleep, shock, defeat) at native 72x96 pixel grid
-  applyExpressionOverlay72(c, species, walkPhase, expr);
-
-  // 5. Single crisp 1px #21130d outer pixel outline!
-  const outlined = applyHiResOutline(raw, OUTLINE);
-  raw.width = 0;
-  raw.height = 0;
+  if (outlined === raw) {
+    const empty = document.createElement('canvas');
+    empty.width = HIRES_CHAR_W;
+    empty.height = HIRES_CHAR_H;
+    return empty;
+  }
 
   if (storyActorSpriteCache.size >= MAX_STORY_ACTOR_SPRITE_CACHE) {
     const oldestKey = storyActorSpriteCache.keys().next().value;

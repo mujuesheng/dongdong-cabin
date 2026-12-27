@@ -2103,6 +2103,7 @@ export function drawShojiMapleLeafSilhouette(
     const ly = cy + Math.sin(a) * d * 0.72;
     stampDirect(ctx, MAPLE_STAMPS_MD[i % MAPLE_STAMPS_MD.length]!, lx, ly, i % 2 === 0 ? colDeep : colMid);
   }
-  stampDirect(ctx, MAPLE_STAMPS_LG[seed % MAPLE_STAMPS_LG.length]!, cx, cy, colDeep);
-  stampDirect(ctx, MAPLE_STAMPS_SM[(seed + 1) % MAPLE_STAMPS_SM.length]!, cx + 5, cy - 5, colMid);
+  const safeSeed = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) : 0;
+  stampDirect(ctx, MAPLE_STAMPS_LG[safeSeed % MAPLE_STAMPS_LG.length]!, cx, cy, colDeep);
+  stampDirect(ctx, MAPLE_STAMPS_SM[(safeSeed + 1) % MAPLE_STAMPS_SM.length]!, cx + 5, cy - 5, colMid);
 }

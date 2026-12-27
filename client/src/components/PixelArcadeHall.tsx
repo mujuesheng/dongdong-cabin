@@ -1953,8 +1953,8 @@ export function PixelArcadeHall({
         </div>
       </div>
 
-      {/* Compact Top-Right 4-Room Switcher (< 768px — sits cleanly below top HUD so bottom-row study desks stay 100% unobstructed) */}
-      <div className="fixed top-[max(3.25rem,calc(var(--safe-top)+2.85rem))] right-[max(0.5rem,var(--safe-right))] z-20 flex items-center md:hidden">
+      {/* Compact Top-Right 4-Room Switcher (< 768px — sits cleanly below MainStoryTrackerHud so zero horizontal collision on narrow viewports) */}
+      <div className="fixed right-[max(0.5rem,var(--safe-right))] z-20 flex items-center max-md:top-[max(5.75rem,calc(var(--safe-top)+5.25rem))] md:hidden">
         <div className="px-hud-bar inline-flex items-center !gap-1 !p-0.5">
           {indoorTabs.map(([id, label]) => (
             <button

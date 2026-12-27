@@ -132,6 +132,7 @@ const CORE_PRELOAD_IDS: readonly PixelFxSfxId[] = [
 class PixelFxAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private warmFilter: BiquadFilterNode | null = null;
   private buffers: Map<PixelFxSfxId, AudioBuffer> = new Map();
   private trimOffsets: Map<PixelFxSfxId, number> = new Map();
@@ -266,6 +267,7 @@ class PixelFxAudioEngine {
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
       this.masterGain = null;
+      this.compressor = null;
       this.warmFilter = null;
       this.activeVoices = 0;
       this.hiddenSuspendedCtx = false;
@@ -286,17 +288,34 @@ class PixelFxAudioEngine {
         }
       }
       try {
+        const now = ctx.currentTime;
+        let compressor: DynamicsCompressorNode | null = null;
+        if (typeof ctx.createDynamicsCompressor === 'function') {
+          try {
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.setValueAtTime(-14, now);
+            comp.knee.setValueAtTime(16, now);
+            comp.ratio.setValueAtTime(6, now);
+            comp.attack.setValueAtTime(0.003, now);
+            comp.release.setValueAtTime(0.12, now);
+            comp.connect(ctx.destination);
+            compressor = comp;
+          } catch {
+            compressor = null;
+          }
+        }
         const masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(this.getEffectiveSfxVolume(), ctx.currentTime);
-        masterGain.connect(ctx.destination);
+        masterGain.gain.setValueAtTime(this.getEffectiveSfxVolume(), now);
+        masterGain.connect(compressor ?? ctx.destination);
         // Warm analog low-pass bus: removes shrill 3kHz-10kHz 8-bit fizz so combat SFX sit warmly below BGM
         const warmFilter = ctx.createBiquadFilter();
         warmFilter.type = 'lowpass';
-        warmFilter.frequency.setValueAtTime(2050, ctx.currentTime);
-        warmFilter.Q.setValueAtTime(0.65, ctx.currentTime);
+        warmFilter.frequency.setValueAtTime(2050, now);
+        warmFilter.Q.setValueAtTime(0.65, now);
         warmFilter.connect(masterGain);
         this.ctx = ctx;
         this.masterGain = masterGain;
+        this.compressor = compressor;
         this.warmFilter = warmFilter;
       } catch {
         try {
@@ -306,6 +325,7 @@ class PixelFxAudioEngine {
         }
         this.ctx = null;
         this.masterGain = null;
+        this.compressor = null;
         this.warmFilter = null;
         return null;
       }
@@ -528,6 +548,14 @@ class PixelFxAudioEngine {
         // Ignore teardown errors
       }
       this.masterGain = null;
+    }
+    if (this.compressor) {
+      try {
+        this.compressor.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.compressor = null;
     }
     if (this.ctx) {
       const ctxToClose = this.ctx;

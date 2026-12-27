@@ -56,6 +56,7 @@ export interface ActiveBgmStatus {
   sectionLabel: string;
   usingCustomAudio: boolean;
   muted: boolean;
+  externalMuted?: boolean;
   volume: number;
   playing: boolean;
   sourceTitle?: string;
@@ -83,6 +84,7 @@ class DungeonBgmEngine {
   private usingOfflineFallback = false;
   private forcedOfflineFallback = false;
   private muted = false;
+  private externalMuted = false;
   private volume = 0.5;
   private isRunning = false;
   private syncingPrefs = false;
@@ -198,16 +200,21 @@ class DungeonBgmEngine {
     };
   }
 
+  private isEffectivelyMuted(): boolean {
+    return this.muted || this.externalMuted;
+  }
+
   public reloadPersistence(): void {
     this.loadPersistence();
+    const effectiveMuted = this.isEffectivelyMuted();
     try {
       this.player.setVolume(this.volume, 0.08);
-      this.player.setMuted(this.muted, 0.14);
+      this.player.setMuted(effectiveMuted, 0.14);
     } catch {
       // Guard HTML5 audio errors
     }
     if (this.isRunning) {
-      setInstanceAmbientMuted(this.muted);
+      setInstanceAmbientMuted(effectiveMuted);
       syncInstanceAmbientVolume(this.getAmbientScale());
     }
     this.emit();
@@ -283,8 +290,9 @@ class DungeonBgmEngine {
         : '工作室原声 · CC BY 4.0',
       usingCustomAudio: true,
       muted: this.muted,
+      externalMuted: this.externalMuted,
       volume: this.volume,
-      playing: this.isRunning && !this.muted && this.volume > 0.001,
+      playing: this.isRunning && !this.isEffectivelyMuted() && this.volume > 0.001,
       sourceTitle: activeSourceTitle,
       attribution: STUDIO_MUSIC_ATTRIBUTION,
       usingOfflineFallback: this.usingOfflineFallback,
@@ -405,7 +413,7 @@ class DungeonBgmEngine {
 
     if ((phase === 2 || phase === 3) && phase !== prevChimed) {
       this.lastChimedBossPhase = phase;
-      if (this.isRunning && !this.muted) {
+      if (this.isRunning && !this.isEffectivelyMuted()) {
         playBossPhaseShiftSfx(phase);
       }
     } else if (phase === 1) {
@@ -535,6 +543,27 @@ class DungeonBgmEngine {
     }
   }
 
+  public setExternalMuted(muted: boolean): void {
+    const next = Boolean(muted);
+    if (this.externalMuted === next) return;
+    this.externalMuted = next;
+    const effectiveMuted = this.isEffectivelyMuted();
+    try {
+      this.player.setMuted(effectiveMuted, 0.14);
+    } catch {
+      // Guard HTML5 audio errors
+    }
+    if (this.isRunning) {
+      setInstanceAmbientMuted(effectiveMuted);
+    }
+    if (!effectiveMuted && this.desiredBiome && !this.isRunning) {
+      this.setTrack(this.desiredBiome, this.desiredMood);
+    } else if (!effectiveMuted && this.desiredBiome && this.isRunning) {
+      startInstanceAmbient(resolveDungeonBiomeAmbient(this.desiredBiome), this.getAmbientScale());
+    }
+    this.emit();
+  }
+
   public setMuted(mute: boolean, fromSync = false): void {
     this.muted = Boolean(mute);
     if (typeof window !== 'undefined') {
@@ -544,7 +573,8 @@ class DungeonBgmEngine {
         // ignore
       }
     }
-    if (!this.muted) {
+    const effectiveMuted = this.isEffectivelyMuted();
+    if (!effectiveMuted) {
       try {
         this.player.unlock();
         if (this.isRunning) {
@@ -554,13 +584,13 @@ class DungeonBgmEngine {
         // Ignore autoplay lock errors
       }
     }
-    this.player.setMuted(this.muted, 0.14);
+    this.player.setMuted(effectiveMuted, 0.14);
     if (this.isRunning) {
-      setInstanceAmbientMuted(this.muted);
+      setInstanceAmbientMuted(effectiveMuted);
     }
-    if (!this.muted && this.desiredBiome && !this.isRunning) {
+    if (!effectiveMuted && this.desiredBiome && !this.isRunning) {
       this.setTrack(this.desiredBiome, this.desiredMood);
-    } else if (!this.muted && this.desiredBiome && this.isRunning) {
+    } else if (!effectiveMuted && this.desiredBiome && this.isRunning) {
       startInstanceAmbient(resolveDungeonBiomeAmbient(this.desiredBiome), this.getAmbientScale());
     }
     if (!fromSync && !this.syncingPrefs) {
@@ -637,10 +667,11 @@ class DungeonBgmEngine {
       this.resetBossPhaseTempo(true);
     }
 
+    const effectiveMuted = this.isEffectivelyMuted();
     this.attachBossPhaseListener();
     this.hookFirstUserGesture();
     this.player.setVolume(this.volume, 0.08);
-    this.player.setMuted(this.muted, 0.08);
+    this.player.setMuted(effectiveMuted, 0.08);
     this.player.play(
       {
         id: customUrl ? `custom_${key}` : key,
@@ -650,7 +681,7 @@ class DungeonBgmEngine {
       safeCrossfade
     );
     this.applyPlaybackRateToPlayer(this.currentTempoMultiplier);
-    setInstanceAmbientMuted(this.muted);
+    setInstanceAmbientMuted(effectiveMuted);
     startInstanceAmbient(resolveDungeonBiomeAmbient(biome), this.getAmbientScale());
     this.emit();
   }
@@ -670,6 +701,7 @@ class DungeonBgmEngine {
   }
 
   public dispose(): void {
+    this.externalMuted = false;
     if (this.reloadAudioPrefsCleanup) {
       this.reloadAudioPrefsCleanup();
       this.reloadAudioPrefsCleanup = null;

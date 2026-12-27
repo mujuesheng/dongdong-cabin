@@ -463,12 +463,87 @@ const STATIC_WALLS: readonly WallSegment[] = buildStaticWalls();
 
 class PinballSynth {
   private ctx: AudioContext | null = null;
-  public muted = false;
+  private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
+  private _muted = false;
+  private lastBumperAt = -Infinity;
+  private sfxVolumeCleanup: (() => void) | null = null;
+  private visibilityCleanup: (() => void) | null = null;
+  private suspendedByVisibility = false;
+
+  public get muted(): boolean {
+    return this._muted;
+  }
+
+  public set muted(val: boolean) {
+    this._muted = val;
+    this.syncMasterGain();
+  }
+
+  private getTargetMasterGain(): number {
+    if (this._muted) return 0.0001;
+    const effective = soundEngine.getEffectiveSfxVolume();
+    return effective <= 0.001 ? 0.0001 : Math.min(1, effective);
+  }
+
+  private syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    try {
+      this.masterGain.gain.setTargetAtTime(
+        this.getTargetMasterGain(),
+        this.ctx.currentTime,
+        0.012
+      );
+    } catch {
+      // Ignore AudioParam races during teardown
+    }
+  }
+
+  private bindListeners(): void {
+    if (typeof window !== 'undefined' && !this.sfxVolumeCleanup) {
+      const onSfxVolumeChanged = () => {
+        this.syncMasterGain();
+      };
+      window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      this.sfxVolumeCleanup = () => {
+        window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      };
+    }
+    if (typeof document !== 'undefined' && !this.visibilityCleanup) {
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.suspendedByVisibility = true;
+            this.ctx.suspend().catch(() => {});
+          }
+          return;
+        }
+        if (this.suspendedByVisibility) {
+          this.suspendedByVisibility = false;
+          if (
+            this.ctx &&
+            (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') &&
+            !this._muted &&
+            soundEngine.getEffectiveSfxVolume() > 0.001
+          ) {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      this.visibilityCleanup = () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
+  }
 
   private ensureCtx(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
+    if (this._muted || typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
+      this.masterGain = null;
+      this.compressor = null;
+      this.suspendedByVisibility = false;
     }
     if (!this.ctx) {
       const AudioCtx =
@@ -476,13 +551,32 @@ class PinballSynth {
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       try {
-        this.ctx = new AudioCtx();
+        const ctx = new AudioCtx();
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(this.getTargetMasterGain(), ctx.currentTime);
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-16, ctx.currentTime);
+        comp.knee.setValueAtTime(18, ctx.currentTime);
+        comp.ratio.setValueAtTime(6, ctx.currentTime);
+        comp.attack.setValueAtTime(0.004, ctx.currentTime);
+        comp.release.setValueAtTime(0.14, ctx.currentTime);
+        master.connect(comp);
+        comp.connect(ctx.destination);
+        this.ctx = ctx;
+        this.masterGain = master;
+        this.compressor = comp;
+        this.bindListeners();
       } catch {
         this.ctx = null;
+        this.masterGain = null;
+        this.compressor = null;
         return null;
       }
     }
-    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -496,10 +590,11 @@ class PinballSynth {
     volume: number,
     delay = 0
   ) {
+    if (this._muted) return;
     const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
     const ctx = this.ensureCtx();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
 
     try {
       const now = ctx.currentTime + delay;
@@ -511,13 +606,13 @@ class PinballSynth {
         osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
       }
 
-      const v = Math.max(0.001, volume * master);
+      const v = Math.max(0.001, volume);
       gain.gain.setValueAtTime(0.0005, now);
       gain.gain.linearRampToValueAtTime(v, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0003, now + duration);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.masterGain);
       osc.onended = () => {
         try {
           osc.disconnect();
@@ -547,6 +642,9 @@ class PinballSynth {
   }
 
   public playBumper(comboStep: number) {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastBumperAt < 35) return;
+    this.lastBumperAt = nowMs;
     const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
     const base = pentatonic[comboStep % pentatonic.length];
     this.tone(base, base * 1.18, 0.11, 'triangle', 0.11);
@@ -613,6 +711,32 @@ class PinballSynth {
   }
 
   public dispose() {
+    if (this.sfxVolumeCleanup) {
+      this.sfxVolumeCleanup();
+      this.sfxVolumeCleanup = null;
+    }
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
+    this.suspendedByVisibility = false;
+    this.lastBumperAt = -Infinity;
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.masterGain = null;
+    }
+    if (this.compressor) {
+      try {
+        this.compressor.disconnect();
+      } catch {
+        // ignore
+      }
+      this.compressor = null;
+    }
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;

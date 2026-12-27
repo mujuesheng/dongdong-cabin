@@ -1045,6 +1045,14 @@ class RhythmAudioController {
   private needsClockSync = false;
   private muted = false;
 
+  private isExternallyMuted(st: ReturnType<typeof worldBgmEngine.getStatus>): boolean {
+    if (!worldBgmEngine.hasExternalMuteOtherThan('furry_rhythm')) return false;
+    // 'arcade_hub' is FurryRhythmModal's own parent overlay lock in CabinPage;
+    // only silence when a different competing external BGM/background owner is active.
+    const sources = st.externalMuteSources ?? [];
+    return sources.some((src) => src !== 'furry_rhythm' && src !== 'arcade_hub');
+  }
+
   public initAndStart(): AudioContext | null {
     this.dispose();
     if (typeof window === 'undefined') return null;
@@ -1060,7 +1068,7 @@ class RhythmAudioController {
       ctx = new AudioCtx();
       master = ctx.createGain();
       const st = worldBgmEngine.getStatus();
-      const g = this.muted || st.muted ? 0 : 0.78 * st.volume;
+      const g = this.muted || st.muted || this.isExternallyMuted(st) ? 0 : 0.78 * st.volume;
       master.gain.setValueAtTime(g, ctx.currentTime);
       master.connect(ctx.destination);
 
@@ -1093,7 +1101,7 @@ class RhythmAudioController {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     try {
       const st = worldBgmEngine.getStatus();
-      const g = this.muted || st.muted ? 0 : 0.78 * st.volume;
+      const g = this.muted || st.muted || this.isExternallyMuted(st) ? 0 : 0.78 * st.volume;
       this.masterGain.gain.setValueAtTime(g, this.ctx.currentTime);
     } catch {
       // Guard AudioContext teardown races (InvalidStateError)
@@ -2368,6 +2376,14 @@ export function FurryRhythmModal({
     }
   }, []);
 
+  const releaseRhythmBgmLock = useCallback(() => {
+    worldBgmEngine.setExternalMute(false, 'furry_rhythm');
+    if (wasTownBgmPlayingRef.current) {
+      wasTownBgmPlayingRef.current = false;
+      soundEngine.startBgm();
+    }
+  }, []);
+
   const finishSongAndAward = useCallback(
     (rt: RuntimeEngineState) => {
       if (rt.resultsCredited) return;
@@ -2428,7 +2444,7 @@ export function FurryRhythmModal({
       }
 
       stopAudioEngine();
-      worldBgmEngine.setExternalMute(false, 'furry_rhythm');
+      releaseRhythmBgmLock();
       if (accuracy >= 65) {
         emitKoiVictoryShower(rt.koiParticles, CANVAS_W * 0.5, HW_JUDGE_Y - 40, isFullCombo ? 38 : 26);
       }
@@ -2455,7 +2471,7 @@ export function FurryRhythmModal({
       });
       syncHudFromRuntime(rt);
     },
-    [stopAudioEngine, syncHudFromRuntime]
+    [releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]
   );
 
   const spawnHitVfx = useCallback(
@@ -2796,12 +2812,12 @@ export function FurryRhythmModal({
 
   const returnToSongSelect = useCallback(() => {
     stopAudioEngine();
-    worldBgmEngine.setExternalMute(false, 'furry_rhythm');
+    releaseRhythmBgmLock();
     setResults(null);
     const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
-  }, [selectedSong, stopAudioEngine, syncHudFromRuntime]);
+  }, [releaseRhythmBgmLock, selectedSong, stopAudioEngine, syncHudFromRuntime]);
 
   const togglePause = useCallback(() => {
     const rt = runtimeRef.current;
@@ -2879,11 +2895,7 @@ export function FurryRhythmModal({
     if (!open) {
       clearPointerReleaseTimers();
       stopAudioEngine();
-      worldBgmEngine.setExternalMute(false, 'furry_rhythm');
-      if (wasTownBgmPlayingRef.current) {
-        wasTownBgmPlayingRef.current = false;
-        soundEngine.startBgm();
-      }
+      releaseRhythmBgmLock();
       return;
     }
 
@@ -2897,11 +2909,7 @@ export function FurryRhythmModal({
     return () => {
       clearPointerReleaseTimers();
       stopAudioEngine();
-      worldBgmEngine.setExternalMute(false, 'furry_rhythm');
-      if (wasTownBgmPlayingRef.current) {
-        wasTownBgmPlayingRef.current = false;
-        soundEngine.startBgm();
-      }
+      releaseRhythmBgmLock();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

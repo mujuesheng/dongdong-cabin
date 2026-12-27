@@ -6,6 +6,7 @@
  */
 
 import { soundEngine } from './sound';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 export type FireworkPattern =
   | 'sakura'
@@ -113,13 +114,53 @@ const flashes: BurstFlash[] = [];
 let patternCursor = 0;
 let fireworkTrailAccum = 0;
 
-// Lightweight Web Audio synth state (reused context + noise buffer, voice-capped)
+// Lightweight Web Audio synth state (reused context + masterGain + noise buffer, voice-capped)
 let audioCtx: AudioContext | null = null;
+let fireworkMasterGain: GainNode | null = null;
 let cachedNoiseBuffer: AudioBuffer | null = null;
 let activeVoices = 0;
 let lastAudioTimeMs = 0;
 let hiddenSuspendedCtx = false;
 let visibilityCleanup: (() => void) | null = null;
+let volumeCleanup: (() => void) | null = null;
+
+function getFireworkMasterGainValue(): number {
+  try {
+    if (soundEngine.isSfxMuted()) return 0;
+    const vol = soundEngine.getEffectiveSfxVolume();
+    if (!Number.isFinite(vol) || vol <= 0.001) return 0;
+    return clamp(vol, 0, 1);
+  } catch {
+    return 0.6;
+  }
+}
+
+function syncFireworkMasterGain(): void {
+  if (!audioCtx || !fireworkMasterGain || audioCtx.state === 'closed') return;
+  const target = getFireworkMasterGainValue();
+  const now = audioCtx.currentTime;
+  try {
+    fireworkMasterGain.gain.cancelScheduledValues(now);
+    fireworkMasterGain.gain.setValueAtTime(target, now);
+  } catch {
+    try {
+      fireworkMasterGain.gain.value = target;
+    } catch {
+      // Ignore closed AudioParam errors
+    }
+  }
+}
+
+function bindFireworkVolumeListener(): void {
+  if (typeof window === 'undefined' || volumeCleanup) return;
+  const onSfxVolumeChanged = () => {
+    syncFireworkMasterGain();
+  };
+  window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+  volumeCleanup = () => {
+    window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+  };
+}
 
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return v === Infinity ? max : min;
@@ -165,9 +206,11 @@ function bindFireworkVisibilityListener(): void {
 function ensureAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   bindFireworkVisibilityListener();
+  bindFireworkVolumeListener();
   try {
     if (audioCtx && audioCtx.state === 'closed') {
       audioCtx = null;
+      fireworkMasterGain = null;
       cachedNoiseBuffer = null;
       activeVoices = 0;
       hiddenSuspendedCtx = false;
@@ -177,11 +220,28 @@ function ensureAudioContext(): AudioContext | null {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return null;
-      audioCtx = new Ctor();
+      const ctx = new Ctor();
+      try {
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(getFireworkMasterGainValue(), ctx.currentTime);
+        masterGain.connect(ctx.destination);
+        audioCtx = ctx;
+        fireworkMasterGain = masterGain;
+      } catch {
+        audioCtx = null;
+        fireworkMasterGain = null;
+        try {
+          void ctx.close().catch(() => {});
+        } catch {
+          // Ignore close errors
+        }
+        return null;
+      }
     }
     if (
-      (audioCtx.state as string) === 'suspended' ||
-      (audioCtx.state as string) === 'interrupted'
+      !(typeof document !== 'undefined' && document.hidden) &&
+      ((audioCtx.state as string) === 'suspended' ||
+        (audioCtx.state as string) === 'interrupted')
     ) {
       audioCtx.resume().catch(() => {});
     }
@@ -191,16 +251,28 @@ function ensureAudioContext(): AudioContext | null {
   }
 }
 
-/** Releases visibility listener, cached noise buffer, and closes the firework AudioContext. */
+/** Releases visibility & volume listeners, masterGain, cached noise buffer, and closes the firework AudioContext. */
 export function disposeFireworkAudio(): void {
   if (visibilityCleanup) {
     visibilityCleanup();
     visibilityCleanup = null;
   }
+  if (volumeCleanup) {
+    volumeCleanup();
+    volumeCleanup = null;
+  }
   hiddenSuspendedCtx = false;
   cachedNoiseBuffer = null;
   activeVoices = 0;
   lastAudioTimeMs = 0;
+  if (fireworkMasterGain) {
+    try {
+      fireworkMasterGain.disconnect();
+    } catch {
+      // Ignore teardown errors
+    }
+    fireworkMasterGain = null;
+  }
   if (audioCtx) {
     const ctxToClose = audioCtx;
     audioCtx = null;
@@ -234,13 +306,7 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
 
 function getEffectiveVolume(withAudio: boolean): number {
   if (!withAudio) return 0;
-  try {
-    const vol = soundEngine.getEffectiveSfxVolume();
-    if (!Number.isFinite(vol) || vol <= 0.001) return 0;
-    return clamp(vol, 0, 1);
-  } catch {
-    return 0.6;
-  }
+  return getFireworkMasterGainValue();
 }
 
 function canPlayVoice(): boolean {
@@ -265,6 +331,9 @@ function playLaunchWhoosh(withAudio: boolean): void {
   try {
     const ctx = ensureAudioContext();
     if (!ctx || ctx.state !== 'running') return;
+    syncFireworkMasterGain();
+    const dest = fireworkMasterGain ?? ctx.destination;
+    const voiceScale = fireworkMasterGain ? 1 : vol;
     const noiseBuf = getNoiseBuffer(ctx);
     if (!noiseBuf) return;
     if (!canPlayVoice()) return;
@@ -284,14 +353,14 @@ function playLaunchWhoosh(withAudio: boolean): void {
     filter.frequency.exponentialRampToValueAtTime(1650, now + dur);
 
     const gain = ctx.createGain();
-    const peak = 0.048 * vol;
+    const peak = 0.048 * voiceScale;
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(peak, now + 0.04);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(dest);
 
     src.onended = () => {
       releaseVoice();
@@ -324,6 +393,9 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
   try {
     const ctx = ensureAudioContext();
     if (!ctx || ctx.state !== 'running') return;
+    syncFireworkMasterGain();
+    const dest = fireworkMasterGain ?? ctx.destination;
+    const voiceScale = fireworkMasterGain ? 1 : vol;
     if (!canPlayVoice()) return;
 
     const now = ctx.currentTime;
@@ -353,11 +425,11 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
     osc.frequency.exponentialRampToValueAtTime(44, now + 0.13);
 
     const popGain = ctx.createGain();
-    popGain.gain.setValueAtTime(0.085 * vol, now);
+    popGain.gain.setValueAtTime(0.085 * voiceScale, now);
     popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
 
     osc.connect(popGain);
-    popGain.connect(ctx.destination);
+    popGain.connect(dest);
     remainingSources += 1;
     osc.onended = () => {
       try {
@@ -386,14 +458,14 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
         hp.frequency.setValueAtTime(1600 + i * 550, now + delay);
 
         const nGain = ctx.createGain();
-        const peak = (0.052 - i * 0.01) * vol;
+        const peak = (0.052 - i * 0.01) * voiceScale;
         nGain.gain.setValueAtTime(0.0001, now + delay);
         nGain.gain.linearRampToValueAtTime(Math.max(0.008, peak), now + delay + 0.008);
         nGain.gain.exponentialRampToValueAtTime(0.0001, now + delay + crackDur);
 
         nSrc.connect(hp);
         hp.connect(nGain);
-        nGain.connect(ctx.destination);
+        nGain.connect(dest);
         remainingSources += 1;
         nSrc.onended = () => {
           try {
@@ -429,11 +501,22 @@ function getRocketColors(pattern: FireworkPattern): { core: string; trail: strin
 }
 
 function pushSpark(spark: PixelSpark): void {
+  if (isPixelcoreReducedMotion()) {
+    spark.vx *= 0.72;
+    spark.vy *= 0.72;
+    spark.maxAge *= 1.15;
+    spark.flickerSpeed = 0;
+  }
   if (sparks.length >= MAX_SPARKS) {
     // Drop oldest spark cleanly to cap cost at 60fps
     sparks.shift();
   }
   sparks.push(spark);
+}
+
+function pushBurstFlash(flash: BurstFlash): void {
+  if (isPixelcoreReducedMotion()) return;
+  flashes.push(flash);
 }
 
 function explodeRocket(rocket: PixelRocket): void {
@@ -444,7 +527,7 @@ function explodeRocket(rocket: PixelRocket): void {
     const outerPalette = ['#f9a8d4', '#fbcfe8', '#f472b6', '#fda4af'] as const;
     const innerPalette = ['#fed7aa', '#ffedd5', '#fff7ed', '#fecdd3'] as const;
 
-    flashes.push({ x: cx, y: cy, age: 0, maxAge: 0.18, color: '#fff1f2', radius: 22 });
+    pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.18, color: '#fff1f2', radius: 22 });
     rings.push({
       x: cx,
       y: cy,
@@ -516,7 +599,7 @@ function explodeRocket(rocket: PixelRocket): void {
   if (pattern === 'starlight') {
     const rayColors = ['#67e8f9', '#fde047', '#c4b5fd', '#ffffff'] as const;
 
-    flashes.push({ x: cx, y: cy, age: 0, maxAge: 0.2, color: '#fef9c3', radius: 26 });
+    pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.2, color: '#fef9c3', radius: 26 });
     rings.push({
       x: cx,
       y: cy,
@@ -593,7 +676,7 @@ function explodeRocket(rocket: PixelRocket): void {
   if (pattern === 'golden_willow') {
     const goldPalette = ['#fef08a', '#fde047', '#facc15', '#f59e0b', '#fb923c'] as const;
 
-    flashes.push({ x: cx, y: cy, age: 0, maxAge: 0.22, color: '#fef9c3', radius: 24 });
+    pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.22, color: '#fef9c3', radius: 24 });
     rings.push({
       x: cx,
       y: cy,
@@ -639,7 +722,7 @@ function explodeRocket(rocket: PixelRocket): void {
   if (pattern === 'heart') {
     const heartPalette = ['#fb7185', '#f43f5e', '#fda4af', '#ff6b6b', '#fb923c'] as const;
 
-    flashes.push({ x: cx, y: cy, age: 0, maxAge: 0.2, color: '#ffe4e6', radius: 24 });
+    pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.2, color: '#ffe4e6', radius: 24 });
     rings.push({
       x: cx,
       y: cy,
@@ -726,7 +809,7 @@ function explodeRocket(rocket: PixelRocket): void {
   }
 
   // 'cyber_neon': concentric geometric diamond + ring in cyan / magenta / lime
-  flashes.push({ x: cx, y: cy, age: 0, maxAge: 0.16, color: '#ecfeff', radius: 24 });
+  pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.16, color: '#ecfeff', radius: 24 });
   rings.push({
     x: cx,
     y: cy,
@@ -877,8 +960,12 @@ export function launchFirework(
  * (default 5 rockets spaced over ~1.4 seconds).
  */
 export function launchFireworkShow(count = 5, withAudio = true): void {
-  const safeCount = Number.isFinite(count) ? Math.max(1, Math.min(14, Math.round(count))) : 5;
-  const totalSpanMs = 1400;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const maxShells = reducedMotion ? 3 : 14;
+  const safeCount = Number.isFinite(count)
+    ? Math.max(1, Math.min(maxShells, Math.round(count)))
+    : Math.min(5, maxShells);
+  const totalSpanMs = reducedMotion ? 1800 : 1400;
   const stepMs = safeCount > 1 ? totalSpanMs / (safeCount - 1) : 0;
 
   for (let i = 0; i < safeCount; i++) {
@@ -1035,7 +1122,9 @@ export function updateAndRenderFireworks(
     }
   }
 
-  // 3. Update & draw brief crisp starburst core flashes
+  const reducedMotion = isPixelcoreReducedMotion();
+
+  // 3. Update & draw brief crisp starburst core flashes (skipped under prefers-reduced-motion)
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]!;
     f.age += dt;
@@ -1043,6 +1132,7 @@ export function updateAndRenderFireworks(
       flashes.splice(i, 1);
       continue;
     }
+    if (reducedMotion) continue;
     const progress = f.age / f.maxAge;
     const inv = 1 - progress;
     const arm = Math.max(3, Math.round(f.radius * (0.4 + progress * 0.75) * unit));
@@ -1136,9 +1226,9 @@ export function updateAndRenderFireworks(
     const life = sp.age / sp.maxAge;
     const baseAlpha = life < 0.7 ? 1 : clamp((1 - life) / 0.3, 0, 1);
 
-    // Late-stage pixel ember flicker
+    // Late-stage pixel ember flicker (disabled under prefers-reduced-motion)
     let flicker = 1;
-    if (life > 0.52) {
+    if (!reducedMotion && life > 0.52) {
       const wave = Math.sin(sp.age * sp.flickerSpeed + sp.flickerOffset);
       if (wave < -0.35) {
         flicker = 0.28;

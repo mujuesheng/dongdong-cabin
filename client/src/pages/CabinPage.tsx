@@ -6,12 +6,13 @@ import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
 import { PixelUiIcon } from '../components/PixelUiIcons';
 import { TownAtmosphereOverlay } from '../components/TownAtmosphereOverlay';
 import {
+  getActiveInstanceAmbient,
   setInstanceAmbientMuted,
-  startInstanceAmbient,
   stopInstanceAmbient,
   unlockInstanceAmbient,
-  type InstanceAmbientId,
 } from '../lib/instanceAmbientAudio';
+import { clearFireworks, disposeFireworkAudio } from '../lib/townFireworks';
+import { disposeOtherworldAudio } from '../lib/otherworldShiftEngine';
 import {
   PixelSceneTransition,
   getPixelTransitionKind,
@@ -356,7 +357,7 @@ function FpsCounterBadge() {
   return (
     <div
       aria-live="off"
-      className="pointer-events-none fixed top-[calc(max(0.5rem,var(--safe-top))+48px)] right-[max(0.75rem,var(--safe-right))] z-[35] inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#1a1226]/88 px-2 py-0.5 font-mono text-[11px] font-black text-[#86efac] shadow-[2px_2px_0_#0b0712]"
+      className="pointer-events-none fixed bottom-[calc(max(0.5rem,var(--safe-bottom))+3rem)] right-[max(0.5rem,var(--safe-right))] z-[35] inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#1a1226]/88 px-2 py-0.5 font-mono text-[11px] font-black text-[#86efac] shadow-[2px_2px_0_#0b0712] md:bottom-auto md:top-[calc(max(0.5rem,var(--safe-top))+48px)] md:right-[max(0.75rem,var(--safe-right))] [@media(max-height:540px)]:top-auto [@media(max-height:540px)]:bottom-[calc(max(0.5rem,var(--safe-bottom))+3rem)] [@media(max-height:540px)]:right-[max(0.5rem,var(--safe-right))]"
     >
       <PixelUiIcon name="clock" size={11} />
       <span>{fps} FPS</span>
@@ -690,6 +691,8 @@ export function CabinPage() {
     dataUrl: null,
     zoneLabel: '小屋庭院',
   });
+  const photoModalRef = useRef(photoModal);
+  photoModalRef.current = photoModal;
   const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.titleScreenOpen = EDITION.showTitleScreen ? 'true' : 'false';
@@ -894,43 +897,25 @@ export function CabinPage() {
       return;
     }
 
-    let ambientId: InstanceAmbientId | null = null;
-    if (zone === 'seaside' || zone === 'coral_island') {
-      ambientId = 'town_waves';
-    } else if (zone === 'pond' || zone === 'hotspring') {
-      ambientId = 'town_stream';
-    } else if (
-      zone === 'living' ||
-      zone === 'loft' ||
-      zone === 'tavern_interior' ||
-      zone === 'ramen_interior' ||
-      zone === 'seaside_cafe'
-    ) {
-      ambientId = 'town_hearth';
-    } else if (
-      zone === 'yard' ||
-      zone === 'farm' ||
-      zone === 'station' ||
-      zone === 'market' ||
-      zone === 'aurora' ||
-      zone === 'maple_town'
-    ) {
-      ambientId = 'town_breeze';
-    }
+    const syncTownAmbient = (status: ReturnType<typeof worldBgmEngine.getStatus>) => {
+      // WorldBgmEngine owns town ambience presets ('rain' | 'fireplace' | 'breeze' | 'windchime')
+      // and 'off' explicitly means "纯净原声 — 仅播放工作室原声，不叠加环境白噪音".
+      // Never overlap CabinPage's town_* instanceAmbientAudio on top of either state, and only
+      // touch instanceAmbientAudio mute when town_* ambient is actually owned/active.
+      const activeId = getActiveInstanceAmbient();
+      if (townAmbientOwnedRef.current || (activeId && activeId.startsWith('town_'))) {
+        setInstanceAmbientMuted(
+          Boolean(status.muted || status.externalMuted || status.ambienceVolume <= 0.001)
+        );
+        townAmbientOwnedRef.current = false;
+        stopInstanceAmbient(0.3);
+      }
+    };
 
-    if (ambientId) {
-      townAmbientOwnedRef.current = true;
-      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
-      startInstanceAmbient(
-        ambientId,
-        Math.max(0, Math.min(1, worldBgmEngine.getAmbienceVolume() * 0.72))
-      );
-    } else if (townAmbientOwnedRef.current) {
-      townAmbientOwnedRef.current = false;
-      stopInstanceAmbient(0.3);
-    }
+    const unsub = worldBgmEngine.subscribe(syncTownAmbient);
 
     return () => {
+      unsub();
       if (townAmbientOwnedRef.current) {
         townAmbientOwnedRef.current = false;
         stopInstanceAmbient(0.25);
@@ -1123,6 +1108,7 @@ export function CabinPage() {
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (FULLSCREEN_MINIGAME_ZONES.has(zone)) return;
         if (keybindsOpen) return;
         if (
           typeof document !== 'undefined' &&
@@ -1262,6 +1248,15 @@ export function CabinPage() {
   ]);
 
   const handleExecuteCommand = (actionId: CommandActionId) => {
+    if (
+      FULLSCREEN_MINIGAME_ZONES.has(zone) &&
+      (actionId === 'jukebox' ||
+        actionId === 'pomodoro' ||
+        actionId === 'musicbox' ||
+        actionId === 'arcade')
+    ) {
+      return;
+    }
     switch (actionId) {
       case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
@@ -1320,7 +1315,19 @@ export function CabinPage() {
   const [fortuneReady, setFortuneReady] = useState<boolean>(() => hasDailyFortuneAvailable());
 
   const openPhotoStudio = (dataUrl: string | null, zoneLabel: string, backdrop?: PoseBackdrop) => {
-    setPhotoModal({ open: true, dataUrl, zoneLabel, backdrop });
+    setPhotoModal((prev) => {
+      if (prev.backdrop && prev.backdrop !== backdrop) {
+        prev.backdrop.dispose?.();
+      }
+      return { open: true, dataUrl, zoneLabel, backdrop };
+    });
+  };
+
+  const closePhotoStudio = () => {
+    setPhotoModal((prev) => {
+      prev.backdrop?.dispose?.();
+      return { open: false, dataUrl: null, zoneLabel: '' };
+    });
   };
   const [unclaimedAch, setUnclaimedAch] = useState<number>(() => getAchievementSummary().unclaimedReady);
   const [menuBadgeDismissed, setMenuBadgeDismissed] = useState<boolean>(() =>
@@ -1539,7 +1546,11 @@ export function CabinPage() {
 
   useEffect(() => {
     return () => {
+      photoModalRef.current.backdrop?.dispose?.();
       worldBgmEngine.stop(0.35);
+      clearFireworks();
+      disposeFireworkAudio();
+      disposeOtherworldAudio();
     };
   }, []);
 
@@ -2494,7 +2505,7 @@ export function CabinPage() {
           label="像素拍立得暗房"
           overlay
           resetKey={photoModal.open}
-          onClose={() => setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' })}
+          onClose={closePhotoStudio}
         >
           <Suspense fallback={<LazyModalFallback label="加载像素拍立得暗房中..." />}>
             <PixelPhotoStudioModal
@@ -2505,7 +2516,7 @@ export function CabinPage() {
               character={character}
               pet={pet}
               onClose={() => {
-                setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' });
+                closePhotoStudio();
                 refreshAchievements();
               }}
             />

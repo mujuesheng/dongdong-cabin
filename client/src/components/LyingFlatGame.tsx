@@ -1360,9 +1360,11 @@ export function LyingFlatGame({
     };
   }, []);
 
-  // Procedural midnight dorm corridor ambient bed synced with Dorm BGM mute/volume
+  // Procedural midnight dorm corridor ambient bed synced with Dorm BGM mute/externalMute/volume
   useEffect(() => {
-    const ambientSilenced = bgmStatus.muted || bgmStatus.volume <= 0.001;
+    const ambientSilenced = Boolean(
+      bgmStatus.muted || bgmStatus.externalMuted || bgmStatus.volume <= 0.001
+    );
     setInstanceAmbientMuted(ambientSilenced);
     if (ambientSilenced) {
       stopInstanceAmbient(0.15);
@@ -1373,7 +1375,7 @@ export function LyingFlatGame({
     }
     const ambientScale = Math.min(1.15, Math.max(0, bgmStatus.volume * 1.15));
     startInstanceAmbient('dorm_corridor', ambientScale);
-  }, [bgmStatus.muted, bgmStatus.volume, hud.phase]);
+  }, [bgmStatus.muted, bgmStatus.externalMuted, bgmStatus.volume, hud.phase]);
 
   const syncHudNow = () => {
     const sim = simRef.current;

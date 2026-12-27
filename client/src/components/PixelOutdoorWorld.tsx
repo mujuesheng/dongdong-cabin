@@ -6882,7 +6882,7 @@ export function PixelOutdoorWorld({
         createPortal(
           <div
             data-px-theme="cabin"
-            className="safe-modal-pad fixed inset-0 z-[80] flex items-center justify-center bg-black/75 backdrop-blur-[2px] md:items-start md:justify-end md:bg-black/65 md:backdrop-blur-[2px] md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-[2px] md:items-start md:justify-end md:bg-black/65 md:backdrop-blur-[2px] md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) {
                 setMobileMenuOpen(false);
@@ -7416,10 +7416,10 @@ export function PixelOutdoorWorld({
         <div
           role="status"
           aria-live="polite"
-          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]"
+          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+42px)] [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:max-w-[calc(100%-17.5rem)] [@media(max-height:460px)]:translate-x-0"
         >
           <PixelUiIcon name="sparkle" size={14} />
-          <span className="text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
+          <span className="truncate text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
           <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#78350f]">
             <PixelUiIcon name="honey" size={12} />
             <span>+{yardCharmToast.coins} 蜜罐币</span>
@@ -7442,7 +7442,7 @@ export function PixelOutdoorWorld({
         !externalDialogOpen && (
         <div
           role="status"
-          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex"
+          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex [@media(max-height:460px)]:hidden"
         >
           <span className="whitespace-nowrap">
             WASD 移动 · Shift 奔跑 · E 对话/交互 · M 地图 · F1 设置
@@ -7473,7 +7473,7 @@ export function PixelOutdoorWorld({
           activeAction.kind === 'dance_groove' ||
           activeAction.kind === 'telescope_peek') && (
           <div
-            className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 md:bottom-[max(0.875rem,var(--safe-bottom))]"
+            className="stardew-wood fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]"
           >
             <PixelUiIcon name="sparkle" size={12} />
             <span className="truncate text-xs font-black text-[var(--px-fg)]">
@@ -7562,7 +7562,7 @@ export function PixelOutdoorWorld({
 
       {/* Hot Spring Free-Wading Action Pill (Onsen Sakura Steam Banter Cameo + Step Out) */}
       {!dialogue && !activeAction && zone === 'hotspring' && soaking && (
-        <div className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 md:bottom-[max(0.875rem,var(--safe-bottom))]">
+        <div className="stardew-wood fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
           <PixelUiIcon name="spring" size={12} />
           <span className="truncate text-xs font-black text-[#451a03]">
             樱花露天泡汤中

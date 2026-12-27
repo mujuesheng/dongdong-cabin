@@ -114,22 +114,42 @@ function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
 
   const handleCopy = async () => {
     const text = getNodeText(children);
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(text);
-      if (!mountedRef.current) return;
-      setCopied(true);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
       }
-      copyTimerRef.current = window.setTimeout(() => {
-        copyTimerRef.current = null;
-        if (mountedRef.current) {
-          setCopied(false);
-        }
-      }, 1800);
     } catch {
-      // Ignore clipboard failures
+      ok = false;
     }
+    if (!ok && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok || !mountedRef.current) return;
+    setCopied(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      if (mountedRef.current) {
+        setCopied(false);
+      }
+    }, 1800);
   };
 
   return (
@@ -137,7 +157,8 @@ function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         onClick={handleCopy}
-        className="no-print absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800/90 px-2 py-1 text-xs text-zinc-300 opacity-0 transition-opacity hover:bg-zinc-700 group-hover:opacity-100"
+        aria-label="复制代码"
+        className="no-print absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800/90 px-2 py-1 text-xs text-zinc-300 transition-opacity hover:bg-zinc-700 max-sm:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
       >
         {copied ? (
           <>
@@ -226,13 +247,13 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
             />
           ),
           a: ({ href, children, onClick, ...props }) => {
-            const isExternal = href?.startsWith('http://') || href?.startsWith('https://');
+            const isExternal = Boolean(href && /^(https?:)?\/\//i.test(href));
             const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (
               <a
                 href={href}
                 target={isExternal ? '_blank' : undefined}
-                rel={isExternal ? 'noreferrer' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
                 onClick={(e) => {
                   onClick?.(e);
                   if (e.defaultPrevented || !isHashAnchor || !href) return;

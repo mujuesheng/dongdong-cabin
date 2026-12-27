@@ -292,13 +292,85 @@ const PRECOMPUTED_EATEN_BFS: Readonly<Record<string, Int16Array>> = {
 
 class SpookyAudioSynth {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private chompToggle = false;
-  public muted = false;
+  private _muted = false;
+  private sfxVolumeCleanup: (() => void) | null = null;
+  private visibilityCleanup: (() => void) | null = null;
+  private suspendedByVisibility = false;
+
+  public get muted(): boolean {
+    return this._muted;
+  }
+
+  public set muted(val: boolean) {
+    this._muted = val;
+    this.syncMasterGain();
+  }
+
+  private getTargetMasterGain(): number {
+    if (this._muted) return 0.0001;
+    const effective = soundEngine.getEffectiveSfxVolume();
+    return effective <= 0.001 ? 0.0001 : Math.min(1, effective);
+  }
+
+  private syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    try {
+      this.masterGain.gain.setTargetAtTime(
+        this.getTargetMasterGain(),
+        this.ctx.currentTime,
+        0.012
+      );
+    } catch {
+      // Ignore AudioParam races during teardown
+    }
+  }
+
+  private bindListeners(): void {
+    if (typeof window !== 'undefined' && !this.sfxVolumeCleanup) {
+      const onSfxVolumeChanged = () => {
+        this.syncMasterGain();
+      };
+      window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      this.sfxVolumeCleanup = () => {
+        window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      };
+    }
+    if (typeof document !== 'undefined' && !this.visibilityCleanup) {
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.suspendedByVisibility = true;
+            this.ctx.suspend().catch(() => {});
+          }
+          return;
+        }
+        if (this.suspendedByVisibility) {
+          this.suspendedByVisibility = false;
+          if (
+            this.ctx &&
+            (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') &&
+            !this._muted &&
+            soundEngine.getEffectiveSfxVolume() > 0.001
+          ) {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      this.visibilityCleanup = () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
+  }
 
   private ensure(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
+    if (this._muted || typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
+      this.masterGain = null;
+      this.suspendedByVisibility = false;
     }
     if (!this.ctx) {
       const Ctx =
@@ -306,13 +378,23 @@ class SpookyAudioSynth {
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return null;
       try {
-        this.ctx = new Ctx();
+        const ctx = new Ctx();
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(this.getTargetMasterGain(), ctx.currentTime);
+        master.connect(ctx.destination);
+        this.ctx = ctx;
+        this.masterGain = master;
+        this.bindListeners();
       } catch {
         this.ctx = null;
+        this.masterGain = null;
         return null;
       }
     }
-    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -326,10 +408,11 @@ class SpookyAudioSynth {
     volume: number,
     delay = 0
   ) {
+    if (this._muted) return;
     const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
     const ctx = this.ensure();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
@@ -339,12 +422,12 @@ class SpookyAudioSynth {
       if (freqEnd !== freqStart) {
         osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
       }
-      const scaledVol = Math.max(0.0002, volume * master);
+      const scaledVol = Math.max(0.0002, volume);
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(scaledVol, now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.masterGain);
       osc.onended = () => {
         try {
           osc.disconnect();
@@ -408,6 +491,23 @@ class SpookyAudioSynth {
   }
 
   public dispose() {
+    if (this.sfxVolumeCleanup) {
+      this.sfxVolumeCleanup();
+      this.sfxVolumeCleanup = null;
+    }
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
+    this.suspendedByVisibility = false;
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.masterGain = null;
+    }
     if (this.ctx) {
       const toClose = this.ctx;
       this.ctx = null;

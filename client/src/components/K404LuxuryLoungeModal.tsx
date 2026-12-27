@@ -1224,16 +1224,19 @@ export function K404LuxuryLoungeModal({
     // and guarantees closing from MidnightTrainGame never restarts Town BGM over Train BGM!
     worldBgmEngine.setExternalMute(true, 'k404_lounge');
 
+    const initialEffectiveMuted =
+      status.muted || worldBgmEngine.hasExternalMuteOtherThan('k404_lounge');
+
     if (!loungePlayerRef.current) {
       loungePlayerRef.current = new StudioAudioPlayer({
         volume: worldBgmEngine.getVolume(),
         volumeCeiling: 0.72,
-        muted: status.muted,
+        muted: initialEffectiveMuted,
       });
     }
     const player = loungePlayerRef.current;
     player.setVolume(worldBgmEngine.getVolume(), 0.12);
-    player.setMuted(status.muted, 0.12);
+    player.setMuted(initialEffectiveMuted, 0.12);
     const loungeTrack = STUDIO_WORLD_TRACKS.loft;
     player.play(
       {
@@ -1247,7 +1250,10 @@ export function K404LuxuryLoungeModal({
     const unsubBgm = worldBgmEngine.subscribe((s) => {
       player.setVolume(s.volume, 0.08);
       setLoungeMuted(s.muted);
-      player.setMuted(s.muted, 0.12);
+      player.setMuted(
+        s.muted || worldBgmEngine.hasExternalMuteOtherThan('k404_lounge'),
+        0.12
+      );
     });
 
     return () => {
@@ -1263,8 +1269,10 @@ export function K404LuxuryLoungeModal({
     worldBgmEngine.setMuted(nextMuted);
     const player = loungePlayerRef.current;
     if (player) {
-      if (!nextMuted) player.unlock();
-      player.setMuted(nextMuted, 0.12);
+      const effectiveMuted =
+        nextMuted || worldBgmEngine.hasExternalMuteOtherThan('k404_lounge');
+      if (!effectiveMuted) player.unlock();
+      player.setMuted(effectiveMuted, 0.12);
     }
   }, [loungeMuted]);
 

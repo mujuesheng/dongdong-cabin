@@ -25,6 +25,7 @@ import {
   setInstanceAmbientMuted,
   startInstanceAmbient,
   stopInstanceAmbient,
+  syncInstanceAmbientVolume,
   unlockInstanceAmbient,
 } from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
@@ -885,10 +886,11 @@ export function GhostShipMysteryGame({
   // ---- Audio Player Lifecycle (100% Local ./music/ BGM Only!) ----
   useEffect(() => {
     const initialBgm = worldBgmEngine.getStatus();
+    const initialEffectiveMuted = Boolean(initialBgm.muted || initialBgm.externalMuted);
     const player = new StudioAudioPlayer({
       volume: initialBgm.volume,
       volumeCeiling: 0.25,
-      muted: initialBgm.muted,
+      muted: initialEffectiveMuted,
     });
     bgmPlayerRef.current = player;
     let lastGlobalMuted = initialBgm.muted;
@@ -896,8 +898,15 @@ export function GhostShipMysteryGame({
       player.setVolume(status.volume, 0.08);
       if (status.muted !== lastGlobalMuted) {
         lastGlobalMuted = status.muted;
+        mutedRef.current = status.muted;
         setMuted(status.muted);
       }
+      const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
+      const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
+      const ambientSilenced = effectiveMuted || status.volume <= 0.001;
+      player.setMuted(effectiveMuted, 0.12);
+      syncInstanceAmbientVolume(scaledAmbientVol);
+      setInstanceAmbientMuted(ambientSilenced);
     });
     return () => {
       unsubBgm();
@@ -905,22 +914,27 @@ export function GhostShipMysteryGame({
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
-      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
+      const st = worldBgmEngine.getStatus();
+      setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
     };
   }, [clearTimers]);
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
     if (!player) return;
-    const effectiveMuted = muted || worldBgmEngine.getStatus().muted;
+    const status = worldBgmEngine.getStatus();
+    const effectiveMuted = Boolean(muted || status.muted || status.externalMuted);
+    const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
+    const ambientSilenced = effectiveMuted || status.volume <= 0.001;
     player.setMuted(effectiveMuted, 0.15);
-    setInstanceAmbientMuted(effectiveMuted);
+    syncInstanceAmbientVolume(scaledAmbientVol);
+    setInstanceAmbientMuted(ambientSilenced);
     if (phase === 'playing') {
       if (!effectiveMuted) {
         player.unlock();
         unlockInstanceAmbient();
       }
-      startInstanceAmbient('ghostship', 0.9);
+      startInstanceAmbient('ghostship', scaledAmbientVol);
       const useSunriseSeaside = cutsceneOrigin === 'finale';
       player.play(
         useSunriseSeaside
@@ -3782,10 +3796,14 @@ export function GhostShipMysteryGame({
               className="pixel-art h-full w-full cursor-pointer"
             />
 
-            {/* Top-Center Toast Pill */}
+            {/* Toast Pill (Shifts cleanly away from top-center narrator dialogue header when active) */}
             {toast && (
               <div
-                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:top-9 [@media(max-height:540px)]:top-9 ${
+                className={`pointer-events-none absolute left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] transition-all duration-150 ${
+                  stageMode === 'cutscene' && currentBeat && bubbleMode && (isNarratorBeat || !bubbleAnchor)
+                    ? 'bottom-3'
+                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9'
+                } ${
                   toast.tone === 'unlock'
                     ? 'border-emerald-400/75 bg-emerald-950/92 text-emerald-100'
                     : toast.tone === 'clue'
@@ -3959,7 +3977,9 @@ export function GhostShipMysteryGame({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
+          className={`px-float-pill fixed top-1.5 right-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95 ${
+            mobileMenuOpen ? 'z-[55]' : 'z-30'
+          }`}
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >

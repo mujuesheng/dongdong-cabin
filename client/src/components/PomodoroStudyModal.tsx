@@ -451,16 +451,22 @@ class StudyAmbientSynth {
   private sfxVolumeCleanup: (() => void) | null = null;
 
   private isGloballyMuted(): boolean {
-    const sfxMuted =
-      soundEngine.isSfxMuted() || soundEngine.getEffectiveSfxVolume() <= 0.001;
-    return worldBgmEngine.getStatus().muted && sfxMuted;
+    const st = worldBgmEngine.getStatus();
+    return (
+      st.muted ||
+      st.volume <= 0.001 ||
+      worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient')
+    );
   }
 
   private syncMasterGain(timeConstant = 0.05): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     try {
+      const st = worldBgmEngine.getStatus();
       const target =
-        this.mode === 'off' || this.isGloballyMuted() ? 0 : this.volume * 0.36;
+        this.mode === 'off' || this.isGloballyMuted()
+          ? 0
+          : this.volume * Math.max(0, Math.min(1, st.volume)) * 0.36;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
     } catch {
       // Ignore AudioContext / AudioParam state races

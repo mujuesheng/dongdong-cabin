@@ -118,6 +118,8 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   const [rawSaves, setRawSaves] = useState<RawSaveItem[]>(() => readAllDongdongSaves());
   const [selectedKey, setSelectedKey] = useState<string>('');
   const [rawDraft, setRawDraft] = useState<string>('');
+  const rawDraftRef = useRef<string>('');
+  const lastLoadedRawRef = useRef<string>('');
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -162,7 +164,12 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     setRawSaves(list);
     if (selectedKey) {
       const hit = list.find((item) => item.key === selectedKey);
-      if (hit) setRawDraft(hit.value);
+      const isRawDraftDirty = rawDraftRef.current !== lastLoadedRawRef.current;
+      if (hit && !isRawDraftDirty) {
+        setRawDraft(hit.value);
+        rawDraftRef.current = hit.value;
+        lastLoadedRawRef.current = hit.value;
+      }
     }
   };
 
@@ -322,6 +329,8 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         JSON.parse(trimmed);
       }
       window.localStorage.setItem(selectedKey, rawDraft);
+      lastLoadedRawRef.current = rawDraft;
+      rawDraftRef.current = rawDraft;
       if (selectedKey === MURAL_STORAGE_KEY) {
         invalidateCustomMuralCache();
         window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
@@ -559,6 +568,8 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
                 onClick={() => {
                   setSelectedKey(item.key);
                   setRawDraft(item.value);
+                  rawDraftRef.current = item.value;
+                  lastLoadedRawRef.current = item.value;
                 }}
                 data-active={selectedKey === item.key}
                 className="px-btn font-mono text-[10px]"
@@ -575,7 +586,11 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
               <textarea
                 rows={6}
                 value={rawDraft}
-                onChange={(e) => setRawDraft(e.target.value)}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  rawDraftRef.current = nextVal;
+                  setRawDraft(nextVal);
+                }}
                 className="w-full border-2 border-[#a88339] bg-[#09090d] p-2.5 font-mono text-xs text-[#f7f1e1] outline-none focus:border-[#f2d27e]"
               />
               <div className="flex justify-end">

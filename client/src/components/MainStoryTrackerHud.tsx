@@ -176,7 +176,10 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   );
   const [, setSyncTick] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed());
-  const autoCompactZone = compactIndoor || currentZone === 'farm';
+  const [isCompactHeight, setIsCompactHeight] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerHeight <= 460,
+  );
+  const autoCompactZone = compactIndoor || currentZone === 'farm' || isCompactHeight;
   const [zoneCompactExpanded, setZoneCompactExpanded] = useState<boolean>(false);
   const effectiveCollapsed = autoCompactZone ? !zoneCompactExpanded : collapsed;
   const [titleScreenActive, setTitleScreenActive] = useState<boolean>(() =>
@@ -236,6 +239,15 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       window.removeEventListener('focus', onSync);
     };
   }, [refreshState]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => {
+      setIsCompactHeight(window.innerHeight <= 460);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     setZoneCompactExpanded(false);
@@ -394,7 +406,9 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
             ? '室内自动收起以避让门户热区 · 点击展开'
             : currentZone === 'farm'
               ? '农场自动收起以避让选种耕作栏 · 点击展开'
-              : '点击展开主线追踪卡片',
+              : isCompactHeight
+                ? '横屏紧凑视口自动收起 · 点击展开'
+                : '点击展开主线追踪卡片',
         ].join('\n')
       : '点击展开主线追踪';
 
@@ -417,7 +431,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
           data-px-theme="cabin"
           className={`pointer-events-none fixed left-[max(0.75rem,var(--safe-left))] z-20 select-none [@media(max-height:460px)]:left-[max(0.5rem,var(--safe-left))] ${
             currentZone === 'farm'
-              ? 'top-[calc(max(0.45rem,var(--safe-top))+128px)] md:top-[calc(max(0.5rem,var(--safe-top))+88px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+84px)]'
+              ? 'top-[calc(max(0.45rem,var(--safe-top))+128px)] md:top-[calc(max(0.5rem,var(--safe-top))+88px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+122px)]'
               : 'top-[calc(max(0.5rem,var(--safe-top))+50px)] [@media(max-height:640px)]:top-[calc(max(0.5rem,var(--safe-top))+48px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+42px)]'
           }`}
         >
@@ -476,7 +490,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
             <div
               onClick={onOpenPassport || onOpenGuide ? handleOpenPassportCard : undefined}
               title={expandedTooltip}
-              className="pointer-events-auto w-[252px] max-w-[calc(100vw-24px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              className="pointer-events-auto w-[252px] max-w-[calc(100vw-24px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 [@media(max-height:460px)]:max-h-[calc(100dvh-132px)] [@media(max-height:460px)]:overflow-y-auto [@media(max-height:460px)]:overscroll-contain"
               style={{
                 boxShadow:
                   'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 4px 0 0 rgba(10, 6, 4, 0.65)',

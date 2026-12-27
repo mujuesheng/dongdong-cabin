@@ -97,8 +97,47 @@ export function resetOtherworldState(ow: OtherworldState): void {
 // Zero-Latency Procedural WebAudio: Reality-Tear Siren + Sub-Bass Drop
 // ----------------------------------------------------------------------------
 let owAudioCtx: AudioContext | null = null;
+let owMasterGain: GainNode | null = null;
 let owHiddenSuspended = false;
 let owVisibilityCleanup: (() => void) | null = null;
+let owVolumeCleanup: (() => void) | null = null;
+
+function getOtherworldMasterGainValue(): number {
+  try {
+    if (soundEngine.isSfxMuted()) return 0;
+    const v = soundEngine.getEffectiveSfxVolume();
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function syncOtherworldMasterGain(): void {
+  if (!owAudioCtx || !owMasterGain || owAudioCtx.state === 'closed') return;
+  const target = getOtherworldMasterGainValue();
+  const now = owAudioCtx.currentTime;
+  try {
+    owMasterGain.gain.cancelScheduledValues(now);
+    owMasterGain.gain.setValueAtTime(target, now);
+  } catch {
+    try {
+      owMasterGain.gain.value = target;
+    } catch {
+      // Ignore closed AudioParam errors
+    }
+  }
+}
+
+function bindOtherworldVolumeListener(): void {
+  if (typeof window === 'undefined' || owVolumeCleanup) return;
+  const onSfxVolumeChanged = () => {
+    syncOtherworldMasterGain();
+  };
+  window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+  owVolumeCleanup = () => {
+    window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+  };
+}
 
 function bindOtherworldVisibilityListener(): void {
   if (typeof document === 'undefined' || owVisibilityCleanup) return;
@@ -130,11 +169,13 @@ function bindOtherworldVisibilityListener(): void {
 
 function getOtherworldAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+  if (getOtherworldMasterGainValue() <= 0.001) return null;
   bindOtherworldVisibilityListener();
+  bindOtherworldVolumeListener();
   try {
     if (owAudioCtx && owAudioCtx.state === 'closed') {
       owAudioCtx = null;
+      owMasterGain = null;
       owHiddenSuspended = false;
     }
     if (!owAudioCtx) {
@@ -142,11 +183,28 @@ function getOtherworldAudioCtx(): AudioContext | null {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
-      owAudioCtx = new AC();
+      const ctx = new AC();
+      try {
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(getOtherworldMasterGainValue(), ctx.currentTime);
+        masterGain.connect(ctx.destination);
+        owAudioCtx = ctx;
+        owMasterGain = masterGain;
+      } catch {
+        owAudioCtx = null;
+        owMasterGain = null;
+        try {
+          void ctx.close().catch(() => {});
+        } catch {
+          // Ignore close errors
+        }
+        return null;
+      }
     }
     if (
-      owAudioCtx.state === 'suspended' ||
-      (owAudioCtx.state as string) === 'interrupted'
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (owAudioCtx.state === 'suspended' ||
+        (owAudioCtx.state as string) === 'interrupted')
     ) {
       owAudioCtx.resume().catch(() => {});
     }
@@ -156,13 +214,25 @@ function getOtherworldAudioCtx(): AudioContext | null {
   }
 }
 
-/** Releases visibility listener and closes the Otherworld shift AudioContext. */
+/** Releases visibility & volume listeners, masterGain, and closes the Otherworld shift AudioContext. */
 export function disposeOtherworldAudio(): void {
   if (owVisibilityCleanup) {
     owVisibilityCleanup();
     owVisibilityCleanup = null;
   }
+  if (owVolumeCleanup) {
+    owVolumeCleanup();
+    owVolumeCleanup = null;
+  }
   owHiddenSuspended = false;
+  if (owMasterGain) {
+    try {
+      owMasterGain.disconnect();
+    } catch {
+      // Ignore teardown errors
+    }
+    owMasterGain = null;
+  }
   if (owAudioCtx) {
     const ctxToClose = owAudioCtx;
     owAudioCtx = null;
@@ -194,10 +264,13 @@ function disconnectOwNodesOnEnded(
 }
 
 export function playOtherworldShiftSfx(entering: boolean): void {
-  const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
+  const vol = getOtherworldMasterGainValue();
   if (vol <= 0.001) return;
   const ctx = getOtherworldAudioCtx();
   if (!ctx || ctx.state !== 'running') return;
+  syncOtherworldMasterGain();
+  const dest = owMasterGain ?? ctx.destination;
+  const voiceScale = owMasterGain ? 1 : vol;
   try {
     const now = ctx.currentTime;
 
@@ -209,10 +282,10 @@ export function playOtherworldShiftSfx(entering: boolean): void {
       sub.frequency.setValueAtTime(118, now);
       sub.frequency.exponentialRampToValueAtTime(32, now + 0.95);
       subGain.gain.setValueAtTime(0.001, now);
-      subGain.gain.linearRampToValueAtTime(vol * 0.42, now + 0.04);
+      subGain.gain.linearRampToValueAtTime(voiceScale * 0.42, now + 0.04);
       subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
       sub.connect(subGain);
-      subGain.connect(ctx.destination);
+      subGain.connect(dest);
       disconnectOwNodesOnEnded(sub, [sub, subGain]);
       sub.start(now);
       sub.stop(now + 1.2);
@@ -233,11 +306,11 @@ export function playOtherworldShiftSfx(entering: boolean): void {
         filt.frequency.setValueAtTime(720, now);
         filt.Q.setValueAtTime(2.6, now);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(vol * amp, now + 0.14);
+        g.gain.linearRampToValueAtTime(voiceScale * amp, now + 0.14);
         g.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
         osc.connect(filt);
         filt.connect(g);
-        g.connect(ctx.destination);
+        g.connect(dest);
         disconnectOwNodesOnEnded(osc, [osc, filt, g]);
         osc.start(now);
         osc.stop(now + 1.45);
@@ -259,11 +332,11 @@ export function playOtherworldShiftSfx(entering: boolean): void {
       hp.frequency.setValueAtTime(1650, now);
       hp.Q.setValueAtTime(0.9, now);
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(vol * 0.28, now);
+      ng.gain.setValueAtTime(voiceScale * 0.28, now);
       ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
       noise.connect(hp);
       hp.connect(ng);
-      ng.connect(ctx.destination);
+      ng.connect(dest);
       disconnectOwNodesOnEnded(noise, [noise, hp, ng]);
       noise.start(now);
     } else {
@@ -278,10 +351,10 @@ export function playOtherworldShiftSfx(entering: boolean): void {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, now + delay);
         g.gain.setValueAtTime(0.001, now + delay);
-        g.gain.linearRampToValueAtTime(vol * amp, now + delay + 0.04);
+        g.gain.linearRampToValueAtTime(voiceScale * amp, now + delay + 0.04);
         g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.55);
         osc.connect(g);
-        g.connect(ctx.destination);
+        g.connect(dest);
         disconnectOwNodesOnEnded(osc, [osc, g]);
         osc.start(now + delay);
         osc.stop(now + delay + 0.6);

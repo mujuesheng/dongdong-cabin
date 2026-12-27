@@ -516,20 +516,31 @@ export function TownJukeboxModal({
     return undefined;
   }, [filteredCatalog]);
 
-  const handleTogglePlayPause = useCallback(() => {
-    worldBgmEngine.togglePlayPause();
-    soundEngine.playClick();
+  const isBlockedByExternalBgmOwner = useCallback(() => {
+    const st = worldBgmEngine.getStatus();
+    return (
+      worldBgmEngine.hasExternalMuteOtherThan('town_jukebox') ||
+      Boolean(st.externalMuted)
+    );
   }, []);
+
+  const handleTogglePlayPause = useCallback(() => {
+    soundEngine.playClick();
+    if (isBlockedByExternalBgmOwner()) return;
+    worldBgmEngine.togglePlayPause();
+  }, [isBlockedByExternalBgmOwner]);
 
   const handlePrevTrack = useCallback(() => {
     soundEngine.playClick();
+    if (isBlockedByExternalBgmOwner()) return;
     worldBgmEngine.prevTrack(activePool);
-  }, [activePool]);
+  }, [activePool, isBlockedByExternalBgmOwner]);
 
   const handleNextTrack = useCallback(() => {
     soundEngine.playClick();
+    if (isBlockedByExternalBgmOwner()) return;
     worldBgmEngine.nextTrack(activePool);
-  }, [activePool]);
+  }, [activePool, isBlockedByExternalBgmOwner]);
 
   const handleSelectPlaybackMode = useCallback((mode: JukeboxPlaybackMode) => {
     soundEngine.playClick();
@@ -1111,6 +1122,7 @@ export function TownJukeboxModal({
 
   const handleSelectTrack = (track: WorldBgmCatalogItem) => {
     soundEngine.playClick();
+    if (isBlockedByExternalBgmOwner()) return;
     worldBgmEngine.unlock();
     if (bgmStatus.muted) {
       worldBgmEngine.setMuted(false);
@@ -1124,6 +1136,7 @@ export function TownJukeboxModal({
 
   const handleUnlockAutoSwitch = () => {
     soundEngine.playClick();
+    if (isBlockedByExternalBgmOwner()) return;
     worldBgmEngine.unlock();
     worldBgmEngine.lockZone(null);
   };

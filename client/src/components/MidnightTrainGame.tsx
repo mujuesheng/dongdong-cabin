@@ -25,6 +25,7 @@ import {
   setInstanceAmbientMuted,
   startInstanceAmbient,
   stopInstanceAmbient,
+  syncInstanceAmbientVolume,
   unlockInstanceAmbient,
 } from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
@@ -598,10 +599,11 @@ export function MidnightTrainGame({
   // ---- Audio Player Lifecycle ----
   useEffect(() => {
     const initialBgm = worldBgmEngine.getStatus();
+    const initialEffectiveMuted = Boolean(initialBgm.muted || initialBgm.externalMuted);
     const player = new StudioAudioPlayer({
       volume: initialBgm.volume,
       volumeCeiling: 0.28,
-      muted: initialBgm.muted,
+      muted: initialEffectiveMuted,
     });
     bgmPlayerRef.current = player;
     let lastGlobalMuted = initialBgm.muted;
@@ -609,8 +611,15 @@ export function MidnightTrainGame({
       player.setVolume(status.volume, 0.08);
       if (status.muted !== lastGlobalMuted) {
         lastGlobalMuted = status.muted;
+        mutedRef.current = status.muted;
         setMuted(status.muted);
       }
+      const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
+      const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
+      const ambientSilenced = effectiveMuted || status.volume <= 0.001;
+      player.setMuted(effectiveMuted, 0.12);
+      syncInstanceAmbientVolume(scaledAmbientVol);
+      setInstanceAmbientMuted(ambientSilenced);
     });
     return () => {
       unsubBgm();
@@ -618,22 +627,27 @@ export function MidnightTrainGame({
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
-      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
+      const st = worldBgmEngine.getStatus();
+      setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
     };
   }, [clearTimers]);
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
     if (!player) return;
-    const effectiveMuted = muted || worldBgmEngine.getStatus().muted;
+    const status = worldBgmEngine.getStatus();
+    const effectiveMuted = Boolean(muted || status.muted || status.externalMuted);
+    const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
+    const ambientSilenced = effectiveMuted || status.volume <= 0.001;
     player.setMuted(effectiveMuted, 0.15);
-    setInstanceAmbientMuted(effectiveMuted);
+    syncInstanceAmbientVolume(scaledAmbientVol);
+    setInstanceAmbientMuted(ambientSilenced);
     if (phase === 'playing') {
       if (!effectiveMuted) {
         player.unlock();
         unlockInstanceAmbient();
       }
-      startInstanceAmbient('midnight_train', 0.9);
+      startInstanceAmbient('midnight_train', scaledAmbientVol);
       const track = STUDIO_WORLD_TRACKS.train;
       player.play(
         {

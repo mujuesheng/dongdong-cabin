@@ -987,21 +987,100 @@ const LanternMatrixPuzzle: React.FC<{
 const BELL_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5 D5 E5 G5 A5
 
 let sharedChimeAudioCtx: AudioContext | null = null;
+let sharedChimeMasterGain: GainNode | null = null;
+let sharedChimeSfxCleanup: (() => void) | null = null;
+let sharedChimeVisibilityCleanup: (() => void) | null = null;
+let sharedChimeSuspendedByVis = false;
 
-function getSharedChimeAudioCtx(): AudioContext | null {
+function syncSharedChimeMasterGain(): void {
+  if (!sharedChimeAudioCtx || !sharedChimeMasterGain || sharedChimeAudioCtx.state === 'closed') {
+    return;
+  }
+  const vol = soundEngine.getEffectiveSfxVolume();
+  const target = vol <= 0.001 ? 0.0001 : Math.min(1, vol);
+  try {
+    sharedChimeMasterGain.gain.setTargetAtTime(target, sharedChimeAudioCtx.currentTime, 0.015);
+  } catch {
+    // ignore teardown races
+  }
+}
+
+function getSharedChimeAudioCtx(): { ctx: AudioContext; master: GainNode } | null {
+  if (typeof window === 'undefined') return null;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!sharedChimeAudioCtx || sharedChimeAudioCtx.state === 'closed') {
-    sharedChimeAudioCtx = new AudioCtx();
+  if (!sharedChimeAudioCtx || sharedChimeAudioCtx.state === 'closed' || !sharedChimeMasterGain) {
+    const ctx = new AudioCtx();
+    const master = ctx.createGain();
+    const vol = soundEngine.getEffectiveSfxVolume();
+    master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
+    master.connect(ctx.destination);
+    sharedChimeAudioCtx = ctx;
+    sharedChimeMasterGain = master;
+
+    if (!sharedChimeSfxCleanup) {
+      const onSfxVolumeChanged = () => syncSharedChimeMasterGain();
+      window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      sharedChimeSfxCleanup = () => {
+        window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      };
+    }
+    if (typeof document !== 'undefined' && !sharedChimeVisibilityCleanup) {
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          if (sharedChimeAudioCtx && sharedChimeAudioCtx.state === 'running') {
+            sharedChimeSuspendedByVis = true;
+            void sharedChimeAudioCtx.suspend().catch(() => {});
+          }
+          return;
+        }
+        if (sharedChimeSuspendedByVis) {
+          sharedChimeSuspendedByVis = false;
+          if (
+            sharedChimeAudioCtx &&
+            (sharedChimeAudioCtx.state === 'suspended' ||
+              (sharedChimeAudioCtx.state as string) === 'interrupted') &&
+            soundEngine.getEffectiveSfxVolume() > 0.001
+          ) {
+            void sharedChimeAudioCtx.resume().catch(() => {});
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      sharedChimeVisibilityCleanup = () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
   }
-  return sharedChimeAudioCtx;
+  return { ctx: sharedChimeAudioCtx, master: sharedChimeMasterGain };
 }
 
-function suspendSharedChimeAudioCtx(): void {
-  if (sharedChimeAudioCtx && sharedChimeAudioCtx.state === 'running') {
-    void sharedChimeAudioCtx.suspend().catch(() => {});
+function disposeSharedChimeAudioCtx(): void {
+  if (sharedChimeSfxCleanup) {
+    sharedChimeSfxCleanup();
+    sharedChimeSfxCleanup = null;
+  }
+  if (sharedChimeVisibilityCleanup) {
+    sharedChimeVisibilityCleanup();
+    sharedChimeVisibilityCleanup = null;
+  }
+  sharedChimeSuspendedByVis = false;
+  if (sharedChimeMasterGain) {
+    try {
+      sharedChimeMasterGain.disconnect();
+    } catch {
+      // ignore
+    }
+    sharedChimeMasterGain = null;
+  }
+  if (sharedChimeAudioCtx) {
+    const toClose = sharedChimeAudioCtx;
+    sharedChimeAudioCtx = null;
+    if (toClose.state !== 'closed') {
+      void toClose.close().catch(() => {});
+    }
   }
 }
 
@@ -1009,26 +1088,35 @@ function playChimeTone(bellIdx: number): void {
   try {
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (sfxVol <= 0.001) return;
-    const ctx = getSharedChimeAudioCtx();
-    if (!ctx) return;
+    const graph = getSharedChimeAudioCtx();
+    if (!graph) return;
+    const { ctx, master } = graph;
     const scheduleTone = () => {
+      if (ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.value = BELL_FREQS[bellIdx] ?? 523.25;
-      gain.gain.setValueAtTime(Math.max(0.001, 0.16 * sfxVol), now);
+      gain.gain.setValueAtTime(0.16, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(master);
       osc.onended = () => {
-        osc.disconnect();
-        gain.disconnect();
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
       };
       osc.start(now);
       osc.stop(now + 0.44);
     };
-    if (ctx.state === 'suspended') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+    ) {
       void ctx.resume().then(scheduleTone).catch(() => soundEngine.playEasterEggChime());
     } else {
       scheduleTone();
@@ -1093,16 +1181,9 @@ const RhythmChimePuzzle: React.FC<{
 
   useEffect(() => {
     playDemo();
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        suspendSharedChimeAudioCtx();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
       clearTimers();
-      suspendSharedChimeAudioCtx();
+      disposeSharedChimeAudioCtx();
     };
   }, [playDemo, clearTimers]);
 

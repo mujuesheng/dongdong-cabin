@@ -8,6 +8,26 @@ import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
 const DEFAULT_NOTE_CONTENT = '# 新笔记标题\n\n在这里用 Markdown 记录你的想法...';
 
+interface EditorSnapshot {
+  title: string;
+  summary: string;
+  categoryId: string;
+  tagsText: string;
+  isPublished: boolean;
+  isPinned: boolean;
+  content: string;
+}
+
+const EMPTY_NEW_SNAPSHOT: EditorSnapshot = {
+  title: '',
+  summary: '',
+  categoryId: '',
+  tagsText: '',
+  isPublished: true,
+  isPinned: false,
+  content: DEFAULT_NOTE_CONTENT,
+};
+
 export function NoteEditorPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
@@ -22,6 +42,7 @@ export function NoteEditorPage() {
   const [tagsText, setTagsText] = useState('');
   const [isPublished, setIsPublished] = useState(true);
   const [isPinned, setIsPinned] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<EditorSnapshot>(EMPTY_NEW_SNAPSHOT);
   const [saving, setSaving] = useState(false);
   const [loadingNote, setLoadingNote] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -61,6 +82,7 @@ export function NoteEditorPage() {
       setTagsText('');
       setIsPublished(true);
       setIsPinned(false);
+      setSavedSnapshot(EMPTY_NEW_SNAPSHOT);
       setLoadingNote(false);
       setLoadError(null);
       return () => {
@@ -75,6 +97,15 @@ export function NoteEditorPage() {
     setTagsText('');
     setIsPublished(true);
     setIsPinned(false);
+    setSavedSnapshot({
+      title: '',
+      summary: '',
+      categoryId: '',
+      tagsText: '',
+      isPublished: true,
+      isPinned: false,
+      content: '',
+    });
     setLoadError(null);
 
     if (id && auth.authenticated) {
@@ -83,13 +114,24 @@ export function NoteEditorPage() {
         .getNote(id, true)
         .then((n) => {
           if (cancelled) return;
+          const nextCategoryId = n.category_id ? String(n.category_id) : '';
+          const nextTagsText = n.tags.join(', ');
           setTitle(n.title);
           setSummary(n.summary);
           setContent(n.content);
-          setCategoryId(n.category_id ? String(n.category_id) : '');
-          setTagsText(n.tags.join(', '));
+          setCategoryId(nextCategoryId);
+          setTagsText(nextTagsText);
           setIsPublished(n.is_published);
           setIsPinned(n.is_pinned);
+          setSavedSnapshot({
+            title: n.title,
+            summary: n.summary,
+            categoryId: nextCategoryId,
+            tagsText: nextTagsText,
+            isPublished: n.is_published,
+            isPinned: n.is_pinned,
+            content: n.content,
+          });
           setLoadError(null);
           setLoadingNote(false);
         })
@@ -154,6 +196,15 @@ export function NoteEditorPage() {
       const saved = isEdit && id ? await api.updateNote(id, payload) : await api.createNote(payload);
       await refreshSettings();
       if (!mountedRef.current) return;
+      setSavedSnapshot({
+        title,
+        summary,
+        categoryId,
+        tagsText,
+        isPublished,
+        isPinned,
+        content,
+      });
       notify(isEdit ? '笔记已保存更新' : '新笔记已发布！');
       navigate(`/notes/${saved.id}`);
     } catch (err: unknown) {
@@ -182,6 +233,40 @@ export function NoteEditorPage() {
     notify,
     navigate,
   ]);
+
+  const isDirty = useMemo(() => {
+    if (loadingNote || Boolean(loadError)) return false;
+    return (
+      title !== savedSnapshot.title ||
+      summary !== savedSnapshot.summary ||
+      categoryId !== savedSnapshot.categoryId ||
+      tagsText !== savedSnapshot.tagsText ||
+      isPublished !== savedSnapshot.isPublished ||
+      isPinned !== savedSnapshot.isPinned ||
+      content !== savedSnapshot.content
+    );
+  }, [
+    loadingNote,
+    loadError,
+    title,
+    summary,
+    categoryId,
+    tagsText,
+    isPublished,
+    isPinned,
+    content,
+    savedSnapshot,
+  ]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   const saveRef = useRef(performSave);
   saveRef.current = performSave;
@@ -239,10 +324,13 @@ export function NoteEditorPage() {
         is_inline_asset: true,
       });
       if (!mountedRef.current || editorSessionRef.current !== session) return;
-      if (res) {
-        const safeAlt = res.title.replace(/[\[\]]/g, '\\$&');
-        setContent((prev) => `${prev}\n\n![${safeAlt}](${res.view_url})\n`);
+      if (res?.view_url && res.view_url.trim()) {
+        const safeAlt = (res.title || '图片').replace(/[\[\]]/g, '\\$&');
+        const safeUrl = res.view_url.trim();
+        setContent((prev) => `${prev}\n\n![${safeAlt}](<${safeUrl}>)\n`);
         notify('图片已上传并插入正文');
+      } else {
+        notify('图片上传失败：未返回有效图片地址', 'error');
       }
     } catch {
       if (!mountedRef.current || editorSessionRef.current !== session) return;
@@ -261,6 +349,11 @@ export function NoteEditorPage() {
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <Link
             to="/admin"
+            onClick={(e) => {
+              if (isDirty && !window.confirm('有尚未保存的更改，确定离开编辑器吗？')) {
+                e.preventDefault();
+              }
+            }}
             className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -301,7 +394,7 @@ export function NoteEditorPage() {
                       await api.uploadResources(files, {
                         note_id: Number(id),
                         category_id: categoryId ? Number(categoryId) : null,
-                        is_public: true,
+                        is_public: isPublished,
                       });
                       if (!mountedRef.current || editorSessionRef.current !== session) return;
                       await refreshSettings();

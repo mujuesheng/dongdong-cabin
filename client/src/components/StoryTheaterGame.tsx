@@ -357,7 +357,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef<boolean>(muted);
   mutedRef.current = muted;
-  const isAudioMuted = () => mutedRef.current || worldBgmEngine.getStatus().muted;
+  const isAudioMuted = () =>
+    mutedRef.current ||
+    worldBgmEngine.getStatus().muted ||
+    worldBgmEngine.hasExternalMuteOtherThan('story_theater');
   const handleToggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -543,10 +546,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ---- Studio BGM Engine ----
   useEffect(() => {
     const initialBgm = worldBgmEngine.getStatus();
+    const initialEffectiveMuted =
+      mutedRef.current ||
+      initialBgm.muted ||
+      worldBgmEngine.hasExternalMuteOtherThan('story_theater');
     const player = new StudioAudioPlayer({
       volume: initialBgm.volume,
       volumeCeiling: 0.68,
-      muted: initialBgm.muted,
+      muted: initialEffectiveMuted,
     });
     audioRef.current = player;
     let lastGlobalMuted = initialBgm.muted;
@@ -554,8 +561,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       player.setVolume(status.volume, 0.08);
       if (status.muted !== lastGlobalMuted) {
         lastGlobalMuted = status.muted;
+        mutedRef.current = status.muted;
         setMuted(status.muted);
       }
+      player.setMuted(
+        mutedRef.current ||
+          status.muted ||
+          worldBgmEngine.hasExternalMuteOtherThan('story_theater')
+      );
     });
     return () => {
       unsubBgm();
@@ -567,7 +580,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   useEffect(() => {
     const player = audioRef.current;
     if (!player) return;
-    const effectiveMuted = muted || worldBgmEngine.getStatus().muted;
+    const effectiveMuted =
+      muted ||
+      worldBgmEngine.getStatus().muted ||
+      worldBgmEngine.hasExternalMuteOtherThan('story_theater');
     player.setMuted(effectiveMuted);
     if (!effectiveMuted) {
       player.unlock();

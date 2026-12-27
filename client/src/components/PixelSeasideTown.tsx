@@ -505,51 +505,37 @@ function blurFocusedSceneButton(root?: HTMLElement | null): void {
 
 function playGentleRailRhythm(): () => void {
   if (typeof window === 'undefined') return () => {};
-  const vol = soundEngine.getEffectiveSfxVolume();
-  if (vol <= 0.01) return () => {};
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return () => {};
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    let closed = false;
-    // Soft vintage rail "da-dum, da-dum" wooden track rhythm + gentle chime
-    const beats = [0.05, 0.22, 0.65, 0.82, 1.25, 1.42, 1.85, 2.02];
-    for (const offset of beats) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(offset % 0.6 < 0.15 ? 112 : 88, now + offset);
-      gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.linearRampToValueAtTime(0.032 * vol, now + offset + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.085);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + offset);
-      osc.stop(now + offset + 0.095);
-    }
-    const closeSafely = () => {
-      if (closed) return;
-      closed = true;
-      try {
-        void ctx.close().catch(() => {});
-      } catch {
-        // Ignore already-closed AudioContext errors
-      }
-    };
-    const timerId = window.setTimeout(() => {
-      closeSafely();
-    }, 2600);
-    return () => {
-      window.clearTimeout(timerId);
-      closeSafely();
-    };
-  } catch {
-    // Ignore autoplay-blocked audio context gracefully
-    return () => {};
+  let cancelled = false;
+  const timerIds: number[] = [];
+  // Soft vintage rail "da-dum, da-dum" wooden track rhythm routed through soundEngine
+  // (210ms pair spacing clears soundEngine.playFootstep's 195ms cooldown while respecting
+  // live SFX mute/volume, visibilitychange, and avoiding per-cutscene AudioContext leaks).
+  const beats: ReadonlyArray<{ delayMs: number; surface: 'wood' | 'stone' }> = [
+    { delayMs: 50, surface: 'wood' },
+    { delayMs: 260, surface: 'stone' },
+    { delayMs: 670, surface: 'wood' },
+    { delayMs: 880, surface: 'stone' },
+    { delayMs: 1290, surface: 'wood' },
+    { delayMs: 1500, surface: 'stone' },
+    { delayMs: 1910, surface: 'wood' },
+    { delayMs: 2120, surface: 'stone' },
+  ];
+  for (const beat of beats) {
+    const id = window.setTimeout(() => {
+      if (cancelled) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (soundEngine.getEffectiveSfxVolume() <= 0.01) return;
+      soundEngine.playFootstep(beat.surface);
+    }, beat.delayMs);
+    timerIds.push(id);
   }
+  return () => {
+    cancelled = true;
+    for (const id of timerIds) {
+      window.clearTimeout(id);
+    }
+    timerIds.length = 0;
+  };
 }
 
 export function PixelSeasideTown({
@@ -2732,7 +2718,7 @@ export function PixelSeasideTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !trainCutscene && !activePanel && !k404LoungeOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction.label}
@@ -2784,10 +2770,10 @@ export function PixelSeasideTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !trainCutscene && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[calc(100%-15rem)] ${
             playerAction
-              ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))]'
-              : 'bottom-[max(1rem,var(--safe-bottom))]'
+              ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">

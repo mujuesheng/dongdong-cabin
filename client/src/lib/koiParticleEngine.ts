@@ -60,7 +60,14 @@ export function spawnKoiParticle(
   },
   maxCount = DEFAULT_MAX_PARTICLES
 ): void {
-  const maxLife = partial.maxLife ?? 0.65;
+  const maxLife =
+    Number.isFinite(partial.maxLife) && (partial.maxLife as number) > 0
+      ? (partial.maxLife as number)
+      : 0.65;
+  const life =
+    Number.isFinite(partial.life) && (partial.life as number) > 0
+      ? (partial.life as number)
+      : maxLife;
   pool.push({
     kind: partial.kind,
     x: partial.x,
@@ -70,7 +77,7 @@ export function spawnKoiParticle(
     color: partial.color,
     coreColor: partial.coreColor ?? '#ffffff',
     size: partial.size ?? 5,
-    life: partial.life ?? maxLife,
+    life,
     maxLife,
     gravity: partial.gravity ?? 0,
     drag: partial.drag ?? 0.96,
@@ -336,12 +343,16 @@ export function emitKoiTrail(
 
 /** Advance particle physics in-place (dtSec in seconds, e.g. 0.016) */
 export function updateKoiParticles(pool: KoiParticle[], dtSec: number): void {
-  const dt = Math.min(0.05, Math.max(0.001, dtSec));
+  const dt = Number.isFinite(dtSec) ? Math.min(0.05, Math.max(0.001, dtSec)) : 1 / 60;
   const dragPow = dt * 60;
   for (let i = pool.length - 1; i >= 0; i--) {
     const p = pool[i];
+    if (!Number.isFinite(p.life) || p.life <= 0) {
+      pool.splice(i, 1);
+      continue;
+    }
     p.life -= dt;
-    if (p.life <= 0) {
+    if (!Number.isFinite(p.life) || p.life <= 0) {
       pool.splice(i, 1);
       continue;
     }
@@ -367,6 +378,9 @@ export function renderKoiParticles(
   ctx.save();
   for (let i = 0; i < pool.length; i++) {
     const p = pool[i];
+    if (!(p.maxLife > 0) || !Number.isFinite(p.maxLife) || !Number.isFinite(p.life) || p.life <= 0) {
+      continue;
+    }
     const t = Math.max(0, Math.min(1, p.life / p.maxLife)); // 1 -> 0
     const fade = t < 0.28 ? t / 0.28 : 1;
     const x = Math.round(p.x);
@@ -488,13 +502,15 @@ export function renderKoiParticles(
       const r = Math.max(2.5, p.size * (0.7 + 0.35 * (1 - t)));
       ctx.save();
       ctx.translate(x, y);
-      ctx.globalAlpha = fade * 0.85;
+      const baseAlpha = fade * 0.85;
       // Translucent soap fill
-      ctx.fillStyle = `${p.color}33`;
+      ctx.globalAlpha = baseAlpha * 0.2;
+      ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
       // Thin iridescent rim
+      ctx.globalAlpha = baseAlpha;
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 1.15;
       ctx.stroke();
@@ -544,13 +560,14 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot * 0.35);
-      ctx.globalAlpha = fade;
       // Soft halo disc
-      ctx.fillStyle = `${p.color}38`;
+      ctx.globalAlpha = fade * 0.22;
+      ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
       ctx.fill();
       // 4-point diamond star
+      ctx.globalAlpha = fade;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.moveTo(0, -r * 1.35);
@@ -595,13 +612,15 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot);
-      ctx.globalAlpha = fade * 0.92;
+      const baseAlpha = fade * 0.92;
       // Soft halo behind paw
-      ctx.fillStyle = `${p.color}30`;
+      ctx.globalAlpha = baseAlpha * 0.19;
+      ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
       ctx.fill();
       // Main palm pad + 4 sculpted toe beans
+      ctx.globalAlpha = baseAlpha;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.ellipse(0, s * 0.22, s * 0.46, s * 0.34, 0, 0, Math.PI * 2);

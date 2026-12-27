@@ -611,7 +611,7 @@
 
 /* Use the letterbox space around the 16:9 stage on narrow portrait screens. */
 @media (max-width: 639px) and (orientation: portrait) {
-  .dungeon-tools { margin-top: 124px; }
+  .dungeon-tools { margin-top: 132px; gap: 6px; }
   [data-weapon-inspector] {
     position: fixed;
     left: 8px;

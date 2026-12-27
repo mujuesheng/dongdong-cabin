@@ -1084,10 +1084,11 @@ export function FurryArcadeHubModal({
                     onLaunchZone('arcade');
                   }}
                   title="传送至可漫游的实体像素游艺厅房间，点击微缩游戏机台游玩"
+                  aria-label="实体游艺厅"
                   className="px-btn !px-2.5 !py-1 text-xs"
                 >
                   <PixelUiIcon name="hall" size={13} />
-                  <span>实体游艺厅</span>
+                  <span className="hidden sm:inline">实体游艺厅</span>
                 </button>
                 {onOpenGameCards && (
                   <button
@@ -1123,7 +1124,7 @@ export function FurryArcadeHubModal({
               {/* Clean Single-Row Career & Daily Featured Summary */}
               <div
                 aria-label="街机生涯荣誉条"
-                className="shrink-0 flex flex-col gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5"
+                className="shrink-0 flex flex-col gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 [@media(max-height:540px)]:hidden"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   {/* Left: Career Progress */}
@@ -1224,8 +1225,8 @@ export function FurryArcadeHubModal({
               </div>
 
               {/* Unified Single-Row Category + Mastery + Search Toolbar */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5">
-                <div className="flex items-center gap-1 overflow-x-auto">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:overflow-x-auto [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1">
+                <div className="flex items-center gap-1 overflow-x-auto [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:overflow-visible">
                   {ARCADE_CATEGORIES.map((cat) => {
                     const isActive = activeCat === cat.id;
                     const count =
@@ -1255,9 +1256,9 @@ export function FurryArcadeHubModal({
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 ml-auto">
+                <div className="flex flex-wrap items-center gap-2 ml-auto [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:flex-nowrap">
                   {/* Quiet Mastery Filter */}
-                  <div className="inline-flex items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px]">
+                  <div className="inline-flex shrink-0 items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px]">
                     {ARCADE_MASTERY_FILTERS.map((mf) => {
                       const isActive = masteryFilter === mf.id;
                       const count = masteryFilterCounts[mf.id];
@@ -1284,7 +1285,7 @@ export function FurryArcadeHubModal({
                   </div>
 
                   {/* Clean Search Box */}
-                  <div className="relative flex w-40 sm:w-44 items-center">
+                  <div className="relative flex w-40 shrink-0 sm:w-44 items-center">
                     <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#8a7f6f]" />
                     <input
                       ref={searchInputRef}
@@ -1320,7 +1321,7 @@ export function FurryArcadeHubModal({
                         setMasteryFilter('all');
                         setSearchQuery('');
                       }}
-                      className="text-xs font-medium text-[#1e6b52] hover:underline cursor-pointer"
+                      className="shrink-0 text-xs font-medium text-[#1e6b52] hover:underline cursor-pointer"
                     >
                       重置
                     </button>
@@ -1329,7 +1330,7 @@ export function FurryArcadeHubModal({
               </div>
 
               {/* Clean Handcrafted Cartridge Grid (ZERO Rainbow Gradients) */}
-              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 [@media(max-height:540px)]:p-2.5">
                 {visibleGames.length === 0 ? (
                   <div className="mx-auto max-w-md border border-[#dfd6c5] bg-[#fffdf8] py-10 px-6 text-center space-y-3">
                     <div className="text-sm font-semibold text-[#1f1b16]">未找到匹配的机台</div>
