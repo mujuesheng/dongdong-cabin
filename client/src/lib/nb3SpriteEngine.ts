@@ -84,7 +84,7 @@ function petHd256(file: string, worldSize = 38, footY = 236, frames: 1 | 4 = 4):
  */
 export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   // === 1. Playable Protagonists (19 species — base + 6-pose interactive action sheets + 108 native NB3 6-outfit sheets!) ===
-  player_fox: studio64('player_fox', 8, 52, { actionsFile: 'player_fox_actions' }),
+  player_fox: studio64('player_fox', 8, 52, { actionsFile: 'player_fox_hoodie_actions' }),
   player_cat: studio64('player_cat', 8, 52, { actionsFile: 'player_cat_actions' }),
   player_bunny: studio64('player_bunny', 8, 52, { actionsFile: 'player_bunny_actions' }),
   player_wolf: studio64('player_wolf', 8, 52, { actionsFile: 'player_wolf_actions' }),

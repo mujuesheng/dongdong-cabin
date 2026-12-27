@@ -28,7 +28,10 @@ import {
 } from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { worldBgmEngine } from '../lib/worldBgm';
-import { StorySpeakerPortrait } from './PixelPortrait';
+import {
+  StorySpeakerPortrait,
+  resolvePlayerPortraitSpeakerId,
+} from './PixelPortrait';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
   ALTAR_UNLOCK_BEATS,
@@ -3580,7 +3583,11 @@ export function MapleNightParadeGame({
                 >
                   <div className="flex items-start gap-2.5">
                     <StorySpeakerPortrait
-                      speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                      speakerId={
+                        currentBeat.speakerId === 'player'
+                          ? resolvePlayerPortraitSpeakerId(character.species)
+                          : currentBeat.speakerId
+                      }
                       speakerName={resolvedSpeakerName}
                       dialogueText={fullBeatText}
                       typedLength={typedChars}
@@ -3632,7 +3639,11 @@ export function MapleNightParadeGame({
               >
                 <div className="flex items-start gap-2.5">
                   <StorySpeakerPortrait
-                    speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                    speakerId={
+                      currentBeat.speakerId === 'player'
+                        ? resolvePlayerPortraitSpeakerId(character.species)
+                        : currentBeat.speakerId
+                    }
                     speakerName={resolvedSpeakerName}
                     dialogueText={fullBeatText}
                     typedLength={typedChars}

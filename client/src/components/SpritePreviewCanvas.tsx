@@ -494,7 +494,8 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         ref={ref}
         width={256}
         height={256}
-        className="h-40 w-40"
+        className="pixel-art h-40 w-40"
+        style={{ imageRendering: 'pixelated' }}
       />
       <div className="mt-1 inline-flex items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5">
         <button

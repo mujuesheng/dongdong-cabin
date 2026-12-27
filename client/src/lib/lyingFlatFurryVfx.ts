@@ -653,6 +653,14 @@ export function drawHiResFurryProjectile(
 
 let cachedLightCanvas: HTMLCanvasElement | null = null;
 let cachedUnitRadialLightCanvas: HTMLCanvasElement | null = null;
+let cachedUnitFlashlightConeCanvas: HTMLCanvasElement | null = null;
+let cachedUnitWarmBeamCanvas: HTMLCanvasElement | null = null;
+let cachedUnitExitGlowCanvas: HTMLCanvasElement | null = null;
+
+const UNIT_CONE_SIZE = 256;
+const UNIT_CONE_HALF = UNIT_CONE_SIZE / 2;
+const UNIT_CONE_SPREAD = 0.46;
+const UNIT_WARM_BEAM_SPREAD = 0.44;
 
 export function clearLyingFlatLightCanvas(): void {
   if (cachedLightCanvas) {
@@ -665,6 +673,88 @@ export function clearLyingFlatLightCanvas(): void {
     cachedUnitRadialLightCanvas.height = 0;
     cachedUnitRadialLightCanvas = null;
   }
+  if (cachedUnitFlashlightConeCanvas) {
+    cachedUnitFlashlightConeCanvas.width = 0;
+    cachedUnitFlashlightConeCanvas.height = 0;
+    cachedUnitFlashlightConeCanvas = null;
+  }
+  if (cachedUnitWarmBeamCanvas) {
+    cachedUnitWarmBeamCanvas.width = 0;
+    cachedUnitWarmBeamCanvas.height = 0;
+    cachedUnitWarmBeamCanvas = null;
+  }
+  if (cachedUnitExitGlowCanvas) {
+    cachedUnitExitGlowCanvas.width = 0;
+    cachedUnitExitGlowCanvas.height = 0;
+    cachedUnitExitGlowCanvas = null;
+  }
+}
+
+function getUnitFlashlightConeCanvas(): HTMLCanvasElement {
+  if (!cachedUnitFlashlightConeCanvas) {
+    const c = document.createElement('canvas');
+    c.width = UNIT_CONE_SIZE;
+    c.height = UNIT_CONE_SIZE;
+    const uctx = c.getContext('2d');
+    if (uctx) {
+      const g = uctx.createRadialGradient(0, UNIT_CONE_HALF, 12, 0, UNIT_CONE_HALF, UNIT_CONE_SIZE);
+      g.addColorStop(0, 'rgba(0,0,0,0.98)');
+      g.addColorStop(0.58, 'rgba(0,0,0,0.84)');
+      g.addColorStop(0.86, 'rgba(0,0,0,0.38)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      uctx.fillStyle = g;
+      uctx.beginPath();
+      uctx.moveTo(0, UNIT_CONE_HALF);
+      uctx.arc(0, UNIT_CONE_HALF, UNIT_CONE_SIZE, -UNIT_CONE_SPREAD, UNIT_CONE_SPREAD);
+      uctx.closePath();
+      uctx.fill();
+    }
+    cachedUnitFlashlightConeCanvas = c;
+  }
+  return cachedUnitFlashlightConeCanvas;
+}
+
+function getUnitWarmBeamCanvas(): HTMLCanvasElement {
+  if (!cachedUnitWarmBeamCanvas) {
+    const c = document.createElement('canvas');
+    c.width = UNIT_CONE_SIZE;
+    c.height = UNIT_CONE_SIZE;
+    const uctx = c.getContext('2d');
+    if (uctx) {
+      const g = uctx.createRadialGradient(0, UNIT_CONE_HALF, 9, 0, UNIT_CONE_HALF, UNIT_CONE_SIZE);
+      g.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
+      g.addColorStop(0.55, 'rgba(253, 224, 71, 0.09)');
+      g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      uctx.fillStyle = g;
+      uctx.beginPath();
+      uctx.moveTo(0, UNIT_CONE_HALF);
+      uctx.arc(0, UNIT_CONE_HALF, UNIT_CONE_SIZE, -UNIT_WARM_BEAM_SPREAD, UNIT_WARM_BEAM_SPREAD);
+      uctx.closePath();
+      uctx.fill();
+    }
+    cachedUnitWarmBeamCanvas = c;
+  }
+  return cachedUnitWarmBeamCanvas;
+}
+
+function getUnitExitGlowCanvas(): HTMLCanvasElement {
+  if (!cachedUnitExitGlowCanvas) {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const uctx = c.getContext('2d');
+    if (uctx) {
+      const g = uctx.createRadialGradient(32, 32, 3, 32, 32, 32);
+      g.addColorStop(0, 'rgba(239, 68, 68, 1)');
+      g.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      uctx.fillStyle = g;
+      uctx.beginPath();
+      uctx.arc(32, 32, 32, 0, Math.PI * 2);
+      uctx.fill();
+    }
+    cachedUnitExitGlowCanvas = c;
+  }
+  return cachedUnitExitGlowCanvas;
 }
 
 function getUnitRadialLightCanvas(): HTMLCanvasElement {
@@ -789,6 +879,7 @@ export function drawDormDarknessAndFlashlights(
   lctx.globalCompositeOperation = 'destination-out';
 
   const unitRadial = getUnitRadialLightCanvas();
+  const unitCone = getUnitFlashlightConeCanvas();
   const punchRadial = (wx: number, wy: number, _rInner: number, rOuter: number, strength = 1) => {
     const clampedStrength = Math.max(0, Math.min(1, strength));
     if (clampedStrength <= 0 || rOuter <= 0) return;
@@ -806,23 +897,23 @@ export function drawDormDarknessAndFlashlights(
     spreadRad: number,
     strength = 1
   ) => {
+    const clampedStrength = Math.max(0, Math.min(1, strength));
+    if (clampedStrength <= 0 || reach <= 0) return;
     const flicker = 0.96 + Math.sin(now * 0.021) * 0.025 + Math.sin(now * 0.053) * 0.015;
     const effReach = reach * flicker;
     // Soft personal lantern rim right around the character's feet
-    punchRadial(wx, wy, 10, 58, strength * 0.92);
+    punchRadial(wx, wy, 10, 58, clampedStrength * 0.92);
 
-    // Directional conical flashlight beam!
-    const grad = lctx.createRadialGradient(wx, wy, 10, wx, wy, effReach);
-    grad.addColorStop(0, `rgba(0,0,0,${(strength * 0.98).toFixed(2)})`);
-    grad.addColorStop(0.58, `rgba(0,0,0,${(strength * 0.84).toFixed(2)})`);
-    grad.addColorStop(0.86, `rgba(0,0,0,${(strength * 0.38).toFixed(2)})`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    lctx.fillStyle = grad;
-    lctx.beginPath();
-    lctx.moveTo(wx, wy);
-    lctx.arc(wx, wy, effReach, ang - spreadRad, ang + spreadRad);
-    lctx.closePath();
-    lctx.fill();
+    // Directional conical flashlight beam via pre-baked unit cone sprite (zero per-frame gradient alloc!)
+    const sx = effReach / UNIT_CONE_SIZE;
+    const sy = sx * (spreadRad / UNIT_CONE_SPREAD);
+    lctx.save();
+    lctx.translate(wx, wy);
+    lctx.rotate(ang);
+    lctx.scale(sx, sy);
+    lctx.globalAlpha = clampedStrength;
+    lctx.drawImage(unitCone, 0, -UNIT_CONE_HALF);
+    lctx.restore();
   };
 
   // 1. Walking Survivors' Live Directional Flashlights!
@@ -916,16 +1007,14 @@ export function drawDormDarknessAndFlashlights(
     ctx.translate(-Math.round(camX), -Math.round(camY));
     const px = Math.round(player.x);
     const py = Math.round(player.y - 4);
-    const beamGrad = ctx.createRadialGradient(px, py, 8, px, py, 220);
-    beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
-    beamGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.09)');
-    beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
-    ctx.fillStyle = beamGrad;
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.arc(px, py, 220, flashlightAngle - 0.44, flashlightAngle + 0.44);
-    ctx.closePath();
-    ctx.fill();
+    const warmBeam = getUnitWarmBeamCanvas();
+    const beamScale = 220 / UNIT_CONE_SIZE;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(flashlightAngle);
+    ctx.scale(beamScale, beamScale);
+    ctx.drawImage(warmBeam, 0, -UNIT_CONE_HALF);
+    ctx.restore();
 
     // Floating dust motes sparkling inside the flashlight beam!
     ctx.fillStyle = '#fef9c3';
@@ -1006,30 +1095,30 @@ export function drawHauntedHallwayProps(
     ctx.restore();
   }
 
-  // Glowing crimson emergency EXIT signs over main corridor intersections
+  // Glowing crimson emergency EXIT signs mounted flush on real masonry wall faces
   const exits: ReadonlyArray<{ x: number; y: number }> =
     mapId === 'twin_manor'
       ? [
-          { x: 17 * T, y: 8.85 * T },
-          { x: 17 * T, y: 14.85 * T },
+          // Twin North & South cloister pillars at tx=16..17, ty=4 and ty=19
+          { x: 17 * T, y: 4.55 * T },
+          { x: 17 * T, y: 19.55 * T },
         ]
       : [
-          { x: 17 * T, y: 6.7 * T },
-          { x: 17 * T, y: 17.15 * T },
+          // Room 102 south masonry wall (tx=9, ty=6) & Room 203 north masonry wall (tx=23, ty=17)
+          { x: 9.5 * T, y: 6.55 * T },
+          { x: 23.5 * T, y: 17.45 * T },
         ];
 
   const exitPulse = 0.72 + 0.28 * Math.sin(now * 0.008);
+  const exitGlow = getUnitExitGlowCanvas();
   for (const ex of exits) {
     const sx = Math.round(ex.x);
     const sy = Math.round(ex.y);
-    // Soft green/crimson glow halo (zero shadowBlur!)
-    const eg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 22);
-    eg.addColorStop(0, `rgba(239, 68, 68, ${(0.34 * exitPulse).toFixed(2)})`);
-    eg.addColorStop(1, 'rgba(239, 68, 68, 0)');
-    ctx.fillStyle = eg;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 22, 0, Math.PI * 2);
-    ctx.fill();
+    // Soft crimson glow halo via cached unit sprite (zero shadowBlur, zero per-frame gradient!)
+    ctx.save();
+    ctx.globalAlpha = 0.34 * exitPulse;
+    ctx.drawImage(exitGlow, sx - 22, sy - 22, 44, 44);
+    ctx.restore();
 
     ctx.save();
     ctx.translate(sx, sy);

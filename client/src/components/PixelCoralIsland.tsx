@@ -215,7 +215,10 @@ const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
   {
     id: 'coral_cuicuisha_shells',
     spriteId: 'town_cuicuisha',
+    altSpriteId: 'town_lingxun',
+    altSpecies: 'lingxun',
     species: 'cuicuisha',
+    keepWhenSameSpecies: true,
     name: '脆脆鲨',
     accent: '#38bdf8',
     x: 342,
@@ -227,7 +230,10 @@ const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
   {
     id: 'coral_dongdong_waves',
     spriteId: 'town_dongdong',
+    altSpriteId: 'town_lingxun',
+    altSpecies: 'lingxun',
     species: 'dongdong',
+    keepWhenSameSpecies: true,
     name: '东东',
     accent: '#f59e0b',
     x: 526,

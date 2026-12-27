@@ -210,7 +210,7 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
     id: 'maple_mingsu_cap',
     spriteId: 'town_mingsu',
     species: 'mingsu',
-    keepWhenSameSpecies: false,
+    keepWhenSameSpecies: true,
     name: '溟溯',
     accent: '#facc15',
     x: 182,
@@ -222,8 +222,10 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
   {
     id: 'maple_rfcui_lantern',
     spriteId: 'town_rf_cuimingzhe',
+    altSpriteId: 'town_dongdong',
+    altSpecies: 'dongdong',
     species: 'rf_cui',
-    keepWhenSameSpecies: false,
+    keepWhenSameSpecies: true,
     name: '崔铭哲',
     accent: '#60a5fa',
     x: 392,
@@ -552,7 +554,7 @@ export function PixelMapleTown({
 
   // Preload NB3 cameo friend sprites & sync discovery markers
   useEffect(() => {
-    preloadNb3Sprites(['town_mingsu', 'town_rf_cuimingzhe', 'town_xiaoyu', 'town_lingxun']);
+    preloadNb3Sprites(['town_mingsu', 'town_rf_cuimingzhe', 'town_xiaoyu', 'town_lingxun', 'town_dongdong']);
     const syncCameos = () => {
       cameoDiscoveredRef.current = {
         maple_mingsu_cap: isFriendCameoDiscovered('maple_mingsu_cap'),

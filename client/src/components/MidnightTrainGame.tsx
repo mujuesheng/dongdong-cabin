@@ -92,7 +92,10 @@ import {
 } from '../lib/mysteryWayfinder';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
-import { StorySpeakerPortrait } from './PixelPortrait';
+import {
+  StorySpeakerPortrait,
+  resolvePlayerPortraitSpeakerId,
+} from './PixelPortrait';
 import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import {
@@ -3750,7 +3753,11 @@ export function MidnightTrainGame({
                 >
                   <div className="flex items-start gap-2.5">
                     <StorySpeakerPortrait
-                      speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                      speakerId={
+                        currentBeat.speakerId === 'player'
+                          ? resolvePlayerPortraitSpeakerId(character.species)
+                          : currentBeat.speakerId
+                      }
                       speakerName={resolvedSpeakerName}
                       dialogueText={fullBeatText}
                       typedLength={typedChars}
@@ -3801,7 +3808,11 @@ export function MidnightTrainGame({
               >
                 <div className="flex items-start gap-2.5">
                   <StorySpeakerPortrait
-                    speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                    speakerId={
+                      currentBeat.speakerId === 'player'
+                        ? resolvePlayerPortraitSpeakerId(character.species)
+                        : currentBeat.speakerId
+                    }
                     speakerName={resolvedSpeakerName}
                     dialogueText={fullBeatText}
                     typedLength={typedChars}

@@ -242,6 +242,7 @@ interface SeasideCameoSpot {
   readonly id: FriendCameoId;
   readonly spriteId: string;
   readonly altSpriteId?: string;
+  readonly altSpecies?: CharacterConfig['species'];
   readonly species: CharacterConfig['species'];
   readonly keepWhenSameSpecies?: boolean;
   readonly name: string;
@@ -257,7 +258,10 @@ const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
   {
     id: 'seaside_lingxun_windchime',
     spriteId: 'town_lingxun',
+    altSpriteId: 'town_dongdong',
+    altSpecies: 'dongdong',
     species: 'lingxun',
+    keepWhenSameSpecies: true,
     name: '凌巽',
     accent: '#38bdf8',
     x: 446,
@@ -269,7 +273,10 @@ const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
   {
     id: 'seaside_xiaoyu_sketch',
     spriteId: 'town_xiaoyu',
+    altSpriteId: 'town_dongdong',
+    altSpecies: 'dongdong',
     species: 'xiaoyu',
+    keepWhenSameSpecies: true,
     name: '萧羽',
     accent: '#7dd3fc',
     x: 504,
@@ -282,6 +289,7 @@ const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
     id: 'seaside_pier_sunset_banter',
     spriteId: 'town_cuicuisha',
     altSpriteId: 'town_dongdong',
+    altSpecies: 'dongdong',
     species: 'cuicuisha',
     keepWhenSameSpecies: true,
     name: '落日赌浪约',
@@ -1916,7 +1924,7 @@ export function PixelSeasideTown({
             const seasideExisting = [
               { id: 'alang', x: 512, y: 266 },
               ...SEASIDE_CAMEOS.filter((c) => isSeasideCameoVisible(c, characterRef.current.species)).map((c) => ({
-                id: c.altSpriteId === 'town_dongdong' && characterRef.current.species === c.species ? 'dongdong' : c.species,
+                id: c.altSpecies && characterRef.current.species === c.species ? c.altSpecies : c.species,
                 x: c.x,
                 y: c.y,
               })),

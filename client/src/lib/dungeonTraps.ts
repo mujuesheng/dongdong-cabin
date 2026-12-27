@@ -792,7 +792,7 @@ function drawPixelWarningRingTicks(
  */
 export function drawBiomeSpikes(
   ctx: CanvasRenderingContext2D,
-  sp: { x: number; y: number; w: number; h: number },
+  sp: { x: number; y: number; w: number; h: number; dir?: 'up' | 'down' },
   biome: BiomeDef,
   now: number
 ): void {
@@ -811,6 +811,10 @@ export function drawBiomeSpikes(
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
 
   ctx.save();
+  if (sp.dir === 'down') {
+    ctx.translate(0, y0 * 2 + h);
+    ctx.scale(1, -1);
+  }
 
   switch (skin.spikeStyle) {
     case 'vineThorn': {

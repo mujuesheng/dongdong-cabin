@@ -55,6 +55,7 @@ export interface SpikeStrip {
   y: number;
   w: number;
   h: number;
+  dir?: 'up' | 'down';
 }
 
 export interface SawbladeHazard {
@@ -1938,7 +1939,7 @@ function sanitizeRoomGeometry(
   });
 
   const safeNoBounce = enforceNoBounceNearShafts([...shellPlats, ...finalInterior], shafts);
-  return verifyAndPatchVerticalReachability(
+  const patched = verifyAndPatchVerticalReachability(
     safeNoBounce,
     protectedCatchDeck,
     width,
@@ -1946,6 +1947,126 @@ function sanitizeRoomGeometry(
     WALL_W,
     downShaft
   );
+
+  // BZ P1-4: Verify BFS jump-reachability from floor to every elevated chest under MAX_JUMP_UP = 132.
+  // If any chest's supporting surface is unreachable (e.g., Treasure Vault chest 154px above bare floor),
+  // insert a safe `oneWay: true` stepping ledge ~76px below the chest (centered and clamped inside room).
+  if (chests.length > 0) {
+    const CHEST_MAX_JUMP_UP = 132;
+    const CHEST_MAX_BOUNCE_UP = 215;
+    const CHEST_MAX_HORIZ_GAP = 195;
+
+    type ChestWalkSurface = { x0: number; x1: number; y: number; isFloor: boolean; isBounce: boolean };
+    const buildChestSurfaces = (list: DungeonPlatform[]): ChestWalkSurface[] => {
+      const out: ChestWalkSurface[] = [];
+      for (const p of list) {
+        if (p.y <= 32) continue;
+        if ((p.x <= 2 || p.x + p.w >= width - 2) && p.h >= 60 && p.y < floorY - 8) continue;
+        if (p.w < 44) continue;
+        out.push({
+          x0: p.x,
+          x1: p.x + p.w,
+          y: p.y,
+          isFloor: p.y >= floorY - 4,
+          isBounce: Boolean(p.bounce),
+        });
+      }
+      return out;
+    };
+    const canJumpSurface = (from: ChestWalkSurface, to: ChestWalkSurface): boolean => {
+      const dy = from.y - to.y;
+      const maxUp = from.isBounce ? CHEST_MAX_BOUNCE_UP : CHEST_MAX_JUMP_UP;
+      if (dy > maxUp) return false;
+      const hGap = Math.max(0, Math.max(from.x0 - to.x1, to.x0 - from.x1));
+      const allowedH = dy > 100 ? CHEST_MAX_HORIZ_GAP - 45 : CHEST_MAX_HORIZ_GAP;
+      return hGap <= allowedH;
+    };
+
+    for (const ch of chests) {
+      if (ch.y >= floorY - 4) continue;
+      let targetX = ch.x;
+      let targetY = ch.y;
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const surfaces = buildChestSurfaces(patched);
+        const visited = new Set<number>();
+        const queue: number[] = [];
+        surfaces.forEach((s, idx) => {
+          if (s.isFloor) {
+            visited.add(idx);
+            queue.push(idx);
+          }
+        });
+        let chestReached = false;
+        while (queue.length > 0) {
+          const curIdx = queue.shift()!;
+          const cur = surfaces[curIdx];
+          if (cur.x0 - 8 <= ch.x && ch.x <= cur.x1 + 8 && Math.abs(cur.y - ch.y) <= 18) {
+            chestReached = true;
+            break;
+          }
+          for (let nxt = 0; nxt < surfaces.length; nxt++) {
+            if (visited.has(nxt)) continue;
+            if (canJumpSurface(cur, surfaces[nxt])) {
+              visited.add(nxt);
+              queue.push(nxt);
+            }
+          }
+        }
+        if (chestReached) break;
+
+        const ledgeW = 132;
+        const ledgeY = Math.min(floorY - 52, Math.max(CEIL_H + 56, Math.round(targetY + 76)));
+        let ledgeX = Math.max(
+          WALL_W + 20,
+          Math.min(width - WALL_W - ledgeW - 20, Math.round(targetX - ledgeW * 0.5))
+        );
+        if (
+          downShaft &&
+          ledgeY > floorY - 104 &&
+          overlapsRange(ledgeX, ledgeX + ledgeW, downShaft.minX - 14, downShaft.maxX + 14)
+        ) {
+          const leftAlt = downShaft.minX - ledgeW - 20;
+          const rightAlt = downShaft.maxX + 20;
+          ledgeX =
+            leftAlt >= WALL_W + 20
+              ? leftAlt
+              : Math.min(width - WALL_W - ledgeW - 20, rightAlt);
+        }
+        // Nudge clear of any interactable headroom box if directly underneath
+        for (const box of headroomBoxes) {
+          if (
+            ledgeX < box.x + box.w &&
+            ledgeX + ledgeW > box.x &&
+            ledgeY < box.y + box.h &&
+            ledgeY + 14 > box.y
+          ) {
+            const leftNudge = box.x - ledgeW - 6;
+            const rightNudge = box.x + box.w + 6;
+            if (leftNudge >= WALL_W + 20 && Math.abs(leftNudge + ledgeW * 0.5 - targetX) <= 145) {
+              ledgeX = leftNudge;
+            } else if (
+              rightNudge + ledgeW <= width - WALL_W - 20 &&
+              Math.abs(rightNudge + ledgeW * 0.5 - targetX) <= 145
+            ) {
+              ledgeX = rightNudge;
+            }
+          }
+        }
+        patched.push({
+          x: Math.round(ledgeX),
+          y: ledgeY,
+          w: ledgeW,
+          h: 14,
+          oneWay: true,
+        });
+        targetY = ledgeY;
+        targetX = Math.round(ledgeX + ledgeW * 0.5);
+      }
+    }
+  }
+
+  return patched;
 }
 
   // Strictly enforce ZERO overlapping/stacked platforms, ZERO chest/shrine clipping,
@@ -2490,6 +2611,8 @@ export function generateParkourDungeon(seed?: number): FloorMap {
     // Start & End Sanctuaries
     { x: 0, y: floorY, w: 224, h: FLOOR_H },
     { x: 1984, y: floorY, w: w1 - 1984, h: FLOOR_H },
+    // Solid chasm floor slab beneath bottom chasm spikes
+    { x: 224, y: H - 24, w: 1760, h: 24 },
     // Section 1: Narrow solid perches + low spiked ceiling block
     { x: 286, y: floorY - 46, w: 54, h: 16 },
     { x: 440, y: floorY - 102, w: 52, h: 16 },
@@ -2511,10 +2634,10 @@ export function generateParkourDungeon(seed?: number): FloorMap {
   const sp1: SpikeStrip[] = [
     // Continuous chasm floor spikes
     { x: 226, y: H - 36, w: 1756, h: 12 },
-    // Spikes atop low ceiling block & pogo bridge
-    { x: 426, y: floorY - 198, w: 110, h: 12 },
+    // Spikes beneath low ceiling blocks & atop pogo bridge
+    { x: 426, y: floorY - 198, w: 110, h: 12, dir: 'down' },
     { x: 1010, y: floorY - 124, w: 224, h: 12 },
-    { x: 1676, y: floorY - 226, w: 150, h: 12 },
+    { x: 1676, y: floorY - 226, w: 150, h: 12, dir: 'down' },
   ];
   const saw1: SawbladeHazard[] = [
     { id: 'p1_s1', x: 356, y: floorY - 152, endX: 432, endY: floorY - 152, radius: 19, speed: 2.15, phase: 0.2 },
@@ -2558,6 +2681,8 @@ export function generateParkourDungeon(seed?: number): FloorMap {
     ...makeShellPlatforms(w2, true, true),
     { x: 0, y: floorY, w: 214, h: FLOOR_H },
     { x: 2104, y: floorY, w: w2 - 2104, h: FLOOR_H },
+    // Solid chasm floor slab beneath bottom chasm spikes
+    { x: 214, y: H - 24, w: 1890, h: 24 },
     // Section 1: Pure 3-Saw Pogo Chasm -> tiny rest perch -> CP1
     { x: 752, y: floorY - 148, w: 46, h: 16 },
     { x: 858, y: floorY - 168, w: 88, h: 20 },
@@ -2574,7 +2699,7 @@ export function generateParkourDungeon(seed?: number): FloorMap {
   ];
   const sp2: SpikeStrip[] = [
     { x: 216, y: H - 36, w: 1886, h: 12 },
-    { x: 1142, y: floorY - 234, w: 138, h: 12 },
+    { x: 1142, y: floorY - 234, w: 138, h: 12, dir: 'down' },
     { x: 1666, y: floorY - 150, w: 126, h: 12 },
     { x: 1876, y: floorY - 186, w: 126, h: 12 },
   ];
@@ -2624,6 +2749,8 @@ export function generateParkourDungeon(seed?: number): FloorMap {
     ...makeShellPlatforms(w3, true, false),
     { x: 0, y: floorY, w: 204, h: FLOOR_H },
     { x: 2224, y: floorY, w: w3 - 2224, h: FLOOR_H },
+    // Solid chasm floor slab beneath bottom chasm spikes
+    { x: 204, y: H - 24, w: 2020, h: 24 },
     // Section 1: Razor ceiling tunnel + ultra-narrow 42px perches
     { x: 292, y: floorY - 86, w: 42, h: 16 },
     { x: 468, y: floorY - 148, w: 42, h: 16 },
@@ -2641,8 +2768,8 @@ export function generateParkourDungeon(seed?: number): FloorMap {
   ];
   const sp3: SpikeStrip[] = [
     { x: 206, y: H - 36, w: 2016, h: 12 },
-    { x: 340, y: floorY - 228, w: 376, h: 12 },
-    { x: 1240, y: floorY - 244, w: 110, h: 12 },
+    { x: 340, y: floorY - 228, w: 376, h: 12, dir: 'down' },
+    { x: 1240, y: floorY - 244, w: 110, h: 12, dir: 'down' },
     { x: 1946, y: floorY - 178, w: 116, h: 12 },
   ];
   const saw3: SawbladeHazard[] = [

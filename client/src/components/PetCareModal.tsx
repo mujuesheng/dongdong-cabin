@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { type PetConfig } from '../lib/character';
-import { drawWorldPet } from '../lib/pixelRenderer';
+import { drawWorldPet, getPetSpriteCanvas } from '../lib/pixelRenderer';
+import { drawNb3Sprite, resolvePetNb3SpriteId } from '../lib/nb3SpriteEngine';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
@@ -898,18 +899,77 @@ export function PetCareModal({
         }
       }
 
-      ctx.save();
       if (rotationRad !== 0) {
+        // Draw unrotated ground contact shadow on the rug floor BEFORE rotating the pet
+        const shadowHalfW =
+          pet.species === 'penguin' ? 8 : pet.species === 'panda' ? 12 : 11;
+        const airLift = Math.max(0, 128 - petY);
+        const airScale = Math.max(0.65, 1 - airLift / 140);
+        const midW = Math.max(4, Math.round(shadowHalfW * airScale));
+        const rimW = Math.max(2, midW - 3);
+        ctx.save();
+        ctx.translate(Math.round(petX), 128);
+        ctx.scale(Math.abs(scaleX), Math.abs(scaleY));
+        ctx.fillStyle = `rgba(20, 12, 8, ${(0.28 * airScale).toFixed(3)})`;
+        ctx.fillRect(-rimW, -2, rimW * 2, 1);
+        ctx.fillRect(-midW, -1, midW * 2, 2);
+        ctx.fillRect(-rimW, 1, rimW * 2, 1);
+        ctx.restore();
+
+        ctx.save();
         ctx.translate(Math.round(petX), Math.round(petY - 14));
         ctx.rotate(rotationRad);
         ctx.scale(scaleX, scaleY);
-        drawWorldPet(ctx, 0, 5, pet, facing, animState, now);
+        const petSpriteId = resolvePetNb3SpriteId(pet);
+        const petFallbackId = `pet_${pet.species}`;
+        const petDrawOpts = {
+          facing,
+          moving: animState === 'walking' || animState === 'happy',
+          timeMs: now,
+          drawShadow: false,
+          scale: 1.0,
+          entityKey: `pet_${pet.species}`,
+          offsetY:
+            animState === 'happy'
+              ? -Math.round(Math.abs(Math.sin(now / 160)) * 5)
+              : 0,
+          petConfig: pet,
+        };
+        const drewNb3Pet =
+          drawNb3Sprite(ctx, petSpriteId, 0, 5, petDrawOpts) ||
+          (petSpriteId !== petFallbackId &&
+            drawNb3Sprite(ctx, petFallbackId, 0, 5, petDrawOpts));
+        if (!drewNb3Pet) {
+          const phase =
+            animState === 'walking'
+              ? Math.floor(now / 150) % 4
+              : Math.floor(now / 450) % 2;
+          const sprite = getPetSpriteCanvas(pet, animState, phase);
+          const drawW = 34;
+          const drawH = 26;
+          ctx.imageSmoothingEnabled = false;
+          if (facing === 'right') {
+            ctx.translate(Math.round(drawW / 2), Math.round(5 - drawH + 2));
+            ctx.scale(-1, 1);
+            ctx.drawImage(sprite, 0, 0, drawW, drawH);
+          } else {
+            ctx.drawImage(
+              sprite,
+              Math.round(-drawW / 2),
+              Math.round(5 - drawH + 2),
+              drawW,
+              drawH
+            );
+          }
+        }
+        ctx.restore();
       } else {
+        ctx.save();
         ctx.translate(Math.round(petX), Math.round(petY));
         ctx.scale(scaleX, scaleY);
         drawWorldPet(ctx, 0, 0, pet, facing, animState, now);
+        ctx.restore();
       }
-      ctx.restore();
 
       // Gentle ambient hearts/sparkles for ecstatic or high-bond pets (~0.7s interval)
       ambientAccum += dt;

@@ -286,6 +286,12 @@ function ensurePetAccSheet(): LoadedSheet | null {
     img.onload = () => {
       entry.ready = img.naturalWidth >= 1024;
     };
+    img.onerror = () => {
+      entry.ready = false;
+      if (petAccSheet === entry) {
+        petAccSheet = null;
+      }
+    };
     img.src = `./sprites/nb3/sheets/pet_accessories_256.webp?v=${NB3_PET_HD_VER}`;
     petAccSheet = entry;
   }
@@ -733,7 +739,9 @@ const MAX_CACHE_ENTRIES = 64;
 const customSheetCache = new Map<string, HTMLCanvasElement>();
 
 function putCache(key: string, canvas: HTMLCanvasElement) {
-  if (customSheetCache.size >= MAX_CACHE_ENTRIES) {
+  if (customSheetCache.has(key)) {
+    customSheetCache.delete(key);
+  } else if (customSheetCache.size >= MAX_CACHE_ENTRIES) {
     const oldest = customSheetCache.keys().next().value;
     if (oldest) {
       const evicted = customSheetCache.get(oldest);
@@ -788,7 +796,11 @@ export function getCustomizedNb3CharacterCanvas(
   ].join('|');
 
   const hit = customSheetCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    customSheetCache.delete(key);
+    customSheetCache.set(key, hit);
+    return hit;
+  }
 
   const w = baseImg.naturalWidth;
   const h = baseImg.naturalHeight;
@@ -1261,6 +1273,17 @@ function isProtectedBakedOutfitPixel(
     case 'backpack': {
       if (species === 'penguin') {
         // Penguin wears warm chestnut-caramel leather backpack + sky-blue sleeping roll
+        if (
+          bodyNy >= 0.2 &&
+          bodyNy <= 0.62 &&
+          nx <= 0.4 &&
+          hDeg >= 182 &&
+          hDeg <= 212 &&
+          s >= 0.32 &&
+          v >= 0.58
+        ) {
+          return true;
+        }
         if (bodyNy >= 0.32 && bodyNy <= 0.86 && nx >= 0.04 && nx <= 0.72) {
           if (hDeg >= 14 && hDeg <= 48 && s >= 0.32 && lum >= 50) return true;
           if (hDeg >= 182 && hDeg <= 212 && s >= 0.32 && v >= 0.58 && nx <= 0.46 && bodyNy <= 0.62) {
@@ -1321,7 +1344,7 @@ function isProtectedBakedOutfitPixel(
     }
 
     case 'wings': {
-      const wingX0 = isQuadruped ? 0.15 : 0.0;
+      const wingX0 = bodyNy <= 0.56 ? 0.0 : isQuadruped ? 0.15 : 0.0;
       const wingX1 = isQuadruped ? 0.54 : 0.42;
       const inLeftWing = nx >= wingX0 && nx <= wingX1 && bodyNy >= -0.25 && bodyNy <= 0.66;
       const inRightWing =
@@ -1486,7 +1509,7 @@ function classifyHd256PetPixel(
   if (species === 'panda') {
     // Dark markings (ears, eye patches, shoulders, limbs) -> fur; white head & belly -> accent
     if ((hDeg >= 325 || hDeg <= 16) && s >= 0.16 && v > 0.72) return 'keep'; // Rosy cheeks
-    if (ny >= 0.22 && ny <= 0.4 && nx >= 0.44 && nx <= 0.88 && (lum < 44 || (s < 0.12 && v > 0.92))) {
+    if (ny >= 0.18 && ny <= 0.4 && nx >= 0.44 && nx <= 0.88 && lum < 44) {
       return 'keep';
     }
     if (s < 0.24 && lum >= 140) return 'accent';
@@ -1603,15 +1626,19 @@ export function getCustomizedNb3PetCanvas(
     bespokeBaked ? 'pet_hd256_bespoke_v1' : 'pet_hd256_v1',
     config.species,
     config.outfit,
-    config.furColor,
-    config.accentColor,
+    (config.furColor || '').trim().toLowerCase(),
+    (config.accentColor || '').trim().toLowerCase(),
     accReady ? '1' : '0',
     baseImg.src,
     baseImg.naturalWidth,
   ].join('|');
 
   const hit = customSheetCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    customSheetCache.delete(key);
+    customSheetCache.set(key, hit);
+    return hit;
+  }
 
   const w = baseImg.naturalWidth;
   const h = baseImg.naturalHeight;
@@ -1720,6 +1747,40 @@ export function getCustomizedNb3PetCanvas(
                 if (!hasE && isDarkEyeAt(x + d, y)) hasE = true;
               }
               if ((hasN && hasS) || (hasW && hasE)) {
+                role = 'keep';
+              }
+            }
+          } else if (
+            role === 'accent' &&
+            ((config.species === 'penguin' && ps < 0.14 && pv > 0.86) ||
+              (config.species === 'panda' && ps < 0.12 && pv > 0.86))
+          ) {
+            // Protect white eye catchlight speculars enclosed by dark eye pixels while letting the white face mask recolor cleanly
+            const nx = (x - x0) / bw;
+            const ny = (y - bodyY0) / refBodyH;
+            const minNx = config.species === 'panda' ? 0.44 : 0.42;
+            if (ny >= 0.18 && ny <= 0.4 && nx >= minNx && nx <= 0.88) {
+              const darkThresh = config.species === 'panda' ? 58 : 52;
+              const specRad = Math.max(2, Math.round((6 * cell) / 256));
+              const isDarkEyeAt = (px: number, py: number) => {
+                if (px < x0 || px > x1 || py < y0 || py > y1) return false;
+                const nIdx = (py * w + (fx0 + px)) * 4;
+                if (data[nIdx + 3] < 128) return false;
+                return rgbLum(data[nIdx], data[nIdx + 1], data[nIdx + 2]) < darkThresh;
+              };
+              let hasN = false;
+              let hasS = false;
+              let hasW = false;
+              let hasE = false;
+              for (let d = 1; d <= specRad; d++) {
+                if (!hasN && isDarkEyeAt(x, y - d)) hasN = true;
+                if (!hasS && isDarkEyeAt(x, y + d)) hasS = true;
+                if (!hasW && isDarkEyeAt(x - d, y)) hasW = true;
+                if (!hasE && isDarkEyeAt(x + d, y)) hasE = true;
+              }
+              const enclosedSides =
+                (hasN ? 1 : 0) + (hasS ? 1 : 0) + (hasW ? 1 : 0) + (hasE ? 1 : 0);
+              if (enclosedSides >= 3) {
                 role = 'keep';
               }
             }

@@ -145,7 +145,8 @@ const OscilloscopePuzzle: React.FC<{
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
   continueLabel: string;
-}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
+  continueButtonRef: React.RefObject<HTMLButtonElement | null>;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel, continueButtonRef }) => {
   const [freq, setFreq] = useState(() => (spec.targetFreq >= 5 ? 2 : 7));
   const [phase, setPhase] = useState(() => (spec.targetPhase >= 5 ? 1 : 8));
   const [amp, setAmp] = useState(() => (spec.targetAmp >= 5 ? 3 : 7));
@@ -409,6 +410,7 @@ const OscilloscopePuzzle: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#15803d] bg-[#dcfce7] px-3 py-2">
           <p className="text-xs font-black text-[#14532d]">{spec.solvedMessage}</p>
           <button
+            ref={continueButtonRef}
             type="button"
             onClick={() => {
               soundEngine.playPageTurn();
@@ -440,7 +442,8 @@ const CompassAlignPuzzle: React.FC<{
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
   continueLabel: string;
-}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
+  continueButtonRef: React.RefObject<HTMLButtonElement | null>;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel, continueButtonRef }) => {
   const [steps, setSteps] = useState<[number, number, number]>([
     spec.initialSteps[0],
     spec.initialSteps[1],
@@ -623,6 +626,7 @@ const CompassAlignPuzzle: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#15803d] bg-[#dcfce7] px-3 py-2">
           <p className="text-xs font-black text-[#14532d]">{spec.solvedMessage}</p>
           <button
+            ref={continueButtonRef}
             type="button"
             onClick={() => {
               soundEngine.playPageTurn();
@@ -652,7 +656,8 @@ const EvidenceDeductionPuzzle: React.FC<{
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
   continueLabel: string;
-}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
+  continueButtonRef: React.RefObject<HTMLButtonElement | null>;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel, continueButtonRef }) => {
   const [selectedClueId, setSelectedClueId] = useState<string>(spec.clues[0]?.id ?? '');
   const [wrongClueIds, setWrongClueIds] = useState<string[]>([]);
   const [attempts, setAttempts] = useState(0);
@@ -790,6 +795,7 @@ const EvidenceDeductionPuzzle: React.FC<{
           </span>
           {solved && (
             <button
+              ref={continueButtonRef}
               type="button"
               onClick={() => {
                 soundEngine.playPageTurn();
@@ -835,7 +841,8 @@ const LanternMatrixPuzzle: React.FC<{
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
   continueLabel: string;
-}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
+  continueButtonRef: React.RefObject<HTMLButtonElement | null>;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel, continueButtonRef }) => {
   const [grid, setGrid] = useState<boolean[]>(() =>
     spec.initialGrid.slice(0, 9).concat(Array(9).fill(true)).slice(0, 9),
   );
@@ -956,6 +963,7 @@ const LanternMatrixPuzzle: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#15803d] bg-[#dcfce7] px-3 py-2">
           <p className="text-xs font-black text-[#14532d]">{spec.solvedMessage}</p>
           <button
+            ref={continueButtonRef}
             type="button"
             onClick={() => {
               soundEngine.playPageTurn();
@@ -1035,7 +1043,8 @@ const RhythmChimePuzzle: React.FC<{
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
   continueLabel: string;
-}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
+  continueButtonRef: React.RefObject<HTMLButtonElement | null>;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel, continueButtonRef }) => {
   const [litBell, setLitBell] = useState<number | null>(null);
   const [bellFeedback, setBellFeedback] = useState<{
     idx: number;
@@ -1212,6 +1221,7 @@ const RhythmChimePuzzle: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#15803d] bg-[#dcfce7] px-3 py-2">
           <p className="text-xs font-black text-[#14532d]">{spec.solvedMessage}</p>
           <button
+            ref={continueButtonRef}
             type="button"
             onClick={() => {
               soundEngine.playPageTurn();
@@ -1243,7 +1253,9 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
   continueLabel = '继续主线剧情',
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const continueButtonRef = useRef<HTMLButtonElement | null>(null);
   const solvedSubmittedRef = useRef(false);
+  const solvedAtRef = useRef(0);
   const [showHint, setShowHint] = useState(false);
   const [resetNonce, setResetNonce] = useState(0);
   const [isSolved, setIsSolved] = useState(false);
@@ -1255,6 +1267,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
     setResetNonce(0);
     setIsSolved(false);
     solvedSubmittedRef.current = false;
+    solvedAtRef.current = 0;
   }, [puzzleKey]);
 
   const handleSolvedOnce = useCallback(() => {
@@ -1262,6 +1275,19 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
     solvedSubmittedRef.current = true;
     onSolved();
   }, [onSolved]);
+
+  useEffect(() => {
+    if (!isSolved) {
+      solvedAtRef.current = 0;
+      return;
+    }
+    solvedAtRef.current = Date.now();
+    continueButtonRef.current?.focus({ preventScroll: true });
+    const rafId = window.requestAnimationFrame(() => {
+      continueButtonRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isSolved]);
 
   const handleToggleHint = useCallback(() => {
     if (isSolved) return;
@@ -1273,10 +1299,11 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
     if (isSolved) return;
     soundEngine.playClick();
     solvedSubmittedRef.current = false;
+    solvedAtRef.current = 0;
     setResetNonce((n) => n + 1);
   }, [isSolved]);
 
-  // Fullscreen-first Escape + H shortcut for hint toggle (guarded against editable inputs, IME & external dialogs)
+  // Fullscreen-first Escape, Space/Enter continue on solve, + H shortcut for hint toggle
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) {
@@ -1295,12 +1322,36 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
         if (document.fullscreenElement) {
           return;
         }
+        if (isSolved && !isEditableKeyboardTarget(ev.target)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          soundEngine.playPageTurn();
+          handleSolvedOnce();
+          return;
+        }
         if (onCancel) {
           ev.preventDefault();
           ev.stopPropagation();
           soundEngine.playClick();
           onCancel();
         }
+        return;
+      }
+      if (
+        isSolved &&
+        !ev.altKey &&
+        !ev.ctrlKey &&
+        !ev.metaKey &&
+        !isEditableKeyboardTarget(ev.target) &&
+        (ev.key === ' ' || ev.key === 'Enter')
+      ) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.repeat || Date.now() - solvedAtRef.current < 250) {
+          return;
+        }
+        soundEngine.playPageTurn();
+        handleSolvedOnce();
         return;
       }
       if (
@@ -1321,7 +1372,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isSolved, onCancel]);
+  }, [isSolved, onCancel, handleSolvedOnce]);
 
   const hintMessage = getPuzzleHintMessage(puzzle);
 
@@ -1389,12 +1440,17 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundEngine.playClick();
-                onCancel();
+                if (isSolved) {
+                  soundEngine.playPageTurn();
+                  handleSolvedOnce();
+                } else {
+                  soundEngine.playClick();
+                  onCancel();
+                }
               }}
               className="px-close !h-6 !w-6 shrink-0"
-              aria-label="退出机关"
-              title="退出机关 (Esc)"
+              aria-label={isSolved ? continueLabel : '退出机关'}
+              title={isSolved ? `${continueLabel} (Esc)` : '退出机关 (Esc)'}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1428,6 +1484,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
               onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
               continueLabel={continueLabel}
+              continueButtonRef={continueButtonRef}
             />
           )}
           {puzzle.kind === 'compass_align' && (
@@ -1436,6 +1493,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
               onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
               continueLabel={continueLabel}
+              continueButtonRef={continueButtonRef}
             />
           )}
           {puzzle.kind === 'evidence_deduction' && (
@@ -1444,6 +1502,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
               onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
               continueLabel={continueLabel}
+              continueButtonRef={continueButtonRef}
             />
           )}
           {puzzle.kind === 'lantern_lights_out' && (
@@ -1452,6 +1511,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
               onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
               continueLabel={continueLabel}
+              continueButtonRef={continueButtonRef}
             />
           )}
           {puzzle.kind === 'rhythm_chime' && (
@@ -1460,6 +1520,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
               onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
               continueLabel={continueLabel}
+              continueButtonRef={continueButtonRef}
             />
           )}
         </div>

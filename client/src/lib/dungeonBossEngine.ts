@@ -262,16 +262,33 @@ export interface CalamityBossUpdateCtx {
   summonEscort?: (kind: EnemyKind, x: number, y: number) => void;
 }
 
-function clampArenaX(room: RoguelikeRoomDef, x: number): number {
-  const lo = 36;
-  const hi = Math.max(lo + 160, room.width - 36);
+function getBossArenaBounds(
+  en: ActiveEnemy,
+  room: RoguelikeRoomDef
+): { minX: number; maxX: number; minY: number; maxY: number } {
+  const halfW = en.w * 0.5;
+  const minX = 30 + halfW;
+  const maxX = Math.max(minX + 80, room.width - 30 - halfW);
+  const maxY = Math.min(room.height - 32, en.homeFloorY);
+  const minY = Math.min(maxY - 24, 28 + en.h);
+  return { minX, maxX, minY, maxY };
+}
+
+function clampArenaX(room: RoguelikeRoomDef, x: number, en?: ActiveEnemy): number {
+  const lo = en ? 30 + en.w * 0.5 : 36;
+  const hi = Math.max(lo + 80, en ? room.width - 30 - en.w * 0.5 : room.width - 36);
   return Math.max(lo, Math.min(hi, x));
 }
 
 function clampArenaY(en: ActiveEnemy, room: RoguelikeRoomDef, y: number): number {
-  const minY = Math.max(54, Math.min(en.homeFloorY - 120, 62));
-  const maxY = Math.min(room.height - 32, en.homeFloorY);
+  const { minY, maxY } = getBossArenaBounds(en, room);
   return Math.max(minY, Math.min(maxY, y));
+}
+
+/** Refresh-rate-invariant per-frame probability check (matches 60Hz chance `p60` on 120Hz/240Hz). */
+function rollPerFrameChance(p60: number, dt: number): boolean {
+  const frameStep = Math.max(0.05, dt / 16.667);
+  return Math.random() < 1 - Math.pow(1 - p60, frameStep);
 }
 
 export function ensureBossRuntime(en: ActiveEnemy): {
@@ -503,7 +520,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     en.facing = dx < 0 ? -1 : 1;
     // Reposition swiftly away from player to create dramatic phase spacing!
     const escapeX = px < room.width * 0.5 ? room.width * 0.76 : room.width * 0.24;
-    en.x = clampArenaX(room, en.x + (escapeX - en.x) * Math.min(1, dt * 0.011));
+    en.x = clampArenaX(room, en.x + (escapeX - en.x) * Math.min(1, dt * 0.011), en);
     const midY = clampArenaY(en, room, en.homeFloorY - Math.max(48, script.hoverHeight));
     en.y += (midY - en.y) * Math.min(1, dt * 0.01);
     return;
@@ -514,7 +531,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     rt.staggerMs = Math.max(0, rt.staggerMs - dt);
     en.aiState = 'recover';
     en.vx *= Math.pow(0.84, step);
-    en.x = clampArenaX(room, en.x + en.vx * step);
+    en.x = clampArenaX(room, en.x + en.vx * step, en);
     if (en.y < en.homeFloorY) {
       en.y = Math.min(en.homeFloorY, en.y + 5.2 * step);
     }
@@ -637,7 +654,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     if (rt.moveStage === 'windup') {
       en.aiState = 'telegraph';
       en.vx *= Math.pow(0.84, step);
-      en.x = clampArenaX(room, en.x + en.vx * step);
+      en.x = clampArenaX(room, en.x + en.vx * step, en);
       if (rt.subTimerMs <= 0) {
         rt.moveStage = 'active';
         en.aiState = 'attack';
@@ -671,13 +688,13 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         const nx = p0.x + (p1.x - p0.x) * frac;
         const ny = p0.y + (p1.y - p0.y) * frac;
         en.facing = nx >= en.x ? 1 : -1;
-        en.x = clampArenaX(room, nx);
+        en.x = clampArenaX(room, nx, en);
         en.y = clampArenaY(en, room, ny);
         en.grounded = en.y >= en.homeFloorY - 2;
         spawnAfterimage(en.x, en.y, bossCol);
 
         // Style-specific trail emissions!
-        if (style === 'swoop_arc' && en.y >= en.homeFloorY - 28 && Math.random() < 0.45) {
+        if (style === 'swoop_arc' && en.y >= en.homeFloorY - 28 && rollPerFrameChance(0.45, dt)) {
           spawnProjectile({
             x: en.x,
             y: en.homeFloorY - 10,
@@ -689,7 +706,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
             gravity: 0.14,
             radius: 5.5,
           });
-        } else if (Math.random() < (rt.phase >= 2 ? 0.32 : 0.2)) {
+        } else if (rollPerFrameChance(rt.phase >= 2 ? 0.32 : 0.2, dt)) {
           spawnProjectile({
             x: en.x,
             y: en.y - 24,
@@ -718,22 +735,23 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         en.facing = en.vx >= 0 ? 1 : -1;
         en.grounded = false;
         spawnAfterimage(en.x, en.y, bossCol);
+        const bounds = getBossArenaBounds(en, room);
         let bounced = false;
-        if (en.x <= 38) {
-          en.x = 38;
+        if (en.x <= bounds.minX) {
+          en.x = bounds.minX;
           en.vx = Math.abs(en.vx);
           bounced = true;
-        } else if (en.x >= room.width - 38) {
-          en.x = room.width - 38;
+        } else if (en.x >= bounds.maxX) {
+          en.x = bounds.maxX;
           en.vx = -Math.abs(en.vx);
           bounced = true;
         }
-        if (en.y <= 60) {
-          en.y = 60;
+        if (en.y <= bounds.minY) {
+          en.y = bounds.minY;
           en.vy = Math.abs(en.vy);
           bounced = true;
-        } else if (en.y >= en.homeFloorY) {
-          en.y = en.homeFloorY;
+        } else if (en.y >= bounds.maxY) {
+          en.y = bounds.maxY;
           en.vy = -Math.abs(en.vy);
           bounced = true;
         }
@@ -777,7 +795,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         en.x += en.vx * step;
         en.y = clampArenaY(en, room, en.y + en.vy * step);
         spawnAfterimage(en.x, en.y, bossCol);
-        if (Math.random() < (rt.phase >= 2 ? 0.34 : 0.18)) {
+        if (rollPerFrameChance(rt.phase >= 2 ? 0.34 : 0.18, dt)) {
           spawnProjectile({
             x: en.x,
             y: en.y - 24,
@@ -789,9 +807,10 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
             radius: 4.5,
           });
         }
-        const hitWall = (en.x <= 38 && en.vx <= 0) || (en.x >= room.width - 38 && en.vx >= 0);
+        const bounds = getBossArenaBounds(en, room);
+        const hitWall = (en.x <= bounds.minX && en.vx <= 0) || (en.x >= bounds.maxX && en.vx >= 0);
         if (hitWall || rt.subTimerMs <= 0) {
-          en.x = clampArenaX(room, en.x);
+          en.x = clampArenaX(room, en.x, en);
           en.vx = 0;
           en.vy = 0;
           rt.subStep += 1;
@@ -878,10 +897,11 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         playDash();
       }
     } else if (rt.moveStage === 'active') {
+      const slamBounds = getBossArenaBounds(en, room);
       en.vy += 0.44 * step;
-      en.x = clampArenaX(room, en.x + en.vx * step);
-      en.y = Math.max(54, en.y + en.vy * step);
-      if (en.y <= 54 && en.vy < 0) en.vy = 0;
+      en.x = clampArenaX(room, en.x + en.vx * step, en);
+      en.y = Math.max(slamBounds.minY, en.y + en.vy * step);
+      if (en.y <= slamBounds.minY && en.vy < 0) en.vy = 0;
       spawnAfterimage(en.x, en.y, bossCol);
       // Downward plunge pre-impact danger glint so players can time jump / dash iframes cleanly!
       if (en.vy > 1.8 && en.y < en.homeFloorY - 6) {
@@ -894,8 +914,11 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
           rt.dangerGlintMs = Math.min(rt.dangerGlintMs, estFallMs);
         }
       }
-      if (en.y >= en.homeFloorY) {
-        en.y = en.homeFloorY;
+      if (en.y >= en.homeFloorY || rt.subTimerMs <= 0) {
+        if (en.y >= en.homeFloorY) {
+          en.y = en.homeFloorY;
+        }
+        const landY = en.y;
         en.vy = 0;
         en.vx = 0;
         en.grounded = true;
@@ -903,13 +926,13 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         addCameraShake(9.5, 240);
         playHit();
         earshotAudio.play('quake_slam', 0.98);
-        spawnRing(en.x, en.homeFloorY - 2, 82, bossCol, 320);
+        spawnRing(en.x, landY - 2, 82, bossCol, 320);
         const wSpd = (mv.speed ?? 6.0) * (rt.phase >= 2 ? 1.2 : 1.05);
         for (const dir of [-1, 1] as const) {
           // Screen-wide tall shockwave!
           spawnProjectile({
             x: en.x + dir * 18,
-            y: en.homeFloorY - 12,
+            y: landY - 12,
             vx: dir * wSpd,
             vy: 0,
             life: 4600,
@@ -922,7 +945,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
           for (let b = 0; b < bombCount; b++) {
             spawnProjectile({
               x: en.x + dir * 10,
-              y: en.homeFloorY - 28,
+              y: landY - 28,
               vx: dir * (wSpd * (0.65 + b * 0.48)),
               vy: -5.8 - b * 1.4,
               life: 3200,
@@ -1109,7 +1132,7 @@ function applyHyperMobility(
     const orbitFreq = script.movementMode === 'blink_assassin' ? 0.0042 : 0.0034;
     const targetSpanX = Math.min(room.width * 0.36, 260);
     const orbitX = px + Math.sin(now * orbitFreq * phaseBoost) * targetSpanX * rt.strafeDir;
-    const desiredX = clampArenaX(room, orbitX);
+    const desiredX = clampArenaX(room, orbitX, en);
     const hoverAmp = Math.min(82, Math.max(46, room.height * 0.16));
     const baseHover = Math.max(62, script.hoverHeight + 18);
     const desiredY = clampArenaY(
@@ -1121,10 +1144,10 @@ function applyHyperMobility(
     const maxVy = 4.6 * mult;
     en.vx = Math.max(-maxVx, Math.min(maxVx, (desiredX - en.x) * 0.095));
     en.vy = Math.max(-maxVy, Math.min(maxVy, (desiredY - en.y) * 0.095));
-    en.x = clampArenaX(room, en.x + en.vx * step);
+    en.x = clampArenaX(room, en.x + en.vx * step, en);
     en.y = clampArenaY(en, room, en.y + en.vy * step);
     en.grounded = false;
-    if (Math.hypot(en.vx, en.vy) > 4.6 && Math.random() < 0.28) {
+    if (Math.hypot(en.vx, en.vy) > 4.6 && rollPerFrameChance(0.28, dt)) {
       spawnAfterimage(en.x, en.y, bossCol);
     }
     return;
@@ -1134,9 +1157,9 @@ function applyHyperMobility(
   const isJugg = script.movementMode === 'juggernaut_tank';
   if (!en.grounded || en.y < en.homeFloorY) {
     en.vy += 0.42 * step;
-    en.x = clampArenaX(room, en.x + en.vx * step);
+    en.x = clampArenaX(room, en.x + en.vx * step, en);
     en.y += en.vy * step;
-    if (Math.abs(en.vx) > 4.5 && Math.random() < 0.3) {
+    if (Math.abs(en.vx) > 4.5 && rollPerFrameChance(0.3, dt)) {
       spawnAfterimage(en.x, en.y, bossCol);
     }
     if (en.y >= en.homeFloorY) {
@@ -1156,7 +1179,7 @@ function applyHyperMobility(
   } else {
     en.vx = rt.strafeDir * runSpd * 0.85;
   }
-  en.x = clampArenaX(room, en.x + en.vx * step);
+  en.x = clampArenaX(room, en.x + en.vx * step, en);
 
   // Periodic hyper-active vault jump over or toward player so Boss is NEVER grounded-stationary!
   if (rt.castMoveTimerMs <= 0 && intensity >= 0.8) {
@@ -1187,7 +1210,8 @@ function quickRelocateAcrossArena(
     room,
     goRight
       ? room.width * (0.68 + Math.random() * 0.22)
-      : room.width * (0.1 + Math.random() * 0.22)
+      : room.width * (0.1 + Math.random() * 0.22),
+    en
   );
   const targetY = clampArenaY(
     en,
@@ -1267,7 +1291,7 @@ function startAntiKitePunishCombo(
   // Choose ambush flank right beside the player (prefer side with open room!)
   const preferSide = px > room.width * 0.5 ? -1 : 1;
   const side = Math.random() < 0.72 ? preferSide : -preferSide;
-  const tx = clampArenaX(room, px + side * 68);
+  const tx = clampArenaX(room, px + side * 68, en);
   const ty = clampArenaY(en, room, Math.min(en.homeFloorY, py));
   rt.antiKiteTargetX = tx;
   rt.antiKiteTargetY = ty;
@@ -1397,7 +1421,7 @@ function updateAntiKitePunishCombo(
       rt.antiKiteDashVx = Math.cos(dashAng) * dashSpd;
       rt.antiKiteDashVy = Math.sin(dashAng) * dashSpd * 0.8;
       const railLen = Math.min(room.width * 0.72, 380);
-      const railEndX = clampArenaX(room, en.x + Math.cos(dashAng) * railLen);
+      const railEndX = clampArenaX(room, en.x + Math.cos(dashAng) * railLen, en);
       const railEndY = clampArenaY(en, room, en.y - 24 + Math.sin(dashAng) * railLen * 0.8);
       triggerDangerGlint(rt, 'charge', dashWarnMs, railEndX, railEndY);
       hazards.push({
@@ -1438,7 +1462,7 @@ function updateAntiKitePunishCombo(
     en.x += en.vx * step;
     en.y = clampArenaY(en, room, en.y + en.vy * step);
     spawnAfterimage(en.x, en.y, bossCol);
-    if (Math.random() < 0.36) {
+    if (rollPerFrameChance(0.36, dt)) {
       spawnProjectile({
         x: en.x,
         y: en.y - 24,
@@ -1450,9 +1474,10 @@ function updateAntiKitePunishCombo(
         radius: 5,
       });
     }
-    const hitWall = (en.x <= 38 && en.vx <= 0) || (en.x >= room.width - 38 && en.vx >= 0);
+    const bounds = getBossArenaBounds(en, room);
+    const hitWall = (en.x <= bounds.minX && en.vx <= 0) || (en.x >= bounds.maxX && en.vx >= 0);
     if (hitWall || rt.antiKiteTimerMs <= 0) {
-      en.x = clampArenaX(room, en.x);
+      en.x = clampArenaX(room, en.x, en);
       en.vx = 0;
       en.vy = 0;
       en.facing = px < en.x ? -1 : 1;
@@ -1622,7 +1647,7 @@ function setupSignatureDash(
     const startY = clampArenaY(en, room, Math.min(en.y, en.homeFloorY - 135));
     en.y = startY;
     const dir = px >= startX ? 1 : -1;
-    const endX = clampArenaX(room, dir > 0 ? room.width - 54 : 54);
+    const endX = clampArenaX(room, dir > 0 ? room.width - 54 : 54, en);
     const midX = (startX + endX) * 0.5;
     const dipY = en.homeFloorY - 4;
     const pts: Array<{ x: number; y: number }> = [];
@@ -1631,7 +1656,7 @@ function setupSignatureDash(
       const omt = 1 - t;
       const x = omt * omt * startX + 2 * omt * t * midX + t * t * endX;
       const y = omt * omt * startY + 2 * omt * t * (dipY + 55) + t * t * startY;
-      pts.push({ x: clampArenaX(room, x), y: clampArenaY(en, room, y) });
+      pts.push({ x: clampArenaX(room, x, en), y: clampArenaY(en, room, y) });
     }
     rt.dashWaypoints = pts;
     rt.dashDurationMs = rt.phase === 3 ? 640 : 760;
@@ -1644,9 +1669,9 @@ function setupSignatureDash(
     // 3 connected Z-shape lightning blitz segments slashing the entire arena!
     const dir = px >= en.x ? 1 : -1;
     const p0 = { x: en.x, y: en.y };
-    const p1 = { x: clampArenaX(room, px + dir * 90), y: clampArenaY(en, room, Math.min(en.homeFloorY - 110, py - 80)) };
-    const p2 = { x: clampArenaX(room, px - dir * 130), y: clampArenaY(en, room, en.homeFloorY - 12) };
-    const p3 = { x: clampArenaX(room, dir > 0 ? room.width - 64 : 64), y: clampArenaY(en, room, en.homeFloorY - 130) };
+    const p1 = { x: clampArenaX(room, px + dir * 90, en), y: clampArenaY(en, room, Math.min(en.homeFloorY - 110, py - 80)) };
+    const p2 = { x: clampArenaX(room, px - dir * 130, en), y: clampArenaY(en, room, en.homeFloorY - 12) };
+    const p3 = { x: clampArenaX(room, dir > 0 ? room.width - 64 : 64, en), y: clampArenaY(en, room, en.homeFloorY - 130) };
     rt.dashWaypoints = [p0, p1, p2, p3];
     rt.dashDurationMs = rt.phase === 3 ? 680 : 820;
     triggerDangerGlint(rt, 'charge', tel, p1.x, p1.y - 24);
@@ -1659,7 +1684,7 @@ function setupSignatureDash(
     const startX = en.x;
     const startY = en.y;
     const dir = px >= startX ? 1 : -1;
-    const farX = clampArenaX(room, px + dir * 210);
+    const farX = clampArenaX(room, px + dir * 210, en);
     const highY = clampArenaY(en, room, en.homeFloorY - 155);
     const lowY = clampArenaY(en, room, Math.min(en.homeFloorY - 6, py));
     const pts: Array<{ x: number; y: number }> = [];
@@ -1671,7 +1696,7 @@ function setupSignatureDash(
       const ry = Math.max(48, Math.abs(lowY - highY) * 0.55);
       const ang = dir > 0 ? Math.PI - t : t;
       pts.push({
-        x: clampArenaX(room, cx + Math.cos(ang) * rx),
+        x: clampArenaX(room, cx + Math.cos(ang) * rx, en),
         y: clampArenaY(en, room, cy + Math.sin(ang) * ry),
       });
     }
@@ -1684,7 +1709,7 @@ function setupSignatureDash(
 
   if (style === 'figure8_ram') {
     // Giant full-screen Lissajous ∞ figure-8 spiral ram centered on player!
-    const cx = clampArenaX(room, Math.max(160, Math.min(room.width - 160, px)));
+    const cx = clampArenaX(room, Math.max(160, Math.min(room.width - 160, px)), en);
     const cy = clampArenaY(en, room, en.homeFloorY - 105);
     const rx = Math.min(room.width * 0.38, 280);
     const ry = Math.min(105, room.height * 0.28);
@@ -1692,7 +1717,7 @@ function setupSignatureDash(
     for (let i = 1; i <= 20; i++) {
       const t = (i / 20) * Math.PI * 2;
       pts.push({
-        x: clampArenaX(room, cx + Math.sin(t) * rx),
+        x: clampArenaX(room, cx + Math.sin(t) * rx, en),
         y: clampArenaY(en, room, cy + Math.sin(t * 2) * ry),
       });
     }
@@ -1712,7 +1737,7 @@ function setupSignatureDash(
     if (Math.abs(rt.dashVy) < 4.5) {
       rt.dashVy = (rt.dashVy >= 0 ? 1 : -1) * 5.8;
     }
-    const endX = clampArenaX(room, en.x + Math.cos(aimA) * 360);
+    const endX = clampArenaX(room, en.x + Math.cos(aimA) * 360, en);
     const endY = clampArenaY(en, room, en.y - 24 + Math.sin(aimA) * 360);
     triggerDangerGlint(rt, 'charge', tel, endX, endY);
     hazards.push({
@@ -1748,7 +1773,7 @@ function setupDashRail(
   rt.dashVy = Math.sin(ang) * spd * 0.85;
   const distToPlayer = Math.hypot(tx - en.x, ty - en.y);
   const railLen = Math.min(room.width * 0.92, Math.max(420, distToPlayer + 180));
-  const endX = clampArenaX(room, en.x + Math.cos(ang) * railLen);
+  const endX = clampArenaX(room, en.x + Math.cos(ang) * railLen, en);
   const endY = clampArenaY(en, room, en.y - 24 + Math.sin(ang) * railLen * 0.85);
   const tel = Math.max(145, rt.subTimerMs);
   triggerDangerGlint(rt, 'charge', tel, endX, endY);
@@ -1773,7 +1798,7 @@ function setupBlinkRift(
 ): void {
   const { en, px, py, room, hazards } = ctx;
   const side = Math.random() < 0.5 ? -1 : 1;
-  const bx = clampArenaX(room, px + side * (86 + Math.random() * 58));
+  const bx = clampArenaX(room, px + side * (86 + Math.random() * 58), en);
   const by = clampArenaY(en, room, Math.min(en.homeFloorY, py - (rt.phase >= 2 ? 32 : 8)));
   rt.blinkTargetX = bx;
   rt.blinkTargetY = by;

@@ -12551,7 +12551,7 @@ export function HollowDungeonGame({
                   sim.trophyLifted = false;
                   sim.trophyCelebrateMs = 0;
                   sim.hp = sim.maxHp;
-                  sim.soul = 100;
+                  sim.soul = Math.min(getBindingRules().maxSoulCap, 100);
                   enterRoom(hallRoom.id, 138, 356);
                   showLootBanner(
                     '欢迎来到 3-6 · 星穹荣耀殿堂！',
@@ -14439,7 +14439,14 @@ export function HollowDungeonGame({
         spawnRing(sim.px, sim.py - 18, 34, '#f43f5e', 260);
         spawnParticles(sim.px, sim.py - 18, '#f43f5e', 16, 3.2);
 
-        if (sim.hp <= 0 && hurtRelic.hasPhoenix && !phoenixUsedRef.current && !bRules.noHeal && !bRules.isRadiant) {
+        if (
+          sim.hp <= 0 &&
+          hurtRelic.hasPhoenix &&
+          !phoenixUsedRef.current &&
+          !bRules.noHeal &&
+          !bRules.isRadiant &&
+          !isParkourModeRef.current
+        ) {
           phoenixUsedRef.current = true;
           sim.hp = Math.min(sim.maxHp, 2);
           sim.invulnMs = 1800;
@@ -14568,7 +14575,9 @@ export function HollowDungeonGame({
 
       for (const sp of room.spikes) {
         // Forgiving core hurtbox (inset cleanly inside visual silhouette so close calls feel fair!)
-        if (aabbOverlap(sim.px - 5, sim.py - 23, 10, 21, sp.x + 3, sp.y + 5, sp.w - 6, sp.h - 3)) {
+        const spHitY = sp.dir === 'down' ? sp.y : sp.y + 5;
+        const spHitH = sp.dir === 'down' ? Math.max(4, sp.h - 5) : sp.h - 3;
+        if (aabbOverlap(sim.px - 5, sim.py - 23, 10, 21, sp.x + 3, spHitY, sp.w - 6, spHitH)) {
           hurtPlayer(sp.x + sp.w / 2, true, undefined, '尖刺陷阱');
         }
       }

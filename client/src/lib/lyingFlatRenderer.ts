@@ -1672,7 +1672,7 @@ function drawInteractiveHighlights(
       let rangeTiles = 0;
       if (b.kind === 'turret') {
         rangeTiles = getTurretSpec(b.level).rangeTiles;
-      } else if (b.kind !== 'console') {
+      } else if (b.kind !== 'console' && b.kind !== 'fridge') {
         rangeTiles = SPECIAL_BUILDINGS[b.kind].rangeTiles ?? 0;
       }
       if (rangeTiles > 0) {
@@ -1840,7 +1840,7 @@ function drawSelectedTileTacticalOverlay(
     let ringColor = '#fde047';
     if (b.kind === 'turret') {
       rangeTiles = getTurretSpec(b.level).rangeTiles;
-    } else if (b.kind !== 'console') {
+    } else if (b.kind !== 'console' && b.kind !== 'fridge') {
       const spec = SPECIAL_BUILDINGS[b.kind];
       rangeTiles = spec.rangeTiles ?? 0;
       if (spec.glowColor) ringColor = spec.glowColor;

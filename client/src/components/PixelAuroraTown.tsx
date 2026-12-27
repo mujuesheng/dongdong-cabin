@@ -190,7 +190,10 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
 const AURORA_RAMIAN_SPOT = {
   id: 'aurora_ramian_snowbowl' as const,
   spriteId: 'town_ramian_bluepanda',
+  altSpriteId: 'town_dongdong',
+  altSpecies: 'dongdong' as const,
   species: 'ramian' as const,
+  keepWhenSameSpecies: true as const,
   name: '拉面',
   accent: '#38bdf8',
   x: 416,
@@ -200,11 +203,24 @@ const AURORA_RAMIAN_SPOT = {
   facing: 'left' as const,
 };
 
+const AURORA_XIAOYU_CAMEO_SPOT = {
+  id: 'aurora_xiaoyu_starlight' as const,
+  spriteId: 'town_xiaoyu',
+  altSpriteId: 'town_dongdong',
+  altSpecies: 'dongdong' as const,
+  species: 'xiaoyu' as const,
+  keepWhenSameSpecies: true as const,
+  name: '萧羽',
+  accent: '#7dd3fc',
+};
+
 const AURORA_STARGAZE_TRIO_SPOT = {
   id: 'aurora_snow_stargaze_trio' as const,
   spriteId: 'town_lingxun',
   altSpriteId: 'town_dongdong',
+  altSpecies: 'dongdong' as const,
   species: 'lingxun' as const,
+  keepWhenSameSpecies: true as const,
   name: '守星夜话',
   accent: '#67e8f9',
   x: 484,
@@ -441,7 +457,10 @@ export function PixelAuroraTown({
       const xy = xiaoyuRef.current;
       const scheduledHere = getLivingWorldSnapshot(skyMode).xiaoyuLocation === 'aurora_town';
       const questPinned = Boolean(matchActiveMainStoryNpc('aurora', 'npc_xiaoyu'));
-      const shouldBeActive = character.species !== 'xiaoyu' && (scheduledHere || questPinned);
+      const cameoPending = !isFriendCameoDiscovered('aurora_xiaoyu_starlight');
+      const shouldBeActive =
+        (AURORA_XIAOYU_CAMEO_SPOT.keepWhenSameSpecies || character.species !== 'xiaoyu') &&
+        (scheduledHere || questPinned || cameoPending);
       if (shouldBeActive) {
         if (!xy.active) {
           const safe = findNearestWalkable(376, 294, AURORA_COLLISION, 80) ?? { x: 376, y: 294 };
@@ -1057,7 +1076,9 @@ export function PixelAuroraTown({
       return true;
     }
 
-    const ramianVisible = characterRef.current.species !== AURORA_RAMIAN_SPOT.species;
+    const ramianVisible =
+      AURORA_RAMIAN_SPOT.keepWhenSameSpecies ||
+      characterRef.current.species !== AURORA_RAMIAN_SPOT.species;
     const ramianDist = ramianVisible
       ? Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y)
       : Infinity;
@@ -1830,7 +1851,10 @@ export function PixelAuroraTown({
             },
           ];
 
-          if (characterRef.current.species !== AURORA_RAMIAN_SPOT.species) {
+          if (
+            AURORA_RAMIAN_SPOT.keepWhenSameSpecies ||
+            characterRef.current.species !== AURORA_RAMIAN_SPOT.species
+          ) {
             drawables.push({
               y: AURORA_RAMIAN_SPOT.y - 0.5,
               draw: () =>
@@ -1848,9 +1872,13 @@ export function PixelAuroraTown({
                     : AURORA_RAMIAN_SPOT.facing;
                 const isHover = hoveredIdRef.current === 'cameo_aurora_ramian_snowbowl';
                 const isNear = dist < 66;
+                const ramianSpriteId =
+                  characterRef.current.species === AURORA_RAMIAN_SPOT.species
+                    ? AURORA_RAMIAN_SPOT.altSpriteId
+                    : AURORA_RAMIAN_SPOT.spriteId;
                 drawNb3Sprite(
                   ctx,
-                  AURORA_RAMIAN_SPOT.spriteId,
+                  ramianSpriteId,
                   AURORA_RAMIAN_SPOT.x,
                   AURORA_RAMIAN_SPOT.y,
                   {
@@ -1890,7 +1918,11 @@ export function PixelAuroraTown({
                 const dist = Math.hypot(av.x - xy.x, av.y - xy.y);
                 const isNear = dist < 66;
                 const isHover = hoveredIdRef.current === 'cameo_aurora_xiaoyu';
-                drawNb3Sprite(ctx, 'town_xiaoyu', xy.x, xy.y, {
+                const xiaoyuSpriteId =
+                  characterRef.current.species === AURORA_XIAOYU_CAMEO_SPOT.species
+                    ? AURORA_XIAOYU_CAMEO_SPOT.altSpriteId
+                    : AURORA_XIAOYU_CAMEO_SPOT.spriteId;
+                drawNb3Sprite(ctx, xiaoyuSpriteId, xy.x, xy.y, {
                   facing: xy.facing,
                   moving: xy.moving,
                   timeMs: now,
@@ -1907,8 +1939,8 @@ export function PixelAuroraTown({
                       ctx,
                       xy.x,
                       xy.y,
-                      '萧羽',
-                      '#7dd3fc',
+                      AURORA_XIAOYU_CAMEO_SPOT.name,
+                      AURORA_XIAOYU_CAMEO_SPOT.accent,
                       isUndiscovered,
                       now,
                       highlighted
@@ -1982,10 +2014,31 @@ export function PixelAuroraTown({
                 x: AURORA_STARGAZE_TRIO_SPOT.x,
                 y: AURORA_STARGAZE_TRIO_SPOT.y,
               },
-              ...(characterRef.current.species !== AURORA_RAMIAN_SPOT.species
-                ? [{ id: 'ramian', x: AURORA_RAMIAN_SPOT.x, y: AURORA_RAMIAN_SPOT.y }]
+              ...(AURORA_RAMIAN_SPOT.keepWhenSameSpecies ||
+              characterRef.current.species !== AURORA_RAMIAN_SPOT.species
+                ? [
+                    {
+                      id:
+                        characterRef.current.species === AURORA_RAMIAN_SPOT.species
+                          ? AURORA_RAMIAN_SPOT.altSpecies
+                          : AURORA_RAMIAN_SPOT.species,
+                      x: AURORA_RAMIAN_SPOT.x,
+                      y: AURORA_RAMIAN_SPOT.y,
+                    },
+                  ]
                 : []),
-              ...(xy.active ? [{ id: 'npc_xiaoyu', x: xy.x, y: xy.y }] : []),
+              ...(xy.active
+                ? [
+                    {
+                      id:
+                        characterRef.current.species === AURORA_XIAOYU_CAMEO_SPOT.species
+                          ? AURORA_XIAOYU_CAMEO_SPOT.altSpecies
+                          : 'npc_xiaoyu',
+                      x: xy.x,
+                      y: xy.y,
+                    },
+                  ]
+                : []),
             ];
             for (const extra of buildCutsceneStageEntities({
               colMap: AURORA_COLLISION,
@@ -2390,7 +2443,8 @@ export function PixelAuroraTown({
             )}
 
             {/* Cross-Scene Friend Cameo Hitbox: 拉面 (1:1 aligned with canvas NB3 sprite) */}
-            {character.species !== AURORA_RAMIAN_SPOT.species && (
+            {(AURORA_RAMIAN_SPOT.keepWhenSameSpecies ||
+              character.species !== AURORA_RAMIAN_SPOT.species) && (
               <rect
                 x={AURORA_RAMIAN_SPOT.x - 17}
                 y={AURORA_RAMIAN_SPOT.y - 48}

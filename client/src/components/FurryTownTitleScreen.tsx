@@ -539,10 +539,16 @@ export function FurryTownTitleScreen({
       keyArtRef.current = img;
       setKeyArtReady(true);
     };
+    img.onerror = () => {
+      if (cancelled) return;
+      keyArtRef.current = null;
+      setKeyArtReady(false);
+    };
     img.src = titleKeyArtUrl;
     return () => {
       cancelled = true;
       img.onload = null;
+      img.onerror = null;
     };
   }, []);
 

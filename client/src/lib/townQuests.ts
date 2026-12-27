@@ -256,7 +256,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     emoji: '◆',
     title: '樱花汤泉舒心小憩',
     desc: '循着落樱花瓣步入露天汤池，舒舒服服泡汤 1 次，洗去旅途尘霜。',
-    requester: '汤泉鸭掌柜',
+    requester: '温泉女将·红叶',
     requesterEmoji: '',
     target: 1,
     rewardCoins: 20,

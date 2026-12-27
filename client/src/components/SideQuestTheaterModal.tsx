@@ -175,9 +175,11 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const completionCardRef = useRef<HTMLDivElement | null>(null);
+  const completionCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const choiceButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const backlog = useStoryBacklog(160);
   const completedRef = useRef(false);
+  const finishedAtRef = useRef<number>(0);
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
 
   useEffect(() => {
@@ -196,6 +198,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     setBeatPulse('none');
     lastCueKeyRef.current = '';
     completedRef.current = false;
+    finishedAtRef.current = 0;
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
@@ -412,11 +415,24 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     if (completedRef.current) return;
     completedRef.current = true;
     setPuzzleOpen(false);
+    finishedAtRef.current = Date.now();
     const res = completeSideQuest(quest.id);
     setResult(res);
     soundEngine.playSecretUnlock();
     onCompleted?.();
   }, [quest.id, onCompleted]);
+
+  useEffect(() => {
+    if (!open || !finished) return;
+    if (finishedAtRef.current === 0) {
+      finishedAtRef.current = Date.now();
+    }
+    completionCloseButtonRef.current?.focus({ preventScroll: true });
+    const rafId = window.requestAnimationFrame(() => {
+      completionCloseButtonRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, finished]);
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
@@ -510,7 +526,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 || ev.repeat) {
+      if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) {
         return;
       }
       if (!isTopmostDialog(dialogRootRef.current)) {
@@ -530,6 +546,26 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         // StoryBacklogModal & MainStoryPuzzleStage own Escape, L, and H cleanly while open
         return;
       }
+      const hasModifier = ev.ctrlKey || ev.metaKey || ev.altKey;
+      if (!hasModifier && finished && (ev.key === ' ' || ev.key === 'Enter')) {
+        const isCompletionDismissBtn =
+          completionCloseButtonRef.current !== null &&
+          ev.target === completionCloseButtonRef.current;
+        if (!isCompletionDismissBtn && isInteractiveControlTarget(ev.target)) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.repeat || Date.now() - finishedAtRef.current < 400) {
+          return;
+        }
+        soundEngine.playClick();
+        onClose();
+        return;
+      }
+      if (ev.repeat) {
+        return;
+      }
       if (ev.key === 'Escape') {
         if (exitActiveModalFullscreen()) {
           ev.preventDefault();
@@ -547,7 +583,6 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         onClose();
         return;
       }
-      const hasModifier = ev.ctrlKey || ev.metaKey || ev.altKey;
       if (!hasModifier && (ev.key === 'l' || ev.key === 'L')) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -878,6 +913,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             </div>
             <div className="flex shrink-0 justify-center border-t-2 border-[#d9a660] bg-[#f7ead0] px-4 py-2.5">
               <button
+                ref={completionCloseButtonRef}
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();

@@ -1518,7 +1518,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '天哪……这扇底层水密铁门不仅是从**里面**用铁棍卡死的，门板内侧还刻着五道渗血红狐爪痕与一行『代签血盐反契』！',
+            text: '天哪……这扇底层水密铁门不仅是从「里面」用铁棍卡死的，门板内侧还刻着五道渗血红狐爪痕与一行『代签血盐反契』！',
             actions: [{ actorId: 'player', facing: 'right', hop: true }],
             stageCue: 'barnacle_chime',
             sfxCue: 'chime',

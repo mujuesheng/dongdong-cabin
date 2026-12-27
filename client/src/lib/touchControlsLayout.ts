@@ -500,7 +500,7 @@ export function createDormPresetLayout(
   const edgePadLeft = baseEdgePadX + (preset === 'leftHanded' ? insets.right : insets.left);
   const edgePadRight = baseEdgePadX + (preset === 'leftHanded' ? insets.left : insets.right);
   const effBottom =
-    (safeH <= 460 ? Math.min(bottomOffsetPx, 68) : bottomOffsetPx) + insets.bottom;
+    (safeH <= 460 ? Math.min(bottomOffsetPx, 84) : bottomOffsetPx) + insets.bottom;
 
   const stickHalf =
     DORM_CONTROL_META.joystick.baseWidth *

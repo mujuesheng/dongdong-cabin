@@ -534,9 +534,9 @@ const HUNTER_CODEX_SKILLS: ReadonlyArray<{
   {
     icon: 'sword',
     name: '狂暴利爪',
-    hotkey: 'Q 键 / 低血狂暴',
+    hotkey: 'Q 键 / Lv.3+ 升级狂暴',
     cd: '冷却 14s · 持续 5s',
-    desc: '利爪燃起血焰，5 秒内攻速飙升 +65%、移速提升 +30%，快速撕裂高防钢门！',
+    desc: '利爪燃起血焰，快速撕裂高防钢门！猎梦者模式按 Q 获 +65%攻速 / +30%移速（5s）；防守模式 AI 猛鬼 Lv.3+ 升级触发 +45%攻速 / +28%移速（5.2s）。',
     tip: '防守方听到狂暴咆哮时立即留好【紧急修门】或准备【升门回满血】；猎梦者可配合 E 震慑同步爆发破门。',
     accent: 'border-orange-400/50 bg-orange-950/35 text-orange-100',
   },
@@ -1362,11 +1362,16 @@ export function LyingFlatGame({
 
   // Procedural midnight dorm corridor ambient bed synced with Dorm BGM mute/volume
   useEffect(() => {
-    setInstanceAmbientMuted(bgmStatus.muted);
-    if (!bgmStatus.muted && hud.phase !== 'lobby') {
+    const ambientSilenced = bgmStatus.muted || bgmStatus.volume <= 0.001;
+    setInstanceAmbientMuted(ambientSilenced);
+    if (ambientSilenced) {
+      stopInstanceAmbient(0.15);
+      return;
+    }
+    if (hud.phase !== 'lobby') {
       unlockInstanceAmbient();
     }
-    const ambientScale = Math.min(1.15, Math.max(0.22, bgmStatus.volume * 1.15));
+    const ambientScale = Math.min(1.15, Math.max(0, bgmStatus.volume * 1.15));
     startInstanceAmbient('dorm_corridor', ambientScale);
   }, [bgmStatus.muted, bgmStatus.volume, hud.phase]);
 
@@ -1939,6 +1944,7 @@ export function LyingFlatGame({
         if (other.isPlayer) {
           sim.playerPath = [];
           sim.playerTargetRoomId = null;
+          showHotkeyToast(`【${room.name}】已被舍友抢先锁门，快换一间！`, 'warn', 2100);
         } else {
           sim.aiRoomPaths.delete(other.id);
         }
@@ -1997,25 +2003,6 @@ export function LyingFlatGame({
       );
     } else {
       room.gold += 16;
-      const player = sim.occupants.find((o) => o.isPlayer);
-      if (player && player.alive && !player.inBed) {
-        const pt = worldToTile(player.x, player.y);
-        const insideClaimed =
-          (pt.tx === room.bedTx && pt.ty === room.bedTy) ||
-          (pt.tx === room.doorTx && pt.ty === room.doorTy) ||
-          room.tiles.some((rt) => rt.tx === pt.tx && rt.ty === pt.ty);
-        if (insideClaimed) {
-          const outT = getDoorOutsideTile(room);
-          const outPos = tileToWorldCenter(outT.tx, outT.ty);
-          player.x = outPos.x;
-          player.y = outPos.y;
-          sim.playerPath = [];
-          if (sim.playerTargetRoomId === room.id) {
-            sim.playerTargetRoomId = null;
-          }
-          showHotkeyToast(`【${room.name}】已被舍友抢先锁门，快换一间！`, 'warn', 2100);
-        }
-      }
     }
     return true;
   };
@@ -3057,6 +3044,7 @@ export function LyingFlatGame({
       if (targetRoom.id === sim.playerRoomId || sim.mode === 'hunter') {
         spawnPopup(dPos.x, dPos.y - 14, '免疫!', '#67e8f9', 0.95);
       }
+      return true;
     } else {
       targetRoom.doorHp = Math.max(0, targetRoom.doorHp - h.atkDamage);
       if (sim.mode === 'hunter') {
@@ -3450,6 +3438,21 @@ export function LyingFlatGame({
           return;
         }
 
+        // 4.5 Upgrade lowest-level Console so late-game AI rooms don't power-starve
+        const maxConsoleLv = earlyPace ? 2 : midPace ? 3 : 5;
+        const upgradableConsole = room.buildings
+          .filter((b) => b.kind === 'console' && b.level < maxConsoleLv)
+          .sort((a, b) => a.level - b.level)[0];
+        if (upgradableConsole) {
+          const nc = getNextConsoleSpec(upgradableConsole.level);
+          if (nc && room.gold >= nc.costGold && room.power >= nc.costPower) {
+            room.gold -= nc.costGold;
+            room.power -= nc.costPower;
+            upgradableConsole.level = nc.level;
+            return;
+          }
+        }
+
         // 5. Build Repair Station in mid/late game
         if (
           !earlyPace &&
@@ -3634,6 +3637,22 @@ export function LyingFlatGame({
           specialCdMs: 0,
         });
         return;
+      }
+
+      // 4.5 Upgrade lowest-level Game Console so late-game Classic/Endless AI rooms don't power-starve
+      const maxConsoleLv =
+        room.bedLevel >= 8 ? MAX_CONSOLE_LEVEL : room.bedLevel >= 6 ? 4 : 2;
+      const upgradableConsole = room.buildings
+        .filter((b) => b.kind === 'console' && b.level < maxConsoleLv)
+        .sort((a, b) => a.level - b.level)[0];
+      if (upgradableConsole) {
+        const nc = getNextConsoleSpec(upgradableConsole.level);
+        if (nc && room.gold >= nc.costGold && room.power >= nc.costPower) {
+          room.gold -= nc.costGold;
+          room.power -= nc.costPower;
+          upgradableConsole.level = nc.level;
+          return;
+        }
       }
 
       // 5. Build Repair Station if damaged
@@ -3842,15 +3861,21 @@ export function LyingFlatGame({
               if (d < 7) {
                 h.path.shift();
               } else {
-                const nx = h.x + (dx / d) * effMoveSpeed * dtSec;
-                const ny = h.y + (dy / d) * effMoveSpeed * dtSec;
+                const step = Math.min(d, effMoveSpeed * dtSec);
+                const nx = h.x + (dx / d) * step;
+                const ny = h.y + (dy / d) * step;
                 h.facing = dx < 0 ? -1 : 1;
+                const prevX = h.x;
+                const prevY = h.y;
                 if (canHunterStepAt(sim, nx, ny)) {
                   h.x = nx;
                   h.y = ny;
                 } else {
                   if (canHunterStepAt(sim, nx, h.y)) h.x = nx;
                   if (canHunterStepAt(sim, h.x, ny)) h.y = ny;
+                  if (Math.abs(h.x - prevX) < 0.01 && Math.abs(h.y - prevY) < 0.01) {
+                    steerHunterTowardAdjacentWalkable(sim, nxt.x, nxt.y, effMoveSpeed, dtSec);
+                  }
                 }
               }
             }
@@ -5045,8 +5070,9 @@ export function LyingFlatGame({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
-          const shakeX = sim.shakeMs > 0 ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
-          const shakeY = sim.shakeMs > 0 ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
+          const allowShake = sim.shakeMs > 0 && !reducedMotionRef.current;
+          const shakeX = allowShake ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
+          const shakeY = allowShake ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
           drawLyingFlatWorld(
             ctx,
             {
@@ -6372,11 +6398,11 @@ export function LyingFlatGame({
     >
       {/* Top Slim Pixel Stage Header Bar */}
       <div
-        className={`px-stage-header flex items-start justify-between gap-1.5 px-2 py-1 sm:items-center sm:px-2.5 ${
+        className={`px-stage-header flex items-center justify-between gap-1.5 px-2 py-1 sm:px-2.5 ${
           topMenuOpen ? 'z-[75]' : 'z-30'
         }`}
       >
-        <div className="flex min-w-0 max-w-[calc(100%-170px)] flex-1 flex-wrap items-center gap-1">
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:max-w-[calc(100%-170px)] lg:flex-wrap lg:overflow-visible">
           <span
             className={`px-plate shrink-0 !px-2 !py-0.5 text-[11px] sm:text-xs ${
               isHunterMode ? 'border-rose-500 text-rose-200' : 'text-[var(--px-head-fg)]'
@@ -6395,7 +6421,7 @@ export function LyingFlatGame({
 
           {/* Priority Status: Ghost Countdown / Dawn Clock + Hunter Milestone Threat Badge (always first & clear of right controls) */}
           {hud.phase === 'playing' && (
-            <div className="flex shrink-0 flex-wrap items-center gap-1 text-[11px] font-black">
+            <div className="flex shrink-0 flex-nowrap items-center gap-1 text-[11px] font-black lg:flex-wrap">
               {hud.countdownSec > 0 ? (
                 <span className="px-plate !max-w-none shrink-0 whitespace-nowrap border-rose-500 bg-rose-950/90 !px-2 !py-0.5 text-rose-100 tabular-nums">
                   <PixelUiIcon name="clock" size={13} />
@@ -6892,10 +6918,10 @@ export function LyingFlatGame({
           </div>
         )}
 
-        {/* Floating Top Event Banner (sits cleanly below corner docks on compact viewports, centered at top on lg+) */}
+        {/* Floating Top Event Banner (sits cleanly below corner docks on compact portrait, centered at top on sm+) */}
         {hud.phase === 'playing' && hud.bannerText && (
           <div
-            className={`px-hud-bar pointer-events-none absolute left-1/2 z-20 inline-flex max-w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:px-3.5 sm:text-xs lg:top-3 lg:max-w-[min(460px,calc(100%-468px))] ${
+            className={`px-hud-bar pointer-events-none absolute left-1/2 z-20 inline-flex max-w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:top-2 sm:max-w-[min(420px,calc(100%-340px))] sm:px-3.5 sm:text-xs lg:top-3 lg:max-w-[min(460px,calc(100%-468px))] ${
               cameraDockCollapsed ? 'top-[142px]' : 'top-[146px]'
             }`}
             style={{ color: hud.bannerColor }}
@@ -6909,14 +6935,14 @@ export function LyingFlatGame({
         {hud.phase === 'playing' && hotkeyToast && (
           <div
             key={hotkeyToast.seq}
-            className={`px-hud-bar pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center gap-1.5 px-4 py-1.5 text-xs font-black tracking-wide transition-all duration-150 lg:max-w-[min(440px,calc(100%-468px))] ${
+            className={`px-hud-bar pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center gap-1.5 px-4 py-1.5 text-xs font-black tracking-wide transition-all duration-150 sm:max-w-[min(420px,calc(100%-340px))] lg:max-w-[min(440px,calc(100%-468px))] ${
               hud.bannerText
                 ? cameraDockCollapsed
-                  ? 'top-[182px] lg:top-14'
-                  : 'top-[186px] lg:top-14'
+                  ? 'top-[182px] sm:top-12 lg:top-14'
+                  : 'top-[186px] sm:top-12 lg:top-14'
                 : cameraDockCollapsed
-                  ? 'top-[142px] lg:top-3'
-                  : 'top-[146px] lg:top-3'
+                  ? 'top-[142px] sm:top-2 lg:top-3'
+                  : 'top-[146px] sm:top-2 lg:top-3'
             } ${
               hotkeyToast.tone === 'success'
                 ? '!text-emerald-200'
@@ -7136,8 +7162,8 @@ export function LyingFlatGame({
 
         {/* Hunter Mode Crimson Boss Skill Bar */}
         {hud.phase === 'playing' && isHunterMode && (
-          <div className="absolute bottom-2.5 left-1/2 z-20 flex w-[96%] max-w-3xl -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-3">
-            <div className="px-hud-bar flex w-full flex-wrap items-center justify-between gap-2 px-2 py-1.5 sm:px-3 sm:py-2">
+          <div className="absolute bottom-1.5 left-1/2 z-20 flex w-[96%] max-w-3xl -translate-x-1/2 flex-col items-center gap-1 sm:bottom-3 sm:gap-1.5">
+            <div className="px-hud-bar flex w-full flex-wrap items-center justify-between gap-1.5 px-1.5 py-1 sm:gap-2 sm:px-3 sm:py-2 [@media(max-height:460px)]:py-1">
               <div className="grid flex-1 grid-cols-3 gap-1.5 sm:gap-2">
                 {[
                   {
@@ -7218,7 +7244,7 @@ export function LyingFlatGame({
                       type="button"
                       onClick={sk.onClick}
                       disabled={isWaiting || isOnCd}
-                      className={`relative flex flex-col justify-between overflow-hidden border-2 px-2.5 py-1.5 text-left transition ${
+                      className={`relative flex flex-col justify-between overflow-hidden border-2 px-2 py-1 text-left transition sm:px-2.5 sm:py-1.5 [@media(max-height:460px)]:py-1 ${
                         isActive
                           ? sk.activeBtnClass
                           : isReady
@@ -7234,8 +7260,8 @@ export function LyingFlatGame({
                         />
                       )}
 
-                      <div className="relative z-10 flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5">
+                      <div className="relative z-10 flex items-center justify-between gap-1 sm:gap-1.5">
+                        <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border text-[11px] font-black ${
                               isReady || isActive
@@ -7245,34 +7271,34 @@ export function LyingFlatGame({
                           >
                             {sk.key}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-black tracking-tight">
-                            <PixelUiIcon name={sk.icon} size={13} />
-                            <span>{sk.label}</span>
+                          <span className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-black tracking-tight sm:text-xs">
+                            <PixelUiIcon name={sk.icon} size={13} className="hidden shrink-0 sm:inline-block" />
+                            <span className="truncate">{sk.label}</span>
                           </span>
                         </div>
                         {isWaiting ? (
-                          <span className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] font-black tabular-nums text-[var(--px-muted)]">
+                          <span className="shrink-0 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[10px] font-black tabular-nums text-[var(--px-muted)] sm:px-1.5 sm:text-[11px]">
                             {hud.countdownSec}s
                           </span>
                         ) : isActive ? (
-                          <span className="rounded-[2px] border border-amber-200/90 bg-amber-300/25 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-amber-100">
+                          <span className="shrink-0 rounded-[2px] border border-amber-200/90 bg-amber-300/25 px-1 py-0.5 text-[10px] font-black tabular-nums text-amber-100 sm:px-1.5 sm:text-[11px]">
                             {sk.activeLabel} {activeText}
                           </span>
                         ) : isOnCd ? (
-                          <span className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-rose-200">
+                          <span className="shrink-0 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[10px] font-black tabular-nums text-rose-200 sm:px-1.5">
                             {cdText}
                           </span>
                         ) : (
                           <span
-                            className={`rounded-[2px] border px-1.5 py-0.5 text-[11px] font-black tracking-wide ${sk.readyBadgeClass}`}
+                            className={`shrink-0 rounded-[2px] border px-1 py-0.5 text-[10px] font-black tracking-wide sm:px-1.5 sm:text-[11px] ${sk.readyBadgeClass}`}
                           >
                             就绪!
                           </span>
                         )}
                       </div>
 
-                      <div className="relative z-10 mt-0.5 flex items-center justify-between gap-1 text-[11px] font-bold">
-                        <span className={isReady || isActive ? 'opacity-90' : 'text-[var(--px-muted)]'}>
+                      <div className="relative z-10 mt-0.5 hidden items-center justify-between gap-1 text-[11px] font-bold sm:flex [@media(max-height:460px)]:hidden">
+                        <span className={`hidden sm:block [@media(max-height:460px)]:hidden ${isReady || isActive ? 'opacity-90' : 'text-[var(--px-muted)]'}`}>
                           {sk.desc}
                         </span>
                         {isActive && isOnCd && (
@@ -7321,7 +7347,10 @@ export function LyingFlatGame({
 
             {/* Tile-Specific Contextual Drawer */}
             {hud.selectedKind === 'empty' && (
-              <div data-no-fullscreen="true" className="px-modal w-full p-2">
+              <div
+                data-no-fullscreen="true"
+                className="px-modal flex max-h-[min(56dvh,280px)] w-full flex-col overflow-hidden p-2 [@media(max-height:500px)]:max-h-[calc(100dvh-132px)]"
+              >
                 {(() => {
                   const previewKind: BuildingKind = hoveredBuildKind ?? 'turret';
                   const previewName =
@@ -7332,7 +7361,7 @@ export function LyingFlatGame({
                         : SPECIAL_BUILDINGS[previewKind].name;
                   const buildPreview = getBuildingUpgradePreview(previewKind, 0);
                   return (
-                    <div className="mb-1.5 flex flex-nowrap items-center justify-between gap-2 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
+                    <div className="mb-1.5 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
                       <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap">
                         <PixelUiIcon name="decor" size={14} className="shrink-0" />
                         <span className="shrink-0 whitespace-nowrap">选择建筑建造于当前空地</span>
@@ -7378,7 +7407,8 @@ export function LyingFlatGame({
                     </div>
                   );
                 })()}
-                <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-8">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-8">
                   {BUILD_MENU_ORDER.map((kind, idx) => {
                     const isTurret = kind === 'turret';
                     const isConsole = kind === 'console';
@@ -7447,6 +7477,7 @@ export function LyingFlatGame({
                       </button>
                     );
                   })}
+                  </div>
                 </div>
               </div>
             )}
@@ -7547,12 +7578,23 @@ export function LyingFlatGame({
               <div className="px-hud-bar mx-auto flex-wrap gap-2 px-3 py-2 text-xs">
                 {(() => {
                   const b = hud.selectedBuilding;
+                  const mineTierName =
+                    b.kind === 'mine'
+                      ? SPECIAL_BUILDINGS.mine.tierNames?.[
+                          Math.min(
+                            (SPECIAL_BUILDINGS.mine.tierNames?.length ?? 1) - 1,
+                            Math.max(0, b.level - 1)
+                          )
+                        ]
+                      : null;
                   const title =
                     b.kind === 'turret'
                       ? `${getTurretSpec(b.level).name} Lv.${b.level}`
                       : b.kind === 'console'
                       ? `${getConsoleSpec(b.level).name} Lv.${b.level}`
-                      : `${SPECIAL_BUILDINGS[b.kind].name} Lv.${b.level}`;
+                      : mineTierName
+                        ? `${mineTierName} Lv.${b.level}`
+                        : `${SPECIAL_BUILDINGS[b.kind].name} Lv.${b.level}`;
                   const upgradePreview = getBuildingUpgradePreview(b.kind, b.level);
                   const nextCost =
                     b.kind === 'turret'
@@ -7573,7 +7615,11 @@ export function LyingFlatGame({
                         : null
                       : (() => {
                           const c = getSpecialUpgradeCost(b.kind as SpecialBuildingKind, b.level + 1);
-                          return c ? { ...c, label: `Lv.${b.level + 1}` } : null;
+                          const nextMineTier =
+                            b.kind === 'mine'
+                              ? SPECIAL_BUILDINGS.mine.tierNames?.[b.level] ?? null
+                              : null;
+                          return c ? { ...c, label: nextMineTier ?? `Lv.${b.level + 1}` } : null;
                         })();
                   const canUp = nextCost ? hud.gold >= nextCost.gold && hud.power >= nextCost.power : false;
                   return (
@@ -7985,7 +8031,7 @@ export function LyingFlatGame({
             enabled={touchControlsEnabled}
             onDirectionChange={handleTouchDirectionChange}
             dormActions={dormTouchActions}
-            bottomOffsetPx={isHunterMode ? 104 : hud.inBed ? 96 : 86}
+            bottomOffsetPx={isHunterMode ? 84 : hud.inBed ? 96 : 86}
             editMode={editingTouchLayout}
             onCloseEdit={() => setEditingTouchLayout(false)}
           />
@@ -8854,14 +8900,17 @@ export function LyingFlatGame({
                       const statChips: string[] = [];
                       if (sp.repairPctPerSec) statChips.push(`修门 +${Math.round(sp.repairPctPerSec * 100)}%/s·级`);
                       if (sp.goldPerHit) statChips.push(`命中 +${sp.goldPerHit}G·级`);
-                      if (sp.reflectPct) statChips.push(`反伤 ${Math.round(sp.reflectPct * 100)}%+${sp.reflectFlatDamage ?? 0}`);
+                      if (sp.reflectPct) statChips.push(`反伤 (${Math.round(sp.reflectPct * 100)}%+${sp.reflectFlatDamage ?? 0})×级`);
                       if (sp.atkSlowPct) statChips.push(`降攻速 -${Math.round(sp.atkSlowPct * 100)}%`);
+                      if (kind === 'fridge') statChips.push('全房光环');
+                      if (kind === 'koiBell') statChips.push('全房攻速 +16%');
                       if (sp.goldPerSecByLevel) statChips.push(`产金 ${sp.goldPerSecByLevel.join('/')}G/s`);
                       if (sp.shieldDurationMs) statChips.push(`<30%HP ${(sp.shieldDurationMs / 1000).toFixed(0)}s无敌`);
                       if (sp.damage) statChips.push(`伤 ${sp.damage}×级`);
                       if (sp.moveSlowPct) statChips.push(`移速 -${Math.round(sp.moveSlowPct * 100)}%`);
                       if (sp.pctMaxHpDamage) statChips.push(`+${(sp.pctMaxHpDamage * 100).toFixed(1)}%最大生命`);
-                      if (sp.rangeTiles) statChips.push(`${sp.rangeTiles}格`);
+                      if (sp.knockbackPx) statChips.push(`击退 ${sp.knockbackPx}px`);
+                      if (sp.rangeTiles && kind !== 'fridge') statChips.push(`${sp.rangeTiles}格`);
                       if (sp.cooldownMs)
                         statChips.push(
                           `${(sp.cooldownMs / 1000).toFixed(sp.cooldownMs % 1000 === 0 ? 0 : sp.cooldownMs < 2000 ? 2 : 1)}s`

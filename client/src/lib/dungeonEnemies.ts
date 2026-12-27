@@ -644,11 +644,12 @@ export function resolveEnemyOutOfSolidBricks(en: ActiveEnemy, room: RoguelikeRoo
       }
       const penLeft = right - p.x;
       const penRight = p.x + p.w - left;
-      const penTop = bottom - p.y;
-      const penBottom = p.y + p.h - top;
+      const penTop = p.y >= minY ? bottom - p.y : Infinity;
+      const penBottom =
+        p.y + p.h + en.h >= maxY || p.y + p.h >= room.height - 52 ? Infinity : p.y + p.h - top;
       const minPen = Math.min(penLeft, penRight, penTop, penBottom);
 
-      if (minPen === penTop && p.y >= minY) {
+      if (minPen === penTop) {
         en.y = p.y;
         if (en.vy > 0) en.vy = 0;
       } else if (minPen === penLeft) {
@@ -664,6 +665,22 @@ export function resolveEnemyOutOfSolidBricks(en: ActiveEnemy, room: RoguelikeRoo
       pushed = true;
     }
     if (!pushed) break;
+  }
+
+  // Final post-push room clamp: guarantees solid-brick resolution can NEVER push an enemy outside the arena
+  if (en.x < minX) {
+    en.x = minX;
+    if (en.vx < 0) en.vx = 0;
+  } else if (en.x > maxX) {
+    en.x = maxX;
+    if (en.vx > 0) en.vx = 0;
+  }
+  if (en.y < minY) {
+    en.y = minY;
+    if (en.vy < 0) en.vy = 0;
+  } else if (en.y > maxY) {
+    en.y = maxY;
+    if (en.vy > 0) en.vy = 0;
   }
 }
 

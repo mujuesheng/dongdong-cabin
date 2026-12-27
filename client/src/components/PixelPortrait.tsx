@@ -185,6 +185,11 @@ export function resolveCastPortraitId(
   if (combined.includes('turtle_shipwright') || combined.includes('qingke') || combined.includes('青壳')) return 'qingke';
   // Wave 6: 12 flagship Mystery Instance leads (Lighthouse, Ghost Ship, Midnight Zoo, Maple Parade, Snowstorm Manor)
   if (combined.includes('seagull_captain') || combined.includes('baifan') || combined.includes('白帆')) return 'baifan';
+  // K404 Express cast (matched before broad keywords like 阿邮)
+  if (combined.includes('courier_owl')) return 'xingyu';
+  if (combined.includes('sleeper_cat') || combined.includes('苏菲')) return 'linxi';
+  if (combined.includes('fake_conductor') || combined.includes('孔雀先生')) return 'caiyu';
+  if (combined.includes('real_conductor') || combined.includes('周爷爷')) return 'laoshu';
   if (combined.includes('otter_postman') || combined.includes('ayou') || combined.includes('阿邮')) return 'ayou';
   if (combined.includes('beluga_officer') || combined.includes('bingchuan') || combined.includes('冰川')) return 'bingchuan';
   if (combined.includes('orca_captain') || combined.includes('mochao') || combined.includes('墨潮')) return 'mochao';
@@ -300,7 +305,9 @@ export function resolvePlayerPortraitSpeakerId(species?: string | null): string 
     case 'tiger':
       return 'hupo';
     case 'snowleopard':
-      return 'baizong';
+      return 'lingdu';
+    case 'dragon':
+      return 'lingxun';
     case 'wolf':
     case 'dragonwolf':
       return 'huijue';
@@ -315,8 +322,9 @@ export function resolvePlayerPortraitSpeakerId(species?: string | null): string 
       return 'bingyan';
     case 'raccoon':
       return 'ali';
-    case 'corgi':
     case 'shiba':
+      return 'zhouming';
+    case 'corgi':
     default:
       return 'wangcai';
   }

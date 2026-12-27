@@ -1790,6 +1790,7 @@ export function PixelOutdoorWorld({
     })
   );
   const hoveredNpcIdRef = useRef<string | null>(null);
+  const hoverCanvasPosRef = useRef<{ x: number; y: number } | null>(null);
   const lastFrameMsRef = useRef<number>(0);
   const quickInteractRef = useRef<() => void>(() => {});
   const farmPopupsRef = useRef<
@@ -2351,6 +2352,7 @@ export function PixelOutdoorWorld({
       skyMode
     );
     hoveredNpcIdRef.current = null;
+    hoverCanvasPosRef.current = null;
     clearFireworks();
     // Ensure character & pet always spawn on valid dry walkable land and clear of left-edge signpost/settings HUD!
     const colMap = getOutdoorZoneCollision(zone, stateRef.current.builtProjects);
@@ -3581,9 +3583,14 @@ export function PixelOutdoorWorld({
         if (!shot) {
           // 1. Draw uncollected Lore Scrolls / Book pickups cleanly lifted above any overlapping NPC nametag (e.g. 阿橘 in Yard, 叮当 in Night Market!)
           const lorePickups = getUncollectedLorePickupsForZone(s.zone);
+          const hoverPt = hoverCanvasPosRef.current;
           for (const item of lorePickups) {
             const drawBaseY = resolveLiftedLoreBaseY(item.spot, npcsRef.current);
-            drawCanvasLorePickup(ctx, item.spot.x, drawBaseY, tSec, item.spot.shortLabel, false);
+            const isHovered = Boolean(
+              hoverPt &&
+                Math.hypot(hoverPt.x - item.spot.x, hoverPt.y - (drawBaseY - 10)) <= 26
+            );
+            drawCanvasLorePickup(ctx, item.spot.x, drawBaseY, tSec, item.spot.shortLabel, isHovered);
           }
 
           // 2. Draw active Main Story ground spot (anchoring strictly on present story target NPC or cabin doorway — never over 阿东!)
@@ -4079,7 +4086,16 @@ export function PixelOutdoorWorld({
     const targetEl = e.target as Element | null;
     if (targetEl?.closest?.('[data-outdoor-tag="true"]')) {
       hoveredNpcIdRef.current = null;
+      hoverCanvasPosRef.current = null;
       return;
+    }
+    const ctm = e.currentTarget.getScreenCTM();
+    if (ctm) {
+      const pt = e.currentTarget.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const loc = pt.matrixTransform(ctm.inverse());
+      hoverCanvasPosRef.current = { x: loc.x, y: loc.y };
     }
     const hitNpc = findHitNpcAtClient(e.currentTarget, e.clientX, e.clientY);
     hoveredNpcIdRef.current = hitNpc ? hitNpc.id : null;
@@ -5539,6 +5555,7 @@ export function PixelOutdoorWorld({
           onMouseMove={handleStageSvgMove}
           onMouseLeave={() => {
             hoveredNpcIdRef.current = null;
+            hoverCanvasPosRef.current = null;
             setHovered(null);
           }}
         >
