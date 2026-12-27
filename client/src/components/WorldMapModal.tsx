@@ -967,6 +967,10 @@ export function WorldMapModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
         if (ownDialog) {
           const getEffectiveZ = (el: HTMLElement): number => {
@@ -3973,7 +3977,7 @@ export function WorldMapModal({
       data-px-theme="atlas"
       className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-3 [@media(max-height:500px)]:p-1"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;

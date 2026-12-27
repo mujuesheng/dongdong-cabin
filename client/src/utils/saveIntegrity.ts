@@ -137,6 +137,7 @@ export function isDangerousSaveKey(key: string): boolean {
 export function isManagedSaveKey(key: string): boolean {
   if (isDangerousSaveKey(key)) return false;
   if (
+    key === 'dongdong_demidovich_ai_cfg_v1' ||
     key.startsWith('furry_town_slot_data_') ||
     key.startsWith('furry_town_slot_backup_') ||
     key === 'furry_town_active_slot_v1' ||

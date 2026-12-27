@@ -61,6 +61,7 @@ const WORLD_BASE_W = 36;
 const WORLD_BASE_H = 48;
 const OUTLINE_HEX = '#21130d';
 
+const MAX_CAST_SPRITE_CACHE = 96;
 const castSpriteCache = new Map<string, HTMLCanvasElement>();
 
 interface ColorRamp {
@@ -283,6 +284,9 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = OUTLINE_HEX): HT
     }
   }
   oCtx.putImageData(dImg, 0, 0);
+  // Release temporary raw canvas backing store immediately after outlining
+  src.width = 0;
+  src.height = 0;
   return out;
 }
 
@@ -3197,8 +3201,23 @@ function getCachedMysteryCastSprite(
 ): HTMLCanvasElement {
   const key = `${id}_${frame}_${blink ? 'b' : 'o'}`;
   const cached = castSpriteCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    castSpriteCache.delete(key);
+    castSpriteCache.set(key, cached);
+    return cached;
+  }
   const built = buildCastSprite(id, frame, blink);
+  if (castSpriteCache.size >= MAX_CAST_SPRITE_CACHE) {
+    const oldestKey = castSpriteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const evicted = castSpriteCache.get(oldestKey);
+      castSpriteCache.delete(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
+  }
   castSpriteCache.set(key, built);
   return built;
 }

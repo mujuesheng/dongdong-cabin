@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { RotateCcw, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
@@ -120,6 +121,7 @@ export interface KeybindSettingsModalProps {
   keybinds: KeybindMap;
   onChange: (next: KeybindMap) => void;
   onOpenTouchLayout?: () => void;
+  dungeonInternal?: boolean;
   onClose: () => void;
 }
 
@@ -127,6 +129,7 @@ export function KeybindSettingsModal({
   keybinds,
   onChange,
   onOpenTouchLayout,
+  dungeonInternal = false,
   onClose,
 }: KeybindSettingsModalProps) {
   const [listening, setListening] = useState<{
@@ -163,7 +166,7 @@ export function KeybindSettingsModal({
   useEffect(() => {
     if (!listening) {
       const handleEscClose = (e: KeyboardEvent) => {
-        if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
         const modalEl = modalRef.current;
         if (hasHigherVisibleDialog(modalEl)) return;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
@@ -373,16 +376,18 @@ export function KeybindSettingsModal({
     ? DUNGEON_ACTIONS.find((a) => a.id === listening.actionId)?.label
     : null;
 
-  return (
+  const modalContent = (
     <div
       data-px-theme="dungeon"
+      data-dungeon-internal-dialog={dungeonInternal ? 'true' : undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby="keybind-settings-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2.5 sm:p-3.5"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/72 p-2.5 sm:p-3.5"
       onContextMenu={(e) => e.preventDefault()}
       onMouseDown={(e) => {
         backdropDownRef.current =
+          e.button === 0 &&
           !listening &&
           e.target === e.currentTarget &&
           modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
@@ -404,7 +409,7 @@ export function KeybindSettingsModal({
       <div
         ref={modalRef}
         data-keybind-capturing={listening ? 'true' : undefined}
-        className="px-modal flex max-h-[min(92dvh,640px)] w-full max-w-4xl flex-col overflow-hidden"
+        className="px-modal flex max-h-[min(100%,92dvh,640px)] w-full max-w-4xl flex-col overflow-hidden"
       >
         {/* ==================== Slim Single-Line Arcane Header ==================== */}
         <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2">
@@ -659,4 +664,6 @@ export function KeybindSettingsModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

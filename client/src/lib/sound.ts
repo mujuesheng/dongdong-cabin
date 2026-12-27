@@ -5,6 +5,7 @@ import { earshotAudio, type EarshotSfxId } from './earshotAudio';
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 const LEGACY_BGM_STATE_EVENT = 'dongdong:legacy-bgm-state';
 const WORLD_BGM_PREFS_EVENT = 'dongdong:world-bgm-prefs';
+const RELOAD_AUDIO_PREFS_EVENT = 'furrytown:reload-audio-prefs';
 const DEFAULT_SFX_VOLUME = 0.8;
 const DEFAULT_BGM_VOLUME = 0.72;
 
@@ -30,6 +31,7 @@ class PixelSoundEngine {
   private bgmVolume = DEFAULT_BGM_VOLUME;
   private bgmMuted = false;
   private bgmPrefsCleanup: (() => void) | null = null;
+  private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
   public bgmPlaying = false;
 
@@ -50,7 +52,36 @@ class PixelSoundEngine {
   constructor() {
     this.loadAudioPrefs();
     this.bindBgmPrefsSync();
+    this.bindReloadAudioPrefsSync();
     this.bindVisibilityListener();
+  }
+
+  private bindReloadAudioPrefsSync(): void {
+    if (typeof window === 'undefined' || this.reloadAudioPrefsCleanup) return;
+    const onReloadAudioPrefs = (e: Event) => {
+      const detail = (e as CustomEvent<{ directCalled?: boolean }>).detail;
+      if (detail?.directCalled) return;
+      this.reloadPersistence();
+    };
+    window.addEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    this.reloadAudioPrefsCleanup = () => {
+      window.removeEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    };
+  }
+
+  public reloadPersistence(): void {
+    this.sfxVolume = DEFAULT_SFX_VOLUME;
+    this.sfxMuted = false;
+    this.bgmVolume = DEFAULT_BGM_VOLUME;
+    this.bgmMuted = false;
+    this.loadAudioPrefs();
+    if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
+      const effective = this.getEffectiveSfxVolume();
+      const target = effective <= 0.001 ? 0.0001 : effective;
+      this.smoothGainTo(this.masterGain.gain, target, 0.028);
+    }
+    this.syncBgmBusGain(0.06);
+    this.dispatchEffectiveVolumeChanged();
   }
 
   private bindVisibilityListener(): void {
@@ -1219,6 +1250,10 @@ class PixelSoundEngine {
     if (this.bgmPrefsCleanup) {
       this.bgmPrefsCleanup();
       this.bgmPrefsCleanup = null;
+    }
+    if (this.reloadAudioPrefsCleanup) {
+      this.reloadAudioPrefsCleanup();
+      this.reloadAudioPrefsCleanup = null;
     }
     if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
       this.smoothGainTo(this.masterGain.gain, 0.0001, 0.025);

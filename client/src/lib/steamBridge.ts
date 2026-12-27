@@ -13,6 +13,7 @@ import {
   applyCompactSyncData,
   exportCompactSyncCode,
   previewCompactSyncCode,
+  reloadAllAudioPersistence,
 } from './saveSyncCodec';
 import { getAllAchievementStatuses } from './townAchievements';
 
@@ -417,6 +418,7 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
     }
     invalidateGameSettingsCache();
     invalidateCustomMuralCache();
+    reloadAllAudioPersistence();
     writeStoredCloudSyncedAt(Date.now());
     return {
       ok: true,

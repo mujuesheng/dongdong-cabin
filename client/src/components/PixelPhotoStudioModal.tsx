@@ -1857,6 +1857,10 @@ export function PixelPhotoStudioModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog()) return;
       if (e.key !== 'Escape' || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       const activeEl = document.activeElement;
       if (
         activeEl instanceof HTMLInputElement ||
@@ -2013,7 +2017,7 @@ export function PixelPhotoStudioModal({
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-black/60"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;

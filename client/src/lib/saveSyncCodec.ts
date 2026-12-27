@@ -10,11 +10,57 @@
  * Strictly collects and restores only `dongdong_*` and `furry_town_*` localStorage keys.
  */
 
+import { dungeonBgmEngine } from './dungeonBgm';
 import { EDITION } from './editionConfig';
 import { invalidateGameSettingsCache } from './gameSettings';
+import { instanceAmbientAudio } from './instanceAmbientAudio';
+import { lyingFlatBgm } from './lyingFlatBgm';
 import { invalidateCustomMuralCache } from './pixelMural';
 import { isManagedSaveKey } from '../utils/saveIntegrity';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
+import { soundEngine } from './sound';
+import { worldBgmEngine } from './worldBgm';
+
+export const RELOAD_AUDIO_PREFS_EVENT = 'furrytown:reload-audio-prefs';
+
+export function reloadAllAudioPersistence(): void {
+  try {
+    soundEngine.reloadPersistence();
+  } catch {
+    // Guard audio reload errors
+  }
+  try {
+    worldBgmEngine.reloadPersistence();
+  } catch {
+    // Guard audio reload errors
+  }
+  try {
+    dungeonBgmEngine.reloadPersistence();
+  } catch {
+    // Guard audio reload errors
+  }
+  try {
+    lyingFlatBgm.reloadPersistence();
+  } catch {
+    // Guard audio reload errors
+  }
+  try {
+    instanceAmbientAudio.reloadPersistence();
+  } catch {
+    // Guard audio reload errors
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent<{ directCalled: boolean }>(RELOAD_AUDIO_PREFS_EVENT, {
+          detail: { directCalled: true },
+        })
+      );
+    } catch {
+      // Ignore environments without CustomEvent/dispatchEvent
+    }
+  }
+}
 
 const SYNC_APP_ID = 'dongdong-cabin';
 
@@ -402,6 +448,7 @@ export function applyCompactSyncData(data: Record<string, string>): number {
     }
     invalidateCustomMuralCache();
     invalidateGameSettingsCache();
+    reloadAllAudioPersistence();
     return writtenKeys.length;
   } catch (err) {
     for (const key of writtenKeys) {

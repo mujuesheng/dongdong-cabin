@@ -936,7 +936,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     category: 'dorm',
     emoji: '◆',
     title: '蜜罐收藏家',
-    desc: '全站通用蜜罐币余额达到 100 枚。',
+    desc: `${EDITION.isPureGame ? '全镇' : '全站'}通用蜜罐币余额达到 100 枚。`,
     rewardCoins: 30,
     target: 100,
     getProgress: () => loadLyingFlatSave().honeyCoins,
@@ -955,7 +955,9 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
         save.startGoldLv +
         save.doorArmorLv +
         save.turretHasteLv +
-        save.powerBoostLv
+        save.powerBoostLv +
+        (save.startPowerLv || 0) +
+        (save.firstShieldLv || 0)
       );
     },
   },
@@ -1205,7 +1207,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     category: 'life',
     emoji: '◆',
     title: '小镇热心访客',
-    desc: '在户外点击并与巡游的狐狸店主阿东或柯基教官旺财打招呼领取每日赠礼。',
+    desc: '在户外点击并与巡游的小镇居民打招呼领取每日赠礼。',
     rewardCoins: 20,
     target: 1,
     getProgress: () => readNpcGreetedCount(),

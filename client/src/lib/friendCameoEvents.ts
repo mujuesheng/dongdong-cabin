@@ -11,6 +11,7 @@
 import { EDITION } from './editionConfig';
 import { awardFriendBondXp, type FriendBondId } from './friendBonding';
 import { addTownHoneyCoins } from './townEconomy';
+import { recordDailyLoopPillar } from './townGameplayLoop';
 import type { PortraitExpression } from '../components/PixelPortrait';
 import type { PixelUiIconName } from '../components/PixelUiIcons';
 
@@ -996,6 +997,12 @@ export function triggerFriendCameo(
     if (bondedFriendIds.length > 0) {
       rewardBondXp = xpEach;
     }
+  }
+
+  try {
+    recordDailyLoopPillar('explore');
+  } catch {
+    // ignore storage/loop errors
   }
 
   return {

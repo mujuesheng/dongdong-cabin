@@ -297,6 +297,10 @@ export function TownTrophyHallModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key !== 'Escape') return;
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();

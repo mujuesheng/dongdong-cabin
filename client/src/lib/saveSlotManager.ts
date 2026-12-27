@@ -37,6 +37,7 @@ export interface SaveSlotSummary {
   keyCount: number;
   character?: CharacterConfig;
   pet?: PetConfig;
+  persisted?: boolean;
 }
 
 interface StoredSaveSlotEnvelope {
@@ -203,17 +204,62 @@ function clearLiveDongdongData(): void {
   }
 }
 
-function applyDongdongDataToLive(data: Record<string, string>): void {
-  if (!hasLocalStorage()) return;
+function applyDongdongDataToLive(
+  data: Record<string, string>,
+  options?: { clearExisting?: boolean }
+): boolean {
+  if (!hasLocalStorage()) return false;
+  const storage = window.localStorage;
+  const previousSnapshot = new Map<string, string>();
   try {
-    const storage = window.localStorage;
-    for (const [key, value] of Object.entries(data)) {
-      if (isSlotManagedKey(key) && typeof value === 'string') {
-        storage.setItem(key, value);
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && isSlotManagedKey(key)) {
+        const val = storage.getItem(key);
+        if (val !== null) {
+          previousSnapshot.set(key, val);
+        }
       }
     }
   } catch {
-    // Ignore quota errors
+    return false;
+  }
+
+  const entriesToWrite: Array<[string, string]> = [];
+  for (const [key, value] of Object.entries(data)) {
+    if (isSlotManagedKey(key) && typeof value === 'string') {
+      entriesToWrite.push([key, value]);
+    }
+  }
+
+  const writtenKeys: string[] = [];
+  try {
+    if (options?.clearExisting) {
+      for (const existingKey of previousSnapshot.keys()) {
+        storage.removeItem(existingKey);
+      }
+    }
+    for (const [key, value] of entriesToWrite) {
+      storage.setItem(key, value);
+      writtenKeys.push(key);
+    }
+    return true;
+  } catch {
+    for (const key of writtenKeys) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        // Best-effort rollback
+      }
+    }
+    for (const [key, prevVal] of previousSnapshot.entries()) {
+      try {
+        storage.setItem(key, prevVal);
+      } catch {
+        // Best-effort rollback
+      }
+    }
+    return false;
   } finally {
     invalidateCustomMuralCache();
   }
@@ -427,10 +473,16 @@ function readSlotEnvelope(slotId: SaveSlotId): StoredSaveSlotEnvelope | null {
   }
 }
 
-function writeSlotEnvelope(slotId: SaveSlotId, envelope: StoredSaveSlotEnvelope): void {
-  if (!hasLocalStorage()) return;
+function writeSlotEnvelope(slotId: SaveSlotId, envelope: StoredSaveSlotEnvelope): boolean {
+  if (!hasLocalStorage()) return false;
   const primaryKey = getSlotStorageKey(slotId);
   const backupKey = getSlotBackupStorageKey(slotId);
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(envelope);
+  } catch {
+    return false;
+  }
   try {
     const prevRaw = window.localStorage.getItem(primaryKey);
     if (prevRaw && parseSlotEnvelopeRaw(slotId, prevRaw) !== null) {
@@ -440,9 +492,17 @@ function writeSlotEnvelope(slotId: SaveSlotId, envelope: StoredSaveSlotEnvelope)
         // Ignore quota errors on backup rotation so primary save can still proceed
       }
     }
-    window.localStorage.setItem(primaryKey, JSON.stringify(envelope));
+    window.localStorage.setItem(primaryKey, serialized);
+    return true;
   } catch {
-    // Ignore storage quota errors
+    // On QuotaExceededError or write failure, clear backupKey and retry primaryKey once
+    try {
+      window.localStorage.removeItem(backupKey);
+      window.localStorage.setItem(primaryKey, serialized);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -490,28 +550,28 @@ export function ensureSlotsInitialized(): void {
 export function saveActiveSlotSnapshot(options?: { allowCreateIfEmpty?: boolean }): SaveSlotSummary {
   const slotId = getActiveSlotId();
   if (!hasLocalStorage()) {
-    return createEmptySlotSummary(slotId);
+    return { ...createEmptySlotSummary(slotId), persisted: false };
   }
 
   // Never resurrect a deleted/empty slot passively unless explicitly creating/saving a run
   if (!options?.allowCreateIfEmpty && readSlotEnvelope(slotId) === null) {
-    return createEmptySlotSummary(slotId);
+    return { ...createEmptySlotSummary(slotId), persisted: false };
   }
 
   const liveData = collectLiveDongdongData();
   if (Object.keys(liveData).length === 0) {
-    return createEmptySlotSummary(slotId);
+    return { ...createEmptySlotSummary(slotId), persisted: false };
   }
 
   const updatedAt = Date.now();
   const meta = buildSummaryFromLive(slotId, liveData, updatedAt);
-  writeSlotEnvelope(slotId, {
+  const persisted = writeSlotEnvelope(slotId, {
     version: 1,
     updatedAt,
     data: liveData,
     meta,
   });
-  return meta;
+  return { ...meta, persisted };
 }
 
 /**
@@ -555,45 +615,57 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
     }
     const existing = readSlotEnvelope(slotId);
     if (existing) {
-      applyDongdongDataToLive(existing.data);
+      const applied = applyDongdongDataToLive(existing.data, { clearExisting: true });
+      if (!applied) {
+        return { ...existing.meta, persisted: false };
+      }
       const refreshedMeta = buildSummaryFromLive(slotId, existing.data, existing.updatedAt);
-      writeSlotEnvelope(slotId, {
+      const persisted = writeSlotEnvelope(slotId, {
         version: 1,
         updatedAt: existing.updatedAt,
         data: existing.data,
         meta: refreshedMeta,
       });
-      return refreshedMeta;
+      return { ...refreshedMeta, persisted };
     }
     return createEmptySlotSummary(slotId);
   }
 
   // Save previous active slot first ONLY if it already exists and holds live data
   if (hasLiveData && readSlotEnvelope(currentSlot) !== null) {
-    saveActiveSlotSnapshot();
+    const outgoingSnap = saveActiveSlotSnapshot();
+    if (outgoingSnap.persisted === false) {
+      return outgoingSnap;
+    }
   }
-
-  clearLiveDongdongData();
-  setActiveSlotPointer(slotId);
 
   const targetEnvelope = readSlotEnvelope(slotId);
   if (!targetEnvelope) {
+    clearLiveDongdongData();
+    setActiveSlotPointer(slotId);
     return createEmptySlotSummary(slotId);
   }
 
-  applyDongdongDataToLive(targetEnvelope.data);
+  setActiveSlotPointer(slotId);
+  const applied = applyDongdongDataToLive(targetEnvelope.data, { clearExisting: true });
+  if (!applied) {
+    setActiveSlotPointer(currentSlot);
+    const prevMeta = readSlotEnvelope(currentSlot)?.meta ?? createEmptySlotSummary(currentSlot);
+    return { ...prevMeta, persisted: false };
+  }
+
   const refreshedMeta = buildSummaryFromLive(
     slotId,
     targetEnvelope.data,
     targetEnvelope.updatedAt
   );
-  writeSlotEnvelope(slotId, {
+  const persisted = writeSlotEnvelope(slotId, {
     version: 1,
     updatedAt: targetEnvelope.updatedAt,
     data: targetEnvelope.data,
     meta: refreshedMeta,
   });
-  return refreshedMeta;
+  return { ...refreshedMeta, persisted };
 }
 
 /**
@@ -613,7 +685,10 @@ export function createNewSaveInSlot(
     readSlotEnvelope(prevSlot) !== null &&
     Object.keys(collectLiveDongdongData()).length > 0
   ) {
-    saveActiveSlotSnapshot();
+    const outgoingSnap = saveActiveSlotSnapshot();
+    if (outgoingSnap.persisted === false) {
+      return outgoingSnap;
+    }
   }
 
   setActiveSlotPointer(slotId);
@@ -681,19 +756,22 @@ export function duplicateSaveSlot(
     ...(source.meta.pet ? { pet: { ...source.meta.pet } } : {}),
   };
 
-  writeSlotEnvelope(toSlot, {
+  const wrote = writeSlotEnvelope(toSlot, {
     version: 1,
     updatedAt,
     data: clonedData,
     meta: clonedMeta,
   });
-
-  if (toSlot === activeSlot) {
-    clearLiveDongdongData();
-    applyDongdongDataToLive(clonedData);
+  if (!wrote) {
+    return null;
   }
 
-  return clonedMeta;
+  let applied = true;
+  if (toSlot === activeSlot) {
+    applied = applyDongdongDataToLive(clonedData, { clearExisting: true });
+  }
+
+  return { ...clonedMeta, persisted: applied };
 }
 
 /**

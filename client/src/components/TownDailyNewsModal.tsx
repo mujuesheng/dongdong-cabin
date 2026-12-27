@@ -1014,6 +1014,10 @@ export function TownDailyNewsModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
         if (ownDialog) {
           const getEffectiveZ = (el: HTMLElement): number => {
@@ -1173,7 +1177,7 @@ export function TownDailyNewsModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选'}
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;

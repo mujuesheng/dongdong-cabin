@@ -125,9 +125,9 @@ export const ARCADE_STATIONS: readonly ArcadeStationDef[] = [
   },
   {
     id: 'hub_kiosk',
-    label: '全部29款总目录机',
-    shortLabel: '29款总目录',
-    subLabel: '一键浏览全站29款完整游戏',
+    label: `全部${EDITION.hasStudyFeatures ? 29 : 25}款总目录机`,
+    shortLabel: `${EDITION.hasStudyFeatures ? 29 : 25}款总目录`,
+    subLabel: `一键浏览${EDITION.isPureGame ? '全镇' : '全站'}${EDITION.hasStudyFeatures ? 29 : 25}款完整游戏`,
     emoji: '★',
     x: 494,
     y: 122,
@@ -1530,7 +1530,7 @@ function drawHubKioskStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
   ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
-  ctx.fillText('29 GAMES HUB', Math.round(cx), Math.round(sy + 13));
+  ctx.fillText(`${EDITION.hasStudyFeatures ? 29 : 25} GAMES HUB`, Math.round(cx), Math.round(sy + 13));
   ctx.restore();
 
   // Sloped twin-joystick console & honey-coin dispenser

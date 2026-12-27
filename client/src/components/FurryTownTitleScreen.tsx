@@ -382,6 +382,7 @@ export function FurryTownTitleScreen({
   const refreshSlots = useCallback(() => {
     setSlots(listSaveSlots({ readOnly: true }));
     setActiveSlotId(getActiveSlotId());
+    setSeason(loadTownSeason());
     setSaveRevision((prev) => prev + 1);
   }, []);
 
@@ -389,13 +390,19 @@ export function FurryTownTitleScreen({
   useEffect(() => {
     const bump = () => setSaveRevision((prev) => prev + 1);
     const onSlotsSync = () => refreshSlots();
+    const onSeasonChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<TownSeason> | undefined)?.detail;
+      setSeason(detail || loadTownSeason());
+    };
     window.addEventListener('furrytown:save-slot-changed', onSlotsSync);
+    window.addEventListener('dongdong:season-changed', onSeasonChanged);
     window.addEventListener('storage', onSlotsSync);
     window.addEventListener('focus', onSlotsSync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, bump);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, bump);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', onSlotsSync);
+      window.removeEventListener('dongdong:season-changed', onSeasonChanged);
       window.removeEventListener('storage', onSlotsSync);
       window.removeEventListener('focus', onSlotsSync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bump);
@@ -1024,6 +1031,7 @@ export function FurryTownTitleScreen({
       }
 
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         if (inInput && target) {
           e.preventDefault();
           e.stopPropagation();
@@ -1517,6 +1525,7 @@ export function FurryTownTitleScreen({
           className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-2.5 sm:p-4"
           onMouseDown={(e) => {
             saveSlotsBackdropDownRef.current =
+              e.button === 0 &&
               e.target === e.currentTarget &&
               saveSlotsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
           }}
@@ -1816,6 +1825,7 @@ export function FurryTownTitleScreen({
           className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-4"
           onMouseDown={(e) => {
             settingsBackdropDownRef.current =
+              e.button === 0 &&
               !cloudBusyRef.current &&
               e.target === e.currentTarget &&
               settingsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true';

@@ -1009,7 +1009,14 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
   );
 
   // Honey coins & achievements rows
-  drawPixelText(ctx, '全站成就点亮', col1X + 14, row1Y + 46, '#cbd5e1', labelFont);
+  drawPixelText(
+    ctx,
+    `${EDITION.isPureGame ? '全镇' : '全站'}成就点亮`,
+    col1X + 14,
+    row1Y + 46,
+    '#cbd5e1',
+    labelFont
+  );
   drawPixelText(
     ctx,
     `${snap.achievementsUnlocked} / ${snap.achievementsTotal}`,

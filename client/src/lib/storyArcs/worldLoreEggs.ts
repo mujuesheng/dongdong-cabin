@@ -7,6 +7,7 @@
  */
 
 import { addTownHoneyCoins } from '../townEconomy';
+import { recordDailyLoopPillar } from '../townGameplayLoop';
 import type { WorldZone } from '../world';
 import type { StoryRegionId } from './types';
 
@@ -461,6 +462,11 @@ export function collectWorldLoreEgg(eggId: string): CollectWorldLoreResult {
 
   const current = loadWorldLoreState();
   if (current.collectedIds.includes(egg.id)) {
+    try {
+      recordDailyLoopPillar('explore');
+    } catch {
+      // ignore storage/loop errors
+    }
     return {
       firstCollect: false,
       rewardCoinsGranted: 0,
@@ -478,6 +484,12 @@ export function collectWorldLoreEgg(eggId: string): CollectWorldLoreResult {
   const rewardCoinsGranted = egg.rewardCoins > 0 ? egg.rewardCoins : 0;
   if (rewardCoinsGranted > 0) {
     addTownHoneyCoins(rewardCoinsGranted);
+  }
+
+  try {
+    recordDailyLoopPillar('explore');
+  } catch {
+    // ignore storage/loop errors
   }
 
   if (typeof window !== 'undefined') {

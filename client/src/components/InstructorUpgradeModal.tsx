@@ -324,6 +324,7 @@ export function InstructorUpgradeModal({
 }): JSX.Element {
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -427,6 +428,10 @@ export function InstructorUpgradeModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       if (!isTopmostDialog()) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
       e.preventDefault();
@@ -707,9 +712,19 @@ export function InstructorUpgradeModal({
       aria-label="柯基教官 天赋特训营"
       data-px-theme="cabin"
       className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#0c0806]/78 p-2 sm:p-3"
-      onClick={() => {
+      onMouseDown={(e) => {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
-        handleClose();
+        if (shouldClose && e.target === e.currentTarget) {
+          handleClose();
+        }
       }}
     >
       <div

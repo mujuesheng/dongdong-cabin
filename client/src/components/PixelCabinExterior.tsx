@@ -468,7 +468,7 @@ export function PixelCabinExterior({
             fill="#5c3420"
             fontFamily="Microsoft YaHei, PingFang SC, sans-serif"
           >
-            {siteTitle || '东东的小屋'}
+            {siteTitle || (EDITION.isPureGame ? '福瑞小镇' : '东东的小屋')}
           </text>
 
           {/* Front Door (swings ajar with warm glow on hover!) */}
@@ -507,7 +507,9 @@ export function PixelCabinExterior({
             setDialogue({
               speaker: '门前小信箱',
               icon: 'mail',
-              text: `欢迎来到${siteTitle || '东东的小屋'}！屋里目前收藏了 ${stats?.noteCount ?? 0} 篇学习笔记、${stats?.resourceCount ?? 0} 份可下载资料和 ${stats?.gameCount ?? 0} 张游戏好友名片，快推门进来逛逛吧！`,
+              text: EDITION.hasStudyFeatures
+                ? `欢迎来到${siteTitle || (EDITION.isPureGame ? '福瑞小镇' : '东东的小屋')}！屋里目前收藏了 ${stats?.noteCount ?? 0} 篇学习笔记、${stats?.resourceCount ?? 0} 份可下载资料和 ${stats?.gameCount ?? 0} 张游戏好友名片，快推门进来逛逛吧！`
+                : `欢迎来到${siteTitle || (EDITION.isPureGame ? '福瑞小镇' : '东东的小屋')}！屋里收藏着 ${stats?.gameCount ?? 0} 张游戏好友名片与丰富的小镇玩法，快推门进来逛逛吧！`,
             });
           }}
         >
@@ -678,7 +680,7 @@ export function PixelCabinExterior({
       <div className="stardew-wood pointer-events-auto fixed top-4 left-4 z-20 flex items-center gap-2.5 rounded-xl px-3.5 py-2">
         <PixelUiIcon name="door" size={20} />
         <div className="leading-tight">
-          <div className="text-sm font-black tracking-wide">{siteTitle || '东东的小屋'}</div>
+          <div className="text-sm font-black tracking-wide">{siteTitle || (EDITION.isPureGame ? '福瑞小镇' : '东东的小屋')}</div>
           <div className="text-[11px] font-bold opacity-80">点击小屋推门进入探索</div>
         </div>
       </div>

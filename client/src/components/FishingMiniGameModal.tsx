@@ -1519,7 +1519,7 @@ export function FishingMiniGameModal({
       data-px-theme="seaside"
       className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;

@@ -1106,7 +1106,7 @@ export function PixelArcadeHall({
                 st.id === 'hub_kiosk' ? `${arcadeCatalogCount}款总目录` : st.shortLabel;
               const resolvedSubLabel =
                 st.id === 'hub_kiosk'
-                  ? `一键浏览全站${arcadeCatalogCount}款完整游戏`
+                  ? `一键浏览${EDITION.isPureGame ? '全镇' : '全站'}${arcadeCatalogCount}款完整游戏`
                   : st.subLabel;
               const titleText = useDetail
                 ? `${glyph} ${resolvedLabel}`

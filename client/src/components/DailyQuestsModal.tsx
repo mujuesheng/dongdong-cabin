@@ -438,6 +438,10 @@ export function DailyQuestsModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();

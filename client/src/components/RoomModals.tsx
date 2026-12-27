@@ -380,7 +380,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     },
     desk: {
       icon: BookOpen,
-      title: EDITION.isPureGame ? '小屋书桌 · 在线学习笔记' : '东东的书桌 · 在线学习笔记',
+      title: EDITION.isPureGame ? '小屋书桌 · 冒险手账' : '东东的书桌 · 在线学习笔记',
       subtitle: '点击「深度阅读器」直达目录导航、代码一键复制与 Markdown / PDF 导出',
       fullLink: '/notes',
       fullLinkLabel: '打开全部笔记页',
@@ -665,7 +665,11 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
             ) : active === 'bookshelf' ? (
               filteredResources.length === 0 ? (
                 <div className="py-12 text-center text-sm text-[#6b5a46]">
-                  <p>书架上暂时没有符合条件的资料，可在管理后台上传 PDF / Word / PPT / 图片等文件！</p>
+                  <p>
+                    {EDITION.hasAdminFeatures
+                      ? '书架上暂时没有符合条件的资料，可在管理后台上传 PDF / Word / PPT / 图片等文件！'
+                      : '书架上暂时没有符合条件的资料。'}
+                  </p>
                   {hasFilter && (
                     <button
                       type="button"
@@ -814,7 +818,9 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
               )
             ) : games.length === 0 ? (
               <div className="py-12 text-center text-sm text-[#6b5a46]">
-                游戏机里还没有添加游戏名片，进入管理后台即可上传你的游戏账号截图！
+                {EDITION.hasAdminFeatures
+                  ? '游戏机里还没有添加游戏名片，进入管理后台即可上传你的游戏账号截图！'
+                  : '游戏机里还没有添加游戏名片。'}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

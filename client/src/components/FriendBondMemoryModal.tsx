@@ -1145,6 +1145,10 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (hasHigherOverlayDialog(dialogRootRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -1250,7 +1254,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       className="pixel-ui-scope fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       onMouseDown={(e) => {
         e.stopPropagation();
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         e.stopPropagation();
@@ -1264,7 +1268,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     >
       <div
         ref={modalRef}
-        className="px-modal group/modal flex max-h-[96dvh] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal group/modal flex max-h-[min(100%,96dvh)] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* ==================== Compact Single-Line Theater Header ==================== */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 !py-1.5 px-3 sm:px-4">

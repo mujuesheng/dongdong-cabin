@@ -360,8 +360,15 @@ export function TownAtmosphereOverlay({
       const detail = (ev as CustomEvent<TownSeason> | undefined)?.detail;
       setSeason(detail || loadTownSeason());
     };
+    const onSlotChange = () => {
+      setSeason(loadTownSeason());
+    };
     window.addEventListener('dongdong:season-changed', onSeasonChange);
-    return () => window.removeEventListener('dongdong:season-changed', onSeasonChange);
+    window.addEventListener('furrytown:save-slot-changed', onSlotChange);
+    return () => {
+      window.removeEventListener('dongdong:season-changed', onSeasonChange);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChange);
+    };
   }, []);
 
   useEffect(() => {

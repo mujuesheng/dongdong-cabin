@@ -804,6 +804,53 @@ function computeComboMultiplier(streak: number): number {
   return Math.min(4, 1 + (streak - 1) * 0.5);
 }
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryMatchModalProps) {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('cozy');
   const difficulty = DIFFICULTY_MAP[difficultyId];
@@ -842,6 +889,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     typeof document !== 'undefined' ? document.hidden : false
   );
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const cardElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
 
@@ -1029,12 +1077,21 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     }, PEEK_DURATION_MS);
   }, [status, isBusy, isPeeking, peekCharges, showFeedback]);
 
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [open]);
+
   // Keyboard shortcuts: Fullscreen-first ESC, P/Space triggers Peek Vision, R restarts when not mid-run (Shift+R mid-run)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1350,7 +1407,18 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }

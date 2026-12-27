@@ -339,30 +339,81 @@ interface RoomLookup {
   occupantByRoom: Map<string, DormOccupant>;
 }
 
-function buildLookups(rooms: DormRoomState[], occupants: DormOccupant[]): RoomLookup {
-  const roomByTile = new Map<string, DormRoomState>();
-  const roomByDoor = new Map<string, DormRoomState>();
-  const buildingByTile = new Map<string, DormBuilding>();
-  const occupantByRoom = new Map<string, DormOccupant>();
+// Persistent lookup caches to eliminate ~24k/s per-frame Map & template-string allocations
+const internedTileKeys = new Map<number, string>();
+function getTileKey(tx: number, ty: number): string {
+  const packed = ((tx & 0x3ff) << 10) | (ty & 0x3ff);
+  let k = internedTileKeys.get(packed);
+  if (k === undefined) {
+    k = `${tx},${ty}`;
+    internedTileKeys.set(packed, k);
+  }
+  return k;
+}
 
-  for (const r of rooms) {
-    roomByTile.set(`${r.bedTx},${r.bedTy}`, r);
-    for (const t of r.tiles) {
-      roomByTile.set(`${t.tx},${t.ty}`, r);
-    }
-    roomByDoor.set(`${r.doorTx},${r.doorTy}`, r);
-    for (const b of r.buildings) {
-      buildingByTile.set(`${b.tx},${b.ty}`, b);
+let cachedLookupRoomsRef: DormRoomState[] | null = null;
+let cachedLookupRoomsLen = -1;
+let cachedLookupFirstRoom: DormRoomState | null = null;
+let cachedLookupMapId: DormMapId | null = null;
+const cachedRoomByTile = new Map<string, DormRoomState>();
+const cachedRoomByDoor = new Map<string, DormRoomState>();
+const cachedBuildingByTile = new Map<string, DormBuilding>();
+const cachedOccupantByRoom = new Map<string, DormOccupant>();
+const cachedLookupResult: RoomLookup = {
+  roomByTile: cachedRoomByTile,
+  roomByDoor: cachedRoomByDoor,
+  buildingByTile: cachedBuildingByTile,
+  occupantByRoom: cachedOccupantByRoom,
+};
+
+function buildLookups(
+  rooms: DormRoomState[],
+  occupants: DormOccupant[],
+  mapId: DormMapId
+): RoomLookup {
+  const firstRoom = rooms.length > 0 ? rooms[0] : null;
+  if (
+    cachedLookupRoomsRef !== rooms ||
+    cachedLookupRoomsLen !== rooms.length ||
+    cachedLookupFirstRoom !== firstRoom ||
+    cachedLookupMapId !== mapId
+  ) {
+    cachedLookupRoomsRef = rooms;
+    cachedLookupRoomsLen = rooms.length;
+    cachedLookupFirstRoom = firstRoom;
+    cachedLookupMapId = mapId;
+    cachedRoomByTile.clear();
+    cachedRoomByDoor.clear();
+    for (let i = 0; i < rooms.length; i++) {
+      const r = rooms[i];
+      cachedRoomByTile.set(getTileKey(r.bedTx, r.bedTy), r);
+      const tiles = r.tiles;
+      for (let j = 0; j < tiles.length; j++) {
+        const t = tiles[j];
+        cachedRoomByTile.set(getTileKey(t.tx, t.ty), r);
+      }
+      cachedRoomByDoor.set(getTileKey(r.doorTx, r.doorTy), r);
     }
   }
 
-  for (const occ of occupants) {
+  cachedBuildingByTile.clear();
+  for (let i = 0; i < rooms.length; i++) {
+    const buildings = rooms[i].buildings;
+    for (let j = 0; j < buildings.length; j++) {
+      const b = buildings[j];
+      cachedBuildingByTile.set(getTileKey(b.tx, b.ty), b);
+    }
+  }
+
+  cachedOccupantByRoom.clear();
+  for (let i = 0; i < occupants.length; i++) {
+    const occ = occupants[i];
     if (occ.roomId && occ.alive && !occ.isMinion) {
-      occupantByRoom.set(occ.roomId, occ);
+      cachedOccupantByRoom.set(occ.roomId, occ);
     }
   }
 
-  return { roomByTile, roomByDoor, buildingByTile, occupantByRoom };
+  return cachedLookupResult;
 }
 
 function isRunnerRugTile(
@@ -1214,6 +1265,14 @@ export function clearStaticDormMapCache(): void {
     staticDormMapCache.canvas.height = 0;
     staticDormMapCache = null;
   }
+  cachedLookupRoomsRef = null;
+  cachedLookupRoomsLen = -1;
+  cachedLookupFirstRoom = null;
+  cachedLookupMapId = null;
+  cachedRoomByTile.clear();
+  cachedRoomByDoor.clear();
+  cachedBuildingByTile.clear();
+  cachedOccupantByRoom.clear();
 }
 
 /**
@@ -3322,8 +3381,8 @@ export function drawLyingFlatWorld(
   // Soft outer frame shadow around the dormitory footprint
   rect(ctx, -6, -6, WORLD_WIDTH + 12, WORLD_HEIGHT + 12, '#05060d');
 
-  const lookups = buildLookups(state.rooms, state.occupants);
   const activeMapId: DormMapId = state.mapId ?? 'classic_dorm';
+  const lookups = buildLookups(state.rooms, state.occupants, activeMapId);
 
   // 3. Cached Static Dormitory Architecture Layer (1 single integer viewport drawImage blit!)
   const staticCache = getOrBuildStaticDormMapCache(

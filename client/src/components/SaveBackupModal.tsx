@@ -12,6 +12,7 @@ import {
   applyCompactSyncData,
   exportCompactSyncCode,
   previewCompactSyncCode,
+  reloadAllAudioPersistence,
   type ExportSyncCodeResult,
   type SyncCodePreviewResult,
 } from '../lib/saveSyncCodec';
@@ -442,7 +443,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
       const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (ownDialog) {
@@ -686,6 +687,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       }
       invalidateGameSettingsCache();
       invalidateCustomMuralCache();
+      reloadAllAudioPersistence();
       refreshScan();
       refreshHonorCard();
       onRestored?.();
@@ -737,6 +739,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       const safeEntries = Object.entries(validation.entries).filter(
         ([key]) => isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key)
       );
+      if (safeEntries.length === 0) {
+        soundEngine.playHurt();
+        setImportError(
+          '该备份文件不含任何可恢复的合法存档条目，已取消导入以保护当前进度。'
+        );
+        return;
+      }
       const incomingKeySet = new Set(safeEntries.map(([key]) => key));
       let storage: Storage;
       const previousSnapshot = new Map<string, string>();
@@ -808,6 +817,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
       invalidateGameSettingsCache();
       invalidateCustomMuralCache();
+      reloadAllAudioPersistence();
       refreshScan();
       refreshHonorCard();
       onRestored?.();
@@ -911,7 +921,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;

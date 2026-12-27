@@ -2,6 +2,12 @@ import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -1494,8 +1500,10 @@ export function PixelOutdoorWorld({
   const [marshmallowState, setMarshmallowState] = useState<'idle' | 'roasting' | 'golden'>('idle');
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
-  const [trainProgress, setTrainProgress] = useState<number | null>(null);
+  const trainProgressRef = useRef<number | null>(null);
   const [trainPhase, setTrainPhase] = useState<'absent' | 'arriving' | 'docked' | 'departing'>('absent');
+  const trainPhaseRef = useRef<'absent' | 'arriving' | 'docked' | 'departing'>('absent');
+  trainPhaseRef.current = trainPhase;
   const [stationBoardOpen, setStationBoardOpen] = useState(false);
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
@@ -1646,37 +1654,17 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
-  const isVisibleDialogEl = (el: Element): el is HTMLElement => {
-    if (!(el instanceof HTMLElement)) return false;
-    if (!el.isConnected || el.hidden) return false;
-    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-    const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') return false;
-    return el.getClientRects().length > 0;
-  };
-  const queryVisibleDialogs = (): HTMLElement[] => {
-    if (typeof document === 'undefined') return [];
-    return Array.from(document.querySelectorAll('[role="dialog"]')).filter(isVisibleDialogEl);
-  };
-
   // Track external story/modal dialogs cleanly (excluding outdoor inline dialogs) so hint bar & 小镇菜单 never overlap them
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const syncExternalDialog = () => {
-      const hasDialog = queryVisibleDialogs().some(
-        (el) => !el.hasAttribute('data-outdoor-inline-dialog')
-      );
+      const hasDialog = hasCachedVisibleDialog({
+        excludeAttr: 'data-outdoor-inline-dialog',
+      });
       setExternalDialogOpen((prev) => (prev === hasDialog ? prev : hasDialog));
     };
     syncExternalDialog();
-    const obs = new MutationObserver(syncExternalDialog);
-    obs.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['role', 'hidden', 'aria-hidden', 'style', 'class'],
-    });
-    return () => obs.disconnect();
+    return subscribeVisibleDialogs(syncExternalDialog);
   }, []);
 
   // Auto-dismiss 小镇菜单 whenever an external modal (e.g. TreasureHuntModal, CommandPaletteModal) opens
@@ -1785,7 +1773,6 @@ export function PixelOutdoorWorld({
     soaking,
     marshmallowState,
     gachaSpinning: gachaModalOpen,
-    trainProgress,
     trainDocked: trainPhase === 'docked',
     character,
     pet,
@@ -1813,7 +1800,6 @@ export function PixelOutdoorWorld({
     soaking,
     marshmallowState,
     gachaSpinning: gachaModalOpen,
-    trainProgress,
     trainDocked: trainPhase === 'docked',
     character,
     pet,
@@ -2243,8 +2229,9 @@ export function PixelOutdoorWorld({
     setNearbyId(null);
     setLockHintToast(null);
     if (zone !== 'station') {
+      trainPhaseRef.current = 'absent';
+      trainProgressRef.current = null;
       setTrainPhase('absent');
-      setTrainProgress(null);
     }
     npcsRef.current = clampZoneNpcsInBounds(
       createZoneNpcs(zone, skyMode, {
@@ -2322,7 +2309,7 @@ export function PixelOutdoorWorld({
 
   useEffect(() => {
     const hasExternalDialog = () =>
-      queryVisibleDialogs().some(
+      getFreshVisibleDialogs().some(
         (el) => !el.hasAttribute('data-outdoor-inline-dialog')
       );
 
@@ -2341,7 +2328,7 @@ export function PixelOutdoorWorld({
         return true;
       }
       if (document.documentElement.dataset.titleScreenOpen === 'true') return true;
-      if (queryVisibleDialogs().length > 0) return true;
+      if (getFreshVisibleDialogs().length > 0) return true;
       return false;
     };
 
@@ -2364,7 +2351,7 @@ export function PixelOutdoorWorld({
         s.k404LoungeOpen ||
         s.hasActiveCameo ||
         hasExternalDialog() ||
-        queryVisibleDialogs().some((el) => el.hasAttribute('data-farm-seed-popover'))
+        getFreshVisibleDialogs().some((el) => el.hasAttribute('data-farm-seed-popover'))
       ) {
         return;
       }
@@ -2553,7 +2540,7 @@ export function PixelOutdoorWorld({
       }
 
       const s = stateRef.current;
-      const hasOtherDialog = queryVisibleDialogs().some((el) => {
+      const hasOtherDialog = getCachedVisibleDialogs().some((el) => {
         const inlineKind = el.getAttribute('data-outdoor-inline-dialog');
         return (
           inlineKind !== 'mobile-menu' &&
@@ -2646,34 +2633,6 @@ export function PixelOutdoorWorld({
 
   // Smooth realistic train physics: Arriving (ease-out braking) -> Docked at platform -> Departing!
   const TRAIN_DOCK_PROGRESS = 188;
-  useEffect(() => {
-    if (trainPhase !== 'arriving' && trainPhase !== 'departing') return;
-    const timer = window.setInterval(() => {
-      setTrainProgress((prev) => {
-        if (prev === null) return null;
-        if (trainPhase === 'arriving') {
-          const remaining = TRAIN_DOCK_PROGRESS - prev;
-          if (remaining <= 0.65) {
-            setTrainPhase('docked');
-            soundEngine.playSecretUnlock();
-            return TRAIN_DOCK_PROGRESS;
-          }
-          const step = Math.max(0.65, Math.min(4.8, remaining * 0.065));
-          return prev + step;
-        }
-        // Departing: smooth acceleration rightward out of Forest Station
-        const distOut = Math.max(0, prev - TRAIN_DOCK_PROGRESS);
-        const step = Math.min(6.2, 1.1 + distOut * 0.045);
-        const next = prev + step;
-        if (next > 385) {
-          setTrainPhase('absent');
-          return null;
-        }
-        return next;
-      });
-    }, 30);
-    return () => window.clearInterval(timer);
-  }, [trainPhase]);
 
   // Unified 60fps movement + high-res 640x360 Terraria pixel render loop
   useEffect(() => {
@@ -2683,6 +2642,41 @@ export function PixelOutdoorWorld({
     const loop = (timeMs: number) => {
       const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(0, timeMs - lastFrameMsRef.current)) : 16.67;
       lastFrameMsRef.current = timeMs;
+
+      // Step train physics smoothly inside 60fps rAF without 33Hz React re-renders
+      const curTrainPhase = trainPhaseRef.current;
+      if (
+        (curTrainPhase === 'arriving' || curTrainPhase === 'departing') &&
+        trainProgressRef.current !== null
+      ) {
+        const stepScale = dtMs / 30;
+        const prev = trainProgressRef.current;
+        if (curTrainPhase === 'arriving') {
+          const remaining = TRAIN_DOCK_PROGRESS - prev;
+          const step = Math.max(0.65, Math.min(4.8, remaining * 0.065)) * stepScale;
+          if (remaining <= 0.65 || prev + step >= TRAIN_DOCK_PROGRESS) {
+            trainProgressRef.current = TRAIN_DOCK_PROGRESS;
+            trainPhaseRef.current = 'docked';
+            setTrainPhase('docked');
+            soundEngine.playSecretUnlock();
+          } else {
+            trainProgressRef.current = prev + step;
+          }
+        } else {
+          // Departing: smooth acceleration rightward out of Forest Station
+          const distOut = Math.max(0, prev - TRAIN_DOCK_PROGRESS);
+          const step = Math.min(6.2, 1.1 + distOut * 0.045) * stepScale;
+          const next = prev + step;
+          if (next > 385) {
+            trainProgressRef.current = null;
+            trainPhaseRef.current = 'absent';
+            setTrainPhase('absent');
+          } else {
+            trainProgressRef.current = next;
+          }
+        }
+      }
+
       const s = stateRef.current;
       const keys = keysRef.current;
       const av = avatarRef.current;
@@ -2699,7 +2693,7 @@ export function PixelOutdoorWorld({
         s.mobileMenuOpen ||
         s.emotePickerOpen ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        queryVisibleDialogs().length > 0;
+        hasCachedVisibleDialog();
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
         clearGamepadDirs();
@@ -3068,7 +3062,7 @@ export function PixelOutdoorWorld({
           soaking: s.soaking,
           marshmallowState: s.marshmallowState,
           gachaSpinning: s.gachaSpinning,
-          trainProgress: s.trainProgress,
+          trainProgress: trainProgressRef.current,
           trainDocked: s.trainDocked,
           season: s.season,
           reducedMotion: isPixelcoreReducedMotion(),
@@ -4813,6 +4807,7 @@ export function PixelOutdoorWorld({
 
     // If a train is already docked at the platform, ringing the bell dispatches it smoothly!
     if (trainPhase === 'docked') {
+      trainPhaseRef.current = 'departing';
       setTrainPhase('departing');
       setDialogue({
         speaker:'森林车站 · 列车鸣笛离站',
@@ -4826,7 +4821,8 @@ export function PixelOutdoorWorld({
     }
 
     // Summon train from the left and brake smoothly to dock at platform!
-    setTrainProgress(-122);
+    trainProgressRef.current = -122;
+    trainPhaseRef.current = 'arriving';
     setTrainPhase('arriving');
 
     if (!cleared && skyMode === 'night') {

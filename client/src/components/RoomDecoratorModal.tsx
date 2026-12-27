@@ -326,6 +326,10 @@ export function RoomDecoratorModal({
       if (e.defaultPrevented) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         if (isPeekPreview) {
           e.preventDefault();
           e.stopPropagation();

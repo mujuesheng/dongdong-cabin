@@ -548,7 +548,7 @@ export function GameSettingsModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
       const modalEl = modalRef.current;
       if (!isTopmostDialog(modalEl)) return;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
@@ -753,7 +753,7 @@ export function GameSettingsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="game-settings-center-title"

@@ -527,7 +527,9 @@ export function computePassportProfile(): PassportProfile {
     lyingFlat.startGoldLv +
     lyingFlat.doorArmorLv +
     lyingFlat.turretHasteLv +
-    lyingFlat.powerBoostLv;
+    lyingFlat.powerBoostLv +
+    (lyingFlat.startPowerLv || 0) +
+    (lyingFlat.firstShieldLv || 0);
   const treasureCluesFound = treasure.foundClues.length;
   const treasureSolved = treasure.solved;
 

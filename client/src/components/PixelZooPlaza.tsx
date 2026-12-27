@@ -25,6 +25,7 @@ import {
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import {
@@ -81,19 +82,10 @@ const ZOO_PLAZA_COLLISION: ZoneCollisionMap = {
   ],
 };
 
-function isVisibleDialogElement(el: Element): boolean {
-  if (!(el instanceof HTMLElement) || !el.isConnected || el.hidden) return false;
-  if (el.getAttribute('aria-hidden') === 'true') return false;
-  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return el.getClientRects().length > 0;
-}
-
 function hasVisibleDialog(excludeSelector?: string): boolean {
-  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-    (el) => isVisibleDialogElement(el) && (!excludeSelector || !el.closest(excludeSelector))
-  );
+  const dialogs = getFreshVisibleDialogs(true);
+  if (!excludeSelector) return dialogs.length > 0;
+  return dialogs.some((el) => !el.closest(excludeSelector));
 }
 
 function blurOnMouseClick(e: React.MouseEvent<HTMLButtonElement>): void {
@@ -1649,7 +1641,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       if (
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog() ||
+        hasCachedVisibleDialog({ includePxModal: true }) ||
         getActiveStoryCutscene().active
       ) {
         clearGamepadDirs();
@@ -1721,7 +1713,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       const activeCutscene = getActiveStoryCutscene();
       const overlayLocked =
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog();
+        hasCachedVisibleDialog({ includePxModal: true });
       if (overlayLocked || activeCutscene.active) {
         if (s.keys.size > 0) {
           s.keys.clear();

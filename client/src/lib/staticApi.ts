@@ -173,6 +173,16 @@ function writeJsonStorage(key: string, value: unknown): void {
   }
 }
 
+function formatLocalTimestamp(date: Date): string {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mi = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+}
+
 function getLocalViewMap(): Record<string, number> {
   return readSafeCountMap(LOCAL_VIEWS_KEY);
 }
@@ -350,7 +360,7 @@ export const staticApi = {
       card_color: payload.card_color || 'cream',
       message: payload.message.trim().slice(0, 240),
       likes: 0,
-      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      created_at: formatLocalTimestamp(new Date()),
     };
     writeJsonStorage(LOCAL_GUESTBOOK_KEY, [created, ...localEntries].slice(0, 50));
     return created;

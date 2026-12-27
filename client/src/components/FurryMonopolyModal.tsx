@@ -2723,10 +2723,10 @@ export function FurryMonopolyModal({
           {/* Left: 20-Tile Square Ring Board */}
           <div
             ref={boardStageRef}
-            className="flex flex-1 min-w-0 min-h-[452px] lg:min-h-0 items-center justify-center overflow-auto"
+            className="flex flex-1 min-w-0 min-h-[300px] sm:min-h-[420px] lg:min-h-0 items-center justify-center overflow-auto"
           >
             <div
-              className="relative grid grid-cols-6 grid-rows-6 gap-1 p-1.5 aspect-square w-[min(100%,540px)] min-w-[340px] min-h-[340px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
+              className="relative grid grid-cols-6 grid-rows-6 gap-1 p-1.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={boardSide ? { width: `${boardSide}px`, height: `${boardSide}px` } : undefined}
             >
               {/* 20 Perimeter Tiles */}

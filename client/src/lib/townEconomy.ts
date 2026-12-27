@@ -9,6 +9,7 @@
 
 import { EDITION } from './editionConfig';
 import { loadLyingFlatSave, saveLyingFlatSave } from './lyingFlatTypes';
+import { recordDailyLoopPillar } from './townGameplayLoop';
 
 // ---------------------------------------------------------------------------
 // 1. Rarity Tiers & Metadata
@@ -1579,6 +1580,13 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
   const isNew = !meta.discoveredStars.includes(starId);
 
   if (!isNew) {
+    if (constellation) {
+      try {
+        recordDailyLoopPillar('explore');
+      } catch {
+        // ignore storage/loop errors
+      }
+    }
     return {
       meta,
       constellation,
@@ -1604,6 +1612,11 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
 
   const coinsEarned = constellation?.rewardCoins ?? 10;
   const coinsTotal = coinsEarned > 0 ? addTownHoneyCoins(coinsEarned) : getTownHoneyCoins();
+  try {
+    recordDailyLoopPillar('explore');
+  } catch {
+    // ignore storage/loop errors
+  }
 
   return {
     meta: nextMeta,
@@ -1617,7 +1630,6 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
 export type DailyCozyActivityId =
   | 'hotspring_soak'
   | 'sunroom_tea'
-  | 'campfire_marshmallow'
   | 'onsen_scrub'
   | 'landmark_fountain_wish'
   | 'landmark_gazebo_tea'
@@ -1673,7 +1685,7 @@ export function hasClaimedDailyActivityToday(
 
 /**
  * Balanced daily reward cap for cozy town activities (onsen, sunroom tea,
- * campfire marshmallow, onsen scrub CG): ONLY the first `dailyLimit` (default 2)
+ * onsen scrub CG): ONLY the first `dailyLimit` (default 2)
  * sessions per day award Honey Coins, while all further sessions remain freely playable!
  */
 export function claimDailyActivityReward(

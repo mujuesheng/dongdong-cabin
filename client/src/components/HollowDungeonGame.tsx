@@ -33,7 +33,12 @@ import {
   rect,
 } from '../lib/pixelRenderer';
 import { drawNb3ActionPose } from '../lib/nb3SpriteEngine';
-import { drawModularBiomeBgWall, drawModularBiomePlatform } from '../lib/modularHdSprites';
+import {
+  disposeModularSpriteScratch,
+  drawModularBiomeBgWall,
+  drawModularBiomePlatform,
+} from '../lib/modularHdSprites';
+import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { resolvePlayerNb3ActionId } from '../lib/nb3Customization';
 import { soundEngine } from '../lib/sound';
 import { weaponSfx, playRelicSynergyProcSfx } from '../lib/weaponSfx';
@@ -2235,6 +2240,7 @@ export function HollowDungeonGame({
         soundEngine.setSfxVolume(entrySfxVolumeRef.current);
       }
       clearBiomeBackdropCache();
+      disposeModularSpriteScratch();
       pixelFxRef.current.dispose();
       if (bossFriendlyVfxCanvasRef.current) {
         bossFriendlyVfxCanvasRef.current.width = 0;
@@ -2271,8 +2277,8 @@ export function HollowDungeonGame({
   });
   const runBonusesRef = useRef<ActiveRunBonuses>({ ...DEFAULT_RUN_BONUSES });
   const [banner, setBanner] = useState<{ title: string; sub: string } | null>(null);
-  // Boss Delayed Ghost Damage Bar + Shield Shatter Flash + Non-Blocking Intro Curtain + P2/P3 Phase Spectacle
-  const [bossGhostPct, setBossGhostPct] = useState<number>(100);
+  // Boss Delayed Ghost Damage Bar (ref-driven, zero 60Hz React state updates) + Shield Shatter Flash + Non-Blocking Intro Curtain + P2/P3 Phase Spectacle
+  const bossGhostBarRef = useRef<HTMLDivElement | null>(null);
   const bossGhostStateRef = useRef<{
     ghostPct: number;
     lastHpPct: number;
@@ -2339,14 +2345,21 @@ export function HollowDungeonGame({
     }>
   >([]);
 
-  // Delayed Ghost Damage Bar (260ms hold -> ~38%/sec smooth white-gold drain; instant reset on new boss/maxHp)
+  // Delayed Ghost Damage Bar (260ms hold -> ~38%/sec smooth white-gold drain via direct DOM ref; zero 60Hz React re-renders!)
   useEffect(() => {
+    const applyGhostWidth = (pct: number) => {
+      const clamped = Math.max(0, Math.min(100, pct));
+      if (bossGhostBarRef.current) {
+        bossGhostBarRef.current.style.width = `${clamped}%`;
+      }
+    };
+
     if (!selectedClass || hud.bossMaxHp <= 0 || hud.bossHp <= 0) {
       bossGhostStateRef.current.bossKey = '';
       bossGhostStateRef.current.ghostPct = 100;
       bossGhostStateRef.current.lastHpPct = 100;
       bossGhostStateRef.current.holdUntilMs = 0;
-      setBossGhostPct(100);
+      applyGhostWidth(100);
       return;
     }
     const targetPct = Math.max(0, Math.min(100, (hud.bossHp / hud.bossMaxHp) * 100));
@@ -2359,7 +2372,7 @@ export function HollowDungeonGame({
       st.ghostPct = targetPct;
       st.lastHpPct = targetPct;
       st.holdUntilMs = 0;
-      setBossGhostPct(targetPct);
+      applyGhostWidth(targetPct);
       return;
     }
 
@@ -2371,15 +2384,17 @@ export function HollowDungeonGame({
       st.lastHpPct = targetPct;
       if (st.ghostPct < targetPct) {
         st.ghostPct = targetPct;
-        setBossGhostPct(targetPct);
+        applyGhostWidth(targetPct);
       }
     }
 
     if (st.ghostPct <= targetPct + 0.02) {
       st.ghostPct = targetPct;
-      setBossGhostPct(targetPct);
+      applyGhostWidth(targetPct);
       return;
     }
+
+    applyGhostWidth(Math.max(targetPct, st.ghostPct));
 
     let rafId = 0;
     let lastFrameMs = performance.now();
@@ -2388,13 +2403,13 @@ export function HollowDungeonGame({
       lastFrameMs = frameNow;
       if (frameNow >= st.holdUntilMs) {
         st.ghostPct = Math.max(targetPct, st.ghostPct - dtSec * 38);
-        setBossGhostPct(st.ghostPct);
+        applyGhostWidth(Math.max(targetPct, st.ghostPct));
       }
       if (st.ghostPct > targetPct + 0.02) {
         rafId = window.requestAnimationFrame(tickGhost);
       } else {
         st.ghostPct = targetPct;
-        setBossGhostPct(targetPct);
+        applyGhostWidth(targetPct);
       }
     };
     rafId = window.requestAnimationFrame(tickGhost);
@@ -2496,6 +2511,7 @@ export function HollowDungeonGame({
   trainingModeRef.current = trainingMode;
   const trainingPickerOpenRef = useRef(trainingPickerOpen);
   trainingPickerOpenRef.current = trainingPickerOpen;
+  const trainingPickerBackdropDownRef = useRef(false);
   const dpsTrackerRef = useRef<{
     events: { time: number; dmg: number }[];
     maxHit: number;
@@ -2645,19 +2661,9 @@ export function HollowDungeonGame({
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const dungeonRootRef = useRef<HTMLDivElement | null>(null);
   const hasExternalDialog = useCallback((): boolean => {
-    if (typeof document === 'undefined') return false;
-    const root = dungeonRootRef.current;
-    const dialogs = document.querySelectorAll('[role="dialog"]');
-    for (let i = 0; i < dialogs.length; i++) {
-      const el = dialogs[i];
-      if (el.getAttribute('data-dungeon-internal-dialog') === 'true') {
-        continue;
-      }
-      if (!root || !root.contains(el)) {
-        return true;
-      }
-    }
-    return false;
+    return hasCachedVisibleDialog({
+      excludeSelector: '[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *',
+    });
   }, []);
   const [isNarrowPortrait, setIsNarrowPortrait] = useState<boolean>(
     () =>
@@ -15612,7 +15618,7 @@ export function HollowDungeonGame({
         const boss = sim.enemies.find((e) => e.kind === 'boss');
         const curStyleRank = getComboStyleRank(sim.comboCount);
         const hudRelicBonus = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
-        setHud({
+        const nextHud = {
           hp: sim.hp,
           maxHp: sim.maxHp,
           shields: sim.shieldCharges,
@@ -15622,7 +15628,7 @@ export function HollowDungeonGame({
           bossMaxHp: boss ? boss.maxHp : 0,
           bossTitle: boss ? (boss.biomeBoss?.name ?? boss.displayName) : '',
           bossCombatBadge: boss?.bossRuntime?.combatBadge ?? '',
-          bossPhase: boss?.bossRuntime?.phase ?? 1,
+          bossPhase: boss?.bossRuntime?.phase ?? (1 as 1 | 2 | 3),
           bossShieldHp: boss?.bossRuntime ? Math.max(0, Math.round(boss.bossRuntime.shieldHp)) : 0,
           bossShieldMaxHp: boss?.bossRuntime ? Math.round(boss.bossRuntime.shieldMaxHp) : 0,
           bossStaggered: Boolean(boss?.bossRuntime && boss.bossRuntime.staggerMs > 0),
@@ -15647,7 +15653,31 @@ export function HollowDungeonGame({
               ? Math.max(0, Math.min(100, (sim.comboTimerMs / COMBO_TIMER_MAX_MS) * 100))
               : 0,
           comboPopSeq: sim.comboRankPopSeq,
-        });
+        };
+        setHud((prev) =>
+          prev.hp === nextHud.hp &&
+          prev.maxHp === nextHud.maxHp &&
+          prev.shields === nextHud.shields &&
+          prev.soul === nextHud.soul &&
+          prev.gold === nextHud.gold &&
+          prev.bossHp === nextHud.bossHp &&
+          prev.bossMaxHp === nextHud.bossMaxHp &&
+          prev.bossTitle === nextHud.bossTitle &&
+          prev.bossCombatBadge === nextHud.bossCombatBadge &&
+          prev.bossPhase === nextHud.bossPhase &&
+          prev.bossShieldHp === nextHud.bossShieldHp &&
+          prev.bossShieldMaxHp === nextHud.bossShieldMaxHp &&
+          prev.bossStaggered === nextHud.bossStaggered &&
+          prev.summonSlotsUsed === nextHud.summonSlotsUsed &&
+          prev.maxSummonSlots === nextHud.maxSummonSlots &&
+          prev.totalChests === nextHud.totalChests &&
+          prev.critPct === nextHud.critPct &&
+          prev.combo === nextHud.combo &&
+          prev.comboTimerPct === nextHud.comboTimerPct &&
+          prev.comboPopSeq === nextHud.comboPopSeq
+            ? prev
+            : nextHud
+        );
         if (trainingModeRef.current) {
           const trk = dpsTrackerRef.current;
           const nowMs = performance.now();
@@ -15662,12 +15692,20 @@ export function HollowDungeonGame({
             const spanSec = Math.max(1.0, Math.min(3.0, (nowMs - trk.events[0].time) / 1000));
             rollingDps = sum / spanSec;
           }
-          setDpsStats({
+          const nextDps = {
             dps: Math.round(rollingDps * 10) / 10,
             maxHit: Math.round(trk.maxHit * 10) / 10,
             totalDmg: Math.round(trk.totalDmg * 10) / 10,
             hits: trk.hits,
-          });
+          };
+          setDpsStats((prev) =>
+            prev.dps === nextDps.dps &&
+            prev.maxHit === nextDps.maxHit &&
+            prev.totalDmg === nextDps.totalDmg &&
+            prev.hits === nextDps.hits
+              ? prev
+              : nextDps
+          );
         }
       }
 
@@ -18002,6 +18040,7 @@ export function HollowDungeonGame({
   return (
     <div
       ref={dungeonRootRef}
+      data-dungeon-root="true"
       data-px-theme="dungeon"
       className="game-no-select relative h-full w-full overflow-hidden bg-[#070a14] select-none"
       onContextMenu={(e) => e.preventDefault()}
@@ -18778,7 +18817,7 @@ export function HollowDungeonGame({
                   />
                   <div
                     role="menu"
-                    className="px-float-drawer fixed top-10 right-2 z-[80] grid max-h-[90dvh] w-[min(372px,calc(100%-16px))] grid-cols-2 gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:480px)]:top-2 [&>.px-btn]:!min-h-[26px] [&>.px-btn]:!py-1 [&>.px-btn]:text-[11px]"
+                    className="px-float-drawer fixed top-10 right-2 z-[80] grid max-h-[calc(100%-48px)] w-[min(372px,calc(100%-16px))] grid-cols-2 gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:480px)]:top-2 [&>.px-btn]:!min-h-[26px] [&>.px-btn]:!py-1 [&>.px-btn]:text-[11px]"
                   >
                   <button
                     type="button"
@@ -19394,7 +19433,7 @@ export function HollowDungeonGame({
       {/* Commercial 16-bit Ornate Arcane Pixel Boss Plaque (Delayed Ghost Damage Bar · 55% P2 / 25% P3 Diamond Pips · Shield Shatter Flash · ZERO Raw Emojis) */}
       {selectedClass && hud.bossMaxHp > 0 && hud.bossHp > 0 && (() => {
         const bossHpPct = Math.max(0, Math.min(100, (hud.bossHp / hud.bossMaxHp) * 100));
-        const ghostWidthPct = Math.max(bossHpPct, Math.min(100, bossGhostPct));
+        const ghostWidthPct = Math.max(bossHpPct, Math.min(100, bossGhostStateRef.current.ghostPct));
         const inDesperation = hud.bossPhase === 3 || bossHpPct <= 25;
         const inEnrage = !inDesperation && (hud.bossPhase === 2 || bossHpPct <= 55);
         const hasShield = hud.bossShieldMaxHp > 0 && hud.bossShieldHp > 0;
@@ -19485,6 +19524,7 @@ export function HollowDungeonGame({
                 <div className="relative h-full w-full overflow-hidden bg-[#130c1f]">
                   {/* Delayed Ghost Damage Bar (Holds 260ms, drains smoothly at ~38%/sec in luminous white-gold!) */}
                   <div
+                    ref={bossGhostBarRef}
                     className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#facc15] via-[#fef08a] to-white"
                     style={{ width: `${ghostWidthPct}%` }}
                   >
@@ -19921,10 +19961,22 @@ export function HollowDungeonGame({
       {/* Training Range Searchable 504-Weapon Picker Drawer */}
       {selectedClass && trainingMode && trainingPickerOpen && (
         <div
-          onClick={() => setTrainingPickerOpen(false)}
+          onPointerDown={(e) => {
+            trainingPickerBackdropDownRef.current =
+              e.button === 0 && e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (trainingPickerBackdropDownRef.current && e.target === e.currentTarget) {
+              setTrainingPickerOpen(false);
+            }
+            trainingPickerBackdropDownRef.current = false;
+          }}
           className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2.5 sm:p-3"
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="柯基教官武器库"
             onClick={(e) => e.stopPropagation()}
             className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-4xl"
           >
@@ -20120,7 +20172,12 @@ export function HollowDungeonGame({
       {/* Endless Abyss Tower Floor Clear Intermission Reward Modal */}
       {selectedClass && endlessTowerInfo.active && endlessIntermission && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-3xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="无尽深渊层间奖励"
+            className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-3xl"
+          >
             <div className="px-modal-head flex-nowrap gap-2 px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="dungeon" size={18} />
@@ -20397,7 +20454,12 @@ export function HollowDungeonGame({
       {/* Endless Abyss Tower Run Defeat Summary Modal */}
       {selectedClass && endlessTowerInfo.active && endlessGameOver && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-lg text-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="无尽深渊结算"
+            className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-lg text-center"
+          >
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="dungeon" size={17} />
@@ -20480,7 +20542,12 @@ export function HollowDungeonGame({
       {/* Celebratory Boss Rush 5/5 Clear Banner Modal */}
       {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-lg text-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Boss 车轮战全通结算"
+            className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-lg text-center"
+          >
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="crown" size={18} />
@@ -20560,7 +20627,12 @@ export function HollowDungeonGame({
 
         return (
           <div className="fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-[#06050c]/86 p-2.5 sm:p-4">
-            <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-3xl text-center">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="首领战利品三选一"
+              className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-3xl text-center"
+            >
               <div className="px-modal-head flex-nowrap gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="crown" size={18} />
@@ -20983,7 +21055,12 @@ export function HollowDungeonGame({
       {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
       {relicDraftChoices && relicDraftChoices.length > 0 && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-2xl text-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="圣物三选一"
+            className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-2xl text-center"
+          >
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name={bossRushInfo.active ? 'crown' : 'sparkle'} size={17} />
@@ -21125,6 +21202,7 @@ export function HollowDungeonGame({
             keybinds={keybinds}
             onChange={handleKeybindsChange}
             onOpenTouchLayout={openTouchLayoutEditor}
+            dungeonInternal
             onClose={() => setShowKeybinds(false)}
           />
         </Suspense>

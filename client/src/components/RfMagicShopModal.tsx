@@ -698,7 +698,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden"
+        className="px-modal flex max-h-[min(100%,88dvh)] w-full max-w-[680px] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

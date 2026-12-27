@@ -333,6 +333,10 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const ownDialog =
           dialogRootRef.current ??
           modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
@@ -542,7 +546,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       data-px-theme="cabin"
       className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/60 p-3 sm:p-5"
       onPointerDown={(e) => {
-        backdropPointerDownRef.current = e.target === e.currentTarget;
+        backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const shouldClose = backdropPointerDownRef.current && e.target === e.currentTarget;

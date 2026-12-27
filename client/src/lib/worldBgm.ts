@@ -120,6 +120,7 @@ const LEGACY_STORAGE_KEY = 'dongdong_world_bgm_v1';
 const LEGACY_BGM_STATE_EVENT = 'dongdong:legacy-bgm-state';
 const WORLD_BGM_PREFS_EVENT = 'dongdong:world-bgm-prefs';
 const SUB_BGM_PREFS_EVENT = 'dongdong:sub-bgm-prefs';
+const RELOAD_AUDIO_PREFS_EVENT = 'furrytown:reload-audio-prefs';
 const CROSSFADE_SEC = 0.85;
 const DEFAULT_VOLUME = 0.75;
 const DEFAULT_AMBIENCE: TownAmbienceId = 'off';
@@ -254,6 +255,7 @@ class WorldBgmEngine {
   private legacyBgmActive = false;
   private legacyBgmCleanup: (() => void) | null = null;
   private subBgmPrefsCleanup: (() => void) | null = null;
+  private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
   private syncingSubEngines = false;
   private ambienceSuspendedByVisibility = false;
@@ -285,7 +287,62 @@ class WorldBgmEngine {
     });
     this.bindLegacyBgmSync();
     this.bindSubBgmPrefsSync();
+    this.bindReloadAudioPrefsSync();
     this.bindVisibilityListener();
+  }
+
+  private bindReloadAudioPrefsSync(): void {
+    if (typeof window === 'undefined' || this.reloadAudioPrefsCleanup) return;
+    const onReloadAudioPrefs = (e: Event) => {
+      const detail = (e as CustomEvent<{ directCalled?: boolean }>).detail;
+      if (detail?.directCalled) return;
+      this.reloadPersistence();
+    };
+    window.addEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    this.reloadAudioPrefsCleanup = () => {
+      window.removeEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    };
+  }
+
+  public reloadPersistence(): void {
+    this.muted = false;
+    this.volume = DEFAULT_VOLUME;
+    this.lockedZone = null;
+    this.ambience = DEFAULT_AMBIENCE;
+    this.ambienceVolume = DEFAULT_AMBIENCE_VOLUME;
+    this.playbackMode = 'single';
+    this.loadPersistence();
+    try {
+      this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
+      this.player.setMuted(this.isEffectivelyMuted(), 0.14);
+    } catch {
+      // Guard HTML5 audio errors
+    }
+    this.applyNightGain(0.08);
+    this.applyAmbienceGain(0.08);
+    if (this.isPlaying) {
+      const desiredZone = this.lockedZone ?? this.mapZone;
+      if (desiredZone && desiredZone !== this.currentZone) {
+        this.playEffectiveZone(desiredZone);
+        return;
+      }
+    }
+    if (
+      !this.isEffectivelyMuted() &&
+      this.isPlaying &&
+      (this.ambience !== 'off' || this.currentSky === 'night')
+    ) {
+      if (this.ctx && this.isAmbienceContextResumable()) {
+        this.safeResumeAmbienceContext(() => {
+          this.syncNightAmbience(0.14);
+          this.syncAmbienceLayer(0.14);
+        });
+      }
+    }
+    this.syncNightAmbience(0.14);
+    this.syncAmbienceLayer(0.14);
+    this.syncAutoAdvanceTimer();
+    this.emit();
   }
 
   private bindSubBgmPrefsSync(): void {
@@ -1387,6 +1444,10 @@ class WorldBgmEngine {
     if (this.subBgmPrefsCleanup) {
       this.subBgmPrefsCleanup();
       this.subBgmPrefsCleanup = null;
+    }
+    if (this.reloadAudioPrefsCleanup) {
+      this.reloadAudioPrefsCleanup();
+      this.reloadAudioPrefsCleanup = null;
     }
     if (this.visibilityCleanup) {
       this.visibilityCleanup();

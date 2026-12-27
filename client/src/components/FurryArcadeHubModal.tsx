@@ -535,16 +535,18 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
     };
     switch (id) {
       case 'dungeon': {
-        const rec = readJson('dongdong_dungeon_clears_v1');
+        const rec = readJson('dongdong_dungeon_clear_records_v1');
         return Array.isArray(rec) && rec.length > 0 ? `通关 ${rec.length} 次` : null;
       }
       case 'dorm': {
-        const wins = pickNum(readJson('dongdong_lying_flat_v1'), ['wins', 'totalWins', 'bestWave']);
-        return wins > 0 ? `最高 ${wins} 胜` : null;
+        const rec = readJson('dongdong_lying_flat_v1');
+        const wins = pickNum(rec, ['wins', 'totalWins']);
+        const bestWave = pickNum(rec, ['bestWave']);
+        return wins > 0 ? `最高 ${wins} 胜` : bestWave > 0 ? `最高第 ${bestWave} 波` : null;
       }
       case 'train': {
         const rec = readJson('dongdong_anomaly_train_v1') as Record<string, unknown> | null;
-        const endings = Array.isArray(rec?.endings) ? rec.endings.length : 0;
+        const endings = Array.isArray(rec?.unlockedEndings) ? rec.unlockedEndings.length : 0;
         return endings > 0 ? `结局 ${endings}/3` : null;
       }
       case 'skyrunner3d': {
@@ -786,6 +788,7 @@ export function FurryArcadeHubModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         if (document.fullscreenElement) {
           return;
         }

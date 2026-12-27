@@ -60,6 +60,7 @@ import {
   saveAnomalyTrainSave,
 } from '../lib/anomalyTrainData';
 import { FURRY_WEAPONS } from '../lib/furryWeapons';
+import { invalidateCustomMuralCache, MURAL_STORAGE_KEY } from '../lib/pixelMural';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -296,6 +297,10 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         JSON.parse(trimmed);
       }
       window.localStorage.setItem(selectedKey, rawDraft);
+      if (selectedKey === MURAL_STORAGE_KEY) {
+        invalidateCustomMuralCache();
+        window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+      }
       soundEngine.playSecretUnlock();
       refreshAll();
       flash(`已写入存档项「${selectedKey}」`);

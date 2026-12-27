@@ -1024,9 +1024,11 @@ function applyHiResOutline(src: HTMLCanvasElement, outlineHex = '#21130d'): HTML
 
 const MAX_HIRES_SPRITE_CACHE = 240;
 const MAX_UPLOADED_IMAGE_CACHE = 16;
+const MAX_FAILED_CUSTOM_IMG_URLS = 32;
 
 const hiResSpriteCache = new Map<string, HTMLCanvasElement>();
 const uploadedImageCache = new Map<string, HTMLImageElement>();
+const failedCustomImgUrls = new Set<string>();
 
 function fnv1aHash(str: string): string {
   let h = 0x811c9dc5;
@@ -1059,18 +1061,45 @@ function setCachedHiResSprite(key: string, canvas: HTMLCanvasElement): void {
   hiResSpriteCache.set(key, canvas);
 }
 
+function markCustomImgFailed(url: string): void {
+  if (failedCustomImgUrls.has(url)) return;
+  if (failedCustomImgUrls.size >= MAX_FAILED_CUSTOM_IMG_URLS) {
+    const oldest = failedCustomImgUrls.values().next().value;
+    if (oldest !== undefined) failedCustomImgUrls.delete(oldest);
+  }
+  failedCustomImgUrls.add(url);
+}
+
 function getLoadedImage(url: string): HTMLImageElement | null {
+  if (failedCustomImgUrls.has(url)) return null;
   const existing = uploadedImageCache.get(url);
   if (existing) {
     uploadedImageCache.delete(url);
     uploadedImageCache.set(url, existing);
-    return existing.complete && existing.naturalWidth > 0 ? existing : null;
+    if (existing.complete) {
+      if (existing.naturalWidth > 0) return existing;
+      uploadedImageCache.delete(url);
+      markCustomImgFailed(url);
+      return null;
+    }
+    return null;
   }
   if (uploadedImageCache.size >= MAX_UPLOADED_IMAGE_CACHE) {
     const oldestKey = uploadedImageCache.keys().next().value;
-    if (oldestKey !== undefined) uploadedImageCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      const evicted = uploadedImageCache.get(oldestKey);
+      uploadedImageCache.delete(oldestKey);
+      if (evicted) {
+        evicted.onerror = null;
+        evicted.onload = null;
+      }
+    }
   }
   const img = new Image();
+  img.onerror = () => {
+    uploadedImageCache.delete(url);
+    markCustomImgFailed(url);
+  };
   img.src = url;
   uploadedImageCache.set(url, img);
   return img.complete && img.naturalWidth > 0 ? img : null;
@@ -2727,6 +2756,23 @@ export function getHiResCharacterSpriteCanvas(
     return cached;
   }
 
+  // Check uploaded image status & fallback cache BEFORE allocating raw canvas / getImageData
+  const isCustomImageMode =
+    config.mode === 'imageSprite' && Boolean(config.customSpriteDataUrl);
+  const fallbackKey = `${key}|fallback`;
+  let loadedCustomImg: HTMLImageElement | null = null;
+  if (isCustomImageMode && config.customSpriteDataUrl) {
+    loadedCustomImg = getLoadedImage(config.customSpriteDataUrl);
+    if (!loadedCustomImg) {
+      const cachedFallback = hiResSpriteCache.get(fallbackKey);
+      if (cachedFallback) {
+        hiResSpriteCache.delete(fallbackKey);
+        hiResSpriteCache.set(fallbackKey, cachedFallback);
+        return cachedFallback;
+      }
+    }
+  }
+
   const raw = document.createElement('canvas');
   raw.width = HIRES_CHAR_W;
   raw.height = HIRES_CHAR_H;
@@ -2743,19 +2789,22 @@ export function getHiResCharacterSpriteCanvas(
   const rightLegY = walkPhase === 3 ? -2 : walkPhase === 1 ? 1 : 0;
 
   // 1. Uploaded Image Direct Pixel Sprite Mode (crisp 72x96!)
-  if (config.mode === 'imageSprite' && config.customSpriteDataUrl) {
-    const img = getLoadedImage(config.customSpriteDataUrl);
-    if (img) {
-      c.imageSmoothingEnabled = false;
-      c.drawImage(img, 6, 12 + bobY, 60, 76);
-      const outlined = applyHiResOutline(raw, '#21130d');
-      if (outlined !== raw) {
-        raw.width = 0;
-        raw.height = 0;
-      }
-      setCachedHiResSprite(key, outlined);
-      return outlined;
+  if (loadedCustomImg) {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(loadedCustomImg, 6, 12 + bobY, 60, 76);
+    const outlined = applyHiResOutline(raw, '#21130d');
+    if (outlined !== raw) {
+      raw.width = 0;
+      raw.height = 0;
     }
+    const staleFallback = hiResSpriteCache.get(fallbackKey);
+    if (staleFallback) {
+      hiResSpriteCache.delete(fallbackKey);
+      staleFallback.width = 0;
+      staleFallback.height = 0;
+    }
+    setCachedHiResSprite(key, outlined);
+    return outlined;
   }
 
   const profile = SPECIES_PROFILES[config.species] ?? SPECIES_PROFILES.fox;
@@ -2811,11 +2860,9 @@ export function getHiResCharacterSpriteCanvas(
     raw.height = 0;
   }
 
-  // Only cache when not waiting on an unloaded custom image
-  const waitingForCustomImg =
-    config.mode === 'imageSprite' && Boolean(config.customSpriteDataUrl);
-  if (!waitingForCustomImg) {
-    setCachedHiResSprite(key, outlined);
-  }
+  // Cache procedural fallback under `${key}|fallback` while custom image is loading/failed
+  // so subsequent 60Hz frames hit in O(1) without reallocating canvases or running getImageData!
+  const waitingForCustomImg = isCustomImageMode && !loadedCustomImg;
+  setCachedHiResSprite(waitingForCustomImg ? fallbackKey : key, outlined);
   return outlined;
 }

@@ -228,7 +228,7 @@ export const FRIEND_PASSIVE_PERKS: readonly FriendPassivePerkDef[] = [
     lv3Summary: '每日悬赏任务奖励 +15%',
     lv5Summary: '每日悬赏任务奖励 +30%',
     favoriteRecipeKeywords: ['berry', 'mushroom', 'forest', '莓', '菇'],
-    favoriteDishLabel: '森林蘑菇 / 浆果料理',
+    favoriteDishLabel: '浆果料理 / 莓果甜品',
   },
   {
     friendId: 'ramian',
@@ -245,8 +245,20 @@ export const FRIEND_PASSIVE_PERKS: readonly FriendPassivePerkDef[] = [
     perkTitle: '星象商盟贵宾',
     lv3Summary: '城镇繁荣建设享 9 折',
     lv5Summary: '城镇繁荣建设享 8 折',
-    favoriteRecipeKeywords: ['star', 'aurora', 'pudding', '星', '极光'],
-    favoriteDishLabel: '星穹布丁 / 极光甜品',
+    favoriteRecipeKeywords: [
+      'celestial',
+      'aurora',
+      'pudding',
+      '星穹',
+      '极光',
+      'cake',
+      'souffle',
+      'pancake',
+      '糕',
+      '舒芙蕾',
+      '松饼',
+    ],
+    favoriteDishLabel: '星穹九尾御膳盒 / 甜点类',
   },
   {
     friendId: 'lingxun',
@@ -969,16 +981,19 @@ export function loadGameplayLoopState(): GameplayLoopState {
       ...(cleanBlessing ? { dailyFortuneBlessing: cleanBlessing } : {}),
     };
 
-    // One-time friendly backfill: players who already cooked dishes get 1 pantry bento per recipe
+    // One-time friendly backfill: players who already cooked dishes get 1 pantry bento per recipe.
+    // Never passively write to localStorage on fresh installs or deleted save slots.
     if (!state.migratedLegacyPantry) {
       const cookState = loadCookingState();
-      for (const [rid, count] of Object.entries(cookState.cookedCounts)) {
-        if (count > 0 && !state.dishPantry[rid]) {
-          state.dishPantry[rid] = Math.min(3, count);
+      if (raw !== null || Object.values(cookState.cookedCounts).some((c) => c > 0)) {
+        for (const [rid, count] of Object.entries(cookState.cookedCounts)) {
+          if (count > 0 && !state.dishPantry[rid]) {
+            state.dishPantry[rid] = Math.min(3, count);
+          }
         }
+        state.migratedLegacyPantry = true;
+        saveGameplayLoopState(state);
       }
-      state.migratedLegacyPantry = true;
-      saveGameplayLoopState(state);
     }
     return state;
   } catch {

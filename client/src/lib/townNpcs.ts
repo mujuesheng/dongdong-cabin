@@ -1229,7 +1229,39 @@ const NPC_WORLD_W = 36;
 const NPC_WORLD_H = 48;
 const NPC_OUTLINE = '#21130d';
 
+const MAX_NPC_SPRITE_CACHE = 128;
 const npcSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function getCachedNpcSprite(key: string): HTMLCanvasElement | undefined {
+  const cached = npcSpriteCache.get(key);
+  if (cached) {
+    npcSpriteCache.delete(key);
+    npcSpriteCache.set(key, cached);
+  }
+  return cached;
+}
+
+function setCachedNpcSprite(key: string, canvas: HTMLCanvasElement): void {
+  if (npcSpriteCache.has(key)) {
+    const prev = npcSpriteCache.get(key);
+    npcSpriteCache.delete(key);
+    if (prev && prev !== canvas) {
+      prev.width = 0;
+      prev.height = 0;
+    }
+  } else if (npcSpriteCache.size >= MAX_NPC_SPRITE_CACHE) {
+    const oldestKey = npcSpriteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const evicted = npcSpriteCache.get(oldestKey);
+      npcSpriteCache.delete(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
+  }
+  npcSpriteCache.set(key, canvas);
+}
 
 interface ColorRamp {
   hi2: string;
@@ -1465,7 +1497,7 @@ function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] 
 // =========================================================================
 function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `fox72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -1756,7 +1788,9 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
   rect(c, headCx + 7, eyeY + 5, 2, 2, '#fda4af');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -1766,7 +1800,7 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
 // =========================================================================
 function buildCalicoGardenerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `calico72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -2013,7 +2047,9 @@ function buildCalicoGardenerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEle
   }
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -2023,7 +2059,7 @@ function buildCalicoGardenerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEle
 // =========================================================================
 function buildBeaverAnglerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `beaver72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -2239,7 +2275,9 @@ function buildBeaverAnglerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   rect(c, headCx + 10, hatY + 1, 2, 3, '#38bdf8'); // Sky-blue feather tuft
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -2249,7 +2287,7 @@ function buildBeaverAnglerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 // =========================================================================
 function buildOtterPainterSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `otter72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -2446,7 +2484,9 @@ function buildOtterPainterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   px(c, headCx - 3, beretY - 4, beret.base);
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -2456,7 +2496,7 @@ function buildOtterPainterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 // =========================================================================
 function buildCorgiFarmerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `corgi_farm72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -2678,7 +2718,9 @@ function buildCorgiFarmerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
   rect(c, headCx - 17, hatY - 3, 3, 2, '#fef08a');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -2688,7 +2730,7 @@ function buildCorgiFarmerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
 // =========================================================================
 function buildCollieHerderSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `collie72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -2878,7 +2920,9 @@ function buildCollieHerderSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   rect(c, headCx - 8, eyeY + 5, 3, 2, '#fda4af');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -2888,7 +2932,7 @@ function buildCollieHerderSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 // =========================================================================
 function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `corgi_station72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -3140,7 +3184,9 @@ function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
   hline(c, headCx + 7, headCx + 10, capTop + 12, '#94a3b8');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -3150,7 +3196,7 @@ function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
 // =========================================================================
 function buildBunnyNewsieSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `bunny72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -3344,7 +3390,9 @@ function buildBunnyNewsieSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
   hline(c, headCx + 6, headCx + 14, capY + 10, tweed.hi);
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -3354,7 +3402,7 @@ function buildBunnyNewsieSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
 // =========================================================================
 function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `bear72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -3567,7 +3615,9 @@ function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
   rect(c, headCx + 3, htY + 4, 2, 2, stripe.sh);
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -3577,7 +3627,7 @@ function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
 // =========================================================================
 function buildRedfoxOkamiSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `okami72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -3781,7 +3831,9 @@ function buildRedfoxOkamiSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
   px(c, pinX - 5, pinY + 7, '#facc15');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -3791,7 +3843,7 @@ function buildRedfoxOkamiSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
 // =========================================================================
 function buildRaccoonGachaSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `raccoon72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -3966,7 +4018,9 @@ function buildRaccoonGachaSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   px(c, headCx, headTop - 3, '#fef08a'); // Tiny star emblem
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 
@@ -3976,7 +4030,7 @@ function buildRaccoonGachaSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 // =========================================================================
 function buildSnowleopardGamerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `leopard72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
+  const cached = getCachedNpcSprite(key);
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
@@ -4166,7 +4220,9 @@ function buildSnowleopardGamerSprite(pose: NpcPose, blink: boolean): HTMLCanvasE
   rect(c, headCx + 14, headTop + 8, 2, 6, neon);
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
-  npcSpriteCache.set(key, outlined);
+  raw.width = 0;
+  raw.height = 0;
+  setCachedNpcSprite(key, outlined);
   return outlined;
 }
 

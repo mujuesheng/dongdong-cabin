@@ -542,6 +542,10 @@ export function TownPassportModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       const ownDialog = dialogRef.current;
       if (ownDialog) {
         const getEffectiveZ = (el: HTMLElement): number => {
@@ -857,7 +861,7 @@ export function TownPassportModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全站冒险者护照' : '东东小镇全站冒险者护照'}
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;

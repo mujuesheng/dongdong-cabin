@@ -60,6 +60,7 @@ import {
 } from '../lib/worldInteractions';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus, type WorldBgmZone } from '../lib/worldBgm';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 
@@ -254,19 +255,10 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
-function isVisibleDialogElement(el: Element): boolean {
-  if (!(el instanceof HTMLElement) || !el.isConnected || el.hidden) return false;
-  if (el.getAttribute('aria-hidden') === 'true') return false;
-  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return el.getClientRects().length > 0;
-}
-
 function hasVisibleDialog(excludeSelector?: string): boolean {
-  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-    (el) => isVisibleDialogElement(el) && (!excludeSelector || !el.closest(excludeSelector))
-  );
+  const dialogs = getFreshVisibleDialogs(true);
+  if (!excludeSelector) return dialogs.length > 0;
+  return dialogs.some((el) => !el.closest(excludeSelector));
 }
 
 function blurOnMouseClick(e: React.MouseEvent<HTMLButtonElement>): void {
@@ -1001,8 +993,24 @@ export function PixelStoryLandmarkHub({
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
 
+  const inlineBackdropDownRef = useRef(false);
+  const handleInlineBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    inlineBackdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+  };
+  const handleInlineBackdropClick = (
+    e: React.MouseEvent<HTMLDivElement>,
+    onClose: () => void
+  ) => {
+    const startedOnBackdrop = inlineBackdropDownRef.current;
+    inlineBackdropDownRef.current = false;
+    if (startedOnBackdrop && e.target === e.currentTarget) {
+      onClose();
+    }
+  };
+
   // Clear held movement keys, stale paths & pending actions/timers whenever an inline modal, drawer, emote picker, or fullscreen theater opens
   useEffect(() => {
+    inlineBackdropDownRef.current = false;
     if (activeModal || theaterOpen || moreMenuOpen || emoteBarOpen) {
       keysRef.current.clear();
       pathQueueRef.current = [];
@@ -1246,7 +1254,11 @@ export function PixelStoryLandmarkHub({
         return;
       }
 
-      const hasExternalDialog = hasVisibleDialog('[data-landmark-inline-dialog="true"]');
+      const hasExternalDialog = hasCachedVisibleDialog({
+        includePxModal: true,
+        excludeSelector:
+          '[data-landmark-inline-dialog="true"], [data-landmark-inline-dialog="true"] *',
+      });
       if (hasExternalDialog) {
         clearGamepadDirs();
         return;
@@ -1402,7 +1414,7 @@ export function PixelStoryLandmarkHub({
         emoteBarOpenRef.current ||
         theaterOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog();
+        hasCachedVisibleDialog({ includePxModal: true });
       if (overlayLocked || activeCutscene.active) {
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
@@ -2284,12 +2296,13 @@ export function PixelStoryLandmarkHub({
           aria-label="角色气泡表情"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) =>
+            handleInlineBackdropClick(e, () => {
               soundEngine.playClick();
               setEmoteBarOpen(false);
-            }
-          }}
+            })
+          }
         >
           <div
             data-no-fullscreen="true"
@@ -2335,12 +2348,13 @@ export function PixelStoryLandmarkHub({
           aria-label={`${meta.name} 快捷工具与地标传送`}
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) =>
+            handleInlineBackdropClick(e, () => {
               soundEngine.playClick();
               setMoreMenuOpen(false);
-            }
-          }}
+            })
+          }
         >
           <div
             data-no-fullscreen="true"
@@ -2528,12 +2542,11 @@ export function PixelStoryLandmarkHub({
           aria-label="苏晴 · 《重启高三》"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
-            className="px-modal flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
+            className="px-modal flex max-h-[96%] w-full max-w-xl flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head shrink-0 flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2655,9 +2668,8 @@ export function PixelStoryLandmarkHub({
           aria-label="绒谷第一学园 · 高考倒计时牌"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -2736,9 +2748,8 @@ export function PixelStoryLandmarkHub({
           aria-label="学园光荣榜 · 荣誉展示柜"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -2812,9 +2823,8 @@ export function PixelStoryLandmarkHub({
           aria-label="校门 404 路公交站牌"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -2899,12 +2909,11 @@ export function PixelStoryLandmarkHub({
           aria-label="沈昭宁 · 《真假千金》"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
-            className="px-modal flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
+            className="px-modal flex max-h-[96%] w-full max-w-xl flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head shrink-0 flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -3047,9 +3056,8 @@ export function PixelStoryLandmarkHub({
           aria-label="昭盛星光许愿喷泉"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -3126,9 +3134,8 @@ export function PixelStoryLandmarkHub({
           aria-label="星穹紫金总裁专车 · Z-404"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -3190,9 +3197,8 @@ export function PixelStoryLandmarkHub({
           aria-label="昭盛大厅 · 实时股权与商战线索"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -3270,12 +3276,11 @@ export function PixelStoryLandmarkHub({
           aria-label="林越与爷爷 · 《末世重生》"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3 [@media(max-height:600px)]:p-1.5"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
-            className="px-modal max-h-[92dvh] w-full max-w-xl flex flex-col overflow-hidden"
+            className="px-modal max-h-[96%] w-full max-w-xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head shrink-0 flex-nowrap [@media(max-height:660px)]:!py-1.5 [@media(max-height:520px)]:!py-1">
@@ -3410,9 +3415,8 @@ export function PixelStoryLandmarkHub({
           aria-label="72小时物资囤积箱"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -3487,9 +3491,8 @@ export function PixelStoryLandmarkHub({
           aria-label="屋顶太阳能菜园监控终端"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"
@@ -3560,9 +3563,8 @@ export function PixelStoryLandmarkHub({
           aria-label="焊死钢铁大门 · 堡垒防御读数"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          onMouseDown={handleInlineBackdropMouseDown}
+          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
           <div
             data-no-fullscreen="true"

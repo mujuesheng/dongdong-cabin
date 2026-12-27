@@ -1486,7 +1486,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;

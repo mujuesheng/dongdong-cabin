@@ -2387,7 +2387,7 @@ export function AquariumModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇实时像素水族馆' : '东东小镇实时像素水族馆'}
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;

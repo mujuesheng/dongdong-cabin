@@ -55,6 +55,7 @@ import type { TownGuideModalKey } from '../components/TownGuideModal';
 import type { CommandActionId } from '../components/CommandPaletteModal';
 import { getEquippedTitle } from '../lib/townPassport';
 import { getAchievementSummary } from '../lib/townAchievements';
+import { loadTownSeason } from '../lib/townSeason';
 import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
 import {
   MAIN_STORY_CHANGED_EVENT,
@@ -899,6 +900,7 @@ export function CabinPage() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (pauseOpen) return;
       const target = e.target as HTMLElement | null;
       const isTyping =
@@ -1160,6 +1162,9 @@ export function CabinPage() {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('furrytown:save-slot-changed'));
       window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
+      window.dispatchEvent(
+        new CustomEvent('dongdong:season-changed', { detail: loadTownSeason() }),
+      );
       window.dispatchEvent(
         new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: nextSettings }),
       );
@@ -2618,9 +2623,9 @@ export function CabinPage() {
           role="status"
           aria-live="polite"
           data-gamepad-toast={gamepadToast.connected ? 'connected' : 'disconnected'}
-          className="pointer-events-none fixed bottom-4 left-1/2 z-[120] -translate-x-1/2 select-none"
+          className="pointer-events-none fixed bottom-[max(3.25rem,env(safe-area-inset-bottom))] left-1/2 z-[120] max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
         >
-          <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
+          <div className="flex max-w-full items-center gap-2 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
             <PixelUiIcon name="gamepad" size={16} />
             <span
               className={`h-2 w-2 shrink-0 border border-[#1a0d05] ${
@@ -2631,7 +2636,7 @@ export function CabinPage() {
               {gamepadToast.connected ? '手柄已连接' : '手柄已断开'}
             </span>
             <span className="text-[#c9a477]">·</span>
-            <span className="max-w-[180px] truncate text-xs font-bold text-[#fde68a]">
+            <span className="min-w-0 max-w-[120px] truncate text-xs font-bold text-[#fde68a] sm:max-w-[180px]">
               {formatGamepadToastLabel(gamepadToast.name)}
             </span>
             <span className="border border-[#1a0d05] bg-[#5c351a] px-1.5 py-0.5 text-[10px] font-black text-[#fef3c7]">

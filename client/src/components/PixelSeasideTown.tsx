@@ -82,6 +82,7 @@ import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { soundEngine } from '../lib/sound';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import {
@@ -462,19 +463,10 @@ function drawCoastalBrassBell(
   ctx.fillRect(cx + 2, by + 12, 3, 2);
 }
 
-function isVisibleDialogElement(el: Element): boolean {
-  if (!(el instanceof HTMLElement) || !el.isConnected || el.hidden) return false;
-  if (el.getAttribute('aria-hidden') === 'true') return false;
-  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return el.getClientRects().length > 0;
-}
-
 function hasVisibleDialog(excludeSelector?: string): boolean {
-  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-    (el) => isVisibleDialogElement(el) && (!excludeSelector || !el.closest(excludeSelector))
-  );
+  const dialogs = getFreshVisibleDialogs(true);
+  if (!excludeSelector) return dialogs.length > 0;
+  return dialogs.some((el) => !el.closest(excludeSelector));
 }
 
 function blurOnMouseClick(e: React.MouseEvent<HTMLButtonElement>): void {
@@ -600,7 +592,7 @@ export function PixelSeasideTown({
   const [trainCutscene, setTrainCutscene] = useState<TrainCutsceneMode>(() =>
     playArrivalCutscene ? 'arrival' : null
   );
-  const [trainProgress, setTrainProgress] = useState(0);
+  const trainProgressBarRef = useRef<HTMLDivElement | null>(null);
 
   // Beachcombing state
   const [diggingPool, setDiggingPool] = useState<number | null>(null);
@@ -910,10 +902,15 @@ export function PixelSeasideTown({
     const stopRailAudio = playGentleRailRhythm();
     const start = performance.now();
     let rafId = 0;
+    if (trainProgressBarRef.current) {
+      trainProgressBarRef.current.style.width = '0%';
+    }
 
     const tick = (now: number) => {
       const p = Math.min(1, (now - start) / durationMs);
-      setTrainProgress(p);
+      if (trainProgressBarRef.current) {
+        trainProgressBarRef.current.style.width = `${Math.round(p * 100)}%`;
+      }
       const canvas = trainCanvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
@@ -1456,9 +1453,11 @@ export function PixelSeasideTown({
         return;
       }
 
-      const hasOtherExternalDialog = hasVisibleDialog(
-        '[data-seaside-inline-dialog="true"], [data-cameo-dialog="true"]'
-      );
+      const hasOtherExternalDialog = hasCachedVisibleDialog({
+        includePxModal: true,
+        excludeSelector:
+          '[data-seaside-inline-dialog="true"], [data-seaside-inline-dialog="true"] *, [data-cameo-dialog="true"], [data-cameo-dialog="true"] *',
+      });
       if (hasOtherExternalDialog || k404LoungeOpenRef.current) {
         clearGamepadDirs();
         return;
@@ -1622,7 +1621,7 @@ export function PixelSeasideTown({
         emoteBarOpenRef.current ||
         moreMenuOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog();
+        hasCachedVisibleDialog({ includePxModal: true });
       if (overlayLocked || activeCutscene.active) {
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
@@ -2188,7 +2187,6 @@ export function PixelSeasideTown({
     setMoreMenuOpen(false);
     if (scenic) {
       soundEngine.playClick();
-      setTrainProgress(0);
       setTrainCutscene('departure');
     } else {
       soundEngine.playDoorOpen();
@@ -2655,8 +2653,9 @@ export function PixelSeasideTown({
               </div>
               <div className="h-1.5 w-40 overflow-hidden rounded-full bg-black/50 sm:w-48">
                 <div
+                  ref={trainProgressBarRef}
                   className="h-full rounded-full bg-amber-300 transition-[width] duration-75"
-                  style={{ width: `${Math.round(trainProgress * 100)}%` }}
+                  style={{ width: '0%' }}
                 />
               </div>
             </div>

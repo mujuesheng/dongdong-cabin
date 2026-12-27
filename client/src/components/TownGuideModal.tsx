@@ -250,7 +250,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   sunroom: {
     badge: '安全乡展馆',
     tagline: EDITION.isPureGame
-      ? '穹顶黄铜天文望远镜与全站成就、海洋标本、怪谈档案展厅'
+      ? '穹顶黄铜天文望远镜与全镇成就、海洋标本、怪谈档案展厅'
       : '穹顶黄铜天文望远镜与东东全站成就、海洋标本、怪谈档案展厅',
     highlights: ['穹顶望远镜观星许愿 & 旋转星象仪', '传奇兵器奖杯与贝壳鱼获玻璃展柜', 'K404 怪谈档案柜与星夜茶座'],
     accentBorder: 'border-indigo-700/45',
@@ -598,12 +598,12 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
     id: 'trophy',
     icon: 'trophy',
-    title: `${TOWN_ACHIEVEMENTS.length} 项全站成就殿堂`,
+    title: `${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就殿堂`,
     category: '荣誉收藏',
     desc: EDITION.hasStudyFeatures
-      ? `横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项全站成就勋章，达成即可领取蜜罐币！`
-      : `横跨漫游、垂钓、种植、25 款街机、地牢、羁绊与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项全站成就勋章，达成即可领取蜜罐币！`,
-    badgeText: `${TOWN_ACHIEVEMENTS.length} 项全站成就`,
+      ? `横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就勋章，达成即可领取蜜罐币！`
+      : `横跨漫游、垂钓、种植、25 款街机、地牢、羁绊与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就勋章，达成即可领取蜜罐币！`,
+    badgeText: `${TOWN_ACHIEVEMENTS.length} 项${EDITION.isPureGame ? '全镇' : '全站'}成就`,
     modal: 'trophy',
   },
   {
@@ -611,7 +611,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     icon: 'passport',
     title: '冒险者护照 & JSON 存档备份舱',
     category: '档案与备份',
-    desc: `实时生成六维雷达图与人物萌宠像素合照，自由佩戴 ${PASSPORT_TITLES.length} 款荣耀称号；右上角直达全站 JSON 存档备份舱，一键导出/导入全站进度！`,
+    desc: `实时生成六维雷达图与人物萌宠像素合照，自由佩戴 ${PASSPORT_TITLES.length} 款荣耀称号；右上角直达${EDITION.isPureGame ? '全镇' : '全站'} JSON 存档备份舱，一键导出/导入${EDITION.isPureGame ? '全镇' : '全站'}进度！`,
     badgeText: '六维雷达 · 存档舱',
     modal: 'passport',
   },
@@ -998,7 +998,7 @@ export function TownGuideModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={EDITION.isPureGame ? '福瑞小镇·漫游百科指南与全站快捷导航' : '东东小镇·漫游百科指南与全站快捷导航'}
+      aria-label={EDITION.isPureGame ? '福瑞小镇·漫游百科指南与全镇快捷导航' : '东东小镇·漫游百科指南与全站快捷导航'}
     >
       <div
         ref={modalRef}
@@ -1571,10 +1571,10 @@ export function TownGuideModal({
                   <div>
                     <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
                       <PixelUiIcon name="save" size={15} />
-                      <span>全站存档备份舱</span>
+                      <span>{EDITION.isPureGame ? '全镇' : '全站'}存档备份舱</span>
                     </h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
-                      随时在手账中一键导出/导入全站 JSON 存档，跨设备也不丢进度。
+                      随时在手账中一键导出/导入{EDITION.isPureGame ? '全镇' : '全站'} JSON 存档，跨设备也不丢进度。
                     </p>
                   </div>
                   <div className="flex justify-end border-t border-[#ebe3d5] pt-2">

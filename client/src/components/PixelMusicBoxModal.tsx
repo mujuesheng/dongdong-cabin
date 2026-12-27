@@ -1693,13 +1693,15 @@ export function PixelMusicBoxModal({
           {/* ==================== 16-Step x 8-Pitch Visual Sequencer ==================== */}
           <div
             onContextMenu={(e) => e.preventDefault()}
-            className="flex min-h-[296px] flex-1 flex-col touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="flex min-h-[296px] flex-1 flex-col sm:touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:p-3.5"
             style={{
               background:
                 'linear-gradient(180deg, #3c2112 0%, #2c170b 100%)',
               boxShadow: 'inset 0 2px 0 rgba(0,0,0,0.45), 3px 3px 0 0 rgba(10,6,4,0.35)',
             }}
           >
+            <div className="min-h-0 flex-1 overflow-x-auto touch-pan-x">
+              <div className="flex min-w-[540px] h-full flex-col">
             {/* Beat Ruler & Glowing Playhead Strip */}
             <div className="mb-1.5 flex shrink-0 items-center [[data-px-fullscreen=true]_&]:lg:mb-2">
               <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [[data-px-fullscreen=true]_&]:lg:w-[88px]">
@@ -1857,6 +1859,8 @@ export function PixelMusicBoxModal({
                   </div>
                 );
               })}
+            </div>
+              </div>
             </div>
           </div>
 

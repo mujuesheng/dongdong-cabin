@@ -2,6 +2,7 @@ import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -2010,9 +2011,9 @@ export function PixelRoomInterior({
       }
 
       const h = gamepadHandlersRef.current;
-      const hasOtherDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
-        (el) => el.getAttribute('aria-label') !== '小屋菜单'
-      );
+      const hasOtherDialog = hasCachedVisibleDialog({
+        excludeSelector: '[aria-label="小屋菜单"]',
+      });
       if (h.modalOpen || hasOtherDialog) {
         clearGamepadDirs();
         return;
@@ -2123,7 +2124,7 @@ export function PixelRoomInterior({
         kh.emotePickerOpen ||
         (typeof document !== 'undefined' &&
           (document.documentElement.dataset.titleScreenOpen === 'true' ||
-            Boolean(document.querySelector('[role="dialog"]'))));
+            hasCachedVisibleDialog()));
 
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();

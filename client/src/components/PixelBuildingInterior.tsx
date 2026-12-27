@@ -77,6 +77,7 @@ import {
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { EDITION } from '../lib/editionConfig';
 import { getActiveSlotId } from '../lib/saveSlotManager';
 
@@ -1217,19 +1218,6 @@ export function PixelBuildingInterior({
     emoteBarOpen,
   ]);
 
-  const isVisibleDialogEl = (el: Element): el is HTMLElement => {
-    if (!(el instanceof HTMLElement)) return false;
-    if (!el.isConnected || el.hidden) return false;
-    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-    const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') return false;
-    return el.getClientRects().length > 0;
-  };
-  const queryVisibleDialogs = (): HTMLElement[] => {
-    if (typeof document === 'undefined') return [];
-    return Array.from(document.querySelectorAll('[role="dialog"]')).filter(isVisibleDialogEl);
-  };
-
   // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first ESC stand-up / close / exit!
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1253,7 +1241,7 @@ export function PixelBuildingInterior({
         }
         // Yield to any external or child [role="dialog"] modal (Settings, Guide, WorldMap, Gachapon, MagicShop, Cameo)
         // so Escape closes the visible topmost dialog instead of double-firing or closing a hidden inline panel.
-        const hasExternalDialog = queryVisibleDialogs().some(
+        const hasExternalDialog = getFreshVisibleDialogs().some(
           (el) => !el.hasAttribute('data-interior-inline-dialog')
         );
         if (
@@ -1304,7 +1292,7 @@ export function PixelBuildingInterior({
         modalOpenRef.current ||
         emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        queryVisibleDialogs().length > 0
+        getFreshVisibleDialogs().length > 0
       ) {
         keysRef.current.clear();
         clearGamepadDirs();
@@ -1407,9 +1395,9 @@ export function PixelBuildingInterior({
         return;
       }
 
-      const hasExternalDialog = queryVisibleDialogs().some(
-        (el) => !el.hasAttribute('data-interior-inline-dialog')
-      );
+      const hasExternalDialog = hasCachedVisibleDialog({
+        excludeAttr: 'data-interior-inline-dialog',
+      });
       if (
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         activeCameoRef.current ||
@@ -1531,7 +1519,7 @@ export function PixelBuildingInterior({
         modalOpenRef.current ||
         emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        queryVisibleDialogs().length > 0;
+        hasCachedVisibleDialog();
 
       if (inputBlocked) {
         if (keysRef.current.size > 0) keysRef.current.clear();

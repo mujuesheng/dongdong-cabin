@@ -60,6 +60,7 @@ export interface ModularKineticOpts {
   aiTimerMs?: number; // remaining/elapsed state timer for monotonic windup & recovery curves
 }
 
+const IMAGE_CACHE_MAX_ENTRIES = 64;
 const imageCache = new Map<string, HTMLImageElement>();
 const failedSet = new Set<string>();
 
@@ -73,14 +74,40 @@ export function getModularImage(cat: ModularCategory, name: string): HTMLImageEl
   const key = `${cat}/${name}`;
   if (failedSet.has(key)) return null;
   let img = imageCache.get(key);
-  if (!img) {
+  if (img) {
+    // LRU touch: promote recently used entry to MRU tail
+    imageCache.delete(key);
+    imageCache.set(key, img);
+  } else {
     img = new Image();
     img.decoding = 'async';
-    img.onerror = () => {
-      failedSet.add(key);
+    const createdImg = img;
+    createdImg.onload = () => {
+      createdImg.onload = null;
+      createdImg.onerror = null;
     };
-    img.src = getAssetUrl(cat, name);
-    imageCache.set(key, img);
+    createdImg.onerror = () => {
+      createdImg.onload = null;
+      createdImg.onerror = null;
+      failedSet.add(key);
+      if (imageCache.get(key) === createdImg) {
+        imageCache.delete(key);
+      }
+    };
+    createdImg.src = getAssetUrl(cat, name);
+    imageCache.set(key, createdImg);
+    if (imageCache.size > IMAGE_CACHE_MAX_ENTRIES) {
+      for (const [evKey, evImg] of imageCache.entries()) {
+        if (imageCache.size <= IMAGE_CACHE_MAX_ENTRIES) break;
+        if (evKey === key) continue;
+        // Only evict already-loaded or errored images so in-flight requests are not aborted
+        if (!evImg.complete) continue;
+        evImg.onload = null;
+        evImg.onerror = null;
+        evImg.src = '';
+        imageCache.delete(evKey);
+      }
+    }
   }
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
@@ -1298,7 +1325,29 @@ const BIOME_STYLE_TO_TILE_ID: Record<string, string> = {
   secret_matrix: 'secret_matrix',
 };
 
+const TILE_SLICE_CACHE_MAX_ENTRIES = 32;
 const tileSliceCache = new Map<string, HTMLCanvasElement>();
+
+export function disposeModularSpriteScratch(): void {
+  if (flashCanvas) {
+    flashCanvas.width = 0;
+    flashCanvas.height = 0;
+    flashCanvas = null;
+    flashCtx = null;
+  }
+  if (tintCanvas) {
+    tintCanvas.width = 0;
+    tintCanvas.height = 0;
+    tintCanvas = null;
+    tintCtx = null;
+  }
+  if (scan8fCanvas) {
+    scan8fCanvas.width = 0;
+    scan8fCanvas.height = 0;
+    scan8fCanvas = null;
+    scan8fCtx = null;
+  }
+}
 
 function getTileSlice(
   biomeStyleOrId: string,
@@ -1310,7 +1359,12 @@ function getTileSlice(
   if (!img) return null;
   const cacheKey = `${tileId}_${kind}_${tilePx}`;
   const cached = tileSliceCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    // LRU touch
+    tileSliceCache.delete(cacheKey);
+    tileSliceCache.set(cacheKey, cached);
+    return cached;
+  }
   if (typeof document === 'undefined') return null;
 
   const halfW = Math.floor(img.naturalWidth / 2);
@@ -1325,6 +1379,16 @@ function getTileSlice(
   g.imageSmoothingEnabled = false;
   g.drawImage(img, sx, 0, halfW, fullH, 0, 0, tilePx, tilePx);
   tileSliceCache.set(cacheKey, c);
+  while (tileSliceCache.size > TILE_SLICE_CACHE_MAX_ENTRIES) {
+    const oldestKey = tileSliceCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldCanvas = tileSliceCache.get(oldestKey);
+    if (oldCanvas) {
+      oldCanvas.width = 0;
+      oldCanvas.height = 0;
+    }
+    tileSliceCache.delete(oldestKey);
+  }
   return c;
 }
 

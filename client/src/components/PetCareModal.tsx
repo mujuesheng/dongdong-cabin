@@ -1168,7 +1168,7 @@ export function PetCareModal({
       data-px-theme="cabin"
       className="pixel-ui-scope fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82 p-2 sm:p-3"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;

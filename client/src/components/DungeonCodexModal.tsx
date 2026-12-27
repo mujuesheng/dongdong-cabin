@@ -939,6 +939,10 @@ export function DungeonCodexModal({
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       const ownDialog = dialogRootRef.current;
       if (ownDialog) {
         const getEffectiveZ = (el: HTMLElement): number => {
@@ -1313,7 +1317,7 @@ export function DungeonCodexModal({
       className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72 p-2 sm:p-3"
       onMouseDown={(e) => {
         e.stopPropagation();
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         e.stopPropagation();

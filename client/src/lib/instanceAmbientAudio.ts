@@ -39,6 +39,7 @@ const DUCK_ATTACK_RAMP_SEC = 0.24;
 const DUCK_RELEASE_RAMP_SEC = 0.36;
 const NOISE_DURATION_SEC = 4.0;
 const NOISE_CROSSFADE_SEC = 0.16;
+const RELOAD_AUDIO_PREFS_EVENT = 'furrytown:reload-audio-prefs';
 
 const DUNGEON_BIOME_AMBIENT_MAP: Readonly<Record<string, InstanceAmbientId>> = {
   // Stage 1
@@ -241,6 +242,7 @@ class InstanceAmbientAudioEngine {
   private gestureListenersBound = false;
   private suspendedByVisibility = false;
   private visibilityCleanup: (() => void) | null = null;
+  private reloadAudioPrefsCleanup: (() => void) | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -248,6 +250,28 @@ class InstanceAmbientAudioEngine {
       this.userGestureSeen = hasBrowserUserActivation();
       this.bindGestureListeners();
       this.bindVisibilityListener();
+      this.bindReloadAudioPrefsSync();
+    }
+  }
+
+  private bindReloadAudioPrefsSync(): void {
+    if (typeof window === 'undefined' || this.reloadAudioPrefsCleanup) return;
+    const onReloadAudioPrefs = (e: Event) => {
+      const detail = (e as CustomEvent<{ directCalled?: boolean }>).detail;
+      if (detail?.directCalled) return;
+      this.reloadPersistence();
+    };
+    window.addEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    this.reloadAudioPrefsCleanup = () => {
+      window.removeEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    };
+  }
+
+  public reloadPersistence(): void {
+    this.muted = readPersistedGlobalMuted();
+    this.applyMasterGain(MUTE_RAMP_SEC);
+    if (!this.muted && this.desiredId && !this.activeGraph && this.canStartAudioContext()) {
+      this.activateGraph(this.desiredId, DEFAULT_FADE_IN_SEC);
     }
   }
 
@@ -548,6 +572,10 @@ class InstanceAmbientAudioEngine {
     this.ducked = false;
     this.unbindGestureListeners();
     this.unbindVisibilityListener();
+    if (this.reloadAudioPrefsCleanup) {
+      this.reloadAudioPrefsCleanup();
+      this.reloadAudioPrefsCleanup = null;
+    }
 
     if (this.activeGraph) {
       const active = this.activeGraph;
@@ -1647,6 +1675,10 @@ export function setInstanceAmbientDucked(ducked: boolean): void {
 
 export function isInstanceAmbientDucked(): boolean {
   return instanceAmbientAudio.isDucked();
+}
+
+export function reloadInstanceAmbientPersistence(): void {
+  instanceAmbientAudio.reloadPersistence();
 }
 
 export function disposeInstanceAmbient(): void {

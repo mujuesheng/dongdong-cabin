@@ -346,6 +346,14 @@ export function invalidateCustomMuralCache(): void {
   cachedMural = null;
 }
 
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (!e.key || e.key === MURAL_STORAGE_KEY) {
+      invalidateCustomMuralCache();
+    }
+  });
+}
+
 /**
  * Removes the saved mural from `localStorage` and clears the in-memory cache.
  */

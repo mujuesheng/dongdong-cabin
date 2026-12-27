@@ -916,6 +916,7 @@ export function DungeonTouchControls({
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+        if (e.repeat) return;
         handleCancelEdit();
       }
     };
@@ -1712,6 +1713,9 @@ export function DungeonTouchControls({
         <div
           data-touch-layout-editor="true"
           data-px-theme="cabin"
+          role="dialog"
+          aria-modal="true"
+          aria-label="自定义触控按键布局"
           onPointerDown={(e) => e.stopPropagation()}
           style={{
             top: toolbarAtBottom ? undefined : 'calc(8px + env(safe-area-inset-top, 0px))',

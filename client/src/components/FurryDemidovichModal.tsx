@@ -1070,7 +1070,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   aria-modal="true"
                   aria-label="AI 引擎设置"
                   data-no-fullscreen="true"
-                  className="editorial-surface absolute right-0 top-10 z-50 flex max-h-[min(80dvh,500px)] w-[330px] sm:w-[376px] flex-col border border-[#b5a78f] bg-[#fffdf8] p-4 text-[#1f1b16] shadow-xl"
+                  className="editorial-surface fixed inset-x-4 top-14 mx-auto sm:mx-0 sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 z-50 flex max-h-[min(80dvh,500px)] w-[min(330px,calc(100vw-32px))] sm:w-[376px] flex-col border border-[#b5a78f] bg-[#fffdf8] p-4 text-[#1f1b16] shadow-xl"
                 >
                   <div className="mb-3 flex shrink-0 items-center justify-between border-b border-[#e5ddd0] pb-2.5">
                     <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">

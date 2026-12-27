@@ -658,6 +658,7 @@ interface BgmDeck {
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 const SUB_BGM_PREFS_EVENT = 'dongdong:sub-bgm-prefs';
+const RELOAD_AUDIO_PREFS_EVENT = 'furrytown:reload-audio-prefs';
 const STORAGE_MUTE_KEY = 'lying_flat_bgm_muted';
 const STORAGE_VOL_KEY = 'lying_flat_bgm_volume';
 
@@ -688,6 +689,7 @@ class LyingFlatBgmEngine {
   private syncingPrefs = false;
   private hiddenSuspendedCtx = false;
   private sfxVolumeListenerCleanup: (() => void) | null = null;
+  private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
   private listeners = new Set<(status: LyingFlatBgmStatus) => void>();
 
@@ -710,52 +712,93 @@ class LyingFlatBgmEngine {
 
   constructor() {
     if (typeof window !== 'undefined') {
-      try {
-        let loadedMuted = false;
-        let loadedVolume = false;
-        const prefsRaw = window.localStorage.getItem(AUDIO_PREFS_KEY);
-        if (prefsRaw) {
-          const prefs = JSON.parse(prefsRaw) as {
-            bgmMuted?: unknown;
-            bgmVolume?: unknown;
-          } | null;
-          if (prefs && typeof prefs === 'object') {
-            if (typeof prefs.bgmMuted === 'boolean') {
-              this.muted = prefs.bgmMuted;
-              loadedMuted = true;
-            }
-            if (
-              typeof prefs.bgmVolume === 'number' &&
-              Number.isFinite(prefs.bgmVolume) &&
-              prefs.bgmVolume >= 0 &&
-              prefs.bgmVolume <= 1
-            ) {
-              this.volume = prefs.bgmVolume;
-              loadedVolume = true;
-            }
-          }
-        }
-        if (!loadedMuted) {
-          const savedMute = window.localStorage.getItem(STORAGE_MUTE_KEY);
-          if (savedMute === '1') this.muted = true;
-        }
-        if (!loadedVolume) {
-          const rawVol = window.localStorage.getItem(STORAGE_VOL_KEY);
-          if (rawVol !== null && rawVol.trim() !== '') {
-            const savedVol = Number(rawVol);
-            if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
-              this.volume = savedVol;
-            }
-          }
-        }
-      } catch {
-        // Ignore restricted storage environments
-      }
+      this.loadPersistence();
       this.bindSfxVolumeListener();
+      this.bindReloadAudioPrefsSync();
       this.bindVisibilityListener();
     }
     this.studioPlayer.setVolume(this.volume);
     this.studioPlayer.setMuted(this.muted);
+  }
+
+  private loadPersistence(): void {
+    this.muted = false;
+    this.volume = 0.42;
+    if (typeof window === 'undefined') return;
+    try {
+      let loadedMuted = false;
+      let loadedVolume = false;
+      const prefsRaw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      if (prefsRaw) {
+        const prefs = JSON.parse(prefsRaw) as {
+          bgmMuted?: unknown;
+          bgmVolume?: unknown;
+        } | null;
+        if (prefs && typeof prefs === 'object') {
+          if (typeof prefs.bgmMuted === 'boolean') {
+            this.muted = prefs.bgmMuted;
+            loadedMuted = true;
+          }
+          if (
+            typeof prefs.bgmVolume === 'number' &&
+            Number.isFinite(prefs.bgmVolume) &&
+            prefs.bgmVolume >= 0 &&
+            prefs.bgmVolume <= 1
+          ) {
+            this.volume = prefs.bgmVolume;
+            loadedVolume = true;
+          }
+        }
+      }
+      if (!loadedMuted) {
+        const savedMute = window.localStorage.getItem(STORAGE_MUTE_KEY);
+        if (savedMute === '1') this.muted = true;
+      }
+      if (!loadedVolume) {
+        const rawVol = window.localStorage.getItem(STORAGE_VOL_KEY);
+        if (rawVol !== null && rawVol.trim() !== '') {
+          const savedVol = Number(rawVol);
+          if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
+            this.volume = savedVol;
+          }
+        }
+      }
+    } catch {
+      // Ignore restricted storage environments
+    }
+  }
+
+  private bindReloadAudioPrefsSync(): void {
+    if (typeof window === 'undefined' || this.reloadAudioPrefsCleanup) return;
+    const onReloadAudioPrefs = (e: Event) => {
+      const detail = (e as CustomEvent<{ directCalled?: boolean }>).detail;
+      if (detail?.directCalled) return;
+      this.reloadPersistence();
+    };
+    window.addEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    this.reloadAudioPrefsCleanup = () => {
+      window.removeEventListener(RELOAD_AUDIO_PREFS_EVENT, onReloadAudioPrefs);
+    };
+  }
+
+  public reloadPersistence(): void {
+    this.loadPersistence();
+    try {
+      this.studioPlayer.setVolume(this.volume);
+      this.studioPlayer.setMuted(this.muted);
+    } catch {
+      // Guard HTML5 audio errors
+    }
+    if (this.ctx && this.ctx.state !== 'closed') {
+      const now = this.ctx.currentTime;
+      if (this.bgmMasterGain) {
+        this.rampParamSmooth(this.bgmMasterGain.gain, now, this.muted ? 0 : this.volume, 0.14);
+      }
+      if (this.sfxMasterGain) {
+        this.rampParamSmooth(this.sfxMasterGain.gain, now, this.computeSfxGain(), 0.04);
+      }
+    }
+    this.emit();
   }
 
   private isResumableContext(ctx: AudioContext): boolean {
@@ -1275,6 +1318,10 @@ class LyingFlatBgmEngine {
     if (this.sfxVolumeListenerCleanup) {
       this.sfxVolumeListenerCleanup();
       this.sfxVolumeListenerCleanup = null;
+    }
+    if (this.reloadAudioPrefsCleanup) {
+      this.reloadAudioPrefsCleanup();
+      this.reloadAudioPrefsCleanup = null;
     }
     if (this.visibilityCleanup) {
       this.visibilityCleanup();

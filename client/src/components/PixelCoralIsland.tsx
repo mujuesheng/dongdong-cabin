@@ -52,6 +52,7 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { getPantryDishList } from '../lib/townGameplayLoop';
@@ -343,21 +344,10 @@ function drawCoralCameoNamePill(
   ctx.restore();
 }
 
-function isVisibleDialogElement(el: Element): boolean {
-  if (!(el instanceof HTMLElement)) return false;
-  if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
-  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return el.getClientRects().length > 0;
-}
-
 function hasVisibleDialog(excludeSelector?: string): boolean {
-  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some((el) => {
-    if (!isVisibleDialogElement(el)) return false;
-    if (excludeSelector && el.closest(excludeSelector)) return false;
-    return true;
-  });
+  const dialogs = getFreshVisibleDialogs(true);
+  if (!excludeSelector) return dialogs.length > 0;
+  return dialogs.some((el) => !el.closest(excludeSelector));
 }
 
 function blurFocusedButtonElement(): void {
@@ -1189,9 +1179,11 @@ export function PixelCoralIsland({
         return;
       }
 
-      const hasOtherExternalDialog = hasVisibleDialog(
-        '[data-coral-inline-dialog="true"], [data-cameo-dialog="true"]'
-      );
+      const hasOtherExternalDialog = hasCachedVisibleDialog({
+        includePxModal: true,
+        excludeSelector:
+          '[data-coral-inline-dialog="true"], [data-coral-inline-dialog="true"] *, [data-cameo-dialog="true"], [data-cameo-dialog="true"] *',
+      });
       if (hasOtherExternalDialog) {
         clearGamepadDirs();
         return;
@@ -1306,7 +1298,7 @@ export function PixelCoralIsland({
         Boolean(activePanelRef.current) ||
         Boolean(cameoResultRef.current) ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog();
+        hasCachedVisibleDialog({ includePxModal: true });
       if (overlayLocked || activeCutscene.active) {
         if (keysRef.current.size > 0) {
           keysRef.current.clear();

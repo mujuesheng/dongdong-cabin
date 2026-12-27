@@ -344,6 +344,10 @@ if (typeof window !== 'undefined') {
 
 const SPRITE_RETRY_DELAY_MS = 5000;
 const SPRITE_MAX_RETRIES = 2;
+const MAX_SPRITE_CACHE = 48;
+const MAX_ACTION_8F_CACHE = 32;
+const MAX_GAIT_TRACKER = 96;
+const MAX_ACTION_TRANSITION_TRACKER = 96;
 
 interface CachedSprite {
   img: HTMLImageElement;
@@ -353,6 +357,46 @@ interface CachedSprite {
 }
 
 const spriteCache = new Map<string, CachedSprite>();
+
+function disposeCachedSprite(entry: CachedSprite): void {
+  entry.img.onload = null;
+  entry.img.onerror = null;
+  entry.img.src = '';
+}
+
+function setBoundedSpriteCache(
+  cache: Map<string, CachedSprite>,
+  maxSize: number,
+  key: string,
+  entry: CachedSprite
+): void {
+  if (cache.has(key)) {
+    const prev = cache.get(key);
+    cache.delete(key);
+    if (prev && prev !== entry) {
+      disposeCachedSprite(prev);
+    }
+  }
+  while (cache.size >= maxSize) {
+    let evictKey: string | undefined;
+    for (const [k, v] of cache) {
+      if (v.status !== 'loading') {
+        evictKey = k;
+        break;
+      }
+    }
+    if (evictKey === undefined) {
+      evictKey = cache.keys().next().value;
+    }
+    if (evictKey === undefined) break;
+    const evicted = cache.get(evictKey);
+    cache.delete(evictKey);
+    if (evicted) {
+      disposeCachedSprite(evicted);
+    }
+  }
+  cache.set(key, entry);
+}
 
 interface GaitState {
   readyOutfit?: { id: string; config: CharacterConfig };
@@ -465,12 +509,15 @@ function getOrLoadSprite(file: string): CachedSprite | null {
         `./sprites/nb3/${relPath}.webp?v=${ver}&retry=${nextRetries}`,
         nextRetries
       );
+      setBoundedSpriteCache(spriteCache, MAX_SPRITE_CACHE, file, entry);
+    } else {
+      spriteCache.delete(file);
       spriteCache.set(file, entry);
     }
     return entry;
   }
   entry = createCachedSpriteEntry(`./sprites/nb3/${relPath}.webp?v=${ver}`, 0);
-  spriteCache.set(file, entry);
+  setBoundedSpriteCache(spriteCache, MAX_SPRITE_CACHE, file, entry);
   return entry;
 }
 
@@ -600,6 +647,15 @@ function computeActionEntrySquash(
   let st = actionTransitionTracker.get(key);
   if (!st || st.pose !== pose) {
     st = { pose, enterMs: nowMs };
+    if (actionTransitionTracker.has(key)) {
+      actionTransitionTracker.delete(key);
+    } else if (actionTransitionTracker.size >= MAX_ACTION_TRANSITION_TRACKER) {
+      const oldestKey = actionTransitionTracker.keys().next().value;
+      if (oldestKey !== undefined) actionTransitionTracker.delete(oldestKey);
+    }
+    actionTransitionTracker.set(key, st);
+  } else {
+    actionTransitionTracker.delete(key);
     actionTransitionTracker.set(key, st);
   }
   const elapsed = nowMs - st.enterMs;
@@ -628,12 +684,15 @@ function getOrLoadAction8f(key: string): CachedSprite | null {
         `./sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}&retry=${nextRetries}`,
         nextRetries
       );
+      setBoundedSpriteCache(action8fCache, MAX_ACTION_8F_CACHE, key, entry);
+    } else {
+      action8fCache.delete(key);
       action8fCache.set(key, entry);
     }
     return entry;
   }
   entry = createCachedSpriteEntry(`./sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}`, 0);
-  action8fCache.set(key, entry);
+  setBoundedSpriteCache(action8fCache, MAX_ACTION_8F_CACHE, key, entry);
   return entry;
 }
 
@@ -1062,6 +1121,13 @@ export function drawNb3Sprite(
       poseSwitchMs: 0,
       smoothSpeed: 0,
     };
+    if (gaitTracker.size >= MAX_GAIT_TRACKER) {
+      const oldestKey = gaitTracker.keys().next().value;
+      if (oldestKey !== undefined) gaitTracker.delete(oldestKey);
+    }
+    gaitTracker.set(trackKey, gait);
+  } else {
+    gaitTracker.delete(trackKey);
     gaitTracker.set(trackKey, gait);
   }
   if (opts.entityKey && opts.characterConfig &&

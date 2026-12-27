@@ -653,6 +653,14 @@ export function drawHiResFurryProjectile(
 
 let cachedLightCanvas: HTMLCanvasElement | null = null;
 
+export function clearLyingFlatLightCanvas(): void {
+  if (cachedLightCanvas) {
+    cachedLightCanvas.width = 0;
+    cachedLightCanvas.height = 0;
+    cachedLightCanvas = null;
+  }
+}
+
 function getLightCanvas(w: number, h: number): HTMLCanvasElement {
   if (!cachedLightCanvas) {
     cachedLightCanvas = document.createElement('canvas');

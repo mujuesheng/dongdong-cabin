@@ -15,7 +15,22 @@ import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdS
 import { EDITION } from './editionConfig';
 
 // Offscreen cache for sculpted river-granite pond perimeter ring (0ms per-frame cost)
+// Tightly cropped to the pond rim's actual boulder bounding box (x: 48..1024, y: 356..644)
+// with generous 12-20px padding on every side so ZERO pixels are clipped while saving ~94% VRAM!
+const MAX_POND_RIM_CACHE = 3;
+const POND_RIM_X = 48;
+const POND_RIM_Y = 356;
+const POND_RIM_W = 976;
+const POND_RIM_H = 288;
 const pondRimCache = new Map<string, HTMLCanvasElement>();
+
+export function clearPondRimCache(): void {
+  for (const canvas of pondRimCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  pondRimCache.clear();
+}
 
 export interface OutdoorHiResPalette {
   s1: string;
@@ -3525,16 +3540,17 @@ export function drawHiResPondScene(
     if (cachedRim) {
       pondRimCache.delete(rimCacheKey);
       pondRimCache.set(rimCacheKey, cachedRim);
-      ctx.drawImage(cachedRim, 0, 0);
+      ctx.drawImage(cachedRim, POND_RIM_X, POND_RIM_Y);
     } else {
       cachedRim = document.createElement('canvas');
-      cachedRim.width = HIRES_W;
-      cachedRim.height = HIRES_H;
+      cachedRim.width = POND_RIM_W;
+      cachedRim.height = POND_RIM_H;
       const rctx = cachedRim.getContext('2d');
       if (rctx) {
         rctx.imageSmoothingEnabled = false;
+        rctx.translate(-POND_RIM_X, -POND_RIM_Y);
         paintPondStoneRim(rctx);
-        if (pondRimCache.size >= 16) {
+        if (pondRimCache.size >= MAX_POND_RIM_CACHE) {
           const firstKey = pondRimCache.keys().next().value;
           if (firstKey !== undefined) {
             const evicted = pondRimCache.get(firstKey);
@@ -3546,7 +3562,7 @@ export function drawHiResPondScene(
           }
         }
         pondRimCache.set(rimCacheKey, cachedRim);
-        ctx.drawImage(cachedRim, 0, 0);
+        ctx.drawImage(cachedRim, POND_RIM_X, POND_RIM_Y);
       } else {
         cachedRim.width = 0;
         cachedRim.height = 0;

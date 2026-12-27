@@ -363,6 +363,7 @@ export function NoteDetailPage() {
   const [activeHeadingId, setActiveHeadingId] = useState('');
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const backdropDownRef = useRef<boolean>(false);
 
   const [previewResource, setPreviewResource] = useState<ResourceItem | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
@@ -974,7 +975,16 @@ export function NoteDetailPage() {
         {mobileDrawerOpen && headings.length > 0 && (
           <div
             className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs lg:hidden"
-            onClick={() => setMobileDrawerOpen(false)}
+            onMouseDown={(e) => {
+              backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              const shouldClose = backdropDownRef.current;
+              backdropDownRef.current = false;
+              if (shouldClose && e.target === e.currentTarget) {
+                setMobileDrawerOpen(false);
+              }
+            }}
             role="dialog"
             aria-modal="true"
             aria-label="本篇目录导航"

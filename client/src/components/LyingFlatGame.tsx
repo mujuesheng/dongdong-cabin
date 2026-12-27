@@ -67,11 +67,13 @@ import {
 import { clearStaticDormMapCache, drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
 import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import {
+  clearLyingFlatLightCanvas,
   drawDormDoorCrisisPing,
   drawHunterSkillTelegraph,
   drawTurretUpgradeSparkle,
   type HoneyPuddle,
 } from '../lib/lyingFlatFurryVfx';
+import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import {
   getBuildingUpgradePreview,
   getLyingFlatMasterySummary,
@@ -707,20 +709,30 @@ export function LyingFlatGame({
   const dormRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasExternalDialog = useCallback((): boolean => {
-    if (typeof document === 'undefined') return false;
-    const root = dormRootRef.current;
-    const dialogs = document.querySelectorAll('[role="dialog"]');
-    for (let i = 0; i < dialogs.length; i++) {
-      const el = dialogs[i];
-      if (!root || !root.contains(el)) {
-        return true;
-      }
-    }
-    return false;
+    return hasCachedVisibleDialog({
+      excludeSelector: '[data-dorm-root="true"] *',
+    });
   }, []);
   const [shop, setShop] = useState<LyingFlatShopState>(() => loadLyingFlatSave());
   const shopRef = useRef(shop);
   shopRef.current = shop;
+  useEffect(() => {
+    const onCoinsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<number | undefined>).detail;
+      const fresh = loadLyingFlatSave();
+      const nextCoins =
+        typeof detail === 'number' && Number.isFinite(detail) ? detail : fresh.honeyCoins;
+      if (shopRef.current.honeyCoins === nextCoins) return;
+      const next: LyingFlatShopState = {
+        ...shopRef.current,
+        honeyCoins: nextCoins,
+      };
+      shopRef.current = next;
+      setShop(next);
+    };
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+  }, []);
   const [mapMastery, setMapMastery] = useState<Record<string, LyingFlatMapMasteryEntry>>(() =>
     loadLyingFlatMapMastery()
   );
@@ -810,6 +822,7 @@ export function LyingFlatGame({
     pixelFxRef.current?.clear();
     upgradeSparklesRef.current = [];
     clearStaticDormMapCache();
+    clearLyingFlatLightCanvas();
     onExitToWorld(returnZone);
   };
   const handleExitRef = useRef(handleExitToCabin);
@@ -1230,6 +1243,7 @@ export function LyingFlatGame({
       pixelFxRef.current?.dispose();
       pixelFxRef.current = null;
       clearStaticDormMapCache();
+      clearLyingFlatLightCanvas();
     };
   }, []);
 
@@ -1433,7 +1447,7 @@ export function LyingFlatGame({
         !pRoom.buildings.some((b) => OFFENSIVE_TURRET_KINDS.has(b.kind))
     );
 
-    setHud({
+    const nextHud = {
       phase: sim.phase,
       mode: sim.mode,
       mapId: sim.mapId,
@@ -1513,6 +1527,141 @@ export function LyingFlatGame({
       totalPlayerDamage: Math.round(sim.totalPlayerDamage),
       peakBedLevel: sim.peakBedLevel,
       peakDoorLevel: sim.peakDoorLevel,
+    };
+    setHud((prev) => {
+      if (
+        prev.phase !== nextHud.phase ||
+        prev.mode !== nextHud.mode ||
+        prev.mapId !== nextHud.mapId ||
+        prev.countdownSec !== nextHud.countdownSec ||
+        prev.elapsedNightSec !== nextHud.elapsedNightSec ||
+        prev.wave !== nextHud.wave ||
+        prev.gold !== nextHud.gold ||
+        prev.power !== nextHud.power ||
+        prev.goldPerSec !== nextHud.goldPerSec ||
+        prev.bedGoldPerSec !== nextHud.bedGoldPerSec ||
+        prev.mineGoldPerSec !== nextHud.mineGoldPerSec ||
+        prev.mineCount !== nextHud.mineCount ||
+        prev.consoleCount !== nextHud.consoleCount ||
+        prev.powerPerSec !== nextHud.powerPerSec ||
+        prev.bedLevel !== nextHud.bedLevel ||
+        prev.doorLevel !== nextHud.doorLevel ||
+        prev.doorHp !== nextHud.doorHp ||
+        prev.doorMaxHp !== nextHud.doorMaxHp ||
+        prev.playerRoomId !== nextHud.playerRoomId ||
+        prev.playerRoomName !== nextHud.playerRoomName ||
+        prev.inBed !== nextHud.inBed ||
+        prev.aliveHumans !== nextHud.aliveHumans ||
+        prev.minionsCount !== nextHud.minionsCount ||
+        prev.hunterLevel !== nextHud.hunterLevel ||
+        prev.hunterHp !== nextHud.hunterHp ||
+        prev.hunterMaxHp !== nextHud.hunterMaxHp ||
+        prev.hunterXp !== nextHud.hunterXp ||
+        prev.hunterXpToNext !== nextHud.hunterXpToNext ||
+        prev.hunterXpPct !== nextHud.hunterXpPct ||
+        prev.hunterAttackingPlayer !== nextHud.hunterAttackingPlayer ||
+        prev.hunterApproachingPlayer !== nextHud.hunterApproachingPlayer ||
+        prev.hunterUpgradingSoon !== nextHud.hunterUpgradingSoon ||
+        prev.hunterState !== nextHud.hunterState ||
+        prev.hunterEnragedSec !== nextHud.hunterEnragedSec ||
+        prev.hunterEnragedMs !== nextHud.hunterEnragedMs ||
+        prev.hunterRageCdSec !== nextHud.hunterRageCdSec ||
+        prev.hunterRageCdMs !== nextHud.hunterRageCdMs ||
+        prev.hunterShockCdSec !== nextHud.hunterShockCdSec ||
+        prev.hunterShockCdMs !== nextHud.hunterShockCdMs ||
+        prev.hunterRecallCdSec !== nextHud.hunterRecallCdSec ||
+        prev.hunterRecallCdMs !== nextHud.hunterRecallCdMs ||
+        prev.turretStunSec !== nextHud.turretStunSec ||
+        prev.turretStunMs !== nextHud.turretStunMs ||
+        prev.breachedRooms !== nextHud.breachedRooms ||
+        prev.activeSpectateKey !== nextHud.activeSpectateKey ||
+        prev.activeSpectateLabel !== nextHud.activeSpectateLabel ||
+        prev.zoom !== nextHud.zoom ||
+        prev.emergencyRepairCdSec !== nextHud.emergencyRepairCdSec ||
+        prev.emergencyRepairCdMs !== nextHud.emergencyRepairCdMs ||
+        prev.repairBoostMs !== nextHud.repairBoostMs ||
+        prev.repairStationCount !== nextHud.repairStationCount ||
+        prev.hasEmptyTile !== nextHud.hasEmptyTile ||
+        prev.needsFirstTurretHint !== nextHud.needsFirstTurretHint ||
+        prev.selectedKind !== nextHud.selectedKind ||
+        prev.bannerText !== nextHud.bannerText ||
+        prev.bannerColor !== nextHud.bannerColor ||
+        prev.victoryReason !== nextHud.victoryReason ||
+        prev.rewardHoney !== nextHud.rewardHoney ||
+        prev.totalPlayerDamage !== nextHud.totalPlayerDamage ||
+        prev.peakBedLevel !== nextHud.peakBedLevel ||
+        prev.peakDoorLevel !== nextHud.peakDoorLevel
+      ) {
+        return nextHud;
+      }
+      if (
+        (prev.selectedTile === null) !== (nextHud.selectedTile === null) ||
+        (prev.selectedTile &&
+          nextHud.selectedTile &&
+          (prev.selectedTile.tx !== nextHud.selectedTile.tx ||
+            prev.selectedTile.ty !== nextHud.selectedTile.ty))
+      ) {
+        return nextHud;
+      }
+      if (
+        (prev.selectedBuilding === null) !== (nextHud.selectedBuilding === null) ||
+        (prev.selectedBuilding &&
+          nextHud.selectedBuilding &&
+          (prev.selectedBuilding.id !== nextHud.selectedBuilding.id ||
+            prev.selectedBuilding.kind !== nextHud.selectedBuilding.kind ||
+            prev.selectedBuilding.level !== nextHud.selectedBuilding.level ||
+            prev.selectedBuilding.tx !== nextHud.selectedBuilding.tx ||
+            prev.selectedBuilding.ty !== nextHud.selectedBuilding.ty))
+      ) {
+        return nextHud;
+      }
+      if (
+        prev.radarHunter.active !== nextHud.radarHunter.active ||
+        Math.round(prev.radarHunter.tx * 4) !== Math.round(nextHud.radarHunter.tx * 4) ||
+        Math.round(prev.radarHunter.ty * 4) !== Math.round(nextHud.radarHunter.ty * 4)
+      ) {
+        return nextHud;
+      }
+      if (
+        Math.round(prev.radarCam.x * 4) !== Math.round(nextHud.radarCam.x * 4) ||
+        Math.round(prev.radarCam.y * 4) !== Math.round(nextHud.radarCam.y * 4) ||
+        Math.round(prev.radarCam.w * 4) !== Math.round(nextHud.radarCam.w * 4) ||
+        Math.round(prev.radarCam.h * 4) !== Math.round(nextHud.radarCam.h * 4)
+      ) {
+        return nextHud;
+      }
+      if (prev.radarRooms.length !== nextHud.radarRooms.length) return nextHud;
+      for (let i = 0; i < prev.radarRooms.length; i++) {
+        const a = prev.radarRooms[i];
+        const b = nextHud.radarRooms[i];
+        if (a.id !== b.id || a.status !== b.status) return nextHud;
+      }
+      if (prev.radarMinions.length !== nextHud.radarMinions.length) return nextHud;
+      for (let i = 0; i < prev.radarMinions.length; i++) {
+        const a = prev.radarMinions[i];
+        const b = nextHud.radarMinions[i];
+        if (
+          a.id !== b.id ||
+          Math.round(a.tx * 4) !== Math.round(b.tx * 4) ||
+          Math.round(a.ty * 4) !== Math.round(b.ty * 4)
+        ) {
+          return nextHud;
+        }
+      }
+      if (prev.spectateTargets.length !== nextHud.spectateTargets.length) return nextHud;
+      for (let i = 0; i < prev.spectateTargets.length; i++) {
+        const a = prev.spectateTargets[i];
+        const b = nextHud.spectateTargets[i];
+        if (
+          a.id !== b.id ||
+          a.status !== b.status ||
+          a.label !== b.label ||
+          a.roomName !== b.roomName
+        ) {
+          return nextHud;
+        }
+      }
+      return prev;
     });
   };
 
@@ -2218,7 +2367,7 @@ export function LyingFlatGame({
   const handleBuyHoneyUpgrade = (key: HoneyUpgradeKey) => {
     const spec = HONEY_SHOP_UPGRADES.find((u) => u.key === key);
     if (!spec) return;
-    const cur = shopRef.current;
+    const cur = loadLyingFlatSave();
     const curLv = cur[key];
     const cost = getHoneyUpgradeCost(spec, curLv);
     if (cost === null || cur.honeyCoins < cost) return;
@@ -2230,13 +2379,14 @@ export function LyingFlatGame({
     shopRef.current = next;
     setShop(next);
     saveLyingFlatSave(next);
+    window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: next.honeyCoins }));
     window.dispatchEvent(new Event('dongdong:achievement-check'));
     lyingFlatBgm.playDoorUpgrade();
   };
 
   const handleBuyOrEquipSkin = (skinId: DormSkinId) => {
     const spec = getDormSkinSpec(skinId);
-    const cur = shopRef.current;
+    const cur = loadLyingFlatSave();
     const owned = cur.ownedSkins.includes(skinId);
     if (owned) {
       if (cur.equippedSkin === skinId) return;
@@ -2260,6 +2410,7 @@ export function LyingFlatGame({
     shopRef.current = next;
     setShop(next);
     saveLyingFlatSave(next);
+    window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: next.honeyCoins }));
     window.dispatchEvent(new Event('dongdong:achievement-check'));
     lyingFlatBgm.playDoorUpgrade();
   };
@@ -2329,15 +2480,18 @@ export function LyingFlatGame({
         : Math.max(8, Math.floor(sim.elapsedNightSec / 12) + sim.wave * 6);
     }
     sim.rewardHoney = baseHoney;
+    const cur = loadLyingFlatSave();
     const nextShop: LyingFlatShopState = {
-      ...shopRef.current,
-      honeyCoins: shopRef.current.honeyCoins + baseHoney,
-      wins: shopRef.current.wins + (won ? 1 : 0),
-      bestWave: Math.max(shopRef.current.bestWave, sim.wave),
+      ...cur,
+      honeyCoins: cur.honeyCoins + baseHoney,
+      wins: cur.wins + (won ? 1 : 0),
+      bestWave: Math.max(cur.bestWave, sim.wave),
     };
     shopRef.current = nextShop;
     setShop(nextShop);
     saveLyingFlatSave(nextShop);
+    window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: nextShop.honeyCoins }));
+    window.dispatchEvent(new Event('dongdong:achievement-check'));
     if (!matchRecordedRef.current) {
       matchRecordedRef.current = true;
       recordLyingFlatMatchResult({
@@ -5856,6 +6010,7 @@ export function LyingFlatGame({
   return (
     <div
       ref={dormRootRef}
+      data-dorm-root="true"
       data-px-theme="dorm"
       className="game-no-select relative flex h-full w-full select-none flex-col overflow-hidden bg-[#0a0914] text-[var(--px-fg)]"
     >

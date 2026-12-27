@@ -378,6 +378,7 @@ export function AdminDebugModal({
   // Password gate state
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const isMountedRef = useRef(true);
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -579,7 +580,25 @@ export function AdminDebugModal({
         aria-label="管理员验证"
         data-px-theme="cabin"
         className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#120d08]/72 p-3 pt-4 sm:items-center sm:p-4"
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          backdropDownRef.current =
+            e.button === 0 &&
+            e.target === e.currentTarget &&
+            modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          const shouldClose = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (
+            shouldClose &&
+            e.target === e.currentTarget &&
+            modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+          ) {
+            handleClose();
+          }
+        }}
         onPointerDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
       >
@@ -687,7 +706,25 @@ export function AdminDebugModal({
       aria-label="管理员作弊台"
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#120d08]/72 p-2.5 sm:p-4"
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          handleClose();
+        }
+      }}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
     >

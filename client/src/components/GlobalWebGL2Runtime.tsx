@@ -31,6 +31,7 @@ import {
   resolveWebGL2Lut,
   resolveWebGL2Transition,
 } from '../lib/webgl2/webgl2EffectsState';
+import { getFreshVisibleDialogs } from '../lib/externalDialogTracker';
 
 interface SurfaceGeometryCache {
   l: number;
@@ -392,8 +393,9 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.key === 'Escape') {
+        if (getFreshVisibleDialogs(true).some((el) => !el.hasAttribute('data-webgl2-panel'))) return;
         e.preventDefault();
         setPanelOpen(false);
       }
@@ -758,6 +760,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       if (scanTimeout !== null) return;
       scanTimeout = window.setTimeout(() => {
         scanTimeout = null;
+        syncOverlayVisibility();
         scanDom();
       }, 80);
     };
@@ -766,6 +769,39 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       for (const s of surfaces.values()) {
         s.geomDirty = true;
       }
+    };
+
+    const nodeTouchesCanvasOrSurface = (node: Node | null): boolean => {
+      if (!node) return false;
+      if (node instanceof HTMLCanvasElement) {
+        return node.getAttribute('data-webgl2-output') !== 'true';
+      }
+      if (node instanceof HTMLElement) {
+        if (node.getAttribute('data-webgl2-output') === 'true') return false;
+        if (
+          node.hasAttribute('data-webgl2-scene') ||
+          node.hasAttribute('data-webgl2-ignore')
+        ) {
+          return true;
+        }
+        for (const [src, s] of surfaces.entries()) {
+          if (
+            node === src ||
+            node === s.parentEl ||
+            node.contains(src) ||
+            (s.parentEl && s.parentEl.contains(node))
+          ) {
+            return true;
+          }
+        }
+        if (
+          node.childElementCount > 0 &&
+          node.querySelector('canvas:not([data-webgl2-output="true"])') !== null
+        ) {
+          return true;
+        }
+      }
+      return false;
     };
 
     const onWindowResize = () => {
@@ -793,13 +829,47 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     };
 
     const mo = new MutationObserver((records) => {
-      syncOverlayVisibility();
+      let shouldScan = false;
+      let geomDirty = false;
       for (const rec of records) {
         const target = rec.target as HTMLElement | null;
         if (target?.getAttribute?.('data-webgl2-output') === 'true') continue;
+        shouldScan = true;
+        if (!geomDirty) {
+          if (rec.type === 'attributes') {
+            if (
+              rec.attributeName?.startsWith('data-webgl2-') ||
+              nodeTouchesCanvasOrSurface(target)
+            ) {
+              geomDirty = true;
+            }
+          } else if (rec.type === 'childList') {
+            if (nodeTouchesCanvasOrSurface(target)) {
+              geomDirty = true;
+            } else {
+              for (let i = 0; i < rec.addedNodes.length; i++) {
+                if (nodeTouchesCanvasOrSurface(rec.addedNodes[i])) {
+                  geomDirty = true;
+                  break;
+                }
+              }
+              if (!geomDirty) {
+                for (let i = 0; i < rec.removedNodes.length; i++) {
+                  if (nodeTouchesCanvasOrSurface(rec.removedNodes[i])) {
+                    geomDirty = true;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      if (geomDirty) {
         markAllGeomDirty();
+      }
+      if (shouldScan) {
         scheduleScan();
-        return;
       }
     });
     mo.observe(document.body, {

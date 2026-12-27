@@ -2011,6 +2011,7 @@ function applyExpressionOverlay72(
 // Offscreen 72x96 Sprite Cache (All 17 Species x WalkPhases x Expressions)
 // ============================================================================
 
+const MAX_STORY_ACTOR_SPRITE_CACHE = 360;
 const cleanStoryBases = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const storyActorSpriteCache = new Map<string, HTMLCanvasElement>();
 
@@ -2024,7 +2025,11 @@ function getStoryActorSprite72x96(
   const outfitHex = outfitOverride || meta.defaultOutfit;
   const key = `${species}|${outfitHex}|${walkPhase}|${expr}`;
   const cached = storyActorSpriteCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    storyActorSpriteCache.delete(key);
+    storyActorSpriteCache.set(key, cached);
+    return cached;
+  }
 
   const raw = document.createElement('canvas');
   raw.width = HIRES_CHAR_W;
@@ -2067,9 +2072,19 @@ function getStoryActorSprite72x96(
 
   // 5. Single crisp 1px #21130d outer pixel outline!
   const outlined = applyHiResOutline(raw, OUTLINE);
+  raw.width = 0;
+  raw.height = 0;
 
-  if (storyActorSpriteCache.size > 360) {
-    storyActorSpriteCache.clear();
+  if (storyActorSpriteCache.size >= MAX_STORY_ACTOR_SPRITE_CACHE) {
+    const oldestKey = storyActorSpriteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const evicted = storyActorSpriteCache.get(oldestKey);
+      storyActorSpriteCache.delete(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
   }
   storyActorSpriteCache.set(key, outlined);
   return outlined;

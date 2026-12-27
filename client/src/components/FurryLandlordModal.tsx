@@ -1492,6 +1492,53 @@ function DramaticVfxOverlay({ banner }: { banner: BannerVfx | null }) {
   );
 }
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 // ============================================================================
 // 7. Main Modal Component
 // ============================================================================
@@ -1507,6 +1554,7 @@ export function FurryLandlordModal({
 }) {
   // Wallet & Session Stats
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const [coins, setCoins] = useState<number>(0);
   const [arenaId, setArenaId] = useState<ArenaId>('teahouse');
   const [phase, setPhase] = useState<GamePhase>('lobby');
@@ -2388,15 +2436,23 @@ export function FurryLandlordModal({
   const canPass = phase === 'playing' && currentTurn === 0 && !turnTransitioning && lastPlay !== null;
   const isPlayerTurn = currentTurn === 0 && !turnTransitioning;
 
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [open]);
+
   // Guarded keyboard shortcuts (Fullscreen-first Esc, Space/Enter Deal/Play, H Hint, P Pass, 0-3 Bid, C/Backspace Clear)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
-        if (e.repeat) return;
         if (showRules) {
           soundEngine.playClick();
           setShowRules(false);
@@ -2524,7 +2580,18 @@ export function FurryLandlordModal({
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }
@@ -2952,9 +3019,9 @@ export function FurryLandlordModal({
             {/* --------------------------------------------------------------- */}
             {/* MIDDLE ROW: LEFT AI · CENTER TRICK ARENA · RIGHT AI             */}
             {/* --------------------------------------------------------------- */}
-            <div className="relative z-10 my-1 grid flex-1 grid-cols-12 items-center gap-2 min-h-0">
+            <div className="relative z-10 my-1 grid flex-1 grid-cols-2 sm:grid-cols-12 items-center gap-2 min-h-0">
               {/* LEFT AI: Seat 2 (算盘狐·小九) */}
-              <div className="col-span-4 flex flex-col items-start gap-2 sm:col-span-3">
+              <div className="col-span-1 min-w-0 flex flex-col items-start gap-2 sm:col-span-3">
                 <div
                   className={`relative flex w-full max-w-[220px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 px-2 py-1.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 2 && phase !== 'settled'
@@ -2977,7 +3044,7 @@ export function FurryLandlordModal({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="whitespace-nowrap text-[11px] sm:text-xs font-black text-amber-100">
+                      <div className="truncate text-[11px] sm:text-xs font-black text-amber-100">
                         {seatMetas[2].name}
                       </div>
                       <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300/80">
@@ -3016,7 +3083,7 @@ export function FurryLandlordModal({
               </div>
 
               {/* CENTER PLAYED CARDS ZONE */}
-              <div className="col-span-4 flex min-h-[126px] flex-col items-center justify-center gap-1.5 sm:col-span-6">
+              <div className="col-span-2 order-3 flex min-h-[126px] flex-col items-center justify-center gap-1.5 sm:order-none sm:col-span-6">
                 {/* Left & Right AI's Played Cards Row */}
                 <div className="flex w-full items-center justify-between gap-2 px-1">
                   {/* Seat 2 (Left) Play */}
@@ -3098,7 +3165,7 @@ export function FurryLandlordModal({
               </div>
 
               {/* RIGHT AI: Seat 1 (豪爽棕熊·大壮) */}
-              <div className="col-span-4 flex flex-col items-end gap-2 sm:col-span-3">
+              <div className="col-span-1 min-w-0 flex flex-col items-end gap-2 sm:col-span-3">
                 <div
                   className={`relative flex w-full max-w-[220px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 px-2 py-1.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 1 && phase !== 'settled'
@@ -3121,7 +3188,7 @@ export function FurryLandlordModal({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="whitespace-nowrap text-[11px] sm:text-xs font-black text-amber-100">
+                      <div className="truncate text-[11px] sm:text-xs font-black text-amber-100">
                         {seatMetas[1].name}
                       </div>
                       <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300/80">

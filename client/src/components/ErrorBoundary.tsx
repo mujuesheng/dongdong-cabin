@@ -1,5 +1,6 @@
 import { Component, Fragment, createRef, type ErrorInfo, type ReactNode } from 'react';
 import { exportCompactSyncCode } from '../lib/saveSyncCodec';
+import { buildSaveBackupEnvelope, isManagedSaveKey } from '../utils/saveIntegrity';
 
 function getEffectiveZIndex(el: HTMLElement): number {
   let maxZ = 0;
@@ -74,7 +75,12 @@ function collectEmergencyBackupJson(): { jsonText: string; keyCount: number } {
       const storage = window.localStorage;
       for (let i = 0; i < storage.length; i += 1) {
         const key = storage.key(i);
-        if (!key || (!key.startsWith('dongdong_') && !key.startsWith('furry_town_'))) {
+        if (
+          !key ||
+          !isManagedSaveKey(key) ||
+          key === 'dongdong_demidovich_ai_cfg_v1' ||
+          key.startsWith('furry_town_slot_')
+        ) {
           continue;
         }
         const val = storage.getItem(key);
@@ -86,14 +92,8 @@ function collectEmergencyBackupJson(): { jsonText: string; keyCount: number } {
       // Ignore storage access errors
     }
   }
-  const payload = {
-    version: 1,
-    app: 'dongdong-cabin',
-    exportedAt: new Date().toISOString(),
-    data,
-  };
   return {
-    jsonText: JSON.stringify(payload, null, 2),
+    jsonText: buildSaveBackupEnvelope(data),
     keyCount: Object.keys(data).length,
   };
 }
@@ -189,12 +189,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   private handleEscapeKeyDown = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229) return;
     if (e.key !== 'Escape') return;
     if (!this.props.overlay || !this.state.hasError) return;
     const dismiss = this.props.onClose || this.props.onReset;
     if (!dismiss) return;
-    if (hasHigherVisibleDialogAbove(this.overlayRef.current, 50)) return;
+    if (hasHigherVisibleDialogAbove(this.overlayRef.current, 95)) return;
     e.preventDefault();
     e.stopPropagation();
     this.rescueGen += 1;
@@ -311,7 +311,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         : '刚刚遇到了一点意外波动，别担心，你的小屋进度与存档完好无损。';
 
     const containerClass = overlay
-      ? 'fixed inset-0 z-50 flex items-center justify-center bg-[#140c07]/80 p-4 backdrop-blur-xs'
+      ? 'fixed inset-0 z-[95] flex items-center justify-center bg-[#140c07]/80 p-4 backdrop-blur-xs'
       : compact
         ? 'mx-auto flex w-full max-w-md items-center justify-center p-3'
         : 'mx-auto flex h-full min-h-[55vh] w-full items-center justify-center p-4 sm:p-6';
@@ -319,6 +319,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div
         ref={overlay ? this.overlayRef : undefined}
+        data-px-theme="cabin"
         className={containerClass}
         role={overlay ? 'dialog' : 'alert'}
         aria-modal={overlay ? 'true' : undefined}
@@ -326,6 +327,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         aria-live={overlay ? undefined : 'polite'}
       >
         <div
+          data-px-theme="cabin"
           role={overlay ? 'alert' : undefined}
           aria-live={overlay ? 'polite' : undefined}
           className={`stardew-wood relative w-full ${

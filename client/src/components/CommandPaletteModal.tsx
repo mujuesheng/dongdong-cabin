@@ -6,6 +6,67 @@ import { TOWN_ACHIEVEMENTS } from '../lib/townAchievements';
 import { getWorldZoneLockInfo, loadMainStoryState } from '../lib/mainStoryScript';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const rawDialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
+    )
+  );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (
+      !dlg.isConnected ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 export type CommandActionId =
   | 'arcade'
   | 'trophy'
@@ -591,8 +652,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:backup',
     kind: 'action',
     actionId: 'backup',
-    title: '全站存档备份与迁移舱',
-    subtitle: `一键导出 / 恢复全站角色、${TOWN_ACHIEVEMENTS.length} 项成就、蜜罐币、挂画与 ${EDITION.hasStudyFeatures ? 29 : 25} 款游戏存档 JSON`,
+    title: `${EDITION.isPureGame ? '全镇' : '全站'}存档备份与迁移舱`,
+    subtitle: `一键导出 / 恢复${EDITION.isPureGame ? '全镇' : '全站'}角色、${TOWN_ACHIEVEMENTS.length} 项成就、蜜罐币、挂画与 ${EDITION.hasStudyFeatures ? 29 : 25} 款游戏存档 JSON`,
     category: '系统工具',
     keywords: 'save backup export import json restore settings cundang beifen shezhi xitong daochu daoru qianyi 备份 存档 设置 系统设置 导出 导入 恢复 迁移 数据',
   },
@@ -1077,8 +1138,10 @@ export function CommandPaletteModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(dialogRef.current)) return;
 
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -1108,6 +1171,7 @@ export function CommandPaletteModal({
       }
 
       if (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.repeat) return;
         const target = e.target as HTMLElement | null;
         const insideDialog = Boolean(target && dialogRef.current?.contains(target));
         if (insideDialog && target?.closest('button:not([role="option"])')) {
@@ -1228,7 +1292,7 @@ export function CommandPaletteModal({
       aria-modal="true"
       aria-label="快捷传送"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;
