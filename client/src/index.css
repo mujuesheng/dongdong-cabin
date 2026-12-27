@@ -264,6 +264,50 @@
   .dark .katex {
     color: #111827 !important;
   }
+  .study-code-block,
+  .prose div:has(> pre),
+  .prose pre {
+    background: #f3f4f6 !important;
+    border-color: #d4d4d8 !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+  }
+  .hljs {
+    color: #111827 !important;
+    background: #f3f4f6 !important;
+  }
+  .hljs-comment,
+  .hljs-quote {
+    color: #4b5563 !important;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-subst {
+    color: #6d28d9 !important;
+  }
+  .hljs-number,
+  .hljs-literal,
+  .hljs-variable,
+  .hljs-template-variable {
+    color: #b45309 !important;
+  }
+  .hljs-string,
+  .hljs-doctag {
+    color: #047857 !important;
+  }
+  .hljs-title,
+  .hljs-section,
+  .hljs-selector-id,
+  .hljs-type,
+  .hljs-class .hljs-title,
+  .hljs-built_in {
+    color: #1d4ed8 !important;
+  }
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-name {
+    color: #be185d !important;
+  }
 }
 
 /* Cozy Cabin & Interactive Room Animations */
@@ -659,7 +703,8 @@
   .anim-style-rainbow,
   .animate-pulse,
   .animate-bounce,
-  .animate-spin {
+  .animate-spin,
+  .animate-ping {
     animation: none !important;
   }
 

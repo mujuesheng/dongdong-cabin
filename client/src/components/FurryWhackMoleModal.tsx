@@ -2602,7 +2602,7 @@ export function FurryWhackMoleModal({
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
                       [P] 继续 · [R] 重开
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
                       {currentModeCfg.name} · 得分 {hud.score.toLocaleString()} · 剩余 {hud.timeLeft.toFixed(1)}s
                     </p>
                     <div className="mt-4 flex flex-wrap justify-center gap-2">

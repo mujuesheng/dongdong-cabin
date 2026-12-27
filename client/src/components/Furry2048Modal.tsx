@@ -1220,7 +1220,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1278,6 +1278,15 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         }
         .f2048-score-pop {
           animation: f2048ScorePop 750ms ease-out forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .f2048-spawn,
+          .f2048-merge,
+          .f2048-shake,
+          .f2048-toast,
+          .f2048-score-pop {
+            animation: none !important;
+          }
         }
         .f2048-board-stage {
           width: 100%;
@@ -1407,7 +1416,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                   {lastScoreGain && (
                     <span
                       key={lastScoreGain.id}
-                      className="f2048-score-pop pointer-events-none absolute -top-1 right-2 text-xs font-black text-amber-300"
+                      className="f2048-score-pop pointer-events-none absolute -top-1 right-2 text-xs font-black tabular-nums text-amber-300"
                     >
                       +{lastScoreGain.amount}
                     </span>
@@ -1418,7 +1427,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] px-2.5 py-1.5 min-w-0">
                   <div className="flex items-center gap-1 text-[10px] font-bold text-violet-200/85">
                     <Flame className="w-3 h-3 text-amber-300 shrink-0" />
-                    <span className="truncate">本局最高 · {moves}步</span>
+                    <span className="truncate tabular-nums">本局最高 · {moves}步</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-100 truncate">
                     <PixelUiIcon
@@ -1427,7 +1436,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     />
                     <span className="truncate">{currentMaxTier.shortName}</span>
                     {runCoinsEarned > 0 && (
-                      <span className="inline-flex items-center gap-0.5 border border-amber-300/60 bg-amber-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200 shrink-0">
+                      <span className="inline-flex items-center gap-0.5 border border-amber-300/60 bg-amber-950 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-amber-200 shrink-0">
                         <span>+{runCoinsEarned}</span>
                         <PixelUiIcon name="honey" size={11} />
                       </span>

@@ -83,9 +83,12 @@ function getNodeText(node: React.ReactNode): string {
 function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
@@ -97,13 +100,16 @@ function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
     const text = getNodeText(children);
     try {
       await navigator.clipboard.writeText(text);
+      if (!mountedRef.current) return;
       setCopied(true);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
       copyTimerRef.current = window.setTimeout(() => {
         copyTimerRef.current = null;
-        setCopied(false);
+        if (mountedRef.current) {
+          setCopied(false);
+        }
       }, 1800);
     } catch {
       // Ignore clipboard failures
@@ -111,7 +117,7 @@ function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="group relative my-4 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-sm">
+    <div className="study-code-block group relative my-4 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-sm">
       <button
         type="button"
         onClick={handleCopy}

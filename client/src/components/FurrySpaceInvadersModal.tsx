@@ -3006,7 +3006,7 @@ export function FurrySpaceInvadersModal({
       role="dialog"
       aria-modal="true"
       aria-label="星穹像素弹幕防御战"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&

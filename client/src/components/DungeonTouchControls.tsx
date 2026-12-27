@@ -146,8 +146,7 @@ function isFinePointerNonTouchDesktop(): boolean {
   const isCoarse =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse)').matches;
-  const touchPoints = typeof navigator !== 'undefined' ? (navigator.maxTouchPoints ?? 0) : 0;
-  return !isCoarse && touchPoints === 0;
+  return !isCoarse;
 }
 
 function readPersistedTouchPref(mode: 'dungeon' | 'dorm'): boolean | null {
@@ -1745,18 +1744,18 @@ export function DungeonTouchControls({
                 type="button"
                 onClick={() => setToolbarAtBottom((v) => !v)}
                 title="切换工具栏停靠在顶部或底部，避免遮挡目标区域"
-                className="px-btn !min-h-[26px] !px-2 text-[10px]"
+                className="px-btn !min-h-[36px] !px-2.5 text-[11px]"
               >
-                <Move className="h-3 w-3" />
+                <Move className="h-3.5 w-3.5" />
                 {toolbarAtBottom ? '移至顶部' : '移至底部'}
               </button>
               <button
                 type="button"
                 onClick={handleCancelEdit}
                 aria-label="取消并退出布局编辑"
-                className="px-btn px-btn-icon !min-h-[26px] !w-[26px] !h-[26px]"
+                className="px-btn px-btn-icon !min-h-[36px] !min-w-[36px] !w-[36px] !h-[36px]"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -1778,7 +1777,7 @@ export function DungeonTouchControls({
                     setSelectedId(cid);
                   }}
                   data-active={active ? 'true' : undefined}
-                  className={`px-btn !min-h-[24px] !px-2 !py-0.5 text-[10px] ${
+                  className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] ${
                     active ? 'px-btn-accent' : ''
                   }`}
                 >
@@ -1802,7 +1801,7 @@ export function DungeonTouchControls({
                 <button
                   type="button"
                   onClick={() => updateSelectedScale(selectedSlot.scale - 0.05)}
-                  className="px-btn !min-h-[22px] !px-1.5 !py-0 text-[11px]"
+                  className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs"
                 >
                   −
                 </button>
@@ -1814,12 +1813,12 @@ export function DungeonTouchControls({
                   step={5}
                   value={Math.round(selectedSlot.scale * 100)}
                   onChange={(e) => updateSelectedScale(Number(e.target.value) / 100)}
-                  className="h-1.5 flex-1 cursor-pointer accent-[#b47822]"
+                  className="h-2 flex-1 cursor-pointer accent-[#b47822]"
                 />
                 <button
                   type="button"
                   onClick={() => updateSelectedScale(selectedSlot.scale + 0.05)}
-                  className="px-btn !min-h-[22px] !px-1.5 !py-0 text-[11px]"
+                  className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs"
                 >
                   +
                 </button>
@@ -1827,7 +1826,7 @@ export function DungeonTouchControls({
                   type="button"
                   onClick={handleResetSingle}
                   title="仅重置当前选中按键的位置与大小"
-                  className="px-btn !min-h-[22px] !px-1.5 !py-0 text-[10px]"
+                  className="px-btn !min-h-[36px] !px-2.5 !py-0 text-[11px]"
                 >
                   复原
                 </button>
@@ -1861,7 +1860,7 @@ export function DungeonTouchControls({
                       ),
                     }))
                   }
-                  className="h-1.5 flex-1 cursor-pointer accent-[#248f55]"
+                  className="h-2 flex-1 cursor-pointer accent-[#248f55]"
                 />
                 {/* Fine 1% D-pad nudge */}
                 <div className="flex items-center gap-1" title="微调当前按键位置">
@@ -1869,33 +1868,33 @@ export function DungeonTouchControls({
                     type="button"
                     aria-label="微调左移"
                     onClick={() => nudgeSelectedPos(-0.01, 0)}
-                    className="px-btn !min-h-[22px] !px-1 !py-0"
+                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
                   >
-                    <ArrowLeft className="h-3 w-3" />
+                    <ArrowLeft className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     aria-label="微调上移"
                     onClick={() => nudgeSelectedPos(0, -0.01)}
-                    className="px-btn !min-h-[22px] !px-1 !py-0"
+                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
                   >
-                    <ArrowUp className="h-3 w-3" />
+                    <ArrowUp className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     aria-label="微调下移"
                     onClick={() => nudgeSelectedPos(0, 0.01)}
-                    className="px-btn !min-h-[22px] !px-1 !py-0"
+                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
                   >
-                    <ArrowDown className="h-3 w-3" />
+                    <ArrowDown className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     aria-label="微调右移"
                     onClick={() => nudgeSelectedPos(0.01, 0)}
-                    className="px-btn !min-h-[22px] !px-1 !py-0"
+                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
                   >
-                    <ArrowRight className="h-3 w-3" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -1915,7 +1914,7 @@ export function DungeonTouchControls({
                     title={preset.desc}
                     data-active={isActive ? 'true' : undefined}
                     onClick={() => handleApplyPreset(preset.id)}
-                    className={`px-btn !min-h-[26px] !px-2 !py-0.5 text-[10px] ${
+                    className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] ${
                       isActive ? 'px-btn-accent' : ''
                     }`}
                   >
@@ -1927,9 +1926,9 @@ export function DungeonTouchControls({
                 type="button"
                 title="将当前自定义布局左右水平镜像（左手/右手快速互换）"
                 onClick={handleMirrorHorizontally}
-                className="px-btn !min-h-[26px] !px-2 !py-0.5 text-[10px]"
+                className="px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px]"
               >
-                <ArrowLeftRight className="h-3 w-3" />
+                <ArrowLeftRight className="h-3.5 w-3.5" />
                 <span>左右镜像</span>
               </button>
             </div>
@@ -1938,22 +1937,22 @@ export function DungeonTouchControls({
               <button
                 type="button"
                 onClick={handleResetAll}
-                className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                className="px-btn !min-h-[36px] !px-2.5 text-[11px]"
               >
-                <RotateCcw className="h-3 w-3" />
+                <RotateCcw className="h-3.5 w-3.5" />
                 全部重置
               </button>
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                className="px-btn !min-h-[36px] !px-3 text-[11px]"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={handleSaveLayout}
-                className="px-touch-pill px-touch-herb !px-3 !py-1.5 text-[11px]"
+                className="px-touch-pill px-touch-herb !min-h-[36px] !px-3.5 !py-1.5 text-[11px]"
               >
                 <Check className="h-3.5 w-3.5" />
                 保存布局

@@ -3287,7 +3287,7 @@ export function FurryRhythmModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素节奏大师"

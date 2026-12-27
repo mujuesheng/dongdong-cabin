@@ -116,9 +116,12 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
   const copyTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
@@ -355,6 +358,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     if (!game.account_id) return;
     try {
       await navigator.clipboard.writeText(game.account_id);
+      if (!mountedRef.current) return;
       setCopiedId(game.id);
       notify(`已复制 ${game.name} 账号：${game.account_id}`);
       if (copyTimerRef.current !== null) {
@@ -362,9 +366,12 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       }
       copyTimerRef.current = window.setTimeout(() => {
         copyTimerRef.current = null;
-        setCopiedId(null);
+        if (mountedRef.current) {
+          setCopiedId(null);
+        }
       }, 2000);
     } catch {
+      if (!mountedRef.current) return;
       notify('复制失败，请手动选中复制', 'error');
     }
   };
@@ -428,9 +435,9 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         >
           {/* Header */}
           <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <HeaderIcon className="h-4 w-4 shrink-0 text-[#f5cd6e]" />
-              <h2 className="text-sm font-black sm:text-base">
+              <h2 className="truncate text-sm font-black sm:text-base">
                 {modalHeader.title}
               </h2>
             </div>

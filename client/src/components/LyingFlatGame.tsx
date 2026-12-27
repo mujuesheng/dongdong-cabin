@@ -1061,6 +1061,26 @@ export function LyingFlatGame({
   };
 
   // Mobile / Touch Thumbstick + Collapsed Top Utility Menu State
+  const DORM_TOUCH_PREF_KEY = 'dongdong_dorm_touch_pref_v1';
+  const readDormTouchPref = (): boolean | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = window.localStorage.getItem(DORM_TOUCH_PREF_KEY);
+      if (raw === '1' || raw === 'true') return true;
+      if (raw === '0' || raw === 'false') return false;
+    } catch {
+      // Ignore storage access errors in private/restricted environments
+    }
+    return null;
+  };
+  const writeDormTouchPref = (enabled: boolean) => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(DORM_TOUCH_PREF_KEY, enabled ? '1' : '0');
+    } catch {
+      // Ignore storage access errors in private/restricted environments
+    }
+  };
   const detectTouchOrCompactViewport = () => {
     if (typeof window === 'undefined') return false;
     const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
@@ -1069,12 +1089,12 @@ export function LyingFlatGame({
     return hasCoarsePointer;
   };
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
-    detectTouchOrCompactViewport
+    () => readDormTouchPref() ?? detectTouchOrCompactViewport()
   );
   const [editingTouchLayout, setEditingTouchLayout] = useState(false);
   const editingTouchLayoutRef = useRef(editingTouchLayout);
   editingTouchLayoutRef.current = editingTouchLayout;
-  const touchUserOverrodeRef = useRef(false);
+  const touchUserOverrodeRef = useRef<boolean>(readDormTouchPref() !== null);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
   const [cameraDockCollapsed, setCameraDockCollapsed] = useState(true);
   const topMenuOpenRef = useRef(topMenuOpen);
@@ -1113,6 +1133,7 @@ export function LyingFlatGame({
     touchUserOverrodeRef.current = true;
     setTouchControlsEnabled((prev) => {
       const next = !prev;
+      writeDormTouchPref(next);
       if (!next) {
         clearTouchMovementKeys();
         setEditingTouchLayout(false);
@@ -1123,6 +1144,7 @@ export function LyingFlatGame({
 
   const openTouchLayoutEditor = useCallback(() => {
     touchUserOverrodeRef.current = true;
+    writeDormTouchPref(true);
     setTouchControlsEnabled(true);
     setTopMenuOpen(false);
     clearTouchMovementKeys();
@@ -6144,7 +6166,7 @@ export function LyingFlatGame({
           id: 'spectate',
           emoji: '◆',
           label: '切视角',
-          accentClass: 'border-indigo-300/75 bg-slate-950/75 text-indigo-100',
+          accentClass: 'border-indigo-300/75 bg-[var(--px-badge-bg)] text-indigo-100',
           onPress: handleCycleSpectateTarget,
         },
       ]
@@ -6162,7 +6184,7 @@ export function LyingFlatGame({
             id: 'spectate',
             emoji: '◆',
             label: '切视角',
-            accentClass: 'border-sky-300/75 bg-slate-950/75 text-sky-100',
+            accentClass: 'border-sky-300/75 bg-[var(--px-badge-bg)] text-sky-100',
             onPress: handleCycleSpectateTarget,
           },
         ]
@@ -6171,7 +6193,7 @@ export function LyingFlatGame({
             id: 'spectate',
             emoji: '◆',
             label: '切视角',
-            accentClass: 'border-sky-300/75 bg-slate-950/75 text-sky-100',
+            accentClass: 'border-sky-300/75 bg-[var(--px-badge-bg)] text-sky-100',
             onPress: handleCycleSpectateTarget,
           },
           {
@@ -6779,7 +6801,7 @@ export function LyingFlatGame({
               viewBox={`0 0 ${MAP_COLS} ${MAP_ROWS}`}
               width={164}
               height={116}
-              className="block h-auto w-[112px] rounded-md border border-slate-800 bg-[#0d1020] lg:w-[164px]"
+              className="block h-auto w-[112px] rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] lg:w-[164px]"
             >
               {/* Corridor faint grid guide (map-aware) */}
               {hud.mapId === 'twin_manor' ? (
@@ -6912,7 +6934,7 @@ export function LyingFlatGame({
                 />
               </g>
             </svg>
-            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[11px] font-bold text-slate-400">
+            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[11px] font-bold text-[var(--px-muted)]">
               <span className="inline-flex items-center gap-0.5">
                 <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
                 猎梦者
@@ -7043,7 +7065,7 @@ export function LyingFlatGame({
                           ? sk.activeBtnClass
                           : isReady
                             ? sk.readyBtnClass
-                            : 'border-slate-700/85 bg-slate-900/90 text-slate-300'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] text-[var(--px-muted)]'
                       }`}
                     >
                       {/* Live recharge background sweep */}
@@ -7057,10 +7079,10 @@ export function LyingFlatGame({
                       <div className="relative z-10 flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-black ${
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border text-[11px] font-black ${
                               isReady || isActive
                                 ? sk.keycapReadyClass
-                                : 'border-slate-600 bg-slate-950 text-slate-400'
+                                : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-muted)]'
                             }`}
                           >
                             {sk.key}
@@ -7071,20 +7093,20 @@ export function LyingFlatGame({
                           </span>
                         </div>
                         {isWaiting ? (
-                          <span className="rounded-full border border-slate-600/80 bg-slate-950/80 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-slate-400">
+                          <span className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] font-black tabular-nums text-[var(--px-muted)]">
                             {hud.countdownSec}s
                           </span>
                         ) : isActive ? (
-                          <span className="rounded-full border border-amber-200/90 bg-amber-300/25 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-amber-100">
+                          <span className="rounded-[2px] border border-amber-200/90 bg-amber-300/25 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-amber-100">
                             {sk.activeLabel} {activeText}
                           </span>
                         ) : isOnCd ? (
-                          <span className="rounded-full border border-slate-600/80 bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-rose-200">
+                          <span className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-rose-200">
                             {cdText}
                           </span>
                         ) : (
                           <span
-                            className={`rounded-full border px-1.5 py-0.5 text-[11px] font-black tracking-wide ${sk.readyBadgeClass}`}
+                            className={`rounded-[2px] border px-1.5 py-0.5 text-[11px] font-black tracking-wide ${sk.readyBadgeClass}`}
                           >
                             就绪!
                           </span>
@@ -7092,7 +7114,7 @@ export function LyingFlatGame({
                       </div>
 
                       <div className="relative z-10 mt-0.5 flex items-center justify-between gap-1 text-[11px] font-bold">
-                        <span className={isReady || isActive ? 'opacity-90' : 'text-slate-400'}>
+                        <span className={isReady || isActive ? 'opacity-90' : 'text-[var(--px-muted)]'}>
                           {sk.desc}
                         </span>
                         {isActive && isOnCd && (
@@ -7101,11 +7123,11 @@ export function LyingFlatGame({
                       </div>
 
                       {/* Bottom live visual cooldown fill progress bar */}
-                      <div className="relative z-10 mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-950/90">
+                      <div className="relative z-10 mt-1 h-1.5 w-full overflow-hidden rounded-[1px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)]">
                         <div
-                          className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+                          className={`h-full transition-[width] duration-100 ease-linear ${
                             isReady
-                              ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                              ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200 shadow-[inset_0_1px_0_#d1fae5]'
                               : sk.barFillClass
                           }`}
                           style={{ width: `${fillPct}%` }}
@@ -7164,8 +7186,8 @@ export function LyingFlatGame({
                           [Q][E][R][F] 速建 · [Esc] 取消
                         </span>
                         {buildPreview && (
-                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/80 px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
-                            <span className="whitespace-nowrap text-slate-200">{previewName}</span>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
+                            <span className="whitespace-nowrap text-[var(--px-fg)]">{previewName}</span>
                             <span className="whitespace-nowrap text-emerald-300">
                               {buildPreview.deltaLabel}
                             </span>
@@ -7292,7 +7314,7 @@ export function LyingFlatGame({
                       </span>
                       {upgradePreview ? (
                         <>
-                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
                             <span className="whitespace-nowrap text-emerald-300">
                               {upgradePreview.deltaLabel}
                             </span>
@@ -7403,7 +7425,7 @@ export function LyingFlatGame({
                         <span>{title}</span>
                       </span>
                       {upgradePreview && (
-                        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
+                        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
                           <span className="whitespace-nowrap text-emerald-300">
                             {upgradePreview.deltaLabel}
                           </span>
@@ -7668,7 +7690,7 @@ export function LyingFlatGame({
 
                       {/* Live Door HP Mini Bar + % */}
                       <div className="mt-1 flex items-center gap-1.5">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-slate-950/80">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-[1px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)]">
                           <div
                             className={`h-full transition-[width] duration-150 ${
                               doorHpPct < 30
@@ -7755,7 +7777,7 @@ export function LyingFlatGame({
                         )}
                       </div>
 
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] bg-slate-950/80">
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)]">
                         <div
                           className={`h-full transition-[width] duration-100 ease-linear ${
                             repairOnCd

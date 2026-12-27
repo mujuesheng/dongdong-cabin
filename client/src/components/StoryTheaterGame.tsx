@@ -208,11 +208,11 @@ const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
 };
 
 function resolveStoryPxTheme(bookId?: string): string {
-  if (!bookId) return 'cabin';
+  if (!bookId) return 'mystery';
   if (bookId === 'gaokao') return 'school';
   if (bookId === 'zhenjiaqianjin' || bookId === 'zhenjia') return 'zhaosheng';
   if (bookId === 'moshi') return 'fortress';
-  return 'cabin';
+  return 'mystery';
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -1829,8 +1829,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   // Touch D-Pad helper bindings
   const bindHoldKey = (dir: 'up' | 'down' | 'left' | 'right') => ({
-    onPointerDown: (e: React.PointerEvent) => {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
       liveRef.current.walkTarget = null;
       liveRef.current.keys[dir] = true;
     },
@@ -1843,6 +1846,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     onPointerCancel: () => {
       liveRef.current.keys[dir] = false;
     },
+    onLostPointerCapture: () => {
+      liveRef.current.keys[dir] = false;
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
   // ============================================================================
@@ -1924,7 +1931,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   </div>
                   {unlocked ? (
                     <>
-                      <div className="text-xs font-black text-[var(--px-badge-fg)] sm:text-sm">{entry.title}</div>
+                      <div className="text-xs font-black text-[var(--px-fg)] sm:text-sm">{entry.title}</div>
                       <p className="mt-1 text-xs leading-snug text-[var(--px-fg)]">{entry.desc}</p>
                       <div className="mt-1.5 flex items-start gap-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                         <PixelUiIcon name="sparkle" size={12} className="mt-0.5 shrink-0" />
@@ -2177,7 +2184,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     <div className="px-plate !py-0.5 !text-[10px]">
                       领衔主演
                     </div>
-                    <div className="mt-1 text-base font-extrabold text-[var(--px-badge-fg)] [@media(max-height:460px)]:text-sm">
+                    <div className="mt-1 text-base font-extrabold text-[var(--px-fg)] [@media(max-height:460px)]:text-sm">
                       {book.protagonistName}
                     </div>
                     <div className="text-xs text-[var(--px-muted)] [@media(max-height:460px)]:text-[11px]">{book.protagonistSpeciesLabel}</div>
@@ -2342,7 +2349,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </div>
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
               <div className="text-center">
-                <h2 className="text-lg font-black text-[var(--px-badge-fg)] sm:text-2xl [@media(max-height:660px)]:text-lg">
+                <h2 className="text-lg font-black text-[var(--px-fg)] sm:text-2xl [@media(max-height:660px)]:text-lg">
                   {book.endingTitle}
                 </h2>
                 <p className="mt-0.5 text-xs font-semibold text-[var(--px-muted)] sm:text-sm [@media(max-height:660px)]:text-xs">
@@ -2959,7 +2966,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('up')}
-                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
+                className="px-btn px-btn-icon pointer-events-auto touch-none select-none min-h-[38px] min-w-[38px]"
                 aria-label="向上移动"
               >
                 <ChevronUp className="h-4 w-4" />
@@ -2968,7 +2975,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('left')}
-                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
+                className="px-btn px-btn-icon pointer-events-auto touch-none select-none min-h-[38px] min-w-[38px]"
                 aria-label="向左移动"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -2976,7 +2983,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('down')}
-                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
+                className="px-btn px-btn-icon pointer-events-auto touch-none select-none min-h-[38px] min-w-[38px]"
                 aria-label="向下移动"
               >
                 <ChevronDown className="h-4 w-4" />
@@ -2984,7 +2991,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('right')}
-                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
+                className="px-btn px-btn-icon pointer-events-auto touch-none select-none min-h-[38px] min-w-[38px]"
                 aria-label="向右移动"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -3267,7 +3274,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               {/* Current Act Status & System Note / Walk Hint */}
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span className="font-black text-[var(--px-badge-fg)]">
+                  <span className="font-black text-[var(--px-fg)]">
                     第 {actIndex + 1}/{book.acts.length} 幕 · {currentAct?.title}
                   </span>
                   <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px]">

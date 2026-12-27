@@ -803,8 +803,8 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex items-center justify-between px-3.5 py-2.5">
-          <div className="flex items-center gap-2.5">
+        <div className="px-modal-head flex items-center justify-between gap-2 px-3.5 py-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <StorySpeakerPortrait
               speakerId="rf_cui"
               speakerName="崔铭哲"
@@ -812,16 +812,16 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
               size="sm"
               tone="amber"
             />
-            <div>
-              <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)]">
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)]">
                 RF崔铭哲 · 星弦魔法杂货铺 & 吟游治愈台
               </h2>
-              <div className="text-[10px] font-bold text-sky-200/85">
+              <div className="truncate text-[10px] font-bold text-sky-200/85">
                 蓝白金瞳魔导狼店主 · 售卖奇趣魔法小物 · 弹唱治愈吟游曲
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <span className="px-plate text-xs font-black text-amber-200">
               <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>

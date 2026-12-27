@@ -494,7 +494,7 @@ export function TownTrophyHallModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={EDITION.isPureGame ? '福瑞小镇全站成就殿堂' : '东东小镇全站成就殿堂'}
+      aria-label={EDITION.isPureGame ? '福瑞小镇全镇成就殿堂' : '东东小镇全站成就殿堂'}
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&

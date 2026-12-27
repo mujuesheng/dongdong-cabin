@@ -439,9 +439,13 @@ export function GameSettingsModal({
   const initialOpenOnMountRef = useRef(open);
   const sfxTestTimerRef = useRef<number | null>(null);
   const lastSfxPreviewAtRef = useRef<number>(0);
+  const mountedRef = useRef(true);
+  const fullscreenBusyRef = useRef(false);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (sfxTestTimerRef.current !== null) {
         window.clearTimeout(sfxTestTimerRef.current);
         sfxTestTimerRef.current = null;
@@ -677,9 +681,17 @@ export function GameSettingsModal({
   );
 
   const handleToggleFullscreen = useCallback(async () => {
+    if (fullscreenBusyRef.current) return;
+    fullscreenBusyRef.current = true;
     playTactileClick();
-    const next = await toggleAppFullscreen();
-    setFullscreen(next);
+    try {
+      const next = await toggleAppFullscreen();
+      if (mountedRef.current) {
+        setFullscreen(next);
+      }
+    } finally {
+      fullscreenBusyRef.current = false;
+    }
   }, [playTactileClick]);
 
   const handleApplyKeybindPreset = useCallback(
@@ -732,7 +744,7 @@ export function GameSettingsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75 safe-modal-pad"
       role="dialog"
       aria-modal="true"
       aria-labelledby="game-settings-center-title"

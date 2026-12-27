@@ -912,14 +912,12 @@ export function WorldMapModal({
     const active = getCurrentActiveStoryNode(mainStoryState);
     if (!active) return null;
     const status = getStoryNodeStatus(active.id, mainStoryState);
-    const primaryLock = getWorldZoneLockInfo(active.targetZone, mainStoryState);
     let targetZone: WorldZone = active.targetZone;
-    if (!primaryLock.unlocked) {
-      if (status === 'active_gated' && active.gate.type !== 'none') {
-        targetZone = active.gate.targetZone;
-      } else {
-        return null;
-      }
+    if (status === 'active_gated' && active.gate.type !== 'none') {
+      targetZone = active.gate.targetZone;
+    } else {
+      const primaryLock = getWorldZoneLockInfo(active.targetZone, mainStoryState);
+      if (!primaryLock.unlocked) return null;
     }
     const lockInfo = getWorldZoneLockInfo(targetZone, mainStoryState);
     if (!lockInfo.unlocked) return null;

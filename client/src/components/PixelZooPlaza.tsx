@@ -1707,7 +1707,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         gp.sprint = false;
         liveRef.current.keys.delete('gp_sprint');
       }
-    });
+    }, { claimDirectInput: true });
 
     return () => {
       unsubscribe();
@@ -1989,7 +1989,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       </div>
 
       {/* Floating Crisp Pixel-Bevel Top HUD Bar */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 pt-[max(0.65rem,env(safe-area-inset-top))]">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 pt-[max(0.65rem,var(--safe-top))] pr-[max(0.75rem,var(--safe-right))] pl-[max(0.75rem,var(--safe-left))]">
         <div className="px-hud-bar pointer-events-auto flex min-w-0 items-center gap-1.5">
           <button
             type="button"

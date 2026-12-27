@@ -2628,6 +2628,14 @@ export function FurryLandlordModal({
         .landlord-particle { animation: landlordParticleBurst 1.35s ease-out forwards; }
         .landlord-table-shake { animation: landlordTableShake 0.48s ease-in-out; }
         .landlord-flash { animation: landlordFlash 0.65s ease-out forwards; }
+        @media (prefers-reduced-motion: reduce) {
+          .landlord-banner-pop,
+          .landlord-particle,
+          .landlord-table-shake,
+          .landlord-flash {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       <div

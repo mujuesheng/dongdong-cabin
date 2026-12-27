@@ -971,6 +971,7 @@ export function FurryBubbleShooterModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const [walletCoins, setWalletCoins] = useState<number>(() => getTownHoneyCoins());
@@ -1591,15 +1592,36 @@ export function FurryBubbleShooterModal({
 
     const onBlur = () => {
       stateRef.current.keys = { left: false, right: false };
+      activePointerIdRef.current = null;
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stateRef.current.keys = { left: false, right: false };
+        activePointerIdRef.current = null;
+      }
+    };
+
+    const onWindowPointerEnd = (e: PointerEvent) => {
+      if (activePointerIdRef.current !== null && e.pointerId === activePointerIdRef.current) {
+        activePointerIdRef.current = null;
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('pointerup', onWindowPointerEnd);
+    window.addEventListener('pointercancel', onWindowPointerEnd);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      activePointerIdRef.current = null;
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pointerup', onWindowPointerEnd);
+      window.removeEventListener('pointercancel', onWindowPointerEnd);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [advanceNextStage, fireBubble, onClose, open, playSfx, startEndlessRun, startStageRun, swapBubbles, togglePause]);
 
@@ -2623,7 +2645,7 @@ export function FurryBubbleShooterModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星光泡泡龙"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2748,33 +2770,57 @@ export function FurryBubbleShooterModal({
                   ref={canvasRef}
                   width={CANVAS_W}
                   height={CANVAS_H}
-                  onMouseMove={(e) => updateAimFromClientPoint(e.clientX, e.clientY)}
-                  onMouseDown={(e) => {
-                    if (e.button === 0) {
+                  onPointerMove={(e) => {
+                    if (e.pointerType === 'mouse' || activePointerIdRef.current === e.pointerId) {
+                      updateAimFromClientPoint(e.clientX, e.clientY);
+                    }
+                  }}
+                  onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse') {
+                      if (e.button !== 0) return;
                       updateAimFromClientPoint(e.clientX, e.clientY);
                       if (stateRef.current.phase === 'playing') {
                         fireBubble();
                       }
+                      return;
+                    }
+                    if (activePointerIdRef.current !== null) return;
+                    activePointerIdRef.current = e.pointerId;
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore capture failures on unsupported/synthetic pointers
+                    }
+                    updateAimFromClientPoint(e.clientX, e.clientY);
+                  }}
+                  onPointerUp={(e) => {
+                    if (activePointerIdRef.current !== e.pointerId) return;
+                    activePointerIdRef.current = null;
+                    try {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    } catch {
+                      // Ignore capture release errors
+                    }
+                    updateAimFromClientPoint(e.clientX, e.clientY);
+                    if (stateRef.current.phase === 'playing') {
+                      fireBubble();
+                    }
+                  }}
+                  onPointerCancel={(e) => {
+                    if (activePointerIdRef.current === e.pointerId) {
+                      activePointerIdRef.current = null;
+                    }
+                  }}
+                  onLostPointerCapture={(e) => {
+                    if (activePointerIdRef.current === e.pointerId) {
+                      activePointerIdRef.current = null;
                     }
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     swapBubbles();
-                  }}
-                  onTouchStart={(e) => {
-                    if (e.touches[0]) {
-                      updateAimFromClientPoint(e.touches[0].clientX, e.touches[0].clientY);
-                    }
-                  }}
-                  onTouchMove={(e) => {
-                    if (e.touches[0]) {
-                      updateAimFromClientPoint(e.touches[0].clientX, e.touches[0].clientY);
-                    }
-                  }}
-                  onTouchEnd={() => {
-                    if (stateRef.current.phase === 'playing') {
-                      fireBubble();
-                    }
                   }}
                   className="block h-full w-full cursor-crosshair select-none touch-none"
                 />

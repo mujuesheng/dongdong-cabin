@@ -178,18 +178,27 @@ export function AdminPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) return;
+    if (!password || busyActionsRef.current.has('login')) return;
+    busyActionsRef.current.add('login');
     setLoggingIn(true);
     try {
       await api.login(password);
+      if (!mountedRef.current) return;
       await refreshAuth();
+      if (!mountedRef.current) return;
       await refreshSettings();
+      if (!mountedRef.current) return;
       setPassword('');
       notify('登录成功，欢迎回到东东的小屋后台！');
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '登录失败', 'error');
+      if (mountedRef.current) {
+        notify(err instanceof Error ? err.message : '登录失败', 'error');
+      }
     } finally {
-      setLoggingIn(false);
+      busyActionsRef.current.delete('login');
+      if (mountedRef.current) {
+        setLoggingIn(false);
+      }
     }
   };
 
@@ -228,10 +237,13 @@ export function AdminPage() {
 
   const handleUploadResources = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyActionsRef.current.has('uploadResources')) return;
     if (!uploadFiles.length) {
       notify('请先选择要上传的文件', 'error');
       return;
     }
+    const fileCount = uploadFiles.length;
+    busyActionsRef.current.add('uploadResources');
     setUploading(true);
     try {
       await api.uploadResources(uploadFiles, {
@@ -240,6 +252,7 @@ export function AdminPage() {
         category_id: uploadCatId ? Number(uploadCatId) : null,
         is_public: true,
       });
+      if (!mountedRef.current) return;
       setUploadFiles([]);
       if (uploadFilesInputRef.current) {
         uploadFilesInputRef.current.value = '';
@@ -247,21 +260,30 @@ export function AdminPage() {
       setUploadTitle('');
       setUploadDesc('');
       await loadAll();
+      if (!mountedRef.current) return;
       await refreshSettings();
-      notify(`成功上传 ${uploadFiles.length} 个资料文件！`);
+      if (!mountedRef.current) return;
+      notify(`成功上传 ${fileCount} 个资料文件！`);
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '上传失败', 'error');
+      if (mountedRef.current) {
+        notify(err instanceof Error ? err.message : '上传失败', 'error');
+      }
     } finally {
-      setUploading(false);
+      busyActionsRef.current.delete('uploadResources');
+      if (mountedRef.current) {
+        setUploading(false);
+      }
     }
   };
 
   const handleCreateGame = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyActionsRef.current.has('createGame')) return;
     if (!gameName.trim()) {
       notify('请填写游戏名称', 'error');
       return;
     }
+    busyActionsRef.current.add('createGame');
     setSavingGame(true);
     try {
       let screenshotId: number | null = null;
@@ -271,6 +293,7 @@ export function AdminPage() {
           is_public: true,
           is_inline_asset: true,
         });
+        if (!mountedRef.current) return;
         screenshotId = uploaded[0]?.id ?? null;
       }
       await api.createGame({
@@ -282,6 +305,7 @@ export function AdminPage() {
         screenshot_resource_id: screenshotId,
         is_public: true,
       });
+      if (!mountedRef.current) return;
       setGameName('');
       setGameAccount('');
       setGameServer('');
@@ -291,12 +315,19 @@ export function AdminPage() {
         gameScreenshotInputRef.current.value = '';
       }
       await loadAll();
+      if (!mountedRef.current) return;
       await refreshSettings();
+      if (!mountedRef.current) return;
       notify('已添加游戏名片到游戏机！');
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '添加失败', 'error');
+      if (mountedRef.current) {
+        notify(err instanceof Error ? err.message : '添加失败', 'error');
+      }
     } finally {
-      setSavingGame(false);
+      busyActionsRef.current.delete('createGame');
+      if (mountedRef.current) {
+        setSavingGame(false);
+      }
     }
   };
 

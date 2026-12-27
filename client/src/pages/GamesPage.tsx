@@ -14,6 +14,7 @@ export function GamesPage() {
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,7 +35,9 @@ export function GamesPage() {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
@@ -53,6 +56,7 @@ export function GamesPage() {
         copied = false;
       }
     }
+    if (!mountedRef.current) return;
     if (!copied) {
       try {
         const textarea = document.createElement('textarea');
@@ -69,6 +73,7 @@ export function GamesPage() {
         copied = false;
       }
     }
+    if (!mountedRef.current) return;
     if (copied) {
       setCopiedId(game.id);
       notify(`已复制 ${game.name} 账号：${game.account_id}`);
@@ -76,8 +81,10 @@ export function GamesPage() {
         window.clearTimeout(copyTimerRef.current);
       }
       copyTimerRef.current = window.setTimeout(() => {
-        setCopiedId(null);
         copyTimerRef.current = null;
+        if (mountedRef.current) {
+          setCopiedId(null);
+        }
       }, 2000);
     } else {
       notify('复制失败，请手动复制', 'error');

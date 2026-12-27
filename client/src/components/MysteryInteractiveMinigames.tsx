@@ -5320,28 +5320,28 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
             <button
               type="button"
               onClick={() => spinDialBy(-5)}
-              className="px-2.5 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-mono active:scale-95"
             >
               ↺ -5
             </button>
             <button
               type="button"
               onClick={() => spinDialBy(-1)}
-              className="px-3 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
+              className="px-3 py-1.5 rounded-lg bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-mono active:scale-95"
             >
               -1
             </button>
             <button
               type="button"
               onClick={() => spinDialBy(1)}
-              className="px-3 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
+              className="px-3 py-1.5 rounded-lg bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-mono active:scale-95"
             >
               +1
             </button>
             <button
               type="button"
               onClick={() => spinDialBy(5)}
-              className="px-2.5 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-mono active:scale-95"
             >
               +5 ↻
             </button>
@@ -5880,14 +5880,14 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                     <button
                       type="button"
                       onClick={() => updateFader(idx, val - 8)}
-                      className="w-7 h-6 rounded bg-[#140f24] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
+                      className="w-7 h-6 rounded bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-bold active:scale-95"
                     >
                       −
                     </button>
                     <button
                       type="button"
                       onClick={() => updateFader(idx, val + 8)}
-                      className="w-7 h-6 rounded bg-[#140f24] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
+                      className="w-7 h-6 rounded bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-bold active:scale-95"
                     >
                       +
                     </button>

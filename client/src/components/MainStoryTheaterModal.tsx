@@ -5,6 +5,7 @@ import {
   formatStoryLine,
   getStoryNodeById,
   getStoryRegionArc,
+  isStoryNodeGateSatisfied,
   loadMainStoryState,
   matchesStoryBeatFlags,
   recordStoryChoiceOutcome,
@@ -1219,24 +1220,30 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   </button>
                 )}
 
-                {!unlockedRegion && nextNode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onClose();
-                      const target =
-                        nextNode.gate.type !== 'none'
-                          ? nextNode.gate.targetZone
-                          : nextNode.targetZone;
-                      triggerMainStoryWayfindZone(target);
-                    }}
-                    className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
-                  >
-                    <PixelUiIcon name="compass" size={13} />
-                    <span>前往下一地点（{nextNode.targetNpcLabel}）</span>
-                  </button>
-                )}
+                {!unlockedRegion && nextNode && (() => {
+                  const activeGate =
+                    nextNode.gate.type !== 'none' && !isStoryNodeGateSatisfied(nextNode)
+                      ? nextNode.gate
+                      : null;
+                  const target = activeGate ? activeGate.targetZone : nextNode.targetZone;
+                  const buttonLabel = activeGate
+                    ? activeGate.actionLabel
+                    : `前往下一地点（${nextNode.targetNpcLabel}）`;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onClose();
+                        triggerMainStoryWayfindZone(target);
+                      }}
+                      className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
+                    >
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>{buttonLabel}</span>
+                    </button>
+                  );
+                })()}
 
                 <button
                   type="button"

@@ -2083,7 +2083,7 @@ export function PixelRoomInterior({
       syncDir('right', 'gp_right', snap.moveX > 0.25);
       syncDir('up', 'gp_up', snap.moveY < -0.35);
       syncDir('down', 'gp_down', snap.moveY > 0.35);
-    });
+    }, { claimDirectInput: true });
 
     return () => {
       unsubscribe();

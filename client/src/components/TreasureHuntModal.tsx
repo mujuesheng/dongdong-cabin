@@ -344,6 +344,12 @@ export function TreasureHuntModal({
         .treasure-chest-glow {
           animation: treasureGlowPulse 2.4s steps(2) infinite;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .treasure-dial-shake,
+          .treasure-chest-glow {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       <div

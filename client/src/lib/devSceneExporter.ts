@@ -224,5 +224,9 @@ export async function runDevSceneSourceExport(port: number): Promise<void> {
     }
   }
 
-  await fetch(`http://127.0.0.1:${port}/done`, { method: 'POST' });
+  try {
+    await fetch(`http://127.0.0.1:${port}/done`, { method: 'POST' });
+  } catch (err) {
+    console.error('[scene-export] done notification failed:', err);
+  }
 }

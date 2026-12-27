@@ -48,6 +48,7 @@ import {
   loadGameplayLoopState,
 } from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { EDITION } from '../lib/editionConfig';
 
@@ -313,6 +314,27 @@ export function PixelArcadeHall({
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingStationRef = useRef<ArcadeStationDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
+
+  const clearGamepadDirs = () => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      keysRef.current.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      keysRef.current.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      keysRef.current.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      keysRef.current.delete('gp_down');
+    }
+  };
 
   const petRef = useRef({
     x: 620,
@@ -599,6 +621,7 @@ export function PixelArcadeHall({
       if (e.defaultPrevented || e.key === 'Escape') return;
       if (isBlockedByExternalOverlay()) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
       const ui = stateRef.current;
@@ -654,9 +677,15 @@ export function PixelArcadeHall({
       }
     };
     const onUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
-    const onBlur = () => keysRef.current.clear();
+    const onBlur = () => {
+      keysRef.current.clear();
+      clearGamepadDirs();
+    };
     const onVisibilityChange = () => {
-      if (document.hidden) keysRef.current.clear();
+      if (document.hidden) {
+        keysRef.current.clear();
+        clearGamepadDirs();
+      }
     };
     window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', onDown);
@@ -665,9 +694,119 @@ export function PixelArcadeHall({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      clearGamepadDirs();
       window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  // Native Gamepad navigation & movement (source-separated from keyboard keys)
+  useEffect(() => {
+    const onBlur = () => clearGamepadDirs();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearGamepadDirs();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const unsubscribe = subscribeGamepadFrame(
+      (snap) => {
+        if (!snap.connected) {
+          clearGamepadDirs();
+          return;
+        }
+
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable)
+        ) {
+          clearGamepadDirs();
+          return;
+        }
+
+        const hasExternalDialog =
+          typeof document !== 'undefined' &&
+          (document.documentElement.dataset.titleScreenOpen === 'true' ||
+            hasVisibleDialog('[data-arcade-inline-dialog]'));
+        if (hasExternalDialog) {
+          clearGamepadDirs();
+          return;
+        }
+
+        const ui = stateRef.current;
+
+        if (snap.justPressed.cancel) {
+          if (ui.pickerStation) {
+            soundEngine.playClick();
+            setPickerStation(null);
+            clearGamepadDirs();
+            return;
+          }
+          if (ui.moreMenuOpen) {
+            soundEngine.playClick();
+            setMoreMenuOpen(false);
+            clearGamepadDirs();
+            return;
+          }
+          if (ui.emotePickerOpen) {
+            soundEngine.playClick();
+            setEmotePickerOpen(false);
+            clearGamepadDirs();
+            return;
+          }
+        }
+
+        if (ui.moreMenuOpen || ui.pickerStation || ui.emotePickerOpen) {
+          clearGamepadDirs();
+          return;
+        }
+
+        if (snap.justPressed.confirm && ui.nearbyId) {
+          const stationsPool = ui.hasTrophyKiosk
+            ? [...BASE_ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
+            : BASE_ARCADE_STATIONS;
+          const st = stationsPool.find((item) => item.id === ui.nearbyId);
+          if (st) {
+            handleStationClickRef.current(st, true);
+            return;
+          }
+        }
+
+        const gp = gamepadDirsRef.current;
+        const syncDir = (
+          dir: 'left' | 'right' | 'up' | 'down',
+          key: string,
+          active: boolean,
+        ) => {
+          if (active && !gp[dir]) {
+            gp[dir] = true;
+            pathQueueRef.current = [];
+            pendingStationRef.current = null;
+            keysRef.current.add(key);
+          } else if (!active && gp[dir]) {
+            gp[dir] = false;
+            keysRef.current.delete(key);
+          }
+        };
+
+        syncDir('left', 'gp_left', snap.moveX < -0.25);
+        syncDir('right', 'gp_right', snap.moveX > 0.25);
+        syncDir('up', 'gp_up', snap.moveY < -0.35);
+        syncDir('down', 'gp_down', snap.moveY > 0.35);
+      },
+      { claimDirectInput: true },
+    );
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
@@ -698,6 +837,7 @@ export function PixelArcadeHall({
 
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
+        clearGamepadDirs();
         if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
         if (pendingStationRef.current) pendingStationRef.current = null;
         av.moving = false;
@@ -705,10 +845,10 @@ export function PixelArcadeHall({
         const colMap = getArcadeHallCollision(s.hasTrophyKiosk);
         let vx = 0;
         let vy = 0;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) vy += 1;
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;

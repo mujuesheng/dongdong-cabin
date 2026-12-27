@@ -16,6 +16,7 @@ import {
   Download,
   Eye,
   FileText,
+  Home,
   List,
   Paperclip,
   PenSquare,
@@ -139,10 +140,13 @@ function extractCodeLanguage(node: React.ReactNode): string {
 function StudyCodeBlock({ children }: { children: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
   const language = extractCodeLanguage(children);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
       }
@@ -156,6 +160,7 @@ function StudyCodeBlock({ children }: { children: React.ReactNode }) {
       await navigator.clipboard.writeText(text);
       ok = true;
     } catch {
+      if (!mountedRef.current) return;
       try {
         const textarea = document.createElement('textarea');
         textarea.value = text;
@@ -170,14 +175,17 @@ function StudyCodeBlock({ children }: { children: React.ReactNode }) {
       }
     }
 
+    if (!mountedRef.current) return;
     if (ok) {
       setCopied(true);
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
       }
       timerRef.current = window.setTimeout(() => {
-        setCopied(false);
         timerRef.current = null;
+        if (mountedRef.current) {
+          setCopied(false);
+        }
       }, 1800);
     }
   };
@@ -364,6 +372,14 @@ export function NoteDetailPage() {
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const backdropDownRef = useRef<boolean>(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const [previewResource, setPreviewResource] = useState<ResourceItem | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
@@ -532,8 +548,10 @@ export function NoteDetailPage() {
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
+      if (!mountedRef.current) return;
       notify('已复制笔记分享链接');
     } catch {
+      if (!mountedRef.current) return;
       notify('复制失败，请手动复制浏览器地址栏链接', 'error');
     }
   };
@@ -572,7 +590,8 @@ export function NoteDetailPage() {
             to="/"
             className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-sm font-bold text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 dark:border-amber-300/80 dark:bg-amber-400"
           >
-            🏡 返回东东小屋
+            <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>返回东东小屋</span>
           </Link>
         </div>
       </div>
@@ -612,7 +631,8 @@ export function NoteDetailPage() {
               to="/"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-amber-950 bg-amber-300 px-3 py-1.5 text-xs font-extrabold tracking-wide text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[3px_3px_0_0_#451a03] active:translate-y-0 sm:min-h-0 sm:rounded-lg sm:py-1 dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[2px_2px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
             >
-              🏡 返回东东小屋
+              <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>返回东东小屋</span>
             </Link>
           </div>
 
@@ -668,7 +688,8 @@ export function NoteDetailPage() {
                 className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-zinc-900 dark:text-zinc-100"
               >
                 <span className="flex items-center gap-2">
-                  <span>📑 本篇目录</span>
+                  <List className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                  <span>本篇目录</span>
                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
                     {headings.length} 节
                   </span>
@@ -818,7 +839,8 @@ export function NoteDetailPage() {
               <section className="no-print mt-12 border-t border-zinc-200/80 pt-8 dark:border-zinc-800">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900 dark:text-zinc-100">
-                    <span>📚 同科目相关笔记</span>
+                    <BookOpen className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                    <span>同科目相关笔记</span>
                     {note.category_name && (
                       <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                         {note.category_name}
@@ -874,8 +896,9 @@ export function NoteDetailPage() {
             <div className="sticky top-24 space-y-4">
               <div className="rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    📑 本篇目录
+                  <div className="flex items-center gap-1.5 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    <List className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                    <span>本篇目录</span>
                   </div>
                   <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums dark:bg-amber-950/60 dark:text-amber-300">
                     {Math.round(scrollProgress)}%
@@ -897,7 +920,7 @@ export function NoteDetailPage() {
                 ) : (
                   <nav
                     aria-label="文章目录"
-                    className="mt-3.5 max-h-[60vh] space-y-1 overflow-y-auto pr-1 text-xs"
+                    className="mt-3.5 max-h-[60dvh] space-y-1 overflow-y-auto pr-1 text-xs"
                   >
                     {headings.map((h) => {
                       const isActive = activeHeadingId === h.id;
@@ -962,7 +985,7 @@ export function NoteDetailPage() {
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border-2 border-indigo-500/80 bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-indigo-600/25 transition-transform active:scale-95 dark:border-indigo-400/70 dark:bg-indigo-500"
               >
                 <List className="h-4 w-4 shrink-0" />
-                <span>📑 目录</span>
+                <span>目录</span>
                 <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums">
                   {Math.round(scrollProgress)}%
                 </span>
@@ -995,8 +1018,9 @@ export function NoteDetailPage() {
             >
               <div className="flex shrink-0 items-center justify-between border-b border-zinc-200/80 px-5 py-3.5 dark:border-zinc-800">
                 <div className="flex items-center gap-2">
+                  <List className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                   <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    📑 本篇目录
+                    本篇目录
                   </span>
                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">
                     {headings.length} 节 · {Math.round(scrollProgress)}%

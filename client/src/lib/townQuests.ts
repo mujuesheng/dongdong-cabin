@@ -272,7 +272,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     requesterEmoji: '',
     target: 1,
     rewardCoins: 30,
-    jumpZone: 'market',
+    jumpZone: 'tavern_interior',
     jumpLabel: '风语酒馆扭蛋机',
     openAction: 'gacha',
     accentColor: '#9333ea',

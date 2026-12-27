@@ -647,7 +647,7 @@ export function GlobalGamepadFocusNavigator() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed bottom-2.5 left-1/2 z-[115] -translate-x-1/2"
+      className="pointer-events-none fixed bottom-[max(0.625rem,var(--safe-bottom))] left-1/2 z-[115] -translate-x-1/2"
     >
       <div className="flex items-center gap-3 border-2 border-[#facc15]/85 bg-[#120d1d]/94 px-3 py-1.5 text-[11px] font-black text-[#fef3c7] shadow-[3px_3px_0_#080510]">
         <span className="inline-flex items-center gap-1">

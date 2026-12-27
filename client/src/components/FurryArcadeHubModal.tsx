@@ -90,7 +90,7 @@ function ArcadeMiniLoadingFallback({ label = '正在启动像素街机卡带...'
       aria-modal="true"
       aria-label={label}
       data-px-theme="arcade"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4"
+      className="safe-modal-pad fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90"
     >
       <div className="px-modal items-center gap-3 px-7 py-5 text-center">
         <div className="flex items-center gap-2 animate-pulse">
@@ -983,7 +983,7 @@ export function FurryArcadeHubModal({
           aria-modal="true"
           aria-label="福瑞像素游艺厅"
           data-px-theme="cabin"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
           onMouseDown={(e) => {
             backdropDownRef.current =
               e.button === 0 &&

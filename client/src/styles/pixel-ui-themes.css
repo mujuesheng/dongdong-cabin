@@ -13,28 +13,28 @@
   font-display: swap;
 }
 
-.world-viewport,
-.pixel-ui-scope,
-.pixel-ui-scope button,
-.pixel-ui-scope input,
-.pixel-ui-scope select,
-.pixel-ui-scope textarea,
-[data-px-theme],
-[data-px-theme] button,
-[data-px-theme] input,
-[data-px-theme] select,
-[data-px-theme] textarea,
-.stardew-wood,
-.stardew-btn,
-.stardew-tag,
-.px-hud-bar,
-.px-btn,
-.px-tile-btn,
-.px-touch-key,
-.px-touch-pill,
-.px-plate,
-.px-tab,
-.px-badge {
+.world-viewport:not(.font-mono),
+.pixel-ui-scope:not(.font-mono),
+.pixel-ui-scope button:not(.font-mono),
+.pixel-ui-scope input:not(.font-mono),
+.pixel-ui-scope select:not(.font-mono),
+.pixel-ui-scope textarea:not(.font-mono),
+[data-px-theme]:not(.font-mono),
+[data-px-theme] button:not(.font-mono),
+[data-px-theme] input:not(.font-mono),
+[data-px-theme] select:not(.font-mono),
+[data-px-theme] textarea:not(.font-mono),
+.stardew-wood:not(.font-mono),
+.stardew-btn:not(.font-mono),
+.stardew-tag:not(.font-mono),
+.px-hud-bar:not(.font-mono),
+.px-btn:not(.font-mono),
+.px-tile-btn:not(.font-mono),
+.px-touch-key:not(.font-mono),
+.px-touch-pill:not(.font-mono),
+.px-plate:not(.font-mono),
+.px-tab:not(.font-mono),
+.px-badge:not(.font-mono) {
   font-family: 'FurryPixel', "PingFang SC", "Microsoft YaHei", monospace;
   -webkit-font-smoothing: none;
   -moz-osx-font-smoothing: grayscale;
@@ -77,6 +77,37 @@
  * 19 BESPOKE PER-SCENE PIXEL UI THEMES
  * ============================================================================ */
 
+/* Base reset for fullscreen & 9-slice modal tokens so nested themes never inherit outer overrides */
+[data-px-theme] {
+  --px-fs-bg: var(--px-btn-bg);
+  --px-fs-bg2: var(--px-btn-bg2);
+  --px-fs-hi: var(--px-btn-hi);
+  --px-fs-lo: var(--px-btn-lo);
+  --px-fs-fg: var(--px-btn-fg);
+  --px-fs-hover-bg: var(--px-btn-bg);
+  --px-fs-hover-bg2: var(--px-btn-bg2);
+  --px-fs-hover-hi: var(--px-btn-hi);
+  --px-fs-hover-fg: var(--px-btn-fg);
+  --px-fs-active-bg: var(--px-accent);
+  --px-fs-active-bg2: var(--px-accent);
+  --px-fs-active-hi: #fff7cc;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: var(--px-accent-fg);
+  --px-fs-focus: var(--px-accent);
+  --px-modal-bw: 3px;
+  --px-modal-border-img: none;
+  --px-modal-bg-img: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 72%, var(--px-bg-2) 100%);
+  --px-modal-bg-clip: border-box;
+  --px-modal-shadow:
+    inset 0 0 0 3px var(--px-frame),
+    inset 0 0 0 5px var(--px-frame-hi),
+    inset 0 0 0 7px var(--px-ink),
+    6px 6px 0 0 rgba(8, 5, 4, 0.72),
+    0 0 0 2px rgba(255, 255, 255, 0.06);
+  --px-modal-filter: none;
+  --px-modal-studs: block;
+}
+
 /* 1. 🏡 东东小屋 · 暖橡木与蜂蜜羊皮纸 */
 [data-px-theme='cabin'] {
   --px-ink: #2a170b;
@@ -101,6 +132,21 @@
   --px-card-border: #ba8447;
   --px-badge-bg: #462410;
   --px-badge-fg: #fde59c;
+  --px-fs-bg: #f6c963;
+  --px-fs-bg2: #db9c34;
+  --px-fs-hi: #fff2c2;
+  --px-fs-lo: #8f5714;
+  --px-fs-fg: #2b1606;
+  --px-fs-hover-bg: #ffd778;
+  --px-fs-hover-bg2: #e7ab42;
+  --px-fs-hover-hi: #fff9de;
+  --px-fs-hover-fg: #201004;
+  --px-fs-active-bg: #1e6b52;
+  --px-fs-active-bg2: #144d3b;
+  --px-fs-active-hi: #5eb597;
+  --px-fs-active-lo: #0c3125;
+  --px-fs-active-fg: #faf6ee;
+  --px-fs-focus: #fbbf24;
 }
 
 /* 2. 🏮 福瑞夜市 / 森林车站 / 拉面馆 · 朱漆灯笼木牌 */
@@ -160,6 +206,21 @@
   --px-card-border: #4895bd;
   --px-badge-bg: #081829;
   --px-badge-fg: #7ef2cb;
+  --px-fs-bg: #463c63;
+  --px-fs-bg2: #2d2642;
+  --px-fs-hi: #9486b8;
+  --px-fs-lo: #171324;
+  --px-fs-fg: #fef3c7;
+  --px-fs-hover-bg: #594d7d;
+  --px-fs-hover-bg2: #3c3359;
+  --px-fs-hover-hi: #bfb0e3;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c97706;
+  --px-fs-active-hi: #fde68a;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1a0d02;
+  --px-fs-focus: #fbbf24;
   --px-grain: repeating-linear-gradient(
     135deg,
     rgba(186, 230, 253, 0.05) 0px,
@@ -193,6 +254,21 @@
   --px-card-border: #55658a;
   --px-badge-bg: #0d1220;
   --px-badge-fg: #d8c9ff;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(203, 213, 225, 0.035) 0px,
@@ -226,6 +302,21 @@
   --px-card-border: #b3783b;
   --px-badge-bg: #1f1208;
   --px-badge-fg: #fde08a;
+  --px-fs-bg: #fae094;
+  --px-fs-bg2: #e7b14a;
+  --px-fs-hi: #fff8dc;
+  --px-fs-lo: #a86c1c;
+  --px-fs-fg: #2b1506;
+  --px-fs-hover-bg: #fff0b8;
+  --px-fs-hover-bg2: #f0c05a;
+  --px-fs-hover-hi: #ffffff;
+  --px-fs-hover-fg: #210f03;
+  --px-fs-active-bg: #fbbf24;
+  --px-fs-active-bg2: #d97706;
+  --px-fs-active-hi: #fef3c7;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1f0e03;
+  --px-fs-focus: #fde047;
 }
 
 /* 6. 🌊 潮汐灯塔海滨镇 · 航海漂流柚木与黄铜铆钉 */
@@ -285,6 +376,21 @@
   --px-card-border: #3d7485;
   --px-badge-bg: #07141b;
   --px-badge-fg: #fbbf24;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
 }
 
 /* 8. 🍁 赤枫古镇 · 和风朱漆金箔绘马框 */
@@ -344,6 +450,21 @@
   --px-card-border: #a32630;
   --px-badge-bg: #2e080d;
   --px-badge-fg: #fcd34d;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
 }
 
 /* 10. 🏝️ 珊瑚珍珠岛 · 热带竹木与碧海贝壳框 */
@@ -403,6 +524,21 @@
   --px-card-border: #2e786e;
   --px-badge-bg: #071717;
   --px-badge-fg: #5eead4;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
 }
 
 /* 12. 🦁 404 午夜动物园 · 斑驳铁网与夜视警示牌框 */
@@ -429,6 +565,21 @@
   --px-card-border: #36688a;
   --px-badge-bg: #071019;
   --px-badge-fg: #facc15;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
   --px-grain: repeating-linear-gradient(
     -45deg,
     rgba(56, 189, 248, 0.04) 0px,
@@ -462,6 +613,21 @@
   --px-card-border: #3a7a5f;
   --px-badge-bg: #091711;
   --px-badge-fg: #fde08a;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
 }
 
 /* 14. 🏫 绒谷第一学园 & 高考重生 · 黑板粉笔木框 */
@@ -540,6 +706,21 @@
   --px-card-border: #5c6e5a;
   --px-badge-bg: #111712;
   --px-badge-fg: #fbbf24;
+  --px-fs-bg: #463c63;
+  --px-fs-bg2: #2d2642;
+  --px-fs-hi: #9486b8;
+  --px-fs-lo: #171324;
+  --px-fs-fg: #fef3c7;
+  --px-fs-hover-bg: #594d7d;
+  --px-fs-hover-bg2: #3c3359;
+  --px-fs-hover-hi: #bfb0e3;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c97706;
+  --px-fs-active-hi: #fde68a;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1a0d02;
+  --px-fs-focus: #fbbf24;
   --px-grain: repeating-linear-gradient(
     -45deg,
     rgba(245, 158, 11, 0.045) 0px,
@@ -573,6 +754,21 @@
   --px-card-border: #7e22ce;
   --px-badge-bg: #0f0721;
   --px-badge-fg: #67e8f9;
+  --px-fs-bg: #5b21b6;
+  --px-fs-bg2: #3b0f7d;
+  --px-fs-hi: #c084fc;
+  --px-fs-lo: #1e0842;
+  --px-fs-fg: #fef08a;
+  --px-fs-hover-bg: #6d28d9;
+  --px-fs-hover-bg2: #4c1d95;
+  --px-fs-hover-hi: #f0abfc;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #22d3ee;
+  --px-fs-active-bg2: #0891b2;
+  --px-fs-active-hi: #cffafe;
+  --px-fs-active-lo: #155e75;
+  --px-fs-active-fg: #041c24;
+  --px-fs-focus: #22d3ee;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(232, 121, 249, 0.045) 0px,
@@ -606,6 +802,21 @@
   --px-card-border: #5e527a;
   --px-badge-bg: #0e0c17;
   --px-badge-fg: #fbbf24;
+  --px-fs-bg: #463c63;
+  --px-fs-bg2: #2d2642;
+  --px-fs-hi: #9486b8;
+  --px-fs-lo: #171324;
+  --px-fs-fg: #fef3c7;
+  --px-fs-hover-bg: #594d7d;
+  --px-fs-hover-bg2: #3c3359;
+  --px-fs-hover-hi: #bfb0e3;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c97706;
+  --px-fs-active-hi: #fde68a;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1a0d02;
+  --px-fs-focus: #fbbf24;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(255, 255, 255, 0.028) 0px,
@@ -639,6 +850,21 @@
   --px-card-border: #5a4891;
   --px-badge-bg: #0b0917;
   --px-badge-fg: #86efac;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
 }
 
 /* 20. 🗺️ 世界地图图集 · 复古胡桃木卷轴航海图框 */
@@ -665,6 +891,21 @@
   --px-card-border: #ad793c;
   --px-badge-bg: #3b1f0d;
   --px-badge-fg: #f8d984;
+  --px-fs-bg: #fae094;
+  --px-fs-bg2: #e7b14a;
+  --px-fs-hi: #fff8dc;
+  --px-fs-lo: #a86c1c;
+  --px-fs-fg: #2b1506;
+  --px-fs-hover-bg: #fff0b8;
+  --px-fs-hover-bg2: #f0c05a;
+  --px-fs-hover-hi: #ffffff;
+  --px-fs-hover-fg: #210f03;
+  --px-fs-active-bg: #fbbf24;
+  --px-fs-active-bg2: #d97706;
+  --px-fs-active-hi: #fef3c7;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1f0e03;
+  --px-fs-focus: #fde047;
 }
 
 /* 21. 🔮 诡秘解谜副本 · 暗夜星盘紫晶框 (Mystery fallback tokens so fullscreen/scrollbars never leak parchment) */
@@ -691,6 +932,21 @@
   --px-card-border: #554485;
   --px-badge-bg: #120d21;
   --px-badge-fg: #fde68a;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(167, 139, 250, 0.035) 0px,
@@ -724,6 +980,21 @@
   --px-card-border: #554e94;
   --px-badge-bg: #0c0a1a;
   --px-badge-fg: #fde68a;
+  --px-fs-bg: #463c63;
+  --px-fs-bg2: #2d2642;
+  --px-fs-hi: #9486b8;
+  --px-fs-lo: #171324;
+  --px-fs-fg: #fef3c7;
+  --px-fs-hover-bg: #594d7d;
+  --px-fs-hover-bg2: #3c3359;
+  --px-fs-hover-hi: #bfb0e3;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c97706;
+  --px-fs-active-hi: #fde68a;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1a0d02;
+  --px-fs-focus: #fbbf24;
   --px-grain: repeating-linear-gradient(
     135deg,
     rgba(138, 130, 214, 0.04) 0px,
@@ -758,6 +1029,21 @@
   --px-card-border: #874b26;
   --px-badge-bg: #1a0d07;
   --px-badge-fg: #fde293;
+  --px-fs-bg: #fae094;
+  --px-fs-bg2: #e7b14a;
+  --px-fs-hi: #fff8dc;
+  --px-fs-lo: #a86c1c;
+  --px-fs-fg: #2b1506;
+  --px-fs-hover-bg: #fff0b8;
+  --px-fs-hover-bg2: #f0c05a;
+  --px-fs-hover-hi: #ffffff;
+  --px-fs-hover-fg: #210f03;
+  --px-fs-active-bg: #fbbf24;
+  --px-fs-active-bg2: #d97706;
+  --px-fs-active-hi: #fef3c7;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1f0e03;
+  --px-fs-focus: #fde047;
 }
 
 /* 24. 🌊 深海远航 (ocean alias) & 🌾 暖木星露 (stardew-wood alias) */
@@ -810,6 +1096,21 @@
   --px-card-border: #ba8447;
   --px-badge-bg: #462410;
   --px-badge-fg: #fde59c;
+  --px-fs-bg: #fae094;
+  --px-fs-bg2: #e7b14a;
+  --px-fs-hi: #fff8dc;
+  --px-fs-lo: #a86c1c;
+  --px-fs-fg: #2b1506;
+  --px-fs-hover-bg: #fff0b8;
+  --px-fs-hover-bg2: #f0c05a;
+  --px-fs-hover-hi: #ffffff;
+  --px-fs-hover-fg: #210f03;
+  --px-fs-active-bg: #fbbf24;
+  --px-fs-active-bg2: #d97706;
+  --px-fs-active-hi: #fef3c7;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1f0e03;
+  --px-fs-focus: #fde047;
 }
 
 /* 25. Horror / Night-Mystery Alias Tokens */
@@ -836,6 +1137,21 @@
   --px-card-border: #8f2639;
   --px-badge-bg: #24070e;
   --px-badge-fg: #fde08a;
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(225, 77, 92, 0.04) 0px,
@@ -1424,17 +1740,29 @@
   overflow: hidden;
   color: var(--px-fg);
   background-color: var(--px-bg);
-  background-image:
+  background-image: var(
+    --px-modal-bg-img,
     var(--px-grain),
-    linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 72%, var(--px-bg-2) 100%);
-  border: 3px solid var(--px-ink);
+    linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 72%, var(--px-bg-2) 100%)
+  );
+  background-clip: var(--px-modal-bg-clip, border-box);
+  border-style: solid;
+  border-color: var(--px-ink);
+  border-width: var(--px-modal-bw, 3px);
+  border-image-source: var(--px-modal-border-img, none);
+  border-image-slice: 92 fill;
+  border-image-repeat: stretch;
   border-radius: 0;
-  box-shadow:
+  box-shadow: var(
+    --px-modal-shadow,
     inset 0 0 0 3px var(--px-frame),
     inset 0 0 0 5px var(--px-frame-hi),
     inset 0 0 0 7px var(--px-ink),
     6px 6px 0 0 rgba(8, 5, 4, 0.72),
-    0 0 0 2px rgba(255, 255, 255, 0.06);
+    0 0 0 2px rgba(255, 255, 255, 0.06)
+  );
+  filter: var(--px-modal-filter, none);
+  image-rendering: pixelated;
   animation: pxModalPop 0.11s steps(3) both;
 }
 
@@ -1450,6 +1778,7 @@
 
 /* 4 crisp 6x6 pixel brass/crystal corner studs framed inside the modal rim */
 .px-modal::before {
+  display: var(--px-modal-studs, block);
   background-image:
     linear-gradient(var(--px-rivet), var(--px-rivet)),
     linear-gradient(var(--px-rivet), var(--px-rivet)),
@@ -1956,10 +2285,33 @@
   outline: none;
 }
 
-/* 9. Handcrafted GPT 6.3 Astra HD 9-Slice Pixel Art Frames (Wood & Arcane RPG Borders!) */
-.px-hd-wood-frame,
-[data-px-theme='cabin'] .px-modal,
-[data-px-theme='farm'] .px-modal {
+/* 9. Handcrafted GPT 6.3 Astra HD 9-Slice Pixel Art Frames (Wood & Arcane RPG Borders!)
+ * Driven via CSS custom properties on [data-px-theme] so nearest-ancestor theme inheritance
+ * works cleanly at ANY nesting depth without outer themes corrupting nested modals! */
+[data-px-theme='cabin'] {
+  --px-modal-bw: 16px;
+  --px-modal-border-img: url('../assets/ui/ui_panel_frame_wood.png');
+  --px-modal-bg-img: none;
+  --px-modal-bg-clip: padding-box;
+  --px-modal-shadow: none;
+  --px-modal-filter: drop-shadow(5px 5px 0 rgba(8, 5, 4, 0.65));
+  --px-modal-studs: none;
+}
+
+[data-px-theme='magic'],
+[data-px-theme='dungeon'],
+[data-px-theme='aurora'],
+[data-px-theme='mystery'] {
+  --px-modal-bw: 16px;
+  --px-modal-border-img: url('../assets/ui/ui_panel_frame_arcane.png');
+  --px-modal-bg-img: none;
+  --px-modal-bg-clip: padding-box;
+  --px-modal-shadow: none;
+  --px-modal-filter: drop-shadow(5px 5px 0 rgba(6, 8, 22, 0.72));
+  --px-modal-studs: none;
+}
+
+.px-hd-wood-frame {
   border-style: solid;
   border-width: 16px;
   border-radius: 0 !important;
@@ -1974,11 +2326,7 @@
   image-rendering: pixelated;
 }
 
-.px-hd-arcane-frame,
-[data-px-theme='magic'] .px-modal,
-[data-px-theme='dungeon'] .px-modal,
-[data-px-theme='aurora'] .px-modal,
-[data-px-theme='mystery'] .px-modal {
+.px-hd-arcane-frame {
   border-style: solid;
   border-width: 16px;
   border-radius: 0 !important;
@@ -1991,16 +2339,6 @@
   box-shadow: none;
   filter: drop-shadow(5px 5px 0 rgba(6, 8, 22, 0.72));
   image-rendering: pixelated;
-}
-
-/* Suppress redundant CSS corner studs on 9-slice framed modals so oak leaves & arcane gems stay crisp */
-[data-px-theme='cabin'] .px-modal::before,
-[data-px-theme='farm'] .px-modal::before,
-[data-px-theme='magic'] .px-modal::before,
-[data-px-theme='dungeon'] .px-modal::before,
-[data-px-theme='aurora'] .px-modal::before,
-[data-px-theme='mystery'] .px-modal::before {
-  display: none;
 }
 
 /* Progressive-disclosure drawer summaries stay crisp without double native carets */
@@ -2145,117 +2483,6 @@
     0 3px 0 0 var(--px-ink, #140c08);
 }
 
-/* Handcrafted theme-specific pixel keycap tokens for .px-fullscreen-btn
- * across all 4 modal theme families: warm, dungeon, arcade, horror */
-[data-px-theme='warm'] .px-fullscreen-btn,
-[data-px-theme='cabin'] .px-fullscreen-btn,
-[data-px-theme='stardew-wood'] .px-fullscreen-btn,
-[data-px-theme='atlas'] .px-fullscreen-btn,
-[data-px-theme='manor-purified'] .px-fullscreen-btn,
-[data-px-theme='tavern'] .px-fullscreen-btn,
-[data-px-theme='dark-wood'] .px-fullscreen-btn,
-[data-px-theme='farm'] .px-fullscreen-btn {
-  --px-fs-bg: #fae094;
-  --px-fs-bg2: #e7b14a;
-  --px-fs-hi: #fff8dc;
-  --px-fs-lo: #a86c1c;
-  --px-fs-fg: #2b1506;
-  --px-fs-hover-bg: #fff0b8;
-  --px-fs-hover-bg2: #f0c05a;
-  --px-fs-hover-hi: #ffffff;
-  --px-fs-hover-fg: #210f03;
-  --px-fs-active-bg: #fbbf24;
-  --px-fs-active-bg2: #d97706;
-  --px-fs-active-hi: #fef3c7;
-  --px-fs-active-lo: #78350f;
-  --px-fs-active-fg: #1f0e03;
-  --px-fs-focus: #fde047;
-}
-
-[data-px-theme='dungeon'] .px-fullscreen-btn,
-[data-px-theme='fortress'] .px-fullscreen-btn,
-[data-px-theme='magic'] .px-fullscreen-btn,
-[data-px-theme='aurora'] .px-fullscreen-btn {
-  --px-fs-bg: #463c63;
-  --px-fs-bg2: #2d2642;
-  --px-fs-hi: #9486b8;
-  --px-fs-lo: #171324;
-  --px-fs-fg: #fef3c7;
-  --px-fs-hover-bg: #594d7d;
-  --px-fs-hover-bg2: #3c3359;
-  --px-fs-hover-hi: #bfb0e3;
-  --px-fs-hover-fg: #ffffff;
-  --px-fs-active-bg: #f59e0b;
-  --px-fs-active-bg2: #c97706;
-  --px-fs-active-hi: #fde68a;
-  --px-fs-active-lo: #78350f;
-  --px-fs-active-fg: #1a0d02;
-  --px-fs-focus: #fbbf24;
-}
-
-[data-px-theme='arcade'] .px-fullscreen-btn {
-  --px-fs-bg: #5b21b6;
-  --px-fs-bg2: #3b0f7d;
-  --px-fs-hi: #c084fc;
-  --px-fs-lo: #1e0842;
-  --px-fs-fg: #fef08a;
-  --px-fs-hover-bg: #6d28d9;
-  --px-fs-hover-bg2: #4c1d95;
-  --px-fs-hover-hi: #f0abfc;
-  --px-fs-hover-fg: #ffffff;
-  --px-fs-active-bg: #22d3ee;
-  --px-fs-active-bg2: #0891b2;
-  --px-fs-active-hi: #cffafe;
-  --px-fs-active-lo: #155e75;
-  --px-fs-active-fg: #041c24;
-  --px-fs-focus: #22d3ee;
-}
-
-[data-px-theme='horror'] .px-fullscreen-btn,
-[data-px-theme='dorm'] .px-fullscreen-btn,
-[data-px-theme='parade'] .px-fullscreen-btn,
-[data-px-theme='mystery'] .px-fullscreen-btn,
-[data-px-theme='manor'] .px-fullscreen-btn,
-[data-px-theme='zoo'] .px-fullscreen-btn,
-[data-px-theme='train'] .px-fullscreen-btn,
-[data-px-theme='lighthouse'] .px-fullscreen-btn,
-[data-px-theme='ghostship'] .px-fullscreen-btn {
-  --px-fs-bg: #5c1e2e;
-  --px-fs-bg2: #38101b;
-  --px-fs-hi: #c96176;
-  --px-fs-lo: #1f070e;
-  --px-fs-fg: #fff1dc;
-  --px-fs-hover-bg: #75273b;
-  --px-fs-hover-bg2: #4c1625;
-  --px-fs-hover-hi: #f08ca0;
-  --px-fs-hover-fg: #ffffff;
-  --px-fs-active-bg: #f59e0b;
-  --px-fs-active-bg2: #c26d06;
-  --px-fs-active-hi: #fef08a;
-  --px-fs-active-lo: #6b3105;
-  --px-fs-active-fg: #1c0b02;
-  --px-fs-focus: #fde047;
-}
-
-/* Explicit warm-oak fullscreen button so cabin modals nested inside dark/arcade rooms stay warm */
-[data-px-theme='cabin'] .px-fullscreen-btn {
-  --px-fs-bg: #f6c963;
-  --px-fs-bg2: #db9c34;
-  --px-fs-hi: #fff2c2;
-  --px-fs-lo: #8f5714;
-  --px-fs-fg: #2b1606;
-  --px-fs-hover-bg: #ffd778;
-  --px-fs-hover-bg2: #e7ab42;
-  --px-fs-hover-hi: #fff9de;
-  --px-fs-hover-fg: #201004;
-  --px-fs-active-bg: #1e6b52;
-  --px-fs-active-bg2: #144d3b;
-  --px-fs-active-hi: #5eb597;
-  --px-fs-active-lo: #0c3125;
-  --px-fs-active-fg: #faf6ee;
-  --px-fs-focus: #fbbf24;
-}
-
 .px-modal[data-px-fullscreen='true'] {
   position: fixed !important;
   inset: 0 !important;
@@ -2268,6 +2495,7 @@
   min-height: 0 !important;
   overflow: hidden !important;
   margin: 0 !important;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left) !important;
   border: 2px solid var(--px-frame, #6b3d1e) !important;
   border-image: none !important;
   border-radius: 0 !important;
@@ -2352,13 +2580,76 @@
   animation: steamToastRise 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Portrait expression pop & Boss intro/phase spectacle animations (reduced-motion safe) */
+@keyframes pxBossCurtainTop {
+  0% { transform: translateY(-100%); opacity: 0; }
+  15% { transform: translateY(0); opacity: 1; }
+  78% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-100%); opacity: 0; }
+}
+
+@keyframes pxBossCurtainBottom {
+  0% { transform: translateY(100%); opacity: 0; }
+  15% { transform: translateY(0); opacity: 1; }
+  78% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+
+@keyframes pxBossIntroPlaque {
+  0% { transform: translateY(-10px) scale(0.96); opacity: 0; }
+  16% { transform: translateY(0) scale(1); opacity: 1; }
+  76% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-6px) scale(0.98); opacity: 0; }
+}
+
+@keyframes pxBossPhaseBanner {
+  0% { transform: scale(1.08); opacity: 0; }
+  12% { transform: scale(1); opacity: 1; }
+  76% { transform: scale(1); opacity: 1; }
+  100% { transform: translateY(-8px) scale(0.98); opacity: 0; }
+}
+
+.px-portrait-pop {
+  animation: pxPortraitPop 260ms steps(3, end);
+}
+
+.px-boss-curtain-top {
+  animation: pxBossCurtainTop 1.3s steps(12, end) forwards;
+}
+
+.px-boss-curtain-bottom {
+  animation: pxBossCurtainBottom 1.3s steps(12, end) forwards;
+}
+
+.px-boss-intro-plaque {
+  animation: pxBossIntroPlaque 1.3s ease-out forwards;
+}
+
+.px-boss-phase-banner {
+  animation: pxBossPhaseBanner 1.55s ease-out forwards;
+}
+
+/* Coarse-pointer touch target floor (overrides compact landscape 26px shrink) */
+@media (pointer: coarse) {
+  .px-close,
+  .px-btn-icon {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+
 /* ============================================================================
    11. Accessibility · Reduced Motion Guard
    ============================================================================ */
 @media (prefers-reduced-motion: reduce) {
   .px-modal,
-  .px-toast-rise {
-    animation: none;
+  .px-toast-rise,
+  .px-portrait-pop,
+  .px-boss-curtain-top,
+  .px-boss-curtain-bottom,
+  .px-boss-intro-plaque,
+  .px-boss-phase-banner {
+    animation: none !important;
   }
 
   .px-btn,

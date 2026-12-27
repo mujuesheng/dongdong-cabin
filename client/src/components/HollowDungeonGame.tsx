@@ -61,6 +61,7 @@ import {
   type TouchDirectionState,
 } from './DungeonTouchControls';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 const KeybindSettingsModal = lazy(() =>
   import('./KeybindSettingsModal').then((m) => ({ default: m.KeybindSettingsModal })),
@@ -6902,17 +6903,24 @@ export function HollowDungeonGame({
     const onBlur = () => {
       clearAllInputs();
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        clearAllInputs();
+      }
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('mousemove', mouseMove);
     window.addEventListener('mouseup', mouseUp);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('mousemove', mouseMove);
       window.removeEventListener('mouseup', mouseUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [clearAllInputs, isCodeHeldByGamepad]);
 
@@ -7129,7 +7137,7 @@ export function HollowDungeonGame({
 
       // RT -> Interact / Bench (justPressed)
       setGamepadActionState('interact', snap.held.rt, snap.justPressed.rt);
-    });
+    }, { claimDirectInput: true });
 
     return () => {
       unsub();
@@ -18397,7 +18405,7 @@ export function HollowDungeonGame({
                         : 'border-rose-400/60 bg-rose-500/35 text-[11px] text-rose-100'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-0.5">
+                    <span className="inline-flex items-center gap-0.5 tabular-nums">
                       <PixelUiIcon name="sparkle" size={11} />
                       <span>×{hud.combo}</span>
                     </span>
@@ -19315,32 +19323,51 @@ export function HollowDungeonGame({
           76% { transform: scale(1); opacity: 1; }
           100% { transform: translateY(-8px) scale(0.98); opacity: 0; }
         }
+        .px-boss-curtain-top {
+          animation: pxBossCurtainTop 1.3s steps(12, end) forwards;
+        }
+        .px-boss-curtain-bottom {
+          animation: pxBossCurtainBottom 1.3s steps(12, end) forwards;
+        }
+        .px-boss-intro-plaque {
+          animation: pxBossIntroPlaque 1.3s ease-out forwards;
+        }
+        .px-boss-phase-banner {
+          animation: pxBossPhaseBanner 1.55s ease-out forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .px-boss-curtain-top,
+          .px-boss-curtain-bottom,
+          .px-boss-intro-plaque,
+          .px-boss-phase-banner {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       {/* Non-Blocking Hollow Knight / Dead Cells Style Boss Intro Pixel Letterbox Curtain (1.3s, NEVER locks input!) */}
-      {selectedClass && bossIntroBanner && (
+      {selectedClass && bossIntroBanner && (() => {
+        const reduceMotion = isPixelcoreReducedMotion();
+        return (
         <div
           key={bossIntroBanner.key}
           className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
         >
           {/* Top 18px Dark Pixel Cinema Strip */}
           <div
-            className="absolute inset-x-0 top-0 h-[18px] border-b-2 border-[#3b2559] bg-[#080410]/95"
-            style={{ animation: 'pxBossCurtainTop 1.3s steps(12, end) forwards' }}
+            className={`absolute inset-x-0 top-0 h-[18px] border-b-2 border-[#3b2559] bg-[#080410]/95 ${reduceMotion ? '' : 'px-boss-curtain-top'}`}
           >
             <div className="h-[1px] w-full bg-[#facc15]/45 mt-[15px]" />
           </div>
           {/* Bottom 18px Dark Pixel Cinema Strip */}
           <div
-            className="absolute inset-x-0 bottom-0 h-[18px] border-t-2 border-[#3b2559] bg-[#080410]/95"
-            style={{ animation: 'pxBossCurtainBottom 1.3s steps(12, end) forwards' }}
+            className={`absolute inset-x-0 bottom-0 h-[18px] border-t-2 border-[#3b2559] bg-[#080410]/95 ${reduceMotion ? '' : 'px-boss-curtain-bottom'}`}
           >
             <div className="h-[1px] w-full bg-[#facc15]/45" />
           </div>
           {/* Centered Ornate Pixel Boss Title Banner with Golden Flanking Rules */}
           <div
-            className="absolute inset-x-0 top-[128px] flex flex-col items-center px-4 [@media(max-height:480px)]:top-10"
-            style={{ animation: 'pxBossIntroPlaque 1.3s ease-out forwards' }}
+            className={`absolute inset-x-0 top-[128px] flex flex-col items-center px-4 [@media(max-height:480px)]:top-10 ${reduceMotion ? '' : 'px-boss-intro-plaque'}`}
           >
             <div className="relative border-2 border-[#120b1e] bg-[#140c24]/94 px-5 py-2 text-center shadow-[0_4px_0_#07040d,inset_0_0_0_1px_#5b3d85]">
               {/* 4 Corner Gold Pixel Rivets */}
@@ -19369,7 +19396,8 @@ export function HollowDungeonGame({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Boss P2/P3 Dramatic Cut-In now renders directly on the 60fps dungeon canvas (sim.bossPhaseCutIn) */}
 
@@ -19378,8 +19406,7 @@ export function HollowDungeonGame({
       {selectedClass && bossDefeatBanner && (
         <div
           key={bossDefeatBanner.key}
-          className="pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4 sm:top-24"
-          style={{ animation: 'pxBossPhaseBanner 1.55s ease-out forwards' }}
+          className={`pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4 sm:top-24 ${isPixelcoreReducedMotion() ? '' : 'px-boss-phase-banner'}`}
         >
           <div className="relative border-2 border-[#2a170b] bg-[#2a1608]/95 px-6 py-2.5 text-center shadow-[0_5px_0_#09050c,0_0_0_2px_#facc15,inset_0_0_0_1px_#fef08a]">
             <span className="absolute -left-[2px] -top-[2px] h-1.5 w-1.5 bg-[#fef08a]" />

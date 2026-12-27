@@ -95,7 +95,6 @@ import {
   recordStarDiscovery,
 } from '../lib/townEconomy';
 import { FishingMiniGameModal } from './FishingMiniGameModal';
-import { GachaponModal } from './GachaponModal';
 import { FarmSeedBar } from './FarmSeedBar';
 import { FriendGiftBar } from './FriendGiftBar';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
@@ -1493,7 +1492,6 @@ export function PixelOutdoorWorld({
   const [farmState, setFarmState] = useState<FarmSaveState>(() => loadFarmSave());
   const crops = farmState.plots.map((p) => p.stage);
   const [fishingModalOpen, setFishingModalOpen] = useState(false);
-  const [gachaModalOpen, setGachaModalOpen] = useState(false);
   const [soaking, setSoaking] = useState(false);
   const wasInOnsenWaterRef = useRef(false);
   const [marshmallowState, setMarshmallowState] = useState<'idle' | 'roasting' | 'golden'>('idle');
@@ -1771,7 +1769,6 @@ export function PixelOutdoorWorld({
     fishing: fishingModalOpen,
     soaking,
     marshmallowState,
-    gachaSpinning: gachaModalOpen,
     trainDocked: trainPhase === 'docked',
     character,
     pet,
@@ -1798,7 +1795,6 @@ export function PixelOutdoorWorld({
     fishing: fishingModalOpen,
     soaking,
     marshmallowState,
-    gachaSpinning: gachaModalOpen,
     trainDocked: trainPhase === 'docked',
     character,
     pet,
@@ -2222,7 +2218,6 @@ export function PixelOutdoorWorld({
     setEmotePickerOpen(false);
     setStationBoardOpen(false);
     setFishingModalOpen(false);
-    setGachaModalOpen(false);
     setK404LoungeOpen(false);
     setHovered(null);
     setNearbyId(null);
@@ -2286,7 +2281,6 @@ export function PixelOutdoorWorld({
       dialogue ||
       activeCameo ||
       fishingModalOpen ||
-      gachaModalOpen ||
       stationBoardOpen ||
       k404LoungeOpen ||
       mobileMenuOpen ||
@@ -2299,7 +2293,6 @@ export function PixelOutdoorWorld({
     dialogue,
     activeCameo,
     fishingModalOpen,
-    gachaModalOpen,
     stationBoardOpen,
     k404LoungeOpen,
     mobileMenuOpen,
@@ -2318,7 +2311,6 @@ export function PixelOutdoorWorld({
         s.hasDialogue ||
         s.hasActiveCameo ||
         s.fishing ||
-        s.gachaSpinning ||
         s.stationBoardOpen ||
         s.k404LoungeOpen ||
         s.mobileMenuOpen ||
@@ -2346,7 +2338,6 @@ export function PixelOutdoorWorld({
       const s = stateRef.current;
       if (
         s.fishing ||
-        s.gachaSpinning ||
         s.k404LoungeOpen ||
         s.hasActiveCameo ||
         hasExternalDialog() ||
@@ -2413,7 +2404,6 @@ export function PixelOutdoorWorld({
         (e.code === 'Space' || e.key === 'Enter') &&
         stateRef.current.hasDialogue &&
         !stateRef.current.fishing &&
-        !stateRef.current.gachaSpinning &&
         !stateRef.current.stationBoardOpen &&
         !stateRef.current.k404LoungeOpen &&
         !stateRef.current.mobileMenuOpen &&
@@ -2551,7 +2541,6 @@ export function PixelOutdoorWorld({
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         s.hasActiveCameo ||
         s.fishing ||
-        s.gachaSpinning ||
         s.stationBoardOpen ||
         s.k404LoungeOpen ||
         hasOtherDialog
@@ -2622,7 +2611,7 @@ export function PixelOutdoorWorld({
       syncDir('right', 'gp_right', snap.moveX > 0.25);
       syncDir('up', 'gp_up', snap.moveY < -0.35);
       syncDir('down', 'gp_down', snap.moveY > 0.35);
-    });
+    }, { claimDirectInput: true });
 
     return () => {
       unsubscribe();
@@ -2686,7 +2675,6 @@ export function PixelOutdoorWorld({
         s.hasDialogue ||
         s.hasActiveCameo ||
         s.fishing ||
-        s.gachaSpinning ||
         s.stationBoardOpen ||
         s.k404LoungeOpen ||
         s.mobileMenuOpen ||
@@ -3060,7 +3048,6 @@ export function PixelOutdoorWorld({
           fishing: s.fishing,
           soaking: s.soaking,
           marshmallowState: s.marshmallowState,
-          gachaSpinning: s.gachaSpinning,
           trainProgress: trainProgressRef.current,
           trainDocked: s.trainDocked,
           season: s.season,
@@ -7193,7 +7180,6 @@ export function PixelOutdoorWorld({
         !activeCameo &&
         !storyCutsceneActive &&
         !fishingModalOpen &&
-        !gachaModalOpen &&
         !stationBoardOpen &&
         !k404LoungeOpen &&
         !mobileMenuOpen &&
@@ -7851,7 +7837,7 @@ export function PixelOutdoorWorld({
                       className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-black transition ${
                         activeSkin === 'normal'
                           ? 'border-sky-300 bg-sky-600 text-white'
-                          : 'border-slate-600 bg-slate-900 text-slate-300 hover:border-sky-400'
+                          : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-muted)] hover:border-sky-400'
                       }`}
                     >
                       <PixelUiIcon name="compass" size={12} />
@@ -7867,7 +7853,7 @@ export function PixelOutdoorWorld({
                       className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-black transition ${
                         activeSkin === 'k404_express'
                           ? 'border-amber-300 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white'
-                          : 'border-slate-600 bg-slate-900 text-slate-300 hover:border-fuchsia-400'
+                          : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-muted)] hover:border-fuchsia-400'
                       }`}
                     >
                       <PixelUiIcon name="sparkle" size={12} />
@@ -7897,7 +7883,7 @@ export function PixelOutdoorWorld({
                     className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
                       lockSeaside.unlocked
                         ? 'border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 via-sky-950/90 to-indigo-950/85 hover:border-cyan-300 hover:brightness-110'
-                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                        : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] opacity-75 hover:border-amber-400/60'
                     }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-cyan-400/40 bg-cyan-900/40">
@@ -7917,7 +7903,7 @@ export function PixelOutdoorWorld({
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                      <p className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
                         {lockSeaside.unlocked
                           ? '金色沙滩赶海、栈桥海钓、海獭小馆与《雾海灯塔》副本。'
                           : lockSeaside.lockReason}
@@ -7931,8 +7917,8 @@ export function PixelOutdoorWorld({
                     onClick={() => handleSelectStationDest('aurora', '极光雪松镇', lockAurora)}
                     className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
                       lockAurora.unlocked
-                        ? 'border-sky-400/80 bg-gradient-to-r from-slate-900/95 via-sky-950/90 to-indigo-950/85 hover:border-sky-300 hover:brightness-110'
-                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                        ? 'border-sky-400/80 bg-gradient-to-r from-[var(--px-badge-bg)] via-sky-950/90 to-indigo-950/85 hover:border-sky-300 hover:brightness-110'
+                        : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] opacity-75 hover:border-amber-400/60'
                     }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-sky-400/40 bg-sky-900/40">
@@ -7952,7 +7938,7 @@ export function PixelOutdoorWorld({
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                      <p className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
                         {lockAurora.unlocked
                           ? '极光飘带、热可可木屋、冰湖滑冰与《暴风雪山庄》推理副本。'
                           : lockAurora.lockReason}
@@ -7967,7 +7953,7 @@ export function PixelOutdoorWorld({
                     className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
                       lockMaple.unlocked
                         ? 'border-orange-400/80 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-rose-950/85 hover:border-orange-300 hover:brightness-110'
-                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                        : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] opacity-75 hover:border-amber-400/60'
                     }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-orange-400/40 bg-orange-900/40">
@@ -7987,7 +7973,7 @@ export function PixelOutdoorWorld({
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                      <p className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
                         {lockMaple.unlocked
                           ? '丹枫锦鲤桥、天灯放飞、鲷鱼烧与《赤枫百鬼夜行》副本。'
                           : lockMaple.lockReason}
@@ -8002,7 +7988,7 @@ export function PixelOutdoorWorld({
                     className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
                       lockCoral.unlocked
                         ? 'border-teal-400/80 bg-gradient-to-r from-teal-950/90 via-emerald-950/85 to-cyan-950/85 hover:border-teal-300 hover:brightness-110'
-                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                        : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] opacity-75 hover:border-amber-400/60'
                     }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-teal-400/40 bg-teal-900/40">
@@ -8022,7 +8008,7 @@ export function PixelOutdoorWorld({
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                      <p className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
                         {lockCoral.unlocked
                           ? '荧光蓝海环礁、彩羽椰汁吧、潜水拾珠与《星潮幽灵船》副本。'
                           : lockCoral.lockReason}
@@ -8069,8 +8055,8 @@ export function PixelOutdoorWorld({
                   }
                   className={`flex w-full items-start gap-3 border-2 p-3 text-left transition ${
                     lockTrain.unlocked
-                      ? 'border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-slate-900/95 to-indigo-950/85 hover:border-rose-400 hover:brightness-110'
-                      : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                      ? 'border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-[var(--px-badge-bg)] to-indigo-950/85 hover:border-rose-400 hover:brightness-110'
+                      : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] opacity-75 hover:border-amber-400/60'
                   }`}
                 >
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-rose-400/50 bg-rose-900/50">
@@ -8085,7 +8071,7 @@ export function PixelOutdoorWorld({
                         {cleared ? '已净化 · 可重温收集' : '通关解锁炫酷404专列+豪华车厢'}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                    <p className="mt-1 text-[11px] leading-relaxed text-[var(--px-muted)]">
                       高自由度中式微恐规则怪谈支线（不卡主线进度、无贴脸吓人）· 6 节可漫步车厢、真假守则推理与 3 重结局。
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-bold tabular-nums text-amber-200/90">
@@ -8108,7 +8094,7 @@ export function PixelOutdoorWorld({
                 </button>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)] pt-2">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -8167,15 +8153,6 @@ export function PixelOutdoorWorld({
           }}
         />
       )}
-
-      <GachaponModal
-        open={gachaModalOpen}
-        onClose={() => {
-          setGachaModalOpen(false);
-          setHoneyCoins(getTownHoneyCoins());
-        }}
-        onOpen3DViewer={onOpen3DViewer}
-      />
 
       <FriendCameoDialogCard
         result={activeCameo}

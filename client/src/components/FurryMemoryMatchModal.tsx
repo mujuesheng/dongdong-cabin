@@ -1487,6 +1487,18 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         .fmm-peek-ring {
           animation: fmmPeekPulse 600ms ease-in-out infinite;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .fmm-mismatch,
+          .fmm-match-pop,
+          .fmm-gold-sheen,
+          .fmm-toast-in,
+          .fmm-peek-ring {
+            animation: none !important;
+          }
+          .fmm-card-inner {
+            transition: none !important;
+          }
+        }
       `}</style>
 
       <div
@@ -1641,7 +1653,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             {isPeeking && (
               <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 border-2 border-[#1e6b52] bg-[#e6f2ec] px-3 py-0.5 text-[11px] font-extrabold text-[#14532d]">
                 <Eye className="w-3.5 h-3.5 text-[#1e6b52]" />
-                <span>星光透视中 {(peekMsLeft / 1000).toFixed(1)}s</span>
+                <span className="tabular-nums">星光透视中 {(peekMsLeft / 1000).toFixed(1)}s</span>
               </div>
             )}
 
@@ -2003,7 +2015,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   e.currentTarget.blur();
                   handleActivatePeek();
                 }}
-                className={`px-btn w-full py-1.5 text-xs ${
+                className={`px-btn w-full py-1.5 text-xs tabular-nums ${
                   isPeeking
                     ? '!bg-[#e6f2ec] !text-[#14532d]'
                     : peekCharges > 0 && status !== 'won'

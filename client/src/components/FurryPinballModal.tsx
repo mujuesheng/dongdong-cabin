@@ -3144,7 +3144,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       aria-modal="true"
       aria-label="霓虹弹珠台"
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3195,7 +3195,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   className={`inline-flex shrink-0 items-center whitespace-nowrap px-1.5 py-0.5 text-[11px] font-bold border transition cursor-pointer ${
                     selected
                       ? 'border-cyan-300 bg-[#2a1554] text-white'
-                      : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      : 'border-transparent text-slate-400 hover:bg-[var(--px-badge-bg)] hover:text-slate-200'
                   }`}
                   title={t.label}
                 >
@@ -3449,11 +3449,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                         className={`h-2.5 w-2.5 rounded-full px-keep-circle border ${
                           idx < hud.ballsLeft
                             ? 'border-cyan-200 bg-cyan-400'
-                            : 'border-slate-700 bg-slate-800'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)]'
                         }`}
                       />
                     ))}
-                    <span className="ml-auto font-mono text-xs font-black text-slate-200">
+                    <span className="ml-auto font-mono tabular-nums text-xs font-black text-slate-200">
                       {hud.ballsLeft}/{INITIAL_BALLS}
                     </span>
                   </div>
@@ -3536,7 +3536,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   落洞保护盾
                 </span>
                 <span
-                  className={`font-mono font-black ${
+                  className={`font-mono tabular-nums font-black ${
                     hud.ballSaveTimer > 0
                       ? hud.ballSaveTimer <= 2.2
                         ? 'text-rose-300'
@@ -3578,7 +3578,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     <PixelUiIcon name="firework" size={11} />
                     <span>弹簧蓄力发射器</span>
                   </span>
-                  <span className="font-mono text-amber-300">
+                  <span className="font-mono tabular-nums text-amber-300">
                     {Math.round(hud.plungerCharge * 100)}%
                   </span>
                 </div>
@@ -3591,16 +3591,22 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing' || !hud.waitingLaunch}
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore capture failures on unsupported/synthetic pointers
+                    }
                     startPlungerHold();
                   }}
                   onPointerUp={() => releasePlunger()}
                   onPointerCancel={() => releasePlunger()}
-                  className={`w-full select-none border-2 px-2.5 py-1 text-xs font-black transition active:scale-[0.98] ${
+                  onLostPointerCapture={() => releasePlunger()}
+                  className={`min-h-[40px] w-full touch-none select-none border-2 px-2.5 py-1.5 text-xs font-black transition active:scale-[0.98] ${
                     hud.waitingLaunch && hud.phase === 'playing'
                       ? 'border-amber-300 bg-gradient-to-r from-amber-500 to-rose-500 text-white hover:brightness-110 cursor-pointer'
-                      : 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-500'
+                      : 'cursor-not-allowed border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-slate-500'
                   }`}
                 >
                   {hud.waitingLaunch
@@ -3614,13 +3620,19 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing'}
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore capture failures on unsupported/synthetic pointers
+                    }
                     setLeftFlipper(true);
                   }}
                   onPointerUp={() => setLeftFlipper(false)}
                   onPointerCancel={() => setLeftFlipper(false)}
-                  className={`select-none border-2 py-1 text-xs font-black transition cursor-pointer ${
+                  onLostPointerCapture={() => setLeftFlipper(false)}
+                  className={`min-h-[40px] touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.leftPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-cyan-400/75 bg-[#0e2a3a] text-cyan-100 hover:brightness-115'
@@ -3635,13 +3647,19 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing'}
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore capture failures on unsupported/synthetic pointers
+                    }
                     setRightFlipper(true);
                   }}
                   onPointerUp={() => setRightFlipper(false)}
                   onPointerCancel={() => setRightFlipper(false)}
-                  className={`select-none border-2 py-1 text-xs font-black transition cursor-pointer ${
+                  onLostPointerCapture={() => setRightFlipper(false)}
+                  className={`min-h-[40px] touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.rightPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-fuchsia-400/75 bg-[#2d123d] text-fuchsia-100 hover:brightness-115'
@@ -3658,15 +3676,16 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               <button
                 type="button"
                 disabled={hud.phase !== 'playing' || hud.nudgeCooldown > 0 || hud.waitingLaunch}
+                onContextMenu={(e) => e.preventDefault()}
                 onClick={triggerNudge}
-                className={`mt-1 flex w-full items-center justify-center gap-1.5 border-2 px-2.5 py-1 text-[11px] font-bold transition ${
+                className={`mt-1 flex min-h-[40px] w-full touch-none select-none items-center justify-center gap-1.5 border-2 px-2.5 py-1 text-[11px] font-bold transition ${
                   hud.nudgeCooldown <= 0 && !hud.waitingLaunch && hud.phase === 'playing'
                     ? 'border-sky-400/75 bg-[#0e263b] text-sky-200 hover:brightness-115 cursor-pointer'
                     : 'cursor-not-allowed border-[var(--px-ink)] bg-[#110c24] text-slate-500'
                 }`}
               >
                 <Zap className="h-3.5 w-3.5" />
-                <span>
+                <span className={hud.nudgeCooldown > 0 ? 'font-mono tabular-nums' : 'tabular-nums'}>
                   {hud.nudgeCooldown > 0
                     ? `轻推冷却中 (${hud.nudgeCooldown.toFixed(1)}s)`
                     : '轻推台面救球 (W / ↑)'}

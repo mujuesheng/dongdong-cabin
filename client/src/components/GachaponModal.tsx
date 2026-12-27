@@ -594,6 +594,15 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         .gacha-crank-spin { animation: gachaCrankSpin 0.72s cubic-bezier(0.3, 0.7, 0.4, 1.1) infinite; }
         .gacha-capsule-drop { animation: gachaCapsuleDrop 0.36s ease-out forwards; }
         .gacha-prize-pop { animation: gachaPrizePop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        @media (prefers-reduced-motion: reduce) {
+          .gacha-machine-shake,
+          .gacha-capsule-rattle,
+          .gacha-crank-spin,
+          .gacha-capsule-drop,
+          .gacha-prize-pop {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       <div

@@ -94,6 +94,7 @@ const unlockedCache = new Set<string>();
 const unlockingInFlight = new Set<string>();
 let lastRichPresenceLabel = '';
 let lastCloudSyncedAtCache: number | null = readStoredCloudSyncedAt();
+let cloudOpInFlight = false;
 
 const prepareQuitCallbacks = new Set<() => Promise<void> | void>();
 let sharedPrepareQuitUnsub: (() => void) | null = null;
@@ -333,11 +334,15 @@ export function updateSteamRichPresence(zoneLabel: string): void {
  * it via Electron's `cloudSave` bridge (Steam Cloud or local `userData/saves/`).
  */
 export async function pushSteamCloudBackup(): Promise<boolean> {
+  if (cloudOpInFlight) {
+    return false;
+  }
   const api = getDesktopApi();
   if (!api || typeof api.cloudSave !== 'function') {
     return false;
   }
 
+  cloudOpInFlight = true;
   try {
     const { code } = await exportCompactSyncCode();
     if (!code) return false;
@@ -349,6 +354,8 @@ export async function pushSteamCloudBackup(): Promise<boolean> {
     return ok;
   } catch {
     return false;
+  } finally {
+    cloudOpInFlight = false;
   }
 }
 
@@ -366,6 +373,12 @@ export interface SteamCloudPullResult {
  * `previewCompactSyncCode()`, and atomically applies it with `applyCompactSyncData()`.
  */
 export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
+  if (cloudOpInFlight) {
+    return {
+      ok: false,
+      message: '云存档同步正在进行中，请稍候',
+    };
+  }
   const api = getDesktopApi();
   if (!api || typeof api.cloudLoad !== 'function') {
     return {
@@ -374,6 +387,7 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
     };
   }
 
+  cloudOpInFlight = true;
   try {
     const res = await withIpcTimeout(api.cloudLoad(CLOUD_SAVE_FILENAME), 5000);
     let rawContent = '';
@@ -434,6 +448,8 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
       ok: false,
       message: '拉取或写入云端存档失败，本地原有存档已完整保留',
     };
+  } finally {
+    cloudOpInFlight = false;
   }
 }
 

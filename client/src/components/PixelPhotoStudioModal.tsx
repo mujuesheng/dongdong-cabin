@@ -1623,15 +1623,20 @@ export function PixelPhotoStudioModal({
   const [previewBox, setPreviewBox] = useState<{ width: number; height: number } | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const isOpenRef = useRef<boolean>(open);
+  isOpenRef.current = open;
 
   const showNotice = useCallback((text: string) => {
+    if (!mountedRef.current || !isOpenRef.current) return;
     if (noticeTimerRef.current !== null) {
       window.clearTimeout(noticeTimerRef.current);
     }
     setSavedNotice(text);
     noticeTimerRef.current = window.setTimeout(() => {
-      setSavedNotice(null);
       noticeTimerRef.current = null;
+      if (!mountedRef.current) return;
+      setSavedNotice(null);
     }, 3000);
   }, []);
 
@@ -1928,12 +1933,16 @@ export function PixelPhotoStudioModal({
 
   // Cleanup timers on unmount
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
       }
       if (flashTimerRef.current !== null) {
         window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
       }
     };
   }, []);
@@ -2034,9 +2043,11 @@ export function PixelPhotoStudioModal({
           item.imageDataUrl,
           `${EDITION.isPureGame ? 'furry-town' : 'dongdong-town'}-${item.frame}-${safeDate || item.id.slice(-6)}.png`
         );
+        if (!mountedRef.current || !isOpenRef.current) return;
         soundEngine.playHeal();
         showNotice('相册照片 PNG 已导出');
       } catch {
+        if (!mountedRef.current || !isOpenRef.current) return;
         soundEngine.playHurt();
         showNotice('相册照片 PNG 导出失败，请稍后重试');
       }

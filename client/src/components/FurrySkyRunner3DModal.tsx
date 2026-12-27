@@ -1314,6 +1314,7 @@ export function FurrySkyRunner3DModal({
   const [webglError, setWebglError] = useState<string | null>(null);
   const contextLostRef = useRef(false);
   const [muted, setMuted] = useState(false);
+  const [showTouchPad, setShowTouchPad] = useState(false);
   const mutedRef = useRef(false);
   mutedRef.current = muted;
   const onCloseRef = useRef(onClose);
@@ -3067,7 +3068,7 @@ export function FurrySkyRunner3DModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       role="dialog"
       aria-modal="true"
       aria-label="Three.js 3D 星穹滑翔跑酷"
@@ -3339,7 +3340,7 @@ export function FurrySkyRunner3DModal({
                   </h3>
                   <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
                     <PixelUiIcon name={currentZone.icon} size={13} />
-                    <span>
+                    <span className="tabular-nums">
                       Zone {currentZone.id} {currentZone.name} · {hud.distance}m · {hud.score} 分
                     </span>
                   </p>
@@ -3392,7 +3393,7 @@ export function FurrySkyRunner3DModal({
                           </span>
                         )}
                       </div>
-                      <h3 className="mt-1 text-xl font-black leading-none text-white">
+                      <h3 className="mt-1 text-xl font-black leading-none text-white tabular-nums">
                         {hud.distance} m · {hud.score} 分
                       </h3>
                       <p className="mt-0.5 text-[11px] text-slate-400">
@@ -3511,64 +3512,89 @@ export function FurrySkyRunner3DModal({
             </span>
           </div>
 
-          {/* Clickable / Touch Pilot Controls (Mobile/Touch Only) */}
-          <div className="flex items-center gap-1.5 select-none md:hidden">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              aria-label="向左切道"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                controlsRef.current.moveLane(-1);
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                setShowTouchPad((prev) => !prev);
               }}
-              className="px-btn h-10 px-3 text-xs"
+              aria-pressed={showTouchPad}
+              className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+              title="显示或隐藏屏幕触控按键"
             >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">左轨</span>
+              {showTouchPad ? '隐藏触控键' : '触控按键'}
             </button>
 
-            <button
-              type="button"
-              aria-label="跳跃或二段跳"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                controlsRef.current.jump();
-              }}
-              className="px-btn px-btn-accent h-10 px-3.5 text-xs"
+            {/* Clickable / Touch Pilot Controls (Auto on touch/coarse; toggleable on pointer:fine) */}
+            <div
+              className={
+                showTouchPad
+                  ? 'flex items-center gap-1.5 select-none'
+                  : 'hidden items-center gap-1.5 select-none [@media(pointer:coarse)]:flex'
+              }
             >
-              <ArrowUp className="h-4 w-4" />
-              <span>跳跃</span>
-            </button>
+              <button
+                type="button"
+                aria-label="向左切道"
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  controlsRef.current.moveLane(-1);
+                }}
+                className="px-btn h-10 touch-none select-none px-3 text-xs"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">左轨</span>
+              </button>
 
-            <button
-              type="button"
-              aria-label="涡轮加速"
-              disabled={!boostReady}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                controlsRef.current.triggerBoost();
-              }}
-              className={`px-btn h-10 px-3 text-xs ${
-                boostReady
-                  ? 'px-btn-accent'
-                  : 'opacity-45 cursor-not-allowed'
-              }`}
-            >
-              <Zap className="h-4 w-4" />
-              <span>涡轮</span>
-            </button>
+              <button
+                type="button"
+                aria-label="跳跃或二段跳"
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  controlsRef.current.jump();
+                }}
+                className="px-btn px-btn-accent h-10 touch-none select-none px-3.5 text-xs"
+              >
+                <ArrowUp className="h-4 w-4" />
+                <span>跳跃</span>
+              </button>
 
-            <button
-              type="button"
-              aria-label="向右切道"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                controlsRef.current.moveLane(1);
-              }}
-              className="px-btn h-10 px-3 text-xs"
-            >
-              <span className="hidden sm:inline">右轨</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                aria-label="涡轮加速"
+                disabled={!boostReady}
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  controlsRef.current.triggerBoost();
+                }}
+                className={`px-btn h-10 touch-none select-none px-3 text-xs ${
+                  boostReady
+                    ? 'px-btn-accent'
+                    : 'opacity-45 cursor-not-allowed'
+                }`}
+              >
+                <Zap className="h-4 w-4" />
+                <span>涡轮</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="向右切道"
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  controlsRef.current.moveLane(1);
+                }}
+                className="px-btn h-10 touch-none select-none px-3 text-xs"
+              >
+                <span className="hidden sm:inline">右轨</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

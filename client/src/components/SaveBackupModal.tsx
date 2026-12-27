@@ -125,7 +125,7 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_equipped_title_v1: { label: '护照当前佩戴称号', category: 'character_decor' },
   dongdong_custom_mural_v1: { label: '自定义像素壁画作品', category: 'character_decor' },
   dongdong_mural_rewarded_v1: { label: '像素壁画奖励状态', category: 'character_decor' },
-  dongdong_audio_prefs_v1: { label: '全站音效与音量偏好', category: 'character_decor' },
+  dongdong_audio_prefs_v1: { label: `${EDITION.isPureGame ? '全镇' : '全站'}音效与音量偏好`, category: 'character_decor' },
   dongdong_world_bgm_v1: { label: '世界背景音乐配置', category: 'character_decor' },
   dongdong_dungeon_bgm_muted: { label: '地牢音乐静音开关', category: 'character_decor' },
   dongdong_dungeon_bgm_vol: { label: '地牢音乐音量设置', category: 'character_decor' },
@@ -371,6 +371,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   const isOpenRef = useRef<boolean>(open);
   isOpenRef.current = open;
   const syncVerifySeqRef = useRef<number>(0);
+  const syncGeneratingRef = useRef<boolean>(false);
   const copyTimerRef = useRef<number | null>(null);
   const syncCopyTimerRef = useRef<number | null>(null);
   const exportTimerRef = useRef<number | null>(null);
@@ -395,6 +396,9 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   useEffect(() => {
     if (!open) {
       fileReadSeqRef.current += 1;
+      syncVerifySeqRef.current += 1;
+      setSyncGenerating(false);
+      setSyncVerifying(false);
       return;
     }
     refreshScan();
@@ -428,10 +432,19 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setSyncVerifying(true);
     setConfirmSyncRestore(false);
     const timer = window.setTimeout(async () => {
-      const res = await previewCompactSyncCode(trimmed);
-      if (!cancelled && syncVerifySeqRef.current === seq) {
-        setSyncPreview(res);
-        setSyncVerifying(false);
+      try {
+        const res = await previewCompactSyncCode(trimmed);
+        if (!cancelled && isOpenRef.current && syncVerifySeqRef.current === seq) {
+          setSyncPreview(res);
+        }
+      } catch {
+        if (!cancelled && isOpenRef.current && syncVerifySeqRef.current === seq) {
+          setSyncPreview({ ok: false, error: '解析同步码时发生异常，请检查同步码是否完整。' });
+        }
+      } finally {
+        if (!cancelled && isOpenRef.current && syncVerifySeqRef.current === seq) {
+          setSyncVerifying(false);
+        }
       }
     }, 200);
     return () => {
@@ -606,6 +619,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     const jsonText = buildSaveBackupEnvelope(toEntryRecord(latest));
 
     const copied = await copyTextToClipboard(jsonText);
+    if (!isOpenRef.current) return;
 
     if (copied) {
       soundEngine.playClick();
@@ -618,13 +632,17 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, []);
 
   const handleGenerateAndCopySyncCode = useCallback(async () => {
+    if (syncGeneratingRef.current) return;
+    syncGeneratingRef.current = true;
     setImportError(null);
     setSyncGenerating(true);
     try {
       const result = await exportCompactSyncCode();
+      if (!isOpenRef.current) return;
       setSyncExport(result);
       refreshScan();
       const copied = await copyTextToClipboard(result.code);
+      if (!isOpenRef.current) return;
       soundEngine.playSecretUnlock();
       if (copied) {
         setSyncCopiedBadge(true);
@@ -641,16 +659,21 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
       exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
     } catch {
+      if (!isOpenRef.current) return;
       soundEngine.playHurt();
       setImportError('生成跨设备同步码时发生异常，请改用「JSON 文件备份」导出。');
     } finally {
-      setSyncGenerating(false);
+      syncGeneratingRef.current = false;
+      if (isOpenRef.current) {
+        setSyncGenerating(false);
+      }
     }
   }, [refreshScan]);
 
   const handleCopyExistingSyncCode = useCallback(async () => {
     if (!syncExport) return;
     const copied = await copyTextToClipboard(syncExport.code);
+    if (!isOpenRef.current) return;
     if (copied) {
       soundEngine.playClick();
       setSyncCopiedBadge(true);
@@ -667,12 +690,21 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setImportError(null);
     setSyncVerifying(true);
     setConfirmSyncRestore(false);
-    const res = await previewCompactSyncCode(syncPasteInput);
-    if (syncVerifySeqRef.current !== seq) return;
-    setSyncPreview(res);
-    setSyncVerifying(false);
-    if (!res.ok) {
+    try {
+      const res = await previewCompactSyncCode(syncPasteInput);
+      if (!isOpenRef.current || syncVerifySeqRef.current !== seq) return;
+      setSyncPreview(res);
+      if (!res.ok) {
+        soundEngine.playHurt();
+      }
+    } catch {
+      if (!isOpenRef.current || syncVerifySeqRef.current !== seq) return;
+      setSyncPreview({ ok: false, error: '解析同步码时发生异常，请检查同步码是否完整。' });
       soundEngine.playHurt();
+    } finally {
+      if (isOpenRef.current && syncVerifySeqRef.current === seq) {
+        setSyncVerifying(false);
+      }
     }
   }, [syncPasteInput]);
 
@@ -706,7 +738,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       setConfirmSyncRestore(false);
     } catch {
       soundEngine.playHurt();
-      setImportError('写入浏览器本地存储失败（可能超出配额），已自动回滚至恢复前状态，原存档完好无损。');
+      setImportError(`写入${EDITION.isSteam ? '本地存档空间' : '浏览器本地存储'}失败（可能超出配额），已自动回滚至恢复前状态，原存档完好无损。`);
     }
   }, [syncPreview, refreshScan, refreshHonorCard, onRestored]);
 
@@ -767,7 +799,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       } catch {
         soundEngine.playHurt();
         setImportError(
-          '无法读取浏览器本地存储（可能处于无痕或存储受限模式），请检查浏览器存储权限后重试。'
+          `无法读取${EDITION.isSteam ? '本地存档空间' : '浏览器本地存储'}（可能处于无痕或存储受限模式），请检查${EDITION.isSteam ? '存储' : '浏览器存储'}权限后重试。`
         );
         return;
       }
@@ -804,7 +836,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         }
         soundEngine.playHurt();
         setImportError(
-          '写入浏览器本地存储时发生异常（可能超出存储空间上限），已自动回滚至导入前状态，原存档完好无损。'
+          `写入${EDITION.isSteam ? '本地存档空间' : '浏览器本地存储'}时发生异常（可能超出存储空间上限），已自动回滚至导入前状态，原存档完好无损。`
         );
         return;
       }
@@ -1201,7 +1233,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-semibold text-[#1f1b16]">
-                        备份当前全站进度
+                        备份当前{EDITION.isPureGame ? '全镇' : '全站'}进度
                       </h3>
                       <p className="mt-0.5 text-xs text-[#6b6052] tabular-nums">
                         自动打包 {entries.length} 项档案（{formatKb(totalBytes)}）并附加 FNV-1a 校验码，自动排除本地私密密钥

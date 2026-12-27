@@ -1050,7 +1050,7 @@ export function DungeonMiniMap({
       className={`inline-flex shrink-0 items-center gap-0.5 border px-1 py-0.5 font-mono text-[8.5px] font-black leading-none tabular-nums ${
         isFloorFullyExplored
           ? 'border-emerald-400/80 bg-emerald-950/90 text-emerald-200'
-          : 'border-sky-400/60 bg-slate-950/90 text-sky-200'
+          : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-sky-200'
       }`}
     >
       <span>
@@ -1095,7 +1095,7 @@ export function DungeonMiniMap({
                   className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[11px] font-black tabular-nums ${
                     isFloorFullyExplored
                       ? 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200'
-                      : 'border-sky-400/70 bg-slate-950/85 text-sky-200'
+                      : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-sky-200'
                   }`}
                 >
                   <span>
@@ -1121,7 +1121,7 @@ export function DungeonMiniMap({
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 pb-2">{renderSvgMap()}</div>
 
           {/* Live single-line hover readout in expanded mode (fixed height, zero layout shift) */}
-          <div className="flex h-7 shrink-0 items-center justify-between border-t border-slate-800/90 bg-slate-950/75 px-4 text-[11px] font-bold">
+          <div className="flex h-7 shrink-0 items-center justify-between border-t border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-4 text-[11px] font-bold">
             {hoveredInfo ? (
               <div className="flex min-w-0 items-center gap-2 truncate">
                 <span
@@ -1134,18 +1134,18 @@ export function DungeonMiniMap({
                 <span className={`truncate ${hoveredInfo.st.accentText}`}>
                   {hoveredInfo.title}
                 </span>
-                <span className="shrink-0 text-slate-400">· {hoveredInfo.statusTag}</span>
+                <span className="shrink-0 text-[var(--px-muted)]">· {hoveredInfo.statusTag}</span>
               </div>
             ) : (
-              <span className="text-slate-400">悬停房间查看详情，点击任意已探索房间快速传送</span>
+              <span className="text-[var(--px-muted)]">悬停房间查看详情，点击任意已探索房间快速传送</span>
             )}
-            <span className="hidden shrink-0 font-mono text-[10px] text-slate-400 tabular-nums sm:inline">
+            <span className="hidden shrink-0 font-mono text-[10px] text-[var(--px-muted)] tabular-nums sm:inline">
               M / ESC 关闭
             </span>
           </div>
 
           {/* Full Semantic Pixel-Art Legend matching exact map badges */}
-          <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3.5 gap-y-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-slate-300">
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3.5 gap-y-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-[var(--px-muted)]">
             <span className="inline-flex items-center gap-1.5 text-sky-200">
               <svg width="20" height="14" viewBox="-10 -7 20 14" shapeRendering="crispEdges">
                 <rect x={-9} y={-6} width={18} height={12} fill="#1e293b" stroke="#38bdf8" strokeWidth={1.5} />
@@ -1162,7 +1162,7 @@ export function DungeonMiniMap({
               <span>已清</span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 text-slate-300">
+            <span className="inline-flex items-center gap-1.5 text-[var(--px-muted)]">
               <svg width="20" height="14" viewBox="-10 -7 20 14" shapeRendering="crispEdges">
                 <rect
                   x={-9}
@@ -1282,7 +1282,7 @@ export function DungeonMiniMap({
             <span className="shrink-0 border border-sky-400/50 bg-sky-500/20 px-1 py-0.5 font-mono text-[10px] leading-none text-sky-100">
               {floorMap.floorCode}
             </span>
-            <span className="max-w-[104px] truncate text-slate-100">
+            <span className="max-w-[104px] truncate text-[var(--px-fg)]">
               {currentRoom.name}
             </span>
           </div>
@@ -1296,7 +1296,7 @@ export function DungeonMiniMap({
               soundEngine.playClick();
               setCollapsed((prev) => !prev);
             }}
-            className="flex items-center justify-center border border-slate-700/90 bg-slate-900/80 px-1 py-0.5 text-[9px] font-bold text-slate-300 hover:border-sky-400 hover:text-white"
+            className="flex items-center justify-center border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[9px] font-bold text-[var(--px-muted)] hover:border-sky-400 hover:text-[var(--px-fg)]"
           >
             {collapsed ? <ChevronDown className="h-2.5 w-2.5" /> : <ChevronUp className="h-2.5 w-2.5" />}
           </button>
@@ -1310,7 +1310,7 @@ export function DungeonMiniMap({
             className={`flex items-center justify-center border px-1 py-0.5 text-[9px] font-bold transition-colors motion-reduce:transition-none ${
               touchOpaque
                 ? 'border-sky-400/90 bg-sky-500/25 text-sky-100'
-                : 'border-slate-700/90 bg-slate-900/80 text-slate-300 hover:border-sky-400 hover:text-white'
+                : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-muted)] hover:border-sky-400 hover:text-[var(--px-fg)]'
             }`}
           >
             <Eye className="h-2.5 w-2.5" />
@@ -1322,7 +1322,7 @@ export function DungeonMiniMap({
               soundEngine.playClick();
               onToggleExpand();
             }}
-            className="flex shrink-0 items-center gap-0.5 border border-slate-700/90 bg-slate-900/85 px-1 py-0.5 font-mono text-[8.5px] font-bold text-slate-200 hover:border-sky-400 hover:text-white"
+            className="flex shrink-0 items-center gap-0.5 border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[8.5px] font-bold text-[var(--px-fg)] hover:border-sky-400 hover:text-white"
           >
             <Maximize2 className="h-2.5 w-2.5" />
             M
@@ -1334,9 +1334,9 @@ export function DungeonMiniMap({
         <>
           <div className="flex items-center justify-center overflow-hidden">{renderSvgMap()}</div>
 
-          {/* 2px Crisp Exploration Progress Bar */}
+          {/* Crisp Exploration Progress Bar */}
           <div
-            className="mt-1 h-[2px] w-full overflow-hidden border border-slate-800/90 bg-slate-950/90"
+            className="px-bar mt-1 h-[5px] w-full"
             aria-hidden="true"
           >
             <div
@@ -1350,7 +1350,7 @@ export function DungeonMiniMap({
           {/* Compact Inline Legend Pill / Live Hover Tooltip (zero viewport clutter) */}
           <div className="mt-1 hidden h-3.5 items-center justify-between gap-1 text-[8px] font-bold sm:flex [@media(max-height:480px)]:hidden">
             {hoveredInfo ? (
-              <div className="flex min-w-0 flex-1 items-center justify-between gap-1 border border-slate-700/80 bg-slate-950/90 px-1 py-0.5 leading-none">
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-1 border border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-1 py-0.5 leading-none">
                 <span className="flex min-w-0 items-center gap-1 truncate">
                   <span
                     className="inline-block h-1.5 w-1.5 shrink-0 border"
@@ -1363,12 +1363,12 @@ export function DungeonMiniMap({
                     {hoveredInfo.title}
                   </span>
                 </span>
-                <span className="shrink-0 text-slate-300">{hoveredInfo.statusTag}</span>
+                <span className="shrink-0 text-[var(--px-muted)]">{hoveredInfo.statusTag}</span>
               </div>
             ) : (
               <div
                 title="图例：蓝框=当前 · 红框=Boss · 金框=宝藏/圣物 · 紫/青=商店/休整 · 虚框=未探（悬停房间查看详情，按 M 看全图）"
-                className="flex w-full items-center justify-between gap-1 border border-slate-800/90 bg-slate-950/75 px-1 py-0.5 leading-none text-slate-300"
+                className="flex w-full items-center justify-between gap-1 border border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-1 py-0.5 leading-none text-[var(--px-muted)]"
               >
                 <span className="inline-flex items-center gap-0.5 text-sky-200">
                   <span className="inline-block h-1.5 w-1.5 border border-sky-400 bg-yellow-200" />
@@ -1388,8 +1388,8 @@ export function DungeonMiniMap({
                     <span>秘</span>
                   </span>
                 )}
-                <span className="inline-flex items-center gap-0.5 text-slate-400">
-                  <span className="inline-block h-1.5 w-1.5 border border-dashed border-slate-400 bg-slate-950" />
+                <span className="inline-flex items-center gap-0.5 text-[var(--px-muted)]">
+                  <span className="inline-block h-1.5 w-1.5 border border-dashed border-[var(--px-card-border)] bg-[var(--px-badge-bg)]" />
                   <span>未探</span>
                 </span>
               </div>

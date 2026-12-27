@@ -16,6 +16,7 @@ import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMahjongMatchModalProps {
@@ -2183,6 +2184,12 @@ export function FurryMahjongMatchModal({
           18% { transform: translate(-50%, -8px) scale(1.04); opacity: 1; }
           100% { transform: translate(-50%, -34px) scale(0.96); opacity: 0; }
         }
+        @media (prefers-reduced-motion: reduce) {
+          .mahjong-tile-anim,
+          .mahjong-burst-anim {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       <div
@@ -2452,7 +2459,7 @@ export function FurryMahjongMatchModal({
                       ? `${kind.label}（可选择）`
                       : `${kind.label}（被上方或左右压住）`
                   }
-                  className={`group absolute flex items-center justify-center border-2 p-0 transition-transform duration-100 focus:outline-none ${
+                  className={`mahjong-tile-anim group absolute flex items-center justify-center border-2 p-0 transition-transform duration-100 focus:outline-none ${
                     isFree
                       ? 'cursor-pointer hover:-translate-y-1'
                       : 'cursor-not-allowed'
@@ -2469,13 +2476,15 @@ export function FurryMahjongMatchModal({
                     transform: isSelected
                       ? 'translate(-2px, -4px)'
                       : undefined,
-                    animation: isMatching
-                      ? `mahjongPop ${MATCH_POP_MS}ms ease-out forwards`
-                      : isShaking
-                        ? 'mahjongShake 0.32s ease-in-out'
-                        : isHinted
-                          ? 'mahjongHintPulse 0.85s ease-in-out infinite'
-                          : undefined,
+                    animation: isPixelcoreReducedMotion()
+                      ? undefined
+                      : isMatching
+                        ? `mahjongPop ${MATCH_POP_MS}ms ease-out forwards`
+                        : isShaking
+                          ? 'mahjongShake 0.32s ease-in-out'
+                          : isHinted
+                            ? 'mahjongHintPulse 0.85s ease-in-out infinite'
+                            : undefined,
                   }}
                 >
                   {/* Warm ivory highlight ring on hover for free tiles */}
@@ -2524,7 +2533,7 @@ export function FurryMahjongMatchModal({
             {bursts.map((burst) => (
               <div
                 key={burst.id}
-                className={`pointer-events-none absolute z-[9999] whitespace-nowrap border-2 px-2.5 py-0.5 text-xs font-black ${
+                className={`mahjong-burst-anim pointer-events-none absolute z-[9999] whitespace-nowrap border-2 px-2.5 py-0.5 text-xs font-black ${
                   burst.tone === 'gold'
                     ? 'border-yellow-200 bg-amber-500 text-slate-950'
                     : burst.tone === 'pink'
@@ -2534,7 +2543,9 @@ export function FurryMahjongMatchModal({
                 style={{
                   left: `${burst.x}px`,
                   top: `${burst.y}px`,
-                  animation: 'mahjongBurstFloat 0.92s ease-out forwards',
+                  animation: isPixelcoreReducedMotion()
+                    ? undefined
+                    : 'mahjongBurstFloat 0.92s ease-out forwards',
                 }}
               >
                 {burst.label}

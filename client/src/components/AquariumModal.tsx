@@ -2627,7 +2627,7 @@ export function AquariumModal({
                   }`}
                 >
                   <PixelUiIcon name={feedingCombo >= 5 ? 'firework' : 'sparkle'} size={13} />
-                  <span>投喂连击 ×{feedingCombo}</span>
+                  <span className="tabular-nums">投喂连击 ×{feedingCombo}</span>
                 </div>
               )}
 
@@ -2921,7 +2921,7 @@ export function AquariumModal({
                 {feedingCombo > 0 && (
                   <span className="inline-flex items-center gap-1 border-2 border-[#0a1f30] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#451a03]">
                     <PixelUiIcon name="firework" size={11} />
-                    <span>投喂连击 ×{feedingCombo}</span>
+                    <span className="tabular-nums">投喂连击 ×{feedingCombo}</span>
                   </span>
                 )}
                 <span className="px-plate !py-0.5 !text-[10px] shrink-0">

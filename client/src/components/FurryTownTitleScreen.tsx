@@ -1554,9 +1554,9 @@ export function FurryTownTitleScreen({
             className="px-modal flex max-h-[min(92dvh,560px)] w-full max-w-3xl flex-col overflow-hidden"
           >
             <div className="px-modal-head shrink-0">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
                 <PixelUiIcon name="save" size={18} />
-                <h2 className="text-sm font-black sm:text-base">
+                <h2 className="truncate text-sm font-black sm:text-base">
                   冒险存档槽位 ({usedSlotsCount}/3 已用)
                 </h2>
               </div>
@@ -1568,7 +1568,7 @@ export function FurryTownTitleScreen({
                   setConfirmDeleteSlot(null);
                   setSaveSlotsOpen(false);
                 }}
-                className="px-close text-xs font-black"
+                className="px-close shrink-0 text-xs font-black"
               >
                 ×
               </button>
@@ -1855,9 +1855,9 @@ export function FurryTownTitleScreen({
             className="px-modal flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden"
           >
             <div className="px-modal-head shrink-0">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
                 <PixelUiIcon name="settings" size={17} />
-                <h2 className="text-sm font-black">《{EDITION.appTitle}》画面与音频设置</h2>
+                <h2 className="truncate text-sm font-black">《{EDITION.appTitle}》画面与音频设置</h2>
               </div>
               <button
                 type="button"
@@ -1868,7 +1868,7 @@ export function FurryTownTitleScreen({
                   soundEngine.playClick();
                   setSettingsOpen(false);
                 }}
-                className="px-close text-xs font-black"
+                className="px-close shrink-0 text-xs font-black"
               >
                 ×
               </button>

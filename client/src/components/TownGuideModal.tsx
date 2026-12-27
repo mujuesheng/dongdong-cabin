@@ -136,6 +136,9 @@ export type TownGuideModalKey =
   | 'fortune'
   | 'pet'
   | 'aquarium'
+  | 'kitchen'
+  | 'dailynews'
+  | 'photo'
   | 'musicbox'
   | 'jukebox'
   | 'guestbook'
@@ -507,7 +510,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
       ? '东东小镇日报每日推送今日主打街机、100 道计科期末真题（10 大科目）复习精选、每日打卡清单与小镇彩蛋！'
       : '福瑞小镇日报每日推送今日主打街机、小镇探险速报、每日打卡清单与小镇彩蛋！',
     badgeText: '今日精选',
-    zone: 'yard',
+    modal: 'dailynews',
     actionHint: '户外右下角日报',
   },
   {
@@ -546,7 +549,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     category: '生活烹饪',
     desc: '花费蜜罐币即可下厨；携农场鲜菜/鱼塘鲜货可免食材费并拓宽完美判定区',
     badgeText: '12 道食谱',
-    zone: 'living',
+    modal: 'kitchen',
     actionHint: '一楼客厅内开启',
   },
   {
@@ -574,7 +577,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     category: '影像留念',
     desc: '在任意户外或室内景点点击顶部相机按钮，随时定格角色像素表情与萌宠联动瞬间，冲洗复古拍立得相片并收藏进相册墙，自动加盖四季气候联动印章。',
     badgeText: '四季印章联动',
-    zone: 'yard',
+    modal: 'photo',
     actionHint: '任意场景顶部相机',
   },
   {

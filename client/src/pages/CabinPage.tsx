@@ -61,7 +61,9 @@ import {
   MAIN_STORY_CHANGED_EVENT,
   MAIN_STORY_WAYFIND_EVENT,
   OPEN_MAIN_STORY_NODE_EVENT,
+  getCurrentActiveStoryNode,
   getWorldZoneLockInfo,
+  isStoryNodeGateSatisfied,
   type StoryQuestNodeId,
   type StoryWorldAnchor,
 } from '../lib/mainStoryScript';
@@ -473,6 +475,7 @@ export function CabinPage() {
     label: string;
     reason: string;
     id: number;
+    kind?: 'lock' | 'wayfind';
   } | null>(null);
   const zoneLockToastTimerRef = useRef<number | null>(null);
   const zoneLockToastSeqRef = useRef(0);
@@ -508,6 +511,7 @@ export function CabinPage() {
       label,
       reason: lockReason || '请先推进主线剧情以解锁该区域',
       id: zoneLockToastSeqRef.current,
+      kind: 'lock',
     });
     if (zoneLockToastTimerRef.current !== null) {
       window.clearTimeout(zoneLockToastTimerRef.current);
@@ -516,6 +520,25 @@ export function CabinPage() {
       setZoneLockToast(null);
       zoneLockToastTimerRef.current = null;
     }, 3200);
+  };
+
+  const showWayfindHintToast = (targetZone: WorldZone, hintText: string) => {
+    const label =
+      ZONE_TRANSITION_LABELS[targetZone] ?? ZONE_PRESENCE_LABELS[targetZone] ?? '当前区域';
+    zoneLockToastSeqRef.current += 1;
+    setZoneLockToast({
+      label,
+      reason: hintText,
+      id: zoneLockToastSeqRef.current,
+      kind: 'wayfind',
+    });
+    if (zoneLockToastTimerRef.current !== null) {
+      window.clearTimeout(zoneLockToastTimerRef.current);
+    }
+    zoneLockToastTimerRef.current = window.setTimeout(() => {
+      setZoneLockToast(null);
+      zoneLockToastTimerRef.current = null;
+    }, 3600);
   };
 
   useEffect(() => {
@@ -671,8 +694,10 @@ export function CabinPage() {
       }
     };
     const onWayfind = (ev: Event) => {
-      const targetZone = (ev as CustomEvent<{ targetZone?: WorldZone }> | undefined)?.detail
-        ?.targetZone;
+      const detail = (
+        ev as CustomEvent<{ targetZone?: WorldZone; zone?: WorldZone }> | undefined
+      )?.detail;
+      const targetZone = detail?.targetZone ?? detail?.zone;
       if (!targetZone) return;
       const lockInfo = getWorldZoneLockInfo(targetZone);
       if (!lockInfo.unlocked) {
@@ -681,6 +706,20 @@ export function CabinPage() {
       }
       setPassportOpen(false);
       setGuideOpen(false);
+      const effectiveZone = pendingZoneRef.current ?? zoneRef.current;
+      if (targetZone === effectiveZone) {
+        const activeNode = getCurrentActiveStoryNode();
+        const hint =
+          activeNode &&
+          activeNode.gate.type !== 'none' &&
+          !isStoryNodeGateSatisfied(activeNode)
+            ? activeNode.gate.hintText
+            : activeNode
+              ? `已身处目标区域，请前往 ${activeNode.targetNpcLabel}`
+              : '已身处目标区域，请在当前场景探索交互';
+        showWayfindHintToast(targetZone, hint);
+        return;
+      }
       navigateToZone(targetZone);
     };
     const onOpenSideQuest = (ev: Event) => {
@@ -1093,7 +1132,7 @@ export function CabinPage() {
     }
   };
 
-  const handleOpenGuideModal = (modal: TownGuideModalKey | 'kitchen') => {
+  const handleOpenGuideModal = (modal: TownGuideModalKey) => {
     switch (modal) {
       case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
@@ -1106,6 +1145,8 @@ export function CabinPage() {
         navigateToZone('living');
         setKitchenOpen(true);
         break;
+      case 'dailynews': setDailyNewsOpen(true); break;
+      case 'photo': openPhotoStudio(null, EDITION.appTitle); break;
       case 'musicbox': setMusicBoxOpen(true); break;
       case 'jukebox': setJukeboxOpen(true); break;
       case 'guestbook': setGuestbookOpen(true); break;
@@ -2398,19 +2439,7 @@ export function CabinPage() {
             <TownGuideModal
               open={guideOpen}
               onClose={() => setGuideOpen(false)}
-              onJumpZone={(z) => {
-                const activeTabText =
-                  typeof document !== 'undefined'
-                    ? (document.querySelector(
-                        '[role="tablist"][aria-label="百科指南栏目切换"] [role="tab"][aria-selected="true"]',
-                      )?.textContent ?? '')
-                    : '';
-                const isFeaturesTab = activeTabText.includes('特色玩法');
-                navigateToZone(z);
-                if (isFeaturesTab && z === 'living') {
-                  setKitchenOpen(true);
-                }
-              }}
+              onJumpZone={(z) => navigateToZone(z)}
               onOpenModal={handleOpenGuideModal}
             />
           </Suspense>
@@ -2434,10 +2463,13 @@ export function CabinPage() {
               onJumpZone={(z) => navigateToZone(z)}
               onOpenAction={(action) => {
                 setQuestsOpen(false);
-                if (action === 'pet') setPetCareOpen(true);
+                if (action === 'pet') {
+                  setPetCareOpen(true);
+                  handleMarkExplored('pet');
+                }
                 else if (action === 'kitchen') setKitchenOpen(true);
                 else if ((action as string) === 'flower') navigateToZone('farm');
-                else if (action === 'gacha') navigateToZone('market');
+                else if (action === 'gacha') navigateToZone('tavern_interior');
                 else if (action === 'fishing') navigateToZone('pond');
                 else if (action === 'arcade') openArcadeHub();
                 else if (action === 'photo') openPhotoStudio(null, EDITION.isPureGame ? '福瑞小镇' : '东东小镇');
@@ -2614,13 +2646,16 @@ export function CabinPage() {
           key={zoneLockToast.id}
           role="status"
           aria-live="polite"
-          data-zone-lock-toast="true"
+          data-zone-lock-toast={zoneLockToast.kind === 'wayfind' ? undefined : 'true'}
+          data-wayfind-hint-toast={zoneLockToast.kind === 'wayfind' ? 'true' : undefined}
           className="pointer-events-none fixed top-16 left-1/2 z-[125] max-w-[92vw] -translate-x-1/2 select-none"
         >
           <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
-            <PixelUiIcon name="lock" size={14} />
+            <PixelUiIcon name={zoneLockToast.kind === 'wayfind' ? 'compass' : 'lock'} size={14} />
             <span className="whitespace-nowrap text-xs font-black tracking-wide text-[#fde68a]">
-              {zoneLockToast.label}暂未解锁
+              {zoneLockToast.kind === 'wayfind'
+                ? zoneLockToast.label
+                : `${zoneLockToast.label}暂未解锁`}
             </span>
             <span className="text-[#c9a477]">·</span>
             <span className="text-xs font-bold text-[#fef3c7]">

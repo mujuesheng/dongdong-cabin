@@ -836,6 +836,7 @@ export function FurryTetrisModal({
   const bestRef = useRef<TetrisBestRecord>(loadTetrisBest());
 
   const [muted, setMuted] = useState(false);
+  const [showTouchPad, setShowTouchPad] = useState(false);
   const [walletCoins, setWalletCoins] = useState<number>(() => getTownHoneyCoins());
   const [bestRecord, setBestRecord] = useState<TetrisBestRecord>(() => bestRef.current);
 
@@ -2387,7 +2388,7 @@ export function FurryTetrisModal({
       aria-modal="true"
       aria-label="霓虹像素俄罗斯方块"
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2907,8 +2908,14 @@ export function FurryTetrisModal({
               <span className="font-mono text-[10px] font-bold text-amber-300">Space 硬降</span>
             </div>
 
-            {/* Compact Touch / Mouse Arcade Pad (Mobile / Touch Only) */}
-            <div className="px-card p-2 md:hidden">
+            {/* Compact Touch / Mouse Arcade Pad (Auto on touch/coarse; toggleable on pointer:fine) */}
+            <div
+              className={
+                showTouchPad
+                  ? 'px-card block p-2'
+                  : 'px-card hidden p-2 [@media(pointer:coarse)]:block'
+              }
+            >
               <div className="mb-1.5 flex items-center justify-between gap-1 text-[10px] font-bold text-[var(--px-muted)]">
                 <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   <PixelUiIcon name="gamepad" size={12} />
@@ -2919,11 +2926,12 @@ export function FurryTetrisModal({
               <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     tryRotate(-1);
                   }}
-                  className="px-btn h-9 px-1 text-[11px]"
+                  className="px-btn h-10 touch-none select-none px-1 text-[11px]"
                   title="逆时针旋转 (Z)"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -2931,11 +2939,12 @@ export function FurryTetrisModal({
                 </button>
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     tryRotate(1);
                   }}
-                  className="px-btn px-btn-accent h-9 px-1 text-[11px]"
+                  className="px-btn px-btn-accent h-10 touch-none select-none px-1 text-[11px]"
                   title="顺时针旋转 (W / ↑ / X)"
                 >
                   <RotateCw className="h-3.5 w-3.5" />
@@ -2943,11 +2952,12 @@ export function FurryTetrisModal({
                 </button>
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     performHold();
                   }}
-                  className="px-btn h-9 px-1 text-[11px]"
+                  className="px-btn h-10 touch-none select-none px-1 text-[11px]"
                   title="暂存方块 (C / Shift)"
                 >
                   <Repeat className="h-3.5 w-3.5" />
@@ -2956,6 +2966,7 @@ export function FurryTetrisModal({
 
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     const st = stateRef.current;
@@ -2980,7 +2991,7 @@ export function FurryTetrisModal({
                     st.heldLeft = false;
                     st.horizDir = st.heldRight ? 1 : 0;
                   }}
-                  className="px-btn h-9 select-none"
+                  className="px-btn h-10 touch-none select-none"
                   aria-label="左移"
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -2988,6 +2999,7 @@ export function FurryTetrisModal({
 
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     const st = stateRef.current;
@@ -3004,7 +3016,7 @@ export function FurryTetrisModal({
                   onPointerCancel={() => {
                     stateRef.current.heldDown = false;
                   }}
-                  className="px-btn h-9 select-none"
+                  className="px-btn h-10 touch-none select-none"
                   aria-label="缓降"
                 >
                   <ArrowDown className="h-4 w-4" />
@@ -3012,6 +3024,7 @@ export function FurryTetrisModal({
 
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     const st = stateRef.current;
@@ -3036,7 +3049,7 @@ export function FurryTetrisModal({
                     st.heldRight = false;
                     st.horizDir = st.heldLeft ? -1 : 0;
                   }}
-                  className="px-btn h-9 select-none"
+                  className="px-btn h-10 touch-none select-none"
                   aria-label="右移"
                 >
                   <ArrowRight className="h-4 w-4" />
@@ -3044,11 +3057,12 @@ export function FurryTetrisModal({
 
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     performHardDrop();
                   }}
-                  className="px-btn px-btn-accent col-span-3 h-9 text-xs select-none"
+                  className="px-btn px-btn-accent col-span-3 h-10 touch-none select-none text-xs"
                   title="瞬间落底硬降 (Space)"
                 >
                   <ArrowDownToLine className="h-4 w-4" />
@@ -3072,10 +3086,24 @@ export function FurryTetrisModal({
             <strong className="text-slate-200">R</strong> 暂停/结算重开 ·{' '}
             <strong className="text-slate-200">Esc</strong> 关闭
           </span>
-          <span className="inline-flex items-center gap-1 font-bold text-amber-300/90">
-            <PixelUiIcon name="paw" size={13} />
-            <span>{character.nickname}</span>
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                setShowTouchPad((prev) => !prev);
+              }}
+              aria-pressed={showTouchPad}
+              className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+              title="显示或隐藏屏幕触控按键"
+            >
+              {showTouchPad ? '隐藏触控键' : '触控按键'}
+            </button>
+            <span className="inline-flex items-center gap-1 font-bold text-amber-300/90">
+              <PixelUiIcon name="paw" size={13} />
+              <span>{character.nickname}</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>

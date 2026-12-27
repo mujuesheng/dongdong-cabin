@@ -382,6 +382,7 @@ export function AdminDebugModal({
   const isMountedRef = useRef(true);
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const authLoadingRef = useRef(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const [customGoldInput, setCustomGoldInput] = useState('1000');
@@ -488,7 +489,8 @@ export function AdminDebugModal({
   const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const entered = password.trim();
-    if (!entered || authLoading) return;
+    if (!entered || authLoadingRef.current || authLoading) return;
+    authLoadingRef.current = true;
     setAuthLoading(true);
     setAuthError(null);
     const unlockNow = () => {
@@ -531,6 +533,7 @@ export function AdminDebugModal({
         setAuthError('密码错误，请重试（离线版默认 admin123）');
       }
     } finally {
+      authLoadingRef.current = false;
       if (isMountedRef.current) {
         setAuthLoading(false);
       }
@@ -608,9 +611,9 @@ export function AdminDebugModal({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head shrink-0 flex-nowrap px-4 py-2">
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[#fbbf24]" />
-              <h2 className="text-sm font-black sm:text-base">管理员验证</h2>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <KeyRound className="h-4 w-4 shrink-0 text-[#fbbf24]" />
+              <h2 className="truncate text-sm font-black sm:text-base">管理员验证</h2>
             </div>
             <button
               type="button"

@@ -2085,6 +2085,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         .liars-candle-glow {
           animation: liarsCandleGlow 2.4s ease-in-out infinite;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .liars-roulette-spin,
+          .liars-pop-in,
+          .liars-candle-glow {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       {/* Main Dark-Wood Candlelit Tavern Frame */}

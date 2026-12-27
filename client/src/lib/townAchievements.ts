@@ -16,6 +16,7 @@ import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadFarmSave } from './farmState';
 import { getFriendBondSummary } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
+import { loadPetBondState } from './petBonding';
 import { loadTreasureHuntState } from './townTreasureHunt';
 import {
   addTownHoneyCoins,
@@ -805,7 +806,11 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     desc: '在小屋中与你的专属像素萌宠完成暖心互动。',
     rewardCoins: 15,
     target: 1,
-    getProgress: () => (loadExplorationProgress().includes('pet') ? 1 : 0),
+    getProgress: () => {
+      if (loadExplorationProgress().includes('pet')) return 1;
+      const pet = loadPetBondState();
+      return pet.feedsCount + pet.brushesCount + pet.playsCount > 0 || pet.xp > 0 ? 1 : 0;
+    },
   },
   {
     id: 'dungeon_knowledge_seeker',

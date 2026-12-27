@@ -104,7 +104,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
       }}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+        className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 sm:px-5 sm:py-3.5 dark:border-zinc-800">
@@ -152,14 +152,14 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
             <iframe
               src={viewUrl}
               title={title}
-              className="h-[78vh] w-full border-0"
+              className="h-[78dvh] w-full border-0"
             />
           ) : isImage ? (
             <div className="flex min-h-[50vh] items-center justify-center p-6">
               <img
                 src={viewUrl}
                 alt={title}
-                className="max-h-[76vh] max-w-full rounded-lg object-contain shadow-md"
+                className="max-h-[76dvh] max-w-full rounded-lg object-contain shadow-md"
               />
             </div>
           ) : (

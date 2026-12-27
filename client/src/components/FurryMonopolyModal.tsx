@@ -2557,6 +2557,14 @@ export function FurryMonopolyModal({
         .fmp-pawn-active {
           animation: fmpPawnHop 580ms ease-in-out infinite;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .fmp-dice-tumble,
+          .fmp-dice-tumble-fast,
+          .fmp-dice-settle,
+          .fmp-pawn-active {
+            animation: none !important;
+          }
+        }
         @media (max-height: 820px) {
           .fmp-courtyard {
             padding: 0.375rem !important;

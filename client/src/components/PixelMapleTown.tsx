@@ -1254,7 +1254,7 @@ export function PixelMapleTown({
         gp.sprint = false;
         keysRef.current.delete('gp_sprint');
       }
-    });
+    }, { claimDirectInput: true });
 
     return () => {
       unsubscribe();

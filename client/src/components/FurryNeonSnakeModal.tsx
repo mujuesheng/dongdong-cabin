@@ -632,6 +632,7 @@ export function FurryNeonSnakeModal({
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [muted, setMuted] = useState(false);
+  const [showTouchPad, setShowTouchPad] = useState(false);
   const mutedRef = useRef(false);
   const [bestStore, setBestStore] = useState<SnakeBestStore>(() => loadBestStore());
   const bestStoreRef = useRef<SnakeBestStore>(bestStore);
@@ -2657,7 +2658,7 @@ export function FurryNeonSnakeModal({
       role="dialog"
       aria-modal="true"
       aria-label="霓虹星穹福瑞贪吃蛇"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2843,7 +2844,7 @@ export function FurryNeonSnakeModal({
                     </p>
                     <p className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] text-slate-400">
                       <PixelUiIcon name={currentArena.icon} size={12} />
-                      <span>{currentArena.shortName} · 得分 {hud.score.toLocaleString()} · 长度 {hud.length}</span>
+                      <span className="tabular-nums">{currentArena.shortName} · 得分 {hud.score.toLocaleString()} · 长度 {hud.length}</span>
                     </p>
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
                       <button
@@ -3020,7 +3021,7 @@ export function FurryNeonSnakeModal({
               {/* Fever & Combo Badges */}
               <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-bold">
                 <span
-                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 tabular-nums ${
                     hud.feverTime > 0
                       ? 'border-amber-300 bg-amber-950/70 text-amber-200'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
@@ -3030,7 +3031,7 @@ export function FurryNeonSnakeModal({
                   {hud.feverTime > 0 ? `星果 ${hud.feverTime.toFixed(1)}s` : '星果未激活'}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 tabular-nums ${
                     activeMultiplier > 1
                       ? 'border-pink-400 bg-pink-950/70 text-pink-200'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
@@ -3125,18 +3126,25 @@ export function FurryNeonSnakeModal({
               <span className="font-mono text-[10px] font-bold text-amber-300">Shift/Space 冲刺</span>
             </div>
 
-            {/* Compact Touch / Click D-Pad + Turbo (Mobile / Touch Only) */}
-            <div className="px-card p-2 md:hidden">
+            {/* Compact Touch / Click D-Pad + Turbo (Auto on touch/coarse; toggleable on pointer:fine) */}
+            <div
+              className={
+                showTouchPad
+                  ? 'px-card block p-2'
+                  : 'px-card hidden p-2 [@media(pointer:coarse)]:block'
+              }
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="grid grid-cols-3 gap-1">
                   <div />
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
                       queueDirection({ x: 0, y: -1 });
                     }}
-                    className="px-btn h-8 w-8 p-0"
+                    className="px-btn h-10 w-10 touch-none select-none p-0"
                     aria-label="向上"
                   >
                     <ArrowUp className="h-4 w-4" />
@@ -3144,33 +3152,36 @@ export function FurryNeonSnakeModal({
                   <div />
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
                       queueDirection({ x: -1, y: 0 });
                     }}
-                    className="px-btn h-8 w-8 p-0"
+                    className="px-btn h-10 w-10 touch-none select-none p-0"
                     aria-label="向左"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
                       queueDirection({ x: 0, y: 1 });
                     }}
-                    className="px-btn h-8 w-8 p-0"
+                    className="px-btn h-10 w-10 touch-none select-none p-0"
                     aria-label="向下"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
                       queueDirection({ x: 1, y: 0 });
                     }}
-                    className="px-btn h-8 w-8 p-0"
+                    className="px-btn h-10 w-10 touch-none select-none p-0"
                     aria-label="向右"
                   >
                     <ArrowRight className="h-4 w-4" />
@@ -3179,6 +3190,7 @@ export function FurryNeonSnakeModal({
 
                 <button
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     stateRef.current.boostInputTouch = true;
@@ -3192,7 +3204,7 @@ export function FurryNeonSnakeModal({
                   onPointerCancel={() => {
                     stateRef.current.boostInputTouch = false;
                   }}
-                  className={`px-btn h-[68px] flex-1 flex-col text-xs select-none ${
+                  className={`px-btn h-[84px] flex-1 flex-col touch-none select-none text-xs ${
                     hud.boosting ? 'px-btn-accent' : ''
                   }`}
                 >
@@ -3213,10 +3225,24 @@ export function FurryNeonSnakeModal({
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
-          <span className="inline-flex items-center gap-1 text-amber-300/90">
-            <span>本局蜜罐币收益：+{hud.sessionCoins}</span>
-            <PixelUiIcon name="honey" size={12} />
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                setShowTouchPad((prev) => !prev);
+              }}
+              aria-pressed={showTouchPad}
+              className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+              title="显示或隐藏屏幕方向键"
+            >
+              {showTouchPad ? '隐藏方向键' : '触控方向键'}
+            </button>
+            <span className="inline-flex items-center gap-1 tabular-nums text-amber-300/90">
+              <span>本局蜜罐币收益：+{hud.sessionCoins}</span>
+              <PixelUiIcon name="honey" size={12} />
+            </span>
+          </div>
         </div>
       </div>
     </div>

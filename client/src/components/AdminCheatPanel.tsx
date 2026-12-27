@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Coins,
@@ -114,11 +114,27 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   const [selectedKey, setSelectedKey] = useState<string>('');
   const [rawDraft, setRawDraft] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const flash = (msg: string) => {
     setToast(msg);
     onNotify?.(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast((cur) => (cur === msg ? null : cur));
+    }, 2600);
   };
 
   const refreshAll = () => {
@@ -214,7 +230,11 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   const handleUnlockAllDungeonWeapons = () => {
     try {
       const raw = window.localStorage.getItem(HOLLOW_SAVE_KEY);
-      const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      const parsedRaw: unknown = raw ? JSON.parse(raw) : null;
+      const parsed: Record<string, unknown> =
+        parsedRaw && typeof parsedRaw === 'object' && !Array.isArray(parsedRaw)
+          ? (parsedRaw as Record<string, unknown>)
+          : {};
       const allIds = FURRY_WEAPONS.map((w) => w.id);
       const next = {
         ...parsed,

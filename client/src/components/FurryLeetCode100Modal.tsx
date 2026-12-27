@@ -369,6 +369,8 @@ export function FurryLeetCode100Modal({
   const caretRafRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const activeSubmissionSeqRef = useRef(0);
+  const runningRef = useRef(false);
+  const reviewingRef = useRef(false);
 
   const solvedSet = useMemo(() => new Set(save.solvedIds), [save.solvedIds]);
   const starredSet = useMemo(() => new Set(save.starredIds), [save.starredIds]);
@@ -454,6 +456,8 @@ export function FurryLeetCode100Modal({
       setIsFullscreen(modalRef.current?.getAttribute('data-px-fullscreen') === 'true');
     } else {
       activeSubmissionSeqRef.current += 1;
+      runningRef.current = false;
+      reviewingRef.current = false;
       setRunning(false);
       setReviewing(false);
       setSidebarOpenMobile(false);
@@ -523,6 +527,8 @@ export function FurryLeetCode100Modal({
   const selectProblem = useCallback((id: number) => {
     soundEngine.playClick();
     activeSubmissionSeqRef.current += 1;
+    runningRef.current = false;
+    reviewingRef.current = false;
     setRunning(false);
     setReviewing(false);
     setSelectedId(id);
@@ -583,13 +589,15 @@ export function FurryLeetCode100Modal({
   }, [currentProblem, language, updateCode]);
 
   const handleRunJudge = useCallback(async () => {
-    if (running) return;
+    if (runningRef.current || running) return;
     if (language !== 'js') {
       soundEngine.playClick();
       setNonJsNotice(true);
       return;
     }
     const seq = ++activeSubmissionSeqRef.current;
+    runningRef.current = true;
+    reviewingRef.current = false;
     setReviewing(false);
     setNonJsNotice(false);
     setRunning(true);
@@ -695,16 +703,25 @@ export function FurryLeetCode100Modal({
           setSave(nextSave);
         }
       }
-    } finally {
+    } catch {
       if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
-        setRunning(false);
+        soundEngine.playHurt();
+      }
+    } finally {
+      if (seq === activeSubmissionSeqRef.current) {
+        runningRef.current = false;
+        if (mountedRef.current) {
+          setRunning(false);
+        }
       }
     }
   }, [running, language, currentProblem, currentCode]);
 
   const handleAiReview = useCallback(async () => {
-    if (reviewing) return;
+    if (reviewingRef.current || reviewing) return;
     const seq = ++activeSubmissionSeqRef.current;
+    reviewingRef.current = true;
+    runningRef.current = false;
     setRunning(false);
     soundEngine.playClick();
     setReviewing(true);
@@ -735,9 +752,16 @@ export function FurryLeetCode100Modal({
         setReviewCoinReward(AI_REVIEW_BONUS_COIN);
         soundEngine.playHeal();
       }
-    } finally {
+    } catch {
       if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
-        setReviewing(false);
+        soundEngine.playHurt();
+      }
+    } finally {
+      if (seq === activeSubmissionSeqRef.current) {
+        reviewingRef.current = false;
+        if (mountedRef.current) {
+          setReviewing(false);
+        }
       }
     }
   }, [reviewing, currentProblem, language, currentCode, judgeResult]);
@@ -762,8 +786,9 @@ export function FurryLeetCode100Modal({
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.nativeEvent.isComposing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if (e.repeat) return;
         e.preventDefault();
-        handleRunJudge();
+        void handleRunJudge();
         return;
       }
       if (e.key === 'Tab') {
@@ -1221,7 +1246,7 @@ export function FurryLeetCode100Modal({
               title={`本次打开工坊运行判题 ${sessionAttempts} 次，通过 AC ${sessionAcCount} 次（通过率 ${sessionAcRatePct}%）`}
             >
               <CheckCircle2 className="h-3 w-3 shrink-0 text-[#cde7d8]" />
-              <span>
+              <span className="tabular-nums">
                 本次 {sessionAcCount}/{sessionAttempts} · {sessionAcRatePct}%
               </span>
             </span>

@@ -1592,6 +1592,7 @@ export function FurryArcheryModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   const engineRef = useRef<EngineState>(createInitialEngine());
   const keysRef = useRef<{ up: boolean; down: boolean; space: boolean }>({
     up: false,
@@ -2037,7 +2038,11 @@ export function FurryArcheryModal({
       }
     };
 
-    const handleWindowPointerUp = () => {
+    const handleWindowPointerUp = (e: PointerEvent) => {
+      if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
+        return;
+      }
+      activePointerIdRef.current = null;
       const st = engineRef.current;
       if (st.phase === 'playing' && st.isCharging && !keysRef.current.space) {
         fireArrow();
@@ -2046,6 +2051,7 @@ export function FurryArcheryModal({
 
     const handleBlur = () => {
       keysRef.current = { up: false, down: false, space: false };
+      activePointerIdRef.current = null;
       const st = engineRef.current;
       if (st.isCharging) {
         st.isCharging = false;
@@ -2054,15 +2060,39 @@ export function FurryArcheryModal({
       }
     };
 
+    const handleWindowPointerCancel = (e: PointerEvent) => {
+      if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
+        return;
+      }
+      activePointerIdRef.current = null;
+      const st = engineRef.current;
+      if (st.isCharging) {
+        st.isCharging = false;
+        st.drawPower = 0;
+        st.chargeDir = 1;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        handleBlur();
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('pointerup', handleWindowPointerUp);
+    window.addEventListener('pointercancel', handleWindowPointerCancel);
     window.addEventListener('blur', handleBlur);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      activePointerIdRef.current = null;
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('pointerup', handleWindowPointerUp);
+      window.removeEventListener('pointercancel', handleWindowPointerCancel);
       window.removeEventListener('blur', handleBlur);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [open, onClose, startFreshMatch, advanceToNextRound, fireArrow, playSfx, togglePause]);
 
@@ -2770,13 +2800,27 @@ export function FurryArcheryModal({
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (engineRef.current.phase !== 'playing') return;
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
     updateAimFromPointer(e.clientX, e.clientY);
+  };
+
+  const cancelPointerCharge = (pointerId: number) => {
+    if (activePointerIdRef.current !== pointerId) return;
+    activePointerIdRef.current = null;
+    const st = engineRef.current;
+    if (st.isCharging) {
+      st.isCharging = false;
+      st.drawPower = 0;
+      st.chargeDir = 1;
+      syncHudFromEngine(st);
+    }
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const st = engineRef.current;
     if (e.button === 2) {
       // Right-click cancels draw cleanly
+      activePointerIdRef.current = null;
       if (st.isCharging) {
         st.isCharging = false;
         st.drawPower = 0;
@@ -2791,12 +2835,37 @@ export function FurryArcheryModal({
       return;
     }
     if (st.phase === 'playing' && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
+      if (activePointerIdRef.current !== null && activePointerIdRef.current !== e.pointerId) {
+        return;
+      }
+      activePointerIdRef.current = e.pointerId;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failures on unsupported/synthetic pointers
+      }
       updateAimFromPointer(e.clientX, e.clientY);
       st.isCharging = true;
       st.drawPower = 0.08;
       st.chargeDir = 1;
       playSfx(() => soundEngine.playClick());
       syncHudFromEngine(st);
+    }
+  };
+
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
+    activePointerIdRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore capture release errors
+    }
+    const st = engineRef.current;
+    if (st.phase === 'playing' && st.isCharging && !keysRef.current.space) {
+      fireArrow();
     }
   };
 
@@ -2812,7 +2881,7 @@ export function FurryArcheryModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素箭术标靶大赛"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2923,8 +2992,11 @@ export function FurryArcheryModal({
                   height={CANVAS_H}
                   onPointerMove={handleCanvasPointerMove}
                   onPointerDown={handleCanvasPointerDown}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerCancel={(e) => cancelPointerCharge(e.pointerId)}
+                  onLostPointerCapture={(e) => cancelPointerCharge(e.pointerId)}
                   onContextMenu={(e) => e.preventDefault()}
-                  className="block h-full w-full cursor-crosshair select-none touch-none"
+                  className="block h-full w-full cursor-crosshair touch-none select-none"
                   style={{ imageRendering: 'pixelated' }}
                 />
 

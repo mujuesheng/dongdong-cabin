@@ -385,6 +385,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const caretRafRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const activeSubmissionSeqRef = useRef(0);
+  const gradingRef = useRef(false);
 
   useEffect(() => {
     if (open) {
@@ -393,6 +394,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setSessionPassed(0);
     } else {
       activeSubmissionSeqRef.current += 1;
+      gradingRef.current = false;
       setGrading(false);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
@@ -536,6 +538,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const selectProblem = useCallback((id: string) => {
     soundEngine.playClick();
     activeSubmissionSeqRef.current += 1;
+    gradingRef.current = false;
     setGrading(false);
     setSelectedId(id);
     setShowHint(false);
@@ -581,7 +584,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   );
 
   const handleGrade = useCallback(async () => {
-    if (grading) return;
+    if (gradingRef.current || grading) return;
+    gradingRef.current = true;
     const seq = ++activeSubmissionSeqRef.current;
     soundEngine.playClick();
     setGrading(true);
@@ -698,9 +702,16 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       } else {
         soundEngine.playHit();
       }
-    } finally {
+    } catch {
       if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
-        setGrading(false);
+        soundEngine.playHit();
+      }
+    } finally {
+      if (seq === activeSubmissionSeqRef.current) {
+        gradingRef.current = false;
+        if (mountedRef.current) {
+          setGrading(false);
+        }
       }
     }
   }, [grading, currentProblem, currentDraft, aiConfig, triggerCelebration]);
@@ -754,6 +765,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isTopmostDialog(ownDialog)) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if (e.repeat) return;
         e.preventDefault();
         void handleGrade();
         return;

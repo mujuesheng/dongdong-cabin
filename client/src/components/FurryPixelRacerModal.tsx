@@ -2894,7 +2894,7 @@ export function FurryPixelRacerModal({
       aria-modal="true"
       aria-label="福瑞像素赛车"
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3134,7 +3134,7 @@ export function FurryPixelRacerModal({
                     </h3>
                     <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
                       <PixelUiIcon name={cfg.icon} size={13} />
-                      <span>
+                      <span className="tabular-nums">
                         {cfg.name} · {hud.distanceM}/{hud.targetDistanceM}m · {formatRaceTime(hud.elapsedSec)}
                       </span>
                     </p>
@@ -3269,31 +3269,35 @@ export function FurryPixelRacerModal({
                 >
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('left')}
-                    className="px-btn select-none px-2 py-0.5 text-xs"
+                    className="px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>左</span>
                   </button>
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('right')}
-                    className="px-btn select-none px-2 py-0.5 text-xs"
+                    className="px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs"
                   >
                     <span>右</span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('down')}
-                    className="px-btn select-none px-2 py-0.5 text-xs text-rose-200"
+                    className="px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs text-rose-200"
                   >
                     刹车
                   </button>
                   <button
                     type="button"
+                    onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('nitro')}
-                    className={`px-btn select-none px-2 py-0.5 text-xs ${
+                    className={`px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs ${
                       hud.nitroActive ? 'px-btn-accent' : ''
                     }`}
                   >

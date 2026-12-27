@@ -861,7 +861,7 @@ export function TownPassportModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
-      aria-label={EDITION.isPureGame ? '福瑞小镇全站冒险者护照' : '东东小镇全站冒险者护照'}
+      aria-label={EDITION.isPureGame ? '福瑞小镇全镇冒险者护照' : '东东小镇全站冒险者护照'}
       onMouseDown={(e) => {
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -902,7 +902,7 @@ export function TownPassportModal({
                   soundEngine.playClick();
                   onOpenBackup();
                 }}
-                title="导出或导入全站存档"
+                title={EDITION.isPureGame ? '导出或导入全镇存档' : '导出或导入全站存档'}
                 className="px-btn px-btn-accent !min-h-[28px] !px-2.5 text-xs"
               >
                 <PixelUiIcon name="backup" size={13} />
@@ -1435,7 +1435,7 @@ export function TownPassportModal({
                   </div>
                   <div className="min-w-0">
                     <div className="text-[11px] font-medium text-[#786c5c]">
-                      全站成就进度
+                      {EDITION.isPureGame ? '全镇成就进度' : '全站成就进度'}
                     </div>
                     <div className="font-mono text-sm font-bold text-[#1f1b16] tabular-nums sm:text-base">
                       {profile.achievementsUnlocked} / {profile.achievementsTotal}

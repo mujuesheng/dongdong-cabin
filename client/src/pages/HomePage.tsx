@@ -7,8 +7,10 @@ import {
   Download,
   Eye,
   FolderDown,
+  Home,
   Paperclip,
   Pin,
+  RotateCcw,
   Search,
   Tag,
   X,
@@ -285,7 +287,7 @@ export function HomePage() {
             to="/"
             className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-xs font-black tracking-wide text-amber-950 shadow-[3px_3px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[4px_4px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[3px_3px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
           >
-            <span>🏡</span>
+            <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>返回像素小屋</span>
           </Link>
         </div>
@@ -469,7 +471,8 @@ export function HomePage() {
                     onClick={clearFilters}
                     className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50/90 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.98] dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
                   >
-                    <span>✨ 一键清空筛选</span>
+                    <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>一键清空筛选</span>
                   </button>
                 )}
               </div>
@@ -510,9 +513,10 @@ export function HomePage() {
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
                   >
-                    ✨ 一键清空筛选
+                    <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>一键清空筛选</span>
                   </button>
                 )}
               </div>

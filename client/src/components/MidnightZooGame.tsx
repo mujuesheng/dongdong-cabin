@@ -1995,13 +1995,22 @@ export function MidnightZooGame({
       liveRef.current.keyRight = false;
     };
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [
     activeDeathId,
@@ -3785,7 +3794,8 @@ export function MidnightZooGame({
               <button
                 type="button"
                 aria-label="向左走"
-                onPointerDown={() => {
+                onPointerDown={(e) => {
+                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
                   liveRef.current.keyLeft = true;
                   liveRef.current.walkTargetX = null;
                 }}
@@ -3795,14 +3805,22 @@ export function MidnightZooGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="px-btn px-btn-icon"
+                onPointerCancel={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onLostPointerCapture={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+                className="px-btn px-btn-icon touch-none select-none"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 aria-label="向右走"
-                onPointerDown={() => {
+                onPointerDown={(e) => {
+                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
                   liveRef.current.keyRight = true;
                   liveRef.current.walkTargetX = null;
                 }}
@@ -3812,7 +3830,14 @@ export function MidnightZooGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="px-btn px-btn-icon"
+                onPointerCancel={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onLostPointerCapture={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+                className="px-btn px-btn-icon touch-none select-none"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -4205,11 +4230,12 @@ export function MidnightZooGame({
         ) : (
           <>
             {/* Bottom-Left: Compact Floating Walk & Exit Pills */}
-            <div className="fixed bottom-2 left-2 z-30 flex items-center gap-1">
+            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
               <button
                 type="button"
                 aria-label="向左走"
-                onPointerDown={() => {
+                onPointerDown={(e) => {
+                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
                   liveRef.current.keyLeft = true;
                   liveRef.current.walkTargetX = null;
                 }}
@@ -4222,14 +4248,19 @@ export function MidnightZooGame({
                 onPointerCancel={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="px-btn px-btn-icon !h-8 !w-8"
+                onLostPointerCapture={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 aria-label="向右走"
-                onPointerDown={() => {
+                onPointerDown={(e) => {
+                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
                   liveRef.current.keyRight = true;
                   liveRef.current.walkTargetX = null;
                 }}
@@ -4242,7 +4273,11 @@ export function MidnightZooGame({
                 onPointerCancel={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="px-btn px-btn-icon !h-8 !w-8"
+                onLostPointerCapture={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

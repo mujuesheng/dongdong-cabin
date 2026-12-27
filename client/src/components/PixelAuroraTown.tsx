@@ -1403,7 +1403,7 @@ export function PixelAuroraTown({
         gp.sprint = false;
         keysRef.current.delete('gp_sprint');
       }
-    });
+    }, { claimDirectInput: true });
 
     return () => {
       unsubscribe();

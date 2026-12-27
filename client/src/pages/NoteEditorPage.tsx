@@ -27,13 +27,22 @@ export function NoteEditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const savingRef = useRef(false);
   const mountedRef = useRef(true);
+  const editorSessionRef = useRef(0);
+  const uploadingAttachmentsRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      editorSessionRef.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      editorSessionRef.current += 1;
+    };
+  }, [id, isEdit]);
 
   useEffect(() => {
     let cancelled = false;
@@ -222,18 +231,21 @@ export function NoteEditorPage() {
   }
 
   const handleUploadInlineImage = async (file: File) => {
+    const session = editorSessionRef.current;
     try {
       const [res] = await api.uploadResources([file], {
         note_id: isEdit && id ? Number(id) : null,
         is_public: isPublished,
         is_inline_asset: true,
       });
+      if (!mountedRef.current || editorSessionRef.current !== session) return;
       if (res) {
         const safeAlt = res.title.replace(/[\[\]]/g, '\\$&');
         setContent((prev) => `${prev}\n\n![${safeAlt}](${res.view_url})\n`);
         notify('图片已上传并插入正文');
       }
     } catch {
+      if (!mountedRef.current || editorSessionRef.current !== session) return;
       notify('图片上传失败', 'error');
     }
   };
@@ -282,20 +294,24 @@ export function NoteEditorPage() {
                   onChange={async (e) => {
                     const files = Array.from(e.target.files || []);
                     e.target.value = '';
-                    if (!files.length) return;
+                    if (!files.length || uploadingAttachmentsRef.current) return;
+                    const session = editorSessionRef.current;
+                    uploadingAttachmentsRef.current = true;
                     try {
                       await api.uploadResources(files, {
                         note_id: Number(id),
                         category_id: categoryId ? Number(categoryId) : null,
                         is_public: isPublished,
                       });
+                      if (!mountedRef.current || editorSessionRef.current !== session) return;
                       await refreshSettings();
-                      if (!mountedRef.current) return;
+                      if (!mountedRef.current || editorSessionRef.current !== session) return;
                       notify(`已挂载 ${files.length} 个附件到本篇笔记`);
                     } catch {
-                      if (mountedRef.current) {
-                        notify('附件上传失败', 'error');
-                      }
+                      if (!mountedRef.current || editorSessionRef.current !== session) return;
+                      notify('附件上传失败', 'error');
+                    } finally {
+                      uploadingAttachmentsRef.current = false;
                     }
                   }}
                 />
@@ -398,7 +414,7 @@ export function NoteEditorPage() {
 
         {/* Split Editor & Preview */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white lg:h-[calc(100vh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
+          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white lg:h-[calc(100dvh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2 text-xs font-bold text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <span>Markdown 编辑（支持直接粘贴截图）</span>
               <span
@@ -425,7 +441,7 @@ export function NoteEditorPage() {
             />
           </div>
 
-          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white lg:h-[calc(100vh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
+          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white lg:h-[calc(100dvh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2 text-xs font-bold text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <span>实时预览</span>
               <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">

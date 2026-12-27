@@ -2736,7 +2736,7 @@ export function SpookyPacManModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       role="dialog"
       aria-modal="true"
       aria-label="实时 2D 光追手电筒 · 恐怖吃豆人"
@@ -3163,47 +3163,51 @@ export function SpookyPacManModal({
               <button
                 type="button"
                 aria-label="向上移动"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   queueDirection('up');
                 }}
-                className="px-btn h-8 w-8 p-0"
+                className="px-btn h-10 w-10 touch-none select-none p-0"
               >
-                <ArrowUp className="h-3.5 w-3.5" />
+                <ArrowUp className="h-4 w-4" />
               </button>
               <div />
               <button
                 type="button"
                 aria-label="向左移动"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   queueDirection('left');
                 }}
-                className="px-btn h-8 w-8 p-0"
+                className="px-btn h-10 w-10 touch-none select-none p-0"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 aria-label="向下移动"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   queueDirection('down');
                 }}
-                className="px-btn h-8 w-8 p-0"
+                className="px-btn h-10 w-10 touch-none select-none p-0"
               >
-                <ArrowDown className="h-3.5 w-3.5" />
+                <ArrowDown className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 aria-label="向右移动"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   queueDirection('right');
                 }}
-                className="px-btn h-8 w-8 p-0"
+                className="px-btn h-10 w-10 touch-none select-none p-0"
               >
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-4 w-4" />
               </button>
             </div>
           </div>

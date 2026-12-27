@@ -9,11 +9,12 @@ import { applyEditionDocumentMeta } from './lib/editionConfig';
 applyEditionDocumentMeta();
 initAndroidBridge();
 
-const exportPort = new URLSearchParams(window.location.search).get('export_scenes_port');
-if (exportPort) {
-  import('./lib/devSceneExporter').then(({ runDevSceneSourceExport }) => {
-    void runDevSceneSourceExport(Number(exportPort));
-  });
+const exportPortRaw = new URLSearchParams(window.location.search).get('export_scenes_port');
+const exportPort = exportPortRaw ? Number(exportPortRaw) : NaN;
+if (Number.isInteger(exportPort) && exportPort > 0) {
+  import('./lib/devSceneExporter')
+    .then(({ runDevSceneSourceExport }) => runDevSceneSourceExport(exportPort).catch(() => {}))
+    .catch(() => {});
 }
 
 createRoot(document.getElementById('root')!).render(

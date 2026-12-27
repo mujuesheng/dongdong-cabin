@@ -201,6 +201,17 @@ export function GamePauseModal({
   const openedAtRef = useRef<number>(0);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
+  const mountedRef = useRef(true);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const cloudBusyRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const exitModalFullscreenIfNeeded = useCallback((): boolean => {
     const modalEl = modalRef.current;
@@ -479,6 +490,18 @@ export function GamePauseModal({
       if (snap.connected) {
         setGamepadName((prev) => (prev === snap.padName ? prev : snap.padName || 'Standard Gamepad'));
       }
+      if (!isTopmostDialog(modalRef.current)) return;
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      const isEditableFocused = Boolean(
+        activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable)
+      );
+      if (isEditableFocused) return;
+
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const withinOpenGuard = now - openedAtRef.current < 180;
       const st = gpRef.current;
@@ -489,17 +512,15 @@ export function GamePauseModal({
         return;
       }
 
+      // Non-'main' tabs delegate B/LB/RB/focus navigation to GlobalGamepadFocusNavigator to avoid double-handling
+      if (st.view !== 'main') return;
+
       if (!withinOpenGuard && snap.justPressed.cancel) {
         if (exitModalFullscreenIfNeeded()) {
           return;
         }
         soundEngine.playClick();
-        if (st.view !== 'main') {
-          setConfirmDeleteSlot(null);
-          setView('main');
-        } else {
-          st.onResume();
-        }
+        st.onResume();
         return;
       }
 
@@ -512,8 +533,6 @@ export function GamePauseModal({
         setView(nextTab.id);
         return;
       }
-
-      if (st.view !== 'main') return;
 
       if (snap.navDown) {
         soundEngine.playClick();
@@ -638,17 +657,20 @@ export function GamePauseModal({
   const handleToggleFullscreen = async () => {
     soundEngine.playClick();
     const next = await toggleAppFullscreen();
+    if (!mountedRef.current || !openRef.current) return;
     setIsFullscreen(next);
     setSteamStatus(getSteamBridgeStatus());
   };
 
   const handleCloudSync = async () => {
-    if (cloudSyncing || cloudPulling) return;
+    if (cloudBusyRef.current || cloudSyncing || cloudPulling) return;
+    cloudBusyRef.current = true;
     soundEngine.playClick();
     setCloudSyncing(true);
     try {
       saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
       const ok = await pushSteamCloudBackup();
+      if (!mountedRef.current || !openRef.current) return;
       setSteamStatus(getSteamBridgeStatus());
       if (ok) {
         soundEngine.playSecretUnlock();
@@ -657,16 +679,21 @@ export function GamePauseModal({
         showToast('当前为浏览器预览模式，请点击「跨设备同步码」导出备份');
       }
     } finally {
-      setCloudSyncing(false);
+      cloudBusyRef.current = false;
+      if (mountedRef.current) {
+        setCloudSyncing(false);
+      }
     }
   };
 
   const handleCloudPull = async () => {
-    if (cloudSyncing || cloudPulling) return;
+    if (cloudBusyRef.current || cloudSyncing || cloudPulling) return;
+    cloudBusyRef.current = true;
     soundEngine.playClick();
     setCloudPulling(true);
     try {
       const res = await pullSteamCloudBackup();
+      if (!mountedRef.current || !openRef.current) return;
       setSteamStatus(getSteamBridgeStatus());
       if (res.ok) {
         soundEngine.playSecretUnlock();
@@ -675,13 +702,16 @@ export function GamePauseModal({
       }
       showToast(res.message);
     } finally {
-      setCloudPulling(false);
+      cloudBusyRef.current = false;
+      if (mountedRef.current) {
+        setCloudPulling(false);
+      }
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/65 p-3 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-black/65"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -705,7 +735,7 @@ export function GamePauseModal({
         ref={modalRef}
         data-px-theme="cabin"
         data-testid="game-pause-modal"
-        data-gamepad-owned="true"
+        data-gamepad-owned={view === 'main' ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
         aria-label="游戏暂停菜单"

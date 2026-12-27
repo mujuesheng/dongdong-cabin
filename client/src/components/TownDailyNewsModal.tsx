@@ -716,10 +716,14 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
   {
     id: 'json_save_vault',
     icon: 'backup',
-    title: '全站 JSON 存档保险箱',
+    title: EDITION.isPureGame ? '全镇 JSON 存档保险箱' : '全站 JSON 存档保险箱',
     tag: '护航神器',
-    body: '蜜罐币、农场作物、鱼类图鉴、扭蛋收藏、地牢遗物、每日运势与全站成就全部安全保存在浏览器本地，更支持在「存档备份」中一键导出 / 导入 JSON 快照！',
-    hint: '小贴士：换设备或清理浏览器缓存前导出一份 JSON，小镇记忆永不丢失。',
+    body: EDITION.isPureGame
+      ? '蜜罐币、农场作物、鱼类图鉴、扭蛋收藏、地牢遗物、每日运势与全镇成就全部安全保存在本地存档空间，更支持在「存档备份」中一键导出 / 导入 JSON 快照！'
+      : '蜜罐币、农场作物、鱼类图鉴、扭蛋收藏、地牢遗物、每日运势与全站成就全部安全保存在浏览器本地，更支持在「存档备份」中一键导出 / 导入 JSON 快照！',
+    hint: EDITION.isPureGame
+      ? '小贴士：更换本地设备或重装游戏前导出一份 JSON，小镇记忆永不丢失。'
+      : '小贴士：换设备或清理浏览器缓存前导出一份 JSON，小镇记忆永不丢失。',
     jumpZone: 'living',
     jumpLabel: '回温馨客厅',
   },
@@ -1780,7 +1784,7 @@ export function TownDailyNewsModal({
                         className="inline-flex cursor-pointer items-center justify-center gap-1.5 bg-[#1e6b52] px-2.5 py-1.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
                       >
                         <PixelUiIcon name="trophy" size={13} />
-                        <span>全站成就殿堂</span>
+                        <span>{EDITION.isPureGame ? '全镇成就殿堂' : '全站成就殿堂'}</span>
                       </button>
                       <button
                         type="button"

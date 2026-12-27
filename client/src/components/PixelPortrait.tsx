@@ -6,6 +6,7 @@ import {
   type TypewriterSpeedMode,
 } from '../lib/gameSettings';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export type PortraitFriendId =
@@ -791,16 +792,14 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
     );
   }
 
+  const shouldPop =
+    (resolvedExpr === 'happy' || resolvedExpr === 'surprised') &&
+    !isPixelcoreReducedMotion();
+
   return (
     <div
       key={pulseKey}
-      className={`relative shrink-0 overflow-hidden border-[3px] p-[2px] ${SIZE_CLASSES[size]} ${FRAME_TONES[tone]} ${className}`}
-      style={{
-        animation:
-          resolvedExpr === 'happy' || resolvedExpr === 'surprised'
-            ? 'pxPortraitPop 260ms steps(3, end)'
-            : undefined,
-      }}
+      className={`relative shrink-0 overflow-hidden border-[3px] p-[2px] ${SIZE_CLASSES[size]} ${FRAME_TONES[tone]} ${shouldPop ? 'px-portrait-pop' : ''} ${className}`}
     >
       <HdPortraitImage
         src={getPortraitSrc(friendId, resolvedExpr)}

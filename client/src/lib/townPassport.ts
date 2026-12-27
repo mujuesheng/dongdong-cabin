@@ -329,7 +329,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
     emoji: '★',
     color: '#0f766e',
     bg: '#cffafe',
-    unlockHint: '累计解锁至少 8 项全站小镇成就',
+    unlockHint: EDITION.isPureGame ? '累计解锁至少 8 项全镇成就' : '累计解锁至少 8 项全站小镇成就',
     isUnlocked: () => getAchievementSummary().unlocked >= 8,
   },
   {
@@ -338,7 +338,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
     emoji: '★',
     color: '#78350f',
     bg: '#fde68a',
-    unlockHint: '累计解锁至少 16 项全站小镇成就',
+    unlockHint: EDITION.isPureGame ? '累计解锁至少 16 项全镇成就' : '累计解锁至少 16 项全站小镇成就',
     isUnlocked: () => getAchievementSummary().unlocked >= 16,
   },
   {

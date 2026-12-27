@@ -1348,6 +1348,16 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         .ms-banner-pop {
           animation: msBannerPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .ms-cell-pop,
+          .ms-board-shake,
+          .ms-shockwave,
+          .ms-radar-ring,
+          .ms-confetti,
+          .ms-banner-pop {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       <div
