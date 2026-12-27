@@ -9,6 +9,7 @@
 import { EDITION, requestDesktopAppQuit } from './editionConfig';
 import { invalidateGameSettingsCache } from './gameSettings';
 import { invalidateCustomMuralCache } from './pixelMural';
+import { hasAnyPopulatedSaveSlot } from './saveSlotManager';
 import {
   applyCompactSyncData,
   exportCompactSyncCode,
@@ -89,12 +90,21 @@ export interface SteamBridgeStatus {
 const CLOUD_SYNCED_AT_STORAGE_KEY = 'furry_town_cloud_synced_at_v1';
 const CLOUD_SAVE_FILENAME = 'furry_town_cloud_v1.ddc';
 const DEFAULT_DEV_APP_ID = 480;
+const MAX_ACH_RETRIES = 2;
+const ACH_RETRY_COOLDOWN_MS = 60_000;
 
 const unlockedCache = new Set<string>();
 const unlockingInFlight = new Set<string>();
+const achievementFailureTracker = new Map<string, { failures: number; nextRetryAt: number }>();
 let lastRichPresenceLabel = '';
 let lastCloudSyncedAtCache: number | null = readStoredCloudSyncedAt();
 let cloudOpInFlight = false;
+let activeCloudOpPromise: Promise<unknown> | null = null;
+let lastSteamCloudError: string | null = null;
+
+export function getLastSteamCloudError(): string | null {
+  return lastSteamCloudError;
+}
 
 const prepareQuitCallbacks = new Set<() => Promise<void> | void>();
 let sharedPrepareQuitUnsub: (() => void) | null = null;
@@ -270,6 +280,14 @@ export async function syncAchievementsToSteam(): Promise<{
     const steamAchId = `FT_ACH_${rawId.toUpperCase()}`;
     if (unlockedCache.has(steamAchId) || unlockingInFlight.has(steamAchId)) continue;
 
+    const failState = achievementFailureTracker.get(steamAchId);
+    if (
+      failState &&
+      (failState.failures >= MAX_ACH_RETRIES || Date.now() < failState.nextRetryAt)
+    ) {
+      continue;
+    }
+
     unlockingInFlight.add(steamAchId);
     try {
       const res = await withIpcTimeout(api.unlockAchievement(steamAchId), 3000);
@@ -279,11 +297,22 @@ export async function syncAchievementsToSteam(): Promise<{
       }
       const ok = typeof res === 'boolean' ? res : Boolean(res && res.ok);
       if (ok) {
+        achievementFailureTracker.delete(steamAchId);
         unlockedCache.add(steamAchId);
         pushed += 1;
+      } else {
+        const prev = achievementFailureTracker.get(steamAchId);
+        achievementFailureTracker.set(steamAchId, {
+          failures: (prev?.failures ?? 0) + 1,
+          nextRetryAt: Date.now() + ACH_RETRY_COOLDOWN_MS,
+        });
       }
     } catch {
-      // Never block gameplay if Steam IPC fails
+      const prev = achievementFailureTracker.get(steamAchId);
+      achievementFailureTracker.set(steamAchId, {
+        failures: (prev?.failures ?? 0) + 1,
+        nextRetryAt: Date.now() + ACH_RETRY_COOLDOWN_MS,
+      });
     } finally {
       unlockingInFlight.delete(steamAchId);
     }
@@ -329,34 +358,80 @@ export function updateSteamRichPresence(zoneLabel: string): void {
   }
 }
 
+export interface PushSteamCloudOptions {
+  waitForInFlight?: boolean;
+  forceEmpty?: boolean;
+}
+
 /**
  * Exports a compact CRC32-verified sync code from `saveSyncCodec.ts` and writes
  * it via Electron's `cloudSave` bridge (Steam Cloud or local `userData/saves/`).
  */
-export async function pushSteamCloudBackup(): Promise<boolean> {
+export async function pushSteamCloudBackup(
+  opts?: PushSteamCloudOptions
+): Promise<boolean> {
+  const shouldWait = Boolean(opts?.waitForInFlight || prepareQuitDispatching);
+  let waitAttempts = 0;
+  while (cloudOpInFlight && shouldWait && activeCloudOpPromise && waitAttempts < 3) {
+    waitAttempts += 1;
+    try {
+      await activeCloudOpPromise;
+    } catch {
+      // Ignore prior op failure so final backup can still proceed
+    }
+  }
   if (cloudOpInFlight) {
+    lastSteamCloudError = 'IN_FLIGHT';
     return false;
   }
+
   const api = getDesktopApi();
   if (!api || typeof api.cloudSave !== 'function') {
+    lastSteamCloudError = 'NOT_ELECTRON';
+    return false;
+  }
+
+  if (!opts?.forceEmpty && !hasAnyPopulatedSaveSlot()) {
+    lastSteamCloudError = 'EMPTY_INSTALL';
     return false;
   }
 
   cloudOpInFlight = true;
-  try {
-    const { code } = await exportCompactSyncCode();
-    if (!code) return false;
-    const res = await withIpcTimeout(api.cloudSave(CLOUD_SAVE_FILENAME, code), 5000);
-    const ok = typeof res === 'boolean' ? res : Boolean(res && res.ok);
-    if (ok) {
-      writeStoredCloudSyncedAt(Date.now());
+  lastSteamCloudError = null;
+  let opPromise!: Promise<boolean>;
+  opPromise = (async () => {
+    try {
+      const { code } = await exportCompactSyncCode();
+      if (!code) {
+        lastSteamCloudError = 'EMPTY_INSTALL';
+        return false;
+      }
+      const res = await withIpcTimeout(api.cloudSave!(CLOUD_SAVE_FILENAME, code), 5000);
+      const ok = typeof res === 'boolean' ? res : Boolean(res && res.ok);
+      if (ok) {
+        lastSteamCloudError = null;
+        writeStoredCloudSyncedAt(Date.now());
+        return true;
+      }
+      const errCode =
+        res && typeof res === 'object' && typeof res.error === 'string' && res.error.trim()
+          ? res.error.trim()
+          : 'WRITE_FAILED';
+      lastSteamCloudError = errCode;
+      return false;
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : '';
+      lastSteamCloudError = msg.startsWith('IPC_TIMEOUT_') ? msg : 'WRITE_FAILED';
+      return false;
+    } finally {
+      cloudOpInFlight = false;
+      if (activeCloudOpPromise === opPromise) {
+        activeCloudOpPromise = null;
+      }
     }
-    return ok;
-  } catch {
-    return false;
-  } finally {
-    cloudOpInFlight = false;
-  }
+  })();
+  activeCloudOpPromise = opPromise;
+  return opPromise;
 }
 
 export interface SteamCloudPullResult {
@@ -374,6 +449,7 @@ export interface SteamCloudPullResult {
  */
 export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
   if (cloudOpInFlight) {
+    lastSteamCloudError = 'IN_FLIGHT';
     return {
       ok: false,
       message: '云存档同步正在进行中，请稍候',
@@ -381,6 +457,7 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
   }
   const api = getDesktopApi();
   if (!api || typeof api.cloudLoad !== 'function') {
+    lastSteamCloudError = 'NOT_ELECTRON';
     return {
       ok: false,
       message: '当前为浏览器模式，请使用「跨设备同步码」导入存档',
@@ -388,69 +465,82 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
   }
 
   cloudOpInFlight = true;
-  try {
-    const res = await withIpcTimeout(api.cloudLoad(CLOUD_SAVE_FILENAME), 5000);
-    let rawContent = '';
-    let viaSteamCloud = false;
+  lastSteamCloudError = null;
+  let opPromise!: Promise<SteamCloudPullResult>;
+  opPromise = (async () => {
+    try {
+      const res = await withIpcTimeout(api.cloudLoad!(CLOUD_SAVE_FILENAME), 5000);
+      let rawContent = '';
+      let viaSteamCloud = false;
 
-    if (typeof res === 'string') {
-      rawContent = res.trim();
-    } else if (res && typeof res === 'object') {
-      viaSteamCloud = Boolean(res.viaSteamCloud);
-      if (!res.ok && typeof res.error === 'string' && res.error.trim()) {
+      if (typeof res === 'string') {
+        rawContent = res.trim();
+      } else if (res && typeof res === 'object') {
+        viaSteamCloud = Boolean(res.viaSteamCloud);
+        if (!res.ok && typeof res.error === 'string' && res.error.trim()) {
+          lastSteamCloudError = res.error.trim();
+          return {
+            ok: false,
+            message: `读取云端存档失败（${res.error.trim()}），本地原有存档已完整保留`,
+          };
+        }
+        if (res.ok && typeof res.content === 'string') {
+          rawContent = res.content.trim();
+        }
+      }
+
+      if (!rawContent) {
         return {
           ok: false,
-          message: `读取云端存档失败（${res.error.trim()}），本地原有存档已完整保留`,
+          message: '云端或本地备份目录中暂无可拉取的存档',
         };
       }
-      if (res.ok && typeof res.content === 'string') {
-        rawContent = res.content.trim();
+
+      const preview = await previewCompactSyncCode(rawContent);
+      if (!preview.ok || !preview.data) {
+        return {
+          ok: false,
+          message: preview.error || '云端存档校验未通过，已取消覆盖以保护本地进度',
+        };
+      }
+
+      const keyCount = applyCompactSyncData(preview.data);
+      if (keyCount <= 0) {
+        lastSteamCloudError = 'WRITE_FAILED';
+        return {
+          ok: false,
+          message: '本地存储不可用，未能恢复云端存档',
+        };
+      }
+      invalidateGameSettingsCache();
+      invalidateCustomMuralCache();
+      reloadAllAudioPersistence();
+      writeStoredCloudSyncedAt(Date.now());
+      lastSteamCloudError = null;
+      return {
+        ok: true,
+        message: viaSteamCloud
+          ? `已从 Steam Cloud 拉取并恢复 ${keyCount} 项存档`
+          : `已从桌面云备份恢复 ${keyCount} 项存档`,
+        keyCount,
+        exportedAt: preview.exportedAt,
+        viaSteamCloud,
+      };
+    } catch {
+      lastSteamCloudError = 'WRITE_FAILED';
+      return {
+        ok: false,
+        message: '拉取或写入云端存档失败，本地原有存档已完整保留',
+      };
+    } finally {
+      cloudOpInFlight = false;
+      if (activeCloudOpPromise === opPromise) {
+        activeCloudOpPromise = null;
       }
     }
-
-    if (!rawContent) {
-      return {
-        ok: false,
-        message: '云端或本地备份目录中暂无可拉取的存档',
-      };
-    }
-
-    const preview = await previewCompactSyncCode(rawContent);
-    if (!preview.ok || !preview.data) {
-      return {
-        ok: false,
-        message: preview.error || '云端存档校验未通过，已取消覆盖以保护本地进度',
-      };
-    }
-
-    const keyCount = applyCompactSyncData(preview.data);
-    if (keyCount <= 0) {
-      return {
-        ok: false,
-        message: '本地存储不可用，未能恢复云端存档',
-      };
-    }
-    invalidateGameSettingsCache();
-    invalidateCustomMuralCache();
-    reloadAllAudioPersistence();
-    writeStoredCloudSyncedAt(Date.now());
-    return {
-      ok: true,
-      message: viaSteamCloud
-        ? `已从 Steam Cloud 拉取并恢复 ${keyCount} 项存档`
-        : `已从桌面云备份恢复 ${keyCount} 项存档`,
-      keyCount,
-      exportedAt: preview.exportedAt,
-      viaSteamCloud,
-    };
-  } catch {
-    return {
-      ok: false,
-      message: '拉取或写入云端存档失败，本地原有存档已完整保留',
-    };
-  } finally {
-    cloudOpInFlight = false;
-  }
+  })();
+  activeCloudOpPromise = opPromise;
+  return opPromise;
 }
 
 /**

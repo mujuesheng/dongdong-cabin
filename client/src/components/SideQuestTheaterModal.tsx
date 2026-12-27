@@ -42,62 +42,65 @@ function sanitizeStoryText(text: string): string {
   return text.replace(OS_EMOJI_STRIP_RE, '');
 }
 
-const TOPMOST_DIALOG_SELECTOR =
-  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function getDialogZChain(el: HTMLElement): number[] {
-  const chain: number[] = [];
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z)) {
-      chain.push(z);
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
     }
     cur = cur.parentElement;
   }
-  if (chain.length === 0) return [0];
-  chain.reverse();
-  return chain;
+  return maxZ;
 }
 
-function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const av = a[i] ?? 0;
-    const bv = b[i] ?? 0;
-    if (av !== bv) return av - bv;
-  }
-  return 0;
-}
-
-function hasExternalTopDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return false;
-  }
-  const dialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
-  ).filter((el) => {
-    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-    if (el.getClientRects().length === 0) return false;
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity) === 0
-    ) {
-      return false;
-    }
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
     return true;
-  });
-  const ownIdx = dialogs.indexOf(rootEl);
-  if (ownIdx < 0) return false;
-  const ownChain = getDialogZChain(rootEl);
-  return dialogs.some((other, idx) => {
-    if (other === rootEl || rootEl.contains(other) || other.contains(rootEl)) return false;
-    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
-    return cmp > 0 || (cmp === 0 && idx > ownIdx);
-  });
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const rawDialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
+    ),
+  );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (
+      !dlg.isConnected ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
 }
 
 function isInteractiveControlTarget(target: EventTarget | null): boolean {
@@ -493,7 +496,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 || ev.repeat) {
         return;
       }
-      if (hasExternalTopDialog(dialogRootRef.current)) {
+      if (!isTopmostDialog(dialogRootRef.current)) {
         return;
       }
       const target = ev.target as HTMLElement | null;
@@ -514,6 +517,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         if (exitActiveModalFullscreen()) {
           ev.preventDefault();
           ev.stopPropagation();
+          ev.stopImmediatePropagation();
           return;
         }
         if (document.fullscreenElement) {
@@ -521,6 +525,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         }
         ev.preventDefault();
         ev.stopPropagation();
+        ev.stopImmediatePropagation();
         soundEngine.playClick();
         onClose();
         return;

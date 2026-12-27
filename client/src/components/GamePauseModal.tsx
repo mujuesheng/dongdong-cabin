@@ -22,6 +22,7 @@ import { dungeonBgmEngine } from '../lib/dungeonBgm';
 import { lyingFlatBgm } from '../lib/lyingFlatBgm';
 import { setInstanceAmbientMuted } from '../lib/instanceAmbientAudio';
 import {
+  getLastSteamCloudError,
   getSteamBridgeStatus,
   isAppFullscreen,
   pullSteamCloudBackup,
@@ -696,10 +697,24 @@ export function GamePauseModal({
       saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
       const ok = await pushSteamCloudBackup();
       if (!mountedRef.current || !openRef.current) return;
-      setSteamStatus(getSteamBridgeStatus());
+      const nextStatus = getSteamBridgeStatus();
+      setSteamStatus(nextStatus);
       if (ok) {
         soundEngine.playSecretUnlock();
         showToast('Steam Cloud / 桌面云端存档已同步');
+      } else if (nextStatus.isElectron) {
+        const errCode = getLastSteamCloudError();
+        if (errCode === 'EMPTY_INSTALL') {
+          showToast('当前尚未创建任何冒险存档，暂无需上传云端备份');
+        } else if (errCode === 'PAYLOAD_TOO_LARGE') {
+          showToast('云端存档体积超出上限，建议改用「跨设备同步码」手动备份');
+        } else if (errCode === 'IN_FLIGHT') {
+          showToast('云存档同步正在进行中，请稍候再试');
+        } else {
+          showToast(
+            `桌面云端存档写入失败${errCode ? `（${errCode}）` : ''}，请稍后重试或使用同步码备份`
+          );
+        }
       } else {
         showToast('当前为浏览器预览模式，请点击「跨设备同步码」导出备份');
       }

@@ -1280,74 +1280,84 @@ export function PixelBuildingInterior({
     emoteBarOpen,
   ]);
 
-  // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first ESC stand-up / close / exit!
+  // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first capture-phase ESC stand-up / close / exit!
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented || document.documentElement.dataset.titleScreenOpen === 'true') {
-          return;
-        }
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
-        if (fsModal) {
-          e.preventDefault();
-          e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        // Yield to any external or child [role="dialog"] modal (Settings, Guide, WorldMap, Gachapon, MagicShop, Cameo)
-        // so Escape closes the visible topmost dialog instead of double-firing or closing a hidden inline panel.
-        const hasExternalDialog = getFreshVisibleDialogs().some(
-          (el) => !el.hasAttribute('data-interior-inline-dialog')
-        );
-        if (
-          hasExternalDialog ||
-          activeCameoRef.current ||
-          tavernGachaOpenRef.current ||
-          magicShopModalTabRef.current
-        ) {
-          return;
-        }
-        if (tavernBoardOpenRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setTavernBoardOpen(false);
-        } else if (logbookModalOpenRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setLogbookModalOpen(false);
-        } else if (activeNpcDialogRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setActiveNpcDialog(null);
-        } else if (emoteBarOpenRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setEmoteBarOpen(false);
-        } else if (playerActionRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          clearPlayerActionRef.current();
-        } else {
-          if (EDITION.isPureGame) return;
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playDoorOpen();
-          onExitRef.current();
-        }
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+      if (e.defaultPrevented || document.documentElement.dataset.titleScreenOpen === 'true') {
         return;
       }
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const consumeEscape = () => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      };
+
+      const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+      if (fsModal) {
+        consumeEscape();
+        fsModal.removeAttribute('data-px-fullscreen');
+        const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
+      // Yield to any external or child [role="dialog"] modal (Settings, Guide, WorldMap, Gachapon, MagicShop, Cameo)
+      // so Escape closes the visible topmost dialog instead of double-firing or closing a hidden inline panel.
+      const hasExternalDialog = getFreshVisibleDialogs().some(
+        (el) => !el.closest('[data-interior-inline-dialog]')
+      );
+      if (
+        hasExternalDialog ||
+        activeCameoRef.current ||
+        tavernGachaOpenRef.current ||
+        magicShopModalTabRef.current
+      ) {
+        return;
+      }
+      if (tavernBoardOpenRef.current) {
+        consumeEscape();
+        soundEngine.playClick();
+        setTavernBoardOpen(false);
+      } else if (logbookModalOpenRef.current) {
+        consumeEscape();
+        soundEngine.playClick();
+        setLogbookModalOpen(false);
+      } else if (activeNpcDialogRef.current) {
+        consumeEscape();
+        soundEngine.playClick();
+        setActiveNpcDialog(null);
+      } else if (emoteBarOpenRef.current) {
+        consumeEscape();
+        soundEngine.playClick();
+        setEmoteBarOpen(false);
+      } else if (playerActionRef.current) {
+        consumeEscape();
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+      } else {
+        if (EDITION.isPureGame) return;
+        consumeEscape();
+        soundEngine.playDoorOpen();
+        onExitRef.current();
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (
@@ -1423,6 +1433,7 @@ export function PixelBuildingInterior({
       }
     };
 
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -1430,6 +1441,7 @@ export function PixelBuildingInterior({
     return () => {
       keysRef.current.clear();
       clearGamepadDirs();
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);

@@ -175,6 +175,8 @@ export type OutdoorZone = 'pond' | 'farm' | 'yard' | 'station' | 'hotspring' | '
 
 interface PixelOutdoorWorldProps {
   zone: OutdoorZone;
+  /** Immediate zone the player came from so returning from interiors aligns at the matching doorstep. */
+  spawnFromZone?: WorldZone;
   siteTitle: string;
   stats?: { noteCount: number; resourceCount: number; gameCount?: number };
   skyMode: SkyMode;
@@ -1442,8 +1444,35 @@ function getCelestialHitbox(
   return { x: 492, y: 16, width: 52, height: 50 };
 }
 
+function resolveOutdoorDoorstepSpawn(
+  zone: OutdoorZone,
+  fromZone?: WorldZone
+): { x: number; y: number; petX: number; petY: number } | null {
+  if (!fromZone) return null;
+  if (zone === 'yard' && fromZone === 'living') {
+    return { x: 320, y: 266, petX: 296, petY: 272 };
+  }
+  if (zone === 'farm' && fromZone === 'barn') {
+    return { x: 112, y: 262, petX: 86, petY: 268 };
+  }
+  if (zone === 'farm' && fromZone === 'windmill') {
+    return { x: 510, y: 262, petX: 484, petY: 268 };
+  }
+  if (zone === 'market' && fromZone === 'ramen_interior') {
+    return { x: 106, y: 258, petX: 132, petY: 262 };
+  }
+  if (zone === 'market' && fromZone === 'tavern_interior') {
+    return { x: 314, y: 258, petX: 288, petY: 262 };
+  }
+  if (zone === 'market' && fromZone === 'magic_shop_interior') {
+    return { x: 500, y: 258, petX: 474, petY: 262 };
+  }
+  return null;
+}
+
 export function PixelOutdoorWorld({
   zone,
+  spawnFromZone,
   siteTitle,
   stats,
   skyMode,
@@ -1483,6 +1512,8 @@ export function PixelOutdoorWorld({
   const photo = usePhotoCapture();
   const onChangeZoneRef = useRef(onChangeZone);
   onChangeZoneRef.current = onChangeZone;
+  const spawnFromZoneRef = useRef<WorldZone | undefined>(spawnFromZone);
+  spawnFromZoneRef.current = spawnFromZone;
 
   const [entering, setEntering] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
@@ -1698,6 +1729,15 @@ export function PixelOutdoorWorld({
     facing: 'right' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'happy',
   });
+  const petFollowMemRef = useRef(createCompanionFollowMemory(-1));
+  const pendingEdgeSpawnRef = useRef<{
+    targetZone: OutdoorZone;
+    x: number;
+    y: number;
+    petX: number;
+    petY: number;
+    facing: 'left' | 'right';
+  } | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
   const clearGamepadDirs = () => {
@@ -2263,6 +2303,51 @@ export function PixelOutdoorWorld({
     // Ensure character & pet always spawn on valid dry walkable land and clear of left-edge signpost/settings HUD!
     const colMap = getOutdoorZoneCollision(zone, stateRef.current.builtProjects);
     const petColMap = getOutdoorPetCollision(zone, stateRef.current.builtProjects);
+    petFollowMemRef.current = createCompanionFollowMemory(-1);
+    const pendingEdge = pendingEdgeSpawnRef.current;
+    pendingEdgeSpawnRef.current = null;
+    if (pendingEdge && pendingEdge.targetZone === zone) {
+      const safeAv = isPositionWalkable(pendingEdge.x, pendingEdge.y, colMap)
+        ? { x: pendingEdge.x, y: pendingEdge.y }
+        : findNearestWalkable(pendingEdge.x, pendingEdge.y, colMap, 120) ?? {
+            x: pendingEdge.x,
+            y: pendingEdge.y,
+          };
+      const safePet = isPositionWalkable(pendingEdge.petX, pendingEdge.petY, petColMap)
+        ? { x: pendingEdge.petX, y: pendingEdge.petY }
+        : findNearestWalkable(pendingEdge.petX, pendingEdge.petY, petColMap, 120) ??
+          findNearestWalkable(safeAv.x, safeAv.y, petColMap, 120) ?? {
+            x: safeAv.x,
+            y: safeAv.y,
+          };
+      avatarRef.current.x = safeAv.x;
+      avatarRef.current.y = safeAv.y;
+      avatarRef.current.facing = pendingEdge.facing;
+      petRef.current.x = safePet.x;
+      petRef.current.y = safePet.y;
+      petRef.current.facing = pendingEdge.facing;
+    } else {
+      const doorstep = resolveOutdoorDoorstepSpawn(zone, spawnFromZoneRef.current);
+      if (doorstep) {
+        const safeAv = isPositionWalkable(doorstep.x, doorstep.y, colMap)
+          ? { x: doorstep.x, y: doorstep.y }
+          : findNearestWalkable(doorstep.x, doorstep.y, colMap, 120) ?? {
+              x: doorstep.x,
+              y: doorstep.y,
+            };
+        const safePet = isPositionWalkable(doorstep.petX, doorstep.petY, petColMap)
+          ? { x: doorstep.petX, y: doorstep.petY }
+          : findNearestWalkable(doorstep.petX, doorstep.petY, petColMap, 120) ??
+            findNearestWalkable(safeAv.x, safeAv.y, petColMap, 120) ?? {
+              x: safeAv.x,
+              y: safeAv.y,
+            };
+        avatarRef.current.x = safeAv.x;
+        avatarRef.current.y = safeAv.y;
+        petRef.current.x = safePet.x;
+        petRef.current.y = safePet.y;
+      }
+    }
     if ((zone === 'market' || zone === 'hotspring') && avatarRef.current.x < 104) {
       const targetAvX = zone === 'market' ? 116 : 112;
       const targetAvY = 304;
@@ -2649,7 +2734,6 @@ export function PixelOutdoorWorld({
     let raf = 0;
     let mounted = true;
     let nearCheckAccum = 0;
-    const petFollowMem = createCompanionFollowMemory(-1);
     const scheduleNext = () => {
       if (mounted && !document.hidden && !raf) {
         raf = requestAnimationFrame(loop);
@@ -2999,28 +3083,37 @@ export function PixelOutdoorWorld({
         }
       }
 
-      // Edge-of-screen walking between adjacent outdoor zones
+      // Edge-of-screen walking between adjacent outdoor zones (defer spawn coordinates until zone swap commits!)
       const now = Date.now();
       const curIdx = OUTDOOR_ORDER.indexOf(s.zone);
       if (now > zoneCooldownRef.current) {
         if (av.x <= 18 && curIdx > 0) {
+          const nextZone = OUTDOOR_ORDER[curIdx - 1];
           zoneCooldownRef.current = now + 700;
           pathQueueRef.current = [];
-          av.x = 564;
-          av.y = 304;
-          pt.x = 590;
-          pt.y = 308;
+          pendingEdgeSpawnRef.current = {
+            targetZone: nextZone,
+            x: 564,
+            y: 304,
+            petX: 590,
+            petY: 308,
+            facing: 'left',
+          };
           soundEngine.playClick();
-          onChangeZoneRef.current(OUTDOOR_ORDER[curIdx - 1]);
+          onChangeZoneRef.current(nextZone);
         } else if (av.x >= 622 && curIdx < OUTDOOR_ORDER.length - 1) {
           const nextZone = OUTDOOR_ORDER[curIdx + 1];
           const entryX = nextZone === 'market' ? 116 : nextZone === 'hotspring' ? 112 : 96;
           zoneCooldownRef.current = now + 700;
           pathQueueRef.current = [];
-          av.x = entryX;
-          av.y = 304;
-          pt.x = entryX - 26;
-          pt.y = 308;
+          pendingEdgeSpawnRef.current = {
+            targetZone: nextZone,
+            x: entryX,
+            y: 304,
+            petX: entryX - 26,
+            petY: 308,
+            facing: 'right',
+          };
           soundEngine.playClick();
           onChangeZoneRef.current(nextZone);
         }
@@ -3033,7 +3126,7 @@ export function PixelOutdoorWorld({
         pt,
         { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 92 },
         petColMap,
-        petFollowMem,
+        petFollowMemRef.current,
         {
           offsetX: 36,
           offsetY: 4,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { FURRY_CLASSES, type FurryClassId } from '../lib/furryWeapons';
+import { FURRY_CLASSES, MAX_SUMMON_SLOTS, type FurryClassId } from '../lib/furryWeapons';
 import { resolveBindingRules, type DungeonBindingId } from '../lib/dungeonBindings';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -161,7 +161,7 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
     key: 'summonMastery',
     emoji: '◆',
     name: '灵契扩容（召唤师专属）',
-    subtitle: '扩充召唤位上限并扩大召唤物索敌追踪距离（最高叠满 3 层至 10 栏）',
+    subtitle: `扩充召唤位上限并扩大召唤物索敌追踪距离（教官最高升至 10 栏，搭配圣物/羁绊可达 ${MAX_SUMMON_SLOTS} 栏）`,
     accentHex: '#34d399',
     pillClass: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
     pipActiveClass: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]',
@@ -312,6 +312,8 @@ export function InstructorUpgradeModal({
   classId,
   talents,
   activeBindings = [],
+  currentHp,
+  maxHp,
   onUpgrade,
   onClose,
 }: {
@@ -319,6 +321,8 @@ export function InstructorUpgradeModal({
   classId: FurryClassId;
   talents: RunTalents;
   activeBindings?: DungeonBindingId[];
+  currentHp?: number;
+  maxHp?: number;
   onUpgrade: (key: TalentKey, cost: number) => void;
   onClose: () => void;
 }): JSX.Element {
@@ -331,6 +335,14 @@ export function InstructorUpgradeModal({
   const bindingRules = resolveBindingRules(activeBindings);
   const vitalitySealed =
     bindingRules.isRadiant || (bindingRules.maxHpCap !== null && bindingRules.noHeal);
+  const isShellVitalityMode =
+    !bindingRules.isRadiant && bindingRules.maxHpCap !== null && !bindingRules.noHeal;
+  const vitalityBlockedByFullHp =
+    isShellVitalityMode &&
+    typeof currentHp === 'number' &&
+    typeof maxHp === 'number' &&
+    maxHp > 0 &&
+    currentHp >= maxHp;
 
   const classMastery = useMemo(() => getClassMasteryMeta(classId), [classId]);
   const allTalents = useMemo(
@@ -359,7 +371,8 @@ export function InstructorUpgradeModal({
       totalInvestedGold += getInvestedGoldForTalent(item.key, lv);
 
       const sealed = item.key === 'vitality' && vitalitySealed;
-      if (!sealed && lv < maxLv) {
+      const blockedByFullHp = item.key === 'vitality' && vitalityBlockedByFullHp;
+      if (!sealed && !blockedByFullHp && lv < maxLv) {
         remainingOpenCount += 1;
         const cost = getTalentCost(item.key, lv);
         if (cost < minRemainingCost) minRemainingCost = cost;
@@ -387,7 +400,7 @@ export function InstructorUpgradeModal({
       masteryPct,
       minShortfall,
     };
-  }, [allTalents, talents, gold, vitalitySealed]);
+  }, [allTalents, talents, gold, vitalitySealed, vitalityBlockedByFullHp]);
 
   useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
@@ -454,9 +467,18 @@ export function InstructorUpgradeModal({
     const isMaxed = lv >= maxLv;
     const cost = getTalentCost(item.key, lv);
     const sealed = item.key === 'vitality' && vitalitySealed;
-    const canAfford = !sealed && !isMaxed && gold >= cost;
+    const isShellVitality = item.key === 'vitality' && isShellVitalityMode;
+    const blockedByFullHp = item.key === 'vitality' && vitalityBlockedByFullHp;
+    const canAfford = !sealed && !blockedByFullHp && !isMaxed && gold >= cost;
     const shortfall = Math.max(0, cost - gold);
-    const previewStr = item.getStatPreview(lv, maxLv);
+    const previewStr = isShellVitality
+      ? isMaxed
+        ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}（已满）`
+        : `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
+      : item.getStatPreview(lv, maxLv);
+    const nextDeltaText = isShellVitality
+      ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
+      : item.getNextDelta(lv);
 
     return (
       <div
@@ -601,8 +623,17 @@ export function InstructorUpgradeModal({
                       Lv.{lv}/{maxLv}
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate text-[10px] font-bold text-[var(--px-muted)]" title={item.subtitle}>
-                    {item.subtitle}
+                  <div
+                    className="mt-0.5 truncate text-[10px] font-bold text-[var(--px-muted)]"
+                    title={
+                      isShellVitality
+                        ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
+                        : item.subtitle
+                    }
+                  >
+                    {isShellVitality
+                      ? `脆壳之锁：血限锁 ${bindingRules.maxHpCap}，仅回复 2 生命`
+                      : item.subtitle}
                   </div>
                 </div>
               </div>
@@ -631,6 +662,19 @@ export function InstructorUpgradeModal({
                     <PixelUiIcon name="check" size={13} />
                     <span>已满级</span>
                   </div>
+                ) : blockedByFullHp ? (
+                  <button
+                    type="button"
+                    disabled
+                    title={`脆壳之锁生效：生命上限已锁 ${bindingRules.maxHpCap} 且当前已满血，无需购买回血`}
+                    className="px-btn w-full flex-col !px-2 !py-1.5 text-[11px] leading-tight cursor-not-allowed opacity-60"
+                  >
+                    <span className="inline-flex items-center gap-1 font-mono text-xs font-black">
+                      <PixelUiIcon name="lock" size={12} />
+                      <span>已满血</span>
+                    </span>
+                    <span className="text-[9px] font-bold opacity-90">无需回血</span>
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -649,7 +693,7 @@ export function InstructorUpgradeModal({
                       <span>{cost} 金币</span>
                     </span>
                     <span className="text-[9px] font-bold opacity-90">
-                      {canAfford ? `升至 Lv.${lv + 1}` : `差 ${shortfall} 金币`}
+                      {canAfford ? (isShellVitality ? '回复 2 生命' : `升至 Lv.${lv + 1}`) : `差 ${shortfall} 金币`}
                     </span>
                   </button>
                 )}
@@ -688,7 +732,7 @@ export function InstructorUpgradeModal({
                 <span className="text-[10px] font-black text-[#9f1239]">本局封印</span>
               ) : !isMaxed ? (
                 <span className="truncate border border-[#9a5718]/35 bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#7c3e0b]">
-                  {item.getNextDelta(lv)}
+                  {nextDeltaText}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#166534]">

@@ -371,6 +371,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   // Pixel Honor Card PNG state
   const [honorCardUrl, setHonorCardUrl] = useState<string>('');
   const [honorCardRefreshedAt, setHonorCardRefreshedAt] = useState<string | null>(null);
+  const [honorCardError, setHonorCardError] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
@@ -388,9 +389,16 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setEntries(scanLocalStorageSaves());
   }, []);
 
-  const refreshHonorCard = useCallback(() => {
+  const refreshHonorCard = useCallback((): string => {
     const url = renderHonorCardDataUrl();
+    if (!url) {
+      setHonorCardUrl('');
+      setHonorCardRefreshedAt(null);
+      setHonorCardError('纯像素荣耀名片渲染失败（Canvas 不可用或绘制受限），请点击下方「刷新名片」重试。');
+      return '';
+    }
     setHonorCardUrl(url);
+    setHonorCardError(null);
     setHonorCardRefreshedAt(
       new Date().toLocaleTimeString('zh-CN', {
         hour: '2-digit',
@@ -399,6 +407,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         hour12: false,
       })
     );
+    return url;
   }, []);
 
   useEffect(() => {
@@ -421,10 +430,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, [open, refreshScan, refreshHonorCard]);
 
   useEffect(() => {
-    if (open && activeTab === 'card' && !honorCardUrl) {
+    if (open && activeTab === 'card' && !honorCardUrl && !honorCardError) {
       refreshHonorCard();
     }
-  }, [open, activeTab, honorCardUrl, refreshHonorCard]);
+  }, [open, activeTab, honorCardUrl, honorCardError, refreshHonorCard]);
 
   // Debounced auto-verify when pasting a compact sync code
   useEffect(() => {
@@ -782,17 +791,23 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, [syncPreview, refreshScan, refreshHonorCard, onRestored]);
 
   const handleDownloadHonorCard = useCallback(() => {
-    try {
-      refreshHonorCard();
-      downloadHonorCardPng();
-      soundEngine.playSecretUnlock();
-      setExportNotice(`已下载高清 960×540 纯像素${EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}荣耀名片 PNG。`);
-      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
-      exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
-    } catch {
+    setImportError(null);
+    const dataUrl = refreshHonorCard();
+    if (!dataUrl) {
+      soundEngine.playHurt();
+      setImportError('荣耀名片渲染失败，无法导出 PNG，请点击「刷新名片」重试。');
+      return;
+    }
+    const downloaded = downloadHonorCardPng(dataUrl);
+    if (!downloaded) {
       soundEngine.playHurt();
       setImportError('荣耀名片 PNG 导出失败，请尝试右键保存上方预览图。');
+      return;
     }
+    soundEngine.playSecretUnlock();
+    setExportNotice(`已下载高清 960×540 纯像素${EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}荣耀名片 PNG。`);
+    if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
+    exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
   }, [refreshHonorCard]);
 
   const applyValidatedImport = useCallback(
@@ -1874,6 +1889,21 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                       className="mx-auto block h-auto w-full max-w-[480px] [[data-px-fullscreen=true]_&]:max-w-[840px]"
                       style={{ imageRendering: 'pixelated' }}
                     />
+                  ) : honorCardError ? (
+                    <div className="flex aspect-video w-full flex-col items-center justify-center gap-2.5 px-4 text-center text-xs font-medium text-[#fecdd3]">
+                      <span>{honorCardError}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          refreshHonorCard();
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1.5 border border-[#fca5a5]/60 bg-[#451a1f] px-3 py-1.5 text-xs font-semibold text-[#ffe4e6] transition-colors hover:bg-[#5b2229]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+                        <span>重新渲染名片</span>
+                      </button>
+                    </div>
                   ) : (
                     <div className="flex aspect-video w-full items-center justify-center text-xs font-medium text-[#e5d8c0]">
                       正在渲染纯像素荣耀名片…

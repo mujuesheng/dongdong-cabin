@@ -18,6 +18,7 @@ import {
   STUDIO_DUNGEON_TRACKS,
   STUDIO_MUSIC_ATTRIBUTION,
 } from './studioMusicCatalog';
+import { IS_STATIC_MODE } from './api';
 import { EDITION } from './editionConfig';
 import {
   resolveDungeonBiomeAmbient,
@@ -102,7 +103,7 @@ class DungeonBgmEngine {
       this.bindReloadAudioPrefsSync();
 
       // Optional: discover user-dropped tracks in client/public/bgm/ (local server mode only)
-      if (import.meta.env.VITE_STATIC_MODE !== 'true') {
+      if (!IS_STATIC_MODE) {
         fetch('/api/bgm/list')
           .then((r) => (r.ok ? r.json() : null))
           .then((data) => {

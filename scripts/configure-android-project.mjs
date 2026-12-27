@@ -23,7 +23,9 @@ const ANDROID_DIR = path.join(CLIENT_DIR, 'android');
 const APP_MAIN_DIR = path.join(ANDROID_DIR, 'app', 'src', 'main');
 const ICONS_SRC_DIR = path.join(CLIENT_DIR, 'public', 'icons');
 
-const APP_PACKAGE = 'com.dongdong.cabin';
+const IS_MOBILE_GAME = process.env.VITE_APP_TARGET === 'mobile-game';
+const APP_PACKAGE = IS_MOBILE_GAME ? 'com.furrytown.game' : 'com.dongdong.cabin';
+const APP_NAME = IS_MOBILE_GAME ? '福瑞小镇' : '东东的小屋';
 const PACKAGE_REL_PATH = APP_PACKAGE.split('.').join(path.sep);
 const MANIFEST_PATH = path.join(APP_MAIN_DIR, 'AndroidManifest.xml');
 const RES_DIR = path.join(APP_MAIN_DIR, 'res');
@@ -273,13 +275,31 @@ function patchAppBuildGradle() {
   }
 }
 
+function patchStringsXml() {
+  const stringsXmlPath = path.join(RES_DIR, 'values', 'strings.xml');
+  if (!fs.existsSync(stringsXmlPath)) return;
+  let xml = fs.readFileSync(stringsXmlPath, 'utf8');
+  xml = xml
+    .replace(/(<string\s+name="app_name">)[^<]*(<\/string>)/, `$1${APP_NAME}$2`)
+    .replace(/(<string\s+name="title_activity_main">)[^<]*(<\/string>)/, `$1${APP_NAME}$2`)
+    .replace(/(<string\s+name="package_name">)[^<]*(<\/string>)/, `$1${APP_PACKAGE}$2`)
+    .replace(/(<string\s+name="custom_url_scheme">)[^<]*(<\/string>)/, `$1${APP_PACKAGE}$2`);
+  fs.writeFileSync(stringsXmlPath, xml, 'utf8');
+  console.log(
+    `[configure-android] Patched strings.xml (app_name="${APP_NAME}", package_name="${APP_PACKAGE}").`
+  );
+}
+
 function main() {
   ensureDirExists(ANDROID_DIR, 'client/android directory');
   patchAndroidManifest();
+  patchStringsXml();
   patchMainActivity();
   installAppIcons();
   patchAppBuildGradle();
-  console.log('[configure-android] Android native project configuration complete!');
+  console.log(
+    `[configure-android] Android native project configuration complete (${APP_PACKAGE} / ${APP_NAME})!`
+  );
 }
 
 main();

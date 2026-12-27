@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CloudRain, KeyRound, Music, Sparkles, Sun, Sunset, VolumeX } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
+import { getFreshVisibleDialogs } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { PixelCharacterSvg, PixelPetSvg } from './PixelSprites';
@@ -55,7 +56,7 @@ export function PixelCabinExterior({
 
   useEffect(() => {
     if (!dialogue) return;
-    const onKeyDown = (e: KeyboardEvent) => {
+    const onEscapeCapture = (e: KeyboardEvent) => {
       if (
         e.key !== 'Escape' ||
         e.defaultPrevented ||
@@ -66,13 +67,17 @@ export function PixelCabinExterior({
       ) {
         return;
       }
+      if (getFreshVisibleDialogs().some((el) => !el.closest('[data-exterior-inline-dialog]'))) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       soundEngine.playClick();
       setDialogue(null);
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onEscapeCapture, true);
+    return () => window.removeEventListener('keydown', onEscapeCapture, true);
   }, [dialogue]);
 
   const handleEnter = () => {
@@ -749,6 +754,7 @@ export function PixelCabinExterior({
           role="dialog"
           aria-modal="false"
           aria-label={dialogue.speaker}
+          data-exterior-inline-dialog="dialogue"
           onClick={() => setDialogue(null)}
           className="stardew-wood fixed right-4 bottom-5 left-4 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-4"
         >

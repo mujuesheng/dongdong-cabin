@@ -1,16 +1,18 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+const isMobileGame = process.env.VITE_APP_TARGET === 'mobile-game';
+
 const webDir =
   process.env.CAP_WEB_DIR ||
-  (process.env.VITE_APP_TARGET === 'mobile-game'
+  (isMobileGame
     ? 'dist-mobile-game'
     : process.env.VITE_APP_TARGET === 'mobile-study'
       ? 'dist-mobile-study'
       : 'dist-static');
 
 const config: CapacitorConfig = {
-  appId: 'com.dongdong.cabin',
-  appName: '东东的小屋',
+  appId: isMobileGame ? 'com.furrytown.game' : 'com.dongdong.cabin',
+  appName: isMobileGame ? '福瑞小镇' : '东东的小屋',
   webDir,
   server: {
     androidScheme: 'https',

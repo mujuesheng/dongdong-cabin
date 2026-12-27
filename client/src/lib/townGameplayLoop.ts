@@ -38,6 +38,7 @@ import {
   type FriendBondId,
 } from './friendBonding';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { getHallOfGodsSummary } from './hallOfGods';
 import { getPetBondBonus } from './petBonding';
 import { getAllAchievementStatuses } from './townAchievements';
 
@@ -78,16 +79,7 @@ function readSeasideTownUnlocked(): boolean {
 
 function readHallOfGodsAttunedCount(): number {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return 0;
-    const raw = window.localStorage.getItem('dongdong_hall_of_gods_v1');
-    if (!raw) return 0;
-    const parsed = JSON.parse(raw) as Record<string, { attuned?: unknown; ascended?: unknown; radiant?: unknown }> | null;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
-    let count = 0;
-    for (const rec of Object.values(parsed)) {
-      if (rec && (rec.attuned || rec.ascended || rec.radiant)) count++;
-    }
-    return count;
+    return getHallOfGodsSummary().attunedCount;
   } catch {
     return 0;
   }

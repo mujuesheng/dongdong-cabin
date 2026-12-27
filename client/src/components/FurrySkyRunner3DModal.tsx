@@ -2216,10 +2216,20 @@ export function FurrySkyRunner3DModal({
       syncHudNow();
     }
 
+    // Loop lifecycle controls (hoisted so run start / pause / resume can wake/freeze rAF cleanly)
+    let rafId = 0;
+    let lastTime = performance.now();
+    let destroyed = false;
+    let contextLost = false;
+    let pausedByVisibility = typeof document !== 'undefined' ? document.hidden : false;
+    let renderedPausedFrame = false;
+    let startAnimationLoop = () => {};
+
     function resetAndStartRun() {
       if (contextLostRef.current) return;
       clearWorldEntities();
       sim.phase = 'playing';
+      renderedPausedFrame = false;
       sim.laneIndex = 1;
       sim.playerX = 0;
       sim.playerY = 0;
@@ -2259,6 +2269,7 @@ export function FurrySkyRunner3DModal({
 
       playSfx(() => soundEngine.playDoorOpen());
       syncHudNow();
+      startAnimationLoop();
     }
 
     function handleMoveLane(delta: -1 | 1) {
@@ -2318,18 +2329,22 @@ export function FurrySkyRunner3DModal({
       if (contextLostRef.current) return;
       if (sim.phase === 'playing') {
         sim.phase = 'paused';
+        renderedPausedFrame = false;
         playSfx(() => soundEngine.playClick());
         syncHudNow();
       } else if (sim.phase === 'paused') {
         sim.phase = 'playing';
+        renderedPausedFrame = false;
         playSfx(() => soundEngine.playClick());
         syncHudNow();
+        startAnimationLoop();
       }
     }
 
     function handlePauseIfPlaying() {
       if (sim.phase === 'playing') {
         sim.phase = 'paused';
+        renderedPausedFrame = false;
         syncHudNow();
       }
     }
@@ -2462,10 +2477,12 @@ export function FurrySkyRunner3DModal({
     // -----------------------------------------------------------------------
     // 60 FPS Animation Loop + Responsive Sizing + WebGL Context Loss Recovery
     // -----------------------------------------------------------------------
-    let rafId = 0;
-    let lastTime = performance.now();
-    let destroyed = false;
-    let contextLost = false;
+    const stopAnimationLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const syncViewportSize = (rawW: number, rawH: number) => {
       if (destroyed || contextLost || rawW <= 0 || rawH <= 0) return;
@@ -2475,7 +2492,14 @@ export function FurrySkyRunner3DModal({
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
-      renderer.render(scene, camera);
+      if (!pausedByVisibility) {
+        renderer.render(scene, camera);
+        if (sim.phase === 'paused') {
+          renderedPausedFrame = true;
+        }
+      } else if (sim.phase === 'paused') {
+        renderedPausedFrame = false;
+      }
     };
 
     const syncFromContainer = () => {
@@ -2520,20 +2544,27 @@ export function FurrySkyRunner3DModal({
     let thrusterAccum = 0;
 
     const animate = (now: number) => {
-      if (destroyed || contextLost) {
+      if (destroyed || contextLost || pausedByVisibility) {
         rafId = 0;
         return;
       }
-      rafId = window.requestAnimationFrame(animate);
 
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
-      // Cleanly freeze Three.js run simulation, obstacles, timers & particles while paused
+      // Cleanly freeze Three.js run simulation, obstacles, timers & particles while paused;
+      // render at most one paused frame and stop spinning rAF until resumed or resized
       if (sim.phase === 'paused') {
-        renderer.render(scene, camera);
+        if (!renderedPausedFrame) {
+          renderedPausedFrame = true;
+          renderer.render(scene, camera);
+        }
+        rafId = 0;
         return;
       }
+
+      renderedPausedFrame = false;
+      rafId = window.requestAnimationFrame(animate);
 
       sim.elapsed += dt;
 
@@ -2968,17 +2999,41 @@ export function FurrySkyRunner3DModal({
       }
     };
 
+    startAnimationLoop = () => {
+      if (destroyed || contextLost || pausedByVisibility || rafId) return;
+      lastTime = performance.now();
+      rafId = window.requestAnimationFrame(animate);
+    };
+
+    const onVisibilityChange = () => {
+      if (destroyed) return;
+      pausedByVisibility = document.hidden;
+      if (pausedByVisibility) {
+        stopAnimationLoop();
+        if (sim.phase === 'paused') {
+          renderedPausedFrame = false;
+        }
+      } else if (!contextLost) {
+        if (sim.phase === 'paused') {
+          if (!renderedPausedFrame) {
+            renderedPausedFrame = true;
+            renderer.render(scene, camera);
+          }
+        } else {
+          startAnimationLoop();
+        }
+      }
+    };
+
     const onContextLost = (e: Event) => {
       e.preventDefault();
       contextLost = true;
       contextLostRef.current = true;
       setWebglError('3D 渲染上下文暂时中断，正在等待 GPU 自动恢复…');
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      stopAnimationLoop();
       if (sim.phase === 'playing') {
         sim.phase = 'paused';
+        renderedPausedFrame = false;
         syncHudNow();
       }
     };
@@ -2987,33 +3042,35 @@ export function FurrySkyRunner3DModal({
       if (destroyed) return;
       contextLost = false;
       contextLostRef.current = false;
+      renderedPausedFrame = false;
       setWebglError(null);
       lastTime = performance.now();
       syncFromContainer();
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(animate);
+      if (!pausedByVisibility && sim.phase !== 'paused') {
+        startAnimationLoop();
       }
     };
 
+    document.addEventListener('visibilitychange', onVisibilityChange);
     canvasEl.addEventListener('webglcontextlost', onContextLost, false);
     canvasEl.addEventListener('webglcontextrestored', onContextRestored, false);
 
-    rafId = window.requestAnimationFrame(animate);
+    if (!pausedByVisibility) {
+      startAnimationLoop();
+    }
 
     // Full WebGL & Memory Cleanup on Close / Unmount
     return () => {
       destroyed = true;
       contextLostRef.current = false;
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      stopAnimationLoop();
       if (fsResizeRaf1) window.cancelAnimationFrame(fsResizeRaf1);
       if (fsResizeRaf2) window.cancelAnimationFrame(fsResizeRaf2);
       fsObserver?.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('resize', syncFromContainer);
       document.removeEventListener('fullscreenchange', scheduleFullscreenDprSync);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       canvasEl.removeEventListener('webglcontextlost', onContextLost);
       canvasEl.removeEventListener('webglcontextrestored', onContextRestored);
       window.removeEventListener('keydown', onKeyDown);
@@ -3052,6 +3109,8 @@ export function FurrySkyRunner3DModal({
       } catch {
         // Ignore WebGL context loss errors during teardown
       }
+      canvasEl.width = 0;
+      canvasEl.height = 0;
       if (canvasEl.parentNode === container) {
         container.removeChild(canvasEl);
       }

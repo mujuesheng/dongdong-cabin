@@ -338,13 +338,28 @@ function loadSavedState(): SavedMusicBoxState {
   }
 }
 
-function persistState(state: SavedMusicBoxState): void {
-  if (typeof window === 'undefined') return;
+function readRawSavedState(): string | null {
+  if (typeof window === 'undefined') return null;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function serializeState(state: SavedMusicBoxState): string {
+  return JSON.stringify(state);
+}
+
+function persistState(state: SavedMusicBoxState): string {
+  const serialized = serializeState(state);
+  if (typeof window === 'undefined') return serialized;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, serialized);
   } catch {
     // Ignore storage quota errors gracefully
   }
+  return serialized;
 }
 
 /**
@@ -1049,6 +1064,11 @@ export function PixelMusicBoxModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
 
+  // Save-slot freshness tracking so reopening after external slot switch never shows stale data
+  const prevOpenRef = useRef<boolean>(open);
+  const lastStorageRawRef = useRef<string | null>(readRawSavedState());
+  const lastSyncedSerializedRef = useRef<string>(serializeState(initialState));
+
   // Refs for real-time audio scheduling without stale closures
   const synthRef = useRef<MusicBoxSynthEngine | null>(null);
   const gridRef = useRef<boolean[][]>(grid);
@@ -1089,15 +1109,41 @@ export function PixelMusicBoxModal({
     bpmRef.current = bpm;
   }, [bpm]);
 
-  // Auto-save custom pattern whenever grid / instrument / bpm / preset changes
+  // Re-read persisted composition when reopening so save-slot switches while mounted never show stale data
   useEffect(() => {
-    persistState({
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (!open || wasOpen) return;
+
+    const currentRaw = readRawSavedState();
+    if (currentRaw === lastStorageRawRef.current) return;
+
+    const fresh = loadSavedState();
+    lastStorageRawRef.current = currentRaw;
+    lastSyncedSerializedRef.current = serializeState(fresh);
+    gridRef.current = fresh.grid;
+    instrumentRef.current = fresh.instrument;
+    bpmRef.current = fresh.bpm;
+    setGrid(fresh.grid);
+    setInstrument(fresh.instrument);
+    setBpm(fresh.bpm);
+    setActivePresetId(fresh.activePresetId);
+    setSaveNotice('已自动保存');
+  }, [open]);
+
+  // Auto-save custom pattern whenever grid / instrument / bpm / preset changes (without clobbering action notices)
+  useEffect(() => {
+    const nextState: SavedMusicBoxState = {
       grid,
       instrument,
       bpm,
       activePresetId,
-    });
-    setSaveNotice('已自动保存');
+    };
+    const serialized = serializeState(nextState);
+    if (serialized === lastSyncedSerializedRef.current) return;
+    persistState(nextState);
+    lastSyncedSerializedRef.current = serialized;
+    lastStorageRawRef.current = serialized;
   }, [grid, instrument, bpm, activePresetId]);
 
   const getSynth = useCallback((): MusicBoxSynthEngine => {
@@ -1369,6 +1415,10 @@ export function PixelMusicBoxModal({
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1419,6 +1469,7 @@ export function PixelMusicBoxModal({
         return copy;
       });
       setActivePresetId(null);
+      setSaveNotice('已自动保存');
 
       if (nextVal) {
         auditionPitch(row);
@@ -1440,6 +1491,7 @@ export function PixelMusicBoxModal({
         return copy;
       });
       setActivePresetId(null);
+      setSaveNotice('已自动保存');
 
       if (nextVal) {
         auditionPitch(row);
@@ -1461,6 +1513,7 @@ export function PixelMusicBoxModal({
         return copy;
       });
       setActivePresetId(null);
+      setSaveNotice('已自动保存');
 
       if (targetVal) {
         auditionPitch(row);
@@ -1695,6 +1748,7 @@ export function PixelMusicBoxModal({
                     data-active={selected ? 'true' : undefined}
                     onClick={() => {
                       setInstrument(inst.id);
+                      setSaveNotice('已自动保存');
                       const synth = getSynth();
                       synth.playNote(inst.id, PITCHES[2].freq, undefined, 1); // Preview C5
                     }}
@@ -1718,7 +1772,10 @@ export function PixelMusicBoxModal({
                 max={MAX_BPM}
                 step={1}
                 value={bpm}
-                onChange={(e) => setBpm(clampBpm(Number(e.target.value)))}
+                onChange={(e) => {
+                  setBpm(clampBpm(Number(e.target.value)));
+                  setSaveNotice('已自动保存');
+                }}
                 className="px-range w-24 sm:w-28"
                 aria-label="节拍速度 BPM"
               />

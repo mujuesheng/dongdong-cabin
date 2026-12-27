@@ -54,6 +54,33 @@ function runStep(cmd, args, cwd, extraEnv = {}) {
   }
 }
 
+let cleanedUp = false;
+
+function cleanupGeneratedStaticData({ rethrow = true } = {}) {
+  if (cleanedUp) return;
+  cleanedUp = true;
+  try {
+    runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
+  } catch (cleanErr) {
+    console.error(
+      '[build-github] Cleanup failed:',
+      cleanErr instanceof Error ? cleanErr.message : cleanErr
+    );
+    if (rethrow) {
+      throw cleanErr;
+    }
+  }
+}
+
+function handleTerminationSignal(signal) {
+  console.warn(`\n[build-github] Received ${signal}; cleaning up temporary static files...`);
+  cleanupGeneratedStaticData({ rethrow: false });
+  process.exit(signal === 'SIGINT' ? 130 : 143);
+}
+
+process.once('SIGINT', () => handleTerminationSignal('SIGINT'));
+process.once('SIGTERM', () => handleTerminationSignal('SIGTERM'));
+
 try {
   let buildErr = null;
   try {
@@ -88,12 +115,8 @@ try {
   } finally {
     // Clean temporary generated files in client/public so local `npm run build` (Express mode) stays lean
     try {
-      runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
+      cleanupGeneratedStaticData({ rethrow: true });
     } catch (cleanErr) {
-      console.error(
-        '[build-github] Cleanup failed:',
-        cleanErr instanceof Error ? cleanErr.message : cleanErr
-      );
       if (!buildErr) {
         buildErr = cleanErr;
       }

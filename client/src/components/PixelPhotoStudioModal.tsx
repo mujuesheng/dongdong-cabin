@@ -1600,7 +1600,7 @@ export function PixelPhotoStudioModal({
   const [studioPose, setStudioPose] = useState<PhotoStudioPoseId>('none');
   const [coStars, setCoStars] = useState<CharacterSpecies[]>([]);
   const [poseFrozen, setPoseFrozen] = useState(false);
-  const [animTimeMs, setAnimTimeMs] = useState(0);
+  const animTimeMsRef = useRef<number>(0);
   const [townSeason, setTownSeason] = useState<TownSeason>(() => loadTownSeason());
   const [caption, setCaption] = useState<string>(defaultCaption);
   const [album, setAlbum] = useState<SavedPhotoItem[]>(() => loadPhotoAlbum());
@@ -1652,6 +1652,7 @@ export function PixelPhotoStudioModal({
     setStudioPose('none');
     setCoStars([]);
     setPoseFrozen(false);
+    animTimeMsRef.current = 0;
     setIsSavedCurrent(false);
     // Only the outfits visible in this studio can be invited into the shot.
     preloadNb3Sprites([resolvePlayerNb3SpriteId(character), ...PHOTO_COSTAR_OPTIONS.map((c) => c.townSpriteId)]);
@@ -1785,21 +1786,7 @@ export function PixelPhotoStudioModal({
   // Re-composite the 760x520 Polaroid canvas whenever options or snapshot change
   const formattedDates = useMemo(() => formatPhotoDates(captureDate), [captureDate]);
 
-  // Smoothly animate live 8-frame studio poses when active & unfrozen!
-  useEffect(() => {
-    if (!open || activeTab !== 'studio' || (studioPose === 'none' && coStars.length === 0) || poseFrozen) {
-      return;
-    }
-    let raf = 0;
-    const tick = (t: number) => {
-      setAnimTimeMs(t);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [open, activeTab, studioPose, coStars.length, poseFrozen]);
-
-  useEffect(() => {
+  const redrawPolaroidCanvas = useCallback(() => {
     if (!open || activeTab !== 'studio') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1822,7 +1809,7 @@ export function PixelPhotoStudioModal({
       character,
       studioPose,
       coStars,
-      animTimeMs,
+      animTimeMs: animTimeMsRef.current,
       showPostmark,
     });
   }, [
@@ -1837,13 +1824,84 @@ export function PixelPhotoStudioModal({
     charName,
     petName,
     formattedDates,
-    imageVersion,
     poseImage,
     character,
     studioPose,
     coStars,
-    animTimeMs,
   ]);
+
+  const redrawPolaroidCanvasRef = useRef(redrawPolaroidCanvas);
+  redrawPolaroidCanvasRef.current = redrawPolaroidCanvas;
+
+  // Immediate redraw whenever pose / scene / co-star / frame / stamp / caption / loaded image changes
+  useEffect(() => {
+    redrawPolaroidCanvas();
+  }, [redrawPolaroidCanvas, imageVersion]);
+
+  // Smoothly animate live 8-frame studio poses at ~12Hz directly onto canvas without React re-renders,
+  // paused cleanly when document.hidden or poseFrozen
+  useEffect(() => {
+    if (
+      !open ||
+      activeTab !== 'studio' ||
+      (studioPose === 'none' && coStars.length === 0) ||
+      poseFrozen
+    ) {
+      return;
+    }
+
+    let raf = 0;
+    let disposed = false;
+    let lastDrawMs = -Infinity;
+
+    const tick = (t: number) => {
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        raf = 0;
+        return;
+      }
+      animTimeMsRef.current = t;
+      if (t - lastDrawMs >= 80) {
+        lastDrawMs = t;
+        redrawPolaroidCanvasRef.current();
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (disposed || raf !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastDrawMs = -Infinity;
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
+      if (raf !== 0) {
+        window.cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    startLoop();
+
+    return () => {
+      disposed = true;
+      stopLoop();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
+  }, [open, activeTab, studioPose, coStars.length, poseFrozen]);
 
   // Topmost-dialog guarded, input-first ESC dismissal: blur focused input first, then exit fullscreen, then close lightbox, then modal
   useEffect(() => {
@@ -2024,15 +2082,17 @@ export function PixelPhotoStudioModal({
   const handleDeletePhoto = useCallback(
     (id: string) => {
       soundEngine.playClick();
-      const next = album.filter((p) => p.id !== id);
+      const currentAlbum = loadPhotoAlbum();
+      const next = currentAlbum.filter((p) => p.id !== id);
       const { savedList } = persistPhotoAlbum(next);
       setAlbum(savedList);
+      window.dispatchEvent(new Event('dongdong:photo-album-changed'));
       if (lightboxPhoto?.id === id) {
         setLightboxPhoto(null);
       }
       showNotice('已从相册移除该照片');
     },
-    [album, lightboxPhoto, showNotice]
+    [lightboxPhoto, showNotice]
   );
 
   const handleDownloadSavedPhoto = useCallback(

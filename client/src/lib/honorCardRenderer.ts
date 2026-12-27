@@ -22,11 +22,15 @@ import {
   DUNGEON_BINDINGS,
   type DungeonBindingId,
 } from './dungeonBindings';
+import { DUNGEON_BIOMES } from './dungeonBiomes';
 import {
   formatRunDuration,
   loadDungeonClearRecords,
 } from './dungeonClearRecords';
-import { loadHallOfGodsRecords } from './hallOfGods';
+import {
+  getHallOfGodsSummary,
+  loadHallOfGodsRecords,
+} from './hallOfGods';
 import {
   drawWorldCharacter,
   drawWorldPet,
@@ -140,23 +144,17 @@ function readHallOfGodsStats(): HallOfGodsSnapshot {
 
   try {
     const records = loadHallOfGodsRecords();
-    let attuned = 0;
-    let ascended = 0;
-    let radiant = 0;
+    const summary = getHallOfGodsSummary();
     const tiers: number[] = [];
 
-    for (const rec of Object.values(records)) {
+    for (const biome of DUNGEON_BIOMES) {
+      const rec = records[biome.id];
+      if (!rec) continue;
       if (rec.radiant) {
-        radiant += 1;
-        ascended += 1;
-        attuned += 1;
         tiers.push(3);
       } else if (rec.ascended) {
-        ascended += 1;
-        attuned += 1;
         tiers.push(2);
       } else if (rec.attuned) {
-        attuned += 1;
         tiers.push(1);
       }
     }
@@ -168,9 +166,9 @@ function readHallOfGodsStats(): HallOfGodsSnapshot {
     }
 
     return {
-      attuned: Math.min(TOTAL_HALL_OF_GODS_STATUES, attuned),
-      ascended: Math.min(TOTAL_HALL_OF_GODS_STATUES, ascended),
-      radiant: Math.min(TOTAL_HALL_OF_GODS_STATUES, radiant),
+      attuned: Math.min(TOTAL_HALL_OF_GODS_STATUES, summary.attunedCount),
+      ascended: Math.min(TOTAL_HALL_OF_GODS_STATUES, summary.ascendedCount),
+      radiant: Math.min(TOTAL_HALL_OF_GODS_STATUES, summary.radiantCount),
       statueTiers,
     };
   } catch {
@@ -334,7 +332,10 @@ function collectHonorCardSnapshot(): HonorCardSnapshot {
 
   try {
     const records = loadDungeonClearRecords();
-    totalClears = records.length;
+    totalClears = Math.max(
+      records.length,
+      records.reduce((m, r) => Math.max(m, r.runNumber || 0), 0)
+    );
     for (const rec of records) {
       if (typeof rec.elapsedMs === 'number' && Number.isFinite(rec.elapsedMs) && rec.elapsedMs > 0) {
         if (fastestClearMs === null || rec.elapsedMs < fastestClearMs) {
@@ -1329,19 +1330,26 @@ export function renderHonorCardDataUrl(): string {
 }
 
 /**
- * Renders the latest `960×540` pixel Honor Card PNG and triggers a clean
- * browser download.
+ * Renders (or reuses an already-rendered) `960×540` pixel Honor Card PNG and
+ * triggers a clean browser download. Returns `true` only when a download was
+ * actually triggered.
  */
-export function downloadHonorCardPng(): void {
-  if (typeof document === 'undefined') return;
-  const dataUrl = renderHonorCardDataUrl();
-  if (!dataUrl) return;
+export function downloadHonorCardPng(existingDataUrl?: string): boolean {
+  if (typeof document === 'undefined') return false;
+  const trimmed = typeof existingDataUrl === 'string' ? existingDataUrl.trim() : '';
+  const dataUrl = trimmed.startsWith('data:image/') ? trimmed : renderHonorCardDataUrl();
+  if (!dataUrl) return false;
 
-  const filename = `${EDITION.isPureGame ? 'furry-town' : 'dongdong'}-honor-card-${formatDateFileStamp(new Date())}.png`;
-  const anchor = document.createElement('a');
-  anchor.href = dataUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
+  try {
+    const filename = `${EDITION.isPureGame ? 'furry-town' : 'dongdong'}-honor-card-${formatDateFileStamp(new Date())}.png`;
+    const anchor = document.createElement('a');
+    anchor.href = dataUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { EDITION } from './editionConfig';
+import { saveActiveSlotSnapshot } from './saveSlotManager';
+import { worldBgmEngine } from './worldBgm';
 
 const EXIT_DOUBLE_PRESS_WINDOW_MS = 2000;
 const TOAST_ELEMENT_ID = 'dd-android-back-toast';
@@ -175,6 +177,32 @@ function isAtHomeRoute(): boolean {
   return path === '/' || path === '/index.html' || path === '';
 }
 
+function isEditableElement(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    el.isContentEditable
+  );
+}
+
+function resetBackExitConfirmation(): void {
+  lastBackPressAt = 0;
+  hideExitToast();
+}
+
+function flushSaveBeforeSuspend(): void {
+  try {
+    saveActiveSlotSnapshot({
+      allowCreateIfEmpty: !document.querySelector('[data-title-screen]'),
+    });
+  } catch {
+    // Never block lifecycle transitions on storage errors
+  }
+}
+
 /**
  * Initialize native Android Capacitor enhancements (fullscreen StatusBar + smart hardware Back button).
  * Zero-overhead no-op in regular desktop/mobile web browsers.
@@ -189,13 +217,18 @@ export function initAndroidBridge(): void {
 
   void CapApp.addListener('appStateChange', ({ isActive }) => {
     if (isActive) {
+      worldBgmEngine.setExternalMute(false, 'android_background');
       void applyImmersiveStatusBar();
+    } else {
+      flushSaveBeforeSuspend();
+      worldBgmEngine.setExternalMute(true, 'android_background');
     }
   }).catch(() => {});
 
   const proceedBackOrExit = (canGoBack: boolean): void => {
     // 2. Navigate back if not on home route (#/)
     if (!isAtHomeRoute()) {
+      resetBackExitConfirmation();
       if (canGoBack || window.history.length > 1) {
         window.history.back();
       } else {
@@ -207,7 +240,9 @@ export function initAndroidBridge(): void {
     // 3. Double-press within 2s on home screen to exit app
     const now = Date.now();
     if (now - lastBackPressAt < EXIT_DOUBLE_PRESS_WINDOW_MS) {
-      hideExitToast();
+      resetBackExitConfirmation();
+      flushSaveBeforeSuspend();
+      worldBgmEngine.setExternalMute(true, 'android_background');
       void CapApp.exitApp().catch(() => {});
       return;
     }
@@ -217,17 +252,30 @@ export function initAndroidBridge(): void {
   };
 
   void CapApp.addListener('backButton', ({ canGoBack }) => {
-    // 1. Close open modal/overlay or notify active fullscreen minigame via synthetic Escape keydown
+    // a) Dismiss active text input / soft keyboard first
+    if (isEditableElement(document.activeElement)) {
+      document.activeElement.blur();
+      resetBackExitConfirmation();
+      return;
+    }
+
+    // b) Active fullscreen minigame always consumes Back via synthetic Escape (never exits app)
+    if (hasActiveFullscreenMinigame()) {
+      dispatchEscapeToCloseModal();
+      resetBackExitConfirmation();
+      return;
+    }
+
+    // 1. Close open modal/overlay via synthetic Escape keydown
     const modalOpen = hasOpenModalOrOverlay();
     const modalCountBefore = modalOpen ? countVisibleModalsOrOverlays() : 0;
-    const minigameOpen = hasActiveFullscreenMinigame();
-    if (modalOpen || minigameOpen) {
+    if (modalOpen) {
       const routeBefore = `${window.location.pathname}${window.location.hash}`;
       const handled = dispatchEscapeToCloseModal();
       const dialogClosed =
-        (modalOpen && (!hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore)) ||
-        (minigameOpen && !hasActiveFullscreenMinigame());
+        !hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore;
       if (handled || dialogClosed) {
+        resetBackExitConfirmation();
         return;
       }
       // Wait one animation frame for React 19 to commit Escape-driven state unmounts before falling back
@@ -235,13 +283,25 @@ export function initAndroidBridge(): void {
         const routeAfter = `${window.location.pathname}${window.location.hash}`;
         const dialogClosedAfterCommit =
           routeAfter !== routeBefore ||
-          (modalOpen && (!hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore)) ||
-          (minigameOpen && !hasActiveFullscreenMinigame());
+          !hasOpenModalOrOverlay() ||
+          countVisibleModalsOrOverlays() < modalCountBefore;
         if (dialogClosedAfterCommit) {
+          resetBackExitConfirmation();
           return;
         }
         proceedBackOrExit(canGoBack);
       });
+      return;
+    }
+
+    // c) In pure-game overworld (not on title screen, no modal open), open pause menu via Escape
+    if (
+      EDITION.isPureGame &&
+      isAtHomeRoute() &&
+      !document.querySelector('[data-title-screen]')
+    ) {
+      dispatchEscapeToCloseModal();
+      resetBackExitConfirmation();
       return;
     }
 

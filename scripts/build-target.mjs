@@ -43,9 +43,40 @@ const run = (cmd, args) => {
 
 const staticDataScript = path.join(__dirname, 'build-static-data.mjs');
 
+let cleanedUp = false;
+let needsSignalCleanup = false;
+
+const cleanupStaticData = ({ rethrow = true } = {}) => {
+  if (cleanedUp) return;
+  cleanedUp = true;
+  try {
+    run('node', [staticDataScript, '--clean']);
+  } catch (cleanErr) {
+    console.error(
+      '[build-target] Cleanup failed:',
+      cleanErr instanceof Error ? cleanErr.message : cleanErr
+    );
+    if (rethrow) {
+      throw cleanErr;
+    }
+  }
+};
+
+const handleSignal = (signal) => {
+  console.warn(`\n[build-target] Received ${signal}; cleaning up temporary static files...`);
+  if (needsSignalCleanup) {
+    cleanupStaticData({ rethrow: false });
+  }
+  process.exit(signal === 'SIGINT' ? 130 : 143);
+};
+
+process.once('SIGINT', () => handleSignal('SIGINT'));
+process.once('SIGTERM', () => handleSignal('SIGTERM'));
+
 try {
   if (target === 'mobile-study') {
     let buildErr = null;
+    needsSignalCleanup = true;
     try {
       run('node', [staticDataScript, '--build', '--include-uploads']);
       run('npx', ['tsc', '-b']);
@@ -54,12 +85,8 @@ try {
       buildErr = err;
     } finally {
       try {
-        run('node', [staticDataScript, '--clean']);
+        cleanupStaticData({ rethrow: true });
       } catch (cleanErr) {
-        console.error(
-          '[build-target] Cleanup failed:',
-          cleanErr instanceof Error ? cleanErr.message : cleanErr
-        );
         if (!buildErr) {
           buildErr = cleanErr;
         }
@@ -69,6 +96,8 @@ try {
       throw buildErr;
     }
   } else {
+    // Ensure stale mobile-study/github static-data or uploads never leak into steam/mobile-game/web
+    run('node', [staticDataScript, '--clean']);
     run('npx', ['tsc', '-b']);
     run('npx', ['vite', 'build']);
   }

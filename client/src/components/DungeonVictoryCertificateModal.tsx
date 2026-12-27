@@ -226,36 +226,24 @@ function computeGradeCriteriaBreakdown(record: DungeonClearRecord): GradeCriteri
 
   let enemiesTier: DungeonRunGradeTier = 'B';
   let enemiesPips: 1 | 2 | 3 | 4 = 1;
-  let enemiesHint = '<25敌';
-  if (enemiesDefeated >= 55) {
-    enemiesTier = 'S+';
-    enemiesPips = 4;
-    enemiesHint = '>=55敌';
-  } else if (enemiesDefeated >= 40) {
+  let enemiesHint = '<40敌';
+  if (enemiesDefeated >= 35 && maxCombo >= 25) {
     enemiesTier = 'S';
     enemiesPips = 3;
-    enemiesHint = '>=40敌';
-  } else if (enemiesDefeated >= 25) {
+    enemiesHint = '>=35敌+25连';
+  } else if (enemiesDefeated >= 40) {
     enemiesTier = 'A';
     enemiesPips = 2;
-    enemiesHint = '>=25敌';
+    enemiesHint = '>=40敌';
   }
 
   let roomsTier: DungeonRunGradeTier = 'B';
   let roomsPips: 1 | 2 | 3 | 4 = 1;
-  let roomsHint = '<14房';
-  if (roomsCleared >= 21) {
-    roomsTier = 'S+';
-    roomsPips = 4;
-    roomsHint = '>=21房';
-  } else if (roomsCleared >= 18) {
-    roomsTier = 'S';
-    roomsPips = 3;
-    roomsHint = '>=18房';
-  } else if (roomsCleared >= 14) {
+  let roomsHint = '<18房';
+  if (roomsCleared >= 18) {
     roomsTier = 'A';
     roomsPips = 2;
-    roomsHint = '>=14房';
+    roomsHint = '>=18房';
   }
 
   return [

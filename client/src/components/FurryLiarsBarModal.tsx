@@ -933,6 +933,7 @@ function TavernParticleLayer({
     if (!ctx) return;
 
     let rafId = 0;
+    let disposed = false;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(320, Math.floor(rect.width));
@@ -940,6 +941,9 @@ function TavernParticleLayer({
     };
     resize();
     window.addEventListener('resize', resize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resize()) : null;
+    resizeObserver?.observe(canvas);
 
     // Subtle floating candle embers
     const embers = Array.from({ length: 18 }, () => ({
@@ -952,6 +956,9 @@ function TavernParticleLayer({
 
     let lastTs = performance.now();
     const loop = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
+
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
       const step = dt * 60;
@@ -1021,13 +1028,40 @@ function TavernParticleLayer({
         ctx.restore();
       }
 
+      if (!disposed && !document.hidden) {
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
+      lastTs = performance.now();
       rafId = window.requestAnimationFrame(loop);
     };
 
-    rafId = window.requestAnimationFrame(loop);
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('resize', resize);
+      resizeObserver?.disconnect();
     };
   }, []);
 

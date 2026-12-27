@@ -2412,7 +2412,7 @@ export function FurryRhythmModal({
       const currentBest = loadBestRecords();
       const prev = currentBest[rt.song.id];
       const isNewBest = rt.score > 0 && (!prev || rt.score > prev.score);
-      if (isNewBest || (prev && accuracy > prev.accuracy)) {
+      if (isNewBest || (prev && (accuracy > prev.accuracy || rt.maxCombo > prev.maxCombo))) {
         const bestAccuracy = Math.max(accuracy, prev?.accuracy ?? 0);
         const nextBest: BestRecordsMap = {
           ...currentBest,
@@ -2428,7 +2428,7 @@ export function FurryRhythmModal({
       }
 
       stopAudioEngine();
-      worldBgmEngine.setExternalMute(false);
+      worldBgmEngine.setExternalMute(false, 'furry_rhythm');
       if (accuracy >= 65) {
         emitKoiVictoryShower(rt.koiParticles, CANVAS_W * 0.5, HW_JUDGE_Y - 40, isFullCombo ? 38 : 26);
       }
@@ -2774,7 +2774,7 @@ export function FurryRhythmModal({
       setResults(null);
 
       // Pause cozy town BGM during rhythm track so audio stays crystal clear
-      worldBgmEngine.setExternalMute(true);
+      worldBgmEngine.setExternalMute(true, 'furry_rhythm');
       if (soundEngine.bgmPlaying) {
         wasTownBgmPlayingRef.current = true;
         soundEngine.stopBgm();
@@ -2796,7 +2796,7 @@ export function FurryRhythmModal({
 
   const returnToSongSelect = useCallback(() => {
     stopAudioEngine();
-    worldBgmEngine.setExternalMute(false);
+    worldBgmEngine.setExternalMute(false, 'furry_rhythm');
     setResults(null);
     const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
@@ -2879,7 +2879,7 @@ export function FurryRhythmModal({
     if (!open) {
       clearPointerReleaseTimers();
       stopAudioEngine();
-      worldBgmEngine.setExternalMute(false);
+      worldBgmEngine.setExternalMute(false, 'furry_rhythm');
       if (wasTownBgmPlayingRef.current) {
         wasTownBgmPlayingRef.current = false;
         soundEngine.startBgm();
@@ -2897,7 +2897,7 @@ export function FurryRhythmModal({
     return () => {
       clearPointerReleaseTimers();
       stopAudioEngine();
-      worldBgmEngine.setExternalMute(false);
+      worldBgmEngine.setExternalMute(false, 'furry_rhythm');
       if (wasTownBgmPlayingRef.current) {
         wasTownBgmPlayingRef.current = false;
         soundEngine.startBgm();

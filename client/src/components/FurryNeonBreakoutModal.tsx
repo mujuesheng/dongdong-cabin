@@ -2883,8 +2883,10 @@ export function FurryNeonBreakoutModal({
       ctx.fill();
 
       // Cute Furry-Paw Bumper Caps on both ends (using character fur & skin/pad colors!)
-      const furColor = character.hairColor || '#f97316';
-      const padPink = character.skinColor || '#fbcfe8';
+      const furColor =
+        character.hairColor && character.hairColor !== 'native' ? character.hairColor : '#f97316';
+      const padPink =
+        character.skinColor && character.skinColor !== 'native' ? character.skinColor : '#fbcfe8';
       const drawPawCap = (capX: number, isRight: boolean) => {
         ctx.fillStyle = furColor;
         drawRoundedRectPath(ctx, capX, py - 1, 18, ph + 2, 7);
@@ -3045,6 +3047,14 @@ export function FurryNeonBreakoutModal({
     rafId = window.requestAnimationFrame(tick);
     return () => {
       window.cancelAnimationFrame(rafId);
+      if (normalBallAuraSprite) {
+        normalBallAuraSprite.width = 0;
+        normalBallAuraSprite.height = 0;
+      }
+      if (fireBallAuraSprite) {
+        fireBallAuraSprite.width = 0;
+        fireBallAuraSprite.height = 0;
+      }
     };
   }, [
     open,

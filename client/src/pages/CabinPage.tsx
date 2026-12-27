@@ -20,7 +20,12 @@ import {
   type PixelTransitionKind,
   type PixelTransitionPhase,
 } from '../components/PixelSceneTransition';
-import { ensureSlotsInitialized, saveActiveSlotSnapshot } from '../lib/saveSlotManager';
+import {
+  ensureSlotsInitialized,
+  hasAnyPopulatedSaveSlot,
+  saveActiveSlotSnapshot,
+} from '../lib/saveSlotManager';
+import { getFreshVisibleDialogs } from '../lib/externalDialogTracker';
 import {
   onDesktopPrepareQuit,
   pushSteamCloudBackup,
@@ -944,9 +949,7 @@ export function CabinPage() {
       sideQuestId !== null ||
       lorePickup !== null;
 
-    const hasOpenDomDialog = () =>
-      typeof document !== 'undefined' &&
-      Boolean(document.querySelector('[role="dialog"], [data-gamepad-scope="modal"]'));
+    const hasOpenDomDialog = () => getFreshVisibleDialogs(true).length > 0;
 
     const canOpenPauseMenu = () => {
       if (!EDITION.isPureGame || showTitleScreen || pauseOpen) return false;
@@ -1309,12 +1312,16 @@ export function CabinPage() {
       saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
     };
     window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', onBeforeUnload);
     const unsubPrepareQuit = onDesktopPrepareQuit(async () => {
       saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
-      await pushSteamCloudBackup();
+      if (!showTitleScreenRef.current || hasAnyPopulatedSaveSlot()) {
+        await pushSteamCloudBackup({ waitForInFlight: true });
+      }
     });
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', onBeforeUnload);
       unsubPrepareQuit();
     };
   }, []);
@@ -1546,6 +1553,7 @@ export function CabinPage() {
             <PixelStoryLandmarkHub
               key={`landmark-${zone}-${saveSlotEpoch}`}
               landmark={zone}
+              spawnFromZone={lastZoneRef.current}
               skyMode={skyMode}
               character={character}
               pet={pet}
@@ -1845,6 +1853,7 @@ export function CabinPage() {
             <PixelOutdoorWorld
               key={`outdoor-${saveSlotEpoch}`}
               zone={zone as OutdoorZone}
+              spawnFromZone={lastZoneRef.current}
               siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
               stats={settings?.stats}
               skyMode={skyMode}
@@ -1895,6 +1904,7 @@ export function CabinPage() {
             <PixelRoomInterior
               key={`indoor-${saveSlotEpoch}`}
               room={zone as IndoorRoom}
+              spawnFromZone={lastZoneRef.current}
               siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
               stats={settings?.stats}
               skyMode={skyMode}

@@ -691,6 +691,7 @@ interface SavedRoguelikeRun {
   py: number;
   hp: number;
   maxHp: number;
+  shieldCharges: number;
   soul: number;
   gold: number;
   maxSummonSlots: number;
@@ -1734,6 +1735,7 @@ function createInitialSim() {
       durationMs: number;
     } | null,
     runElapsedMs: 0,
+    bossFightStartedAtMs: 0,
     enemiesDefeated: 0,
     maxCombo: 0,
     totalRoomsVisited: 1,
@@ -1884,6 +1886,7 @@ export function HollowDungeonGame({
   const [endlessIntermission, setEndlessIntermission] = useState<EndlessIntermissionState | null>(null);
   const [endlessGameOver, setEndlessGameOver] = useState<{
     reachedFloor: number;
+    clearedFloor: number;
     bestFloor: number;
     totalHoneyEarned: number;
   } | null>(null);
@@ -2522,6 +2525,7 @@ export function HollowDungeonGame({
   endlessIntermissionRef.current = endlessIntermission;
   const endlessGameOverRef = useRef<{
     reachedFloor: number;
+    clearedFloor: number;
     bestFloor: number;
     totalHoneyEarned: number;
   } | null>(endlessGameOver);
@@ -2531,6 +2535,7 @@ export function HollowDungeonGame({
   const trialWeaponIdsRef = useRef<FurryWeaponId[]>(trialWeaponIds);
   trialWeaponIdsRef.current = trialWeaponIds;
   const savedRunRef = useRef<SavedRoguelikeRun | null>(null);
+  const parkourRewardClaimedFloorCodeRef = useRef<string | null>(null);
   const runBiomesRef = useRef<Record<DungeonStage, BiomeDef>>(rollRunBiomes());
   const classRef = useRef<FurryClassId>(selectedClass ?? 'summoner');
   if (selectedClass) classRef.current = selectedClass;
@@ -3592,6 +3597,16 @@ export function HollowDungeonGame({
     const bRules = getBindingRules();
     const vitalitySealed = bRules.isRadiant || (bRules.maxHpCap !== null && bRules.noHeal);
     if (key === 'vitality' && vitalitySealed) return;
+    if (
+      !isFreeReward &&
+      key === 'vitality' &&
+      bRules.maxHpCap !== null &&
+      !bRules.noHeal &&
+      sim.hp >= sim.maxHp
+    ) {
+      spawnText(sim.px, sim.py - 44, '脆壳之锁：已满血无需回复', '#fb7185', true);
+      return;
+    }
     if (!isFreeReward) {
       const actualCost = getTalentCost(key, curLv);
       if (sim.gold < actualCost) return;
@@ -3673,9 +3688,11 @@ export function HollowDungeonGame({
       spawnText(
         sim.px,
         sim.py - 44,
-        bRules.maxHpCap !== null || bRules.noHeal
+        bRules.noHeal
           ? '束缚生效：体魄加血/回血已被封印'
-          : '铁壁体魄！+1最大生命 & 回复2心',
+          : bRules.maxHpCap !== null
+            ? '脆壳之锁：血限已锁定，仅回复 2 生命'
+            : '铁壁体魄！+1最大生命 & 回复2心',
         '#fb7185',
         true
       );
@@ -3936,6 +3953,11 @@ export function HollowDungeonGame({
         });
     }
 
+    // Track single-boss encounter start time for accurate Hall of Gods bestTimeMs
+    sim.bossFightStartedAtMs = sim.enemies.some((e) => e.kind === 'boss' && e.hp > 0)
+      ? performance.now()
+      : 0;
+
     // Smoothly crossfade biome-native BGM for this room's mood (explore / combat / treasure / special / boss)!
     syncRoomBgm(map, def, sim.enemies.length, 0.72);
 
@@ -4106,6 +4128,7 @@ export function HollowDungeonGame({
     sim.whipCritBonus = 0;
     sim.bossShockwaves = [];
     sim.perfectDodgeRings = [];
+    sim.bossFightStartedAtMs = 0;
     sim.trophyLifted = false;
     if (!inFloorTransitionSwapRef.current) {
       sim.floorTransition = null;
@@ -4142,6 +4165,12 @@ export function HollowDungeonGame({
       runBiomesRef.current = { ...runBiomesRef.current, [stage]: nextBiome };
     }
     const nextMap = generateFloorMap(stage, subFloor, undefined, runBiomesRef.current[stage]);
+    if (
+      parkourRewardClaimedFloorCodeRef.current !== null &&
+      parkourRewardClaimedFloorCodeRef.current !== nextMap.floorCode
+    ) {
+      parkourRewardClaimedFloorCodeRef.current = null;
+    }
     const startRoom = nextMap.rooms[nextMap.startRoomId];
     const startX = startRoom.bench ? Math.max(196, startRoom.bench.x + 68) : 196;
     const startY = startRoom.bench ? startRoom.bench.y : startRoom.height - 48;
@@ -4195,6 +4224,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     if (isParkourModeRef.current || sim.floorTransition) return;
     const curMap = floorMapRef.current;
+    if (curMap.floorCode === '3-6') return;
     const curRoom = curMap.rooms[sim.roomId] ?? curMap.rooms[curMap.startRoomId];
     const safePt = findSafeRoomPoint(curRoom, sim.px, sim.py);
 
@@ -4236,6 +4266,7 @@ export function HollowDungeonGame({
       py: safePt.y,
       hp: sim.hp,
       maxHp: sim.maxHp,
+      shieldCharges: sim.shieldCharges,
       soul: sim.soul,
       gold: sim.gold,
       maxSummonSlots: sim.maxSummonSlots,
@@ -4291,6 +4322,7 @@ export function HollowDungeonGame({
 
         sim.maxHp = 8;
         sim.hp = 8;
+        sim.shieldCharges = 0;
         sim.soul = 100;
         sim.minions = [];
         sim.hiredMercenary = null;
@@ -4330,6 +4362,18 @@ export function HollowDungeonGame({
         );
         return;
       }
+      if (
+        inventoryRef.current.includes(relic.id) &&
+        !trialWeaponIdsRef.current.includes(relic.id)
+      ) {
+        sim.gold += 45;
+        spawnText(fxX, fxY - 36, '全传奇已集齐 · 试炼嘉奖 +45G', '#facc15', true);
+        showLootBanner(
+          '绒锋试炼通关！',
+          '该传奇神器已永久拥有，试炼奖励已自动折算为 +45 金币！'
+        );
+        return;
+      }
       const prevTrialSet = new Set(trialWeaponIdsRef.current);
       const cleanInv = inventoryRef.current.filter(
         (id) => !prevTrialSet.has(id) && id !== relic.id
@@ -4350,72 +4394,129 @@ export function HollowDungeonGame({
       );
     };
 
+    const grantParkourAllOwnedGoldFallback = (fxX: number, fxY: number) => {
+      sim.gold += 45;
+      spawnRainbowConfetti(fxX, fxY - 20, 32, 4.2);
+      spawnRing(fxX, fxY - 18, 72, '#facc15', 380);
+      spawnText(fxX, fxY - 36, '全传奇已拥有 · 试炼嘉奖 +45G', '#facc15', true);
+      showLootBanner(
+        '绒锋试炼通关！获得 +45 金币嘉奖',
+        '本职业传奇神器已全部永久持有，通关奖励自动折算为 +45 金币！'
+      );
+    };
+
     const rollTrialRelicForClass = (
       clsId: FurryClassId,
-      ownedList: FurryWeaponId[]
+      ownedList: FurryWeaponId[],
+      trialIds: readonly FurryWeaponId[] = trialWeaponIdsRef.current
     ): FurryWeaponDef | null => {
       if (!awardTrialRelic) return null;
       const clsWeapons = getClassWeapons(clsId);
       const permanentOwned = new Set(
-        ownedList.filter((id) => !trialWeaponIdsRef.current.includes(id))
+        ownedList.filter((id) => !trialIds.includes(id))
       );
       const legendaries = clsWeapons.filter((w) => w.rarity === 'legendary');
       const unownedLegendaries = legendaries.filter((w) => !permanentOwned.has(w.id));
-      const pool = unownedLegendaries.length > 0 ? unownedLegendaries : legendaries;
-      return pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+      if (unownedLegendaries.length === 0) return null;
+      return unownedLegendaries[Math.floor(Math.random() * unownedLegendaries.length)];
     };
 
     // Standalone Parkour (no in-memory mid-run snapshot): smoothly return to persisted run or fresh 1-1 Roguelike!
     if (!saved) {
       const persisted = readPersistedRoguelikeRun();
       const targetCls = persisted ? persisted.classId : classRef.current;
-      const targetCode = persisted ? `${persisted.stage}-${persisted.subFloor}` : '1-1';
-      const targetTitle = persisted ? `回到肉鸽第 ${targetCode} 层` : '肉鸽地牢 · 1-1 层';
-      const rewardRelic = rollTrialRelicForClass(
-        targetCls,
-        persisted?.inventory ?? inventoryRef.current
+      const isVictoryHallSave = Boolean(
+        persisted &&
+          (persisted.summary?.floorLabel === '3-6' ||
+            persisted.roomId === 'victory_hall_3_6')
       );
+      const targetCode = persisted
+        ? isVictoryHallSave
+          ? '3-6'
+          : `${persisted.stage}-${persisted.subFloor}`
+        : '1-1';
+      const targetTitle = persisted ? `回到肉鸽第 ${targetCode} 层` : '肉鸽地牢 · 1-1 层';
+      const alreadyClaimedThisFloor =
+        awardTrialRelic &&
+        persisted !== null &&
+        (isVictoryHallSave || parkourRewardClaimedFloorCodeRef.current === targetCode);
+      const shouldGrantReward = awardTrialRelic && !alreadyClaimedThisFloor;
+      const rewardRelic = shouldGrantReward
+        ? rollTrialRelicForClass(
+            targetCls,
+            persisted?.inventory ?? inventoryRef.current,
+            persisted ? (persisted.trialWeaponIds ?? []) : trialWeaponIdsRef.current
+          )
+        : null;
 
       triggerFloorTransition({
-        headline: awardTrialRelic
+        headline: shouldGrantReward
           ? '绒锋试炼通关！携传奇神器回归肉鸽'
-          : '退出试炼 · 返回肉鸽地牢',
+          : alreadyClaimedThisFloor
+            ? '绒锋试炼通关 · 返回肉鸽地牢'
+            : '退出试炼 · 返回肉鸽地牢',
         fromCode: '苦痛',
         toCode: targetCode,
         toTitle: targetTitle,
-        toSubtitle: rewardRelic
-          ? `临时神器：★ ${rewardRelic.name}（仅在 ${targetCode} 层有效）`
-          : '继续你的地牢肉鸽冒险！',
-        accentHex: awardTrialRelic ? '#facc15' : '#38bdf8',
+        toSubtitle: alreadyClaimedThisFloor
+          ? '本层跑酷奖励已领取 · 继续冒险！'
+          : rewardRelic
+            ? `临时神器：★ ${rewardRelic.name}（仅在 ${targetCode} 层有效）`
+            : shouldGrantReward
+              ? '本职业传奇已集齐：通关折算 +45 金币嘉奖！'
+              : '继续你的地牢肉鸽冒险！',
+        accentHex: shouldGrantReward ? '#facc15' : '#38bdf8',
         onSwap: () => {
           if (persisted) {
             resumeSavedRoguelikeRun();
           } else {
             startNewRoguelikeRun(targetCls);
           }
-          if (rewardRelic) {
-            const curSim = simRef.current;
-            const curCode = floorMapRef.current.floorCode;
-            grantTrialRelicReward(rewardRelic, curCode, curSim.px, curSim.py);
+          const curSim = simRef.current;
+          const curCode = floorMapRef.current.floorCode;
+          if (shouldGrantReward) {
+            parkourRewardClaimedFloorCodeRef.current = curCode;
+            if (rewardRelic) {
+              grantTrialRelicReward(rewardRelic, curCode, curSim.px, curSim.py);
+            } else {
+              grantParkourAllOwnedGoldFallback(curSim.px, curSim.py);
+            }
             persistRunFnRef.current(false);
+          } else if (alreadyClaimedThisFloor) {
+            spawnText(curSim.px, curSim.py - 36, '本层跑酷奖励已领取 · 继续冒险！', '#38bdf8', true);
+            showLootBanner('本层跑酷奖励已领取 · 继续冒险！', '进入下一层后可再次挑战绒锋试炼领取通关奖励。');
           }
         },
       });
       return;
     }
 
-    // Mid-run Parkour: restore exact snapshotted Roguelike floor & grant guaranteed Legendary Trial Relic!
-    const rewardRelic = rollTrialRelicForClass(classRef.current, inventoryRef.current);
+    // Mid-run Parkour: restore exact snapshotted Roguelike floor & grant once-per-floor Trial Relic / Gold!
+    const savedFloor = saved.floorMap.floorCode;
+    const alreadyClaimedThisFloor =
+      awardTrialRelic && parkourRewardClaimedFloorCodeRef.current === savedFloor;
+    const shouldGrantReward = awardTrialRelic && !alreadyClaimedThisFloor;
+    const rewardRelic = shouldGrantReward
+      ? rollTrialRelicForClass(classRef.current, inventoryRef.current)
+      : null;
 
     triggerFloorTransition({
-      headline: awardTrialRelic ? '绒锋试炼通关！携传奇神器凯旋' : '返回原肉鸽关卡',
+      headline: shouldGrantReward
+        ? '绒锋试炼通关！携传奇神器凯旋'
+        : alreadyClaimedThisFloor
+          ? '绒锋试炼通关 · 返回原肉鸽关卡'
+          : '返回原肉鸽关卡',
       fromCode: '苦痛',
-      toCode: saved.floorMap.floorCode,
+      toCode: savedFloor,
       toTitle: saved.floorMap.stageName,
-      toSubtitle: rewardRelic
-        ? `临时神器：★ ${rewardRelic.name}（仅在 ${saved.floorMap.floorCode} 层有效）`
-        : saved.floorMap.biome.enName,
-      accentHex: awardTrialRelic ? '#facc15' : '#38bdf8',
+      toSubtitle: alreadyClaimedThisFloor
+        ? '本层跑酷奖励已领取 · 继续冒险！'
+        : rewardRelic
+          ? `临时神器：★ ${rewardRelic.name}（仅在 ${savedFloor} 层有效）`
+          : shouldGrantReward
+            ? '本职业传奇已集齐：通关折算 +45 金币嘉奖！'
+            : saved.floorMap.biome.enName,
+      accentHex: shouldGrantReward ? '#facc15' : '#38bdf8',
       onSwap: () => {
         savedRunRef.current = null;
         setSavedFloorCode(null);
@@ -4431,12 +4532,13 @@ export function HollowDungeonGame({
         const bRules = getBindingRules();
         sim.maxHp = bRules.maxHpCap !== null ? Math.min(saved.maxHp, bRules.maxHpCap) : saved.maxHp;
         sim.hp =
-          awardTrialRelic && !bRules.noHeal
+          shouldGrantReward && !bRules.noHeal
             ? Math.min(sim.maxHp, saved.hp + 1)
             : Math.min(sim.maxHp, saved.hp);
+        sim.shieldCharges = bRules.isRadiant ? 0 : saved.shieldCharges;
         sim.soul = Math.min(
           bRules.maxSoulCap,
-          Math.max(saved.soul, awardTrialRelic ? 80 : saved.soul)
+          Math.max(saved.soul, shouldGrantReward ? 80 : saved.soul)
         );
         sim.gold = saved.gold;
         sim.maxSummonSlots = saved.maxSummonSlots;
@@ -4459,9 +4561,17 @@ export function HollowDungeonGame({
 
         enterRoom(saved.roomId, saved.px, saved.py, 0, 0, saved.floorMap, saved.floorProgress);
 
-        if (rewardRelic) {
-          grantTrialRelicReward(rewardRelic, saved.floorMap.floorCode, saved.px, saved.py);
+        if (shouldGrantReward) {
+          parkourRewardClaimedFloorCodeRef.current = savedFloor;
+          if (rewardRelic) {
+            grantTrialRelicReward(rewardRelic, savedFloor, saved.px, saved.py);
+          } else {
+            grantParkourAllOwnedGoldFallback(saved.px, saved.py);
+          }
           persistRunFnRef.current(false);
+        } else if (alreadyClaimedThisFloor) {
+          spawnText(saved.px, saved.py - 36, '本层跑酷奖励已领取 · 继续冒险！', '#38bdf8', true);
+          showLootBanner('本层跑酷奖励已领取 · 继续冒险！', '你在本层已领取过绒锋试炼通关奖励，进入下一层后可再次挑战领奖。');
         }
       },
     });
@@ -4589,7 +4699,7 @@ export function HollowDungeonGame({
       py: safePt.y,
       hp: activeHp,
       maxHp: activeMaxHp,
-      shieldCharges: sim.shieldCharges,
+      shieldCharges: midRunSnap ? midRunSnap.shieldCharges : sim.shieldCharges,
       runBonuses: { ...runBonusesRef.current },
       soul: midRunSnap ? midRunSnap.soul : sim.soul,
       gold: midRunSnap ? midRunSnap.gold : sim.gold,
@@ -5009,6 +5119,7 @@ export function HollowDungeonGame({
 
   const startNewRoguelikeRun = (clsId: FurryClassId, bindingsArg?: DungeonBindingId[]) => {
     runVictoryClearedRef.current = false;
+    parkourRewardClaimedFloorCodeRef.current = null;
     clearPersistedRoguelikeRun();
     setSavedRunSummary(null);
     const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
@@ -5755,7 +5866,7 @@ export function HollowDungeonGame({
     setActiveBindings(nextBindings);
     activeBindingsRef.current = nextBindings;
     const bRules = resolveBindingRules(nextBindings);
-    const runBonuses = retry ? runBonusesRef.current : consumeAndResolveRunBonuses(true);
+    const runBonuses = retry ? runBonusesRef.current : consumeAndResolveRunBonuses(false);
     runBonusesRef.current = runBonuses;
     const cls = getFurryClassDef(clsId);
     const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0) + runBonuses.bonusMaxHp;
@@ -5856,6 +5967,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
     sim.runElapsedMs = 0;
+    sim.bossFightStartedAtMs = performance.now();
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -6423,7 +6535,7 @@ export function HollowDungeonGame({
     const courtyardRoom: RoguelikeRoomDef = {
       id: 'training_courtyard',
       name: '柯基教官武器试炼靶场',
-      subtitle: `自由切换 ${TOTAL_WEAPON_COUNT} 把武器 · 无限灵魂 · 10 召唤栏位 · 实时秒伤 DPS`,
+      subtitle: `自由切换 ${TOTAL_WEAPON_COUNT} 把武器 · 无限灵魂 · ${MAX_SUMMON_SLOTS} 召唤栏位 · 实时秒伤 DPS`,
       kind: 'start',
       theme: 'forestRuins',
       width: 960,
@@ -8131,9 +8243,21 @@ export function HollowDungeonGame({
         floorProgressRef.current = nextProg;
 
         // Record statue light-up in Hall of Gods whenever ANY biome Boss is defeated!
+        const bossFightNow = performance.now();
         const hogElapsed = hallOfGodsRef.current.active
-          ? Math.max(1000, sim.runElapsedMs)
-          : Math.max(5000, sim.runElapsedMs);
+          ? Math.max(
+              1000,
+              Math.round(
+                sim.runElapsedMs > 0
+                  ? sim.runElapsedMs
+                  : bossFightNow -
+                      (sim.bossFightStartedAtMs || hallOfGodsRef.current.startedAtMs || bossFightNow)
+              )
+            )
+          : Math.max(
+              1000,
+              Math.round(bossFightNow - (sim.bossFightStartedAtMs || bossFightNow))
+            );
         const hogResult = recordHallOfGodsClear(
           hallOfGodsRef.current.active ? hallOfGodsRef.current.biomeId : map.biome.id,
           hogElapsed,
@@ -14313,9 +14437,11 @@ export function HollowDungeonGame({
             sim.hp = 0;
             clearAllInputsRef.current();
             const reachedFloor = endlessTowerRef.current.floor;
+            const clearedFloor = Math.max(0, reachedFloor - 1);
             const bestFloor = Math.max(endlessTowerRef.current.bestFloor, loadEndlessBestFloor());
             const summary = {
               reachedFloor,
+              clearedFloor,
               bestFloor,
               totalHoneyEarned: endlessTotalHoneyRef.current,
             };
@@ -18408,7 +18534,7 @@ export function HollowDungeonGame({
                 </span>
                 {(selectedClass === 'summoner' || selectedClass === 'student' || trainingMode) && (
                   <span
-                    title={`当前召唤栏位 ${hud.summonSlotsUsed}/${hud.maxSummonSlots}（可在特殊房找柯基教官升级上限至 ${MAX_SUMMON_SLOTS}）`}
+                    title={`当前召唤栏位 ${hud.summonSlotsUsed}/${hud.maxSummonSlots}（教官最高升至 10 栏，搭配圣物/羁绊可达 ${MAX_SUMMON_SLOTS} 栏）`}
                     className="inline-flex items-center gap-1 rounded-[2px] border border-cyan-400/60 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[11px] font-black text-cyan-200"
                   >
                     <PixelUiIcon name="paw" size={12} />
@@ -19002,13 +19128,16 @@ export function HollowDungeonGame({
                   {bossRushInfo.active || trainingMode || endlessTowerInfo.active || hallOfGodsRef.current.active ? (
                     <button
                       type="button"
-                      title="切换回普通肉鸽主线冒险"
+                      title="切换回普通肉鸽主线冒险（优先继续已保存进度）"
                       onClick={() => {
-                        if (!selectedClass) return;
                         soundEngine.playClick();
                         setMenuOpen(false);
                         clearAllInputs();
-                        startNewRoguelikeRun(selectedClass);
+                        if (readPersistedRoguelikeRun()) {
+                          resumeSavedRoguelikeRun();
+                        } else if (selectedClass) {
+                          startNewRoguelikeRun(selectedClass);
+                        }
                       }}
                       className="px-btn justify-start !text-emerald-200"
                     >
@@ -19016,19 +19145,21 @@ export function HollowDungeonGame({
                       回主线肉鸽
                     </button>
                   ) : !isParkourMode ? (
-                    <button
-                      type="button"
-                      title="随时挑战极难《绒锋试炼》（3大难关）！通关可携本职业传奇神器返回当前层继续战斗（神器仅本层有效）"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setMenuOpen(false);
-                        enterParkourMidRun();
-                      }}
-                      className="px-btn justify-start !text-orange-200"
-                    >
-                      <Flame className="h-3.5 w-3.5 text-amber-300" />
-                      绒锋试炼
-                    </button>
+                    floorMap.floorCode !== '3-6' ? (
+                      <button
+                        type="button"
+                        title="随时挑战极难《绒锋试炼》（3大难关）！通关可携本职业传奇神器返回当前层继续战斗（神器仅本层有效）"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setMenuOpen(false);
+                          enterParkourMidRun();
+                        }}
+                        className="px-btn justify-start !text-orange-200"
+                      >
+                        <Flame className="h-3.5 w-3.5 text-amber-300" />
+                        绒锋试炼
+                      </button>
+                    ) : null
                   ) : (
                     <button
                       type="button"
@@ -19307,13 +19438,13 @@ export function HollowDungeonGame({
                       setTrainingPickerOpen(false);
                       trainingPickerOpenRef.current = false;
                       resetDpsStats();
-                      bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+                      bossRushRef.current = { active: false, round: 0, totalRounds: BOSS_RUSH_TOTAL_ROUNDS };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
                       bossRushClearedRef.current = false;
                       setBossRushInfo({
                         active: false,
                         round: 0,
-                        totalRounds: 3,
+                        totalRounds: BOSS_RUSH_TOTAL_ROUNDS,
                         cleared: false,
                         totalHoneyEarned: 0,
                       });
@@ -19969,15 +20100,20 @@ export function HollowDungeonGame({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   soundEngine.playClick();
-                  startNewRoguelikeRun(selectedClass);
+                  clearAllInputs();
+                  if (readPersistedRoguelikeRun()) {
+                    resumeSavedRoguelikeRun();
+                  } else if (selectedClass) {
+                    startNewRoguelikeRun(selectedClass);
+                  }
                 }}
-                title="返回标准肉鸽主线地牢"
+                title="返回标准肉鸽主线地牢（优先继续已保存进度）"
                 className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px]"
               >
                 <Swords className="h-3 w-3 shrink-0" />
                 回主线
               </button>
-            ) : (
+            ) : floorMap.floorCode !== '3-6' ? (
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
@@ -19991,7 +20127,7 @@ export function HollowDungeonGame({
                 <Compass className="h-3 w-3 shrink-0" />
                 跑酷
               </button>
-            )}
+            ) : null}
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
@@ -20627,16 +20763,22 @@ export function HollowDungeonGame({
               </p>
               {/* "差一点!" Near-Miss Record Gap Callout */}
               <div className="mt-2 inline-flex items-center gap-1.5 border-2 border-amber-400/75 bg-amber-950/70 px-2.5 py-1 text-[11px] font-black text-amber-200">
-                {endlessGameOver.reachedFloor >= endlessGameOver.bestFloor ? (
+                {endlessGameOver.clearedFloor > 0 &&
+                endlessGameOver.clearedFloor >= endlessGameOver.bestFloor ? (
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="trophy" size={13} />
                     <span>已追平/刷新历史最高纪录！再冲一层试试？</span>
+                  </span>
+                ) : endlessGameOver.bestFloor === 0 && endlessGameOver.clearedFloor === 0 ? (
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span>首次挑战无尽爬塔！通关第 1 层即可写下最高纪录！</span>
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="sparkle" size={13} />
                     <span>
-                      仅差 <b className="text-rose-300">{endlessGameOver.bestFloor - endlessGameOver.reachedFloor}</b> 层就能追平最高纪录！
+                      仅差 <b className="text-rose-300">{endlessGameOver.bestFloor - endlessGameOver.clearedFloor}</b> 层就能追平最高纪录！
                     </span>
                   </span>
                 )}
@@ -20741,10 +20883,10 @@ export function HollowDungeonGame({
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
-                    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+                    bossRushRef.current = { active: false, round: 0, totalRounds: BOSS_RUSH_TOTAL_ROUNDS };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
                     bossRushClearedRef.current = false;
-                    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+                    setBossRushInfo({ active: false, round: 0, totalRounds: BOSS_RUSH_TOTAL_ROUNDS, cleared: false, totalHoneyEarned: 0 });
                     setSelectedClass(null);
                   }}
                   className="px-btn px-5 py-2 text-xs sm:text-sm"
@@ -21359,6 +21501,8 @@ export function HollowDungeonGame({
           classId={selectedClass}
           talents={talents}
           activeBindings={activeBindings}
+          currentHp={hud.hp}
+          maxHp={hud.maxHp}
           onUpgrade={handleInstructorUpgrade}
           onClose={() => setShowInstructor(false)}
         />
@@ -21385,10 +21529,10 @@ export function HollowDungeonGame({
             setTrainingPickerOpen(false);
             trainingPickerOpenRef.current = false;
             resetDpsStats();
-            bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+            bossRushRef.current = { active: false, round: 0, totalRounds: BOSS_RUSH_TOTAL_ROUNDS };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
             bossRushClearedRef.current = false;
-            setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+            setBossRushInfo({ active: false, round: 0, totalRounds: BOSS_RUSH_TOTAL_ROUNDS, cleared: false, totalHoneyEarned: 0 });
             resetEndlessTower();
             loadFloor(st, sub, 0, !biomeId, biomeId);
           }}
@@ -21435,7 +21579,7 @@ export function HollowDungeonGame({
               soul: 100,
               maxSummonSlots: MAX_SUMMON_SLOTS,
             }));
-            spawnText(sim.px, sim.py - 40, '满血满魂 + 10召唤栏位已开启!', '#34d399', true);
+            spawnText(sim.px, sim.py - 40, `满血满魂 + ${MAX_SUMMON_SLOTS}召唤栏位已开启!`, '#34d399', true);
           }}
           onSpawnEventNpc={handleAdminSpawnNpc}
         />

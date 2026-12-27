@@ -2386,12 +2386,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               s.leftFlipperPressed = false;
               s.rightFlipperPressed = false;
               if (!s.lastRewardedScore) {
-                const earned = Math.min(60, Math.max(5, Math.floor(s.score / 400)));
-                addTownHoneyCoins(earned);
+                const earned =
+                  s.score < 200 ? 0 : Math.min(60, Math.max(3, Math.floor(s.score / 400)));
                 s.sessionCoinsAwarded = earned;
                 s.lastRewardedScore = true;
+                if (earned > 0) {
+                  addTownHoneyCoins(earned);
+                  if (!mutedRef.current) soundEngine.playSecretUnlock();
+                }
                 setWalletCoins(getTownHoneyCoins());
-                if (!mutedRef.current) soundEngine.playSecretUnlock();
               }
             }
             syncHud();

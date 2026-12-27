@@ -15,6 +15,10 @@ import {
   type WalkPoint,
 } from '../lib/collision';
 import {
+  createCompanionFollowMemory,
+  stepCompanionPetFollow,
+} from '../lib/companionFollow';
+import {
   LANDMARK_H,
   LANDMARK_W,
   STORY_LANDMARK_COLLISIONS,
@@ -70,18 +74,58 @@ const LANDMARK_STORY_BOOKS: Record<StoryLandmarkZone, StoryBookDef> = {
   fortress: MOSHI_STORY_BOOK,
 };
 
-function getLandmarkInitialSpawn(zone: StoryLandmarkZone): {
+function getLandmarkInitialSpawn(
+  zone: StoryLandmarkZone,
+  spawnFromZone?: WorldZone
+): {
   x: number;
   y: number;
   petX: number;
   petY: number;
 } {
-  const m = STORY_LANDMARK_META[zone];
-  // Nudge school spawn slightly right/up away from the bottom-left 「系统设置」 HUD button
-  if (zone === 'school') {
-    return { x: 186, y: 286, petX: 158, petY: 290 };
+  const col = STORY_LANDMARK_COLLISIONS[zone];
+  let rawX: number;
+  let rawY: number;
+  let rawPetX: number;
+  let rawPetY: number;
+
+  if (zone === 'school' && spawnFromZone === 'school_interior') {
+    rawX = 320;
+    rawY = 262;
+    rawPetX = 294;
+    rawPetY = 266;
+  } else if (zone === 'zhaosheng' && spawnFromZone === 'zhaosheng_interior') {
+    rawX = 338;
+    rawY = 266;
+    rawPetX = 364;
+    rawPetY = 270;
+  } else if (zone === 'fortress' && spawnFromZone === 'fortress_interior') {
+    rawX = 286;
+    rawY = 266;
+    rawPetX = 260;
+    rawPetY = 270;
+  } else if (zone === 'school') {
+    // Nudge school spawn slightly right/up away from the bottom-left 「系统设置」 HUD button
+    rawX = 186;
+    rawY = 286;
+    rawPetX = 158;
+    rawPetY = 290;
+  } else {
+    const m = STORY_LANDMARK_META[zone];
+    rawX = m.spawnX;
+    rawY = m.spawnY;
+    rawPetX = m.petSpawnX;
+    rawPetY = m.petSpawnY;
   }
-  return { x: m.spawnX, y: m.spawnY, petX: m.petSpawnX, petY: m.petSpawnY };
+
+  const safeAv = isPositionWalkable(rawX, rawY, col)
+    ? { x: rawX, y: rawY }
+    : findNearestWalkable(rawX, rawY, col, 120) ?? { x: rawX, y: rawY };
+  const safePet = isPositionWalkable(rawPetX, rawPetY, col)
+    ? { x: rawPetX, y: rawPetY }
+    : findNearestWalkable(rawPetX, rawPetY, col, 120) ??
+      findNearestWalkable(safeAv.x, safeAv.y, col, 120) ?? { x: safeAv.x, y: safeAv.y };
+  return { x: safeAv.x, y: safeAv.y, petX: safePet.x, petY: safePet.y };
 }
 
 const HUB_EXPLORE_KEY = 'dongdong_outer_explore_hub_v1';
@@ -165,6 +209,8 @@ export type { StoryLandmarkZone };
 
 export interface PixelStoryLandmarkHubProps {
   landmark: StoryLandmarkZone;
+  /** Immediate zone the player came from so returning from interiors aligns at the matching doorstep. */
+  spawnFromZone?: WorldZone;
   skyMode: SkyMode;
   character: CharacterConfig;
   pet: PetConfig;
@@ -296,6 +342,7 @@ function getLandmarkDoorwayTarget(zone: StoryLandmarkZone): {
 
 export function PixelStoryLandmarkHub({
   landmark,
+  spawnFromZone,
   skyMode,
   character,
   pet,
@@ -346,7 +393,9 @@ export function PixelStoryLandmarkHub({
   const [fountainWishPrompt, setFountainWishPrompt] = useState(false);
 
   // Mutable animation refs for 60fps loop
-  const initialSpawn = getLandmarkInitialSpawn(landmark);
+  const spawnFromZoneRef = useRef<WorldZone | undefined>(spawnFromZone);
+  spawnFromZoneRef.current = spawnFromZone;
+  const initialSpawn = getLandmarkInitialSpawn(landmark, spawnFromZone);
   const avatarRef = useRef({
     x: initialSpawn.x,
     y: initialSpawn.y,
@@ -359,6 +408,7 @@ export function PixelStoryLandmarkHub({
     facing: 'right' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
+  const petFollowMemRef = useRef(createCompanionFollowMemory(-1));
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<LandmarkHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
@@ -504,7 +554,7 @@ export function PixelStoryLandmarkHub({
   // Reset spawn & modals when switching between school / zhaosheng / fortress
   useEffect(() => {
     const nextMeta = STORY_LANDMARK_META[landmark];
-    const nextSpawn = getLandmarkInitialSpawn(landmark);
+    const nextSpawn = getLandmarkInitialSpawn(landmark, spawnFromZoneRef.current);
     avatarRef.current = {
       x: nextSpawn.x,
       y: nextSpawn.y,
@@ -517,6 +567,7 @@ export function PixelStoryLandmarkHub({
       facing: 'right',
       state: 'idle',
     };
+    petFollowMemRef.current = createCompanionFollowMemory(-1);
     pathQueueRef.current = [];
     pendingHotspotRef.current = null;
     keysRef.current.clear();
@@ -1504,54 +1555,25 @@ export function PixelStoryLandmarkHub({
         av.moving = false;
       }
 
-      // Collision-aware companion pet follow (never clips through fountains, sedans, crates, or campfires!)
-      const rawPetX = av.x + (av.facing === 'right' ? -26 : 26);
-      const rawPetY = av.y + 4;
-      const petGoal = isPositionWalkable(rawPetX, rawPetY, curCollision)
-        ? { x: rawPetX, y: rawPetY }
-        : findNearestWalkable(rawPetX, rawPetY, curCollision, 64) ??
-          findNearestWalkable(av.x, av.y, curCollision, 80) ?? { x: pt.x, y: pt.y };
-      const pdx = petGoal.x - pt.x;
-      const pdy = petGoal.y - pt.y;
-      const pdist = Math.hypot(pdx, pdy);
-      if (pdist > 10) {
-        const pStep = Math.min(pdist, 94 * dt);
-        let pMoved = moveWithCollision(
-          pt.x,
-          pt.y,
-          (pdx / pdist) * pStep,
-          (pdy / pdist) * pStep,
-          curCollision
-        );
-        if (!pMoved.moved && pdist > 16) {
-          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, curCollision, 10);
-          if (petPath.length > 0) {
-            const wdx = petPath[0].x - pt.x;
-            const wdy = petPath[0].y - pt.y;
-            const wdist = Math.hypot(wdx, wdy) || 1;
-            pMoved = moveWithCollision(
-              pt.x,
-              pt.y,
-              (wdx / wdist) * Math.min(wdist, pStep),
-              (wdy / wdist) * Math.min(wdist, pStep),
-              curCollision
-            );
-          }
+      // Collision-aware companion pet follow with Schmitt-trigger hysteresis & throttled A*
+      const petIdleState: 'idle' | 'happy' =
+        petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
+      stepCompanionPetFollow(
+        pt,
+        { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 92 },
+        curCollision,
+        petFollowMemRef.current,
+        {
+          offsetX: 26,
+          offsetY: 4,
+          maxSpeed: 96,
+          dtSec: dt,
+          nowMs: now,
+          idleState: petIdleState,
+          usePathfinding: true,
+          gridStep: 10,
         }
-        pt.x = pMoved.x;
-        pt.y = pMoved.y;
-        pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = pMoved.moved ? 'walking' : 'idle';
-      } else {
-        if (!isPositionWalkable(pt.x, pt.y, curCollision)) {
-          const safe = findNearestWalkable(pt.x, pt.y, curCollision, 60);
-          if (safe) {
-            pt.x = safe.x;
-            pt.y = safe.y;
-          }
-        }
-        pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
-      }
+      );
 
       // Periodic proximity highlight check (including enterable building doorway!)
       nearCheckAccum += dt;

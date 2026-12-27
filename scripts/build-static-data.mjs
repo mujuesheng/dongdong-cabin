@@ -435,9 +435,18 @@ function buildStaticDataFromContent() {
     }
   }
 
-  // Check if static uploads exist for resources
+  // Check if static uploads exist for resources (fall back to DATA_UPLOADS_DIR when CONTENT_UPLOADS_DIR has no non-hidden files)
   const copiedUploads = new Set();
-  const hasContentUploads = fs.existsSync(CONTENT_UPLOADS_DIR);
+  const hasContentUploads =
+    fs.existsSync(CONTENT_UPLOADS_DIR) &&
+    fs.readdirSync(CONTENT_UPLOADS_DIR).some((name) => {
+      if (name.startsWith('.')) return false;
+      try {
+        return fs.statSync(path.join(CONTENT_UPLOADS_DIR, name)).isFile();
+      } catch {
+        return false;
+      }
+    });
   const sourceUploadsDir = hasContentUploads ? CONTENT_UPLOADS_DIR : DATA_UPLOADS_DIR;
   if (doIncludeUploads) {
     fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
@@ -469,7 +478,9 @@ function buildStaticDataFromContent() {
     }
   }
 
-  const rawResources = Array.isArray(meta.resources) ? meta.resources : [];
+  const rawResources = Array.isArray(meta.resources)
+    ? meta.resources.filter((r) => r && r.is_public !== false)
+    : [];
   const resources = rawResources.map((r) => {
     const cat = r.category_id ? categories.find((c) => c.id === r.category_id) : null;
     const storedName =
@@ -579,7 +590,9 @@ function buildStaticDataFromContent() {
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'));
 
-  const games = (Array.isArray(meta.games) ? meta.games : []).map((g) => {
+  const games = (Array.isArray(meta.games) ? meta.games : [])
+    .filter((g) => g && g.is_public !== false)
+    .map((g) => {
     const shotName =
       typeof g.screenshot_stored_name === 'string' && g.screenshot_stored_name.trim()
         ? path.basename(g.screenshot_stored_name.trim())

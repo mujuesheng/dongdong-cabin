@@ -30,6 +30,10 @@ import {
   type WalkPoint,
   type ZoneCollisionMap,
 } from '../lib/collision';
+import {
+  createCompanionFollowMemory,
+  stepCompanionPetFollow,
+} from '../lib/companionFollow';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
@@ -344,6 +348,7 @@ export function PixelArcadeHall({
     facing: 'left' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
+  const petFollowMemRef = useRef(createCompanionFollowMemory(-1));
   const petTargetRef = useRef<{ x: number; y: number } | null>(null);
   const petFollowUntilRef = useRef<number>(Date.now() + 4500);
   const petPauseUntilRef = useRef<number>(Date.now() + 1200);
@@ -928,8 +933,19 @@ export function PixelArcadeHall({
         }
       }
 
-      // 2. Companion Pet AI (dt-normalized follow & aisle wander with collision)
+      // 2. Companion Pet AI (dt-normalized A* follow & aisle wander with collision)
       const petColMap = getArcadeHallCollision(s.hasTrophyKiosk);
+      if (!isPositionWalkable(pt.x, pt.y, petColMap)) {
+        const escaped =
+          findNearestWalkable(pt.x, pt.y, petColMap, 160) ??
+          findNearestWalkable(av.x, av.y, petColMap, 160);
+        if (escaped) {
+          pt.x = escaped.x;
+          pt.y = escaped.y;
+          petTargetRef.current = null;
+          petFollowMemRef.current.path.length = 0;
+        }
+      }
       const now = Date.now();
       const petCheering = timeMs < petHeartUntilRef.current;
       const distToPlayer = Math.hypot(av.x - pt.x, av.y - pt.y);
@@ -940,28 +956,29 @@ export function PixelArcadeHall({
       if (petCheering) {
         pt.state = 'happy';
       } else if (now < petFollowUntilRef.current) {
-        const goalX = av.x + (pt.x < av.x ? -64 : 64);
-        const goalY = Math.max(286, Math.min(660, av.y + 8));
-        const pdx = goalX - pt.x;
-        const pdy = goalY - pt.y;
-        const dist = Math.hypot(pdx, pdy);
-        if (dist > 14) {
-          const followStep = Math.min(dist, 3.8 * frameScale);
-          const pres = moveWithCollision(
-            pt.x,
-            pt.y,
-            (pdx / dist) * followStep,
-            (pdy / dist) * followStep,
-            petColMap
-          );
-          pt.x = pres.x;
-          pt.y = pres.y;
-          pt.facing = pdx < 0 ? 'left' : 'right';
-          pt.state = pres.moved ? 'walking' : 'happy';
-        } else {
-          pt.state = 'happy';
-        }
+        petTargetRef.current = null;
+        stepCompanionPetFollow(
+          pt,
+          { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 220 },
+          petColMap,
+          petFollowMemRef.current,
+          {
+            offsetX: 64,
+            offsetY: 8,
+            yMin: 286,
+            yMax: 660,
+            maxSpeed: 228,
+            dtSec: dt,
+            nowMs: timeMs,
+            idleState: 'happy',
+            usePathfinding: true,
+            gridStep: 16,
+          }
+        );
       } else if (now >= petPauseUntilRef.current) {
+        if (petFollowMemRef.current.path.length > 0) {
+          petFollowMemRef.current.path.length = 0;
+        }
         if (!petTargetRef.current) {
           if (Math.random() < 0.2) {
             petPauseUntilRef.current = now + 2400 + Math.random() * 1800;

@@ -980,8 +980,11 @@ function LaserPuzzleCanvas({
     canvas.height = LASER_CANVAS_SIZE * dpr;
 
     let rafId = 0;
+    let disposed = false;
 
     const render = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const t = now * 0.001;
       ctx.save();
       ctx.scale(dpr, dpr);
@@ -1321,11 +1324,38 @@ function LaserPuzzleCanvas({
       }
 
       ctx.restore();
+      if (!disposed && !document.hidden) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
       rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [level, mirrors, trace, hintMirrorId, solved]);
 
   const findMirrorAtPointer = useCallback(

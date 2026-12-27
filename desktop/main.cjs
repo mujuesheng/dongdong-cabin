@@ -3,7 +3,35 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
-const { app, BrowserWindow, dialog, ipcMain, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell } = require('electron');
+
+const APP_PROTOCOL_SCHEME = 'app';
+const APP_PROTOCOL_HOST = 'furry-town';
+const APP_PROTOCOL_ORIGIN = `${APP_PROTOCOL_SCHEME}://${APP_PROTOCOL_HOST}`;
+
+function isAppOriginUrl(parsed) {
+  return Boolean(
+    parsed &&
+      parsed.protocol === `${APP_PROTOCOL_SCHEME}:` &&
+      parsed.hostname.toLowerCase() === APP_PROTOCOL_HOST &&
+      !parsed.port &&
+      !parsed.username &&
+      !parsed.password
+  );
+}
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_PROTOCOL_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
+]);
 
 // ---------------------------------------------------------------------------
 // 0. Single-Instance Lock (MUST execute before Steamworks SDK init)
@@ -513,7 +541,7 @@ let isAppQuitting = false;
 let isShowingRecoveryDialog = false;
 let windowStateRestored = false;
 
-const PREPARE_QUIT_TIMEOUT_MS = 1500;
+const PREPARE_QUIT_TIMEOUT_MS = 3000;
 
 function resolveEntryHtmlPath() {
   const candidates = [
@@ -528,6 +556,72 @@ function resolveEntryHtmlPath() {
     }
   }
   return path.join(__dirname, '..', 'client', 'dist-steam', 'index.html');
+}
+
+function resolveDistSteamDir() {
+  return path.dirname(path.resolve(resolveEntryHtmlPath()));
+}
+
+function registerAppProtocolHandler() {
+  const distSteamDir = resolveDistSteamDir();
+  const realDistSteamDir = (() => {
+    try {
+      return fs.realpathSync(distSteamDir);
+    } catch {
+      return distSteamDir;
+    }
+  })();
+  const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+
+  protocol.handle(APP_PROTOCOL_SCHEME, async (request) => {
+    try {
+      const parsed = new URL(request.url);
+      if (!isAppOriginUrl(parsed)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      let decodedPath;
+      try {
+        decodedPath = decodeURIComponent(parsed.pathname);
+      } catch {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      if (decodedPath.includes('\0') || decodedPath.includes('\\')) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      let relPath = decodedPath.replace(/^\/+/, '');
+      if (!relPath) {
+        relPath = 'index.html';
+      }
+
+      const resolved = path.resolve(distSteamDir, relPath);
+      const relFromDist = path.relative(norm(distSteamDir), norm(resolved));
+      if (!relFromDist || relFromDist.startsWith('..') || path.isAbsolute(relFromDist)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      if (!fs.existsSync(resolved)) {
+        return new Response('Not Found', { status: 404 });
+      }
+
+      const stat = fs.statSync(resolved);
+      if (!stat.isFile()) {
+        return new Response('Not Found', { status: 404 });
+      }
+
+      const realResolved = fs.realpathSync(resolved);
+      const realRel = path.relative(norm(realDistSteamDir), norm(realResolved));
+      if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      return await net.fetch(url.pathToFileURL(realResolved).href);
+    } catch {
+      return new Response('Not Found', { status: 404 });
+    }
+  });
 }
 
 function resolveAppIconPath() {
@@ -617,7 +711,8 @@ function resolveAllowedDevUrl() {
 function loadEntryIntoWindow(win, devUrl) {
   if (!win || win.isDestroyed()) return;
   const safeDevUrl = !app.isPackaged && devUrl ? devUrl : '';
-  const loader = safeDevUrl ? win.loadURL(safeDevUrl) : win.loadFile(resolveEntryHtmlPath());
+  const targetUrl = safeDevUrl || `${APP_PROTOCOL_ORIGIN}/index.html`;
+  const loader = win.loadURL(targetUrl);
   Promise.resolve(loader).catch((err) => {
     console.error('[FurryTown] Entry load promise rejected:', err);
   });
@@ -670,14 +765,14 @@ function createMainWindow() {
 
   const restoreWindowPresentation = () => {
     if (!mainWindow || mainWindow.isDestroyed() || windowStateRestored) return;
-    if (savedState.isMaximized && !savedState.isFullScreen) {
+    if (!mainWindow.isVisible()) {
+      mainWindow.show();
+    }
+    if (savedState.isMaximized) {
       mainWindow.maximize();
     }
     if (savedState.isFullScreen) {
       mainWindow.setFullScreen(true);
-    }
-    if (!mainWindow.isVisible()) {
-      mainWindow.show();
     }
     windowStateRestored = true;
   };
@@ -689,6 +784,9 @@ function createMainWindow() {
   mainWindow.webContents.on('did-finish-load', () => {
     if (!windowStateRestored) {
       restoreWindowPresentation();
+    }
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) {
+      mainWindow.webContents.send('desktop:fullscreenChanged', true);
     }
   });
 
@@ -775,7 +873,9 @@ function createMainWindow() {
     } else {
       try {
         const parsed = new URL(targetUrl);
-        if (parsed.protocol === 'file:') {
+        if (isAppOriginUrl(parsed)) {
+          isAllowed = true;
+        } else if (parsed.protocol === 'file:') {
           isAllowed = isAllowedFileNavigation(parsed);
         } else if (
           !app.isPackaged &&
@@ -1102,6 +1202,7 @@ app
         cb(isMain && ALLOWED_SESSION_PERMISSIONS.has(permission));
       });
     }
+    registerAppProtocolHandler();
     registerIpcHandlers();
     createMainWindow();
 

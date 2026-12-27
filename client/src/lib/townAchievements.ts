@@ -13,6 +13,7 @@ import { EDITION } from './editionConfig';
 import { loadExplorationProgress } from './character';
 import { loadDiscoveredRelics } from './dungeonRelics';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { getHallOfGodsSummary } from './hallOfGods';
 import { loadFarmSave } from './farmState';
 import { getFriendBondSummary } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
@@ -111,7 +112,6 @@ const RACER_BEST_STORAGE_KEY = 'dongdong_racer_best_v1';
 const CSQUIZ_BEST_STORAGE_KEY = 'dongdong_csquiz_best_v1';
 const CIPHER_VAULT_STORAGE_KEY = 'dongdong_cipher_vault_v1';
 const BUBBLE_BEST_STORAGE_KEY = 'dongdong_bubble_best_v1';
-const HALL_OF_GODS_STORAGE_KEY = 'dongdong_hall_of_gods_v1';
 
 export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategoryMeta[] = [
   {
@@ -526,95 +526,13 @@ interface HallOfGodsSnapshot {
   radiantCount: number;
 }
 
-function isTierLitString(val: unknown): boolean {
-  if (typeof val !== 'string') return false;
-  const lower = val.toLowerCase();
-  return lower === 'attuned' || lower === 'ascended' || lower === 'radiant';
-}
-
-function isTierRadiantString(val: unknown): boolean {
-  return typeof val === 'string' && val.toLowerCase() === 'radiant';
-}
-
 function readHallOfGodsSnapshot(): HallOfGodsSnapshot {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return { litCount: 0, radiantCount: 0 };
-    }
-    const raw = window.localStorage.getItem(HALL_OF_GODS_STORAGE_KEY);
-    if (!raw) return { litCount: 0, radiantCount: 0 };
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') {
-      return { litCount: 0, radiantCount: 0 };
-    }
-
-    let container: unknown = parsed;
-    if (!Array.isArray(parsed)) {
-      const obj = parsed as Record<string, unknown>;
-      for (const wrapperKey of ['records', 'bosses', 'statues', 'progress', 'clears'] as const) {
-        const candidate = obj[wrapperKey];
-        if (candidate && typeof candidate === 'object') {
-          container = candidate;
-          break;
-        }
-      }
-    }
-
-    const entries: unknown[] = Array.isArray(container)
-      ? container
-      : Object.values(container as Record<string, unknown>);
-
-    let litCount = 0;
-    let radiantCount = 0;
-
-    for (const entry of entries) {
-      let lit = false;
-      let radiant = false;
-
-      if (typeof entry === 'string') {
-        lit = isTierLitString(entry);
-        radiant = isTierRadiantString(entry);
-      } else if (typeof entry === 'number' && Number.isFinite(entry)) {
-        lit = entry >= 1;
-        radiant = entry >= 3;
-      } else if (typeof entry === 'boolean') {
-        lit = entry;
-      } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-        const rec = entry as Record<string, unknown>;
-        const clearedTiers = Array.isArray(rec.clearedTiers)
-          ? rec.clearedTiers
-          : Array.isArray(rec.tiers)
-            ? rec.tiers
-            : null;
-
-        radiant =
-          rec.radiant === true ||
-          rec.radiantCleared === true ||
-          isTierRadiantString(rec.bestTier) ||
-          isTierRadiantString(rec.tier) ||
-          (typeof rec.bestTier === 'number' && rec.bestTier >= 3) ||
-          (typeof rec.tier === 'number' && rec.tier >= 3) ||
-          (clearedTiers !== null && clearedTiers.some((t) => isTierRadiantString(t)));
-
-        lit =
-          radiant ||
-          rec.attuned === true ||
-          rec.ascended === true ||
-          rec.cleared === true ||
-          isTierLitString(rec.bestTier) ||
-          isTierLitString(rec.tier) ||
-          (typeof rec.bestTier === 'number' && rec.bestTier >= 1) ||
-          (typeof rec.tier === 'number' && rec.tier >= 1) ||
-          (typeof rec.clears === 'number' && rec.clears > 0) ||
-          (typeof rec.wins === 'number' && rec.wins > 0) ||
-          (clearedTiers !== null && clearedTiers.length > 0);
-      }
-
-      if (lit) litCount += 1;
-      if (radiant) radiantCount += 1;
-    }
-
-    return { litCount, radiantCount };
+    const summary = getHallOfGodsSummary();
+    return {
+      litCount: summary.attunedCount,
+      radiantCount: summary.radiantCount,
+    };
   } catch {
     return { litCount: 0, radiantCount: 0 };
   }

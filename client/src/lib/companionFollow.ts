@@ -172,15 +172,15 @@ export function stepCompanionPetFollow(
     if (mem.path.length > 0) {
       const tail = mem.path[mem.path.length - 1]!;
       if (Math.hypot(tail.x - goal.x, tail.y - goal.y) > 26 && nowMs >= mem.repathAtMs) {
-        mem.path = hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 6)
+        mem.path = hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 4)
           ? []
           : computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
         mem.repathAtMs = nowMs + 260;
       }
     } else if (
-      goalDist > 34 &&
+      goalDist > 12 &&
       nowMs >= mem.repathAtMs &&
-      !hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 6)
+      !hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 4)
     ) {
       mem.path = computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
       mem.repathAtMs = nowMs + 260;
@@ -219,8 +219,13 @@ export function stepCompanionPetFollow(
   const prevX = pet.x;
   let moved = moveWithCollision(pet.x, pet.y, (dx / dist) * stepLen, (dy / dist) * stepLen, colMap);
 
-  // Throttled A* recovery if blocked directly
-  if (!moved.moved && usePathfinding && goalDist > 16 && nowMs >= mem.repathAtMs) {
+  // Throttled A* recovery if blocked directly or stalling with Zeno micro-steps
+  if (
+    (!moved.moved || Math.hypot(moved.x - pet.x, moved.y - pet.y) < stepLen * 0.2) &&
+    usePathfinding &&
+    goalDist > 12 &&
+    nowMs >= mem.repathAtMs
+  ) {
     mem.path = computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
     mem.repathAtMs = nowMs + 260;
     if (mem.path.length > 0) {

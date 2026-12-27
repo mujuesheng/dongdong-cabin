@@ -110,6 +110,7 @@ export type IndoorRoom = 'living' | 'loft' | 'sunroom';
 
 interface PixelRoomInteriorProps {
   room: IndoorRoom;
+  spawnFromZone?: WorldZone;
   siteTitle: string;
   stats?: { noteCount: number; resourceCount: number; gameCount?: number; totalDownloads?: number };
   skyMode: SkyMode;
@@ -605,8 +606,48 @@ function computeIndoorPixelcoreLighting(
   };
 }
 
+function getRoomDoorstepSpawn(
+  targetRoom: IndoorRoom,
+  fromZone?: WorldZone
+): {
+  x: number;
+  y: number;
+  facing: 'left' | 'right';
+  petX: number;
+  petY: number;
+  matchedDoorstep: boolean;
+} {
+  if (targetRoom === 'living') {
+    if (fromZone === 'loft') {
+      return { x: 476, y: 232, facing: 'left', petX: 442, petY: 240, matchedDoorstep: true };
+    }
+    if (fromZone === 'sunroom') {
+      return { x: 546, y: 304, facing: 'left', petX: 518, petY: 308, matchedDoorstep: true };
+    }
+    if (fromZone === 'dungeon') {
+      return { x: 160, y: 282, facing: 'right', petX: 196, petY: 286, matchedDoorstep: true };
+    }
+  } else if (targetRoom === 'loft') {
+    if (fromZone === 'arcade') {
+      return { x: 176, y: 236, facing: 'right', petX: 210, petY: 236, matchedDoorstep: true };
+    }
+    if (fromZone === 'living') {
+      return { x: 80, y: 236, facing: 'right', petX: 108, petY: 240, matchedDoorstep: true };
+    }
+    if (fromZone === 'dorm') {
+      return { x: 544, y: 238, facing: 'left', petX: 520, petY: 238, matchedDoorstep: true };
+    }
+  } else if (targetRoom === 'sunroom') {
+    if (fromZone === 'living') {
+      return { x: 68, y: 240, facing: 'right', petX: 102, petY: 246, matchedDoorstep: true };
+    }
+  }
+  return { x: 300, y: 298, facing: 'right', petX: 356, petY: 292, matchedDoorstep: false };
+}
+
 export function PixelRoomInterior({
   room,
+  spawnFromZone,
   siteTitle,
   skyMode,
   character,
@@ -865,6 +906,7 @@ export function PixelRoomInterior({
     statusLabel: '',
     followSide: 1,
   });
+  const dongdongFollowMemRef = useRef(createCompanionFollowMemory(1));
   const [ddDialogOpen, setDdDialogOpen] = useState(false);
   const [ddLineIdx, setDdLineIdx] = useState(-1);
   const [ddCuddleNote, setDdCuddleNote] = useState<string | null>(null);
@@ -948,6 +990,10 @@ export function PixelRoomInterior({
     };
     cuicuishaRef.current.active = false;
     dongdongRef.current.active = false;
+    dongdongFollowMemRef.current.following = false;
+    dongdongFollowMemRef.current.curSpeed = 0;
+    dongdongFollowMemRef.current.path.length = 0;
+    dongdongFollowMemRef.current.repathAtMs = 0;
     syncPartner();
     const timer = window.setInterval(syncPartner, 15000);
     return () => window.clearInterval(timer);
@@ -1035,17 +1081,22 @@ export function PixelRoomInterior({
     interactionVfxRef.current.clear();
     pathQueueRef.current = [];
     const colMap = INDOOR_COLLISIONS[room];
-    const safeAv = findNearestWalkable(300, 298, colMap, 120) ?? { x: 300, y: 298 };
-    avatarRef.current = { x: safeAv.x, y: safeAv.y, facing: 'right', moving: false };
+    const spawn = getRoomDoorstepSpawn(room, spawnFromZone);
+    const safeAv = findNearestWalkable(spawn.x, spawn.y, colMap, 120) ?? { x: 300, y: 298 };
+    avatarRef.current = { x: safeAv.x, y: safeAv.y, facing: spawn.facing, moving: false };
     petTargetRef.current = null;
-    if (!isPositionWalkable(petRef.current.x, petRef.current.y, colMap)) {
+    if (spawn.matchedDoorstep || !isPositionWalkable(petRef.current.x, petRef.current.y, colMap)) {
+      const desiredPetX = spawn.matchedDoorstep ? spawn.petX : petRef.current.x;
+      const desiredPetY = spawn.matchedDoorstep ? spawn.petY : petRef.current.y;
       const safePet =
-        findNearestWalkable(petRef.current.x, petRef.current.y, colMap, 120) ??
-        findNearestWalkable(356, 292, colMap, 120) ?? { x: 356, y: 292 };
+        findNearestWalkable(desiredPetX, desiredPetY, colMap, 120) ??
+        findNearestWalkable(safeAv.x, safeAv.y, colMap, 120) ?? { x: 356, y: 292 };
       petRef.current.x = safePet.x;
       petRef.current.y = safePet.y;
+      petRef.current.facing = spawn.facing;
+      petRef.current.state = 'idle';
     }
-  }, [room]);
+  }, [room, spawnFromZone]);
 
   const setPlayerAction = (action: WorldPlayerActionState | null) => {
     activeActionRef.current = action;
@@ -1813,11 +1864,13 @@ export function PixelRoomInterior({
     const hasExternalDialog = () =>
       typeof document !== 'undefined' &&
       Array.from(
-        document.querySelectorAll('[role="dialog"], [data-gamepad-scope="modal"]')
-      ).some((el) => !el.hasAttribute('data-room-inline-dialog') && isElementVisible(el));
+        document.querySelectorAll(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-gamepad-scope="modal"]'
+        )
+      ).some((el) => !el.closest('[data-room-inline-dialog]') && isElementVisible(el));
 
     const onEscape = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isTitleScreenOpen()) return;
       // Let any higher-level external modal (e.g. WorldMap, Pause, Settings, Kitchen) handle Escape itself
       if (hasExternalDialog()) return;
@@ -1825,48 +1878,54 @@ export function PixelRoomInterior({
       // RoomModals manages its own Escape (including preview sub-modals) and carries role="dialog"
       if (h.activeModal) return;
 
-      if (h.observatoryOpen) {
+      const consumeEscape = () => {
         e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      };
+
+      if (h.observatoryOpen) {
+        consumeEscape();
         setObservatoryOpen(false);
         return;
       }
       if (h.csDialogOpen) {
-        e.preventDefault();
+        consumeEscape();
         setCsDialogOpen(false);
         return;
       }
       if (h.ddDialogOpen) {
-        e.preventDefault();
+        consumeEscape();
         setDdDialogOpen(false);
         return;
       }
       if (h.mobileMenuOpen) {
-        e.preventDefault();
+        consumeEscape();
         setMobileMenuOpen(false);
         return;
       }
       if (h.chestModalOpen) {
-        e.preventDefault();
+        consumeEscape();
         setChestModalOpen(false);
         return;
       }
       if (h.journalOpen) {
-        e.preventDefault();
+        consumeEscape();
         setJournalOpen(false);
         return;
       }
       if (h.dialogue) {
-        e.preventDefault();
+        consumeEscape();
         setDialogue(null);
         return;
       }
       if (h.emotePickerOpen) {
-        e.preventDefault();
+        consumeEscape();
         setEmotePickerOpen(false);
         return;
       }
       if (h.resting || activeActionRef.current) {
-        e.preventDefault();
+        consumeEscape();
         soundEngine.playClick();
         if (h.resting) {
           setResting(false);
@@ -1970,13 +2029,13 @@ export function PixelRoomInterior({
         clearGamepadDirs();
       }
     };
-    window.addEventListener('keydown', onEscape, false);
+    window.addEventListener('keydown', onEscape, true);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', clearHeldKeys);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.removeEventListener('keydown', onEscape, false);
+      window.removeEventListener('keydown', onEscape, true);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clearHeldKeys);
@@ -2372,78 +2431,63 @@ export function PixelRoomInterior({
         }
       }
 
-      // 2c. Tethered inseparable companion AI for 东东 (Dongdong) — Schmitt-trigger hysteresis + speed match (ZERO chattering!)
+      // 2c. Tethered inseparable companion AI for 东东 (Dongdong) — throttled A* + Schmitt-trigger hysteresis
       // Follows NPC 脆脆鲨 when active, or warmly follows the player directly when playing as 脆脆鲨!
       const dd = dongdongRef.current;
       if (dd.active && (cs.active || s.character.species === 'cuicuisha')) {
         const leader = cs.active
-          ? { x: cs.x, y: cs.y, moving: cs.moving, facing: cs.facing, idlePose: cs.idlePose }
-          : { x: av.x, y: av.y, moving: av.moving, facing: av.facing, idlePose: null as Nb3ActionPose | null };
-        if (!isPositionWalkable(dd.x, dd.y, colMap)) {
-          const safeDd = findNearestWalkable(dd.x, dd.y, colMap, 72);
-          if (safeDd) {
-            dd.x = safeDd.x;
-            dd.y = safeDd.y;
+          ? { x: cs.x, y: cs.y, moving: cs.moving, facing: cs.facing, speed: 44, idlePose: cs.idlePose }
+          : { x: av.x, y: av.y, moving: av.moving, facing: av.facing, speed: 120, idlePose: null as Nb3ActionPose | null };
+        const ddActor: {
+          x: number;
+          y: number;
+          facing: 'left' | 'right';
+          state: 'idle' | 'walking' | 'happy' | 'sleeping';
+        } = {
+          x: dd.x,
+          y: dd.y,
+          facing: dd.facing,
+          state: 'idle',
+        };
+        const prevDdX = dd.x;
+        const prevDdY = dd.y;
+        stepCompanionPetFollow(
+          ddActor,
+          {
+            x: leader.x,
+            y: leader.y,
+            facing: leader.facing,
+            moving: leader.moving,
+            speed: leader.speed,
+          },
+          colMap,
+          dongdongFollowMemRef.current,
+          {
+            offsetX: 24,
+            offsetY: 3,
+            yMin: dd.minY,
+            yMax: dd.maxY,
+            maxSpeed: cs.active ? 68 : 118,
+            dtSec: dt,
+            nowMs: timeMs,
+            idleState: 'idle',
+            usePathfinding: true,
+            gridStep: 8,
+            fallback: { x: leader.x, y: leader.y },
           }
-        }
-        // Only change trailing side while leader is actively walking (prevents 48px jump on casual idle glances!)
-        if (leader.moving) {
-          dd.followSide = leader.facing === 'right' ? -1 : 1;
-        }
-        let anchorX = Math.max(dd.minX, Math.min(dd.maxX, leader.x + dd.followSide * 24));
-        let anchorY = Math.max(dd.minY, Math.min(dd.maxY, leader.y + 3));
-        if (!isPositionWalkable(anchorX, anchorY, colMap)) {
-          const altSide: -1 | 1 = dd.followSide === -1 ? 1 : -1;
-          const altX = Math.max(dd.minX, Math.min(dd.maxX, leader.x + altSide * 24));
-          if (isPositionWalkable(altX, anchorY, colMap)) {
-            dd.followSide = altSide;
-            anchorX = altX;
-          } else {
-            anchorX = leader.x;
-            anchorY = leader.y;
-          }
-        }
-        const ddx = anchorX - dd.x;
-        const ddy = anchorY - dd.y;
-        const ddist = Math.hypot(ddx, ddy);
-        const leaderDist = Math.hypot(leader.x - dd.x, leader.y - dd.y);
-
-        // Schmitt-trigger hysteresis: start walking at >14px, settle to idle only when leader stopped & <=5.5px
-        let shouldMove = dd.moving;
-        if (!shouldMove) {
-          if (ddist > 14 || leaderDist > 38) shouldMove = true;
-        } else if (!leader.moving && ddist <= 5.5 && leaderDist <= 32) {
-          shouldMove = false;
-        }
-
-        if (shouldMove) {
+        );
+        dd.x = ddActor.x;
+        dd.y = ddActor.y;
+        dd.facing = ddActor.facing;
+        dd.followSide = dongdongFollowMemRef.current.side;
+        const actuallyMoved =
+          ddActor.state === 'walking' && Math.hypot(dd.x - prevDdX, dd.y - prevDdY) > 0.05;
+        dd.moving = actuallyMoved;
+        if (actuallyMoved) {
           dd.idlePose = null;
-          const baseStep =
-            leaderDist > 48
-              ? 1.1
-              : leader.moving
-                ? Math.max(0.42, Math.min(0.95, 0.72 + (ddist - 8) * 0.035))
-                : 0.72;
-          const step = Math.min(ddist, baseStep * dt * 60);
-          const dres = moveWithCollision(
-            dd.x,
-            dd.y,
-            ddist > 0.05 ? (ddx / ddist) * Math.min(ddist, step) : 0,
-            ddist > 0.05 ? (ddy / ddist) * Math.min(ddist, step) : 0,
-            colMap
-          );
-          dd.x = dres.x;
-          dd.y = dres.y;
-          if (leader.moving && ddist < 16) {
-            dd.facing = leader.facing;
-          } else if (Math.abs(ddx) > 4.5) {
-            dd.facing = ddx < 0 ? 'left' : 'right';
-          }
-          dd.moving = dres.moved || leader.moving;
         } else {
-          dd.moving = false;
           dd.idlePose = !leader.moving ? leader.idlePose : null;
-          if (Math.abs(leader.x - dd.x) > 8) {
+          if (!leader.moving && Math.abs(leader.x - dd.x) > 8) {
             dd.facing = leader.x < dd.x ? 'left' : 'right';
           }
         }
@@ -4144,6 +4188,9 @@ export function PixelRoomInterior({
       {/* Dialogue Box (Positioned cleanly below top HUD & top-left quest badge so characters/furniture below stay unobstructed) */}
       {dialogue && (
         <div
+          role="dialog"
+          aria-modal="false"
+          aria-label={stripLeadingEmoji(dialogue.speaker)}
           data-gamepad-scope="modal"
           data-room-inline-dialog="dialogue"
           onClick={() => setDialogue(null)}
