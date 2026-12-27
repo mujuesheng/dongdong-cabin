@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1998,10 +1998,11 @@ export function SpookyPacManModal({
           // Check Stage Clear!
           if (w.pelletsLeft === 0) {
             const reward = w.config.clearBonusCoins;
-            const nextCoins = addTownHoneyCoins(reward);
-            setHoneyCoins(nextCoins);
-            w.coinsEarnedRun += reward;
-            w.lastStageReward = reward;
+            const credit = tryAddTownHoneyCoins(reward);
+            const awardedCoins = credit.ok ? credit.appliedDelta : 0;
+            setHoneyCoins(credit.coins);
+            w.coinsEarnedRun += awardedCoins;
+            w.lastStageReward = awardedCoins;
             w.score += 250 * w.stage;
             if (w.score > w.bestScore) {
               w.bestScore = w.score;
@@ -2013,7 +2014,9 @@ export function SpookyPacManModal({
             emitKoiVictoryShower(w.koiParticles, p.x, p.y, 34);
             emitKoiVictoryShower(w.koiParticles, MAZE_W * 0.28, MAZE_H * 0.72, 22);
             emitKoiVictoryShower(w.koiParticles, MAZE_W * 0.72, MAZE_H * 0.72, 22);
-            spawnPopup(w, p.x, p.y - 16, `通关 +${reward} 蜜罐币`, '#fde047', 1.35);
+            if (awardedCoins > 0) {
+              spawnPopup(w, p.x, p.y - 16, `通关 +${awardedCoins} 蜜罐币`, '#fde047', 1.35);
+            }
             syncHudFromWorld(w);
           }
         }

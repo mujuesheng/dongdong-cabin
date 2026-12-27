@@ -2704,7 +2704,7 @@ export function FurryTetrisModal({
           </div>
 
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
-          <div className="flex min-h-[380px] min-w-0 flex-1 flex-col items-center justify-center sm:min-h-0">
+          <div className="order-first flex min-h-[380px] min-w-0 flex-1 flex-col items-center justify-center sm:order-none sm:min-h-0">
             <div
               ref={stageRef}
               className="relative flex h-full min-h-[380px] w-full flex-1 items-center justify-center sm:min-h-0"

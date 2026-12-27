@@ -50,6 +50,8 @@ interface DailyFortuneStorageState {
   streakDays: number;
   todayLot: FortuneSlip | null;
   totalSpins: number;
+  pendingWheelCoins?: number;
+  pendingWheelLabel?: string;
 }
 
 interface WheelWedge {
@@ -666,6 +668,18 @@ function loadDailyFortuneState(): DailyFortuneStorageState {
         ? Math.max(0, Math.floor(obj.totalSpins))
         : 0;
     const todayLot = sanitizeStoredSlip(obj.todayLot);
+    const pendingWheelCoins =
+      typeof obj.pendingWheelCoins === 'number' &&
+      Number.isFinite(obj.pendingWheelCoins) &&
+      obj.pendingWheelCoins > 0
+        ? Math.floor(obj.pendingWheelCoins)
+        : undefined;
+    const pendingWheelLabel =
+      pendingWheelCoins !== undefined &&
+      typeof obj.pendingWheelLabel === 'string' &&
+      obj.pendingWheelLabel.trim().length > 0
+        ? obj.pendingWheelLabel.trim()
+        : undefined;
     return {
       lastFreeDate,
       lastFreeSpinDate,
@@ -674,6 +688,8 @@ function loadDailyFortuneState(): DailyFortuneStorageState {
       streakDays,
       todayLot,
       totalSpins,
+      ...(pendingWheelCoins !== undefined ? { pendingWheelCoins } : {}),
+      ...(pendingWheelLabel !== undefined ? { pendingWheelLabel } : {}),
     };
   } catch {
     return fallback;
@@ -689,6 +705,57 @@ function saveDailyFortuneState(state: DailyFortuneStorageState): boolean {
     // Ignore storage quota or private-browsing errors cleanly
     return false;
   }
+}
+
+interface PendingWheelRecoveryResult {
+  settled: boolean;
+  coinsAwarded: number;
+  label: string;
+  coinsTotal: number;
+  state: DailyFortuneStorageState;
+}
+
+/**
+ * Auto-settles any uncollected lucky wheel payout persisted in `dongdong_daily_fortune_v1`
+ * (e.g. after a hard crash, tab kill, quota retry, or switching back to a save slot).
+ * Only clears `pendingWheelCoins` once `tryAddTownHoneyCoins` succeeds.
+ */
+function settleStoredPendingWheelReward(): PendingWheelRecoveryResult | null {
+  const latest = loadDailyFortuneState();
+  const pendingCoins = latest.pendingWheelCoins ?? 0;
+  if (pendingCoins <= 0) return null;
+
+  const label = latest.pendingWheelLabel ?? `+${pendingCoins} 蜜罐币`;
+  const creditRes = tryAddTownHoneyCoins(pendingCoins, {
+    skipArcadeMultiplier: true,
+  });
+  if (!creditRes.ok) {
+    return {
+      settled: false,
+      coinsAwarded: 0,
+      label,
+      coinsTotal: creditRes.coins,
+      state: latest,
+    };
+  }
+
+  const nextState: DailyFortuneStorageState = {
+    lastFreeDate: latest.lastFreeDate,
+    lastFreeSpinDate: latest.lastFreeSpinDate,
+    extraSpinsDate: latest.extraSpinsDate,
+    extraSpinsUsed: latest.extraSpinsUsed,
+    streakDays: latest.streakDays,
+    todayLot: latest.todayLot,
+    totalSpins: latest.totalSpins + 1,
+  };
+  saveDailyFortuneState(nextState);
+  return {
+    settled: true,
+    coinsAwarded: creditRes.appliedDelta,
+    label,
+    coinsTotal: creditRes.coins,
+    state: nextState,
+  };
 }
 
 /**
@@ -1490,18 +1557,45 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       pendingSpinRef.current = null;
       wheelAngleRef.current = normalizeAngle(spin.targetAngle);
 
-      const updatedCoins = addTownHoneyCoins(spin.winner.coins);
       const latest = loadDailyFortuneState();
-      const nextState: DailyFortuneStorageState = {
-        ...latest,
-        totalSpins: latest.totalSpins + 1,
-      };
-      saveDailyFortuneState(nextState);
+      const pendingCoins = latest.pendingWheelCoins ?? 0;
+      let updatedCoins = getTownHoneyCoins();
+      let nextState: DailyFortuneStorageState = latest;
+      let creditFailed = false;
+
+      if (pendingCoins > 0) {
+        const creditRes = tryAddTownHoneyCoins(pendingCoins, {
+          skipArcadeMultiplier: true,
+        });
+        if (!creditRes.ok) {
+          creditFailed = true;
+          updatedCoins = creditRes.coins;
+        } else {
+          updatedCoins = creditRes.coins;
+          nextState = {
+            lastFreeDate: latest.lastFreeDate,
+            lastFreeSpinDate: latest.lastFreeSpinDate,
+            extraSpinsDate: latest.extraSpinsDate,
+            extraSpinsUsed: latest.extraSpinsUsed,
+            streakDays: latest.streakDays,
+            todayLot: latest.todayLot,
+            totalSpins: latest.totalSpins + 1,
+          };
+          saveDailyFortuneState(nextState);
+        }
+      }
 
       if (playAudioAndFx) {
         setFortuneState(nextState);
         setHoneyCoins(updatedCoins);
         setIsSpinning(false);
+        if (creditFailed) {
+          soundEngine.playHurt();
+          showNotice(
+            `钱包存储空间不足，本次中奖（${spin.winner.fullLabel}）已安全暂存，清理空间后将自动补发！`
+          );
+          return;
+        }
         setLastWheelWin({
           wedge: spin.winner,
           wasFree: pendingSpinWasFreeRef.current,
@@ -1520,7 +1614,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         }
       }
     },
-    [spawnCelebrationBurst]
+    [showNotice, spawnCelebrationBurst]
   );
 
   const clearAllTimers = useCallback(() => {
@@ -1540,6 +1634,18 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     }
   }, []);
 
+  // Auto-settle any crash-interrupted pending wheel payout on initial mount when closed
+  useEffect(() => {
+    if (open || pendingSpinRef.current) return;
+    const recovery = settleStoredPendingWheelReward();
+    if (recovery?.settled) {
+      setFortuneState(recovery.state);
+      setHoneyCoins(recovery.coinsTotal);
+    }
+    // Only run once on mount; open transitions are handled by the `open` effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync live state whenever modal opens; clear transient timers/state on close
   useEffect(() => {
     if (!open) {
@@ -1548,17 +1654,24 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       setWheelNotice(null);
       return;
     }
-    const latest = loadDailyFortuneState();
+    const recovery = !pendingSpinRef.current ? settleStoredPendingWheelReward() : null;
+    const latest = recovery ? recovery.state : loadDailyFortuneState();
     const today = getTodayDateStr();
     setFortuneState(latest);
-    setHoneyCoins(getTownHoneyCoins());
+    setHoneyCoins(recovery ? recovery.coinsTotal : getTownHoneyCoins());
     let blessing = getActiveDailyFortuneBlessing(today);
     if (!blessing && latest.lastFreeDate === today && latest.todayLot) {
       blessing = activateDailyFortuneBlessing(latest.todayLot.tier, today);
     }
     setActiveBlessing(blessing);
     setCheckInRewardFlash(null);
-    setWheelNotice(null);
+    if (recovery?.settled) {
+      showNotice(`已自动补发上次未结算转盘奖励：${recovery.label}（+${recovery.coinsAwarded} 蜜罐币）！`);
+    } else if (recovery && !recovery.settled) {
+      showNotice(`上次转盘奖励（${recovery.label}）暂存待入账，请清理存储空间后重试。`);
+    } else {
+      setWheelNotice(null);
+    }
     const onStorage = () => {
       setFortuneState(loadDailyFortuneState());
       setHoneyCoins(getTownHoneyCoins());
@@ -1579,12 +1692,15 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onLoopChanged);
       clearAllTimers();
     };
-  }, [open, clearAllTimers]);
+  }, [open, clearAllTimers, showNotice]);
 
   // Reload daily fortune state cleanly when switching or resetting save slots
   useEffect(() => {
     const onSaveSlotChanged = () => {
       clearAllTimers();
+      // Discard in-memory animation handle without crediting the outgoing slot's spin
+      // into the incoming slot; the outgoing slot's snapshot already preserved
+      // `pendingWheelCoins` and will auto-settle safely when returning to that slot.
       pendingSpinRef.current = null;
       confettiRef.current = [];
       vfxRef.current = [];
@@ -1594,10 +1710,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       setCheckInRewardFlash(null);
       setLastWheelWin(null);
       setWheelNotice(null);
-      const latest = loadDailyFortuneState();
+      const recovery = settleStoredPendingWheelReward();
+      const latest = recovery ? recovery.state : loadDailyFortuneState();
       const today = getTodayDateStr();
       setFortuneState(latest);
-      setHoneyCoins(getTownHoneyCoins());
+      setHoneyCoins(recovery ? recovery.coinsTotal : getTownHoneyCoins());
       setActiveBlessing(getActiveDailyFortuneBlessing(today));
     };
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
@@ -1867,13 +1984,32 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     if (isSpinning || pendingSpinRef.current) return;
 
     const today = getTodayDateStr();
-    const current = loadDailyFortuneState();
+    let current = loadDailyFortuneState();
+    if (current.pendingWheelCoins && current.pendingWheelCoins > 0) {
+      const recovery = settleStoredPendingWheelReward();
+      if (recovery && !recovery.settled) {
+        soundEngine.playHurt();
+        showNotice(
+          `上次转盘奖励（${recovery.label}）尚未入账，请先清理存储空间后重试。`
+        );
+        return;
+      }
+      if (recovery?.settled) {
+        setFortuneState(recovery.state);
+        setHoneyCoins(recovery.coinsTotal);
+        current = recovery.state;
+      }
+    }
+
     const isFree = current.lastFreeSpinDate !== today;
+    const { wedge, index } = pickWeightedWedge();
 
     if (isFree) {
       const nextState: DailyFortuneStorageState = {
         ...current,
         lastFreeSpinDate: today,
+        pendingWheelCoins: wedge.coins,
+        pendingWheelLabel: wedge.fullLabel,
       };
       if (!saveDailyFortuneState(nextState)) {
         soundEngine.playHurt();
@@ -1898,6 +2034,8 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         ...current,
         extraSpinsDate: today,
         extraSpinsUsed: usedToday + 1,
+        pendingWheelCoins: wedge.coins,
+        pendingWheelLabel: wedge.fullLabel,
       };
       if (!saveDailyFortuneState(nextState)) {
         soundEngine.playHurt();
@@ -1920,7 +2058,6 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     }
 
     soundEngine.playClick();
-    const { wedge, index } = pickWeightedWedge();
     const startAngle = normalizeAngle(wheelAngleRef.current);
     // Small natural offset within ±30% of slice so pointer stops authentically inside winning wedge
     const jitter = (Math.random() - 0.5) * SLICE_ARC * 0.6;

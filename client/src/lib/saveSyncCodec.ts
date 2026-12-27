@@ -476,8 +476,8 @@ export function applyCompactSyncData(
   const entriesToWrite: Array<[string, string]> = [];
   for (const [key, value] of Object.entries(data)) {
     if (isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key) && typeof value === 'string') {
-      // Never overwrite an existing local hardware-calibrated preference on import
-      if (DEVICE_CALIBRATED_PREF_KEYS.has(key) && storage.getItem(key) !== null) {
+      // Never overwrite existing local device/audio/keybind/settings/guestbook preferences on import
+      if (PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null) {
         continue;
       }
       entriesToWrite.push([key, value]);

@@ -260,7 +260,9 @@ export function buildSaveBackupEnvelope(
   return JSON.stringify(envelope, null, 2);
 }
 
-const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, 'object' | 'array'>> = {
+type StructuredSaveShape = 'object' | 'array' | 'array-or-object' | 'number-or-object';
+
+const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, StructuredSaveShape>> = {
   [SAVE_INTEGRITY_KEYS.LYING_FLAT_WALLET]: 'object',
   [SAVE_INTEGRITY_KEYS.MAIN_STORY]: 'object',
   [SAVE_INTEGRITY_KEYS.FRIEND_BONDING]: 'object',
@@ -277,12 +279,29 @@ const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, 'object' | 'array'>> =
   dongdong_hollow_save_v1: 'object',
   dongdong_pet_bond_v1: 'object',
   dongdong_cabin_decor_v2: 'object',
+  // Cycle 15-24 structured progression & collection save keys
+  dongdong_hall_of_gods_v1: 'object',
+  dongdong_boss_rush_clears_v1: 'number-or-object',
+  dongdong_endless_tower_best_v1: 'number-or-object',
+  dongdong_lying_flat_map_mastery_v1: 'object',
+  dongdong_daily_fortune_v1: 'object',
+  dongdong_daily_quests_v1: 'object',
+  dongdong_claimed_ach_v1: 'array',
+  dongdong_treasure_hunt_v1: 'object',
+  dongdong_photo_album_v1: 'array',
+  dongdong_kitchen_mastery_v1: 'object',
+  dongdong_story_bookmarks_v1: 'array-or-object',
+  furry_town_cameo_eggs_v1: 'object',
+  furry_town_friend_memories_v1: 'object',
+  dongdong_dungeon_relics_v1: 'array',
+  dongdong_dungeon_selected_bindings_v1: 'array',
+  dongdong_liars_bar_stats_v1: 'object',
 };
 
 /**
  * Scans managed entries for corrupted values:
  * - For known structured save keys, validates `JSON.parse` AND expected non-null
- *   object/array shape regardless of whether the raw string starts with `{` or `[`.
+ *   object/array/numeric shape regardless of whether the raw string starts with `{` or `[`.
  * - For `LEGACY_HONEY_COINS`, validates that it parses as a finite non-negative number
  *   or valid JSON value.
  * - For all other keys, validates any value starting with `{` or `[`.
@@ -304,7 +323,14 @@ export function findCorruptedJsonEntries(entries: Record<string, string>): strin
       try {
         const parsed: unknown = JSON.parse(trimmed);
         const validShape =
-          expectedShape === 'array' ? Array.isArray(parsed) : isPlainRecord(parsed);
+          expectedShape === 'array'
+            ? Array.isArray(parsed)
+            : expectedShape === 'object'
+              ? isPlainRecord(parsed)
+              : expectedShape === 'array-or-object'
+                ? Array.isArray(parsed) || isPlainRecord(parsed)
+                : (typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0) ||
+                  isPlainRecord(parsed);
         if (!validShape) {
           corrupted.push(key);
         }

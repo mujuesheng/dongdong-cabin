@@ -16,7 +16,7 @@ import {
 import { type CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -1032,21 +1032,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
 
       // Milestone Honey Coin rewards (first time reaching each milestone in this run)
       const newlyClaimedMilestones: number[] = [];
-      let milestoneCoinsTotal = 0;
       const uniqueMerged = Array.from(new Set(result.mergedValues)).sort((a, b) => a - b);
 
       for (const val of uniqueMerged) {
         const reward = MILESTONE_REWARDS[val];
         if (reward && !cur.claimedMilestones.includes(val)) {
           newlyClaimedMilestones.push(val);
-          milestoneCoinsTotal += reward;
-          const tier = getTierMeta(val);
-          pushToast(
-            val >= 2048 ? 'crown' : val >= 1024 ? 'star' : 'sparkle',
-            `首次进化 · ${tier.name} (${val})`,
-            reward,
-            val >= 1024 ? 'violet' : 'gold'
-          );
         }
       }
 
@@ -1076,11 +1067,36 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       };
 
       if (newlyClaimedMilestones.length > 0) {
-        const updatedBalance = addTownHoneyCoins(milestoneCoinsTotal);
+        let actualMilestoneCoinsTotal = 0;
+        let updatedBalance = getTownHoneyCoins();
+        const paidMilestones: number[] = [];
+        for (const val of newlyClaimedMilestones) {
+          const reward = MILESTONE_REWARDS[val];
+          if (!reward) continue;
+          const credit = tryAddTownHoneyCoins(reward);
+          updatedBalance = credit.coins;
+          if (credit.ok && credit.appliedDelta > 0) {
+            paidMilestones.push(val);
+            actualMilestoneCoinsTotal += credit.appliedDelta;
+            const tier = getTierMeta(val);
+            pushToast(
+              val >= 2048 ? 'crown' : val >= 1024 ? 'star' : 'sparkle',
+              `首次进化 · ${tier.name} (${val})`,
+              credit.appliedDelta,
+              val >= 1024 ? 'violet' : 'gold'
+            );
+          }
+        }
         setHoneyCoins(updatedBalance);
-        setClaimedMilestones((prev) => [...prev, ...newlyClaimedMilestones]);
-        setRunCoinsEarned((prev) => prev + milestoneCoinsTotal);
-        soundEngine.playSecretUnlock();
+        stateRef.current = {
+          ...stateRef.current,
+          claimedMilestones: [...cur.claimedMilestones, ...paidMilestones],
+        };
+        if (paidMilestones.length > 0) {
+          setClaimedMilestones((prev) => [...prev, ...paidMilestones]);
+          setRunCoinsEarned((prev) => prev + actualMilestoneCoinsTotal);
+          soundEngine.playSecretUnlock();
+        }
       } else if (result.mergedValues.length > 0) {
         if (maxMerged >= 128) {
           soundEngine.playHeal();
@@ -1139,14 +1155,20 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         if (willClaimGameOverReward) {
           const perfCoins = nextScore >= 400 ? Math.min(30, Math.floor(nextScore / 400)) : 0;
           setGameOverRewardClaimed(true);
-          setGameOverPerfCoins(perfCoins);
           if (perfCoins > 0) {
-            const updatedBalance = addTownHoneyCoins(perfCoins);
-            setHoneyCoins(updatedBalance);
-            setRunCoinsEarned((prev) => prev + perfCoins);
-            soundEngine.playHeal();
-            pushToast('honey', '本局结算表现奖励', perfCoins, 'emerald');
+            const credit = tryAddTownHoneyCoins(perfCoins);
+            const awardedPerfCoins = credit.ok ? credit.appliedDelta : 0;
+            setGameOverPerfCoins(awardedPerfCoins);
+            setHoneyCoins(credit.coins);
+            if (awardedPerfCoins > 0) {
+              setRunCoinsEarned((prev) => prev + awardedPerfCoins);
+              soundEngine.playHeal();
+              pushToast('honey', '本局结算表现奖励', awardedPerfCoins, 'emerald');
+            } else {
+              soundEngine.playSleepChime();
+            }
           } else {
+            setGameOverPerfCoins(0);
             soundEngine.playSleepChime();
           }
         } else {

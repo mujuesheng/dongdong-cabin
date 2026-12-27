@@ -1523,11 +1523,14 @@ export function FurryWhackMoleModal({
     }
 
     const completionCoins = computeCompletionCoins(eng.mode, eng.score, eng.hits);
-    eng.completionCoins = completionCoins;
+    let grantedCompletionCoins = 0;
     if (completionCoins > 0) {
+      const beforeBalance = getTownHoneyCoins();
       const nextBalance = addTownHoneyCoins(completionCoins);
+      grantedCompletionCoins = Math.max(0, nextBalance - beforeBalance);
       setWalletCoins(nextBalance);
     }
+    eng.completionCoins = grantedCompletionCoins;
 
     const prevBest = loadBestRecord();
     const isNewBestScore = eng.score > 0 && eng.score > eng.previousBest;
@@ -1545,9 +1548,11 @@ export function FurryWhackMoleModal({
     }
 
     eng.lastCallout =
-      completionCoins > 0
-        ? `时间到！本局得分 ${eng.score} · 结算奖励 +${completionCoins} 蜜罐币！`
-        : `时间到！本局得分 ${eng.score} · 需命中且满 60 分才可获结算奖励`;
+      grantedCompletionCoins > 0
+        ? `时间到！本局得分 ${eng.score} · 结算奖励 +${grantedCompletionCoins} 蜜罐币！`
+        : completionCoins > 0
+          ? `时间到！本局得分 ${eng.score} · 蜜罐钱包已达上限`
+          : `时间到！本局得分 ${eng.score} · 需命中且满 60 分才可获结算奖励`;
     if (eng.score > 0) {
       emitKoiVictoryShower(
         eng.koiParticles,
@@ -1744,15 +1749,23 @@ export function FurryWhackMoleModal({
             eng.kingsDefeated += 1;
             const pts = spec.basePoints * mult;
             eng.score += pts;
-            eng.instantCoins += spec.instantCoins;
-            const nextCoins = addTownHoneyCoins(spec.instantCoins);
-            setWalletCoins(nextCoins);
+            let grantedCoins = 0;
+            if (spec.instantCoins > 0) {
+              const beforeCoins = getTownHoneyCoins();
+              const nextCoins = addTownHoneyCoins(spec.instantCoins);
+              grantedCoins = Math.max(0, nextCoins - beforeCoins);
+              eng.instantCoins += grantedCoins;
+              setWalletCoins(nextCoins);
+            }
 
             eng.shakeTimer = 0.28;
             eng.shakeIntensity = 7;
             eng.flashTimer = 0.20;
             eng.flashColor = '#e879f9';
-            eng.lastCallout = `击破彩虹史莱姆王！+${pts}分 & 即得 +${spec.instantCoins} 蜜罐币！`;
+            eng.lastCallout =
+              grantedCoins > 0
+                ? `击破彩虹史莱姆王！+${pts}分 & 即得 +${grantedCoins} 蜜罐币！`
+                : `击破彩虹史莱姆王！+${pts}分！`;
 
             spawnVfx('magicNova', b.x, b.y - 24, '#e879f9', '#fef08a', 1.55, 0.48);
             spawnVfx('weaponExplosion', b.x, b.y - 22, '#f43f5e', '#ffffff', 1.25, 0.38);
@@ -1772,7 +1785,11 @@ export function FurryWhackMoleModal({
               b.y - 48,
               `KING +${pts}!`,
               '#fde047',
-              `+${spec.instantCoins} 蜜罐币${nowFever ? ' · FEVER×2' : ''}`,
+              grantedCoins > 0
+                ? `+${grantedCoins} 蜜罐币${nowFever ? ' · FEVER×2' : ''}`
+                : nowFever
+                  ? 'FEVER×2'
+                  : undefined,
               true
             );
             playSfx(() => soundEngine.playSecretUnlock());
@@ -1785,11 +1802,19 @@ export function FurryWhackMoleModal({
           eng.foxesCaught += 1;
           const pts = spec.basePoints * mult;
           eng.score += pts;
-          eng.instantCoins += spec.instantCoins;
-          const nextCoins = addTownHoneyCoins(spec.instantCoins);
-          setWalletCoins(nextCoins);
+          let grantedCoins = 0;
+          if (spec.instantCoins > 0) {
+            const beforeCoins = getTownHoneyCoins();
+            const nextCoins = addTownHoneyCoins(spec.instantCoins);
+            grantedCoins = Math.max(0, nextCoins - beforeCoins);
+            eng.instantCoins += grantedCoins;
+            setWalletCoins(nextCoins);
+          }
 
-          eng.lastCallout = `命中黄金宝藏狐！+${pts}分 & 即得 +${spec.instantCoins} 蜜罐币！`;
+          eng.lastCallout =
+            grantedCoins > 0
+              ? `命中黄金宝藏狐！+${pts}分 & 即得 +${grantedCoins} 蜜罐币！`
+              : `命中黄金宝藏狐！+${pts}分！`;
           spawnVfx('magicNova', b.x, b.y - 24, '#f59e0b', '#fef08a', 1.25, 0.38);
           spawnBurstParticles(b.x, b.y - 24, ['#fde047', '#f59e0b', '#ffffff'], 12, 155);
           // Golden Fox jackpot: shockRing + starGlint + spinning goldCoins + glowing pawPrint + confettiRibbon!
@@ -1837,7 +1862,7 @@ export function FurryWhackMoleModal({
             b.y - 42,
             `+${pts}${nowFever ? ' ×2' : ''}`,
             '#fde047',
-            `+${spec.instantCoins} 蜜罐币`,
+            grantedCoins > 0 ? `+${grantedCoins} 蜜罐币` : undefined,
             true
           );
           playSfx(() => soundEngine.playCatMeow());
@@ -2546,10 +2571,10 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
+            <div className="px-arcade-stage min-h-[240px] w-full sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -2752,7 +2777,7 @@ export function FurryWhackMoleModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 md:min-h-0 md:w-[244px] md:overflow-y-auto md:pr-0.5 [[data-px-fullscreen=true]_&]:md:w-[268px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[224px] md:w-[244px] [[data-px-fullscreen=true]_&]:md:w-[268px]">
             {/* Score & Personal Best */}
             <div className="px-card p-2">
               <div className="flex items-center justify-between">

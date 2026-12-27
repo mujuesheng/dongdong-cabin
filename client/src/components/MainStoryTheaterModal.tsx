@@ -286,6 +286,26 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    const claimDialogFocus = () => {
+      const root = dialogRootRef.current;
+      if (!root) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !root.contains(active)) {
+        active.blur();
+      }
+      if (!root.contains(document.activeElement)) {
+        root.focus({ preventScroll: true });
+      }
+    };
+    claimDialogFocus();
+    const rafId = window.requestAnimationFrame(claimDialogFocus);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [open, nodeId]);
+
+  useEffect(() => {
+    if (!open) return;
     const onStorage = (ev: StorageEvent) => {
       if (ev.key === VN_AUTO_SPEED_STORAGE_KEY) {
         setAutoSpeed(loadVnAutoSpeed());
@@ -859,7 +879,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         !ev.repeat &&
         (ev.key === ' ' || ev.key === 'Enter')
       ) {
-        if (isInteractiveControlTarget(ev.target)) {
+        if (
+          ev.target instanceof Node &&
+          dialogRootRef.current?.contains(ev.target) &&
+          isInteractiveControlTarget(ev.target)
+        ) {
           return;
         }
         ev.preventDefault();
@@ -878,7 +902,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         !ev.repeat &&
         (ev.key === ' ' || ev.key === 'Enter')
       ) {
-        if (isInteractiveControlTarget(ev.target)) {
+        if (
+          ev.target instanceof Node &&
+          dialogRootRef.current?.contains(ev.target) &&
+          isInteractiveControlTarget(ev.target)
+        ) {
           return;
         }
         ev.preventDefault();
@@ -1044,9 +1072,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     <>
       <div
         ref={dialogRootRef}
+        tabIndex={-1}
         data-px-theme="cabin"
         data-no-scrim="true"
-        className="pointer-events-none fixed inset-0 z-[45] select-none"
+        className="pointer-events-none fixed inset-0 z-[45] select-none outline-none"
         role="dialog"
         aria-modal="false"
         aria-label={`大世界实机主线对话：${node.title}`}

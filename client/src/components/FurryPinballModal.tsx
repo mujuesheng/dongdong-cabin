@@ -3427,9 +3427,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         </div>
 
         {/* Main Content: Side-by-Side Table Canvas + Compact Arcade Control Deck */}
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 overflow-hidden p-2 sm:flex-row sm:items-stretch">
+        <div className="flex min-h-0 flex-1 flex-col items-stretch justify-center gap-2.5 overflow-hidden p-2 sm:flex-row sm:items-stretch">
           {/* Left: 460×660 Neon Pinball Canvas Cabinet (Zero-Scroll Fit in Windowed & Fullscreen!) */}
-          <div className="px-arcade-stage">
+          <div className="px-arcade-stage w-full min-h-[240px] sm:min-h-0">
             <div
               className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050512] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as React.CSSProperties}
@@ -3589,7 +3589,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           </div>
 
           {/* Right: Compact Telemetry HUD & Interactive Tactile Controls (Zero-Scroll at 1280×610) */}
-          <div className="flex w-full shrink-0 flex-col justify-between gap-1.5 sm:w-[290px] min-h-0 overflow-y-auto">
+          <div className="flex w-full shrink-0 flex-col justify-between gap-1.5 max-sm:max-h-[34%] sm:w-[290px] min-h-0 overflow-y-auto">
             {/* Scoreboard Card */}
             <div className="px-card p-1.5">
               <div className="flex items-center justify-between text-[11px] font-bold">

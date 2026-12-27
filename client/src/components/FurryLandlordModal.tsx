@@ -3000,7 +3000,7 @@ export function FurryLandlordModal({
           /* ACTIVE FELT CARD TABLE                                            */
           /* ================================================================= */
           <div
-            className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
+            className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto sm:overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
             onContextMenu={(e) => {
               e.preventDefault();
               if (phase === 'playing' && selectedIds.size > 0) {

@@ -91,19 +91,19 @@ function getLandmarkInitialSpawn(
 
   if (zone === 'school' && spawnFromZone === 'school_interior') {
     rawX = 320;
-    rawY = 262;
+    rawY = 288;
     rawPetX = 294;
-    rawPetY = 266;
+    rawPetY = 292;
   } else if (zone === 'zhaosheng' && spawnFromZone === 'zhaosheng_interior') {
-    rawX = 338;
-    rawY = 266;
-    rawPetX = 364;
-    rawPetY = 270;
+    rawX = 336;
+    rawY = 290;
+    rawPetX = 362;
+    rawPetY = 294;
   } else if (zone === 'fortress' && spawnFromZone === 'fortress_interior') {
     rawX = 286;
-    rawY = 266;
+    rawY = 288;
     rawPetX = 260;
-    rawPetY = 270;
+    rawPetY = 292;
   } else if (zone === 'school') {
     // Nudge school spawn slightly right/up away from the bottom-left 「系统设置」 HUD button
     rawX = 186;
@@ -332,12 +332,12 @@ function getLandmarkDoorwayTarget(zone: StoryLandmarkZone): {
   zone: WorldZone;
 } {
   if (zone === 'school') {
-    return { x: 320, y: 238, maxDist: 44, zone: 'school_interior' };
+    return { x: 320, y: 262, maxDist: 22, zone: 'school_interior' };
   }
   if (zone === 'zhaosheng') {
-    return { x: 320, y: 244, maxDist: 56, zone: 'zhaosheng_interior' };
+    return { x: 336, y: 264, maxDist: 22, zone: 'zhaosheng_interior' };
   }
-  return { x: 286, y: 246, maxDist: 48, zone: 'fortress_interior' };
+  return { x: 286, y: 262, maxDist: 22, zone: 'fortress_interior' };
 }
 
 export function PixelStoryLandmarkHub({
@@ -660,7 +660,7 @@ export function PixelStoryLandmarkHub({
     startPlayerAction({
       kind: 'coin_toss',
       x: 246,
-      y: 294,
+      y: 299,
       facing: 'right',
       startedAt: now,
       durationMs: 1100,
@@ -668,7 +668,7 @@ export function PixelStoryLandmarkHub({
       secondaryLabel: '每日打卡 +10蜜罐币',
       propId: 'plazaFountain',
     });
-    vfxRef.current.spawnCoinToss(246, 294, 272, 266);
+    vfxRef.current.spawnCoinToss(246, 299, 272, 266);
     setFountainWishPrompt(true);
     if (fountainPromptTimerRef.current !== null) {
       window.clearTimeout(fountainPromptTimerRef.current);
@@ -865,7 +865,7 @@ export function PixelStoryLandmarkHub({
           soundEngine.playHeal();
           startPlayerAction({
             kind: 'warm_hands',
-            x: 510,
+            x: 506,
             y: 294,
             facing: 'right',
             startedAt: now,
@@ -881,7 +881,7 @@ export function PixelStoryLandmarkHub({
           startPlayerAction({
             kind: 'bell_ring',
             x: 248,
-            y: 268,
+            y: 270,
             facing: 'left',
             startedAt: now,
             durationMs: 650,

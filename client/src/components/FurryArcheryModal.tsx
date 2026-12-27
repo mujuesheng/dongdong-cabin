@@ -2115,10 +2115,13 @@ export function FurryArcheryModal({
     const finishMatch = (st: EngineState) => {
       const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
       const settlementCoins = st.totalHits === 0 || st.score < 100 ? 0 : medal.coins;
-      st.matchCoins = settlementCoins;
+      let grantedSettlementCoins = 0;
       if (settlementCoins > 0) {
-        addTownHoneyCoins(settlementCoins);
+        const beforeCoins = getTownHoneyCoins();
+        const afterCoins = addTownHoneyCoins(settlementCoins);
+        grantedSettlementCoins = Math.max(0, afterCoins - beforeCoins);
       }
+      st.matchCoins = grantedSettlementCoins;
 
       const prevBest = loadBestRecord();
       const nextBest: ArcheryBestRecord = {
@@ -2132,9 +2135,11 @@ export function FurryArcheryModal({
       st.phase = 'finished';
       st.phaseEnteredAt = performance.now();
       st.lastCallout =
-        settlementCoins > 0
-          ? `${medal.title} · 奖励 +${settlementCoins} 蜜罐币`
-          : `${medal.title} · 命中不足，未获结算奖励`;
+        grantedSettlementCoins > 0
+          ? `${medal.title} · 奖励 +${grantedSettlementCoins} 蜜罐币`
+          : settlementCoins > 0
+            ? `${medal.title} · 蜜罐钱包已达上限`
+            : `${medal.title} · 命中不足，未获结算奖励`;
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.3, CANVAS_H * 0.45, 24);
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.7, CANVAS_H * 0.45, 24);
       playSfx(() => soundEngine.playSecretUnlock());
@@ -2322,14 +2327,17 @@ export function FurryArcheryModal({
               const pts = p.points;
               st.score += pts;
               st.roundScore += pts;
+              let grantedInstant = 0;
               if (coinGrant > 0) {
                 p.coinAwarded = true;
-                st.instantCoins += coinGrant;
-                addTownHoneyCoins(coinGrant);
+                const beforeCoins = getTownHoneyCoins();
+                const afterCoins = addTownHoneyCoins(coinGrant);
+                grantedInstant = Math.max(0, afterCoins - beforeCoins);
+                st.instantCoins += grantedInstant;
               }
               st.lastCallout =
-                coinGrant > 0
-                  ? `穿透星穹皇冠环！+${pts} 分 · +${coinGrant} 蜜罐币 · 箭矢星光增幅×1.5`
+                grantedInstant > 0
+                  ? `穿透星穹皇冠环！+${pts} 分 · +${grantedInstant} 蜜罐币 · 箭矢星光增幅×1.5`
                   : `穿透星穹皇冠环！+${pts} 分 · 箭矢星光增幅×1.5`;
               pushPopup(
                 st,
@@ -2337,7 +2345,7 @@ export function FurryArcheryModal({
                 p.y - 12,
                 `★ 星环增幅 +${pts}`,
                 '#fde047',
-                coinGrant > 0 ? `+${coinGrant} 蜜罐币` : '星光增幅×1.5'
+                grantedInstant > 0 ? `+${grantedInstant} 蜜罐币` : '星光增幅×1.5'
               );
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.35, 0.52);
               pushParticles(st, p.x, p.y, ['#fde047', '#ffffff', '#38bdf8'], 14, 150);
@@ -2356,24 +2364,27 @@ export function FurryArcheryModal({
               const pts = p.points;
               st.score += pts;
               st.roundScore += pts;
+              let grantedInstant = 0;
               if (coinGrant > 0) {
                 p.coinAwarded = true;
-                st.instantCoins += coinGrant;
-                addTownHoneyCoins(coinGrant);
+                const beforeCoins = getTownHoneyCoins();
+                const afterCoins = addTownHoneyCoins(coinGrant);
+                grantedInstant = Math.max(0, afterCoins - beforeCoins);
+                st.instantCoins += grantedInstant;
               }
               st.shakeTimer = 0.22;
               st.shakeIntensity = 4;
               st.lastCallout =
-                coinGrant > 0
-                  ? `击中黄金蜜罐！立得 +${coinGrant} 蜜罐币 (+${pts} 分)`
+                grantedInstant > 0
+                  ? `击中黄金蜜罐！立得 +${grantedInstant} 蜜罐币 (+${pts} 分)`
                   : `击中黄金蜜罐！+${pts} 分`;
               pushPopup(
                 st,
                 p.x,
                 p.y - 12,
-                coinGrant > 0 ? `★ +${coinGrant} 蜜罐币!` : `★ 黄金蜜罐 +${pts}`,
+                grantedInstant > 0 ? `★ +${grantedInstant} 蜜罐币!` : `★ 黄金蜜罐 +${pts}`,
                 '#fde047',
-                coinGrant > 0 ? `+${pts} 分` : undefined
+                grantedInstant > 0 ? `+${pts} 分` : undefined
               );
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.45, 0.55);
               pushVfx(st, 'critImpact', p.x, p.y, '#fbbf24', '#ffffff', 1.15, 0.36, arrow.angle);
@@ -2394,14 +2405,17 @@ export function FurryArcheryModal({
               const pts = p.points;
               st.score += pts;
               st.roundScore += pts;
+              let grantedInstant = 0;
               if (coinGrant > 0) {
                 p.coinAwarded = true;
-                st.instantCoins += coinGrant;
-                addTownHoneyCoins(coinGrant);
+                const beforeCoins = getTownHoneyCoins();
+                const afterCoins = addTownHoneyCoins(coinGrant);
+                grantedInstant = Math.max(0, afterCoins - beforeCoins);
+                st.instantCoins += grantedInstant;
               }
               st.lastCallout =
-                coinGrant > 0
-                  ? `穿射红苹果！+${pts} 分 · +${coinGrant} 蜜罐币`
+                grantedInstant > 0
+                  ? `穿射红苹果！+${pts} 分 · +${grantedInstant} 蜜罐币`
                   : `穿射红苹果！+${pts} 分`;
               pushPopup(
                 st,
@@ -2409,7 +2423,7 @@ export function FurryArcheryModal({
                 p.y - 10,
                 `◆ 穿果 +${pts}`,
                 '#fca5a5',
-                coinGrant > 0 ? `+${coinGrant} 蜜罐币` : undefined
+                grantedInstant > 0 ? `+${grantedInstant} 蜜罐币` : undefined
               );
               pushVfx(st, 'critImpact', p.x, p.y, '#ef4444', '#fef08a', 1.0, 0.34, arrow.angle);
               pushParticles(st, p.x, p.y, ['#ef4444', '#fef2f2', '#4ade80'], 12, 130);
@@ -3038,10 +3052,10 @@ export function FurryArcheryModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
+            <div className="px-arcade-stage min-h-[240px] w-full sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -3287,7 +3301,7 @@ export function FurryArcheryModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 md:w-[228px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[228px]">
             {/* Score & Best Record */}
             <div className="px-card p-2">
               <div className="flex items-center justify-between">

@@ -1430,6 +1430,10 @@ export function CabinPage() {
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     window.addEventListener('pagehide', onBeforeUnload);
+    const onMuralChanged = () => {
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
+    };
+    window.addEventListener('dongdong:mural-changed', onMuralChanged);
     const unsubPrepareQuit = onDesktopPrepareQuit(async () => {
       saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
       if (!showTitleScreenRef.current || hasAnyPopulatedSaveSlot()) {
@@ -1439,6 +1443,7 @@ export function CabinPage() {
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
       window.removeEventListener('pagehide', onBeforeUnload);
+      window.removeEventListener('dongdong:mural-changed', onMuralChanged);
       unsubPrepareQuit();
     };
   }, []);
@@ -2793,6 +2798,7 @@ export function CabinPage() {
               onClose={() => {
                 setMuralOpen(false);
                 refreshAchievements();
+                saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
               }}
             />
           </Suspense>

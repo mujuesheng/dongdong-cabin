@@ -14,7 +14,6 @@
 
 import { EDITION } from './editionConfig';
 import {
-  addTownHoneyCoins,
   getTownHoneyCoins,
   loadTownMeta,
   tryAddTownHoneyCoins,
@@ -693,6 +692,8 @@ export interface GameplayLoopState {
   equippedMealFromCookedPantry?: boolean;
   /** Monotonic count of how many times a dungeon bento meal has been equipped from pantry. */
   mealsEquippedCount?: number;
+  /** Local date (`YYYY-MM-DD`) when a dungeon bento meal was most recently equipped from pantry. */
+  lastMealEquippedDate?: string;
   /** Built Town Prosperity Coin-Sink projects. */
   builtProjects: ProsperityProjectId[];
   /** Claimed Main Story Chapter IDs (1..5). */
@@ -721,6 +722,7 @@ const DEFAULT_LOOP_STATE: GameplayLoopState = {
   equippedMealRecipeId: null,
   equippedMealRecipeName: null,
   mealsEquippedCount: 0,
+  lastMealEquippedDate: '',
   builtProjects: [],
   claimedChapters: [],
   migratedLegacyPantry: false,
@@ -967,6 +969,8 @@ export function loadGameplayLoopState(): GameplayLoopState {
           : equippedMealBuffId
             ? 1
             : 0,
+      lastMealEquippedDate:
+        typeof parsed?.lastMealEquippedDate === 'string' ? parsed.lastMealEquippedDate : '',
       builtProjects: sanitizeBuiltProjects(parsed?.builtProjects),
       claimedChapters: sanitizeClaimedChapters(parsed?.claimedChapters),
       migratedLegacyPantry: Boolean(parsed?.migratedLegacyPantry),
@@ -1093,6 +1097,21 @@ export function getDailyLoopStreakSummary(now: Date = new Date()): DailyLoopStre
   return computeDailyLoopSummaryFromState(st, now);
 }
 
+/** Projects the Daily Loop Streak summary as if `pillar` is recorded at `now` without writing storage. */
+export function getProjectedDailyLoopStreakSummary(
+  pillar: DailyLoopPillarId,
+  now: Date = new Date()
+): DailyLoopStreakSummary {
+  const st = loadGameplayLoopState();
+  const clone: GameplayLoopState = {
+    ...st,
+    dailyLoopCategories: [...(st.dailyLoopCategories ?? [])],
+    dailyComboClaimedTiers: [...(st.dailyComboClaimedTiers ?? [])],
+  };
+  applyDailyLoopPillarOnState(clone, pillar, now);
+  return computeDailyLoopSummaryFromState(clone, now);
+}
+
 /** Records a completed gameplay loop pillar for today and advances the consecutive-day streak. */
 export function recordDailyLoopPillar(
   pillar: DailyLoopPillarId,
@@ -1142,6 +1161,8 @@ export function claimDailyLoopComboBonus(
     };
   }
 
+  const prevDailyLoopDate = st.dailyLoopDate;
+  const prevClaimedTiers = [...(st.dailyComboClaimedTiers ?? [])];
   const todayKey = getLoopLocalDateKey(now);
   st.dailyLoopDate = todayKey;
   st.dailyComboClaimedTiers = Array.from(
@@ -1159,14 +1180,27 @@ export function claimDailyLoopComboBonus(
   }
 
   const coinsEarned = Math.round(tier.bonusCoins * currentSummary.effectiveDailyMult);
-  const coinsTotal = addTownHoneyCoins(coinsEarned);
+  const credit = tryAddTownHoneyCoins(coinsEarned, { skipArcadeMultiplier: true });
+  if (!credit.ok) {
+    st.dailyLoopDate = prevDailyLoopDate;
+    st.dailyComboClaimedTiers = prevClaimedTiers;
+    saveGameplayLoopState(st);
+    return {
+      ok: false,
+      reason: 'save_failed',
+      tier,
+      coinsEarned: 0,
+      coinsTotal: credit.coins,
+      summary: currentSummary,
+    };
+  }
   const nextSummary = computeDailyLoopSummaryFromState(st, now);
 
   return {
     ok: true,
     tier,
-    coinsEarned,
-    coinsTotal,
+    coinsEarned: credit.appliedDelta,
+    coinsTotal: credit.coins,
     summary: nextSummary,
   };
 }
@@ -1360,6 +1394,7 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   if (prevRecipeId !== recipe.id) {
     st.mealsEquippedCount = (st.mealsEquippedCount ?? 0) + 1;
   }
+  st.lastMealEquippedDate = getLoopLocalDateKey();
   if (!saveGameplayLoopState(st)) {
     return { ok: false };
   }
@@ -1684,8 +1719,8 @@ export function getMainStoryChapters(): readonly MainStoryChapter[] {
       title: '第四章 · 四域巡礼与羁绊满格',
       subtitle: '解锁全部外域 · 激活亲友终极特权',
       objective: '解锁 3 座外域小镇，或达成 2 位亲友满级羁绊 Lv.5',
-      current: friendsLv5 >= 2 ? 3 : Math.min(3, Math.max(unlockedTowns, friendsLv5)),
-      target: 3,
+      current: Math.min(6, Math.max(unlockedTowns * 2, friendsLv5 * 3)),
+      target: 6,
       rewardCoins: 380,
     },
     {
@@ -1717,12 +1752,20 @@ export function claimMainStoryChapterReward(chapter: number): {
     return { ok: false, rewardCoins: 0, coinsTotal: getTownHoneyCoins() };
   }
   const st = loadGameplayLoopState();
-  st.claimedChapters = [...st.claimedChapters, chapter];
+  const prevClaimedChapters = [...st.claimedChapters];
+  st.claimedChapters = [...prevClaimedChapters, chapter];
   if (!saveGameplayLoopState(st)) {
     return { ok: false, rewardCoins: 0, coinsTotal: getTownHoneyCoins() };
   }
-  const coinsTotal = addTownHoneyCoins(target.rewardCoins);
-  return { ok: true, rewardCoins: target.rewardCoins, coinsTotal };
+  const credit = tryAddTownHoneyCoins(target.rewardCoins, {
+    skipArcadeMultiplier: true,
+  });
+  if (!credit.ok) {
+    st.claimedChapters = prevClaimedChapters;
+    saveGameplayLoopState(st);
+    return { ok: false, rewardCoins: 0, coinsTotal: credit.coins };
+  }
+  return { ok: true, rewardCoins: credit.appliedDelta, coinsTotal: credit.coins };
 }
 
 // ============================================================================

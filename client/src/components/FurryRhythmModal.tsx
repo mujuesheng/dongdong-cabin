@@ -3408,7 +3408,7 @@ export function FurryRhythmModal({
 
         {/* Main 720x520 Canvas Stage */}
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2">
-          <div className="px-arcade-stage min-h-[200px] w-full md:min-h-0">
+          <div className="px-arcade-stage min-h-[200px] w-full sm:min-h-0">
             <div
               className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]"
               style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}

@@ -1472,6 +1472,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       }
     };
   }, []);
+  const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const liveRef = useRef({
     playerX: 118,
     playerY: 294,
@@ -1915,7 +1916,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             zooClearedRef.current,
             stageExtras
           );
-          drawZoneStoryAndLoreOverlays(ctx, 'zoo_plaza', now / 1000);
+          drawZoneStoryAndLoreOverlays(ctx, 'zoo_plaza', now / 1000, hoverPtRef.current);
           ctx.restore();
         }
       }
@@ -2014,6 +2015,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     if (rect.width <= 0 || rect.height <= 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
+    hoverPtRef.current = { x, y };
     if (x >= 196 && x <= 444 && y >= 40 && y <= 274) setHovered('zooGate');
     else if (x >= 504 && x <= 616 && y >= 132 && y <= 276) setHovered('ticketBooth');
     else if (x >= 106 && x <= 190 && y >= 132 && y <= 270) setHovered('notice');
@@ -2039,6 +2041,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             height={H * 2}
             onClick={handleCanvasClick}
             onMouseMove={handleMouseMove}
+            onMouseLeave={() => {
+              hoverPtRef.current = null;
+              setHovered(null);
+            }}
             className={`pixel-art block h-full w-full ${hovered ? 'cursor-pointer' : 'cursor-default'}`}
             style={{ imageRendering: 'pixelated' }}
           />

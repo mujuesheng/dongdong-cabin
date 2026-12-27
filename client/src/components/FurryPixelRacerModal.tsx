@@ -3085,7 +3085,7 @@ export function FurryPixelRacerModal({
         {/* Main Content Body */}
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:grid sm:grid-cols-[minmax(0,1fr)_220px] sm:grid-rows-[minmax(0,1fr)] sm:items-stretch sm:overflow-hidden">
           {/* Left Canvas Stage + Compact On-Screen Controls */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-stretch justify-center gap-1.5 sm:h-full">
+          <div className="flex min-h-[240px] min-w-0 flex-1 shrink-0 flex-col items-stretch justify-center gap-1.5 sm:h-full sm:min-h-0 sm:shrink">
             <div
               className="relative flex min-h-[200px] w-full flex-1 items-center justify-center overflow-hidden sm:min-h-0"
               style={{ containerType: 'size', flex: '1 1 0px' }}

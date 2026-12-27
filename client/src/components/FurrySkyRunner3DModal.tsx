@@ -18,7 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CharacterConfig, CharacterSpecies } from '../lib/character';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -2215,9 +2215,14 @@ export function FurrySkyRunner3DModal({
         const totalCoins = hasGenuineProgress
           ? Math.min(120, Math.max(3, distCoins + crystalCoins + scoreCoins))
           : 0;
-        sim.coinsEarnedRun = totalCoins;
-        sim.walletCoins =
-          totalCoins > 0 ? addTownHoneyCoins(totalCoins) : getTownHoneyCoins();
+        if (totalCoins > 0) {
+          const credit = tryAddTownHoneyCoins(totalCoins);
+          sim.coinsEarnedRun = credit.ok ? credit.appliedDelta : 0;
+          sim.walletCoins = credit.coins;
+        } else {
+          sim.coinsEarnedRun = 0;
+          sim.walletCoins = getTownHoneyCoins();
+        }
       }
 
       playSfx(() => soundEngine.playHurt());

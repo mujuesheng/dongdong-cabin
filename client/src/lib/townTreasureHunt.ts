@@ -7,7 +7,7 @@
  * town wallet (`addTownHoneyCoins`) upon solving the 4-symbol Star Lock.
  */
 
-import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from './townEconomy';
 import type { WorldZone } from './world';
 
 export const TREASURE_HUNT_STORAGE_KEY = 'dongdong_treasure_hunt_v1';
@@ -291,13 +291,25 @@ export function attemptTreasureUnlock(
     };
   }
 
-  const coinsTotal = addTownHoneyCoins(TREASURE_REWARD_COINS);
+  const credit = tryAddTownHoneyCoins(TREASURE_REWARD_COINS, {
+    skipArcadeMultiplier: true,
+  });
+  if (!credit.ok) {
+    saveTreasureHuntState(state);
+    return {
+      ok: false,
+      message: '钱包存档写入失败，请稍后重试解锁秘宝！',
+      coinsEarned: 0,
+      coinsTotal: credit.coins,
+      state,
+    };
+  }
 
   return {
     ok: true,
     alreadySolved: false,
-    coinsEarned: TREASURE_REWARD_COINS,
-    coinsTotal,
+    coinsEarned: credit.appliedDelta,
+    coinsTotal: credit.coins,
     state: nextState,
   };
 }

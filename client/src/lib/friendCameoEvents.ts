@@ -10,7 +10,7 @@
 
 import { EDITION } from './editionConfig';
 import { awardFriendBondXp, type FriendBondId } from './friendBonding';
-import { addTownHoneyCoins } from './townEconomy';
+import { tryAddTownHoneyCoins } from './townEconomy';
 import { recordDailyLoopPillar } from './townGameplayLoop';
 import type { PortraitExpression } from '../components/PixelPortrait';
 import type { PixelUiIconName } from '../components/PixelUiIcons';
@@ -72,6 +72,7 @@ export interface FriendCameoSaveState {
 }
 
 export interface TriggerCameoResult {
+  readonly ok?: boolean;
   readonly cameo: FriendCameoDef;
   readonly lines: readonly FriendCameoDialogueLine[];
   readonly isFirstDiscovery: boolean;
@@ -977,8 +978,25 @@ export function triggerFriendCameo(
   let rewardBondXp = 0;
   const bondedFriendIds: FriendBondId[] = [];
   if (isFirstDiscovery && persisted) {
-    addTownHoneyCoins(CAMEO_FIRST_REWARD_COINS);
-    rewardCoins = CAMEO_FIRST_REWARD_COINS;
+    const credit = tryAddTownHoneyCoins(CAMEO_FIRST_REWARD_COINS, {
+      skipArcadeMultiplier: true,
+    });
+    if (!credit.ok) {
+      saveFriendCameoSave(prev);
+      return {
+        ok: false,
+        cameo,
+        lines: isSecretVariant && cameo.secretLines ? cameo.secretLines : cameo.defaultLines,
+        isFirstDiscovery: false,
+        isSecretVariant,
+        rewardCoins: 0,
+        totalDiscovered: prev.discoveredIds.length,
+        rewardBondXp: 0,
+        bondedFriendIds: [],
+        totalCameos: FRIEND_CAMEO_DEFS.length,
+      };
+    }
+    rewardCoins = credit.appliedDelta;
 
     const participants = Array.from(
       new Set<FriendBondId>(
@@ -1006,6 +1024,7 @@ export function triggerFriendCameo(
   }
 
   return {
+    ok: persisted,
     cameo,
     lines: isSecretVariant && cameo.secretLines ? cameo.secretLines : cameo.defaultLines,
     isFirstDiscovery: isFirstDiscovery && persisted,

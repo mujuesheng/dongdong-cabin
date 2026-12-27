@@ -7,7 +7,7 @@
  */
 
 import { EDITION } from './editionConfig';
-import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
+import { tryAddTownHoneyCoins } from './townEconomy';
 import { recordDailyLoopPillar } from './townGameplayLoop';
 
 export const ARCADE_META_STORAGE_KEY = 'dongdong_arcade_meta_v1';
@@ -335,12 +335,17 @@ export function claimDailyArcadeChallenge(
     };
   }
 
-  const coinsBefore = getTownHoneyCoins();
-  const coinsAfter = addTownHoneyCoins(DAILY_ARCADE_CHALLENGE_REWARD, {
+  const credit = tryAddTownHoneyCoins(DAILY_ARCADE_CHALLENGE_REWARD, {
     forceArcadeMultiplier: true,
   });
-  const awardedCoins =
-    coinsAfter > coinsBefore ? coinsAfter - coinsBefore : DAILY_ARCADE_CHALLENGE_REWARD;
+  if (!credit.ok) {
+    saveArcadeMeta(state);
+    return {
+      ok: false,
+      reward: 0,
+      alreadyClaimed: false,
+    };
+  }
   try {
     recordDailyLoopPillar('arcade');
   } catch {
@@ -349,7 +354,7 @@ export function claimDailyArcadeChallenge(
 
   return {
     ok: true,
-    reward: awardedCoins,
+    reward: credit.appliedDelta,
     alreadyClaimed: false,
   };
 }

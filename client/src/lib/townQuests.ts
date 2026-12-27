@@ -17,16 +17,17 @@ import { loadFriendBondState } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
 import { getTodayDateKey, loadPetBondState } from './petBonding';
 import { hasAnyPopulatedSaveSlot } from './saveSlotManager';
-import { loadCookingState } from './townCooking';
+import { loadCookingState, loadKitchenMastery } from './townCooking';
 import {
-  addTownHoneyCoins,
   getTownHoneyCoins,
   loadTownMeta,
+  tryAddTownHoneyCoins,
 } from './townEconomy';
 import {
   SEAFOOD_RECIPE_IDS,
   getActiveFriendPerks,
   getDailyLoopStreakSummary,
+  getProjectedDailyLoopStreakSummary,
   loadGameplayLoopState,
   recordDailyLoopPillar,
 } from './townGameplayLoop';
@@ -60,7 +61,33 @@ const ARCADE_PROGRESS_KEYS = [
   'dongdong_mahjong_best_v1',
   'dongdong_minesweeper_best_v1',
   'dongdong_anomaly_train_v1',
+  'dongdong_blackjack_best_v1',
+  'dongdong_landlord_stats_v1',
+  'dongdong_liars_bar_stats_v1',
+  'dongdong_memory_best_v1',
+  'dongdong_pinball_best',
+  'dongdong_cipher_vault_v1',
+  'dongdong_csquiz_best_v1',
+  'dongdong_demidovich_progress_v1',
+  'dongdong_lc100_save_v1',
+  'dongdong_gaokao_academy_v1',
 ] as const;
+
+const EXPLORE_LANDMARK_ACTIVITY_IDS: ReadonlySet<string> = new Set([
+  'seaside_latte',
+  'coral_coconut',
+  'maple_taiyaki',
+  'aurora_cocoa',
+  'observatory_wish',
+]);
+
+function isExploreLandmarkActivityId(activityId: string): boolean {
+  return (
+    EXPLORE_LANDMARK_ACTIVITY_IDS.has(activityId) ||
+    activityId.startsWith('landmark_') ||
+    (activityId.startsWith('story_') && activityId.endsWith('_checkin'))
+  );
+}
 
 export type DailyQuestAction =
   | 'pet'
@@ -471,7 +498,8 @@ function readDailyActivityCount(todayKey: string): number {
       return 0;
     }
     let total = 0;
-    for (const val of Object.values(parsed.counts)) {
+    for (const [activityId, val] of Object.entries(parsed.counts)) {
+      if (!isExploreLandmarkActivityId(activityId)) continue;
       total += toSafeNonNegInt(val, 0);
     }
     return total;
@@ -549,9 +577,9 @@ function readLiveCounters(todayKey: string, now: Date = new Date()): {
   const discoveredStars = Array.isArray(townMeta.discoveredStars)
     ? townMeta.discoveredStars.length
     : 0;
-  const equippedMealSnapshot = toSafeNonNegInt(
-    loopState.mealsEquippedCount ?? (loopState.equippedMealBuffId ? 1 : 0),
-    0
+  const equippedMealSnapshot = Math.max(
+    toSafeNonNegInt(loopState.mealsEquippedCount, 0),
+    loopState.equippedMealBuffId !== null ? 1 : 0
   );
   const dailyActivityCount = readDailyActivityCount(todayKey);
   const arcadeRecordSignature = readArcadeRecordSignature();
@@ -654,6 +682,23 @@ function createFreshDailyRecord(todayKey: string, now: Date = new Date()): Store
     readLiveCounters(todayKey, now);
   const todayHotSpringSoaks = readDailyActivityCountById(todayKey, 'hotspring_soak');
   const todayFarmHarvests = getTodayFarmHarvestCount(now.getTime());
+  const townMeta = loadTownMeta();
+  const loopState = loadGameplayLoopState();
+  const kitchenMastery = loadKitchenMastery();
+
+  let todaySeafoodCooked = 0;
+  for (const rid of SEAFOOD_RECIPE_IDS) {
+    const rec = kitchenMastery[rid];
+    if (rec && rec.lastCookedAt > 0 && getTodayDateKey(new Date(rec.lastCookedAt)) === todayKey) {
+      todaySeafoodCooked += 1;
+    }
+  }
+  const todayGachaSpins =
+    townMeta.lastGachaSpinDate === todayKey
+      ? toSafeNonNegInt(townMeta.dailyGachaSpins, 0)
+      : 0;
+  const hasEquippedBentoToday =
+    loopState.equippedMealBuffId !== null || loopState.lastMealEquippedDate === todayKey;
 
   // Credit actions already completed earlier today before the board was opened
   const adjustedBaseline: DailyQuestBaseline = {
@@ -668,6 +713,18 @@ function createFreshDailyRecord(todayKey: string, now: Date = new Date()): Store
     cookedDishes: todayLoopPillars.includes('cooking')
       ? Math.max(0, baseline.cookedDishes - 1)
       : baseline.cookedDishes,
+    seafoodCooked:
+      todaySeafoodCooked > 0
+        ? Math.max(0, (baseline.seafoodCooked ?? 0) - todaySeafoodCooked)
+        : baseline.seafoodCooked,
+    gachaSpins:
+      todayGachaSpins > 0
+        ? Math.max(0, baseline.gachaSpins - todayGachaSpins)
+        : baseline.gachaSpins,
+    equippedMealSnapshot: hasEquippedBentoToday
+      ? Math.max(0, (baseline.equippedMealSnapshot ?? 0) - 1)
+      : baseline.equippedMealSnapshot,
+    dailyActivityCount: 0,
     hotSpringSoaks:
       todayHotSpringSoaks > 0
         ? Math.max(0, baseline.hotSpringSoaks - todayHotSpringSoaks)
@@ -922,9 +979,8 @@ function computeQuestDelta(
       (live.friendGifts ?? 0) - (baseline.friendGifts ?? 0)
     );
     const farmDelta = Math.max(0, live.farmHarvests - baseline.farmHarvests);
-    const dishDelta = Math.max(0, live.cookedDishes - baseline.cookedDishes);
     const friendGiftPillar = todayLoopPillars.includes('friend_gift') ? 1 : 0;
-    return Math.max(giftDelta, farmDelta, dishDelta, friendGiftPillar);
+    return Math.max(giftDelta, farmDelta, friendGiftPillar);
   }
 
   if (def.id === 'bounty_dungeon_bento') {
@@ -1181,7 +1237,15 @@ export function claimDailyQuest(
     };
   }
 
-  const rewardMult = getDailyQuestBonusBreakdown(now).totalMult;
+  const friendPerkMult = getActiveFriendPerks().dailyQuestRewardMult;
+  const projectedLoopSummary = getProjectedDailyLoopStreakSummary('daily_quest', now);
+  const rewardMult = Number(
+    (
+      friendPerkMult *
+      projectedLoopSummary.prosperityDailyMult *
+      projectedLoopSummary.streakBonusMult
+    ).toFixed(4)
+  );
   const baseReward = DAILY_QUEST_MAP[targetQuest.id]?.rewardCoins ?? targetQuest.def.rewardCoins;
   const coinsEarned = Math.round(baseReward * rewardMult);
 
@@ -1204,15 +1268,26 @@ export function claimDailyQuest(
     };
   }
 
-  const coinsTotal = addTownHoneyCoins(coinsEarned);
+  const credit = tryAddTownHoneyCoins(coinsEarned, { skipArcadeMultiplier: true });
+  if (!credit.ok) {
+    saveDailyRecord(record);
+    return {
+      ok: false,
+      reason: 'storage_failed',
+      quest: targetQuest.def,
+      coinsEarned: 0,
+      coinsTotal: credit.coins,
+      board: currentBoard,
+    };
+  }
   const updatedSummary = recordDailyLoopPillar('daily_quest', now);
   const nextBoard = buildBoardState(nextRecord, live, updatedSummary.todayPillars, now);
 
   return {
     ok: true,
     quest: targetQuest.def,
-    coinsEarned,
-    coinsTotal,
+    coinsEarned: credit.appliedDelta,
+    coinsTotal: credit.coins,
     board: nextBoard,
   };
 }
@@ -1267,14 +1342,24 @@ export function claimDailyGrandChest(
     };
   }
 
-  const coinsTotal = addTownHoneyCoins(coinsEarned);
+  const credit = tryAddTownHoneyCoins(coinsEarned, { skipArcadeMultiplier: true });
+  if (!credit.ok) {
+    saveDailyRecord(record);
+    return {
+      ok: false,
+      reason: 'storage_failed',
+      coinsEarned: 0,
+      coinsTotal: credit.coins,
+      board: currentBoard,
+    };
+  }
   const updatedSummary = recordDailyLoopPillar('daily_quest', now);
   const nextBoard = buildBoardState(nextRecord, live, updatedSummary.todayPillars, now);
 
   return {
     ok: true,
-    coinsEarned,
-    coinsTotal,
+    coinsEarned: credit.appliedDelta,
+    coinsTotal: credit.coins,
     board: nextBoard,
   };
 }

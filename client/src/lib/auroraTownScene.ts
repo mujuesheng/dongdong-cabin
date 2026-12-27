@@ -115,7 +115,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
     w: 106,
     h: 102,
     walkX: 214,
-    walkY: 278,
+    walkY: 283,
     tagX: 184,
     tagY: 156,
   },

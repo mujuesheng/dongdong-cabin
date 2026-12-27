@@ -1330,10 +1330,7 @@ class LyingFlatBgmEngine {
         this.rampParamSmooth(deck.gain.gain, now, 0, fade);
       }
     }
-    if (this.ctx && this.ctx.state === 'running') {
-      this.hiddenSuspendedCtx = false;
-      this.ctx.suspend().catch(() => {});
-    }
+    this.hiddenSuspendedCtx = false;
 
     this.emit();
   }

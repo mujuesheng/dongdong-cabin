@@ -5,6 +5,7 @@ import {
   FRIEND_BOND_PROFILES,
   FRIEND_BOND_THRESHOLDS,
   FRIEND_FAVORITE_DISHES,
+  FRIEND_KEEPSAKES,
   getFriendBondInfo,
   getFriendBondTimeline,
   getFriendKeepsake,
@@ -15,7 +16,7 @@ import {
   type FriendFavoriteDishMeta,
   type FriendKeepsakeDef,
 } from '../lib/friendBonding';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
   PixelPortrait,
@@ -82,9 +83,9 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     backdrop: 'starlit_attic',
     chapterTag: 'LV.5 羁绊回忆 · 午夜私藏唱片',
     keepsake: {
-      title: '黑胶星音金片',
-      subtitle: '永恒音律知己 · 东东亲签限定黑胶',
-      icon: 'musicbox',
+      title: FRIEND_KEEPSAKES.dongdong.name,
+      subtitle: '永恒音律知己 · 农场作物收益 +30%',
+      icon: FRIEND_KEEPSAKES.dongdong.icon,
       sceneTitle: '暖灯黑胶阁楼',
     },
     openingBeats: [
@@ -128,7 +129,7 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     finaleBeat: {
       expression: 'happy',
       moodLabel: '永恒知己',
-      text: '以后无论走过多少晴雨，小屋的暖灯与黑胶旋律都会一直亮着——这张亲签黑胶金片，就正式交给我的永恒音律知己啦！',
+      text: `以后无论走过多少晴雨，小屋的暖灯与黑胶旋律都会一直亮着——这枚${FRIEND_KEEPSAKES.dongdong.name}，就正式交给我的永恒音律知己啦！`,
     },
   },
   cuicuisha: {
@@ -136,9 +137,9 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     backdrop: 'seaside_pier',
     chapterTag: 'LV.5 羁绊回忆 · 蓝铃与潮声',
     keepsake: {
-      title: '星海蓝铃挂坠',
-      subtitle: '星海贴贴挚爱 · 脆脆鲨珍藏海盐铃铛',
-      icon: 'star',
+      title: FRIEND_KEEPSAKES.cuicuisha.name,
+      subtitle: '星海贴贴挚爱 · 游艺厅结算蜜罐币 +20%',
+      icon: FRIEND_KEEPSAKES.cuicuisha.icon,
       sceneTitle: '星海月光栈桥',
     },
     openingBeats: [
@@ -182,7 +183,7 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     finaleBeat: {
       expression: 'happy',
       moodLabel: '星海挚爱',
-      text: '耳边的小蓝铃铛每次叮当响，都是在替我记下和你并肩走过的风景——这枚星海蓝铃挂坠送给你，以后也要一直一起逛遍整个小镇呀！',
+      text: `耳边的小蓝铃铛每次叮当响，都是在替我记下和你并肩走过的风景——这枚${FRIEND_KEEPSAKES.cuicuisha.name}送给你，以后也要一直一起逛遍整个小镇呀！`,
     },
   },
   mingsu: {
@@ -190,9 +191,9 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     backdrop: 'midnight_ramen',
     chapterTag: 'LV.5 羁绊回忆 · 红帽与沸汤',
     keepsake: {
-      title: '流云秘制拉面碗',
-      subtitle: '深夜拉面铁杆 · 溟溯私藏夜市金碗',
-      icon: 'firework',
+      title: FRIEND_KEEPSAKES.mingsu.name,
+      subtitle: '深夜拉面铁杆 · 地牢冲刺冷却 -15% · 移速 +10%',
+      icon: FRIEND_KEEPSAKES.mingsu.icon,
       sceneTitle: '深夜暖帘吧台',
     },
     openingBeats: [
@@ -236,7 +237,7 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     finaleBeat: {
       expression: 'happy',
       moodLabel: '深夜铁杆',
-      text: '管它外面刮风下雨还是星光满天，只要吧台边还有你陪我并肩嗦面，就是最惬意的夜晚——这只流云秘制金碗，留作咱俩的专属暗号！',
+      text: `管它外面刮风下雨还是星光满天，只要吧台边还有你陪我并肩嗦面，就是最惬意的夜晚——这枚${FRIEND_KEEPSAKES.mingsu.name}，留作咱俩的专属暗号！`,
     },
   },
   xiaoyu: {
@@ -244,9 +245,9 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     backdrop: 'sunset_hotspring',
     chapterTag: 'LV.5 羁绊回忆 · 极光与暖雾',
     keepsake: {
-      title: '极光霜羽书签',
-      subtitle: '极光同行旅伴 · 萧羽亲赠冰蓝羽翎',
-      icon: 'winter',
+      title: FRIEND_KEEPSAKES.xiaoyu.name,
+      subtitle: '极光同行旅伴 · 每日悬赏任务奖励 +30%',
+      icon: FRIEND_KEEPSAKES.xiaoyu.icon,
       sceneTitle: '霜雪温泉露台',
     },
     openingBeats: [
@@ -290,7 +291,7 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     finaleBeat: {
       expression: 'happy',
       moodLabel: '极光旅伴',
-      text: '无论飞向多远的云海，只要想起小镇灯火与你递来的暖意，霜蓝羽翼就永远有归航的坐标——这枚极光霜羽书签，请替我好好珍藏！',
+      text: `无论飞向多远的云海，只要想起小镇灯火与你递来的暖意，霜蓝羽翼就永远有归航的坐标——这枚${FRIEND_KEEPSAKES.xiaoyu.name}，请替我好好珍藏！`,
     },
   },
   ramian: {
@@ -298,9 +299,9 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     backdrop: 'bamboo_pavilion',
     chapterTag: 'LV.5 羁绊回忆 · 十二时辰高汤',
     keepsake: {
-      title: '黄金音浪汤勺',
-      subtitle: '沸汤节拍搭档 · 拉面主厨传家秘勺',
-      icon: 'jukebox',
+      title: FRIEND_KEEPSAKES.ramian.name,
+      subtitle: '沸汤节拍搭档 · 料理售价 +25% · 厨房保底高星',
+      icon: FRIEND_KEEPSAKES.ramian.icon,
       sceneTitle: '竹影汤釜亭院',
     },
     openingBeats: [
@@ -344,7 +345,7 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     finaleBeat: {
       expression: 'happy',
       moodLabel: '沸汤搭档',
-      text: '耳机里的节拍、滚沸的高汤，再加上最懂味道的铁哥们——这把黄金音浪汤勺送你留念，拉面馆的暖灯永远为你留着！',
+      text: `耳机里的节拍、滚沸的高汤，再加上最懂味道的铁哥们——这把${FRIEND_KEEPSAKES.ramian.name}送你留念，拉面馆的暖灯永远为你留着！`,
     },
   },
   rf_cui: {
@@ -352,9 +353,9 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     backdrop: 'arcane_observatory',
     chapterTag: 'LV.5 羁绊回忆 · 弦音与星图',
     keepsake: {
-      title: '星弦共鸣徽章',
-      subtitle: '星弦共鸣知音 · 崔铭哲手绘星图印记',
-      icon: 'wand',
+      title: FRIEND_KEEPSAKES.rf_cui.name,
+      subtitle: '星弦共鸣知音 · 城镇繁荣建设享 8 折',
+      icon: FRIEND_KEEPSAKES.rf_cui.icon,
       sceneTitle: '星辉魔导观星台',
     },
     openingBeats: [
@@ -398,7 +399,7 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     finaleBeat: {
       expression: 'happy',
       moodLabel: '星弦知音',
-      text: '聚光灯会熄灭，魔药会用尽，唯独与知音共鸣过的星弦旋律会在每晚的风里轻声回响——这枚星弦共鸣徽章，赠予最懂星音的你。',
+      text: `聚光灯会熄灭，魔药会用尽，唯独与知音共鸣过的星弦旋律会在每晚的风里轻声回响——这枚${FRIEND_KEEPSAKES.rf_cui.name}，赠予最懂星音的你。`,
     },
   },
   lingxun: {
@@ -406,9 +407,9 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     backdrop: 'wind_hilltop',
     chapterTag: 'LV.5 羁绊回忆 · 风铃与微醺',
     keepsake: {
-      title: '风语苍龙铃',
-      subtitle: '风语微醺挚友 · 凌巽亲制清风挂铃',
-      icon: 'compass',
+      title: FRIEND_KEEPSAKES.lingxun.name,
+      subtitle: '风语微醺挚友 · 稀有鱼与星辉作物概率 +35%',
+      icon: FRIEND_KEEPSAKES.lingxun.icon,
       sceneTitle: '清风望月山丘',
     },
     openingBeats: [
@@ -452,7 +453,7 @@ const FRIEND_MEMORY_SCRIPTS: Readonly<Record<FriendBondId, FriendMemoryTheaterSc
     finaleBeat: {
       expression: 'happy',
       moodLabel: '风语挚友',
-      text: '清风无拘，旅途随心；往后每次奔波归来，知道酒馆吧台边与山丘风铃下都有你这位老友在，便是最好的时光——这枚风语苍龙铃，归你了。',
+      text: `清风无拘，旅途随心；往后每次奔波归来，知道酒馆吧台边与山丘风铃下都有你这位老友在，便是最好的时光——这枚${FRIEND_KEEPSAKES.lingxun.name}，归你了。`,
     },
   },
 };
@@ -474,10 +475,7 @@ export function loadUnlockedFriendMemories(): Partial<Record<FriendBondId, Frien
           ? Math.floor(obj.unlockedAt)
           : Date.now();
       const chosenBranch: 0 | 1 = obj.chosenBranch === 1 ? 1 : 0;
-      const keepsakeTitle =
-        typeof obj.keepsakeTitle === 'string' && obj.keepsakeTitle.trim()
-          ? obj.keepsakeTitle.trim()
-          : FRIEND_MEMORY_SCRIPTS[key].keepsake.title;
+      const keepsakeTitle = FRIEND_KEEPSAKES[key].name;
       out[key] = { unlockedAt, chosenBranch, keepsakeTitle };
     }
     return out;
@@ -497,7 +495,7 @@ function saveUnlockedFriendMemory(
   const existing = loadUnlockedFriendMemories();
   const prev = existing[friendId];
   const firstTime = !prev;
-  const keepsakeTitle = FRIEND_MEMORY_SCRIPTS[friendId].keepsake.title;
+  const keepsakeTitle = FRIEND_KEEPSAKES[friendId].name;
   const next: Partial<Record<FriendBondId, FriendMemoryRecord>> = {
     ...existing,
     [friendId]: {
@@ -1076,6 +1074,24 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     return () => window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
   }, [open, friendId]);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleSaveSlotChanged = () => {
+      syncedFriendIdRef.current = null;
+      completionSavedRef.current = false;
+      setStepIndex(0);
+      setChosenBranch(null);
+      setRevealSignal(0);
+      setAwardedCoins(0);
+      setAlreadyUnlockedBefore(false);
+      onClose();
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [open, onClose]);
+
   const isFinaleCard = stepIndex >= 6;
   const isChoiceStep = stepIndex === 3;
 
@@ -1115,12 +1131,47 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     ) {
       return;
     }
+    if (!getFriendBondInfo(friendId).isMax) {
+      setAwardedCoins(0);
+      return;
+    }
     completionSavedRef.current = true;
+    let prevRaw: string | null = null;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        prevRaw = window.localStorage.getItem(FRIEND_MEMORY_STORAGE_KEY);
+      }
+    } catch {
+      prevRaw = null;
+    }
     const branch: 0 | 1 = chosenBranch ?? 0;
     const { firstTime, persisted } = saveUnlockedFriendMemory(friendId, branch);
     if (firstTime && persisted) {
-      addTownHoneyCoins(MEMORY_FIRST_UNLOCK_REWARD_COINS);
-      setAwardedCoins(MEMORY_FIRST_UNLOCK_REWARD_COINS);
+      const credit = tryAddTownHoneyCoins(MEMORY_FIRST_UNLOCK_REWARD_COINS, {
+        skipArcadeMultiplier: true,
+      });
+      if (!credit.ok) {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            if (prevRaw === null) {
+              window.localStorage.removeItem(FRIEND_MEMORY_STORAGE_KEY);
+            } else {
+              window.localStorage.setItem(FRIEND_MEMORY_STORAGE_KEY, prevRaw);
+            }
+            window.dispatchEvent(
+              new CustomEvent(FRIEND_MEMORY_CHANGED_EVENT, {
+                detail: loadUnlockedFriendMemories(),
+              })
+            );
+          }
+        } catch {
+          // best-effort rollback
+        }
+        completionSavedRef.current = false;
+        setAwardedCoins(0);
+        return;
+      }
+      setAwardedCoins(credit.appliedDelta);
       soundEngine.playLevelUp();
     } else {
       setAwardedCoins(0);

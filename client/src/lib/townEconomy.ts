@@ -824,6 +824,8 @@ export interface TownMetaState {
   farmHarvests: number;
   hotSpringSoaks: number;
   gachaSpins: number;
+  lastGachaSpinDate?: string;
+  dailyGachaSpins?: number;
   gachaPityEpic: number;
   gachaPityLegendary: number;
 }
@@ -841,6 +843,8 @@ export const DEFAULT_TOWN_META: Readonly<TownMetaState> = {
   farmHarvests: 0,
   hotSpringSoaks: 0,
   gachaSpins: 0,
+  lastGachaSpinDate: '',
+  dailyGachaSpins: 0,
   gachaPityEpic: 0,
   gachaPityLegendary: 0,
 };
@@ -898,6 +902,8 @@ export function loadTownMeta(): TownMetaState {
     farmHarvests: 0,
     hotSpringSoaks: 0,
     gachaSpins: 0,
+    lastGachaSpinDate: '',
+    dailyGachaSpins: 0,
     gachaPityEpic: 0,
     gachaPityLegendary: 0,
   });
@@ -925,6 +931,8 @@ export function loadTownMeta(): TownMetaState {
       farmHarvests: toSafeNonNegInt(obj.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(obj.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(obj.gachaSpins, 0),
+      lastGachaSpinDate: typeof obj.lastGachaSpinDate === 'string' ? obj.lastGachaSpinDate : '',
+      dailyGachaSpins: toSafeNonNegInt(obj.dailyGachaSpins, 0),
       gachaPityEpic: toSafeNonNegInt(obj.gachaPityEpic, 0),
       gachaPityLegendary: toSafeNonNegInt(obj.gachaPityLegendary, 0),
     };
@@ -947,6 +955,8 @@ export function saveTownMeta(meta: TownMetaState): boolean {
       farmHarvests: toSafeNonNegInt(meta.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(meta.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(meta.gachaSpins, 0),
+      lastGachaSpinDate: typeof meta.lastGachaSpinDate === 'string' ? meta.lastGachaSpinDate : '',
+      dailyGachaSpins: toSafeNonNegInt(meta.dailyGachaSpins, 0),
       gachaPityEpic: toSafeNonNegInt(meta.gachaPityEpic, 0),
       gachaPityLegendary: toSafeNonNegInt(meta.gachaPityLegendary, 0),
     };
@@ -1139,14 +1149,16 @@ export interface AddTownHoneyCoinsOptions {
 
 /**
  * Safely adds or subtracts Honey Coins (clamped at >= 0) and persists via `saveLyingFlatSave`.
- * Reports `{ ok, coins }` so callers can abort or roll back if `localStorage` write fails.
+ * Reports `{ ok, coins, appliedDelta }` so callers can abort or roll back if `localStorage` write fails,
+ * and display the true wallet delta after arcade multipliers or clamping.
  * Only dispatches `dongdong:coins-changed` when persistence succeeds.
  */
 export function tryAddTownHoneyCoins(
   delta: number,
   opts?: AddTownHoneyCoinsOptions
-): { ok: boolean; coins: number } {
+): { ok: boolean; coins: number; appliedDelta: number } {
   const save = loadLyingFlatSave();
+  const prevCoins = save.honeyCoins;
   let safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
   const shouldApplyArcadeMult =
     safeDelta > 0 &&
@@ -1158,18 +1170,18 @@ export function tryAddTownHoneyCoins(
       safeDelta = Math.round(safeDelta * mult);
     }
   }
-  const nextCoins = Math.max(0, Math.min(999_999_999, save.honeyCoins + safeDelta));
+  const nextCoins = Math.max(0, Math.min(999_999_999, prevCoins + safeDelta));
   const persisted = saveLyingFlatSave({
     ...save,
     honeyCoins: nextCoins,
   });
   if (!persisted) {
-    return { ok: false, coins: save.honeyCoins };
+    return { ok: false, coins: prevCoins, appliedDelta: 0 };
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: nextCoins }));
   }
-  return { ok: true, coins: nextCoins };
+  return { ok: true, coins: nextCoins, appliedDelta: nextCoins - prevCoins };
 }
 
 /**
@@ -1659,11 +1671,15 @@ export function spinGachapon(cost = 15): GachaSpinResult {
     discoveredStars: [...meta.discoveredStars],
   };
 
+  const todayGachaDate = getEconomyLocalDateStr();
   meta.gachaOwned = {
     ...meta.gachaOwned,
     [item.id]: prevCount + 1,
   };
   meta.gachaSpins += 1;
+  meta.dailyGachaSpins =
+    (meta.lastGachaSpinDate === todayGachaDate ? (meta.dailyGachaSpins ?? 0) : 0) + 1;
+  meta.lastGachaSpinDate = todayGachaDate;
   meta.gachaPityEpic = nextPityEpic;
   meta.gachaPityLegendary = nextPityLegendary;
   if (!saveTownMeta(meta)) {
@@ -1693,8 +1709,13 @@ export function spinGachapon(cost = 15): GachaSpinResult {
     }
     coinsLeft = spendRes.coins;
   }
+  let awardedDuplicateRefund = 0;
   if (duplicateRefundCoins > 0) {
-    coinsLeft = addTownHoneyCoins(duplicateRefundCoins);
+    const refundRes = tryAddTownHoneyCoins(duplicateRefundCoins, {
+      skipArcadeMultiplier: true,
+    });
+    coinsLeft = refundRes.coins;
+    awardedDuplicateRefund = refundRes.ok ? refundRes.appliedDelta : 0;
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('dongdong:achievement-check'));
@@ -1705,7 +1726,7 @@ export function spinGachapon(cost = 15): GachaSpinResult {
     item,
     isNew,
     coinsLeft,
-    duplicateRefundCoins,
+    duplicateRefundCoins: awardedDuplicateRefund,
     pityTriggered,
     gachaPityEpic: nextPityEpic,
     gachaPityLegendary: nextPityLegendary,
@@ -1713,6 +1734,7 @@ export function spinGachapon(cost = 15): GachaSpinResult {
 }
 
 export interface StarDiscoveryResult {
+  ok?: boolean;
   meta: TownMetaState;
   constellation?: StarConstellationDef;
   isNew: boolean;
@@ -1738,6 +1760,7 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
       }
     }
     return {
+      ok: true,
       meta,
       constellation,
       isNew: false,
@@ -1752,6 +1775,7 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
   };
   if (!saveTownMeta(nextMeta)) {
     return {
+      ok: false,
       meta,
       constellation,
       isNew: false,
@@ -1760,8 +1784,25 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
     };
   }
 
-  const coinsEarned = constellation?.rewardCoins ?? 10;
-  const coinsTotal = coinsEarned > 0 ? addTownHoneyCoins(coinsEarned) : getTownHoneyCoins();
+  const baseCoins = constellation?.rewardCoins ?? 10;
+  let coinsEarned = 0;
+  let coinsTotal = getTownHoneyCoins();
+  if (baseCoins > 0) {
+    const credit = tryAddTownHoneyCoins(baseCoins, { skipArcadeMultiplier: true });
+    if (!credit.ok) {
+      saveTownMeta(meta);
+      return {
+        ok: false,
+        meta,
+        constellation,
+        isNew: false,
+        coinsEarned: 0,
+        coinsTotal: credit.coins,
+      };
+    }
+    coinsEarned = credit.appliedDelta;
+    coinsTotal = credit.coins;
+  }
   try {
     recordDailyLoopPillar('explore');
   } catch {
@@ -1769,6 +1810,7 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
   }
 
   return {
+    ok: true,
     meta: nextMeta,
     constellation,
     isNew: true,
@@ -1802,6 +1844,7 @@ export type DailyCozyActivityId =
   | 'story_fortress_checkin';
 
 export interface DailyActivityRewardResult {
+  ok?: boolean;
   granted: boolean;
   coinsEarned: number;
   usedToday: number;
@@ -1866,11 +1909,12 @@ export function claimDailyActivityReward(
     baseCoins > 0 && hasFountain ? Math.max(baseCoins + 1, Math.round(baseCoins * 1.1)) : baseCoins;
 
   let counts: Record<string, number> = {};
+  let prevRaw: string | null = null;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      const raw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { date?: string; counts?: Record<string, number> };
+      prevRaw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_KEY);
+      if (prevRaw) {
+        const parsed = JSON.parse(prevRaw) as { date?: string; counts?: Record<string, number> };
         if (
           parsed?.date === today &&
           parsed.counts &&
@@ -1888,6 +1932,7 @@ export function claimDailyActivityReward(
   const prevCount = toSafeNonNegInt(counts[activityId], 0);
   if (prevCount >= safeLimit) {
     return {
+      ok: false,
       granted: false,
       coinsEarned: 0,
       usedToday: prevCount,
@@ -1914,6 +1959,7 @@ export function claimDailyActivityReward(
 
   if (!persisted) {
     return {
+      ok: false,
       granted: false,
       coinsEarned: 0,
       usedToday: prevCount,
@@ -1923,14 +1969,49 @@ export function claimDailyActivityReward(
     };
   }
 
-  const coinsTotal = safeCoins > 0 ? addTownHoneyCoins(safeCoins) : getTownHoneyCoins();
+  if (safeCoins > 0) {
+    const credit = tryAddTownHoneyCoins(safeCoins, { skipArcadeMultiplier: true });
+    if (!credit.ok) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          if (prevRaw === null) {
+            window.localStorage.removeItem(DAILY_ACTIVITY_REWARDS_KEY);
+          } else {
+            window.localStorage.setItem(DAILY_ACTIVITY_REWARDS_KEY, prevRaw);
+          }
+        }
+      } catch {
+        // best-effort rollback
+      }
+      return {
+        ok: false,
+        granted: false,
+        coinsEarned: 0,
+        usedToday: prevCount,
+        dailyLimit: safeLimit,
+        remainingToday: Math.max(0, safeLimit - prevCount),
+        coinsTotal: credit.coins,
+      };
+    }
+    return {
+      ok: true,
+      granted: true,
+      coinsEarned: credit.appliedDelta,
+      usedToday: nextCount,
+      dailyLimit: safeLimit,
+      remainingToday: Math.max(0, safeLimit - nextCount),
+      coinsTotal: credit.coins,
+    };
+  }
+
   return {
-    granted: safeCoins > 0,
-    coinsEarned: safeCoins,
+    ok: true,
+    granted: false,
+    coinsEarned: 0,
     usedToday: nextCount,
     dailyLimit: safeLimit,
     remainingToday: Math.max(0, safeLimit - nextCount),
-    coinsTotal,
+    coinsTotal: getTownHoneyCoins(),
   };
 }
 
@@ -2170,12 +2251,24 @@ export function claimFishingMilestoneReward(
       reason: '存档写入失败，请稍后重试',
     };
   }
-  const coinsTotal = addTownHoneyCoins(milestone.rewardCoins);
+  const credit = tryAddTownHoneyCoins(milestone.rewardCoins, {
+    skipArcadeMultiplier: true,
+  });
+  if (!credit.ok) {
+    saveTownMeta(meta);
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: credit.coins,
+      meta,
+      reason: '钱包存档写入失败，请稍后重试',
+    };
+  }
 
   return {
     ok: true,
-    reward: milestone.rewardCoins,
-    coinsTotal,
+    reward: credit.appliedDelta,
+    coinsTotal: credit.coins,
     meta: nextMeta,
   };
 }
@@ -2354,12 +2447,24 @@ export function claimGachaCollectionSetBonus(
       reason: '存档写入失败，请稍后重试',
     };
   }
-  const coinsTotal = addTownHoneyCoins(targetSet.rewardCoins);
+  const credit = tryAddTownHoneyCoins(targetSet.rewardCoins, {
+    skipArcadeMultiplier: true,
+  });
+  if (!credit.ok) {
+    saveTownMeta(meta);
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: credit.coins,
+      meta,
+      reason: '钱包存档写入失败，请稍后重试',
+    };
+  }
 
   return {
     ok: true,
-    reward: targetSet.rewardCoins,
-    coinsTotal,
+    reward: credit.appliedDelta,
+    coinsTotal: credit.coins,
     meta: nextMeta,
   };
 }

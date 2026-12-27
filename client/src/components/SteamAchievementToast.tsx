@@ -151,6 +151,33 @@ export function SteamAchievementToast() {
     scanAchievements();
 
     const handleTrigger = () => scanAchievements();
+    const handleStorage = (ev: StorageEvent) => {
+      if (
+        ev.key === 'furry_town_active_slot_v1' ||
+        ev.key === null ||
+        ev.key === SEEN_UNLOCKED_STORAGE_KEY
+      ) {
+        if (ev.key === 'furry_town_active_slot_v1' || ev.key === null) {
+          setQueue([]);
+          setActive(null);
+        }
+        try {
+          const stored = readSeenUnlockedIds();
+          const statuses = getAllAchievementStatuses();
+          const baseline = new Set<string>(stored ?? []);
+          for (const status of statuses) {
+            if (status.unlocked) {
+              baseline.add(status.def.id);
+            }
+          }
+          seenRef.current = baseline;
+        } catch {
+          seenRef.current = readSeenUnlockedIds() ?? new Set();
+        }
+        return;
+      }
+      scanAchievements();
+    };
     const handleSaveSlotChanged = () => {
       setQueue([]);
       setActive(null);
@@ -186,7 +213,7 @@ export function SteamAchievementToast() {
     window.addEventListener('dongdong:friend-bond-changed', handleTrigger);
     window.addEventListener('dongdong:equipped-title-changed', handleTrigger);
     window.addEventListener('dongdong:achievement-check', handleTrigger);
-    window.addEventListener('storage', handleTrigger);
+    window.addEventListener('storage', handleStorage);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener('dongdong:achievement-toast-preview', handlePreview);
 
@@ -201,7 +228,7 @@ export function SteamAchievementToast() {
       window.removeEventListener('dongdong:friend-bond-changed', handleTrigger);
       window.removeEventListener('dongdong:equipped-title-changed', handleTrigger);
       window.removeEventListener('dongdong:achievement-check', handleTrigger);
-      window.removeEventListener('storage', handleTrigger);
+      window.removeEventListener('storage', handleStorage);
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener('dongdong:achievement-toast-preview', handlePreview);
       window.clearInterval(intervalId);

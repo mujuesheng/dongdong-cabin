@@ -204,6 +204,26 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     soundEngine.playPageTurn();
   }, [open, questId, backlog.clearEntries]);
 
+  useEffect(() => {
+    if (!open) return;
+    const claimDialogFocus = () => {
+      const root = dialogRootRef.current;
+      if (!root) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !root.contains(active)) {
+        active.blur();
+      }
+      if (!root.contains(document.activeElement)) {
+        root.focus({ preventScroll: true });
+      }
+    };
+    claimDialogFocus();
+    const rafId = window.requestAnimationFrame(claimDialogFocus);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [open, questId]);
+
   const finished = result !== null;
   const puzzleTriggerIndex = quest.puzzle
     ? (quest.puzzleTriggerBeatIndex ?? Math.max(1, Math.floor(quest.beats.length * 0.5)))
@@ -560,7 +580,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         const isCompletionDismissBtn =
           completionCloseButtonRef.current !== null &&
           ev.target === completionCloseButtonRef.current;
-        if (!isCompletionDismissBtn && isInteractiveControlTarget(ev.target)) {
+        if (
+          !isCompletionDismissBtn &&
+          ev.target instanceof Node &&
+          dialogRootRef.current?.contains(ev.target) &&
+          isInteractiveControlTarget(ev.target)
+        ) {
           return;
         }
         ev.preventDefault();
@@ -614,7 +639,11 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         }
       }
       if (!hasModifier && !finished && (ev.key === ' ' || ev.key === 'Enter')) {
-        if (isInteractiveControlTarget(ev.target)) {
+        if (
+          ev.target instanceof Node &&
+          dialogRootRef.current?.contains(ev.target) &&
+          isInteractiveControlTarget(ev.target)
+        ) {
           return;
         }
         ev.preventDefault();
@@ -766,9 +795,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     <>
       <div
         ref={dialogRootRef}
+        tabIndex={-1}
         data-px-theme="cabin"
         data-no-scrim="true"
-        className="pointer-events-none fixed inset-0 z-[46] select-none"
+        className="pointer-events-none fixed inset-0 z-[46] select-none outline-none"
         role="dialog"
         aria-modal="false"
         aria-label={`支线实机气泡对话：${quest.title}`}

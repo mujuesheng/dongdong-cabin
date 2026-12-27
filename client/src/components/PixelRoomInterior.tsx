@@ -2,7 +2,8 @@ import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 
 const ROOM_TEXT_WIDTH_CACHE_MAX = 256;
 const roomTextWidthCache = new Map<string, number>();
@@ -269,7 +270,7 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'door', label: '走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 68, walkX: 56, walkY: 234 },
   { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '书架·资料' : '书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 74, walkX: 116, walkY: 224 },
   { id: 'mirror', label: '换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 44, walkX: 212, walkY: 226 },
-  { id: 'desk', label: EDITION.hasStudyFeatures ? '书桌·笔记' : '书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
+  { id: 'desk', label: EDITION.hasStudyFeatures ? '书桌·笔记' : '书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 224 },
   { id: 'window', label: '切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 44, walkX: 298, walkY: 220 },
   { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 44, walkX: 408, walkY: 222 },
   { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 376, walkY: 224 },
@@ -1358,7 +1359,7 @@ export function PixelRoomInterior({
           else setJournalOpen(true);
           break;
         }
-        walkAndPerform(212, 218, walkFirst, () => {
+        walkAndPerform(212, 224, walkFirst, () => {
           soundEngine.playClick();
           onMarkExplored('desk');
           setDialogue(null);
@@ -2124,8 +2125,9 @@ export function PixelRoomInterior({
           setMobileMenuOpen(false);
           return;
         }
-        if (h.resting) {
-          setResting(false);
+        if (h.resting || activeActionRef.current) {
+          soundEngine.playClick();
+          h.clearActionAndRest();
           return;
         }
       }
@@ -3040,7 +3042,28 @@ export function PixelRoomInterior({
     return false;
   };
 
+  const isSceneClickBlocked = () =>
+    Boolean(
+      activeModal ||
+        chestModalOpen ||
+        journalOpen ||
+        observatoryOpen ||
+        csDialogOpen ||
+        ddDialogOpen ||
+        mobileMenuOpen
+    ) ||
+    document.documentElement.dataset.titleScreenOpen === 'true' ||
+    getFreshVisibleDialogs(true).some(
+      (el) => !el.closest('[data-room-inline-dialog="dialogue"]')
+    ) ||
+    getActiveStoryCutscene().active;
+
   const handleStageSvgClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (isSceneClickBlocked()) {
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
     const targetEl = e.target as Element | null;
     // Explicit clickable floating tag pills always keep top priority
     if (targetEl?.closest?.('[data-indoor-tag="true"]')) return;
@@ -3058,6 +3081,7 @@ export function PixelRoomInterior({
   };
 
   const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
+    if (isSceneClickBlocked()) return;
     if (resting) setResting(false);
     clearActiveAction();
     const svg = e.currentTarget.ownerSVGElement;

@@ -1003,6 +1003,39 @@ export function WorldMapModal({
     }
   }, [open, activeMapBgSrc]);
 
+  const getVisibleModalFocusables = (modalEl: HTMLElement): Array<HTMLElement | SVGElement> =>
+    Array.from(
+      modalEl.querySelectorAll<HTMLElement | SVGElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => {
+      if (!el.isConnected || el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
+      if (el.getClientRects().length === 0) {
+        if (el instanceof SVGElement) {
+          const r = el.getBoundingClientRect();
+          if (r.width <= 0 && r.height <= 0) return false;
+        } else {
+          return false;
+        }
+      }
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    });
+
+  // Keep keyboard focus inside the atlas after goLevel() swaps the active SVG layer
+  useEffect(() => {
+    if (!open) return;
+    const modalEl = modalRef.current;
+    if (!modalEl) return;
+    const active = document.activeElement;
+    if (active !== document.body && active && modalEl.contains(active)) return;
+    const pins = getVisibleModalFocusables(modalEl).filter(
+      (el): el is SVGElement => el instanceof SVGElement
+    );
+    const target = pins[0] ?? modalEl;
+    target.focus({ preventScroll: true });
+  }, [open, mapLevel, effectiveInteriorTown]);
+
   // Fullscreen-first ESC key dismissal (only when WorldMapModal is the topmost open dialog)
   useEffect(() => {
     if (!open) return;
@@ -1954,6 +1987,8 @@ export function WorldMapModal({
     return (
       <svg
         key="map-country"
+        role="group"
+        aria-label={headerTitle}
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
         className="relative z-[1] block h-full w-full select-none"
@@ -2443,6 +2478,8 @@ export function WorldMapModal({
     return (
       <svg
         key="map-city"
+        role="group"
+        aria-label={headerTitle}
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
         className="relative z-[1] block h-full w-full select-none"
@@ -2899,6 +2936,8 @@ export function WorldMapModal({
     return (
       <svg
         key="map-towns"
+        role="group"
+        aria-label={headerTitle}
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
         className="relative z-[1] block h-full w-full select-none"
@@ -3775,6 +3814,8 @@ export function WorldMapModal({
     return (
       <svg
         key="map-seaside"
+        role="group"
+        aria-label={headerTitle}
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
         className="relative z-[1] block h-full w-full select-none"
@@ -4055,6 +4096,8 @@ export function WorldMapModal({
   const renderDongdongInteriorMap = () => (
     <svg
       key="map-dongdong"
+      role="group"
+      aria-label={headerTitle}
       viewBox="0 0 900 470"
       preserveAspectRatio="xMidYMid meet"
       className="relative z-[1] block h-full w-full select-none"
@@ -4294,29 +4337,24 @@ export function WorldMapModal({
 
   const mapAspect = 900 / 470;
 
-  // Keep Tab focus cycling smoothly across focusable SVG <g role="button"> map pins
+  // Keep Tab focus cycling smoothly across all modal controls and focusable SVG <g role="button"> map pins
   const handleModalKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
     const modalEl = modalRef.current;
     if (!modalEl) return;
     const active = document.activeElement;
-    if (!(active instanceof SVGElement) || !modalEl.contains(active)) return;
-    const focusables = Array.from(
-      modalEl.querySelectorAll<HTMLElement | SVGElement>(
-        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-      )
-    ).filter((el) => {
-      if (!el.isConnected || el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
-      if (el.getClientRects().length === 0) return false;
-      const style = window.getComputedStyle(el);
-      return style.display !== 'none' && style.visibility !== 'hidden';
-    });
+    if (!(active instanceof HTMLElement || active instanceof SVGElement) || !modalEl.contains(active)) return;
+    const focusables = getVisibleModalFocusables(modalEl);
     if (focusables.length === 0) return;
     const idx = focusables.indexOf(active);
-    if (idx === -1) return;
     e.preventDefault();
     e.stopPropagation();
     e.nativeEvent.stopPropagation();
+    if (idx === -1) {
+      const target = e.shiftKey ? focusables[focusables.length - 1] : focusables[0];
+      target?.focus({ preventScroll: true });
+      return;
+    }
     const nextIdx = e.shiftKey
       ? (idx - 1 + focusables.length) % focusables.length
       : (idx + 1) % focusables.length;
@@ -4341,10 +4379,11 @@ export function WorldMapModal({
     >
       <div
         ref={modalRef}
+        tabIndex={-1}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleModalKeyDown}
-        className="px-modal group flex max-h-full flex-col [@media(max-height:720px)]:overflow-y-auto"
+        className="px-modal group flex max-h-full flex-col outline-none [@media(max-height:720px)]:overflow-y-auto"
         style={{
           width: `min(100%, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
         }}
@@ -4511,7 +4550,11 @@ export function WorldMapModal({
         {/* ================= MAIN ILLUSTRATED ATLAS CANVAS (NATIVE HTML <IMG> + 1:1 ASPECT-LOCKED SVG OVERLAY) ================= */}
         <div className="px-fs-expand relative flex min-h-0 w-full flex-auto items-center justify-center overflow-hidden bg-[#1a1009]">
           {lockNotice && (
-            <div className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15] bg-[#1e120a]/95 px-3 py-1 text-[11px] font-black text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.75)]">
+            <div
+              role="status"
+              aria-live="polite"
+              className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15] bg-[#1e120a]/95 px-3 py-1 text-[11px] font-black text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.75)]"
+            >
               <PixelUiIcon name="lock" size={12} />
               <span>{lockNotice}</span>
             </div>

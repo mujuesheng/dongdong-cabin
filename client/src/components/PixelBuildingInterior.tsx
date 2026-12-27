@@ -78,6 +78,7 @@ import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 import { EDITION } from '../lib/editionConfig';
 import { getActiveSlotId } from '../lib/saveSlotManager';
 
@@ -555,12 +556,31 @@ export function PixelBuildingInterior({
     vfxRef.current.clear();
     showToast(nextMeta.welcomeToast);
 
-    if (buildingId === 'magic_shop_interior') {
-      startMagicShopBardBgm();
-      setBardBgmStatus(getMagicShopBardStatus());
-    } else {
-      stopMagicShopBardBgm();
-    }
+    const isTitleScreenOpen = () => {
+      if (typeof document === 'undefined') return false;
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+      );
+    };
+
+    let bardActive = false;
+    const syncBardForTitleScreen = () => {
+      const shouldRun = buildingId === 'magic_shop_interior' && !isTitleScreenOpen();
+      if (shouldRun && !bardActive) {
+        bardActive = true;
+        startMagicShopBardBgm();
+        setBardBgmStatus(getMagicShopBardStatus());
+      } else if (!shouldRun) {
+        bardActive = false;
+        stopMagicShopBardBgm();
+        setBardBgmStatus(getMagicShopBardStatus());
+      }
+    };
+    syncBardForTitleScreen();
+    window.addEventListener('furrytown:title-screen-changed', syncBardForTitleScreen);
+    window.addEventListener('furrytown:title-screen', syncBardForTitleScreen);
 
     const el = stageScrollRef.current;
     let raf: number | null = null;
@@ -573,6 +593,8 @@ export function PixelBuildingInterior({
     }
     return () => {
       if (raf !== null) window.cancelAnimationFrame(raf);
+      window.removeEventListener('furrytown:title-screen-changed', syncBardForTitleScreen);
+      window.removeEventListener('furrytown:title-screen', syncBardForTitleScreen);
       if (buildingId === 'magic_shop_interior') {
         stopMagicShopBardBgm();
       }
@@ -1083,16 +1105,16 @@ export function PixelBuildingInterior({
           soundEngine.playSecretUnlock();
           startPlayerAction({
             kind: 'shake_tree',
-            x: 336,
-            y: 264,
+            x: 280,
+            y: 266,
             facing: 'right',
             startedAt: now,
             durationMs: 880,
             label: '摇一杯黑糖波霸珍珠奶茶！',
             propId: 'bobaCounter',
           });
-          vfxRef.current.spawnSparkBurst(336, 194, '#f59e0b', 16, '沙沙摇匀！琥珀黑糖波霸奶茶出杯');
-          koiRef.current?.burst(336 / INTERIOR_W, 194 / INTERIOR_H, '#fbbf24', { count: 16 });
+          vfxRef.current.spawnSparkBurst(284, 194, '#f59e0b', 16, '沙沙摇匀！琥珀黑糖波霸奶茶出杯');
+          koiRef.current?.burst(284 / INTERIOR_W, 194 / INTERIOR_H, '#fbbf24', { count: 16 });
           return;
         }
         if (spot.id === 'lanternCorner') {
@@ -1140,10 +1162,12 @@ export function PixelBuildingInterior({
           return;
         }
         if (spot.id === 'bardStage') {
-          startMagicShopBardBgm();
+          if (document.documentElement.dataset.titleScreenOpen !== 'true') {
+            startMagicShopBardBgm();
+          }
           startPlayerAction({
             kind: 'dance_groove',
-            x: 320,
+            x: 280,
             y: 284,
             facing: 'right',
             startedAt: now,
@@ -1151,8 +1175,8 @@ export function PixelBuildingInterior({
             propId: 'bardStage',
           });
           setMagicShopModalTab('bard');
-          vfxRef.current.spawnSparkBurst(320, 212, '#34d399', 22, '聚光灯亮起，找 RF崔铭哲 切换吟唱曲吧');
-          koiRef.current?.burst(320 / INTERIOR_W, 212 / INTERIOR_H, '#34d399', { count: 24 });
+          vfxRef.current.spawnSparkBurst(272, 212, '#34d399', 22, '聚光灯亮起，找 RF崔铭哲 切换吟唱曲吧');
+          koiRef.current?.burst(272 / INTERIOR_W, 212 / INTERIOR_H, '#34d399', { count: 24 });
           return;
         }
       }
@@ -1234,16 +1258,22 @@ export function PixelBuildingInterior({
     }
   }, [onTriggerSpecial]);
 
-  const handleHotspotClick = (spot: InteriorHotspotDef, immediate = false) => {
-    if (
+  const isSceneClickBlocked = () =>
+    Boolean(
       activeNpcDialog ||
-      activeCameo ||
-      logbookModalOpen ||
-      tavernBoardOpen ||
-      tavernGachaOpen ||
-      magicShopModalTab ||
-      emoteBarOpen
-    ) {
+        activeCameo ||
+        logbookModalOpen ||
+        tavernBoardOpen ||
+        tavernGachaOpen ||
+        magicShopModalTab ||
+        emoteBarOpen
+    ) ||
+    document.documentElement.dataset.titleScreenOpen === 'true' ||
+    getFreshVisibleDialogs(true).length > 0 ||
+    getActiveStoryCutscene().active;
+
+  const handleHotspotClick = (spot: InteriorHotspotDef, immediate = false) => {
+    if (isSceneClickBlocked()) {
       return;
     }
     const av = avatarRef.current;
@@ -1815,15 +1845,7 @@ export function PixelBuildingInterior({
 
   // Click-to-walk on room floor + pat companion pet
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (
-      activeNpcDialog ||
-      activeCameo ||
-      logbookModalOpen ||
-      tavernBoardOpen ||
-      tavernGachaOpen ||
-      magicShopModalTab ||
-      emoteBarOpen
-    ) {
+    if (isSceneClickBlocked()) {
       return;
     }
     const svg = e.currentTarget.ownerSVGElement;

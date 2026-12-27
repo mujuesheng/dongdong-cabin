@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
-import type { CharacterConfig, PetConfig } from '../lib/character';
+import { DEFAULT_CHARACTER_NAMES, type CharacterConfig, type PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   computeWalkPath,
@@ -194,6 +194,7 @@ interface MapleCameoSpot {
   readonly spriteId: string;
   readonly altSpriteId?: string;
   readonly altSpecies?: CharacterConfig['species'];
+  readonly altName?: string;
   readonly species: CharacterConfig['species'];
   readonly keepWhenSameSpecies: boolean;
   readonly name: string;
@@ -209,6 +210,9 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
   {
     id: 'maple_mingsu_cap',
     spriteId: 'town_mingsu',
+    altSpriteId: 'town_dongdong',
+    altSpecies: 'dongdong',
+    altName: '东东',
     species: 'mingsu',
     keepWhenSameSpecies: true,
     name: '溟溯',
@@ -224,6 +228,7 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
     spriteId: 'town_rf_cuimingzhe',
     altSpriteId: 'town_dongdong',
     altSpecies: 'dongdong',
+    altName: '东东',
     species: 'rf_cui',
     keepWhenSameSpecies: true,
     name: '崔铭哲',
@@ -239,6 +244,7 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
     spriteId: 'town_xiaoyu',
     altSpriteId: 'town_lingxun',
     altSpecies: 'lingxun',
+    altName: '凌巽',
     species: 'xiaoyu',
     keepWhenSameSpecies: true,
     name: '灯下茗谈',
@@ -253,6 +259,19 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
 
 function isMapleCameoVisible(cameo: MapleCameoSpot, playerSpecies: CharacterConfig['species']): boolean {
   return cameo.keepWhenSameSpecies || playerSpecies !== cameo.species;
+}
+
+function resolveMapleCameoName(
+  cameo: MapleCameoSpot,
+  playerSpecies: CharacterConfig['species']
+): string {
+  if (cameo.altSpriteId && playerSpecies === cameo.species) {
+    return (
+      cameo.altName ??
+      (cameo.altSpecies ? DEFAULT_CHARACTER_NAMES[cameo.altSpecies] : cameo.name)
+    );
+  }
+  return cameo.name;
 }
 
 function drawMapleCameoNamePill(
@@ -422,6 +441,7 @@ export function PixelMapleTown({
   const weatherParticlesEnabledRef = useRef<boolean>(loadGameSettings().weatherParticlesEnabled);
 
   const hoveredIdRef = useRef<string | null>(null);
+  const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const exploreStateRef = useRef<MapleExploreState>(exploreState);
   const activePanelRef = useRef<ActiveMaplePanel>(null);
   const cameoResultRef = useRef<TriggerCameoResult | null>(null);
@@ -1575,6 +1595,7 @@ export function PixelMapleTown({
                   cameo.altSpriteId && characterRef.current.species === cameo.species
                     ? cameo.altSpriteId
                     : cameo.spriteId;
+                const resolvedName = resolveMapleCameoName(cameo, characterRef.current.species);
                 drawNb3Sprite(ctx, resolvedSpriteId, cameo.x, cameo.y, {
                   facing,
                   moving: false,
@@ -1592,7 +1613,7 @@ export function PixelMapleTown({
                       ctx,
                       cameo.x,
                       cameo.y,
-                      cameo.name,
+                      resolvedName,
                       cameo.accent,
                       isUndiscovered,
                       now,
@@ -1656,7 +1677,7 @@ export function PixelMapleTown({
           for (const drawOverlay of postActorOverlays) {
             drawOverlay();
           }
-          drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
+          drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec, hoverPtRef.current);
           vfxRef.current.render(ctx, tSec);
         }
       }
@@ -1780,6 +1801,17 @@ export function PixelMapleTown({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) return;
+              hoverPtRef.current = {
+                x: ((e.clientX - rect.left) / rect.width) * MAPLE_W,
+                y: ((e.clientY - rect.top) / rect.height) * MAPLE_H,
+              };
+            }}
+            onMouseLeave={() => {
+              hoverPtRef.current = null;
+            }}
           >
             {/* Click the Autumn Lantern Sky to cycle Day / Sunset / Night */}
             <rect
@@ -2023,7 +2055,7 @@ export function PixelMapleTown({
                   handleCameoClick(cm);
                 }}
               >
-                <title>{cm.name}</title>
+                <title>{resolveMapleCameoName(cm, character.species)}</title>
               </rect>
             ))}
           </svg>

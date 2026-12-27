@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
-import type { CharacterConfig, PetConfig } from '../lib/character';
+import { DEFAULT_CHARACTER_NAMES, type CharacterConfig, type PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   computeWalkPath,
@@ -192,6 +192,7 @@ const AURORA_RAMIAN_SPOT = {
   spriteId: 'town_ramian_bluepanda',
   altSpriteId: 'town_dongdong',
   altSpecies: 'dongdong' as const,
+  altName: '东东',
   species: 'ramian' as const,
   keepWhenSameSpecies: true as const,
   name: '拉面',
@@ -208,6 +209,7 @@ const AURORA_XIAOYU_CAMEO_SPOT = {
   spriteId: 'town_xiaoyu',
   altSpriteId: 'town_dongdong',
   altSpecies: 'dongdong' as const,
+  altName: '东东',
   species: 'xiaoyu' as const,
   keepWhenSameSpecies: true as const,
   name: '萧羽',
@@ -219,6 +221,7 @@ const AURORA_STARGAZE_TRIO_SPOT = {
   spriteId: 'town_lingxun',
   altSpriteId: 'town_dongdong',
   altSpecies: 'dongdong' as const,
+  altName: '东东',
   species: 'lingxun' as const,
   keepWhenSameSpecies: true as const,
   name: '守星夜话',
@@ -229,6 +232,25 @@ const AURORA_STARGAZE_TRIO_SPOT = {
   walkY: 324,
   facing: 'left' as const,
 };
+
+function resolveAuroraCameoName(
+  cameo: {
+    readonly name: string;
+    readonly species: CharacterConfig['species'];
+    readonly altSpriteId?: string;
+    readonly altSpecies?: CharacterConfig['species'];
+    readonly altName?: string;
+  },
+  playerSpecies: CharacterConfig['species']
+): string {
+  if (cameo.altSpriteId && playerSpecies === cameo.species) {
+    return (
+      cameo.altName ??
+      (cameo.altSpecies ? DEFAULT_CHARACTER_NAMES[cameo.altSpecies] : cameo.name)
+    );
+  }
+  return cameo.name;
+}
 
 /** Crisp integer-pixel warm aurora snow-ramen steaming kettle stand beside Ramian (zero blur). */
 function drawAuroraSnowRamenStand(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
@@ -432,6 +454,7 @@ export function PixelAuroraTown({
   const bellRingAtRef = useRef<number | null>(null);
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const toastTimerRef = useRef<number | null>(null);
+  const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const weatherParticlesEnabledRef = useRef<boolean>(loadGameSettings().weatherParticlesEnabled);
 
   // Living frost-wing traveler: 萧羽 (XiaoYu) — roams open lakeside snow clear of snowman & stone wall!
@@ -1876,6 +1899,10 @@ export function PixelAuroraTown({
                   characterRef.current.species === AURORA_RAMIAN_SPOT.species
                     ? AURORA_RAMIAN_SPOT.altSpriteId
                     : AURORA_RAMIAN_SPOT.spriteId;
+                const ramianDisplayName = resolveAuroraCameoName(
+                  AURORA_RAMIAN_SPOT,
+                  characterRef.current.species
+                );
                 drawNb3Sprite(
                   ctx,
                   ramianSpriteId,
@@ -1899,7 +1926,7 @@ export function PixelAuroraTown({
                       ctx,
                       AURORA_RAMIAN_SPOT.x,
                       AURORA_RAMIAN_SPOT.y,
-                      AURORA_RAMIAN_SPOT.name,
+                      ramianDisplayName,
                       AURORA_RAMIAN_SPOT.accent,
                       isUndiscovered,
                       now,
@@ -1922,6 +1949,10 @@ export function PixelAuroraTown({
                   characterRef.current.species === AURORA_XIAOYU_CAMEO_SPOT.species
                     ? AURORA_XIAOYU_CAMEO_SPOT.altSpriteId
                     : AURORA_XIAOYU_CAMEO_SPOT.spriteId;
+                const xiaoyuDisplayName = resolveAuroraCameoName(
+                  AURORA_XIAOYU_CAMEO_SPOT,
+                  characterRef.current.species
+                );
                 drawNb3Sprite(ctx, xiaoyuSpriteId, xy.x, xy.y, {
                   facing: xy.facing,
                   moving: xy.moving,
@@ -1939,7 +1970,7 @@ export function PixelAuroraTown({
                       ctx,
                       xy.x,
                       xy.y,
-                      AURORA_XIAOYU_CAMEO_SPOT.name,
+                      xiaoyuDisplayName,
                       AURORA_XIAOYU_CAMEO_SPOT.accent,
                       isUndiscovered,
                       now,
@@ -1970,6 +2001,10 @@ export function PixelAuroraTown({
                 characterRef.current.species === AURORA_STARGAZE_TRIO_SPOT.species
                   ? AURORA_STARGAZE_TRIO_SPOT.altSpriteId
                   : AURORA_STARGAZE_TRIO_SPOT.spriteId;
+              const stargazeDisplayName = resolveAuroraCameoName(
+                AURORA_STARGAZE_TRIO_SPOT,
+                characterRef.current.species
+              );
               drawNb3Sprite(
                 ctx,
                 spriteId,
@@ -1993,7 +2028,7 @@ export function PixelAuroraTown({
                     ctx,
                     AURORA_STARGAZE_TRIO_SPOT.x,
                     AURORA_STARGAZE_TRIO_SPOT.y,
-                    AURORA_STARGAZE_TRIO_SPOT.name,
+                    stargazeDisplayName,
                     AURORA_STARGAZE_TRIO_SPOT.accent,
                     isUndiscovered,
                     now,
@@ -2080,7 +2115,7 @@ export function PixelAuroraTown({
           for (const drawOverlay of postActorOverlays) {
             drawOverlay();
           }
-          drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
+          drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec, hoverPtRef.current);
           vfxRef.current.render(ctx, tSec);
         }
       }
@@ -2212,6 +2247,17 @@ export function PixelAuroraTown({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) return;
+              hoverPtRef.current = {
+                x: ((e.clientX - rect.left) / rect.width) * AURORA_W,
+                y: ((e.clientY - rect.top) / rect.height) * AURORA_H,
+              };
+            }}
+            onMouseLeave={() => {
+              hoverPtRef.current = null;
+            }}
           >
             {/* Click the Aurora Sky to cycle Day / Sunset / Night */}
             <rect
@@ -2464,7 +2510,7 @@ export function PixelAuroraTown({
                   handleRamianClick();
                 }}
               >
-                <title>拉面</title>
+                <title>{resolveAuroraCameoName(AURORA_RAMIAN_SPOT, character.species)}</title>
               </rect>
             )}
 
@@ -2486,7 +2532,11 @@ export function PixelAuroraTown({
                 handleStargazeTrioClick();
               }}
             >
-              <title>雪松钟楼守星夜话</title>
+              <title>
+                {character.species === AURORA_STARGAZE_TRIO_SPOT.species
+                  ? resolveAuroraCameoName(AURORA_STARGAZE_TRIO_SPOT, character.species)
+                  : '雪松钟楼守星夜话'}
+              </title>
             </rect>
           </svg>
 

@@ -3191,10 +3191,10 @@ export function FurryNeonBreakoutModal({
         </div>
 
         {/* Main Body: Canvas + Compact Side HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[200px] w-full md:min-h-0">
+            <div className="px-arcade-stage min-h-[240px] w-full sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#090b18] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -3520,7 +3520,7 @@ export function FurryNeonBreakoutModal({
           </div>
 
           {/* Right Compact Side Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 md:w-[236px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[220px] md:w-[236px]">
             {/* Score & Lives Card */}
             <div className="px-card p-2">
               <div className="flex items-center justify-between">

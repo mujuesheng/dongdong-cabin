@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
-import type { CharacterConfig, PetConfig } from '../lib/character';
+import { DEFAULT_CHARACTER_NAMES, type CharacterConfig, type PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
 import {
@@ -234,7 +234,7 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
 }
 
 const SEASIDE_DIRECT_DOORS = [
-  { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 264 },
+  { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 268 },
   { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 578, walkY: 274 },
 ] as const;
 
@@ -243,6 +243,7 @@ interface SeasideCameoSpot {
   readonly spriteId: string;
   readonly altSpriteId?: string;
   readonly altSpecies?: CharacterConfig['species'];
+  readonly altName?: string;
   readonly species: CharacterConfig['species'];
   readonly keepWhenSameSpecies?: boolean;
   readonly name: string;
@@ -260,6 +261,7 @@ const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
     spriteId: 'town_lingxun',
     altSpriteId: 'town_dongdong',
     altSpecies: 'dongdong',
+    altName: '东东',
     species: 'lingxun',
     keepWhenSameSpecies: true,
     name: '凌巽',
@@ -275,6 +277,7 @@ const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
     spriteId: 'town_xiaoyu',
     altSpriteId: 'town_dongdong',
     altSpecies: 'dongdong',
+    altName: '东东',
     species: 'xiaoyu',
     keepWhenSameSpecies: true,
     name: '萧羽',
@@ -290,6 +293,7 @@ const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
     spriteId: 'town_cuicuisha',
     altSpriteId: 'town_dongdong',
     altSpecies: 'dongdong',
+    altName: '东东',
     species: 'cuicuisha',
     keepWhenSameSpecies: true,
     name: '落日赌浪约',
@@ -307,6 +311,19 @@ function isSeasideCameoVisible(
   playerSpecies: CharacterConfig['species']
 ): boolean {
   return Boolean(cameo.keepWhenSameSpecies) || playerSpecies !== cameo.species;
+}
+
+function resolveSeasideCameoName(
+  cameo: SeasideCameoSpot,
+  playerSpecies: CharacterConfig['species']
+): string {
+  if (cameo.altSpriteId && playerSpecies === cameo.species) {
+    return (
+      cameo.altName ??
+      (cameo.altSpecies ? DEFAULT_CHARACTER_NAMES[cameo.altSpecies] : cameo.name)
+    );
+  }
+  return cameo.name;
 }
 
 function drawCameoNamePill(
@@ -666,6 +683,7 @@ export function PixelSeasideTown({
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const pendingPanelTimerRef = useRef<number | null>(null);
   const hoveredIdRef = useRef<string | null>(null);
+  const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const diggingPoolRef = useRef<number | null>(null);
   const activePanelRef = useRef<ActivePanel>(null);
   const moreMenuOpenRef = useRef<boolean>(false);
@@ -763,7 +781,8 @@ export function PixelSeasideTown({
 
   const clearPlayerAction = useCallback(() => {
     clearPendingPanelTimer();
-    if (playerActionRef.current !== null) {
+    const prevAction = playerActionRef.current;
+    if (prevAction !== null) {
       playerActionRef.current = null;
       setPlayerAction(null);
     }
@@ -773,11 +792,17 @@ export function PixelSeasideTown({
       if (saved && isPositionWalkable(saved.x, saved.y, SEASIDE_COLLISION)) {
         av.x = saved.x;
         av.y = saved.y;
+      } else if (prevAction?.propId === 'otter_cafe') {
+        av.x = 552;
+        av.y = 277;
       } else {
         const safe = findNearestWalkable(av.x, av.y, SEASIDE_COLLISION, 120);
         if (safe) {
           av.x = safe.x;
           av.y = safe.y;
+        } else {
+          av.x = 552;
+          av.y = 277;
         }
       }
     }
@@ -789,8 +814,12 @@ export function PixelSeasideTown({
     if (!playerActionRef.current && isPositionWalkable(av.x, av.y, SEASIDE_COLLISION)) {
       preActionSafePosRef.current = { x: av.x, y: av.y };
     } else if (!preActionSafePosRef.current) {
-      const safe = findNearestWalkable(next.x, next.y, SEASIDE_COLLISION, 120);
-      if (safe) preActionSafePosRef.current = safe;
+      if (next.propId === 'otter_cafe') {
+        preActionSafePosRef.current = { x: 552, y: 277 };
+      } else {
+        const safe = findNearestWalkable(next.x, next.y, SEASIDE_COLLISION, 120);
+        if (safe) preActionSafePosRef.current = safe;
+      }
     }
     playerActionRef.current = next;
     setPlayerAction(next);
@@ -1189,8 +1218,10 @@ export function PixelSeasideTown({
     let bestCameo = 66;
     for (const cm of SEASIDE_CAMEOS) {
       if (!isSeasideCameoVisible(cm, characterRef.current.species)) continue;
+      const maxCameoDist =
+        cm.id === 'seaside_pier_sunset_banter' || cm.id === 'seaside_lingxun_windchime' ? 32 : 66;
       const d = Math.hypot(av.x - cm.x, av.y - cm.y);
-      if (d < bestCameo) {
+      if (d < maxCameoDist && d < bestCameo) {
         bestCameo = d;
         closestCameo = cm;
       }
@@ -1877,6 +1908,7 @@ export function PixelSeasideTown({
                   cameo.altSpriteId && characterRef.current.species === cameo.species
                     ? cameo.altSpriteId
                     : cameo.spriteId;
+                const resolvedName = resolveSeasideCameoName(cameo, characterRef.current.species);
                 drawNb3Sprite(ctx, resolvedSpriteId, cameo.x, cameo.y, {
                   facing,
                   moving: false,
@@ -1894,7 +1926,7 @@ export function PixelSeasideTown({
                       ctx,
                       cameo.x,
                       cameo.y,
-                      cameo.name,
+                      resolvedName,
                       cameo.accent,
                       isUndiscovered,
                       now,
@@ -1961,7 +1993,7 @@ export function PixelSeasideTown({
             drawOverlay();
           }
           if (!shot) {
-            drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000);
+            drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000, hoverPtRef.current);
           }
           vfxRef.current.render(ctx, now / 1000);
           ctx.restore();
@@ -2305,6 +2337,17 @@ export function PixelSeasideTown({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) return;
+              hoverPtRef.current = {
+                x: ((e.clientX - rect.left) / rect.width) * SEASIDE_W,
+                y: ((e.clientY - rect.top) / rect.height) * SEASIDE_H,
+              };
+            }}
+            onMouseLeave={() => {
+              hoverPtRef.current = null;
+            }}
           >
             {/* Sky sun/moon click to cycle sky */}
             <rect
@@ -2629,29 +2672,36 @@ export function PixelSeasideTown({
               )}
             </g>
 
-            {/* Cross-Scene Friend Cameo Hitboxes (1:1 aligned with canvas NB3 sprites) */}
-            {SEASIDE_CAMEOS.filter((cm) => isSeasideCameoVisible(cm, character.species)).map((cm) => (
-              <rect
-                key={cm.id}
-                x={cm.x - 17}
-                y={cm.y - 48}
-                width={34}
-                height={50}
-                rx="4"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredId(`cameo_${cm.id}`)}
-                onMouseLeave={() =>
-                  setHoveredId((prev) => (prev === `cameo_${cm.id}` ? null : prev))
-                }
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCameoClick(cm);
-                }}
-              >
-                <title>{cm.name}</title>
-              </rect>
-            ))}
+            {/* Cross-Scene Friend Cameo Hitboxes (tight sprite bounds on pier so fishing clicks never get swallowed) */}
+            {SEASIDE_CAMEOS.filter((cm) => isSeasideCameoVisible(cm, character.species)).map((cm) => {
+              const isPierCameo =
+                cm.id === 'seaside_pier_sunset_banter' || cm.id === 'seaside_lingxun_windchime';
+              const hitHalfW = isPierCameo ? 11 : 17;
+              const hitTop = isPierCameo ? 40 : 48;
+              const hitH = isPierCameo ? 40 : 50;
+              return (
+                <rect
+                  key={cm.id}
+                  x={cm.x - hitHalfW}
+                  y={cm.y - hitTop}
+                  width={hitHalfW * 2}
+                  height={hitH}
+                  rx="4"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredId(`cameo_${cm.id}`)}
+                  onMouseLeave={() =>
+                    setHoveredId((prev) => (prev === `cameo_${cm.id}` ? null : prev))
+                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCameoClick(cm);
+                  }}
+                >
+                  <title>{resolveSeasideCameoName(cm, character.species)}</title>
+                </rect>
+              );
+            })}
           </svg>
 
           {/* ========== KOI-DENSITY PARTICLE BURST OVERLAY ========== */}

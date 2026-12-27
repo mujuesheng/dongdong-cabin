@@ -20,9 +20,9 @@ import { loadLyingFlatSave } from './lyingFlatTypes';
 import { loadPetBondState } from './petBonding';
 import { loadTreasureHuntState } from './townTreasureHunt';
 import {
-  addTownHoneyCoins,
   getTownHoneyCoins,
   loadTownMeta,
+  tryAddTownHoneyCoins,
 } from './townEconomy';
 
 // ---------------------------------------------------------------------------
@@ -1355,13 +1355,25 @@ export function claimAchievementReward(id: string): ClaimAchievementResult {
       claimedIds,
     };
   }
-  const coinsTotal = addTownHoneyCoins(def.rewardCoins);
+  const credit = tryAddTownHoneyCoins(def.rewardCoins, {
+    skipArcadeMultiplier: true,
+  });
+  if (!credit.ok) {
+    saveClaimedAchievements(claimedIds);
+    return {
+      ok: false,
+      achievement: def,
+      coinsEarned: 0,
+      coinsTotal: credit.coins,
+      claimedIds,
+    };
+  }
 
   return {
     ok: true,
     achievement: def,
-    coinsEarned: def.rewardCoins,
-    coinsTotal,
+    coinsEarned: credit.appliedDelta,
+    coinsTotal: credit.coins,
     claimedIds: nextClaimed,
   };
 }
@@ -1409,13 +1421,26 @@ export function claimAllReadyAchievements(): ClaimAllAchievementsResult {
       newlyClaimedIds: [],
     };
   }
-  const coinsTotal = addTownHoneyCoins(coinsEarned);
+  const credit = tryAddTownHoneyCoins(coinsEarned, {
+    skipArcadeMultiplier: true,
+  });
+  if (!credit.ok) {
+    saveClaimedAchievements(claimedIds);
+    return {
+      ok: false,
+      claimedCount: 0,
+      coinsEarned: 0,
+      coinsTotal: credit.coins,
+      claimedIds,
+      newlyClaimedIds: [],
+    };
+  }
 
   return {
     ok: true,
     claimedCount: newlyClaimedIds.length,
-    coinsEarned,
-    coinsTotal,
+    coinsEarned: credit.appliedDelta,
+    coinsTotal: credit.coins,
     claimedIds: nextClaimed,
     newlyClaimedIds,
   };

@@ -59,6 +59,7 @@ import {
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { EDITION } from '../lib/editionConfig';
 
@@ -260,6 +261,13 @@ function getPickerOptionIcon(gameId: string): PixelUiIconName {
     default:
       return 'gamepad';
   }
+}
+
+function isCompactPickerViewport(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 || window.innerHeight <= 520)
+  );
 }
 
 const ARCADE_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
@@ -526,7 +534,16 @@ export function PixelArcadeHall({
     pathQueueRef.current = path.length > 0 ? path : [safeGoal];
   };
 
+  const isSceneClickBlocked = () =>
+    moreMenuOpen ||
+    (Boolean(pickerStation) && isCompactPickerViewport()) ||
+    (typeof document !== 'undefined' &&
+      (document.documentElement.dataset.titleScreenOpen === 'true' ||
+        hasVisibleDialog())) ||
+    getActiveStoryCutscene().active;
+
   const handleStationClick = (station: ArcadeStationDef, immediate = false) => {
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - station.walkX, av.y - station.walkY);
 
@@ -660,6 +677,9 @@ export function PixelArcadeHall({
       if (ui.moreMenuOpen) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        if (ui.pickerStation && isCompactPickerViewport()) {
+          return;
+        }
         const active = document.activeElement as HTMLElement | null;
         if (active && active !== document.body && active.closest('button, a[href], [role="button"]')) {
           active.blur();
@@ -859,9 +879,11 @@ export function PixelArcadeHall({
       // 1. Update Player Avatar with dt-normalized smooth sliding collision (native 1280x720)
       const overlayLocked =
         s.moreMenuOpen ||
+        (Boolean(s.pickerStation) && isCompactPickerViewport()) ||
         (typeof document !== 'undefined' &&
           (document.documentElement.dataset.titleScreenOpen === 'true' ||
-            hasCachedVisibleDialog({ excludeSelector: '[data-arcade-inline-dialog="picker"]' })));
+            hasCachedVisibleDialog())) ||
+        getActiveStoryCutscene().active;
 
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
@@ -1178,6 +1200,7 @@ export function PixelArcadeHall({
   }, []);
 
   const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
+    if (isSceneClickBlocked()) return;
     setPickerStation(null);
     pendingStationRef.current = null;
     const svg = e.currentTarget.ownerSVGElement;

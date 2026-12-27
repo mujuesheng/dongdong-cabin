@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
-import type { CharacterConfig, PetConfig } from '../lib/character';
+import { DEFAULT_CHARACTER_NAMES, type CharacterConfig, type PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   computeWalkPath,
@@ -200,6 +200,7 @@ interface CoralCameoSpot {
   readonly spriteId: string;
   readonly altSpriteId?: string;
   readonly altSpecies?: CharacterConfig['species'];
+  readonly altName?: string;
   readonly species: CharacterConfig['species'];
   readonly keepWhenSameSpecies?: boolean;
   readonly name: string;
@@ -217,6 +218,7 @@ const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
     spriteId: 'town_cuicuisha',
     altSpriteId: 'town_lingxun',
     altSpecies: 'lingxun',
+    altName: '凌巽',
     species: 'cuicuisha',
     keepWhenSameSpecies: true,
     name: '脆脆鲨',
@@ -232,6 +234,7 @@ const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
     spriteId: 'town_dongdong',
     altSpriteId: 'town_lingxun',
     altSpecies: 'lingxun',
+    altName: '凌巽',
     species: 'dongdong',
     keepWhenSameSpecies: true,
     name: '东东',
@@ -247,6 +250,7 @@ const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
     spriteId: 'town_rf_cuimingzhe',
     altSpriteId: 'town_lingxun',
     altSpecies: 'lingxun',
+    altName: '凌巽',
     species: 'rf_cui',
     keepWhenSameSpecies: true,
     name: '漂流瓶谜约',
@@ -264,6 +268,19 @@ function isCoralCameoVisible(
   playerSpecies: CharacterConfig['species']
 ): boolean {
   return Boolean(cameo.keepWhenSameSpecies) || playerSpecies !== cameo.species;
+}
+
+function resolveCoralCameoName(
+  cameo: CoralCameoSpot,
+  playerSpecies: CharacterConfig['species']
+): string {
+  if (cameo.altSpriteId && playerSpecies === cameo.species) {
+    return (
+      cameo.altName ??
+      (cameo.altSpecies ? DEFAULT_CHARACTER_NAMES[cameo.altSpecies] : cameo.name)
+    );
+  }
+  return cameo.name;
 }
 
 function drawCoralCameoNamePill(
@@ -435,6 +452,7 @@ export function PixelCoralIsland({
   const weatherParticlesEnabledRef = useRef<boolean>(loadGameSettings().weatherParticlesEnabled);
 
   const hoveredIdRef = useRef<string | null>(null);
+  const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const activePanelRef = useRef<ActiveCoralPanel>(null);
   const cameoResultRef = useRef<TriggerCameoResult | null>(null);
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
@@ -1588,6 +1606,7 @@ export function PixelCoralIsland({
                   cameo.altSpriteId && characterRef.current.species === cameo.species
                     ? cameo.altSpriteId
                     : cameo.spriteId;
+                const resolvedName = resolveCoralCameoName(cameo, characterRef.current.species);
                 drawNb3Sprite(ctx, resolvedSpriteId, cameo.x, cameo.y, {
                   facing,
                   moving: false,
@@ -1605,7 +1624,7 @@ export function PixelCoralIsland({
                       ctx,
                       cameo.x,
                       cameo.y,
-                      cameo.name,
+                      resolvedName,
                       cameo.accent,
                       isUndiscovered,
                       now,
@@ -1670,7 +1689,7 @@ export function PixelCoralIsland({
           for (const drawOverlay of postActorOverlays) {
             drawOverlay();
           }
-          drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec);
+          drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec, hoverPtRef.current);
           vfxRef.current.render(ctx, tSec);
         }
       }
@@ -1802,6 +1821,17 @@ export function PixelCoralIsland({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) return;
+              hoverPtRef.current = {
+                x: ((e.clientX - rect.left) / rect.width) * CORAL_W,
+                y: ((e.clientY - rect.top) / rect.height) * CORAL_H,
+              };
+            }}
+            onMouseLeave={() => {
+              hoverPtRef.current = null;
+            }}
           >
             {/* Click the Tropical Sky to cycle Day (碧海晴空) / Sunset (珊瑚晚霞) / Night (荧光星海) */}
             <rect
@@ -2095,7 +2125,7 @@ export function PixelCoralIsland({
                   handleCameoClick(cm);
                 }}
               >
-                <title>{cm.name}</title>
+                <title>{resolveCoralCameoName(cm, character.species)}</title>
               </rect>
             ))}
           </svg>

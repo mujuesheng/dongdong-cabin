@@ -784,7 +784,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     };
   }
 
-  const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
+  const harvestRes = recordFarmHarvest(crop.id, bonusCoins, { skipArcadeMultiplier: true });
   const coinsEarned = harvestRes.coinsEarned;
   const coinsTotal =
     seedCostSpent > 0
@@ -908,7 +908,9 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
 
   let totalSeedCostSpent = 0;
   for (const item of pendingHarvests) {
-    const harvestRes = recordFarmHarvest(item.cropId, item.bonusCoins);
+    const harvestRes = recordFarmHarvest(item.cropId, item.bonusCoins, {
+      skipArcadeMultiplier: true,
+    });
     totalCoins += harvestRes.coinsEarned;
     if (item.seedCostSpent > 0) {
       addTownHoneyCoins(-item.seedCostSpent, { skipArcadeMultiplier: true });

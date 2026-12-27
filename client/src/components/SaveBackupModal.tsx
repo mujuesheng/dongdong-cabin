@@ -169,7 +169,6 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   furry_town_settings_v1: { label: '画面、字幕与操控偏好设置', category: 'character_decor' },
   furry_town_welcome_seen_v1: { label: '新手欢迎引导完成状态', category: 'character_decor' },
   furry_town_tracker_collapsed_v1: { label: '任务追踪栏折叠状态', category: 'character_decor' },
-  furry_town_outdoor_show_tags_v1: { label: '大世界地标标签显示开关', category: 'character_decor' },
 
   // 田园生活与收藏
   furry_town_main_story_v1: { label: '星穹归航 36 幕主线剧情与三结局档案', category: 'pastoral_collection' },
@@ -246,7 +245,6 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_lying_flat_v1: { label: '躺平发育 / 蜜罐币与猛鬼宿舍存档', category: 'arcade_dungeon' },
   dongdong_lying_flat_map_mastery_v1: { label: '猛鬼宿舍地图精通进度', category: 'arcade_dungeon' },
   dongdong_arcade_meta_v1: { label: '游艺厅街机星数与每日挑战', category: 'arcade_dungeon' },
-  dongdong_pending_arcade_game: { label: '游艺厅待启动街机状态', category: 'arcade_dungeon' },
   dongdong_archery_best_v1: { label: '森林射箭最高纪录', category: 'arcade_dungeon' },
   dongdong_blackjack_best_v1: { label: '森林二十一点最佳战绩', category: 'arcade_dungeon' },
   dongdong_breakout_best_v1: { label: '霓虹打砖块最高纪录', category: 'arcade_dungeon' },
@@ -262,6 +260,7 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_galaga_best_v1: { label: '太空侵略者最高纪录', category: 'arcade_dungeon' },
   dongdong_gomoku_stats_v1: { label: '五子棋对弈胜负统计', category: 'arcade_dungeon' },
   dongdong_landlord_stats_v1: { label: '森林斗地主胜负统计', category: 'arcade_dungeon' },
+  dongdong_liars_bar_stats_v1: { label: '骗子酒馆胜负统计', category: 'arcade_dungeon' },
   dongdong_mahjong_best_v1: { label: '麻将连连看最佳成绩', category: 'arcade_dungeon' },
   dongdong_memory_best_v1: { label: '记忆翻牌最佳成绩', category: 'arcade_dungeon' },
   dongdong_minesweeper_best_v1: { label: '像素扫雷最快通关', category: 'arcade_dungeon' },
@@ -363,7 +362,14 @@ function scanLocalStorageSaves(): ScannedSaveEntry[] {
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (!key || !isManagedSaveKey(key) || EXCLUDED_SECRET_KEYS.has(key)) continue;
+      if (
+        !key ||
+        !isManagedSaveKey(key) ||
+        EXCLUDED_SECRET_KEYS.has(key) ||
+        DEVICE_CALIBRATED_PREF_KEYS.has(key)
+      ) {
+        continue;
+      }
       const value = storage.getItem(key);
       if (value === null) continue;
       const { label, category } = classifySaveKey(key);
@@ -940,14 +946,14 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         return;
       }
 
-      // Preserve current device's calibrated preferences when already configured locally
+      // Preserve existing local device/audio/keybind/settings/guestbook preferences on import
       const entriesToWrite = safeEntries.filter(
-        ([key]) => !(DEVICE_CALIBRATED_PREF_KEYS.has(key) && storage.getItem(key) !== null)
+        ([key]) => !(PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null)
       );
       if (entriesToWrite.length === 0) {
         soundEngine.playHurt();
         setImportError(
-          '该备份仅包含当前设备已校准的本地偏好项，已保留本机设置且未改动现有存档。'
+          '该备份仅包含本机已配置的全局/设备偏好项，已保留本地设置且未改动现有存档。'
         );
         return;
       }
@@ -964,7 +970,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         for (const [key, value] of entriesToWrite) {
           // Double guard: strictly only write managed non-secret live save keys
           if (!isManagedSaveKey(key) || EXCLUDED_SECRET_KEYS.has(key)) continue;
-          if (DEVICE_CALIBRATED_PREF_KEYS.has(key) && storage.getItem(key) !== null) continue;
+          if (PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null) continue;
           storage.setItem(key, value);
           writtenKeys.push(key);
           restoredBytes += getUtf8ByteLength(key) + getUtf8ByteLength(value);
