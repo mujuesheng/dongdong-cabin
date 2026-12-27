@@ -476,6 +476,7 @@ export function LighthouseMysteryGame({
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
   const cinematicCutsceneTimerRef = useRef<number | null>(null);
+  const queuedPostMinigameCutsceneRef = useRef<'clockwork_post' | 'finale' | null>(null);
   const hintPulseUntilRef = useRef(0);
   const hintTierRef = useRef<{ key: string; tier: 0 | 1 | 2 }>({
     key: '',
@@ -605,6 +606,7 @@ export function LighthouseMysteryGame({
       window.clearTimeout(cinematicCutsceneTimerRef.current);
       cinematicCutsceneTimerRef.current = null;
     }
+    queuedPostMinigameCutsceneRef.current = null;
   }, []);
 
   const pushToast = useCallback(
@@ -1450,6 +1452,55 @@ export function LighthouseMysteryGame({
     [backlog.pushEntry, muted, pushToast]
   );
 
+  const launchClockworkPost = useCallback(() => {
+    setActiveClueId('counterweight_pin');
+    setCutsceneOrigin('clockwork_post');
+    setActiveBeats(CLOCKWORK_POST_MINIGAME_BEATS);
+    setBeatIndex(0);
+    setTypedChars(0);
+    setStageMode('cutscene');
+    applyBeatChoreography(CLOCKWORK_POST_MINIGAME_BEATS[0]);
+  }, [applyBeatChoreography]);
+
+  const launchFinaleCutscene = useCallback(() => {
+    setCutsceneOrigin('finale');
+    setActiveBeats(LIGHTHOUSE_FINALE_BEATS);
+    setBeatIndex(0);
+    setTypedChars(0);
+    setStageMode('cutscene');
+    applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
+  }, [applyBeatChoreography]);
+
+  // Flush any post-minigame cutscene that fired while a modal was temporarily open
+  useEffect(() => {
+    if (
+      phase !== 'playing' ||
+      stageMode !== 'explore' ||
+      modalOpenRef.current ||
+      !queuedPostMinigameCutsceneRef.current
+    ) {
+      return;
+    }
+    const queued = queuedPostMinigameCutsceneRef.current;
+    queuedPostMinigameCutsceneRef.current = null;
+    if (queued === 'clockwork_post') {
+      launchClockworkPost();
+    } else if (queued === 'finale') {
+      launchFinaleCutscene();
+    }
+  }, [
+    phase,
+    stageMode,
+    showNotebook,
+    showBacklog,
+    exitConfirmOpen,
+    mobileMenuOpen,
+    activeMinigame,
+    activeDeathId,
+    launchClockworkPost,
+    launchFinaleCutscene,
+  ]);
+
   // ---- Interactive Mini-Game Completion & Close Handlers ----
   const handleMinigameComplete = useCallback(
     (completedGameId: MysteryMinigameId) => {
@@ -1487,16 +1538,6 @@ export function LighthouseMysteryGame({
           4200
         );
 
-        const launchClockworkPost = () => {
-          setActiveClueId('counterweight_pin');
-          setCutsceneOrigin('clockwork_post');
-          setActiveBeats(CLOCKWORK_POST_MINIGAME_BEATS);
-          setBeatIndex(0);
-          setTypedChars(0);
-          setStageMode('cutscene');
-          applyBeatChoreography(CLOCKWORK_POST_MINIGAME_BEATS[0]);
-        };
-
         // Delay cutscene speech bubble until the 2.8s zoomed cinematic reveal finishes so they never collide!
         if (cinematicCutsceneTimerRef.current !== null) {
           window.clearTimeout(cinematicCutsceneTimerRef.current);
@@ -1505,11 +1546,11 @@ export function LighthouseMysteryGame({
         if (playedShot) {
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
-            if (
-              phaseRef.current !== 'playing' ||
-              modalOpenRef.current ||
-              stageModeRef.current === 'cutscene'
-            ) {
+            if (phaseRef.current !== 'playing') {
+              return;
+            }
+            if (modalOpenRef.current || stageModeRef.current === 'cutscene') {
+              queuedPostMinigameCutsceneRef.current = 'clockwork_post';
               return;
             }
             launchClockworkPost();
@@ -1542,15 +1583,6 @@ export function LighthouseMysteryGame({
           tag: 'system',
         });
 
-        const launchFinaleCutscene = () => {
-          setCutsceneOrigin('finale');
-          setActiveBeats(LIGHTHOUSE_FINALE_BEATS);
-          setBeatIndex(0);
-          setTypedChars(0);
-          setStageMode('cutscene');
-          applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
-        };
-
         // Delay Act 5 cutscene speech bubble until the 2.9s zoomed Fresnel reveal settles!
         if (cinematicCutsceneTimerRef.current !== null) {
           window.clearTimeout(cinematicCutsceneTimerRef.current);
@@ -1559,11 +1591,11 @@ export function LighthouseMysteryGame({
         if (playedShot) {
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
-            if (
-              phaseRef.current !== 'playing' ||
-              modalOpenRef.current ||
-              stageModeRef.current === 'cutscene'
-            ) {
+            if (phaseRef.current !== 'playing') {
+              return;
+            }
+            if (modalOpenRef.current || stageModeRef.current === 'cutscene') {
+              queuedPostMinigameCutsceneRef.current = 'finale';
               return;
             }
             launchFinaleCutscene();
@@ -1574,8 +1606,9 @@ export function LighthouseMysteryGame({
       }
     },
     [
-      applyBeatChoreography,
       backlog.pushEntry,
+      launchClockworkPost,
+      launchFinaleCutscene,
       muted,
       pushToast,
       triggerClockworkClutchCinematic,

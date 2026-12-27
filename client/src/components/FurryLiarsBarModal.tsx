@@ -1758,7 +1758,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         }
       }
 
-      if (seatIdx === 0 && wasBluff) {
+      if (seatIdx !== 0 && lastPlayRef.current?.seatIndex === 0 && lastPlayRef.current.wasBluff) {
         setStats((prev) => ({ ...prev, bluffsSucceeded: prev.bluffsSucceeded + 1 }));
       }
 
@@ -1784,6 +1784,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
       soundEngine.playSlash();
       setSeats(nextSeats);
+      lastPlayRef.current = nextPlay;
       setLastPlay(nextPlay);
       setTotalPlayedThisRound((c) => c + cardsToPlay.length);
       setSelectedCardIds([]);

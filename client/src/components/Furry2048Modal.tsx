@@ -881,12 +881,26 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     if (cur.undosLeft <= 0 || cur.history.length === 0) return;
     soundEngine.playLampSwitch(false);
     const previous = cur.history[cur.history.length - 1];
-    setTiles(cloneTilesForUndo(previous.tiles));
+    const restoredTiles = cloneTilesForUndo(previous.tiles);
+    const nextHistory = cur.history.slice(0, -1);
+    const nextUndosLeft = Math.max(0, cur.undosLeft - 1);
+    stateRef.current = {
+      ...cur,
+      tiles: restoredTiles,
+      score: previous.score,
+      moves: previous.moves,
+      highestTileInRun: previous.highestTileInRun,
+      history: nextHistory,
+      undosLeft: nextUndosLeft,
+      gameOver: false,
+      showVictoryOverlay: false,
+    };
+    setTiles(restoredTiles);
     setScore(previous.score);
     setMoves(previous.moves);
     setHighestTileInRun(previous.highestTileInRun);
-    setHistory((prev) => prev.slice(0, -1));
-    setUndosLeft((prev) => Math.max(0, prev - 1));
+    setHistory(nextHistory);
+    setUndosLeft(nextUndosLeft);
     setGameOver(false);
     setShowVictoryOverlay(false);
   }, []);

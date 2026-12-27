@@ -946,10 +946,10 @@ export function drawHauntedHallwayProps(
   const lockers: ReadonlyArray<{ tx: number; ty: number }> =
     mapId === 'twin_manor'
       ? [
-          { tx: 4, ty: 9.75 },
+          { tx: 2, ty: 9.75 },
           { tx: 10, ty: 9.75 },
           { tx: 23, ty: 9.75 },
-          { tx: 29, ty: 9.75 },
+          { tx: 30, ty: 9.75 },
         ]
       : [
           { tx: 4, ty: 6.78 },

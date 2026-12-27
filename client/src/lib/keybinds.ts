@@ -148,6 +148,18 @@ const RESERVED_INPUT_CODES = new Set<string>([
   '4',
   '5',
   '6',
+  'f1',
+  'f2',
+  'f3',
+  'f4',
+  'f5',
+  'f6',
+  'f7',
+  'f8',
+  'f9',
+  'f10',
+  'f11',
+  'f12',
   'escape',
   'meta',
   'os',
@@ -166,7 +178,9 @@ const FALLBACK_INPUT_CODES: readonly InputCode[] = [
 function sanitizeStoredInputCode(raw: unknown): InputCode | null {
   if (typeof raw !== 'string') return null;
   const normalized = raw === ' ' ? ' ' : raw.trim().toLowerCase();
-  if (!normalized || RESERVED_INPUT_CODES.has(normalized)) return null;
+  if (!normalized || RESERVED_INPUT_CODES.has(normalized) || /^f([1-9]|1[0-2])$/.test(normalized)) {
+    return null;
+  }
   return normalized;
 }
 
@@ -276,8 +290,8 @@ export function normalizeKeyboardEvent(e: KeyboardEvent): InputCode | null {
   if (k === 'escape' || k === 'unidentified' || k === 'dead' || k === 'process') {
     return null;
   }
-  // Ignore number keys 1-6 reserved for weapon hotbar
-  if (['1', '2', '3', '4', '5', '6'].includes(k)) {
+  // Ignore number keys 1-6 reserved for weapon hotbar and function keys F1-F12
+  if (['1', '2', '3', '4', '5', '6'].includes(k) || /^f([1-9]|1[0-2])$/.test(k)) {
     return null;
   }
   if (k === ' ' || e.code === 'Space') return ' ';

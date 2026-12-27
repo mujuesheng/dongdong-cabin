@@ -1409,7 +1409,10 @@ export function CabinPage() {
               returnZone={previousZoneRef.current}
               onExitToWorld={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
-              onRailwayUnlocked={() => handleMarkExplored('train')}
+              onRailwayUnlocked={() => {
+                handleMarkExplored('train');
+                refreshAchievements();
+              }}
             />
           </Suspense>
         </ErrorBoundary>

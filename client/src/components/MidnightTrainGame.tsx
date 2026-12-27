@@ -42,6 +42,7 @@ import {
   resetTrainCheckpoint,
   saveTrainCheckpoint,
   type AnomalyTrainSave,
+  type TrainEndingId,
 } from '../lib/anomalyTrainData';
 import {
   TRAIN_CLUE_RECTS,
@@ -393,7 +394,9 @@ export function MidnightTrainGame({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  // Ending celebration state
+  // Ending celebration & 3-ending finale choice state
+  const [activeEndingId, setActiveEndingId] = useState<TrainEndingId>('dawn');
+  const [finaleChoiceOpen, setFinaleChoiceOpen] = useState(false);
   const [endingCoinsEarned, setEndingCoinsEarned] = useState(0);
   const [endingNewlyUnlocked, setEndingNewlyUnlocked] = useState(false);
 
@@ -423,6 +426,7 @@ export function MidnightTrainGame({
   const toastTimerRef = useRef<number | null>(null);
   const dawnTimerRef = useRef<number | null>(null);
   const throttleBeatTimerRef = useRef<number | null>(null);
+  const queuedPostMinigameClueRef = useRef<K404CluePoint | null>(null);
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -458,6 +462,7 @@ export function MidnightTrainGame({
     showArchive ||
     showBacklog ||
     exitConfirmOpen ||
+    finaleChoiceOpen ||
     loungeOpen ||
     activeMinigame !== null ||
     activeDeathId !== null ||
@@ -536,6 +541,7 @@ export function MidnightTrainGame({
       window.clearTimeout(throttleBeatTimerRef.current);
       throttleBeatTimerRef.current = null;
     }
+    queuedPostMinigameClueRef.current = null;
   }, []);
 
   const pushToast = useCallback(
@@ -802,6 +808,7 @@ export function MidnightTrainGame({
     toolsMenuRef.current?.removeAttribute('open');
     pendingMinigameClueRef.current = null;
     setExitConfirmOpen(false);
+    setFinaleChoiceOpen(false);
     setShowManual(false);
     setShowArchive(false);
     setLoungeOpen(false);
@@ -942,6 +949,7 @@ export function MidnightTrainGame({
       setShowBacklog(false);
       setMobileMenuOpen(false);
       setExitConfirmOpen(false);
+      setFinaleChoiceOpen(false);
       backlog.clearEntries();
       setPhase('playing');
       enterCarriage(startIdx, false);
@@ -1081,64 +1089,91 @@ export function MidnightTrainGame({
     pushToast('已回溯至触发禁忌之前！请留意守则破绽，切勿直视 44 号座或误拉红闸。','anomaly', 3600);
   }, [pushToast]);
 
-  // ---- Complete the Dawn Finale (Carriage 06) ----
-  const triggerDawnFinale = useCallback(() => {
-    const s = liveRef.current;
-    if (s.dawnAnimating) return;
-    s.dawnAnimating = true;
-    s.throttleOpen = true;
-    s.stageCue = 'dawn_burst';
-    if (s.otherworld.active || s.otherworld.level > 0.01) {
-      exitTrainOtherworld(486, 204);
-    }
-    if (!muted) {
-      horrorAudio.playClockToll();
-      soundEngine.playSecretUnlock();
-    }
-    koiRef.current?.victoryShower(0.5, 0.45, 36);
+  // ---- Open Carriage 06 Finale 3-Ending Choice Modal ----
+  const openFinaleChoiceModal = useCallback(() => {
+    if (liveRef.current.dawnAnimating) return;
+    doorUnlockedRef.current = true;
+    setDoorUnlocked(true);
+    liveRef.current.walkTargetX = null;
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+    liveRef.current.playerWalking = false;
+    setStageMode('explore');
+    setFinaleChoiceOpen(true);
+  }, []);
 
-    const before = loadAnomalyTrainSave();
-    const newlyUnlocked = !before.clearedTrueEnding;
-    const endingCfg = TRAIN_ENDINGS.dawn;
-    const reward = before.unlockedEndings.includes('dawn')
-      ? endingCfg.repeatClearCoins
-      : endingCfg.firstClearCoins;
+  // ---- Complete the Carriage 06 Finale (Supports All 3 Endings: dawn / conductor / passenger404) ----
+  const triggerDawnFinale = useCallback(
+    (endingId: TrainEndingId = 'dawn') => {
+      const s = liveRef.current;
+      if (s.dawnAnimating) return;
+      setFinaleChoiceOpen(false);
+      setActiveEndingId(endingId);
+      s.dawnAnimating = true;
+      s.throttleOpen = true;
+      s.stageCue = endingId === 'passenger404' ? 'red_glow' : 'dawn_burst';
+      if (endingId !== 'passenger404' && (s.otherworld.active || s.otherworld.level > 0.01)) {
+        exitTrainOtherworld(486, 204);
+      }
+      if (!muted) {
+        horrorAudio.playClockToll();
+        if (endingId === 'passenger404') {
+          horrorAudio.playTabooWarning();
+        } else {
+          soundEngine.playSecretUnlock();
+        }
+      }
+      if (endingId === 'passenger404') {
+        koiRef.current?.burst(0.5, 0.45, '#f43f5e', { count: 28, speed: 130 });
+      } else {
+        koiRef.current?.victoryShower(0.5, 0.45, 36);
+      }
 
-    const updated = recordTrainEnding('dawn', 100);
-    setSave(updated);
-    const ch = getK404Chapter(s.carriageIndex);
-    backlog.pushEntry({
-      speaker: '终章解锁',
-      text: `达成结局「${endingCfg.title}」：${endingCfg.subtitle}`,
-      chapter: `${ch.code} · ${ch.name}`,
-      tag: 'system',
-    });
-    if (reward > 0) {
-      addTownHoneyCoins(reward);
-    }
-    setEndingCoinsEarned(reward);
-    setEndingNewlyUnlocked(newlyUnlocked);
-    if (onRailwayUnlocked) {
-      onRailwayUnlocked();
-    }
+      const before = loadAnomalyTrainSave();
+      const endingCfg = TRAIN_ENDINGS[endingId];
+      const newlyUnlocked = !before.unlockedEndings.includes(endingId);
+      const reward = before.unlockedEndings.includes(endingId)
+        ? endingCfg.repeatClearCoins
+        : endingCfg.firstClearCoins;
 
-    dawnTimerRef.current = window.setTimeout(() => {
-      dawnTimerRef.current = null;
-      cancelCinematicShot(liveRef.current.cinematicCam);
-      toolsMenuRef.current?.removeAttribute('open');
-      pendingMinigameClueRef.current = null;
-      setExitConfirmOpen(false);
-      setShowManual(false);
-      setShowArchive(false);
-      setLoungeOpen(false);
-      setShowBacklog(false);
-      setMobileMenuOpen(false);
-      setActiveMinigame(null);
-      setActiveDeathId(null);
-      liveRef.current.dawnAnimating = false;
-      setPhase('ending');
-    }, 1500);
-  }, [backlog.pushEntry, exitTrainOtherworld, muted, onRailwayUnlocked]);
+      const updated = recordTrainEnding(endingId, 100);
+      setSave(updated);
+      const ch = getK404Chapter(s.carriageIndex);
+      backlog.pushEntry({
+        speaker: '终章解锁',
+        text: `达成结局「${endingCfg.title}」：${endingCfg.subtitle}`,
+        chapter: `${ch.code} · ${ch.name}`,
+        tag: 'system',
+      });
+      if (reward > 0) {
+        addTownHoneyCoins(reward);
+      }
+      setEndingCoinsEarned(reward);
+      setEndingNewlyUnlocked(newlyUnlocked);
+      if (endingCfg.unlocksRailway && onRailwayUnlocked) {
+        onRailwayUnlocked();
+      }
+
+      dawnTimerRef.current = window.setTimeout(() => {
+        dawnTimerRef.current = null;
+        cancelCinematicShot(liveRef.current.cinematicCam);
+        toolsMenuRef.current?.removeAttribute('open');
+        pendingMinigameClueRef.current = null;
+        setExitConfirmOpen(false);
+        setFinaleChoiceOpen(false);
+        setShowManual(false);
+        setShowArchive(false);
+        setLoungeOpen(false);
+        setShowBacklog(false);
+        setMobileMenuOpen(false);
+        setActiveMinigame(null);
+        setActiveDeathId(null);
+        liveRef.current.dawnAnimating = false;
+        setPhase('ending');
+      }, 1500);
+    },
+    [backlog.pushEntry, exitTrainOtherworld, muted, onRailwayUnlocked]
+  );
 
   // ---- Helper: Finalize an inspected clue and check carriage clear ----
   const finalizeInspectedClue = useCallback(
@@ -1174,8 +1209,7 @@ export function MidnightTrainGame({
         }
         markCarriageCleared(chapter.index);
         if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
-          setStageMode('explore');
-          triggerDawnFinale();
+          openFinaleChoiceModal();
           return;
         }
         doorUnlockedRef.current = true;
@@ -1195,9 +1229,9 @@ export function MidnightTrainGame({
       applyBeatChoreography,
       markCarriageCleared,
       muted,
+      openFinaleChoiceModal,
       pushToast,
       triggerBulkheadMechanism,
-      triggerDawnFinale,
     ]
   );
 
@@ -1292,21 +1326,31 @@ export function MidnightTrainGame({
           });
         }
       }
-      if (clue.anomalyId) {
-        const before = loadAnomalyTrainSave();
-        if (!before.discoveredAnomalies.includes(clue.anomalyId)) {
-          const nextSave = discoverTrainAnomaly(clue.anomalyId);
-          setSave(nextSave);
-          const entry = TRAIN_ANOMALIES.find((a) => a.id === clue.anomalyId);
-          if (entry) {
-            pushToast(`录入档案 ${entry.code}：${entry.title}`,'anomaly', 3200);
-            backlog.pushEntry({
-              speaker: '怪谈异常档案',
-              text: `录入异常档案 ${entry.code} · ${entry.title}`,
-              chapter: clueChapterLabel,
-              tag: 'clue',
-            });
+      const anomalyIds = [
+        ...(clue.anomalyId ? [clue.anomalyId] : []),
+        ...(clue.extraAnomalyIds ?? []),
+      ];
+      if (anomalyIds.length > 0) {
+        let currentSave = loadAnomalyTrainSave();
+        let discoveredAny = false;
+        for (const anomId of anomalyIds) {
+          if (!currentSave.discoveredAnomalies.includes(anomId)) {
+            currentSave = discoverTrainAnomaly(anomId);
+            discoveredAny = true;
+            const entry = TRAIN_ANOMALIES.find((a) => a.id === anomId);
+            if (entry) {
+              pushToast(`录入档案 ${entry.code}：${entry.title}`, 'anomaly', 3200);
+              backlog.pushEntry({
+                speaker: '怪谈异常档案',
+                text: `录入异常档案 ${entry.code} · ${entry.title}`,
+                chapter: clueChapterLabel,
+                tag: 'clue',
+              });
+            }
           }
+        }
+        if (discoveredAny) {
+          setSave(currentSave);
         }
       }
 
@@ -1371,11 +1415,11 @@ export function MidnightTrainGame({
           }
           throttleBeatTimerRef.current = window.setTimeout(() => {
             throttleBeatTimerRef.current = null;
-            if (
-              phaseRef.current !== 'playing' ||
-              modalOpenRef.current ||
-              stageModeRef.current === 'cutscene'
-            ) {
+            if (phaseRef.current !== 'playing') {
+              return;
+            }
+            if (modalOpenRef.current || stageModeRef.current === 'cutscene') {
+              queuedPostMinigameClueRef.current = pendingClue;
               return;
             }
             startClueCutscene(pendingClue, true);
@@ -1392,6 +1436,34 @@ export function MidnightTrainGame({
       triggerLocomotiveThrottleMechanism,
     ]
   );
+
+  // Flush queued post-minigame cutscene automatically once any temporary modal closes
+  useEffect(() => {
+    if (
+      phase !== 'playing' ||
+      stageMode !== 'explore' ||
+      modalOpenRef.current ||
+      !queuedPostMinigameClueRef.current
+    ) {
+      return;
+    }
+    const queued = queuedPostMinigameClueRef.current;
+    queuedPostMinigameClueRef.current = null;
+    startClueCutscene(queued, true);
+  }, [
+    phase,
+    stageMode,
+    showManual,
+    showArchive,
+    showBacklog,
+    exitConfirmOpen,
+    finaleChoiceOpen,
+    loungeOpen,
+    activeMinigame,
+    activeDeathId,
+    mobileMenuOpen,
+    startClueCutscene,
+  ]);
 
   const handleMinigameClose = useCallback(() => {
     const pendingClue = pendingMinigameClueRef.current;
@@ -1459,8 +1531,7 @@ export function MidnightTrainGame({
       const chapter = getK404Chapter(liveRef.current.carriageIndex);
       markCarriageCleared(chapter.index);
       if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
-        setStageMode('explore');
-        triggerDawnFinale();
+        openFinaleChoiceModal();
         return;
       }
       if (!doorUnlockedRef.current) {
@@ -1493,9 +1564,9 @@ export function MidnightTrainGame({
     isTypewriterDone,
     markCarriageCleared,
     muted,
+    openFinaleChoiceModal,
     pushToast,
     triggerBulkheadMechanism,
-    triggerDawnFinale,
   ]);
 
   const handleGoNextCarriage = useCallback(() => {
@@ -1512,9 +1583,9 @@ export function MidnightTrainGame({
       }
       enterCarriage(idx + 1, true, { skipIntroIfVisited: true });
     } else if (doorUnlockedRef.current) {
-      triggerDawnFinale();
+      openFinaleChoiceModal();
     }
-  }, [enterCarriage, muted, triggerDawnFinale]);
+  }, [enterCarriage, muted, openFinaleChoiceModal]);
 
   const handleGoPrevCarriage = useCallback(() => {
     const idx = liveRef.current.carriageIndex;
@@ -1708,6 +1779,11 @@ export function MidnightTrainGame({
           setLoungeOpen(false);
           return;
         }
+        if (finaleChoiceOpen) {
+          e.preventDefault();
+          setFinaleChoiceOpen(false);
+          return;
+        }
         if (showArchive) {
           e.preventDefault();
           setShowArchive(false);
@@ -1797,6 +1873,7 @@ export function MidnightTrainGame({
           activeMinigame !== null ||
           activeDeathId !== null ||
           liveRef.current.dawnAnimating ||
+          finaleChoiceOpen ||
           loungeOpen ||
           showManual ||
           showArchive ||
@@ -1818,6 +1895,7 @@ export function MidnightTrainGame({
           showManual ||
           activeMinigame !== null ||
           activeDeathId !== null ||
+          finaleChoiceOpen ||
           showBacklog ||
           loungeOpen ||
           showArchive ||
@@ -1945,6 +2023,7 @@ export function MidnightTrainGame({
     blurFocusedHudControl,
     clearTimers,
     exitConfirmOpen,
+    finaleChoiceOpen,
     getFocusedHudControl,
     handleConfirmReturnToLobby,
     handleExitTrain,
@@ -3055,15 +3134,20 @@ export function MidnightTrainGame({
   }
 
   // ============================================================================
-  // RENDER: DAWN FINALE CELEBRATION PHASE
+  // RENDER: DAWN FINALE CELEBRATION PHASE (Supports All 3 Endings)
   // ============================================================================
   if (phase === 'ending') {
-    const ending = TRAIN_ENDINGS.dawn;
+    const ending = TRAIN_ENDINGS[activeEndingId] ?? TRAIN_ENDINGS.dawn;
+    const isLoopEnding = ending.id === 'passenger404';
     return (
       <div
         ref={rootRef}
         data-px-theme="train"
-        className="game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#0b0e18] via-[#1a1a32] to-[#0b0e18] p-2 text-[var(--px-fg)]"
+        className={`game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b p-2 text-[var(--px-fg)] ${
+          isLoopEnding
+            ? 'from-[#14070d] via-[#260b16] to-[#0b060c]'
+            : 'from-[#0b0e18] via-[#1a1a32] to-[#0b0e18]'
+        }`}
       >
         <KoiParticleOverlay ref={koiRef} />
 
@@ -3071,12 +3155,12 @@ export function MidnightTrainGame({
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
-                <PixelUiIcon name="sunset" size={18} />
+                <PixelUiIcon name={isLoopEnding ? 'warning' : 'sunset'} size={18} />
               </div>
               <div className="flex min-w-0 items-center gap-2">
                 <h2 className="truncate text-base font-black sm:text-lg">{ending.title}</h2>
                 <span className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap !py-0.5 !text-[10px]">
-                  <PixelUiIcon name="trophy" size={11} />
+                  <PixelUiIcon name={isLoopEnding ? 'skull' : 'trophy'} size={11} />
                   <span>{ending.badge}</span>
                 </span>
               </div>
@@ -3092,9 +3176,12 @@ export function MidnightTrainGame({
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
-            <p className="mb-2.5 text-xs font-bold text-[var(--px-muted)] [@media(max-height:660px)]:mb-2">
-              {ending.subtitle}
-            </p>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 [@media(max-height:660px)]:mb-2">
+              <p className="text-xs font-bold text-[var(--px-muted)]">{ending.subtitle}</p>
+              <span className="px-plate !py-0.5 !text-[10px]">
+                结局收录 {save.unlockedEndings.length} / 3
+              </span>
+            </div>
             <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:p-2.5">
               {ending.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
@@ -3123,38 +3210,92 @@ export function MidnightTrainGame({
               </div>
             </div>
 
-            <div className="px-card mt-3 p-3 [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:p-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[var(--px-badge-fg)] sm:text-sm">
-                <PixelUiIcon name="sparkle" size={14} />
-                <span>已永久解锁【K404 炫酷星穹专列皮肤】与【潮汐灯塔海滨镇】！</span>
-                {endingNewlyUnlocked && (
-                  <span className="px-plate !py-0.5 !text-[10px]">首次通关</span>
-                )}
-              </div>
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!mutedRef.current) soundEngine.playSecretUnlock();
-                    setLoungeOpen(true);
-                  }}
-                  className="px-btn px-btn-accent !min-h-[38px] w-full !py-2 !text-sm"
-                >
+            {ending.unlocksRailway ? (
+              <div className="px-card mt-3 p-3 [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:p-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[var(--px-badge-fg)] sm:text-sm">
                   <PixelUiIcon name="sparkle" size={14} />
-                  <span>进入星穹豪华观景车厢</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExitTrain('seaside')}
-                  className="px-btn !min-h-[38px] w-full !py-2 !text-sm"
-                >
-                  <PixelUiIcon name="compass" size={14} />
-                  <span>搭乘专列去海滨镇 →</span>
-                </button>
+                  <span>
+                    {ending.id === 'conductor'
+                      ? '已加冕【晨曦掌灯人】并永久解锁【K404 炫酷星穹专列皮肤】与【潮汐灯塔海滨镇】！'
+                      : '已永久解锁【K404 炫酷星穹专列皮肤】与【潮汐灯塔海滨镇】！'}
+                  </span>
+                  {endingNewlyUnlocked && (
+                    <span className="px-plate !py-0.5 !text-[10px]">首次解锁</span>
+                  )}
+                </div>
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!mutedRef.current) soundEngine.playSecretUnlock();
+                      setLoungeOpen(true);
+                    }}
+                    className="px-btn px-btn-accent !min-h-[38px] w-full !py-2 !text-sm"
+                  >
+                    <PixelUiIcon name="sparkle" size={14} />
+                    <span>进入星穹豪华观景车厢</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleExitTrain('seaside')}
+                    className="px-btn !min-h-[38px] w-full !py-2 !text-sm"
+                  >
+                    <PixelUiIcon name="compass" size={14} />
+                    <span>搭乘专列去海滨镇 →</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="px-card mt-3 border-rose-500/45 bg-rose-950/35 p-3 [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:p-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-black text-rose-200 sm:text-sm">
+                  <PixelUiIcon name="warning" size={14} />
+                  <span>你误拉了红色 404 号制动阀，被困在午夜循环站台——但命运仍可改写！</span>
+                  {endingNewlyUnlocked && (
+                    <span className="px-plate !py-0.5 !text-[10px]">伪结局已收录</span>
+                  )}
+                </div>
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      liveRef.current.dawnAnimating = false;
+                      liveRef.current.stageCue = 'none';
+                      setPhase('playing');
+                      setStageMode('explore');
+                      setFinaleChoiceOpen(true);
+                    }}
+                    className="px-btn px-btn-accent !min-h-[38px] w-full !py-2 !text-sm"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>回溯驾驶舱 · 重选制动阀</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startStoryRun(false)}
+                    className="px-btn !min-h-[38px] w-full !py-2 !text-sm"
+                  >
+                    <PixelUiIcon name="compass" size={14} />
+                    <span>从 01 号车厢重新启程</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 [@media(max-height:660px)]:mt-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-4 [@media(max-height:660px)]:mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  liveRef.current.dawnAnimating = false;
+                  liveRef.current.stageCue = 'none';
+                  setPhase('playing');
+                  setStageMode('explore');
+                  setFinaleChoiceOpen(true);
+                }}
+                className="px-btn !min-h-[34px]"
+              >
+                <PixelUiIcon name="sparkle" size={13} />
+                <span>重选终章结局</span>
+              </button>
               <button
                 type="button"
                 onClick={() => startStoryRun(false)}
@@ -4220,6 +4361,146 @@ export function MidnightTrainGame({
 
       {renderManualModal()}
       {renderArchiveModal()}
+
+      {/* Carriage 06 Finale 3-Ending Choice Modal (True Dawn / Secret Conductor / Loop 404) */}
+      {finaleChoiceOpen && (() => {
+        const foundAnomalyCount = save.discoveredAnomalies.length;
+        const conductorUnlocked = collectedNotes.length >= 4 || foundAnomalyCount >= 12;
+        const hasDawn = save.unlockedEndings.includes('dawn');
+        const hasConductor = save.unlockedEndings.includes('conductor');
+        const hasLoop = save.unlockedEndings.includes('passenger404');
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/85 p-3"
+            role="dialog"
+            aria-modal="true"
+            aria-label="06号驾驶舱 · 终章制动抉择"
+            onMouseDown={(e) => {
+              if (e.button === 0 && e.target === e.currentTarget) {
+                (e.currentTarget as HTMLDivElement).dataset.backdropDown = '1';
+              } else {
+                delete (e.currentTarget as HTMLDivElement).dataset.backdropDown;
+              }
+            }}
+            onClick={(e) => {
+              const shouldClose = (e.currentTarget as HTMLDivElement).dataset.backdropDown === '1';
+              delete (e.currentTarget as HTMLDivElement).dataset.backdropDown;
+              if (shouldClose && e.target === e.currentTarget) setFinaleChoiceOpen(false);
+            }}
+          >
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-[94%] w-full max-w-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head flex-nowrap">
+                <div className="flex min-w-0 items-center gap-2">
+                  <PixelUiIcon name="sunset" size={16} className="shrink-0" />
+                  <span className="truncate text-sm font-black tracking-wide sm:text-base">
+                    06 号驾驶舱 · 终章制动抉择
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="px-plate !py-0.5 !text-[10px]">
+                    已收录结局 {save.unlockedEndings.length}/3
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFinaleChoiceOpen(false)}
+                    aria-label="暂缓抉择"
+                    className="px-close shrink-0"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs sm:p-4">
+                <p className="px-card p-2.5 leading-relaxed text-[var(--px-muted)]">
+                  午夜 00:04 的浓雾正在前窗外剧烈翻涌。驾驶台前并列着蓝色晨曦制动阀、沈渡留下的原任黄铜哨，以及守则第 8 条大力鼓吹的猩红 404 号制动阀——请做出你的最终抉择：
+                </p>
+
+                {/* Option 1: True Dawn Ending */}
+                <button
+                  type="button"
+                  onClick={() => triggerDawnFinale('dawn')}
+                  className="px-card group flex w-full flex-col gap-1 border-sky-400/50 bg-sky-950/35 p-3 text-left transition hover:border-sky-300 hover:bg-sky-950/55"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-black text-sky-200">
+                      <PixelUiIcon name="sunset" size={14} />
+                      <span>拉下蓝色晨曦紧急制动</span>
+                    </span>
+                    <span className="px-plate !py-0.5 !text-[10px] !text-sky-200">
+                      {hasDawn ? '真结局 · 已收录' : '真结局 · 破晓归途'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[var(--px-muted)]">
+                    遵循沈渡日志撕裂 00:04 血月循环，全速驶抵潮汐灯塔海滨镇并永久解锁森林车站专列。
+                  </p>
+                </button>
+
+                {/* Option 2: Secret Conductor Ending */}
+                <button
+                  type="button"
+                  disabled={!conductorUnlocked}
+                  onClick={() => {
+                    if (conductorUnlocked) triggerDawnFinale('conductor');
+                  }}
+                  className={`px-card flex w-full flex-col gap-1 p-3 text-left transition ${
+                    conductorUnlocked
+                      ? 'border-amber-400/60 bg-amber-950/35 hover:border-amber-300 hover:bg-amber-950/55'
+                      : 'cursor-not-allowed border-stone-600/40 bg-[#161322]/70 opacity-70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-sm font-black ${
+                        conductorUnlocked ? 'text-amber-200' : 'text-[var(--px-muted)]'
+                      }`}
+                    >
+                      <PixelUiIcon name={conductorUnlocked ? 'trophy' : 'lock'} size={14} />
+                      <span>吹响乘务长黄铜哨 · 接管列车</span>
+                    </span>
+                    <span className="px-plate !py-0.5 !text-[10px] !text-amber-200">
+                      {hasConductor
+                        ? '隐藏结局 · 已收录'
+                        : conductorUnlocked
+                          ? '隐藏结局 · 已解锁'
+                          : '隐藏结局 · 待解锁'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[var(--px-muted)]">
+                    {conductorUnlocked
+                      ? '凭一路查明的真相吹响原任黄铜哨，涤净整趟午夜铁道并加冕「晨曦掌灯人」（奖励 +150 蜜罐币）！'
+                      : `解锁条件：本局收录 ≥4 份真相批注（当前 ${collectedNotes.length}/4）或怪谈异常档案 ≥12 条（当前 ${foundAnomalyCount}/12）。`}
+                  </p>
+                </button>
+
+                {/* Option 3: Mystery Loop / Bad Ending */}
+                <button
+                  type="button"
+                  onClick={() => triggerDawnFinale('passenger404')}
+                  className="px-card group flex w-full flex-col gap-1 border-rose-500/45 bg-rose-950/30 p-3 text-left transition hover:border-rose-400 hover:bg-rose-950/50"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-black text-rose-200">
+                      <PixelUiIcon name="warning" size={14} />
+                      <span>误拉红色 404 号制动阀</span>
+                    </span>
+                    <span className="px-plate !py-0.5 !text-[10px] !text-rose-200">
+                      {hasLoop ? '伪结局 · 已收录' : '伪结局 · 第 404 号乘客'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[var(--px-muted)]">
+                    听信篡改后的第 8 条守则拉下猩红拉杆，停泊于午夜 00:00 幽灵站台（可随时回溯重选，用于收集 3/3 全结局）。
+                  </p>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Safe Escape Confirm Overlay (Return to Lobby) */}
       {exitConfirmOpen && (

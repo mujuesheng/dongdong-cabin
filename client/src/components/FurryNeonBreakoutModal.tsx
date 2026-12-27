@@ -2440,9 +2440,10 @@ export function FurryNeonBreakoutModal({
             if (dx * dx + dy * dy <= ball.radius * ball.radius) {
               ball.staleBounces = 0;
 
-              // Fireball tears straight through 1-HP normal/tnt/shield bricks without bouncing!
+              const dmg = isFire ? 2 : 1;
+              // Fireball tears straight through any non-boss destructible brick it one-shots without bouncing!
               const pierceThrough =
-                isFire && !brick.indestructible && brick.hp <= 1 && brick.kind !== 'boss';
+                isFire && !brick.indestructible && brick.hp <= dmg && brick.kind !== 'boss';
 
               if (!pierceThrough) {
                 const overlapLeft = ball.x + ball.radius - brick.x;
@@ -2462,7 +2463,6 @@ export function FurryNeonBreakoutModal({
                 normalizeBallVelocity(ball, targetSpeed);
               }
 
-              const dmg = isFire ? 2 : 1;
               damageBrick(brick, dmg);
               break;
             }

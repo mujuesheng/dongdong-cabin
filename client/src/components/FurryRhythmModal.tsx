@@ -2352,15 +2352,13 @@ export function FurryRhythmModal({
       const prev = currentBest[rt.song.id];
       const isNewBest = rt.score > 0 && (!prev || rt.score > prev.score);
       if (isNewBest || (prev && accuracy > prev.accuracy)) {
+        const bestAccuracy = Math.max(accuracy, prev?.accuracy ?? 0);
         const nextBest: BestRecordsMap = {
           ...currentBest,
           [rt.song.id]: {
             score: Math.max(rt.score, prev?.score ?? 0),
-            accuracy: Math.max(accuracy, prev?.accuracy ?? 0),
-            rank:
-              !prev || rt.score >= prev.score
-                ? rank
-                : prev.rank,
+            accuracy: bestAccuracy,
+            rank: computeRank(bestAccuracy),
             maxCombo: Math.max(rt.maxCombo, prev?.maxCombo ?? 0),
           },
         };

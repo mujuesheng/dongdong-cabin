@@ -900,7 +900,7 @@ function computeBestMove(
     let worstReplyVal = Infinity;
 
     // Instant check: if player has an immediate 5-in-a-row win after our move -> fatal!
-    if (rankedReplies.length > 0 && rankedReplies[0].attack.fives > 0) {
+    if (rankedReplies.some((r) => r.attack.fives > 0)) {
       worstReplyVal = -9_000_000;
     } else {
       // If AI's move created a 4-in-a-row threat, player is forced to block the winning cell(s)

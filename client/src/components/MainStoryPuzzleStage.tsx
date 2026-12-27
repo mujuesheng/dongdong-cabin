@@ -991,6 +991,12 @@ function getSharedChimeAudioCtx(): AudioContext | null {
   return sharedChimeAudioCtx;
 }
 
+function suspendSharedChimeAudioCtx(): void {
+  if (sharedChimeAudioCtx && sharedChimeAudioCtx.state === 'running') {
+    void sharedChimeAudioCtx.suspend().catch(() => {});
+  }
+}
+
 function playChimeTone(bellIdx: number): void {
   try {
     const sfxVol = soundEngine.getEffectiveSfxVolume();
@@ -1078,7 +1084,17 @@ const RhythmChimePuzzle: React.FC<{
 
   useEffect(() => {
     playDemo();
-    return clearTimers;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        suspendSharedChimeAudioCtx();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      clearTimers();
+      suspendSharedChimeAudioCtx();
+    };
   }, [playDemo, clearTimers]);
 
   const handlePressBell = (bellIdx: number) => {

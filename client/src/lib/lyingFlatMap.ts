@@ -872,22 +872,30 @@ const CARDINAL_DIRS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
 ];
 
+type TileDoorAllowance =
+  | { tx: number; ty: number }
+  | ReadonlyArray<{ tx: number; ty: number }>;
+
 function isTileWalkable(
   tile: DormTileType,
   tx: number,
   ty: number,
-  allowDoorAt?: { tx: number; ty: number }
+  allowDoorAt?: TileDoorAllowance
 ): boolean {
   if (tile === 'hallway' || tile === 'fountain' || tile === 'floor' || tile === 'bed') {
     return true;
   }
-  if (
-    tile === 'door' &&
-    allowDoorAt !== undefined &&
-    allowDoorAt.tx === tx &&
-    allowDoorAt.ty === ty
-  ) {
-    return true;
+  if (tile === 'door' && allowDoorAt !== undefined) {
+    if (Array.isArray(allowDoorAt)) {
+      for (let i = 0; i < allowDoorAt.length; i++) {
+        if (allowDoorAt[i].tx === tx && allowDoorAt[i].ty === ty) {
+          return true;
+        }
+      }
+      return false;
+    }
+    const singleDoor = allowDoorAt as { tx: number; ty: number };
+    return singleDoor.tx === tx && singleDoor.ty === ty;
   }
   return false;
 }
@@ -903,7 +911,7 @@ export function findTilePath(
   startTy: number,
   goalTx: number,
   goalTy: number,
-  allowDoorAt?: { tx: number; ty: number }
+  allowDoorAt?: TileDoorAllowance
 ): Array<{ tx: number; ty: number }> {
   const rows = grid.length;
   if (rows === 0) return [];

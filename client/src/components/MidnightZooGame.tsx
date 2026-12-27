@@ -95,6 +95,15 @@ import {
   triggerOtherworldShift,
   type OtherworldState,
 } from '../lib/otherworldShiftEngine';
+import {
+  createHorrorChaseState,
+  disposeHorrorChaseAudio,
+  renderHorrorChaseOverlay,
+  resetHorrorChase,
+  spawnHorrorChaser,
+  stepHorrorChase,
+  type HorrorChaseState,
+} from '../lib/horrorChaseEngine';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import {
   MysteryMinigameModal,
@@ -154,6 +163,7 @@ interface LiveZooState {
   projectorLit: boolean;
   cinematicCam: CinematicCameraState;
   otherworld: OtherworldState;
+  chase: HorrorChaseState;
   sonarBreakerOpen: boolean;
   sonarBreakerPulled: number;
   lionPedestalOpen: boolean;
@@ -246,6 +256,7 @@ function createZoneLiveState(
     projectorLit,
     cinematicCam: createCinematicCameraState(),
     otherworld: existingOtherworld ?? createOtherworldState('zoo'),
+    chase: createHorrorChaseState(),
     sonarBreakerOpen: sonarOpen,
     sonarBreakerPulled: sonarOpen ? 1 : 0,
     lionPedestalOpen: lionOpen,
@@ -256,7 +267,14 @@ function createZoneLiveState(
 
 const HIT_PAD = 7;
 
-const ZOO_DEATH_IDS: readonly HorrorDeathId[] = ['zoo_whale_abyss', 'zoo_black_cloak'];
+const ZOO_DEATH_IDS: readonly HorrorDeathId[] = [
+  'zoo_whale_abyss',
+  'zoo_black_cloak',
+  'zoo_abyss_stalker',
+];
+
+/** Center inset brass floor drain in whale_aquarium (logical 640×360) that awakens the Abyss Stalker chase */
+const ZOO_ABYSS_DRAIN_RECT: ZooRect = { x: 300, y: 282, w: 40, h: 28 };
 
 function countZooDeaths(): number {
   const deaths = loadHorrorDeaths();
@@ -520,7 +538,7 @@ export function MidnightZooGame({
     activeMinigameId !== null ||
     activeDeathId !== null;
 
-  // Keep 死局 X/2 HUD counter synced whenever a fatal taboo death triggers or closes
+  // Keep 死局 X/3 HUD counter synced whenever a fatal taboo death triggers or closes
   useEffect(() => {
     const id = window.setTimeout(() => {
       setZooDeathCount(countZooDeaths());
@@ -672,6 +690,8 @@ export function MidnightZooGame({
     return () => {
       unsubBgm();
       clearTimers();
+      resetHorrorChase(liveRef.current.chase, false);
+      disposeHorrorChaseAudio();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
@@ -708,6 +728,8 @@ export function MidnightZooGame({
 
   const handleExitZoo = useCallback(() => {
     clearTimers();
+    resetHorrorChase(liveRef.current.chase, false);
+    disposeHorrorChaseAudio();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
@@ -815,6 +837,7 @@ export function MidnightZooGame({
 
       const reelSeen = sessionCluesRef.current.includes('midnight_projector_reel');
       const preservedOtherworld = liveRef.current.otherworld;
+      const escapedChase = resetHorrorChase(liveRef.current.chase, !opts.silent);
       cancelCinematicShot(liveRef.current.cinematicCam);
       liveRef.current = createZoneLiveState(
         target,
@@ -837,14 +860,20 @@ export function MidnightZooGame({
       applyBeatChoreography(null);
 
       if (!opts.silent) {
-        if (!muted) {
+        if (!muted && !escapedChase) {
           if (nextZoneId === 'staff_archive' || nextZoneId === 'rabbit_deer_lane') {
             horrorAudio.playWoodDoorCreak();
           } else {
             horrorAudio.playMetalClank();
           }
         }
-        pushToast(`步入 ${target.fullTitle}`,'info', 2400);
+        pushToast(
+          escapedChase
+            ? `甩上通道铁门！成功摆脱暗渠血影追逐，步入 ${target.fullTitle}`
+            : `步入 ${target.fullTitle}`,
+          escapedChase ? 'unlock' : 'info',
+          escapedChase ? 3200 : 2400
+        );
       }
     },
     [applyBeatChoreography, muted, pushToast]
@@ -852,6 +881,7 @@ export function MidnightZooGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    resetHorrorChase(liveRef.current.chase, false);
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.dawnAnimating = false;
     headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
@@ -871,6 +901,7 @@ export function MidnightZooGame({
   const startExploration = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      resetHorrorChase(liveRef.current.chase, false);
       cancelCinematicShot(liveRef.current.cinematicCam);
       headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
         d.removeAttribute('open');
@@ -1029,6 +1060,7 @@ export function MidnightZooGame({
     setActiveDeathId(null);
     pendingMinigameHotspotRef.current = null;
     const s = liveRef.current;
+    resetHorrorChase(s.chase, false);
     const preservedOtherworld = s.otherworld;
     cancelCinematicShot(s.cinematicCam);
     if (s.zoneId !== 'staff_archive') {
@@ -1996,24 +2028,36 @@ export function MidnightZooGame({
     let lastTime = performance.now();
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const s = liveRef.current;
+      const chaseActive =
+        s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
+      const chasePaused =
+        document.hidden ||
+        (chaseActive && (modalOpenRef.current || stageModeRef.current !== 'explore'));
+      const dt = chasePaused
+        ? 0
+        : Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const tSec = now / 1000;
-      const s = liveRef.current;
       const zone = ZOO_ZONES[s.zoneId];
 
-      // 1. Player movement & hop arc
+      // 1. Player movement & hop arc (panic sprint boost when fleeing Abyss Stalker!)
+      const moveSpeed = chaseActive ? 215 : 176;
+      const walkSpeed = chaseActive ? 225 : 192;
       let moveDir = 0;
       if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
 
+      let movedThisFrame = false;
       if (moveDir !== 0) {
-        s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * 176 * dt));
+        s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * moveSpeed * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
+        movedThisFrame = true;
       } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+        movedThisFrame = true;
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2036,13 +2080,28 @@ export function MidnightZooGame({
             }
           }
         } else {
-          const step = Math.sign(diff) * Math.min(Math.abs(diff), 192 * dt);
+          const step = Math.sign(diff) * Math.min(Math.abs(diff), walkSpeed * dt);
           s.playerX = Math.max(58, Math.min(582, s.playerX + step));
           s.playerFacing = diff < 0 ? 'left' : 'right';
           s.playerWalking = true;
         }
       } else {
         s.playerWalking = false;
+      }
+
+      // Auto-escape through left/right zone gate via keyboard OR click-to-walk while chased!
+      const stillChased =
+        liveRef.current.chase.phase === 'emerging' ||
+        liveRef.current.chase.phase === 'chasing';
+      if (stillChased && movedThisFrame && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+        for (const ex of zone.exits) {
+          if (ex.requiresStaffUnlock && !staffRoomUnlockedRef.current) continue;
+          const gateX = ex.side === 'left' ? 68 : 572;
+          if (Math.abs(s.playerX - gateX) <= 14) {
+            enterZone(ex.targetZone, { fromSide: ex.side });
+            break;
+          }
+        }
       }
 
       if (s.playerHopTimer > 0) {
@@ -2101,6 +2160,24 @@ export function MidnightZooGame({
       }
       stepCinematicCamera(s.cinematicCam, dt);
       stepOtherworldState(s.otherworld, dt);
+      const chaseTargetY = getZooFloorY(s.zoneId) - 46;
+      if (!chasePaused && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+        const chaseRes = stepHorrorChase(s.chase, dt, s.playerX, chaseTargetY, s.zoneId);
+        if (chaseRes === 'caught') {
+          cancelCinematicShot(s.cinematicCam);
+          s.walkTargetX = null;
+          s.keyLeft = false;
+          s.keyRight = false;
+          s.playerWalking = false;
+          pushBacklogEntry({
+            speaker: '禁忌记录',
+            text: '触犯禁忌死局：未能在血眼暗渠诡异扑上之前逃出蓝鲸水族长廊。',
+            chapter: zone.name,
+            tag: 'system',
+          });
+          setActiveDeathId('zoo_abyss_stalker');
+        }
+      }
       s.sonarBreakerPulled = approachMechanismProgress(
         s.sonarBreakerPulled,
         s.sonarBreakerOpen,
@@ -2214,10 +2291,46 @@ export function MidnightZooGame({
           };
 
           renderMidnightZooZone(ctx, renderState);
+          // Subtle crisp pixel-art abyssal drain eyes & hover omen in whale_aquarium (zero shadowBlur)
+          if (
+            s.zoneId === 'whale_aquarium' &&
+            stageModeRef.current === 'explore' &&
+            !chaseActive &&
+            !s.cinematicCam.active
+          ) {
+            const drainHovered = s.hoveredHotspotId === 'haunt_abyss_drain';
+            const pulse = 0.5 + 0.5 * Math.sin(tSec * 4.2);
+            const r = ZOO_ABYSS_DRAIN_RECT;
+            ctx.fillStyle = drainHovered
+              ? 'rgba(225, 29, 72, 0.34)'
+              : `rgba(159, 18, 57, ${(0.12 + pulse * 0.14).toFixed(3)})`;
+            ctx.fillRect(r.x + 6, r.y + 7, r.w - 12, r.h - 12);
+            // Twin blood-red pixel eyes peeking from beneath the brass floor grate
+            const eyeAlpha = drainHovered ? 0.96 : 0.45 + pulse * 0.45;
+            ctx.fillStyle = `rgba(244, 63, 94, ${eyeAlpha.toFixed(3)})`;
+            ctx.fillRect(r.x + 15, r.y + 12, 3, 2);
+            ctx.fillRect(r.x + 22, r.y + 12, 3, 2);
+            if (drainHovered || showHintsRef.current) {
+              const tagW = 86;
+              const tagX = Math.round(r.x + r.w / 2 - tagW / 2);
+              const tagY = r.y - 16;
+              ctx.fillStyle = 'rgba(24, 5, 14, 0.9)';
+              ctx.fillRect(tagX, tagY, tagW, 13);
+              ctx.fillStyle = 'rgba(244, 63, 94, 0.9)';
+              ctx.fillRect(tagX, tagY, tagW, 1);
+              ctx.fillRect(tagX, tagY + 12, tagW, 1);
+              ctx.fillStyle = '#fda4af';
+              ctx.font = 'bold 8px "Microsoft YaHei", monospace';
+              ctx.textAlign = 'center';
+              ctx.fillText('暗渠格栅 · 异响', tagX + tagW / 2, tagY + 9);
+              ctx.textAlign = 'left';
+            }
+          }
           renderOtherworldOverlay(ctx, ZOO_W, ZOO_H, tSec, s.otherworld);
+          renderHorrorChaseOverlay(ctx, ZOO_W, ZOO_H, tSec, s.chase, s.playerX, chaseTargetY);
 
-          // Shared Diegetic 16-bit Canvas Wayfinder (Explore Mode only, hidden during active close-up shots)
-          if (stageModeRef.current === 'explore' && !s.cinematicCam.active) {
+          // Shared Diegetic 16-bit Canvas Wayfinder (Explore Mode only, hidden during chases & close-up shots)
+          if (stageModeRef.current === 'explore' && !chaseActive && !s.cinematicCam.active) {
             const strongPulse = tSec < hintPulseUntilRef.current;
             if (showWayfinderRef.current || strongPulse) {
               const nextObj = computeZooNextObjective(sessionCluesRef.current);
@@ -2255,7 +2368,7 @@ export function MidnightZooGame({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [character, enterZone, phase, playerDisplayName, startHotspotCutscene]);
+  }, [character, enterZone, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2293,6 +2406,12 @@ export function MidnightZooGame({
           priority: number;
           dist: number;
           taboo: 'whale_pressure_valve' | 'black_cloak_door';
+        }
+      | {
+          kind: 'haunt_drain';
+          hoverId: 'haunt_abyss_drain';
+          priority: number;
+          dist: number;
         }
       | {
           kind: 'exit';
@@ -2376,7 +2495,7 @@ export function MidnightZooGame({
       }
     }
 
-    // 3. 16+ Taboo Traps (armed = 250, disarmed = 50)
+    // 3. 16+ Taboo Traps (armed = 250, disarmed = 50) & Abyss Stalker Floor Drain Haunt
     if (s.zoneId === 'whale_aquarium') {
       const r = ZOO_TABOO_TRAP_RECTS.whale_pressure_valve;
       if (hitTestRect(pt.x, pt.y, r, 8)) {
@@ -2387,6 +2506,17 @@ export function MidnightZooGame({
           priority: armed ? 250 : 50,
           dist: distToRectCenter(r),
           taboo: 'whale_pressure_valve',
+        });
+      }
+      if (
+        s.chase.phase === 'idle' &&
+        hitTestRect(pt.x, pt.y, ZOO_ABYSS_DRAIN_RECT, 6)
+      ) {
+        candidates.push({
+          kind: 'haunt_drain',
+          hoverId: 'haunt_abyss_drain',
+          priority: 120,
+          dist: distToRectCenter(ZOO_ABYSS_DRAIN_RECT),
         });
       }
     }
@@ -2514,6 +2644,38 @@ export function MidnightZooGame({
             pushToast('紫外验真已拆穿伪守则，禁闭铁门后的诡影早已消散！','info', 2800);
           }
         }
+        return;
+      }
+
+      if (picked.kind === 'haunt_drain') {
+        if (Math.abs(s.playerX - 320) < 62) {
+          s.playerX = s.playerX < 320 ? 236 : 404;
+        }
+        s.playerX = Math.max(96, Math.min(544, s.playerX));
+        s.walkTargetX = null;
+        s.pendingHotspotId = null;
+        s.pendingExitZone = null;
+        s.pendingExitFromSide = null;
+        spawnHorrorChaser(s.chase, {
+          kind: 'abyss_crawler',
+          roomId: 'whale_aquarium',
+          originX: 320,
+          originY: getZooFloorY('whale_aquarium') - 46,
+          playerX: s.playerX,
+          speed: 102,
+          bannerText: '血眼暗渠诡异爬出水族长廊！快逃向左右通道出口！',
+        });
+        pushToast(
+          '铜格栅剧烈震颤！血眼暗渠诡异正嘶吼着向你扑来——快跑向左右通道出口甩上铁门！',
+          'info',
+          3600
+        );
+        pushBacklogEntry({
+          speaker: '异象记录',
+          text: '查看水族长廊中央铜格栅暗渠，惊动血眼暗渠诡异展开实时追逐。',
+          chapter: zone.name,
+          tag: 'system',
+        });
         return;
       }
 
@@ -3292,7 +3454,9 @@ export function MidnightZooGame({
                   <PixelUiIcon name="skull" size={12} />
                   <span>死局收录</span>
                 </span>
-                <span className={zooDeathCount > 0 ? 'text-rose-300' : ''}>{zooDeathCount}/2</span>
+                <span className={zooDeathCount > 0 ? 'text-rose-300' : ''}>
+                  {zooDeathCount}/{ZOO_DEATH_IDS.length}
+                </span>
               </div>
               <button
                 type="button"
@@ -3845,7 +4009,9 @@ export function MidnightZooGame({
                   </span>
                   <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-rose-300">
                     <PixelUiIcon name="skull" size={12} />
-                    <span>死局 {zooDeathCount}/2</span>
+                    <span>
+                      死局 {zooDeathCount}/{ZOO_DEATH_IDS.length}
+                    </span>
                   </span>
                   {otherworldUnlocked && (
                     <button
@@ -4282,6 +4448,13 @@ export function MidnightZooGame({
         deathId={activeDeathId}
         character={character}
         onRetry={() => {
+          const wasChaseDeath = activeDeathId === 'zoo_abyss_stalker';
+          resetHorrorChase(liveRef.current.chase, false);
+          if (wasChaseDeath) {
+            liveRef.current.playerX = 112;
+            liveRef.current.playerFacing = 'right';
+            liveRef.current.walkTargetX = null;
+          }
           setActiveDeathId(null);
           setZooDeathCount(countZooDeaths());
         }}

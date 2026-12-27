@@ -211,11 +211,11 @@ const UNIVERSAL_TALENT_LIST: TalentDisplayMeta[] = [
     pipActiveClass: 'bg-fuchsia-400 shadow-[0_0_8px_rgba(232,121,249,0.75)]',
     getStatPreview: (lv, maxLv) => {
       const curChance = lv * 10;
-      const curMult = (1.5 + lv * 0.15).toFixed(2);
+      const curMult = (1.6 + lv * 0.15).toFixed(2);
       if (lv >= maxLv) {
         return `暴击率 +${curChance}% · 暴击倍率 ${curMult}x（已满）`;
       }
-      const nextMult = (1.5 + (lv + 1) * 0.15).toFixed(2);
+      const nextMult = (1.6 + (lv + 1) * 0.15).toFixed(2);
       return `暴击率 +${curChance}% → +${curChance + 10}% · 暴击倍率 ${curMult}x → ${nextMult}x`;
     },
     getNextDelta: () => '+10% 暴击率 · +0.15x 暴击倍率',

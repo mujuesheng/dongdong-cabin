@@ -1769,7 +1769,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       ball: PinballBall,
       pivot: Vec2,
       angle: number,
-      omega: number
+      omega: number,
+      isSwingingUp: boolean
     ) => {
       const tipX = pivot.x + Math.cos(angle) * FLIPPER_LEN;
       const tipY = pivot.y + Math.sin(angle) * FLIPPER_LEN;
@@ -1801,7 +1802,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       const vn = relVx * nx + relVy * ny;
 
       if (vn < 0) {
-        const swingingUp = Math.abs(omega) > 1.5;
+        const swingingUp = isSwingingUp;
         const restitution = swingingUp ? 0.62 : 0.44;
         const impulse = -(1 + restitution) * vn;
         ball.vx += nx * impulse;
@@ -2242,8 +2243,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           }
 
           // Dual Articulated Flippers
-          collideBallWithFlipper(ball, LEFT_FLIPPER_PIVOT, s.leftFlipperAngle, leftOmega);
-          collideBallWithFlipper(ball, RIGHT_FLIPPER_PIVOT, s.rightFlipperAngle, rightOmega);
+          collideBallWithFlipper(ball, LEFT_FLIPPER_PIVOT, s.leftFlipperAngle, leftOmega, leftOmega < -1.5);
+          collideBallWithFlipper(ball, RIGHT_FLIPPER_PIVOT, s.rightFlipperAngle, rightOmega, rightOmega > 1.5);
 
           // Ball-Save Shield (wide drain mouth protection for 8s after launch!)
           if (

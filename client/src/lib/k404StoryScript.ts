@@ -67,6 +67,7 @@ export interface K404CluePoint {
   required: boolean;
   noteId?: string; // Links to TRUTH_NOTES id in anomalyTrainData.ts
   anomalyId?: string; // Links to TRAIN_ANOMALIES id in anomalyTrainData.ts
+  extraAnomalyIds?: string[]; // Additional linked TRAIN_ANOMALIES ids discovered alongside anomalyId
   beats: K404StoryBeat[];
 }
 
@@ -645,6 +646,7 @@ export const K404_CARRIAGE_CHAPTERS: K404CarriageChapter[] = [
         shortHint: '侧耳分辨门外敲门节奏，学习床帘躲避诀窍',
         required: true,
         anomalyId: 'anomaly_knocking',
+        extraAnomalyIds: ['anomaly_curtain_breath'],
         beats: [
           {
             speakerId: 'narrator',
@@ -865,6 +867,7 @@ export const K404_CARRIAGE_CHAPTERS: K404CarriageChapter[] = [
         required: true,
         noteId: 'note_04_mirror',
         anomalyId: 'anomaly_mirror_lag',
+        extraAnomalyIds: ['anomaly_fog_glass'],
         beats: [
           {
             speakerId: 'wolf_inspector',

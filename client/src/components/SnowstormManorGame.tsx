@@ -92,6 +92,7 @@ import {
 } from '../lib/cinematicCamera';
 import {
   createHorrorChaseState,
+  disposeHorrorChaseAudio,
   renderHorrorChaseOverlay,
   resetHorrorChase,
   spawnHorrorChaser,
@@ -646,6 +647,7 @@ export function SnowstormManorGame({
       unsubBgm();
       clearTimers();
       resetHorrorChase(liveRef.current.chase, false);
+      disposeHorrorChaseAudio();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
@@ -683,6 +685,7 @@ export function SnowstormManorGame({
   const handleExitManor = useCallback(() => {
     clearTimers();
     resetHorrorChase(liveRef.current.chase, false);
+    disposeHorrorChaseAudio();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
     if (!muted) horrorAudio.playWoodDoorCreak();
@@ -2014,21 +2017,14 @@ export function SnowstormManorGame({
         if (s.keyRight) moveDir += 1;
       }
 
+      let movedThisFrame = false;
       if (moveDir !== 0) {
         s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * moveSpeed * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-        // Auto-escape through left/right doorway if player sprints all the way into the door while chased!
-        if (chaseActive) {
-          for (const ex of room.exits) {
-            const doorX = ex.side === 'left' ? 68 : 572;
-            if (Math.abs(s.playerX - doorX) <= 14) {
-              enterRoom(ex.targetRoom, { fromSide: ex.side });
-              break;
-            }
-          }
-        }
+        movedThisFrame = true;
       } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+        movedThisFrame = true;
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2067,6 +2063,20 @@ export function SnowstormManorGame({
         }
       } else {
         s.playerWalking = false;
+      }
+
+      // Auto-escape through left/right doorway if player reaches the door via keyboard OR click-to-walk while chased!
+      const stillChased =
+        liveRef.current.chase.phase === 'emerging' ||
+        liveRef.current.chase.phase === 'chasing';
+      if (stillChased && movedThisFrame && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+        for (const ex of room.exits) {
+          const doorX = ex.side === 'left' ? 68 : 572;
+          if (Math.abs(s.playerX - doorX) <= 14) {
+            enterRoom(ex.targetRoom, { fromSide: ex.side });
+            break;
+          }
+        }
       }
 
       if (s.playerHopTimer > 0) {
@@ -2668,10 +2678,11 @@ export function SnowstormManorGame({
       }
 
       if (target.kind === 'haunt_fireplace') {
-        // Ensure player isn't standing directly on top of the fireplace spawn point
+        // Ensure player isn't standing directly on top of the fireplace spawn point or inside doorway band
         if (Math.abs(s.playerX - 320) < 62) {
           s.playerX = s.playerX < 320 ? 236 : 404;
         }
+        s.playerX = Math.max(96, Math.min(544, s.playerX));
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;

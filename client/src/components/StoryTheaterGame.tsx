@@ -552,7 +552,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     });
     return () => {
       unsubBgm();
-      player.stop(0.35);
+      player.dispose(0.35);
       audioRef.current = null;
     };
   }, []);
@@ -1236,6 +1236,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         const canvas = stageCanvasRef.current;
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
         const lx = ((e.clientX - rect.left) / rect.width) * STAGE_W;
         const ly = ((e.clientY - rect.top) / rect.height) * STAGE_H;
 

@@ -361,9 +361,10 @@ export function getBuildingUpgradePreview(
     }
 
     if (normalized === 'fridge') {
-      const stepPct = Math.round((sp.atkSlowPct ?? 0.2) * 100);
-      const curPct = stepPct * curLv;
-      const nextPct = stepPct * nextLv;
+      const calcPct = (lv: number) =>
+        Math.round((1 - Math.pow(1 - (sp.atkSlowPct ?? 0.2), lv)) * 100);
+      const curPct = calcPct(curLv);
+      const nextPct = calcPct(nextLv);
       return {
         nextLevel: nextLv,
         goldCost: cost.gold,

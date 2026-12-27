@@ -189,22 +189,23 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
   ) {
     kind = 'umbrellaGlide';
   } else if (
-    shape === 'bat' ||
-    shape === 'racket' ||
-    key.includes('baseball') ||
-    key.includes('racket') ||
-    key.includes('tennis') ||
-    key.includes('pingpong') ||
-    key.includes('badminton') ||
-    key.includes('golf') ||
-    key.includes('hockey') ||
-    key.includes('棒球') ||
-    key.includes('球拍') ||
-    key.includes('球棍') ||
-    key.includes('网球') ||
-    key.includes('乒乓') ||
-    key.includes('羽毛球') ||
-    key.includes('高尔夫')
+    (w.attackStyle === 'melee' || w.behavior === 'summonWhip') &&
+    (shape === 'bat' ||
+      shape === 'racket' ||
+      key.includes('baseball') ||
+      key.includes('racket') ||
+      key.includes('tennis') ||
+      key.includes('pingpong') ||
+      key.includes('badminton') ||
+      key.includes('golf') ||
+      key.includes('hockey') ||
+      key.includes('棒球') ||
+      key.includes('球拍') ||
+      key.includes('球棍') ||
+      key.includes('网球') ||
+      key.includes('乒乓') ||
+      key.includes('羽毛球') ||
+      key.includes('高尔夫'))
   ) {
     kind = 'batReflect';
   } else if (
@@ -280,14 +281,15 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
   ) {
     kind = 'sweetSnack';
   } else if (
-    shape === 'axe' ||
-    shape === 'greatsword' ||
-    w.behavior === 'meleeSlam' ||
-    key.includes('hammer') ||
-    key.includes('mallet') ||
-    key.includes('锤') ||
-    key.includes('重斧') ||
-    key.includes('巨剑')
+    w.attackStyle === 'melee' &&
+    (shape === 'axe' ||
+      shape === 'greatsword' ||
+      w.behavior === 'meleeSlam' ||
+      key.includes('hammer') ||
+      key.includes('mallet') ||
+      key.includes('锤') ||
+      key.includes('重斧') ||
+      key.includes('巨剑'))
   ) {
     kind = 'heavyPoise';
   } else if (
