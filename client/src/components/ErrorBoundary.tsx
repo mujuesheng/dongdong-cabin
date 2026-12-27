@@ -1,4 +1,6 @@
 import { Component, Fragment, createRef, type ErrorInfo, type ReactNode } from 'react';
+import { IS_STATIC_MODE } from '../lib/api';
+import { EDITION } from '../lib/editionConfig';
 import { exportCompactSyncCode } from '../lib/saveSyncCodec';
 import { buildSaveBackupEnvelope, isManagedSaveKey } from '../utils/saveIntegrity';
 
@@ -128,7 +130,10 @@ function downloadEmergencyJsonFile(jsonText: string): boolean {
     const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
       now.getDate(),
     ).padStart(2, '0')}`;
-    const filename = `dongdong-cabin-emergency-save-${stamp}.json`;
+    const prefix = EDITION.isPureGame
+      ? 'furry-town-emergency-save'
+      : 'dongdong-cabin-emergency-save';
+    const filename = `${prefix}-${stamp}.json`;
     const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -240,10 +245,33 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return;
     }
     if (typeof window !== 'undefined') {
+      const isHashRouted = IS_STATIC_MODE || window.location.hash.startsWith('#/');
+      if (isHashRouted) {
+        const currentHash = window.location.hash;
+        const alreadyAtHashRoot =
+          currentHash === '' || currentHash === '#' || currentHash === '#/';
+        if (!alreadyAtHashRoot) {
+          window.location.hash = '#/';
+        } else {
+          window.location.reload();
+        }
+        return;
+      }
       if (window.location.protocol === 'file:') {
         window.location.reload();
-      } else if (window.location.pathname !== '/') {
-        window.location.assign('/');
+        return;
+      }
+      const rawBase =
+        (typeof import.meta !== 'undefined' &&
+          (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ||
+        '/';
+      const homeBase = rawBase === './' || rawBase === '.' ? '/' : rawBase;
+      const normalizedHome = homeBase.endsWith('/') ? homeBase : `${homeBase}/`;
+      const normalizedCurrent = window.location.pathname.endsWith('/')
+        ? window.location.pathname
+        : `${window.location.pathname}/`;
+      if (normalizedCurrent !== normalizedHome) {
+        window.location.assign(normalizedHome);
       } else {
         window.location.reload();
       }

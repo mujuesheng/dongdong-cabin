@@ -13,6 +13,7 @@ import {
 } from '../lib/instanceAmbientAudio';
 import { clearFireworks, disposeFireworkAudio } from '../lib/townFireworks';
 import { disposeOtherworldAudio } from '../lib/otherworldShiftEngine';
+import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
 import {
   PixelSceneTransition,
   getPixelTransitionKind,
@@ -579,6 +580,7 @@ export function CabinPage() {
       return;
     }
 
+    closeAllTransientModals();
     clearSceneTransitionTimers();
     pendingZoneRef.current = next;
 
@@ -598,6 +600,9 @@ export function CabinPage() {
 
     const swapTimer = window.setTimeout(() => {
       pendingZoneRef.current = null;
+      if (next === 'dungeon') {
+        clearCompositedBackdropCache();
+      }
       setZone((cur) => {
         if (cur !== next) {
           lastZoneRef.current = cur;
@@ -694,6 +699,54 @@ export function CabinPage() {
   });
   const photoModalRef = useRef(photoModal);
   photoModalRef.current = photoModal;
+
+  function closeAllTransientModals(options?: { keepPause?: boolean; keepBackup?: boolean }) {
+    if (!options?.keepPause) {
+      setPauseOpen(false);
+    }
+    setShowGameSettings(false);
+    setKeybindsOpen(false);
+    setStudioOpen(false);
+    setDecoratorOpen(false);
+    setMapOpen(false);
+    setArcadeInitialGame(null);
+    setArcadeOpen(false);
+    try {
+      sessionStorage.removeItem('dongdong_pending_arcade_game');
+    } catch {
+      // ignore
+    }
+    setTrophyOpen(false);
+    setTreasureOpen(false);
+    setViewer3DOpen(false);
+    setFortuneOpen(false);
+    setPetCareOpen(false);
+    setAquariumOpen(false);
+    setMusicBoxOpen(false);
+    setKitchenOpen(false);
+    setPassportOpen(false);
+    setJukeboxOpen(false);
+    setGuestbookOpen(false);
+    setGuideOpen(false);
+    setQuestsOpen(false);
+    setCsQuizOpen(false);
+    setGaokaoAcademyOpen(false);
+    setPomodoroOpen(false);
+    setPaletteOpen(false);
+    setMuralOpen(false);
+    if (!options?.keepBackup) {
+      setBackupOpen(false);
+    }
+    setDailyNewsOpen(false);
+    setStoryTheaterState(null);
+    setSideQuestId(null);
+    setLorePickup(null);
+    setPhotoModal((prev) => {
+      if (!prev.open && !prev.backdrop) return prev;
+      prev.backdrop?.dispose?.();
+      return { open: false, dataUrl: null, zoneLabel: '' };
+    });
+  }
   const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.titleScreenOpen = EDITION.showTitleScreen ? 'true' : 'false';
@@ -1258,6 +1311,7 @@ export function CabinPage() {
     ) {
       return;
     }
+    closeAllTransientModals();
     switch (actionId) {
       case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
@@ -1350,7 +1404,10 @@ export function CabinPage() {
     void syncAchievementsToSteam();
   };
 
-  const handleSaveSlotChanged = () => {
+  const handleSaveSlotChanged = (options?: {
+    preservePause?: boolean;
+    preserveBackup?: boolean;
+  }) => {
     clearSceneTransitionTimers();
     pendingZoneRef.current = null;
     setSceneTransition((prev) => (prev.phase === 'idle' ? prev : { ...prev, phase: 'idle' }));
@@ -1366,18 +1423,15 @@ export function CabinPage() {
     if (nextSettings.autoRealTimeSky) {
       setSkyMode(resolveRealTimeSkyMode());
     }
-    if (!getWorldZoneLockInfo(zoneRef.current).unlocked) {
-      zoneRef.current = 'yard';
-      setZone('yard');
-    }
-    setStoryTheaterState(null);
-    setSideQuestId(null);
-    setLorePickup(null);
+    zoneRef.current = 'yard';
+    previousZoneRef.current = 'yard';
+    lastZoneRef.current = 'yard';
+    setZone('yard');
+    closeAllTransientModals({
+      keepPause: options?.preservePause,
+      keepBackup: options?.preserveBackup,
+    });
     setZoneLockToast(null);
-    setTreasureOpen(false);
-    setDailyNewsOpen(false);
-    setPassportOpen(false);
-    setGuideOpen(false);
     setSaveSlotEpoch((n) => n + 1);
     refreshAchievements();
     if (typeof window !== 'undefined') {
@@ -1450,8 +1504,8 @@ export function CabinPage() {
 
   const handleReturnToTitle = () => {
     saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
-    setPauseOpen(false);
-    setPaletteOpen(false);
+    closeAllTransientModals();
+    clearCompositedBackdropCache();
     setShowTitleScreen(true);
   };
 
@@ -1626,7 +1680,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="福瑞地牢冒险"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => setZone('yard')}
+          onClose={() => setZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载福瑞地牢冒险中..." />}>
             <HollowDungeonGame
@@ -1644,7 +1698,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="猛鬼宿舍战局"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => navigateToZone('yard')}
+          onClose={() => navigateToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载猛鬼宿舍战局中..." />}>
             <LyingFlatGame
@@ -1661,7 +1715,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="K404 午夜规则怪谈列车"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => navigateToZone('station')}
+          onClose={() => navigateToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="K404 次午夜列车进站中..." />}>
             <MidnightTrainGame
@@ -1687,7 +1741,7 @@ export function CabinPage() {
                 : '雾岭三层老宅堡垒'
           }
           resetKey={zone}
-          onReset={() => setZone('yard')}
+          onClose={() => setZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载剧情副本广场中..." />}>
             <PixelStoryLandmarkHub
@@ -1712,7 +1766,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="星潮幽灵船 · 珍珠罗盘航海录"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => navigateToZone('coral_island')}
+          onClose={() => navigateToZone('coral_island')}
         >
           <Suspense fallback={<LazyModalFallback label="登上星潮幽灵古帆船中..." />}>
             <GhostShipMysteryGame
@@ -1730,7 +1784,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="珊瑚珍珠岛"
           resetKey={zone}
-          onReset={() => navigateToZone('seaside')}
+          onClose={() => navigateToZone('seaside')}
         >
           <Suspense fallback={<LazyModalFallback label="远洋帆船正驶入珊瑚珍珠岛..." />}>
             <PixelCoralIsland
@@ -1751,7 +1805,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="404 午夜动物园 · 正门广场"
           resetKey={zone}
-          onReset={() => navigateToZone('market')}
+          onClose={() => navigateToZone('market')}
         >
           <Suspense fallback={<LazyModalFallback label="步入 404 午夜动物园正门广场..." />}>
             <PixelZooPlaza
@@ -1768,7 +1822,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="404 午夜动物园 · 守则怪谈漫游"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => navigateToZone('zoo_plaza')}
+          onClose={() => navigateToZone('zoo_plaza')}
         >
           <Suspense fallback={<LazyModalFallback label="推开 404 午夜动物园铁门中..." />}>
             <MidnightZooGame
@@ -1786,7 +1840,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="赤枫百鬼夜行 · 红灯笼守则录"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => navigateToZone('maple_town')}
+          onClose={() => navigateToZone('maple_town')}
         >
           <Suspense fallback={<LazyModalFallback label="步入赤枫红灯笼鸟居巷中..." />}>
             <MapleNightParadeGame
@@ -1804,7 +1858,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="赤枫古镇"
           resetKey={zone}
-          onReset={() => navigateToZone('station')}
+          onClose={() => navigateToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="红叶专列正驶入赤枫古镇..." />}>
             <PixelMapleTown
@@ -1825,7 +1879,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="雾海灯塔 · 守夜人回声"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => navigateToZone('lighthouse_interior')}
+          onClose={() => navigateToZone('lighthouse_interior')}
         >
           <Suspense fallback={<LazyModalFallback label="登临雾海古灯塔中..." />}>
             <LighthouseMysteryGame
@@ -1843,7 +1897,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="暴风雪山庄 · 雪松古堡密室录"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onReset={() => navigateToZone('aurora')}
+          onClose={() => navigateToZone('aurora')}
         >
           <Suspense fallback={<LazyModalFallback label="踏入暴风雪山庄古堡中..." />}>
             <SnowstormManorGame
@@ -1861,7 +1915,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="极光雪松镇"
           resetKey={zone}
-          onReset={() => navigateToZone('station')}
+          onClose={() => navigateToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="北方雪松列车正驶入极光雪松镇..." />}>
             <PixelAuroraTown
@@ -1891,7 +1945,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="可漫步建筑内部"
           resetKey={zone}
-          onReset={() => navigateToZone('yard')}
+          onClose={() => navigateToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="推门进入室内场景中..." />}>
             <PixelBuildingInterior
@@ -1922,7 +1976,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="潮汐灯塔海滨镇"
           resetKey={zone}
-          onReset={() => setZone('station')}
+          onClose={() => setZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="观光专列正驶向潮汐灯塔海滨镇..." />}>
             <PixelSeasideTown
@@ -1951,7 +2005,7 @@ export function CabinPage() {
         <ErrorBoundary
           label={EDITION.isPureGame ? '福瑞像素游艺厅' : '东东像素游艺厅'}
           resetKey={zone}
-          onReset={() => setZone('loft')}
+          onClose={() => setZone('loft')}
         >
           <Suspense fallback={<LazyModalFallback label={EDITION.isPureGame ? '加载福瑞像素游艺厅中...' : '加载东东像素游艺厅中...'} />}>
             <PixelArcadeHall
@@ -2227,6 +2281,7 @@ export function CabinPage() {
           character={character}
           pet={pet}
           skyMode={skyMode}
+          suspended={backupOpen || showGameSettings}
           onCycleSky={handleCycleSky}
           onStartGame={(openStudioAfter) => {
             saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
@@ -2236,7 +2291,7 @@ export function CabinPage() {
             }
           }}
           onOpenBackup={() => setBackupOpen(true)}
-          onSaveSlotChanged={handleSaveSlotChanged}
+          onSaveSlotChanged={() => handleSaveSlotChanged()}
         />
       )}
 
@@ -2254,7 +2309,7 @@ export function CabinPage() {
             setPauseOpen(false);
             setKeybindsOpen(true);
           }}
-          onSaveSlotChanged={handleSaveSlotChanged}
+          onSaveSlotChanged={() => handleSaveSlotChanged({ preservePause: true })}
         />
       )}
 
@@ -2370,7 +2425,6 @@ export function CabinPage() {
           overlay
           resetKey={`${arcadeOpen}-${arcadeInitialGame ?? 'hub'}`}
           onClose={handleCloseArcadeHub}
-          onReset={handleCloseArcadeHub}
         >
           <Suspense fallback={<LazyModalFallback label="加载像素游艺厅中..." />}>
             <FurryArcadeHubModal
@@ -2433,7 +2487,6 @@ export function CabinPage() {
           overlay
           resetKey={`${viewer3DOpen}-${viewer3DItem}`}
           onClose={() => setViewer3DOpen(false)}
-          onReset={() => setViewer3DOpen(false)}
         >
           <Suspense fallback={<LazyModalFallback label="加载 3D 手办展柜中..." />}>
             <GachaViewer3DModal
@@ -2714,6 +2767,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载 CS 知识问答擂台中..." />}>
             <FurryCSQuizModal
+              key={saveSlotEpoch}
               open={csQuizOpen}
               character={character}
               onClose={() => {
@@ -2734,6 +2788,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载高考六科通关学院中..." />}>
             <FurryGaokaoAcademyModal
+              key={saveSlotEpoch}
               open={gaokaoAcademyOpen}
               character={character}
               onClose={() => {
@@ -2754,6 +2809,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载星穹番茄自习室中..." />}>
             <PomodoroStudyModal
+              key={saveSlotEpoch}
               open={pomodoroOpen}
               character={character}
               pet={pet}
@@ -2816,7 +2872,7 @@ export function CabinPage() {
             <SaveBackupModal
               open={backupOpen}
               onClose={() => setBackupOpen(false)}
-              onRestored={handleSaveSlotChanged}
+              onRestored={() => handleSaveSlotChanged({ preserveBackup: true })}
             />
           </Suspense>
         </ErrorBoundary>

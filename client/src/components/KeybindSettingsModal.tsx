@@ -16,6 +16,7 @@ import {
   type DungeonActionId,
   type KeybindMap,
 } from '../lib/keybinds';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 const ACTION_ICON_MAP: Record<DungeonActionId, PixelUiIconName> = {
@@ -102,57 +103,6 @@ function getReservedKeyReason(e: KeyboardEvent): string | null {
     return '检测到输入法组合键，请切换为英文输入法后再按下按键';
   }
   return null;
-}
-
-function getEffectiveZIndex(el: HTMLElement): number {
-  let maxZ = 0;
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const style = window.getComputedStyle(cur);
-    if (style.zIndex !== 'auto') {
-      const parsed = Number.parseInt(style.zIndex, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isDialogElementVisible(el: HTMLElement): boolean {
-  if (!el.isConnected) return false;
-  if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
-  const style = window.getComputedStyle(el);
-  if (
-    style.display === 'none' ||
-    style.visibility === 'hidden' ||
-    style.visibility === 'collapse' ||
-    Number.parseFloat(style.opacity || '1') <= 0.01
-  ) {
-    return false;
-  }
-  const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
-}
-
-function hasHigherVisibleDialog(selfEl: HTMLElement | null): boolean {
-  if (!selfEl || typeof document === 'undefined') return false;
-  const selfZ = getEffectiveZIndex(selfEl);
-  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], .px-modal');
-  for (const el of dialogs) {
-    if (el === selfEl || selfEl.contains(el) || el.contains(selfEl)) continue;
-    if (!isDialogElementVisible(el)) continue;
-    const otherZ = getEffectiveZIndex(el);
-    if (otherZ > selfZ) return true;
-    if (
-      otherZ === selfZ &&
-      Boolean(selfEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 type NoticeTone = 'success' | 'warning' | 'info';
@@ -258,7 +208,7 @@ export function KeybindSettingsModal({
       const handleEscClose = (e: KeyboardEvent) => {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
         const modalEl = modalRef.current;
-        if (hasHigherVisibleDialog(modalEl)) return;
+        if (!isElementTopmostDialog(modalEl)) return;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -362,6 +312,12 @@ export function KeybindSettingsModal({
           setNotice({
             tone: 'warning',
             text: 'Win / Command 系统键为保留按键，无法绑定',
+          });
+        } else {
+          playTactileSwitch(false);
+          setNotice({
+            tone: 'warning',
+            text: 'Ctrl / Alt 为系统组合修饰键，暂不支持单独绑定，请选择 Shift 或其他按键',
           });
         }
         return;

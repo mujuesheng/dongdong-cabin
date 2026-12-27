@@ -3,6 +3,11 @@ import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  type GameSettings,
+} from '../lib/gameSettings';
 import type { WorldZone } from '../lib/world';
 import {
   BED_LEVELS,
@@ -873,6 +878,17 @@ export function LyingFlatGame({
     mq.addEventListener?.('change', onChange);
     return () => {
       mq.removeEventListener?.('change', onChange);
+    };
+  }, []);
+  const screenShakeEnabledRef = useRef<boolean>(loadGameSettings().screenShakeEnabled);
+  useEffect(() => {
+    const onSettingsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings> | undefined)?.detail;
+      screenShakeEnabledRef.current = (detail ?? loadGameSettings()).screenShakeEnabled;
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    return () => {
+      window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
     };
   }, []);
   const [hotkeyToast, setHotkeyToast] = useState<{
@@ -5236,7 +5252,8 @@ export function LyingFlatGame({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
-          const allowShake = sim.shakeMs > 0 && !reducedMotionRef.current;
+          const allowShake =
+            sim.shakeMs > 0 && !reducedMotionRef.current && screenShakeEnabledRef.current;
           const shakeX = allowShake ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
           const shakeY = allowShake ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
           drawLyingFlatWorld(
@@ -8409,9 +8426,14 @@ export function LyingFlatGame({
                     onClick={() => startGame('classic')}
                     className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
-                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-200 sm:text-[13px]">
-                      <PixelUiIcon name="shield" size={14} />
-                      <span>经典防守</span>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-200 sm:text-[13px]">
+                        <PixelUiIcon name="shield" size={14} />
+                        <span>开始 · 经典防守</span>
+                      </div>
+                      <span className="shrink-0 border border-emerald-300/70 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] leading-none font-black text-emerald-100">
+                        推荐开局
+                      </span>
                     </div>
                     <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85">
                       坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜

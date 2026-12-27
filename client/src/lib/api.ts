@@ -47,6 +47,43 @@ export interface CreateGuestbookPayload {
   message: string;
 }
 
+export class ApiError extends Error {
+  status: number;
+  isJson: boolean;
+
+  constructor(message: string, status: number, isJson: boolean) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.isJson = isJson;
+  }
+}
+
+export function isAbortError(err: unknown): boolean {
+  return (
+    (typeof DOMException !== 'undefined' &&
+      err instanceof DOMException &&
+      err.name === 'AbortError') ||
+    (err instanceof Error && err.name === 'AbortError')
+  );
+}
+
+export interface RequestSignalOptions {
+  signal?: AbortSignal;
+}
+
+export interface GetNoteOptions {
+  noView?: boolean;
+  signal?: AbortSignal;
+}
+
+function resolveSignal(input?: AbortSignal | RequestSignalOptions): AbortSignal | undefined {
+  if (!input) return undefined;
+  if (typeof AbortSignal !== 'undefined' && input instanceof AbortSignal) return input;
+  if ('aborted' in input && typeof input.aborted === 'boolean') return input as AbortSignal;
+  return (input as RequestSignalOptions).signal;
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const isFormData = options.body instanceof FormData;
   const headers: Record<string, string> = isFormData
@@ -62,9 +99,14 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     },
   });
 
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.toLowerCase().includes('application/json');
+
   if (!res.ok) {
-    const errData = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errData.error || `请求失败 (${res.status})`);
+    const errData = isJson
+      ? ((await res.json().catch(() => ({}))) as { error?: string })
+      : {};
+    throw new ApiError(errData.error || `请求失败 (${res.status})`, res.status, isJson);
   }
 
   if (res.status === 204) {
@@ -75,7 +117,7 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   try {
     data = await res.json();
   } catch {
-    throw new Error('服务器返回了无效的 JSON 响应');
+    throw new ApiError('服务器返回了无效的 JSON 响应', res.status, false);
   }
   return data as T;
 }
@@ -121,17 +163,29 @@ const serverApi = {
 
   // Notes
   getTags: () => request<TagItem[]>('/api/notes/tags'),
-  getNotes: (params: { q?: string; category?: string; tag?: string; status?: string } = {}) => {
+  getNotes: (
+    params: { q?: string; category?: string; tag?: string; status?: string; signal?: AbortSignal } = {},
+    options?: AbortSignal | RequestSignalOptions
+  ) => {
     const search = new URLSearchParams();
     if (params.q) search.set('q', params.q);
     if (params.category && params.category !== 'all') search.set('category', params.category);
     if (params.tag) search.set('tag', params.tag);
     if (params.status) search.set('status', params.status);
     const qs = search.toString();
-    return request<NoteSummary[]>(`/api/notes${qs ? `?${qs}` : ''}`);
+    const signal = resolveSignal(options) ?? params.signal;
+    return request<NoteSummary[]>(`/api/notes${qs ? `?${qs}` : ''}`, { signal });
   },
-  getNote: (id: number | string, noView = false) =>
-    request<NoteDetail>(`/api/notes/${id}${noView ? '?noView=1' : ''}`),
+  getNote: (
+    id: number | string,
+    options: boolean | GetNoteOptions = false,
+    signalArg?: AbortSignal
+  ) => {
+    const noView = typeof options === 'boolean' ? options : Boolean(options?.noView);
+    const signal =
+      signalArg ?? (typeof options === 'object' && options !== null ? options.signal : undefined);
+    return request<NoteDetail>(`/api/notes/${id}${noView ? '?noView=1' : ''}`, { signal });
+  },
   createNote: (payload: {
     title: string;
     summary?: string;
@@ -165,14 +219,18 @@ const serverApi = {
     request<{ ok: boolean }>(`/api/notes/${id}`, { method: 'DELETE' }),
 
   // Resources
-  getResources: (params: { q?: string; category?: string; type?: string; noteId?: number } = {}) => {
+  getResources: (
+    params: { q?: string; category?: string; type?: string; noteId?: number; signal?: AbortSignal } = {},
+    options?: AbortSignal | RequestSignalOptions
+  ) => {
     const search = new URLSearchParams();
     if (params.q) search.set('q', params.q);
     if (params.category && params.category !== 'all') search.set('category', params.category);
     if (params.type && params.type !== 'all') search.set('type', params.type);
     if (params.noteId) search.set('noteId', String(params.noteId));
     const qs = search.toString();
-    return request<ResourceItem[]>(`/api/resources${qs ? `?${qs}` : ''}`);
+    const signal = resolveSignal(options) ?? params.signal;
+    return request<ResourceItem[]>(`/api/resources${qs ? `?${qs}` : ''}`, { signal });
   },
   uploadResources: (
     files: File[],
@@ -220,7 +278,8 @@ const serverApi = {
     request<{ ok: boolean }>(`/api/resources/${id}`, { method: 'DELETE' }),
 
   // Games
-  getGames: () => request<GameItem[]>('/api/games'),
+  getGames: (options?: AbortSignal | RequestSignalOptions) =>
+    request<GameItem[]>('/api/games', { signal: resolveSignal(options) }),
   createGame: (payload: {
     name: string;
     platform?: string;
@@ -256,7 +315,8 @@ const serverApi = {
     request<{ ok: boolean }>(`/api/games/${id}`, { method: 'DELETE' }),
 
   // Guestbook Postcard Wall
-  getGuestbook: () => request<GuestbookEntry[]>('/api/guestbook'),
+  getGuestbook: (options?: AbortSignal | RequestSignalOptions) =>
+    request<GuestbookEntry[]>('/api/guestbook', { signal: resolveSignal(options) }),
   postGuestbook: (payload: CreateGuestbookPayload) =>
     request<GuestbookEntry>('/api/guestbook', {
       method: 'POST',

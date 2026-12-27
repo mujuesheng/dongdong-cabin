@@ -23,7 +23,7 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import { api, formatDate, getNoteDownloadUrl, IS_STATIC_MODE } from '../lib/api';
+import { api, formatDate, getNoteDownloadUrl, isAbortError, IS_STATIC_MODE } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import type { NoteDetail, NoteSummary, ResourceItem } from '../types';
 import { ResourceCard } from '../components/ResourceCard';
@@ -403,7 +403,7 @@ export function NoteDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    let cancelled = false;
+    const controller = new AbortController();
     setNote(null);
     setPreviewResource(null);
     setPreviewImage(null);
@@ -417,19 +417,20 @@ export function NoteDetailPage() {
     window.scrollTo({ top: 0, behavior: 'auto' });
 
     api
-      .getNote(id)
+      .getNote(id, { signal: controller.signal })
       .then((data) => {
-        if (!cancelled) setNote(data);
+        if (!controller.signal.aborted) setNote(data);
       })
-      .catch((err) => {
-        if (!cancelled) setError(err.message || '加载笔记失败');
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setError(err instanceof Error ? err.message : '加载笔记失败');
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [id]);
 
@@ -439,23 +440,27 @@ export function NoteDetailPage() {
       setRelatedNotes([]);
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     api
-      .getNotes({
-        category: String(note.category_id),
-        status: 'published',
-      })
+      .getNotes(
+        {
+          category: String(note.category_id),
+          status: 'published',
+        },
+        { signal: controller.signal }
+      )
       .then((list) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const filtered = list.filter((item) => item.id !== note.id).slice(0, 3);
         setRelatedNotes(filtered);
       })
-      .catch(() => {
-        if (!cancelled) setRelatedNotes([]);
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setRelatedNotes([]);
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [note?.id, note?.category_id]);
 
@@ -563,12 +568,37 @@ export function NoteDetailPage() {
   }, []);
 
   const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      if (!mountedRef.current) return;
+    const url = window.location.href;
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!mountedRef.current) return;
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+    if (!mountedRef.current) return;
+    if (copied) {
       notify('已复制笔记分享链接');
-    } catch {
-      if (!mountedRef.current) return;
+    } else {
       notify('复制失败，请手动复制浏览器地址栏链接', 'error');
     }
   };

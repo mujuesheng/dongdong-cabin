@@ -444,6 +444,9 @@ class GamepadEngine {
         this.lastConnectedPadName = padName;
         this.lastConnectedPadIndex = padIndex;
         this.syncWatchers();
+        if (this.synthStarted) {
+          this.startSynthLoopIfNeeded();
+        }
         this.emitConnectionChange({
           connected: true,
           padName,
@@ -476,6 +479,9 @@ class GamepadEngine {
       this.resetNavRepeats();
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
+      if (this.synthStarted) {
+        this.startSynthLoopIfNeeded();
+      }
       const resolvedName = padName || this.lastConnectedPadName;
       this.emitConnectionChange({
         connected: true,
@@ -1133,9 +1139,20 @@ class GamepadEngine {
       unsubscribed = true;
       this.frameListeners.delete(cb);
       if (claimsDirect) {
-        this.directInputConsumerCount = Math.max(0, this.directInputConsumerCount - 1);
-        if (this.directInputConsumerCount === 0 && this.synthStarted) {
-          this.startSynthLoopIfNeeded();
+        const prevDirectCount = this.directInputConsumerCount;
+        this.directInputConsumerCount = Math.max(0, prevDirectCount - 1);
+        if (prevDirectCount === 1 && this.directInputConsumerCount === 0) {
+          const pad = readNativeGamepad();
+          if (pad) {
+            for (let i = 0; i <= 15; i++) {
+              if (isRawButtonDown(pad, i)) {
+                this.suppressedUntilRelease.add(i);
+              }
+            }
+          }
+          if (this.synthStarted) {
+            this.startSynthLoopIfNeeded();
+          }
         }
       }
       this.syncWatchers();

@@ -19,6 +19,7 @@ import {
 } from './character';
 import { invalidateAnomalyTrainSaveCache } from './anomalyTrainData';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { EDITION } from './editionConfig';
 import { invalidateMainStoryCache } from './mainStoryScript';
 import { invalidateCustomMuralCache } from './pixelMural';
 import { invalidateWorldLoreCache } from './storyArcs/worldLoreEggs';
@@ -364,9 +365,11 @@ function buildSummaryFromLive(
   const character = extractCharacterFromData(data);
   const pet = extractPetFromData(data);
 
-  const species = character?.species ?? 'dongdong';
+  const fallbackSpecies = EDITION.isPureGame ? 'fox' : 'dongdong';
+  const fallbackCharName = EDITION.isPureGame ? '阿绒' : '东东';
+  const species = character?.species ?? fallbackSpecies;
   const defaultSpeciesName =
-    DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? '东东';
+    DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? fallbackCharName;
   const charName = character?.nickname?.trim() || defaultSpeciesName;
 
   const honeyCoins = readLiveHoneyCoins(data);
@@ -434,9 +437,11 @@ function parseSlotEnvelopeRaw(slotId: SaveSlotId, raw: string | null): StoredSav
     const rawMeta = env.meta;
     const character = rawMeta?.character ?? extractCharacterFromData(cleanData);
     const pet = rawMeta?.pet ?? extractPetFromData(cleanData);
-    const species = rawMeta?.species || character?.species || 'dongdong';
+    const fallbackSpecies = EDITION.isPureGame ? 'fox' : 'dongdong';
+    const fallbackCharName = EDITION.isPureGame ? '阿绒' : '东东';
+    const species = rawMeta?.species || character?.species || fallbackSpecies;
     const defaultSpeciesName =
-      DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? '东东';
+      DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? fallbackCharName;
     const charName = rawMeta?.charName || character?.nickname?.trim() || defaultSpeciesName;
 
     const meta: SaveSlotSummary = {

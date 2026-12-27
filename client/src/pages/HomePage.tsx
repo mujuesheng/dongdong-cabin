@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowUpDown,
   BookOpen,
   Calendar,
@@ -15,7 +16,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { api, formatDate, getNoteDownloadUrl } from '../lib/api';
+import { api, formatDate, getNoteDownloadUrl, isAbortError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import type { Category, NoteSummary, TagItem } from '../types';
 
@@ -93,6 +94,8 @@ export function HomePage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<TagItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -118,38 +121,61 @@ export function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
+
+  // Dedicated baseline effect independent of filter changes so initial unfiltered counts
+  // never drop uncategorized items if the user clicks a filter while initial load is in flight.
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .getNotes({ status: 'published' }, { signal: controller.signal })
+      .then((list) => {
+        if (controller.signal.aborted) return;
+        setUnfilteredNotes(list);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [reloadTick]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && !selectedTag;
     setLoading(true);
+    setLoadError(null);
     api
-      .getNotes({
-        q: debouncedQuery,
-        category: selectedCategory,
-        tag: selectedTag,
-        status: 'published',
-      })
+      .getNotes(
+        {
+          q: debouncedQuery,
+          category: selectedCategory,
+          tag: selectedTag,
+          status: 'published',
+        },
+        { signal: controller.signal }
+      )
       .then((list) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setNotes(list);
         if (isUnfiltered) {
           setUnfilteredNotes(list);
         }
       })
-      .catch(() => {
-        if (cancelled) return;
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
         setNotes([]);
+        setLoadError(err instanceof Error ? err.message : '加载笔记列表失败，请稍后重试');
       })
       .finally(() => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [debouncedQuery, selectedCategory, selectedTag]);
+  }, [debouncedQuery, selectedCategory, selectedTag, reloadTick]);
 
   const gradeCounts = useMemo(() => {
     const counts: Record<GradeFilter, number> = {
@@ -500,6 +526,25 @@ export function HomePage() {
                   className="h-36 animate-pulse rounded-2xl border border-zinc-200 bg-white/70 p-5 dark:border-zinc-800 dark:bg-zinc-900/60"
                 />
               ))
+            ) : loadError ? (
+              <div
+                role="alert"
+                className="rounded-2xl border border-rose-200 bg-rose-50/80 p-8 text-center dark:border-rose-900/70 dark:bg-rose-950/30"
+              >
+                <AlertCircle className="mx-auto h-9 w-9 text-rose-500 dark:text-rose-400" />
+                <p className="mt-3 text-sm font-semibold text-rose-800 dark:text-rose-200">
+                  笔记加载失败
+                </p>
+                <p className="mt-1 text-xs text-rose-600 dark:text-rose-300">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={() => setReloadTick((t) => t + 1)}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>重新加载</span>
+                </button>
+              </div>
             ) : filteredNotes.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center dark:border-zinc-700 dark:bg-zinc-900">
                 <BookOpen className="mx-auto h-9 w-9 text-zinc-300 dark:text-zinc-600" />

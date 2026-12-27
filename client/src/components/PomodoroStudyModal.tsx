@@ -451,22 +451,16 @@ class StudyAmbientSynth {
   private sfxVolumeCleanup: (() => void) | null = null;
 
   private isGloballyMuted(): boolean {
-    const st = worldBgmEngine.getStatus();
-    return (
-      st.muted ||
-      st.volume <= 0.001 ||
-      worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient')
-    );
+    return worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient');
   }
 
   private syncMasterGain(timeConstant = 0.05): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     try {
-      const st = worldBgmEngine.getStatus();
       const target =
         this.mode === 'off' || this.isGloballyMuted()
           ? 0
-          : this.volume * Math.max(0, Math.min(1, st.volume)) * 0.36;
+          : this.volume * 0.36;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
     } catch {
       // Ignore AudioContext / AudioParam state races
@@ -1163,8 +1157,27 @@ export function PomodoroStudyModal({
         setSecondsLeft(resetSec);
       }
       const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+      const onSaveSlotChanged = () => {
+        endAtRef.current = null;
+        completedRef.current = false;
+        setRunning(false);
+        const resetSec = completedPresetRef.current.durationSec;
+        secondsLeftRef.current = resetSec;
+        remainingMsRef.current = resetSec * 1000;
+        setSecondsLeft(resetSec);
+        const reloaded = loadPomodoroState();
+        persistedRef.current = reloaded;
+        setPersisted(reloaded);
+        setCoins(getTownHoneyCoins());
+        setCelebration(null);
+        setTemplateNotice(null);
+      };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
-      return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      return () => {
+        window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+        window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      };
     } else {
       if (endAtRef.current !== null && !completedRef.current) {
         remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());

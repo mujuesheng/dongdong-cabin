@@ -54,6 +54,7 @@ import {
   normalizeMouseButton,
   saveKeybinds,
   type DungeonActionId,
+  type InputCode,
   type KeybindMap,
 } from '../lib/keybinds';
 import {
@@ -2685,6 +2686,7 @@ export function HollowDungeonGame({
   const touchControlsEnabledRef = useRef(touchControlsEnabled);
   touchControlsEnabledRef.current = touchControlsEnabled;
   const touchUserOverrodeRef = useRef(false);
+  const preEditTouchSnapshotRef = useRef<{ enabled: boolean; userOverrode: boolean } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bottomBarCollapsed, setBottomBarCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -2730,6 +2732,7 @@ export function HollowDungeonGame({
   const lastRealMouseMoveRef = useRef<number>(0);
   const lastTouchPointerRef = useRef<number>(0);
   const kbHeldCodesRef = useRef<Set<string>>(new Set());
+  const kbPhysicalCodeMapRef = useRef<Map<string, InputCode>>(new Map());
   const touchHeldCodesRef = useRef<Set<string>>(new Set());
   const gamepadHeldByActionRef = useRef<Partial<Record<DungeonActionId, string>>>({});
   const gamepadHealHoldMsRef = useRef<number>(0);
@@ -2824,6 +2827,7 @@ export function HollowDungeonGame({
     sim.spellBufferMs = 0;
     sim.healBufferMs = 0;
     kbHeldCodesRef.current.clear();
+    kbPhysicalCodeMapRef.current.clear();
     clearAllTouchInputs();
     clearAllGamepadInputs();
   }, [clearAllTouchInputs, clearAllGamepadInputs]);
@@ -2917,6 +2921,7 @@ export function HollowDungeonGame({
 
   const toggleTouchControls = useCallback(() => {
     soundEngine.playClick();
+    preEditTouchSnapshotRef.current = null;
     touchUserOverrodeRef.current = true;
     setTouchControlsEnabled((prev) => {
       const next = !prev;
@@ -2935,6 +2940,12 @@ export function HollowDungeonGame({
 
   const openTouchLayoutEditor = useCallback(() => {
     soundEngine.playClick();
+    if (!editingTouchLayoutRef.current) {
+      preEditTouchSnapshotRef.current = {
+        enabled: touchControlsEnabledRef.current,
+        userOverrode: touchUserOverrodeRef.current,
+      };
+    }
     touchUserOverrodeRef.current = true;
     setTouchControlsEnabled(true);
     setMenuOpen(false);
@@ -2942,6 +2953,24 @@ export function HollowDungeonGame({
     clearAllInputs();
     setEditingTouchLayout(true);
   }, [clearAllInputs]);
+
+  const closeTouchLayoutEditor = useCallback(
+    (saved: boolean) => {
+      setEditingTouchLayout(false);
+      const snapshot = preEditTouchSnapshotRef.current;
+      preEditTouchSnapshotRef.current = null;
+      if (!saved && snapshot) {
+        touchUserOverrodeRef.current = snapshot.userOverrode;
+        setTouchControlsEnabled(snapshot.enabled);
+        if (!snapshot.enabled) {
+          clearAllTouchInputs();
+        }
+      }
+    },
+    [clearAllTouchInputs]
+  );
+  const closeTouchLayoutEditorRef = useRef(closeTouchLayoutEditor);
+  closeTouchLayoutEditorRef.current = closeTouchLayoutEditor;
 
   useEffect(() => {
     const updateViewport = () => {
@@ -7106,11 +7135,15 @@ export function HollowDungeonGame({
         endlessIntermissionRef.current !== null
       )
         return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if ([' ', 'enter', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) {
         e.preventDefault();
       }
-      if (k === 'm') {
+      const isMBoundToDungeonAction = Object.values(keybindsRef.current).some(
+        ([primary, alt]) => primary === 'm' || alt === 'm'
+      );
+      if (k === 'm' && !isMBoundToDungeonAction) {
         setMapExpanded((v) => !v);
         soundEngine.playClick();
         return;
@@ -7140,7 +7173,7 @@ export function HollowDungeonGame({
       if (mapExpandedRef.current) return;
 
       const num = parseInt(k, 10);
-      if (num >= 1 && num <= 7) {
+      if (num >= 1 && num <= 6) {
         const inv = inventoryRef.current;
         if (num - 1 < inv.length) {
           setActiveSlot(num - 1);
@@ -7152,6 +7185,16 @@ export function HollowDungeonGame({
 
       const code = normalizeKeyboardEvent(e);
       if (!code) return;
+      if (e.code) {
+        const prevMapped = kbPhysicalCodeMapRef.current.get(e.code);
+        if (prevMapped && prevMapped !== code) {
+          kbHeldCodesRef.current.delete(prevMapped);
+          if (!touchHeldCodesRef.current.has(prevMapped) && !isCodeHeldByGamepad(prevMapped)) {
+            simRef.current.keys.delete(prevMapped);
+          }
+        }
+        kbPhysicalCodeMapRef.current.set(e.code, code);
+      }
       kbHeldCodesRef.current.add(code);
       if (!simRef.current.keys.has(code)) {
         simRef.current.justPressed.add(code);
@@ -7159,8 +7202,15 @@ export function HollowDungeonGame({
       simRef.current.keys.add(code);
     };
     const up = (e: KeyboardEvent) => {
-      const code = normalizeKeyboardEvent(e);
-      if (code) {
+      const mappedCode = e.code ? kbPhysicalCodeMapRef.current.get(e.code) : undefined;
+      if (e.code) {
+        kbPhysicalCodeMapRef.current.delete(e.code);
+      }
+      const normalizedCode = normalizeKeyboardEvent(e);
+      const codesToRelease = new Set<InputCode>();
+      if (mappedCode) codesToRelease.add(mappedCode);
+      if (normalizedCode) codesToRelease.add(normalizedCode);
+      for (const code of codesToRelease) {
         kbHeldCodesRef.current.delete(code);
         if (!touchHeldCodesRef.current.has(code) && !isCodeHeldByGamepad(code)) {
           simRef.current.keys.delete(code);
@@ -7265,7 +7315,7 @@ export function HollowDungeonGame({
           return;
         }
         if (editingTouchLayoutRef.current) {
-          setEditingTouchLayout(false);
+          closeTouchLayoutEditorRef.current(false);
           soundEngine.playClick();
           return;
         }
@@ -20270,7 +20320,7 @@ export function HollowDungeonGame({
             canSpell={hud.soul >= 25}
             hasMultipleWeapons={inventory.length > 1}
             editMode={editingTouchLayout}
-            onCloseEdit={() => setEditingTouchLayout(false)}
+            onCloseEdit={closeTouchLayoutEditor}
           />
         );
       })()}

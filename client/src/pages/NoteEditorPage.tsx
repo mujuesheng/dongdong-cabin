@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ImagePlus, Paperclip, Save } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, isAbortError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import type { Category } from '../types';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
@@ -32,7 +32,7 @@ export function NoteEditorPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const { auth, notify, refreshSettings } = useApp();
+  const { auth, notify, refreshSettings, registerNavigationGuard } = useApp();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [title, setTitle] = useState('');
@@ -44,12 +44,18 @@ export function NoteEditorPage() {
   const [isPinned, setIsPinned] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState<EditorSnapshot>(EMPTY_NEW_SNAPSHOT);
   const [saving, setSaving] = useState(false);
+  const [uploadingInlineImage, setUploadingInlineImage] = useState(false);
   const [loadingNote, setLoadingNote] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
   const savingRef = useRef(false);
   const mountedRef = useRef(true);
   const editorSessionRef = useRef(0);
+  const uploadingInlineImageRef = useRef(false);
   const uploadingAttachmentsRef = useRef(false);
+  const contentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const isDirtyRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -108,12 +114,13 @@ export function NoteEditorPage() {
     });
     setLoadError(null);
 
+    const controller = new AbortController();
     if (id && auth.authenticated) {
       setLoadingNote(true);
       api
-        .getNote(id, true)
+        .getNote(id, { noView: true, signal: controller.signal })
         .then((n) => {
-          if (cancelled) return;
+          if (cancelled || controller.signal.aborted) return;
           const nextCategoryId = n.category_id ? String(n.category_id) : '';
           const nextTagsText = n.tags.join(', ');
           setTitle(n.title);
@@ -136,7 +143,7 @@ export function NoteEditorPage() {
           setLoadingNote(false);
         })
         .catch((err: unknown) => {
-          if (cancelled) return;
+          if (cancelled || controller.signal.aborted || isAbortError(err)) return;
           const message = err instanceof Error ? err.message : '加载笔记失败';
           setLoadError(message);
           setLoadingNote(false);
@@ -148,6 +155,7 @@ export function NoteEditorPage() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [id, isEdit, auth.authenticated, notify]);
 
@@ -205,6 +213,7 @@ export function NoteEditorPage() {
         isPinned,
         content,
       });
+      isDirtyRef.current = false;
       notify(isEdit ? '笔记已保存更新' : '新笔记已发布！');
       navigate(`/notes/${saved.id}`);
     } catch (err: unknown) {
@@ -257,6 +266,17 @@ export function NoteEditorPage() {
     content,
     savedSnapshot,
   ]);
+
+  isDirtyRef.current = isDirty;
+
+  useEffect(() => {
+    registerNavigationGuard(
+      () => !isDirtyRef.current || window.confirm('当前笔记有未保存的修改，确定要离开吗？')
+    );
+    return () => {
+      registerNavigationGuard(null);
+    };
+  }, [registerNavigationGuard]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -316,7 +336,10 @@ export function NoteEditorPage() {
   }
 
   const handleUploadInlineImage = async (file: File) => {
+    if (uploadingInlineImageRef.current) return;
     const session = editorSessionRef.current;
+    uploadingInlineImageRef.current = true;
+    setUploadingInlineImage(true);
     try {
       const [res] = await api.uploadResources([file], {
         note_id: isEdit && id ? Number(id) : null,
@@ -326,8 +349,42 @@ export function NoteEditorPage() {
       if (!mountedRef.current || editorSessionRef.current !== session) return;
       if (res?.view_url && res.view_url.trim()) {
         const safeAlt = (res.title || '图片').replace(/[\[\]]/g, '\\$&');
-        const safeUrl = res.view_url.trim();
-        setContent((prev) => `${prev}\n\n![${safeAlt}](<${safeUrl}>)\n`);
+        const safeUrl = res.view_url
+          .trim()
+          .replace(/</g, '%3C')
+          .replace(/>/g, '%3E')
+          .replace(/\s/g, '%20');
+        const markdownSnippet = `![${safeAlt}](<${safeUrl}>)`;
+        const textarea = contentTextareaRef.current;
+        if (textarea && typeof textarea.selectionStart === 'number') {
+          const current = contentRef.current;
+          const start = Math.max(0, Math.min(textarea.selectionStart, current.length));
+          const end = Math.max(
+            start,
+            Math.min(
+              typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : start,
+              current.length
+            )
+          );
+          const before = current.slice(0, start);
+          const after = current.slice(end);
+          const prefix = before.length > 0 && !before.endsWith('\n') ? '\n\n' : '';
+          const suffix = after.length > 0 && !after.startsWith('\n') ? '\n\n' : '\n';
+          const inserted = `${prefix}${markdownSnippet}${suffix}`;
+          const nextContent = `${before}${inserted}${after}`;
+          const nextCursor = start + inserted.length;
+          contentRef.current = nextContent;
+          setContent(nextContent);
+          window.requestAnimationFrame(() => {
+            const el = contentTextareaRef.current;
+            if (el && mountedRef.current && editorSessionRef.current === session) {
+              el.focus();
+              el.setSelectionRange(nextCursor, nextCursor);
+            }
+          });
+        } else {
+          setContent((prev) => `${prev}\n\n${markdownSnippet}\n`);
+        }
         notify('图片已上传并插入正文');
       } else {
         notify('图片上传失败：未返回有效图片地址', 'error');
@@ -335,6 +392,11 @@ export function NoteEditorPage() {
     } catch {
       if (!mountedRef.current || editorSessionRef.current !== session) return;
       notify('图片上传失败', 'error');
+    } finally {
+      uploadingInlineImageRef.current = false;
+      if (mountedRef.current) {
+        setUploadingInlineImage(false);
+      }
     }
   };
 
@@ -350,7 +412,7 @@ export function NoteEditorPage() {
           <Link
             to="/admin"
             onClick={(e) => {
-              if (isDirty && !window.confirm('有尚未保存的更改，确定离开编辑器吗？')) {
+              if (isDirty && !window.confirm('当前笔记有未保存的修改，确定要离开吗？')) {
                 e.preventDefault();
               }
             }}
@@ -361,17 +423,24 @@ export function NoteEditorPage() {
           </Link>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <label
+              className={`inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 ${
+                uploadingInlineImage
+                  ? 'cursor-not-allowed opacity-60'
+                  : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800'
+              }`}
+            >
               <ImagePlus className="h-3.5 w-3.5" />
-              插入图片
+              {uploadingInlineImage ? '上传中...' : '插入图片'}
               <input
                 type="file"
                 accept="image/*"
+                disabled={uploadingInlineImage}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = '';
-                  if (f) handleUploadInlineImage(f);
+                  if (f) void handleUploadInlineImage(f);
                 }}
               />
             </label>
@@ -518,6 +587,7 @@ export function NoteEditorPage() {
               </span>
             </div>
             <textarea
+              ref={contentTextareaRef}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               onPaste={(e) => {
@@ -527,7 +597,7 @@ export function NoteEditorPage() {
                 const file = img?.getAsFile();
                 if (file) {
                   e.preventDefault();
-                  handleUploadInlineImage(file);
+                  void handleUploadInlineImage(file);
                 }
               }}
               className="h-full min-h-0 w-full flex-1 resize-none overflow-y-auto bg-transparent p-4 font-mono text-sm leading-relaxed outline-none dark:text-zinc-100"

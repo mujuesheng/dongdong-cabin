@@ -154,7 +154,8 @@ function isElementVisible(el: FocusableEl, _boundary?: HTMLElement | null): bool
     return false;
   }
   const rect = el.getBoundingClientRect();
-  if (rect.width < 10 || rect.height < 10) {
+  const minH = el instanceof HTMLInputElement && el.type === 'range' ? 4 : 10;
+  if (rect.width < 10 || rect.height < minH) {
     return false;
   }
   return !hasBlockedAncestor(el);

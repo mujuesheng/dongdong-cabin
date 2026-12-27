@@ -368,9 +368,13 @@ export function resolveSeasonalOutdoorSceneId(
 interface CachedSceneImg {
   img: HTMLImageElement;
   status: 'loading' | 'ready' | 'error';
+  retries: number;
+  retryAfterMs?: number;
 }
 
 const MAX_SCENE_CACHE = 16;
+const HD_SCENE_MAX_RETRIES = 3;
+const HD_SCENE_RETRY_BASE_MS = 2000;
 const PINNED_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   'sky_valley_day',
   'sky_valley_sunset',
@@ -379,11 +383,43 @@ const PINNED_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
 
 const sceneCache = new Map<HdSceneId, CachedSceneImg>();
 
+function nowSceneMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+function createCachedSceneEntry(id: HdSceneId, retries: number): CachedSceneImg {
+  const img = new Image();
+  img.decoding = 'async';
+  const entry: CachedSceneImg = { img, status: 'loading', retries };
+  img.onload = () => {
+    if (img.naturalWidth > 0) {
+      entry.status = 'ready';
+      entry.retryAfterMs = undefined;
+    } else {
+      entry.status = 'error';
+      entry.retryAfterMs = nowSceneMs() + HD_SCENE_RETRY_BASE_MS * Math.pow(2, retries);
+    }
+  };
+  img.onerror = () => {
+    entry.status = 'error';
+    entry.retryAfterMs = nowSceneMs() + HD_SCENE_RETRY_BASE_MS * Math.pow(2, retries);
+  };
+  const retrySuffix = retries > 0 ? `&retry=${retries}` : '';
+  img.src = `./scenes/hd/${id}.webp?v=${HD_SCENE_VER}${retrySuffix}`;
+  return entry;
+}
+
+function canRetryCachedScene(entry: CachedSceneImg): boolean {
+  if (entry.status !== 'error') return false;
+  if (entry.retries >= HD_SCENE_MAX_RETRIES || entry.retryAfterMs === undefined) return false;
+  return nowSceneMs() >= entry.retryAfterMs;
+}
+
 function evictOldestHdSceneIfNeeded(): void {
   while (sceneCache.size >= MAX_SCENE_CACHE) {
     let victimKey: HdSceneId | undefined;
-    for (const key of sceneCache.keys()) {
-      if (!PINNED_HD_SCENES.has(key)) {
+    for (const [key, entry] of sceneCache.entries()) {
+      if (!PINNED_HD_SCENES.has(key) && entry.status !== 'loading') {
         victimKey = key;
         break;
       }
@@ -404,21 +440,20 @@ function getOrLoadHdScene(id: HdSceneId): CachedSceneImg | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   let entry = sceneCache.get(id);
   if (entry) {
-    // Refresh LRU recency
-    sceneCache.delete(id);
-    sceneCache.set(id, entry);
+    if (canRetryCachedScene(entry)) {
+      entry.img.onload = null;
+      entry.img.onerror = null;
+      entry = createCachedSceneEntry(id, entry.retries + 1);
+      sceneCache.delete(id);
+      sceneCache.set(id, entry);
+    } else {
+      // Refresh LRU recency
+      sceneCache.delete(id);
+      sceneCache.set(id, entry);
+    }
   } else {
     evictOldestHdSceneIfNeeded();
-    const img = new Image();
-    img.decoding = 'async';
-    entry = { img, status: 'loading' };
-    img.onload = () => {
-      if (entry) entry.status = img.naturalWidth > 0 ? 'ready' : 'error';
-    };
-    img.onerror = () => {
-      if (entry) entry.status = 'error';
-    };
-    img.src = `./scenes/hd/${id}.webp?v=${HD_SCENE_VER}`;
+    entry = createCachedSceneEntry(id, 0);
     sceneCache.set(id, entry);
   }
   return entry;
@@ -603,6 +638,40 @@ export function drawHdSceneBackdrop(
       skyImg = skyCached.img;
       skyReadyKey = '1';
     }
+  }
+
+  // Skip inserting degraded fallback renders (sky still loading) into compositedBackdropCache
+  if (hasLiveSky && skyReadyKey === '0') {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
+    ctx.fillRect(0, 0, worldW, worldH);
+    ctx.drawImage(cached.img, 0, 0, worldW, worldH);
+    if (!deferTimeTint) {
+      if (skyMode === 'sunset') {
+        const g = getCachedBackdropGradient(ctx, `fallback-sunset|${worldH}`, () => {
+          const grad = ctx.createLinearGradient(0, worldH * 0.25, 0, worldH);
+          grad.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+          grad.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
+          grad.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
+          return grad;
+        });
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, worldW, worldH);
+      } else if (skyMode === 'night') {
+        const g = getCachedBackdropGradient(ctx, `fallback-night|${worldH}`, () => {
+          const grad = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
+          grad.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+          grad.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
+          grad.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
+          return grad;
+        });
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, worldW, worldH);
+      }
+    }
+    ctx.restore();
+    return true;
   }
 
   const cacheKey = `${id}|${skyMode}|${skyReadyKey}|${isIndoor ? 1 : 0}|${deferTimeTint ? 1 : 0}`;

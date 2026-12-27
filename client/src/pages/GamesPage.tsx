@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Copy, Gamepad2, Home, Sparkles } from 'lucide-react';
-import { api } from '../lib/api';
+import { AlertCircle, Check, Copy, Gamepad2, Home, RotateCcw, Sparkles } from 'lucide-react';
+import { api, isAbortError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import type { GameItem } from '../types';
 import { PreviewModal } from '../components/PreviewModal';
@@ -11,28 +11,34 @@ export function GamesPage() {
   const { notify } = useApp();
   const [games, setGames] = useState<GameItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(null);
     api
-      .getGames()
+      .getGames({ signal: controller.signal })
       .then((list) => {
-        if (!cancelled) setGames(list);
+        if (!controller.signal.aborted) setGames(list);
       })
-      .catch(() => {
-        if (!cancelled) setGames([]);
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setGames([]);
+        setLoadError(err instanceof Error ? err.message : '加载游戏账号名片失败，请稍后重试');
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [reloadTick]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -154,6 +160,25 @@ export function GamesPage() {
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="h-72 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800" />
             ))}
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="pixel-panel rounded-2xl border-rose-200 bg-rose-50/90 p-10 text-center dark:border-rose-900/70 dark:bg-rose-950/30"
+          >
+            <AlertCircle className="mx-auto h-10 w-10 text-rose-500 dark:text-rose-400" />
+            <p className="mt-3 text-sm font-bold text-rose-800 dark:text-rose-200">
+              游戏账号名片加载失败
+            </p>
+            <p className="mt-1 text-xs text-rose-600 dark:text-rose-300">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => setReloadTick((t) => t + 1)}
+              className="pixel-btn mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white hover:bg-rose-500"
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>重新加载</span>
+            </button>
           </div>
         ) : games.length === 0 ? (
           <div className="pixel-panel rounded-2xl bg-white p-14 text-center dark:bg-zinc-900">

@@ -62,6 +62,8 @@ interface LC100SaveData {
   lastDailyAcDate?: string;
   repeatAcDate?: string;
   repeatAcCount?: number;
+  dailySolvedDate?: string;
+  dailySolvedProblemIds?: number[];
   reviewedIds?: number[];
 }
 
@@ -260,6 +262,7 @@ function loadSave(): LC100SaveData {
     acStreak: 0,
     bestAcStreak: 0,
     repeatAcCount: 0,
+    dailySolvedProblemIds: [],
     reviewedIds: [],
   };
   if (typeof window === 'undefined') return empty;
@@ -293,6 +296,11 @@ function loadSave(): LC100SaveData {
         typeof parsed.repeatAcCount === 'number' && Number.isFinite(parsed.repeatAcCount)
           ? parsed.repeatAcCount
           : 0,
+      dailySolvedDate:
+        typeof parsed.dailySolvedDate === 'string' ? parsed.dailySolvedDate : undefined,
+      dailySolvedProblemIds: Array.isArray(parsed.dailySolvedProblemIds)
+        ? parsed.dailySolvedProblemIds.filter((x): x is number => typeof x === 'number')
+        : [],
       reviewedIds: Array.isArray(parsed.reviewedIds)
         ? parsed.reviewedIds.filter((x): x is number => typeof x === 'number')
         : [],
@@ -476,8 +484,35 @@ export function FurryLeetCode100Modal({
       setSidebarOpenMobile(false);
       setIsFullscreen(modalRef.current?.getAttribute('data-px-fullscreen') === 'true');
       const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+      const onSaveSlotChanged = () => {
+        abortJudge();
+        abortReview();
+        judgeSeqRef.current += 1;
+        reviewSeqRef.current += 1;
+        runningRef.current = false;
+        reviewingRef.current = false;
+        setRunning(false);
+        setReviewing(false);
+        const reloaded = loadSave();
+        saveRef.current = reloaded;
+        setSave(reloaded);
+        setHoneyCoins(getTownHoneyCoins());
+        setJudgeResult(null);
+        setSelectedCaseIdx(0);
+        setAcCoinReward(null);
+        setAiReview(null);
+        setReviewCoinReward(null);
+        setNonJsNotice(false);
+        setLastCoachEvent('idle');
+        setSessionAttempts(0);
+        setSessionAcCount(0);
+      };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
-      return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      return () => {
+        window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+        window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      };
     } else {
       abortJudge();
       abortReview();
@@ -626,6 +661,14 @@ export function FurryLeetCode100Modal({
 
   const handleResetTemplate = useCallback(() => {
     soundEngine.playClick();
+    abortJudge();
+    abortReview();
+    judgeSeqRef.current += 1;
+    reviewSeqRef.current += 1;
+    runningRef.current = false;
+    reviewingRef.current = false;
+    setRunning(false);
+    setReviewing(false);
     const key = draftKey(currentProblem.id, language);
     setSave((prev) => {
       const nextDrafts = { ...prev.drafts };
@@ -637,13 +680,25 @@ export function FurryLeetCode100Modal({
     setAcCoinReward(null);
     setReviewCoinReward(null);
     setLastCoachEvent('idle');
-  }, [currentProblem.id, language]);
+  }, [currentProblem.id, language, abortJudge, abortReview]);
 
   const handleFillSolution = useCallback(() => {
     soundEngine.playClick();
+    abortJudge();
+    abortReview();
+    judgeSeqRef.current += 1;
+    reviewSeqRef.current += 1;
+    runningRef.current = false;
+    reviewingRef.current = false;
+    setRunning(false);
+    setReviewing(false);
     updateCode(currentProblem.solution[language]);
+    setJudgeResult(null);
+    setAiReview(null);
     setAcCoinReward(null);
-  }, [currentProblem, language, updateCode]);
+    setReviewCoinReward(null);
+    setLastCoachEvent('idle');
+  }, [currentProblem, language, updateCode, abortJudge, abortReview]);
 
   const handleRunJudge = useCallback(async () => {
     if (runningRef.current || running) return;
@@ -683,10 +738,17 @@ export function FurryLeetCode100Modal({
         koiRef.current?.victoryShower(0.5, 0.25, 44, true);
 
         const isFirstAc = !prev.solvedIds.includes(currentProblem.id);
-        const isDistinctFromPrevAc = prev.lastAcProblemId !== currentProblem.id;
+        const prevDailySolvedIds =
+          prev.dailySolvedDate === todayKey && Array.isArray(prev.dailySolvedProblemIds)
+            ? prev.dailySolvedProblemIds
+            : [];
+        const isNewDailySolve = !prevDailySolvedIds.includes(currentProblem.id);
+        const nextDailySolvedIds = isNewDailySolve
+          ? [...prevDailySolvedIds, currentProblem.id]
+          : prevDailySolvedIds;
         let nextStreak = prev.acStreak ?? 0;
         let nextBestStreak = prev.bestAcStreak ?? 0;
-        if (isFirstAc || isDistinctFromPrevAc) {
+        if (isFirstAc || isNewDailySolve) {
           nextStreak = nextStreak + 1;
           nextBestStreak = Math.max(nextBestStreak, nextStreak);
         }
@@ -712,7 +774,7 @@ export function FurryLeetCode100Modal({
 
         if (
           nextStreak >= 2 &&
-          (isFirstAc || (isDistinctFromPrevAc && prevRepeatCount < REPEAT_AC_DAILY_LIMIT))
+          (isFirstAc || (isNewDailySolve && prevRepeatCount < REPEAT_AC_DAILY_LIMIT))
         ) {
           const streakCoin = 4 * Math.min(nextStreak, 6);
           rewardItems.push({
@@ -738,6 +800,8 @@ export function FurryLeetCode100Modal({
           lastDailyAcDate: nextDailyDate,
           repeatAcDate: nextRepeatDate,
           repeatAcCount: nextRepeatCount,
+          dailySolvedDate: todayKey,
+          dailySolvedProblemIds: nextDailySolvedIds,
         };
         saveRef.current = nextSave;
         persistSave(nextSave);
@@ -803,7 +867,13 @@ export function FurryLeetCode100Modal({
 
       const prev = saveRef.current;
       const prevReviewed = prev.reviewedIds ?? [];
-      if (!prevReviewed.includes(currentProblem.id)) {
+      const hasCustomCode =
+        currentCode.trim() !== currentProblem.starterCode[language].trim();
+      if (
+        !prevReviewed.includes(currentProblem.id) &&
+        review.score >= 40 &&
+        hasCustomCode
+      ) {
         const nextSave: LC100SaveData = {
           ...prev,
           reviewedIds: [...prevReviewed, currentProblem.id],

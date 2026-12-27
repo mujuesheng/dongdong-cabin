@@ -48,6 +48,7 @@ import {
   type TouchLayoutPresetId,
   type TouchSafeAreaInsets,
 } from '../lib/touchControlsLayout';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import type { FurryClassId, WeaponRarity, WeaponShape } from '../lib/furryWeapons';
 import {
@@ -198,49 +199,6 @@ function usePrefersReducedMotion(): boolean {
 
 const PIXEL_STEP_PRESS_TRANSITION =
   'transform 40ms steps(2), border-color 40ms steps(2), box-shadow 40ms steps(2), filter 60ms steps(2)';
-
-function getElementEffectiveZIndex(el: HTMLElement): number {
-  let maxZ = 0;
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const style = window.getComputedStyle(cur);
-    if (style.zIndex !== 'auto') {
-      const parsed = Number.parseInt(style.zIndex, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function hasHigherOverlayDialogAbove(thresholdZ: number, selfRoot: HTMLElement | null): boolean {
-  if (typeof document === 'undefined') return false;
-  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], .px-modal');
-  for (const el of dialogs) {
-    if (selfRoot && (el === selfRoot || selfRoot.contains(el) || el.contains(selfRoot))) {
-      continue;
-    }
-    if (!el.isConnected) continue;
-    if (el.closest('[aria-hidden="true"], [inert], [hidden]')) continue;
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity || '1') <= 0.01
-    ) {
-      continue;
-    }
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
-    if (getElementEffectiveZIndex(el) > thresholdZ) {
-      return true;
-    }
-  }
-  return false;
-}
 
 const ZERO_DIRS: TouchDirectionState = {
   left: false,
@@ -733,6 +691,7 @@ export function DungeonTouchControls({
   const [touchEnabled, setTouchEnabled] = useState<boolean>(() => resolveDefaultTouchEnabled(mode));
   const reducedMotion = usePrefersReducedMotion();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const editorDialogRef = useRef<HTMLDivElement | null>(null);
   const stickBaseRef = useRef<HTMLDivElement | null>(null);
   const stickPointerIdRef = useRef<number | null>(null);
   const lastDirsRef = useRef<TouchDirectionState>(ZERO_DIRS);
@@ -915,7 +874,7 @@ export function DungeonTouchControls({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
-        if (hasHigherOverlayDialogAbove(84, rootRef.current)) return;
+        if (!isElementTopmostDialog(editorDialogRef.current ?? rootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -1714,6 +1673,7 @@ export function DungeonTouchControls({
       {/* ========== 4. FLOATING VISUAL LAYOUT EDITOR INSPECTOR PANEL (FURRY TOWN OAK PIXEL UI) ========== */}
       {editMode && (
         <div
+          ref={editorDialogRef}
           data-touch-layout-editor="true"
           data-collapsed={panelCollapsed ? 'true' : 'false'}
           data-px-theme="cabin"
@@ -1729,7 +1689,7 @@ export function DungeonTouchControls({
               : 'min(600px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
             maxHeight: 'calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
           }}
-          className={`stardew-wood pointer-events-auto absolute left-1/2 z-[86] -translate-x-1/2 overflow-y-auto ${
+          className={`stardew-wood pointer-events-auto absolute left-1/2 z-20 -translate-x-1/2 overflow-y-auto ${
             panelCollapsed
               ? 'px-2.5 py-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1'
               : 'p-3 [@media(max-height:460px)]:p-1.5'
@@ -1874,7 +1834,7 @@ export function DungeonTouchControls({
                       step={5}
                       value={Math.round(selectedSlot.scale * 100)}
                       onChange={(e) => updateSelectedScale(Number(e.target.value) / 100)}
-                      className="h-2 flex-1 cursor-pointer accent-[#b47822]"
+                      className="h-4 flex-1 cursor-pointer accent-[#b47822]"
                     />
                     <button
                       type="button"
@@ -1921,7 +1881,7 @@ export function DungeonTouchControls({
                           ),
                         }))
                       }
-                      className="h-2 flex-1 cursor-pointer accent-[#248f55]"
+                      className="h-4 flex-1 cursor-pointer accent-[#248f55]"
                     />
                     {/* Fine 1% D-pad nudge */}
                     <div className="flex items-center gap-1 [@media(max-height:460px)]:gap-0.5" title="微调当前按键位置">

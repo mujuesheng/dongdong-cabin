@@ -45,7 +45,8 @@ out vec4 fragColor;
 void main() {
   // Flip Y because Canvas2D row 0 is top while WebGL UV 0 is bottom
   vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-  vec3 c = texture(uScene, uv).rgb;
+  vec4 src = texture(uScene, uv);
+  vec3 c = src.rgb * src.a;
   float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float maxCh = max(c.r, max(c.g, c.b));
   float minCh = min(c.r, min(c.g, c.b));
@@ -172,25 +173,31 @@ void main() {
   }
 
   // 2. Sample Crisp Source Pixel Art (with optional subtle edge chromatic aberration for horror scenes)
+  vec4 src = texture(uScene, sampleUv);
+  float srcAlpha = clamp(src.a, 0.0, 1.0);
   vec3 baseCol;
   if (uChromaticAberration > 0.00005) {
     vec2 centered = uv - 0.5;
     float edgeFactor = dot(centered, centered) * 2.8;
     vec2 caOff = centered * uChromaticAberration * edgeFactor;
     float r = texture(uScene, clamp(sampleUv + caOff, 0.0, 1.0)).r;
-    float g = texture(uScene, sampleUv).g;
+    float g = src.g;
     float b = texture(uScene, clamp(sampleUv - caOff, 0.0, 1.0)).b;
     baseCol = vec3(r, g, b);
   } else {
-    baseCol = texture(uScene, sampleUv).rgb;
+    baseCol = src.rgb;
   }
 
   // 3. GPU Sobel 3x3 Micro-Normal Relief Lighting (gives pixel bricks, planks & sprites HD-2D tactile depth!)
-  if (uReliefStrength > 0.001) {
-    float lL = lumaOf(texture(uScene, sampleUv + vec2(-texel.x, 0.0)).rgb);
-    float lR = lumaOf(texture(uScene, sampleUv + vec2( texel.x, 0.0)).rgb);
-    float lU = lumaOf(texture(uScene, sampleUv + vec2(0.0, -texel.y)).rgb);
-    float lD = lumaOf(texture(uScene, sampleUv + vec2(0.0,  texel.y)).rgb);
+  if (uReliefStrength > 0.001 && srcAlpha > 0.001) {
+    vec4 sL = texture(uScene, sampleUv + vec2(-texel.x, 0.0));
+    vec4 sR = texture(uScene, sampleUv + vec2( texel.x, 0.0));
+    vec4 sU = texture(uScene, sampleUv + vec2(0.0, -texel.y));
+    vec4 sD = texture(uScene, sampleUv + vec2(0.0,  texel.y));
+    float lL = lumaOf(sL.rgb) * sL.a;
+    float lR = lumaOf(sR.rgb) * sR.a;
+    float lU = lumaOf(sU.rgb) * sU.a;
+    float lD = lumaOf(sD.rgb) * sD.a;
     vec2 grad = vec2(lL - lR, lU - lD);
     // Clamp high-contrast UI/text borders softly so text never halos harshly
     float gradMag = length(grad);
@@ -200,7 +207,7 @@ void main() {
   }
 
   // Add subtle water crest specular glint
-  baseCol += vec3(0.75, 0.94, 1.0) * waterSparkle;
+  baseCol += vec3(0.75, 0.94, 1.0) * waterSparkle * srcAlpha;
 
   // 4. Pixelcore Cool-Shadow / Warm-Highlight Color Grade
   float luma = lumaOf(baseCol);
@@ -243,7 +250,8 @@ void main() {
     bloom *= (stepped / bLuma);
   }
   // Screen-like gentle additive blend so bloom never blows out highlights to ugly flat white
-  vec3 bloomAdd = bloom * uBloomStrength * (1.0 - graded * 0.42);
+  // Gate by srcAlpha so transparent pixels remain strictly transparent
+  vec3 bloomAdd = bloom * uBloomStrength * (1.0 - graded * 0.42) * srcAlpha;
   graded = clamp(graded + bloomAdd, 0.0, 1.0);
 
   // 6. Subtle Diagonal GPU Volumetric Light Shafts (pixel-dithered, gentle atmospheric sheen)
@@ -254,7 +262,7 @@ void main() {
     float shaft = pow(rayA * 0.65 + rayB * 0.35, 3.2);
     float topFade = (1.0 - smoothstep(0.1, 0.95, uv.y)) * smoothstep(0.0, 0.18, uv.x);
     float steppedShaft = floor(shaft * topFade * 5.0 + bDith * 0.5 + 0.5) / 5.0;
-    graded = clamp(graded + uGodRayColor * steppedShaft * uGodRayStrength, 0.0, 1.0);
+    graded = clamp(graded + uGodRayColor * steppedShaft * uGodRayStrength * srcAlpha, 0.0, 1.0);
   }
 
   // 7. Crisp Stepped Cinema Vignette
@@ -263,18 +271,23 @@ void main() {
     float dist = dot(vc, vc);
     float vig = smoothstep(0.24, 0.86, dist);
     float steppedVig = floor(vig * 6.0 + bDith * 0.45 + 0.5) / 6.0;
-    graded *= (1.0 - steppedVig * uVignette);
+    graded *= (1.0 - steppedVig * uVignette * srcAlpha);
   }
 
   // 8. Final subtle 4x4 Bayer micro-dither for crisp 16-bit Pixelcore cohesion
   if (uBayerDither > 0.0001) {
-    graded = clamp(graded + bDith * uBayerDither, 0.0, 1.0);
+    graded = clamp(graded + bDith * uBayerDither * srcAlpha, 0.0, 1.0);
   }
 
-  // 8B. Optional Crisp Pixel-Row CRT Filter (Godot-3-2D-CRT-Shader inspired, zero blur!)
+  // 8B. Optional Crisp Pixel-Row CRT Filter (logical pixel rows, Nyquist-attenuated against Moiré!)
   if (uCrtStrength > 0.001) {
-    float scanWave = 0.5 + 0.5 * sin(uv.y * uSrcSize.y * 3.14159265 * 2.0);
-    float scanMask = 1.0 - (1.0 - scanWave) * (0.22 * uCrtStrength);
+    float logicalRows = max(1.0, uSrcSize.y * 0.5);
+    // Quarter-cycle phase shift aligns pixel centers at 720p (2 out px / logical row) to exact
+    // alternating bright/dark peaks and gives uniform 3-px rows at 1080p with zero period-3 Moiré!
+    float scanWave = 0.5 + 0.5 * cos((uv.y * logicalRows - 0.25) * 6.2831853);
+    float outSpanY = max(1.0, uOutSize.y / max(uUvRect.w, 0.001));
+    float nyquistGain = smoothstep(logicalRows * 1.1, logicalRows * 2.0, outSpanY);
+    float scanMask = 1.0 - (1.0 - scanWave) * (0.22 * uCrtStrength * nyquistGain);
     // Subtle RGB phosphor aperture grille aligned to output pixels
     float subX = mod(floor(gl_FragCoord.x), 3.0);
     vec3 grille = vec3(
@@ -282,16 +295,17 @@ void main() {
       (subX >= 0.5 && subX < 1.5) ? 1.04 : 0.97,
       subX >= 1.5 ? 1.04 : 0.97
     );
-    graded *= mix(vec3(1.0), grille, 0.55 * uCrtStrength);
-    graded *= scanMask;
+    graded *= mix(vec3(1.0), grille, 0.55 * uCrtStrength * srcAlpha);
+    graded *= mix(1.0, scanMask, srcAlpha);
     // Gentle arcade bezel vignette around outer corners
     vec2 crtC = (uv - 0.5) * 2.0;
     float corner = dot(crtC * crtC, crtC * crtC);
-    graded *= (1.0 - smoothstep(0.55, 1.45, corner) * 0.24 * uCrtStrength);
+    graded *= (1.0 - smoothstep(0.55, 1.45, corner) * 0.24 * uCrtStrength * srcAlpha);
     graded = clamp(graded, 0.0, 1.0);
   }
 
   // 9. Universal-Transition-Shader (8 True-Pixel Retro Wipes, quantized to logical pixel blocks!)
+  float outAlpha = srcAlpha;
   if (uTransType > 0 && uTransProgress > 0.001) {
     float p = clamp(uTransProgress, 0.0, 1.0);
     // Quantize transition sampling to crisp 4x4 logical pixel blocks for authentic 16-bit edges
@@ -354,10 +368,12 @@ void main() {
       } else {
         graded = uTransFill;
       }
+      outAlpha = 1.0;
     }
   }
 
-  fragColor = vec4(graded, 1.0);
+  // Output premultiplied alpha matching WebGL2 context (premultipliedAlpha: true)
+  fragColor = vec4(graded * outAlpha, outAlpha);
 }
 `;
 
@@ -526,6 +542,7 @@ export class WebGL2PixelEngine {
 
     const gl = this.canvas.getContext('webgl2', {
       alpha: true,
+      premultipliedAlpha: true,
       antialias: false,
       depth: false,
       stencil: false,
@@ -727,6 +744,13 @@ export class WebGL2PixelEngine {
       gl.disable(gl.DEPTH_TEST);
 
       // ---- PASS 1: Emissive Bright-Pass Extract -> bloomA ----
+      // Unbind TEXTURE1 before binding bloomA.fbo so bloomA.tex can never form a
+      // Texture-Framebuffer feedback loop, and ensure sceneTex is bound on TEXTURE0
+      // (createBloomTarget unbinds TEXTURE0 when reallocating bloom targets).
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
       gl.viewport(0, 0, bw, bh);
       gl.useProgram(this.extractProg);
@@ -735,17 +759,19 @@ export class WebGL2PixelEngine {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // ---- PASS 2A: Horizontal Blur (bloomA -> bloomB) ----
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomB!.fbo);
-      gl.useProgram(this.blurProg);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.bloomA!.tex);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomB!.fbo);
+      gl.useProgram(this.blurProg);
       gl.uniform1i(this.uBlurTex, 0);
       gl.uniform2f(this.uBlurDir, 1.35 / bw, 0.0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // ---- PASS 2B: Vertical Blur (bloomB -> bloomA) ----
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
+      // Bind bloomB.tex BEFORE binding bloomA.fbo so bloomA.tex is unbound first
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.bloomB!.tex);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
       gl.uniform2f(this.uBlurDir, 0.0, 1.35 / bh);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -798,6 +824,10 @@ export class WebGL2PixelEngine {
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, null);
       return true;
     } catch {
       if (gl.isContextLost()) {

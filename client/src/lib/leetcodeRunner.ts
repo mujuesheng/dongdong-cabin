@@ -72,6 +72,9 @@ const _JSONStringify = JSON.stringify;
 const _JSONParse = JSON.parse;
 const _ArraySlice = Array.prototype.slice;
 const _ArraySort = Array.prototype.sort;
+const _ArrayMap = Array.prototype.map;
+const _ArrayJoin = Array.prototype.join;
+const _ArrayIndexOf = Array.prototype.indexOf;
 const _perfNow =
   typeof performance !== 'undefined' && typeof performance.now === 'function'
     ? performance.now.bind(performance)
@@ -294,10 +297,10 @@ function runJudgePayload(payload) {
 
   const logsRef = { list: [] };
   const activeConsole = {
-    log: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
-    warn: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
-    info: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
-    error: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+    log: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(_ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
+    warn: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(_ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
+    info: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(_ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
+    error: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(_ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
   };
 
   let userTarget;
@@ -331,7 +334,7 @@ function runJudgePayload(payload) {
           input: '编译/加载阶段',
           expected: '无语法错误并导出 ' + funcName,
           actual: '',
-          stdout: logsRef.list.length ? logsRef.list.join('\\n') : undefined,
+          stdout: logsRef.list.length ? _ArrayJoin.call(logsRef.list, '\\n') : undefined,
           error: err && err.message ? err.message : String(err),
         },
       ],
@@ -345,7 +348,7 @@ function runJudgePayload(payload) {
   for (let idx = 0; idx < testCases.length; idx++) {
     const tc = testCases[idx];
     if (idx > 0) logsRef.list = [];
-    const inputDisplay = tc.displayInput || tc.args.map(safeStringify).join(', ');
+    const inputDisplay = tc.displayInput || _ArrayJoin.call(_ArrayMap.call(tc.args, safeStringify), ', ');
     const expectedDisplay = safeStringify(tc.expected);
 
     try {
@@ -384,7 +387,7 @@ function runJudgePayload(payload) {
       } else if (judgeKind === 'linked-list-cycle') {
         const vals = args[0];
         const pos = args[1];
-        const nodes = vals.map((v) => new ListNode(v));
+        const nodes = _ArrayMap.call(vals, (v) => new ListNode(v));
         for (let i = 0; i < nodes.length - 1; i++) nodes[i].next = nodes[i + 1];
         if (pos >= 0 && pos < nodes.length && nodes.length > 0) {
           nodes[nodes.length - 1].next = nodes[pos];
@@ -400,7 +403,7 @@ function runJudgePayload(payload) {
             actual = -1;
             actualDisplay = 'null (pos=-1)';
           } else {
-            const foundIdx = nodes.indexOf(ret);
+            const foundIdx = _ArrayIndexOf.call(nodes, ret);
             actual = foundIdx;
             actualDisplay = foundIdx >= 0 ? '节点索引 ' + foundIdx + ' (val=' + ret.val + ')' : '非原链表节点引用';
           }
@@ -443,9 +446,9 @@ function runJudgePayload(payload) {
         const mode = judgeMeta.customMode;
         if (mode === 'intersection-list') {
           const [arrA, arrB, skipA, skipB, intersectVal] = args;
-          const headA = buildList(arrA.slice(0, skipA));
-          const headB = buildList(arrB.slice(0, skipB));
-          const shared = intersectVal !== 0 ? buildList(arrA.slice(skipA)) : null;
+          const headA = buildList(_ArraySlice.call(arrA, 0, skipA));
+          const headB = buildList(_ArraySlice.call(arrB, 0, skipB));
+          const shared = intersectVal !== 0 ? buildList(_ArraySlice.call(arrA, skipA)) : null;
           let finalA = headA;
           if (finalA) {
             let p = finalA;
@@ -472,7 +475,7 @@ function runJudgePayload(payload) {
           }
         } else if (mode === 'copy-random-list') {
           const pairs = args[0];
-          const origNodes = pairs.map((p) => new _Node(p[0], null, null));
+          const origNodes = _ArrayMap.call(pairs, (p) => new _Node(p[0], null, null));
           const origSet = new Set(origNodes);
           for (let i = 0; i < origNodes.length; i++) {
             origNodes[i].next = i + 1 < origNodes.length ? origNodes[i + 1] : null;
@@ -491,14 +494,14 @@ function runJudgePayload(payload) {
             copied.push(cur);
             cur = cur.next;
           }
-          const serialized = copied.map((n) => [
+          const serialized = _ArrayMap.call(copied, (n) => [
             n.val,
             n.random ? (copyIndex.has(n.random) ? copyIndex.get(n.random) : -999) : null,
           ]);
           passed = deepCopyOk && deepEqual(serialized, tc.expected, 0);
           actualDisplay = deepCopyOk ? safeStringify(serialized) : '浅拷贝错误(复用了原链表节点)';
         } else if (mode === 'merge-k-lists') {
-          const heads = args[0].map((a) => buildList(a));
+          const heads = _ArrayMap.call(args[0], (a) => buildList(a));
           const ret = userTarget(heads);
           actual = listToArray(ret);
           passed = deepEqual(actual, tc.expected, 0);
@@ -561,7 +564,7 @@ function runJudgePayload(payload) {
         input: inputDisplay,
         expected: expectedDisplay,
         actual: actualDisplay,
-        stdout: logsRef.list.length ? logsRef.list.join('\\n') : undefined,
+        stdout: logsRef.list.length ? _ArrayJoin.call(logsRef.list, '\\n') : undefined,
       });
     } catch (err) {
       hasRuntimeError = true;
@@ -571,7 +574,7 @@ function runJudgePayload(payload) {
         input: inputDisplay,
         expected: expectedDisplay,
         actual: '',
-        stdout: logsRef.list.length ? logsRef.list.join('\\n') : undefined,
+        stdout: logsRef.list.length ? _ArrayJoin.call(logsRef.list, '\\n') : undefined,
         error: err && err.message ? err.message : String(err),
       });
     }

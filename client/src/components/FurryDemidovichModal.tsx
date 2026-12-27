@@ -82,6 +82,8 @@ interface DemidovichProgressSave {
   lastDailyCheckinDate?: string;
   repeatPracticeDate?: string;
   repeatPracticeCount?: number;
+  dailySolvedDate?: string;
+  dailySolvedProblemIds?: string[];
 }
 
 interface CoinRewardItem {
@@ -259,6 +261,7 @@ function loadProgressSave(): DemidovichProgressSave {
     streak: 0,
     bestStreak: 0,
     repeatPracticeCount: 0,
+    dailySolvedProblemIds: [],
   };
   if (typeof window === 'undefined') return empty;
   try {
@@ -283,6 +286,11 @@ function loadProgressSave(): DemidovichProgressSave {
         typeof parsed.repeatPracticeCount === 'number' && Number.isFinite(parsed.repeatPracticeCount)
           ? parsed.repeatPracticeCount
           : 0,
+      dailySolvedDate:
+        typeof parsed.dailySolvedDate === 'string' ? parsed.dailySolvedDate : undefined,
+      dailySolvedProblemIds: Array.isArray(parsed.dailySolvedProblemIds)
+        ? parsed.dailySolvedProblemIds.filter((x): x is string => typeof x === 'string')
+        : [],
     };
   } catch {
     return empty;
@@ -389,6 +397,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const mountedRef = useRef(true);
   const activeSubmissionSeqRef = useRef(0);
   const gradingRef = useRef(false);
+  const gradeAbortRef = useRef<AbortController | null>(null);
+
+  const abortGrading = useCallback(() => {
+    if (gradeAbortRef.current) {
+      gradeAbortRef.current.abort();
+      gradeAbortRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -400,9 +416,28 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setSessionGraded(0);
       setSessionPassed(0);
       const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+      const onSaveSlotChanged = () => {
+        abortGrading();
+        activeSubmissionSeqRef.current += 1;
+        gradingRef.current = false;
+        setGrading(false);
+        const reloaded = loadProgressSave();
+        progressRef.current = reloaded;
+        setProgress(reloaded);
+        setHoneyCoins(getTownHoneyCoins());
+        setReport(null);
+        setCoinReward(null);
+        setSessionGraded(0);
+        setSessionPassed(0);
+      };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
-      return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      return () => {
+        window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+        window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      };
     } else {
+      abortGrading();
       activeSubmissionSeqRef.current += 1;
       gradingRef.current = false;
       setGrading(false);
@@ -412,7 +447,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         particlePoolRef.current = [];
       }
     }
-  }, [open]);
+  }, [open, abortGrading]);
 
   // Koi-particle celebration animation loop (crisp micro-pixel rendering)
   const triggerCelebration = useCallback(() => {
@@ -455,6 +490,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      abortGrading();
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -464,7 +500,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         caretRafRef.current = null;
       }
     };
-  }, []);
+  }, [abortGrading]);
 
   const currentProblem = useMemo(
     () => DEMIDOVICH_PROBLEMS.find((p) => p.id === selectedId) ?? DEMIDOVICH_PROBLEMS[0],
@@ -545,20 +581,24 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     return counts;
   }, [progress.records]);
 
-  const selectProblem = useCallback((id: string) => {
-    soundEngine.playClick();
-    activeSubmissionSeqRef.current += 1;
-    gradingRef.current = false;
-    setGrading(false);
-    setSelectedId(id);
-    setShowHint(false);
-    setShowSolution(false);
-    setReport(null);
-    setCoinReward(null);
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setSidebarOpen(false);
-    }
-  }, []);
+  const selectProblem = useCallback(
+    (id: string) => {
+      soundEngine.playClick();
+      abortGrading();
+      activeSubmissionSeqRef.current += 1;
+      gradingRef.current = false;
+      setGrading(false);
+      setSelectedId(id);
+      setShowHint(false);
+      setShowSolution(false);
+      setReport(null);
+      setCoinReward(null);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
+    },
+    [abortGrading]
+  );
 
   const handleStepProblem = useCallback(
     (delta: 1 | -1) => {
@@ -598,13 +638,21 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
   const handleGrade = useCallback(async () => {
     if (gradingRef.current || grading) return;
+    abortGrading();
+    const controller = new AbortController();
+    gradeAbortRef.current = controller;
     gradingRef.current = true;
     const seq = ++activeSubmissionSeqRef.current;
     soundEngine.playClick();
     setGrading(true);
     setCoinReward(null);
     try {
-      const res = await gradeDemidovichSubmission(currentProblem, currentDraft, aiConfig);
+      const res = await gradeDemidovichSubmission(
+        currentProblem,
+        currentDraft,
+        aiConfig,
+        controller.signal
+      );
       if (!mountedRef.current || seq !== activeSubmissionSeqRef.current) return;
       setReport(res);
       setSessionGraded((n) => n + 1);
@@ -616,6 +664,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       const old = prev.records[currentProblem.id];
       const todayKey = getLocalDateKey();
       const prevRepeatCount = prev.repeatPracticeDate === todayKey ? (prev.repeatPracticeCount ?? 0) : 0;
+      const prevDailySolvedIds =
+        prev.dailySolvedDate === todayKey && Array.isArray(prev.dailySolvedProblemIds)
+          ? prev.dailySolvedProblemIds
+          : [];
 
       const rewardItems: CoinRewardItem[] = [];
       let nextStreak = prev.streak ?? 0;
@@ -624,17 +676,23 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       let nextDailyDate = prev.lastDailyCheckinDate;
       let nextRepeatDate = prev.repeatPracticeDate === todayKey ? todayKey : prev.repeatPracticeDate;
       let nextRepeatCount = prevRepeatCount;
+      let nextDailySolvedDate = prev.dailySolvedDate === todayKey ? todayKey : prev.dailySolvedDate;
+      let nextDailySolvedIds = prevDailySolvedIds;
 
       const isFirstPass = res.passed && !old?.rewarded;
       const isNewSGrade = res.passed && res.totalScore >= 90 && !old?.sBonusClaimed;
 
       if (res.passed) {
-        const isDistinctFromPrevPass = prev.lastPassedProblemId !== currentProblem.id;
-        if (isFirstPass || isDistinctFromPrevPass) {
+        const isNewDailySolve = !prevDailySolvedIds.includes(currentProblem.id);
+        if (isFirstPass || isNewDailySolve) {
           nextStreak = (prev.streak ?? 0) + 1;
           nextBestStreak = Math.max(nextBestStreak, nextStreak);
         }
         nextLastPassedId = currentProblem.id;
+        nextDailySolvedDate = todayKey;
+        if (isNewDailySolve) {
+          nextDailySolvedIds = [...prevDailySolvedIds, currentProblem.id];
+        }
 
         if (isFirstPass) {
           rewardItems.push({
@@ -657,7 +715,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           });
         }
 
-        if (nextStreak >= 2 && (isFirstPass || (isDistinctFromPrevPass && prevRepeatCount < REPEAT_PRACTICE_DAILY_LIMIT))) {
+        if (
+          nextStreak >= 2 &&
+          (isFirstPass || (isNewDailySolve && prevRepeatCount < REPEAT_PRACTICE_DAILY_LIMIT))
+        ) {
           const streakCoin = 5 * Math.min(nextStreak, 6);
           rewardItems.push({
             label: `✦ ${nextStreak}连胜加成`,
@@ -695,6 +756,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         lastDailyCheckinDate: nextDailyDate,
         repeatPracticeDate: nextRepeatDate,
         repeatPracticeCount: nextRepeatCount,
+        dailySolvedDate: nextDailySolvedDate,
+        dailySolvedProblemIds: nextDailySolvedIds,
       };
       progressRef.current = nextSave;
       saveProgressSave(nextSave);
@@ -715,11 +778,15 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       } else {
         soundEngine.playHit();
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
         soundEngine.playHit();
       }
     } finally {
+      if (gradeAbortRef.current === controller) {
+        gradeAbortRef.current = null;
+      }
       if (seq === activeSubmissionSeqRef.current) {
         gradingRef.current = false;
         if (mountedRef.current) {
@@ -727,7 +794,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         }
       }
     }
-  }, [grading, currentProblem, currentDraft, aiConfig, triggerCelebration]);
+  }, [grading, currentProblem, currentDraft, aiConfig, triggerCelebration, abortGrading]);
 
   // Ctrl+Enter / Cmd+Enter shortcut to grade & Fullscreen-first Escape handling
   useEffect(() => {
@@ -862,6 +929,17 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     [currentProblem.answerLatex]
   );
   const livePreview = useMemo(() => renderMixedLatexToHtml(currentDraft), [currentDraft]);
+  const reportRendered = useMemo(() => {
+    if (!report) return null;
+    return {
+      stepResults: report.stepResults.map((sr) => ({
+        hit: sr.hit,
+        labelHtml: renderMixedLatexToHtml(sr.label).html,
+        tipHtml: sr.tip ? renderMixedLatexToHtml(sr.tip).html : '',
+      })),
+      suggestionsHtml: report.suggestions.map((sug) => renderMixedLatexToHtml(sug).html),
+    };
+  }, [report]);
 
   const updateAiConfig = (patch: Partial<AiGraderConfig>) => {
     setAiConfig((prev) => {
@@ -1678,6 +1756,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
+                      abortGrading();
+                      activeSubmissionSeqRef.current += 1;
+                      gradingRef.current = false;
+                      setGrading(false);
+                      setReport(null);
+                      setCoinReward(null);
                       updateDraft(buildAnswerTemplate(currentProblem));
                     }}
                     className="inline-flex items-center gap-1.5 border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-xs font-medium text-[#2a251f] hover:border-[#1e6b52] hover:text-[#175440] transition-colors cursor-pointer"
@@ -1691,6 +1775,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
+                        abortGrading();
+                        activeSubmissionSeqRef.current += 1;
+                        gradingRef.current = false;
+                        setGrading(false);
+                        setReport(null);
+                        setCoinReward(null);
                         updateDraft('');
                       }}
                       className="inline-flex items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-xs font-medium text-[#5c5346] hover:border-[#b83b3b] hover:text-[#b83b3b] transition-colors cursor-pointer"
@@ -2012,7 +2102,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       <span>关键步骤评分清单</span>
                     </div>
                     <div className="divide-y divide-[#ebe3d4] border-t border-[#ebe3d4]">
-                      {report.stepResults.map((sr, idx) => (
+                      {(reportRendered?.stepResults ?? []).map((sr, idx) => (
                         <div key={idx} className="flex items-start gap-2 py-2 text-xs">
                           {sr.hit ? (
                             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1e6b52]" />
@@ -2025,11 +2115,17 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                                 sr.hit ? 'font-semibold text-[#175440]' : 'font-semibold text-[#1f1b16]'
                               }
                             >
-                              {sr.label}
+                              <span
+                                className="demi-katex-inline"
+                                dangerouslySetInnerHTML={{ __html: sr.labelHtml }}
+                              />
                             </div>
-                            {sr.tip && (
+                            {sr.tipHtml && (
                               <div className="mt-0.5 text-[11px] leading-relaxed text-[#5c5346]">
-                                {sr.tip}
+                                <span
+                                  className="demi-katex-inline"
+                                  dangerouslySetInnerHTML={{ __html: sr.tipHtml }}
+                                />
                               </div>
                             )}
                           </div>
@@ -2044,10 +2140,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       <span>教授改进建议</span>
                     </div>
                     <ul className="divide-y divide-[#ebe3d4] border-t border-[#ebe3d4] text-xs leading-relaxed text-[#2a251f]">
-                      {report.suggestions.map((sug, idx) => (
+                      {(reportRendered?.suggestionsHtml ?? []).map((sugHtml, idx) => (
                         <li key={idx} className="flex items-start gap-2 py-2">
                           <span className="font-bold text-[#8c5a14]">•</span>
-                          <span>{sug}</span>
+                          <span
+                            className="demi-katex-inline min-w-0"
+                            dangerouslySetInnerHTML={{ __html: sugHtml }}
+                          />
                         </li>
                       ))}
                     </ul>

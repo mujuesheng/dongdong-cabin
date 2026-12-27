@@ -688,7 +688,13 @@ export function PixelBuildingInterior({
         setCoins(gift.coinsTotal);
         if (gift.granted) {
           soundEngine.playSecretUnlock();
-          vfxRef.current.spawnSparkBurst(npc.x, npc.y - 26, '#fde047', 12, `蜜罐币 +${gift.coinsEarned} 问候见面礼！`);
+          vfxRef.current.spawnSparkBurst(npc.x, npc.y - 26, '#fde047', 12);
+          vfxRef.current.spawnFeedbackPill(
+            npc.x,
+            Math.max(22, npc.y - 84),
+            `蜜罐币 +${gift.coinsEarned} 问候见面礼！`,
+            '#fde047'
+          );
         }
 
         const prevCursor = npcLineCursorRef.current[npc.id] ?? -1;
@@ -1520,6 +1526,10 @@ export function PixelBuildingInterior({
         activeCameoRef.current ||
         tavernGachaOpenRef.current ||
         magicShopModalTabRef.current ||
+        tavernBoardOpenRef.current ||
+        logbookModalOpenRef.current ||
+        activeNpcDialogRef.current ||
+        emoteBarOpenRef.current ||
         hasExternalDialog
       ) {
         clearGamepadDirs();
@@ -1527,26 +1537,6 @@ export function PixelBuildingInterior({
       }
 
       if (snap.justPressed.cancel) {
-        if (tavernBoardOpenRef.current) {
-          soundEngine.playClick();
-          setTavernBoardOpen(false);
-          return;
-        }
-        if (logbookModalOpenRef.current) {
-          soundEngine.playClick();
-          setLogbookModalOpen(false);
-          return;
-        }
-        if (activeNpcDialogRef.current) {
-          soundEngine.playClick();
-          setActiveNpcDialog(null);
-          return;
-        }
-        if (emoteBarOpenRef.current) {
-          soundEngine.playClick();
-          setEmoteBarOpen(false);
-          return;
-        }
         if (playerActionRef.current) {
           soundEngine.playClick();
           clearPlayerActionRef.current();
@@ -1976,19 +1966,20 @@ export function PixelBuildingInterior({
   // Hide prop tag while seated/sipping so floating labels NEVER cover the seated character's face!
   // Also skip static overhead SVG tags for NPCs (they already have a crisp canvas nameplate below
   // their feet) unless hovered or nearby so there is never duplicate floating text!
-  const visibleTags = interiorOverlayOpen
-    ? []
-    : hotspots.filter((sp) => {
-        if (
-          playerAction?.propId === sp.id &&
-          (playerAction.kind === 'sit' ||
-            playerAction.kind === 'sip_tea' ||
-            playerAction.kind === 'warm_hands' ||
-            playerAction.kind === 'telescope_peek' ||
-            playerAction.kind === 'dance_groove')
-        ) {
-          return false;
-        }
+  const visibleTags =
+    interiorOverlayOpen || playerAction?.kind === 'greet'
+      ? []
+      : hotspots.filter((sp) => {
+          if (
+            playerAction?.propId === sp.id &&
+            (playerAction.kind === 'sit' ||
+              playerAction.kind === 'sip_tea' ||
+              playerAction.kind === 'warm_hands' ||
+              playerAction.kind === 'telescope_peek' ||
+              playerAction.kind === 'dance_groove')
+          ) {
+            return false;
+          }
         const isHover = hoveredId === sp.id;
         const isNear = nearbyId === sp.id;
         if (sp.kind === 'npc') {

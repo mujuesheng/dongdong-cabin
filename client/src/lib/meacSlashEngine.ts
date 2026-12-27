@@ -140,6 +140,7 @@ export function drawMeacTaperedKnifeLight(
   const shift = Math.floor(now / 45) % MEAC_RAINBOW.length;
 
   ctx.save();
+  const baseAlpha = ctx.globalAlpha;
   ctx.translate(cx, cy);
   if (perspectiveY < 0.99) {
     ctx.rotate(planeAngle);
@@ -201,40 +202,40 @@ export function drawMeacTaperedKnifeLight(
     for (let b = 0; b < 4; b++) {
       buildCrescentPath(1.38 - b * 0.24, (b - 1.5) * 2.8);
       ctx.fillStyle = MEAC_RAINBOW[(shift + b) % MEAC_RAINBOW.length];
-      ctx.globalAlpha = (b === 0 ? 0.34 : 0.78) * t;
+      ctx.globalAlpha = baseAlpha * (b === 0 ? 0.34 : 0.78) * t;
       ctx.fill();
     }
   } else {
     buildCrescentPath(1.52, 0);
     ctx.fillStyle = colOuter;
-    ctx.globalAlpha = 0.28 * t;
+    ctx.globalAlpha = baseAlpha * 0.28 * t;
     ctx.fill();
 
     // Optional crisp dark contrast under-rim for ink / void / blood (StarlightRiver & MEAC RedBlack style!)
     if (theme === 'ink' || theme === 'void' || theme === 'blood') {
       buildCrescentPath(1.06, -1.5);
       ctx.fillStyle = theme === 'blood' ? '#450a0a' : '#090d16';
-      ctx.globalAlpha = 0.85 * t;
+      ctx.globalAlpha = baseAlpha * 0.85 * t;
       ctx.fill();
     }
 
     // Layer 2: Rich saturated elemental body crescent
     buildCrescentPath(0.95, 1.5);
     ctx.fillStyle = colOuter;
-    ctx.globalAlpha = Math.min(1, 0.92 * t);
+    ctx.globalAlpha = baseAlpha * Math.min(1, 0.92 * t);
     ctx.fill();
 
     // Layer 3: Luminous inner core band pushed toward the leading blade edge
     buildCrescentPath(0.54, maxWidth * 0.16);
     ctx.fillStyle = colCore;
-    ctx.globalAlpha = Math.min(1, 1.05 * t);
+    ctx.globalAlpha = baseAlpha * Math.min(1, 1.05 * t);
     ctx.fill();
   }
 
   // Layer 4: Razor scorching pure-white leading edge (MEAC KnifeLight hot highlight!)
   buildCrescentPath(0.22, maxWidth * 0.34, 0.12, 0.96);
   ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = Math.min(1, 1.25 * t);
+  ctx.globalAlpha = baseAlpha * Math.min(1, 1.25 * t);
   ctx.fill();
 
   // Layer 5: Koi-Fish-Grade Native 2x Per-Theme Elemental Edge Micro-Details!
@@ -249,7 +250,7 @@ export function drawMeacTaperedKnifeLight(
     const radialJitter = Math.sin(d * 3.7 + seed) * (maxWidth * 0.45);
     const px = Math.round(Math.cos(ang) * (radius + radialJitter + progress * 7) * 2);
     const py = Math.round(Math.sin(ang) * (radius + radialJitter + progress * 7) * 2);
-    ctx.globalAlpha = Math.min(1, t * (0.72 + 0.28 * Math.sin(now * 0.02 + d)));
+    ctx.globalAlpha = baseAlpha * Math.min(1, t * (0.72 + 0.28 * Math.sin(now * 0.02 + d)));
 
     if (theme === 'flame') {
       // Licking 2x pixel flame tongues + golden core embers
@@ -388,7 +389,7 @@ export function drawMeacTaperedKnifeLight(
   const tipX = Math.cos(tipAng) * (radius + maxWidth * 0.32);
   const tipY = Math.sin(tipAng) * (radius + maxWidth * 0.32);
   const glintArm = (7 + maxWidth * 0.45) * t;
-  ctx.globalAlpha = Math.min(1, t * 1.35);
+  ctx.globalAlpha = baseAlpha * Math.min(1, t * 1.35);
   ctx.fillStyle = colCore;
   ctx.fillRect(tipX - glintArm, tipY - 1.5, glintArm * 2, 3);
   ctx.fillRect(tipX - 1.5, tipY - glintArm, 3, glintArm * 2);
@@ -421,11 +422,12 @@ export function drawMeacDimensionCut(
   const w = Math.max(1.5, thickness * t);
 
   ctx.save();
+  const baseAlpha = ctx.globalAlpha;
   ctx.translate(x, y);
   ctx.rotate(angle);
 
   // Chromatic split echo (cyan/magenta or outer/core micro-offset inspired by SCCut.fx)
-  ctx.globalAlpha = 0.42 * t;
+  ctx.globalAlpha = baseAlpha * 0.42 * t;
   ctx.fillStyle = colOuter;
   ctx.beginPath();
   ctx.moveTo(-halfL, 0);
@@ -436,7 +438,7 @@ export function drawMeacDimensionCut(
   ctx.fill();
 
   // Sharp dark spatial rift core
-  ctx.globalAlpha = 0.92 * t;
+  ctx.globalAlpha = baseAlpha * 0.92 * t;
   ctx.fillStyle = '#090d16';
   ctx.beginPath();
   ctx.moveTo(-halfL * 0.92, 0);
@@ -448,7 +450,7 @@ export function drawMeacDimensionCut(
 
   // Dual scorching white razor rails along upper & lower split borders
   ctx.strokeStyle = '#ffffff';
-  ctx.globalAlpha = Math.min(1, t * 1.35);
+  ctx.globalAlpha = baseAlpha * Math.min(1, t * 1.35);
   ctx.lineWidth = Math.max(1, w * 0.28);
   ctx.beginPath();
   ctx.moveTo(-halfL * 0.96, 0);
@@ -490,6 +492,7 @@ export function drawMeacPolarVortex(
   const rotBase = now * 0.0085;
 
   ctx.save();
+  const baseAlpha = ctx.globalAlpha;
   ctx.translate(x, y);
   for (let a = 0; a < arms; a++) {
     const baseAng = rotBase + (a * Math.PI * 2) / arms;
@@ -499,7 +502,7 @@ export function drawMeacPolarVortex(
       ? colOuter
       : colCore;
     ctx.strokeStyle = armCol;
-    ctx.globalAlpha = 0.78 * t;
+    ctx.globalAlpha = baseAlpha * 0.78 * t;
     ctx.lineWidth = Math.max(1.4, (2.6 - (a % 2) * 0.6) * t);
     ctx.beginPath();
     for (let s = 0; s <= 12; s++) {
@@ -532,11 +535,16 @@ export function drawMeacRainbowBeam(
   now: number,
   hitWall: boolean
 ) {
+  const safeT = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0;
+  if (safeT <= 0.01) return;
   const shift = Math.floor(now / 35) % MEAC_RAINBOW.length;
   const outerH = 34 * scaleW;
 
+  ctx.save();
+  const baseAlpha = ctx.globalAlpha;
+
   // 1. Undulating outer plasma ribbon envelope (inspired by RainbowLaser.fx coord.x + t wave!)
-  ctx.globalAlpha = 0.34 * t;
+  ctx.globalAlpha = baseAlpha * 0.34 * safeT;
   ctx.fillStyle = isRainbow ? MEAC_RAINBOW[shift] : beamOuter;
   const waveSteps = Math.max(8, Math.min(36, Math.round(len / 22)));
   ctx.beginPath();
@@ -556,7 +564,7 @@ export function drawMeacRainbowBeam(
   ctx.fill();
 
   // 2. Flowing color bands
-  ctx.globalAlpha = 0.92 * t;
+  ctx.globalAlpha = baseAlpha * 0.92 * safeT;
   const bandTotalH = 20 * scaleW;
   if (isRainbow) {
     const bandH = bandTotalH / MEAC_RAINBOW.length;
@@ -572,7 +580,7 @@ export function drawMeacRainbowBeam(
   }
 
   // 3. Harmonic double-helix energy filaments weaving down the beam length!
-  ctx.globalAlpha = 0.85 * t;
+  ctx.globalAlpha = baseAlpha * 0.85 * safeT;
   ctx.strokeStyle = isRainbow ? '#ffffff' : beamCore;
   ctx.lineWidth = Math.max(1.2, 2.2 * ws);
   for (const phaseOff of [0, Math.PI]) {
@@ -587,7 +595,7 @@ export function drawMeacRainbowBeam(
   }
 
   // 4. Blinding pure-white inner laser core
-  ctx.globalAlpha = Math.min(1, t * 1.4);
+  ctx.globalAlpha = baseAlpha * Math.min(1, safeT * 1.4);
   const coreH = Math.max(2.5, 8.5 * scaleW);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, -coreH / 2, len, coreH);
@@ -595,7 +603,7 @@ export function drawMeacRainbowBeam(
   // 5. Travelling elliptical focus rings
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = Math.max(1.2, 2 * ws);
-  ctx.globalAlpha = 0.72 * t;
+  ctx.globalAlpha = baseAlpha * 0.72 * safeT;
   const spacing = 44;
   const travel = (now * 0.58) % spacing;
   for (let rx = 14 + travel * 0.45; rx < len - 12; rx += spacing) {
@@ -608,7 +616,7 @@ export function drawMeacRainbowBeam(
   const drawCorona = (cx: number, r: number, col: string) => {
     ctx.save();
     ctx.translate(cx, 0);
-    ctx.globalAlpha = Math.min(1, t * 1.3);
+    ctx.globalAlpha = baseAlpha * Math.min(1, safeT * 1.3);
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -632,6 +640,7 @@ export function drawMeacRainbowBeam(
   if (hitWall) {
     drawCorona(len, 19 * scaleW, isRainbow ? MEAC_RAINBOW[(shift + 3) % MEAC_RAINBOW.length] : beamOuter);
   }
+  ctx.restore();
 }
 
 /**
@@ -666,6 +675,7 @@ export function drawMeacZenithRibbon(
   }
 
   ctx.save();
+  const baseAlpha = ctx.globalAlpha;
   // Outer elemental ribbon
   ctx.beginPath();
   ctx.moveTo(leftPts[0].x, leftPts[0].y);
@@ -673,7 +683,7 @@ export function drawMeacZenithRibbon(
   for (let i = n - 1; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
   ctx.closePath();
   ctx.fillStyle = colorOuter;
-  ctx.globalAlpha = 0.56;
+  ctx.globalAlpha = baseAlpha * 0.56;
   ctx.fill();
 
   // Inner bright harmonic core ribbon
@@ -693,12 +703,12 @@ export function drawMeacZenithRibbon(
   }
   ctx.closePath();
   ctx.fillStyle = colorCore;
-  ctx.globalAlpha = 0.88;
+  ctx.globalAlpha = baseAlpha * 0.88;
   ctx.fill();
 
   // Razor white centerline filament
   ctx.strokeStyle = '#ffffff';
-  ctx.globalAlpha = 0.9;
+  ctx.globalAlpha = baseAlpha * 0.9;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   for (let i = Math.floor(n * 0.25); i < n; i++) {
@@ -731,6 +741,7 @@ export function drawHiResProjectileWeaponAccent(
   const r2 = Math.max(12, Math.round(radius * 2.2));
 
   ctx.save();
+  const baseAlpha = ctx.globalAlpha;
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
@@ -749,7 +760,7 @@ export function drawHiResProjectileWeaponAccent(
   } else if (variant === 1) {
     // Rotating dashed arcane rune bracket ring
     ctx.strokeStyle = accent;
-    ctx.globalAlpha = 0.72;
+    ctx.globalAlpha = baseAlpha * 0.72;
     ctx.lineWidth = 1.6;
     const a0 = now * 0.009 + (seed % 5);
     ctx.beginPath();
@@ -762,7 +773,7 @@ export function drawHiResProjectileWeaponAccent(
     // Crisp 4-point corner glint ticks pulsing around core
     const p = Math.round(Math.sin(now * 0.016 + seed) * 2);
     ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = baseAlpha * 0.85;
     ctx.fillRect(-r2 - 3 - p, -1, 4, 2);
     ctx.fillRect(r2 - 1 + p, -1, 4, 2);
     ctx.fillRect(-1, -r2 - 3 - p, 2, 4);
@@ -779,14 +790,14 @@ export function drawHiResProjectileWeaponAccent(
   } else if (variant === 4) {
     // Subtle diamond prism frame
     ctx.strokeStyle = outer;
-    ctx.globalAlpha = 0.65;
+    ctx.globalAlpha = baseAlpha * 0.65;
     ctx.lineWidth = 1.5;
     ctx.rotate(now * 0.006);
     ctx.strokeRect(-r2 * 0.75, -r2 * 0.75, r2 * 1.5, r2 * 1.5);
   } else {
     // Twin chevron wing-fins flanking projectile
     ctx.fillStyle = accent;
-    ctx.globalAlpha = 0.78;
+    ctx.globalAlpha = baseAlpha * 0.78;
     ctx.fillRect(-r2 - 2, -6, 5, 2);
     ctx.fillRect(-r2 - 2, 4, 5, 2);
     ctx.fillStyle = '#ffffff';

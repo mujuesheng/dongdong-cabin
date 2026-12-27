@@ -87,6 +87,8 @@ export function AdminPage() {
   const [siteSubtitle, setSiteSubtitle] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [footerText, setFooterText] = useState('');
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const settingsDirtyRef = useRef(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -168,13 +170,24 @@ export function AdminPage() {
   }, [auth.authenticated, tab]);
 
   useEffect(() => {
-    if (settings) {
+    if (settings && !settingsDirtyRef.current) {
       setSiteTitle(settings.site_title);
       setSiteSubtitle(settings.site_subtitle);
       setOwnerName(settings.owner_name);
       setFooterText(settings.footer_text);
     }
   }, [settings]);
+
+  const handleResetSettings = () => {
+    settingsDirtyRef.current = false;
+    setSettingsDirty(false);
+    if (settings) {
+      setSiteTitle(settings.site_title);
+      setSiteSubtitle(settings.site_subtitle);
+      setOwnerName(settings.owner_name);
+      setFooterText(settings.footer_text);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,6 +230,8 @@ export function AdminPage() {
         setCategories([]);
         setGuestbook([]);
         setGuestbookLoading(false);
+        settingsDirtyRef.current = false;
+        setSettingsDirty(false);
       }
       await refreshAuth();
       await refreshSettings();
@@ -365,6 +380,10 @@ export function AdminPage() {
         owner_name: ownerName,
         footer_text: footerText,
       });
+      settingsDirtyRef.current = false;
+      if (mountedRef.current) {
+        setSettingsDirty(false);
+      }
       await refreshSettings();
       if (mountedRef.current) notify('站点设置已保存');
     } catch (err: unknown) {
@@ -1127,7 +1146,11 @@ export function AdminPage() {
                 <input
                   type="text"
                   value={siteTitle}
-                  onChange={(e) => setSiteTitle(e.target.value)}
+                  onChange={(e) => {
+                    settingsDirtyRef.current = true;
+                    setSettingsDirty(true);
+                    setSiteTitle(e.target.value);
+                  }}
                   className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                 />
               </div>
@@ -1136,7 +1159,11 @@ export function AdminPage() {
                 <input
                   type="text"
                   value={ownerName}
-                  onChange={(e) => setOwnerName(e.target.value)}
+                  onChange={(e) => {
+                    settingsDirtyRef.current = true;
+                    setSettingsDirty(true);
+                    setOwnerName(e.target.value);
+                  }}
                   className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                 />
               </div>
@@ -1145,7 +1172,11 @@ export function AdminPage() {
                 <textarea
                   rows={2}
                   value={siteSubtitle}
-                  onChange={(e) => setSiteSubtitle(e.target.value)}
+                  onChange={(e) => {
+                    settingsDirtyRef.current = true;
+                    setSettingsDirty(true);
+                    setSiteSubtitle(e.target.value);
+                  }}
                   className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                 />
               </div>
@@ -1154,17 +1185,33 @@ export function AdminPage() {
                 <input
                   type="text"
                   value={footerText}
-                  onChange={(e) => setFooterText(e.target.value)}
+                  onChange={(e) => {
+                    settingsDirtyRef.current = true;
+                    setSettingsDirty(true);
+                    setFooterText(e.target.value);
+                  }}
                   className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                 />
               </div>
-              <button
-                type="submit"
-                disabled={savingSettings}
-                className="pixel-btn rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950 disabled:opacity-60"
-              >
-                {savingSettings ? '保存中...' : '保存设置'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="pixel-btn rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950 disabled:opacity-60"
+                >
+                  {savingSettings ? '保存中...' : '保存设置'}
+                </button>
+                {settingsDirty && settings && (
+                  <button
+                    type="button"
+                    disabled={savingSettings}
+                    onClick={handleResetSettings}
+                    className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    重置未保存修改
+                  </button>
+                )}
+              </div>
             </form>
 
             <form

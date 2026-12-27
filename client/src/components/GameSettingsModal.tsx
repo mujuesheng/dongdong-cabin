@@ -39,6 +39,7 @@ import {
   type KeybindMap,
   type KeybindPresetId,
 } from '../lib/keybinds';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import {
   isAppFullscreen,
@@ -144,67 +145,6 @@ function formatGamepadName(raw: string): string {
     .trim();
   const label = cleaned || raw.trim() || '标准手柄';
   return label.length > 26 ? `${label.slice(0, 25)}…` : label;
-}
-
-function getEffectiveDialogZIndex(el: Element): number {
-  let maxZ = 0;
-  let cur: Element | null = el;
-  while (cur && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const selfDialog =
-    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
-    modalEl;
-  const rawDialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
-    )
-  );
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical =
-      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
-    if (
-      !dlg.isConnected ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
-      dlg.getClientRects().length === 0
-    ) {
-      continue;
-    }
-    const style = window.getComputedStyle(dlg);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
-  }
-  return !topDialog || topDialog === selfDialog;
 }
 
 const UNIVERSAL_SHORTCUTS: ReadonlyArray<{
@@ -685,7 +625,7 @@ export function GameSettingsModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
       const modalEl = modalRef.current;
-      if (!isTopmostDialog(modalEl)) return;
+      if (!isElementTopmostDialog(modalEl)) return;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -1089,7 +1029,7 @@ export function GameSettingsModal({
                             handleBgmVolumeChange(Number(e.target.value) / 100)
                           }
                           aria-label="BGM 背景音乐音量"
-                          className="h-1.5 w-full cursor-pointer accent-[#1e6b52]"
+                          className="h-4 w-full cursor-pointer accent-[#1e6b52]"
                         />
                       </div>
 
@@ -1132,7 +1072,7 @@ export function GameSettingsModal({
                             handleSfxVolumeChange(Number(e.target.value) / 100)
                           }
                           aria-label="SFX 交互音效音量"
-                          className="h-1.5 w-full cursor-pointer accent-[#1e6b52]"
+                          className="h-4 w-full cursor-pointer accent-[#1e6b52]"
                         />
                       </div>
                     </div>
@@ -1190,7 +1130,7 @@ export function GameSettingsModal({
                           handleAmbienceVolumeChange(Number(e.target.value) / 100)
                         }
                         aria-label="城镇自然环境音音量"
-                        className="h-1.5 w-full cursor-pointer accent-[#1e6b52]"
+                        className="h-4 w-full cursor-pointer accent-[#1e6b52]"
                       />
                     </div>
                   </section>

@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { loadOrCreatePet, type CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  type GameSettings,
+} from '../lib/gameSettings';
 import type { WorldZone } from '../lib/world';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -425,6 +430,23 @@ export function MidnightTrainGame({
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
   const liveRef = useRef<LiveTrainState>(createCarriageLiveState(getK404Chapter(0)));
+  const screenShakeEnabledRef = useRef<boolean>(loadGameSettings().screenShakeEnabled);
+  useEffect(() => {
+    const onSettingsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings> | undefined)?.detail;
+      const enabled = (detail ?? loadGameSettings()).screenShakeEnabled;
+      screenShakeEnabledRef.current = enabled;
+      if (!enabled) {
+        liveRef.current.cinematicCam.shakeAmp = 0;
+        liveRef.current.cinematicCam.shakeX = 0;
+        liveRef.current.cinematicCam.shakeY = 0;
+      }
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    return () => {
+      window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    };
+  }, []);
   const pendingMinigameClueRef = useRef<K404CluePoint | null>(null);
   const seenMinigameIntroCluesRef = useRef<Set<string>>(new Set());
   const toastCounterRef = useRef(0);
@@ -1023,7 +1045,7 @@ export function MidnightTrainGame({
         focusY: 196,
         zoom: 1.68,
         durationSec: 2.6,
-        shakeAmp: 3.3,
+        shakeAmp: screenShakeEnabledRef.current ? 3.3 : 0,
         caption: '「咔哒——轰隆隆！铁制车厢拉闸扳下，铆钉重型钢门轰然横移滑开！」',
         accentHex: '#34d399',
         shotKey: `k404_bulkhead_${s.carriageIndex}`,
@@ -1068,7 +1090,7 @@ export function MidnightTrainGame({
       focusY: 204,
       zoom: 1.68,
       durationSec: 2.9,
-      shakeAmp: 3.6,
+      shakeAmp: screenShakeEnabledRef.current ? 3.6 : 0,
       caption: '「哐——黄金推进闸全速推满！翡翠压力表齐亮，破晓金芒划破 404 午夜铁轨！」',
       accentHex: '#fbbf24',
       shotKey: 'k404_locomotive_throttle',
@@ -2223,6 +2245,10 @@ export function MidnightTrainGame({
 
       // 4. Physical mechanisms, cinematic close-up camera, Otherworld reality shift & dawn finale progression
       stepCinematicCamera(s.cinematicCam, dt);
+      if (!screenShakeEnabledRef.current) {
+        s.cinematicCam.shakeX = 0;
+        s.cinematicCam.shakeY = 0;
+      }
       stepOtherworldState(s.otherworld, dt);
       s.bulkheadDoorSlide = approachMechanismProgress(
         s.bulkheadDoorSlide,

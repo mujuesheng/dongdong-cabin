@@ -1,13 +1,29 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 const appTarget = (process.env.VITE_APP_TARGET || 'web').trim().toLowerCase();
+const isPureGameTarget = appTarget === 'steam' || appTarget === 'mobile-game';
 const isOfflineBundle =
   process.env.VITE_STATIC_MODE === 'true' ||
   appTarget === 'steam' ||
   appTarget === 'mobile-game' ||
   appTarget === 'mobile-study';
+
+function pureGameBrandingHtmlPlugin(): Plugin {
+  return {
+    name: 'pure-game-branding-html',
+    transformIndexHtml(html) {
+      if (!isPureGameTarget) return html;
+      return html
+        .replace(/<title>[\s\S]*?<\/title>/i, '<title>福瑞小镇 · Furry Town</title>')
+        .replace(
+          /(<meta\b[^>]*\bname=["']description["'][^>]*\bcontent=)["'][^"']*["']/i,
+          '$1"福瑞小镇 · Furry Town — 治愈系全景像素小镇漫游、28+ 福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。"'
+        );
+    },
+  };
+}
 
 const outDirByTarget: Record<string, string> = {
   web: process.env.VITE_STATIC_MODE === 'true' ? 'dist-static' : 'dist',
@@ -18,7 +34,7 @@ const outDirByTarget: Record<string, string> = {
 
 export default defineConfig({
   base: isOfflineBundle ? './' : '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), pureGameBrandingHtmlPlugin()],
   server: {
     port: 5173,
     proxy: {

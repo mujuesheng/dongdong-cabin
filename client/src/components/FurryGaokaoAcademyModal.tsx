@@ -144,6 +144,7 @@ interface GaokaoAcademySave {
   dailyQuizCount: number;
   dailyReviewCount: number;
   dailyRewardedRunCount: number;
+  dailyReviewXpQuestionIds: string[];
   dailyRewardClaimedDate: string;
 }
 
@@ -176,6 +177,7 @@ function createDefaultSave(): GaokaoAcademySave {
     dailyQuizCount: 0,
     dailyReviewCount: 0,
     dailyRewardedRunCount: 0,
+    dailyReviewXpQuestionIds: [],
     dailyRewardClaimedDate: '',
   };
 }
@@ -222,6 +224,10 @@ function loadSave(): GaokaoAcademySave {
         Number.isFinite(parsed.dailyRewardedRunCount)
           ? Math.max(0, Math.floor(parsed.dailyRewardedRunCount))
           : 0,
+      dailyReviewXpQuestionIds:
+        sameDay && Array.isArray(parsed.dailyReviewXpQuestionIds)
+          ? parsed.dailyReviewXpQuestionIds.filter((x): x is string => typeof x === 'string')
+          : [],
       dailyRewardClaimedDate:
         typeof parsed.dailyRewardClaimedDate === 'string' ? parsed.dailyRewardClaimedDate : '',
     };
@@ -447,6 +453,7 @@ export function FurryGaokaoAcademyModal({
             dailyQuizCount: 0,
             dailyReviewCount: 0,
             dailyRewardedRunCount: 0,
+            dailyReviewXpQuestionIds: [],
           };
     const next = updater(base);
     saveRef.current = next;
@@ -539,6 +546,14 @@ export function FurryGaokaoAcademyModal({
 
   // Sync wallet & save on open + live coin updates; reset transient Blitz / Wrong-Battle state on close/reopen
   const blitzPausedAtRef = useRef<number | null>(null);
+  const selectedSubjectIdRef = useRef<GaokaoSubjectId>(selectedSubjectId);
+  selectedSubjectIdRef.current = selectedSubjectId;
+  const selectedChapterIdRef = useRef<string>(selectedChapterId);
+  selectedChapterIdRef.current = selectedChapterId;
+  const difficultyFilterRef = useRef<DifficultyFilter>(difficultyFilter);
+  difficultyFilterRef.current = difficultyFilter;
+  const deckFilterModeRef = useRef<DeckFilterMode>(deckFilterMode);
+  deckFilterModeRef.current = deckFilterMode;
 
   useEffect(() => {
     blitzSettledRef.current = false;
@@ -564,8 +579,55 @@ export function FurryGaokaoAcademyModal({
       deckFilterMode,
     );
     const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    const onSaveSlotChanged = () => {
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+        victoryTimerRef.current = null;
+      }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setToastMsg(null);
+      // Clear pending settlement BEFORE reloading so previous slot's victory is never written into the new slot
+      pendingBossKillRef.current = null;
+      battleSettledRef.current = false;
+      blitzSettledRef.current = false;
+      blitzPausedAtRef.current = null;
+      setBlitzPhase('ready');
+      setBlitzDeck([]);
+      setBlitzIdx(0);
+      setBlitzStartTs(0);
+      setBlitzElapsedSec(0);
+      setBlitzSelectedOpt(null);
+      setBlitzInstantBonus(null);
+      setWrongBattleActive(false);
+      setWrongBattleDeck([]);
+      setWrongBattleIdx(0);
+      setWrongBattleSelected(null);
+      setWrongBattleBonus(null);
+      setWrongBattleHint(false);
+      setWrongBattleCleared(0);
+      const reloaded = loadSave();
+      saveRef.current = reloaded;
+      setSave(reloaded);
+      setCoins(getTownHoneyCoins());
+      setSessionAnswered(0);
+      setSessionCorrect(0);
+      initChapterBattle(
+        selectedSubjectIdRef.current,
+        selectedChapterIdRef.current,
+        new Set(reloaded.masteredQuestionIds),
+        difficultyFilterRef.current,
+        deckFilterModeRef.current,
+      );
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
-    return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -779,6 +841,9 @@ export function FurryGaokaoAcademyModal({
   const handleCheckInLesson = useCallback(() => {
     const chapId = currentChapter.id;
     const alreadyRead = saveRef.current.readChapterIds.includes(chapId);
+    const today = getTodayKey();
+    const effectiveDailyRead =
+      saveRef.current.dailyDate === today ? saveRef.current.dailyReadCount : 0;
     if (!alreadyRead) {
       // Synchronously record lesson check-in in saveRef BEFORE awarding coins
       updateSave((prev) => ({
@@ -798,6 +863,13 @@ export function FurryGaokaoAcademyModal({
         withPaw: false,
       });
       showToast(`讲义已打卡：+${LESSON_CHECKIN_COINS} 蜜罐币 · +${LESSON_CHECKIN_XP} XP`);
+    } else if (effectiveDailyRead < 1) {
+      updateSave((prev) => ({
+        ...prev,
+        dailyReadCount: Math.max(1, prev.dailyReadCount),
+      }));
+      soundEngine.playClick();
+      showToast('今日讲义复习打卡已完成（第 1 步 ✓）');
     } else {
       soundEngine.playClick();
     }
@@ -1224,10 +1296,18 @@ export function FurryGaokaoAcademyModal({
         const reward = isFirstMastery ? getFirstMasteryReward(currentWrongQ.difficulty) : null;
         updateSave((prev) => {
           const fresh = !prev.masteredQuestionIds.includes(currentWrongQ.id);
+          const canGrantRepeatXp =
+            !reward &&
+            getTodayRewardedRuns(prev) < DAILY_REWARDED_RUN_CAP &&
+            !prev.dailyReviewXpQuestionIds.includes(currentWrongQ.id);
+          const xpGain = reward ? reward.xp : canGrantRepeatXp ? 6 : 0;
           return {
             ...prev,
-            xp: prev.xp + (reward ? reward.xp : 6),
+            xp: prev.xp + xpGain,
             dailyReviewCount: prev.dailyReviewCount + 1,
+            dailyReviewXpQuestionIds: canGrantRepeatXp
+              ? [...prev.dailyReviewXpQuestionIds, currentWrongQ.id]
+              : prev.dailyReviewXpQuestionIds,
             wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentWrongQ.id),
             masteredQuestionIds: fresh
               ? [...prev.masteredQuestionIds, currentWrongQ.id]

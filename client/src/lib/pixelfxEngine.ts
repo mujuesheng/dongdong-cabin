@@ -278,7 +278,6 @@ interface ActivePixelFx {
   rotateRad: number;
   speed: number;
   alpha: number;
-  lightK: number;
   stopAfter: number;
   stopped: boolean;
   maxAge: number;
@@ -316,7 +315,11 @@ export class PixelFxManager {
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+    if (!ctx) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return null;
+    }
     ctx.imageSmoothingEnabled = false;
 
     const buf: PooledBuffer = {
@@ -450,11 +453,10 @@ export class PixelFxManager {
         rotateRad: safeRotateRad,
         speed: safeSpeed,
         alpha: safeAlpha,
-        lightK: safeLight,
         stopAfter,
         stopped: false,
         maxAge,
-        age: 0,
+        age: 0.016,
       });
     } catch {
       // Fail-safe: never crash game loop if an option mismatch occurs
@@ -536,7 +538,7 @@ export class PixelFxManager {
 
       ctx.save();
       if (item.alpha < 0.999) {
-        ctx.globalAlpha = item.alpha;
+        ctx.globalAlpha *= item.alpha;
       }
       ctx.translate(Math.round(sx), Math.round(sy));
       if (item.rotateRad !== 0) {

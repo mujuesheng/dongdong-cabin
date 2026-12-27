@@ -314,7 +314,14 @@ export class StudioAudioPlayer {
       this.gestureHooked = false;
       this.gestureCleanup = null;
     };
-    const onGesture = () => {
+    const onGesture = (event: Event) => {
+      if (
+        typeof Element !== 'undefined' &&
+        event.target instanceof Element &&
+        event.target.closest('[data-bgm-mute-toggle]')
+      ) {
+        return;
+      }
       cleanup();
       this.unlock();
     };

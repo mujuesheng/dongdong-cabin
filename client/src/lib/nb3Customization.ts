@@ -260,6 +260,13 @@ interface LoadedSheet {
   ready: boolean;
 }
 
+const MAX_ACC_SHEET_RETRIES = 3;
+const ACC_SHEET_RETRY_BASE_MS = 2000;
+let charAccRetryCount = 0;
+let charAccRetryAfterMs = 0;
+let petAccRetryCount = 0;
+let petAccRetryAfterMs = 0;
+
 let charAccSheet: LoadedSheet | null = null;
 let petAccSheet: LoadedSheet | null = null;
 let humanHairSheet: LoadedSheet | null = null;
@@ -280,14 +287,25 @@ const PET_ACC_SLOT: Readonly<Record<Exclude<PetOutfit, 'none'>, number>> = {
 function ensurePetAccSheet(): LoadedSheet | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   if (!petAccSheet) {
+    const now = Date.now();
+    if (petAccRetryCount >= MAX_ACC_SHEET_RETRIES || now < petAccRetryAfterMs) {
+      return null;
+    }
     const img = new Image();
     img.decoding = 'async';
     const entry: LoadedSheet = { img, ready: false };
     img.onload = () => {
       entry.ready = img.naturalWidth >= 1024;
+      if (entry.ready) {
+        petAccRetryCount = 0;
+        petAccRetryAfterMs = 0;
+      }
     };
     img.onerror = () => {
       entry.ready = false;
+      petAccRetryCount += 1;
+      petAccRetryAfterMs =
+        Date.now() + ACC_SHEET_RETRY_BASE_MS * Math.pow(2, Math.max(0, petAccRetryCount - 1));
       if (petAccSheet === entry) {
         petAccSheet = null;
       }
@@ -305,11 +323,28 @@ export function preloadNb3PetAccessorySheet(): void {
 function ensureCharAccSheet(): LoadedSheet | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   if (!charAccSheet) {
+    const now = Date.now();
+    if (charAccRetryCount >= MAX_ACC_SHEET_RETRIES || now < charAccRetryAfterMs) {
+      return null;
+    }
     const img = new Image();
     img.decoding = 'async';
     const entry: LoadedSheet = { img, ready: false };
     img.onload = () => {
       entry.ready = img.naturalWidth >= 480;
+      if (entry.ready) {
+        charAccRetryCount = 0;
+        charAccRetryAfterMs = 0;
+      }
+    };
+    img.onerror = () => {
+      entry.ready = false;
+      charAccRetryCount += 1;
+      charAccRetryAfterMs =
+        Date.now() + ACC_SHEET_RETRY_BASE_MS * Math.pow(2, Math.max(0, charAccRetryCount - 1));
+      if (charAccSheet === entry) {
+        charAccSheet = null;
+      }
     };
     img.src = `./sprites/nb3/sheets/nb3_accessories_64.webp?v=${NB3_ASSET_VER}`;
     charAccSheet = entry;
@@ -739,7 +774,12 @@ const MAX_CACHE_ENTRIES = 64;
 const customSheetCache = new Map<string, HTMLCanvasElement>();
 
 function putCache(key: string, canvas: HTMLCanvasElement) {
-  if (customSheetCache.has(key)) {
+  const prev = customSheetCache.get(key);
+  if (prev) {
+    if (prev !== canvas) {
+      prev.width = 0;
+      prev.height = 0;
+    }
     customSheetCache.delete(key);
   } else if (customSheetCache.size >= MAX_CACHE_ENTRIES) {
     const oldest = customSheetCache.keys().next().value;
@@ -1139,14 +1179,14 @@ type PetPixelRole = 'fur' | 'accent' | 'keep';
 
 /** Native grounded body heights (in 256-space) for each HD-256 pet species so tall hats/crowns never shift face/belly `ny`. */
 const PET_HD256_NATIVE_BODY_H: Record<PetSpecies, number> = {
-  cat: 182,
+  cat: 171,
   shiba: 182,
-  bunny: 162,
+  bunny: 153,
   fox: 164,
-  duck: 182,
-  dragon: 182,
+  duck: 173,
+  dragon: 175,
   panda: 182,
-  penguin: 182,
+  penguin: 176,
 };
 
 /**
@@ -1319,7 +1359,7 @@ function isProtectedBakedOutfitPixel(
         } else if (species === 'bunny' || species === 'panda') {
           if (hDeg >= 20 && hDeg <= 54 && s >= 0.14 && lum >= 115) return true;
         } else if (species === 'fox' || species === 'shiba') {
-          if (s < 0.3 && lum >= 140) return true;
+          if (s < 0.38 && lum >= 108) return true;
         } else if (s < 0.44 || (hDeg >= 20 && hDeg <= 50 && lum >= 120)) {
           return true;
         }
@@ -1509,11 +1549,8 @@ function classifyHd256PetPixel(
   if (species === 'panda') {
     // Dark markings (ears, eye patches, shoulders, limbs) -> fur; white head & belly -> accent
     if ((hDeg >= 325 || hDeg <= 16) && s >= 0.16 && v > 0.72) return 'keep'; // Rosy cheeks
-    if (ny >= 0.18 && ny <= 0.4 && nx >= 0.44 && nx <= 0.88 && lum < 44) {
-      return 'keep';
-    }
     if (s < 0.24 && lum >= 140) return 'accent';
-    if (s < 0.34 && lum >= 48 && lum <= 128) return 'fur';
+    if (s < 0.34 && lum >= 48 && lum < 140) return 'fur';
     return 'keep';
   }
 

@@ -62,9 +62,34 @@ export interface ModularKineticOpts {
 
 const IMAGE_CACHE_MAX_ENTRIES = 64;
 const imageCache = new Map<string, HTMLImageElement>();
-const failedSet = new Set<string>();
+
+const MODULAR_MAX_RETRIES = 3;
+const MODULAR_RETRY_BASE_MS = 2000;
+const MAX_FAILED_RETRY_ENTRIES = 256;
+interface FailedRetryState {
+  retries: number;
+  retryAfterMs: number;
+}
+const failedRetryAt = new Map<string, FailedRetryState>();
 
 const MODULAR_ASSET_VER = '20261216m4_webp';
+
+function nowModularMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+function recordModularFailure(key: string, prevRetries: number): void {
+  const retries = prevRetries + 1;
+  if (failedRetryAt.size >= MAX_FAILED_RETRY_ENTRIES && !failedRetryAt.has(key)) {
+    const oldestKey = failedRetryAt.keys().next().value;
+    if (oldestKey !== undefined) failedRetryAt.delete(oldestKey);
+  }
+  failedRetryAt.delete(key);
+  failedRetryAt.set(key, {
+    retries,
+    retryAfterMs: nowModularMs() + MODULAR_RETRY_BASE_MS * Math.pow(2, prevRetries),
+  });
+}
 
 function getAssetUrl(cat: ModularCategory, name: string): string {
   return `./modular_hd/${cat}/${name}.webp?v=${MODULAR_ASSET_VER}`;
@@ -72,7 +97,14 @@ function getAssetUrl(cat: ModularCategory, name: string): string {
 
 export function getModularImage(cat: ModularCategory, name: string): HTMLImageElement | null {
   const key = `${cat}/${name}`;
-  if (failedSet.has(key)) return null;
+  const failed = failedRetryAt.get(key);
+  let nextRetries = 0;
+  if (failed) {
+    if (failed.retries >= MODULAR_MAX_RETRIES || nowModularMs() < failed.retryAfterMs) {
+      return null;
+    }
+    nextRetries = failed.retries;
+  }
   let img = imageCache.get(key);
   if (img) {
     // LRU touch: promote recently used entry to MRU tail
@@ -85,16 +117,25 @@ export function getModularImage(cat: ModularCategory, name: string): HTMLImageEl
     createdImg.onload = () => {
       createdImg.onload = null;
       createdImg.onerror = null;
+      if (createdImg.naturalWidth > 0) {
+        failedRetryAt.delete(key);
+      } else {
+        recordModularFailure(key, nextRetries);
+        if (imageCache.get(key) === createdImg) {
+          imageCache.delete(key);
+        }
+      }
     };
     createdImg.onerror = () => {
       createdImg.onload = null;
       createdImg.onerror = null;
-      failedSet.add(key);
+      recordModularFailure(key, nextRetries);
       if (imageCache.get(key) === createdImg) {
         imageCache.delete(key);
       }
     };
-    createdImg.src = getAssetUrl(cat, name);
+    const retrySuffix = nextRetries > 0 ? `&retry=${nextRetries}` : '';
+    createdImg.src = `${getAssetUrl(cat, name)}${retrySuffix}`;
     imageCache.set(key, createdImg);
     if (imageCache.size > IMAGE_CACHE_MAX_ENTRIES) {
       for (const [evKey, evImg] of imageCache.entries()) {
@@ -746,13 +787,28 @@ function drawKineticBboxSprite(
 // ============================================================================
 // True 8-Frame Sheet (4×2 Grid) Ground-Anchored Bbox Cache & Hot-Swap Drawer
 // ============================================================================
+const MAX_BBOX_CACHE = 512;
 const sheet8fBboxCache = new Map<string, readonly SpriteBbox[]>();
 let scan8fCanvas: HTMLCanvasElement | null = null;
 let scan8fCtx: CanvasRenderingContext2D | null = null;
 
+function put8fBboxCache(cacheKey: string, bboxes: readonly SpriteBbox[]): void {
+  if (sheet8fBboxCache.has(cacheKey)) {
+    sheet8fBboxCache.delete(cacheKey);
+  } else if (sheet8fBboxCache.size >= MAX_BBOX_CACHE) {
+    const oldestKey = sheet8fBboxCache.keys().next().value;
+    if (oldestKey !== undefined) sheet8fBboxCache.delete(oldestKey);
+  }
+  sheet8fBboxCache.set(cacheKey, bboxes);
+}
+
 function get8fSheetFrameBboxes(cacheKey: string, img: HTMLImageElement): readonly SpriteBbox[] {
   const existing = sheet8fBboxCache.get(cacheKey);
-  if (existing) return existing;
+  if (existing) {
+    sheet8fBboxCache.delete(cacheKey);
+    sheet8fBboxCache.set(cacheKey, existing);
+    return existing;
+  }
 
   const cellW = Math.max(1, Math.floor(img.naturalWidth / 4));
   const cellH = Math.max(1, Math.floor(img.naturalHeight / 2));
@@ -764,7 +820,7 @@ function get8fSheetFrameBboxes(cacheKey: string, img: HTMLImageElement): readonl
   }
 
   if (typeof document === 'undefined') {
-    sheet8fBboxCache.set(cacheKey, fallback);
+    put8fBboxCache(cacheKey, fallback);
     return fallback;
   }
 
@@ -774,7 +830,7 @@ function get8fSheetFrameBboxes(cacheKey: string, img: HTMLImageElement): readonl
       scan8fCtx = scan8fCanvas.getContext('2d', { willReadFrequently: true });
     }
     if (!scan8fCanvas || !scan8fCtx) {
-      sheet8fBboxCache.set(cacheKey, fallback);
+      put8fBboxCache(cacheKey, fallback);
       return fallback;
     }
     scan8fCanvas.width = cellW;
@@ -809,10 +865,10 @@ function get8fSheetFrameBboxes(cacheKey: string, img: HTMLImageElement): readonl
         tight.push(fallback[i]);
       }
     }
-    sheet8fBboxCache.set(cacheKey, tight);
+    put8fBboxCache(cacheKey, tight);
     return tight;
   } catch {
-    sheet8fBboxCache.set(cacheKey, fallback);
+    put8fBboxCache(cacheKey, fallback);
     return fallback;
   }
 }
@@ -1375,7 +1431,11 @@ function getTileSlice(
   c.width = tilePx;
   c.height = tilePx;
   const g = c.getContext('2d');
-  if (!g) return null;
+  if (!g) {
+    c.width = 0;
+    c.height = 0;
+    return null;
+  }
   g.imageSmoothingEnabled = false;
   g.drawImage(img, sx, 0, halfW, fullH, 0, 0, tilePx, tilePx);
   tileSliceCache.set(cacheKey, c);
@@ -1454,6 +1514,11 @@ export function drawModularBiomePlatform(
   return true;
 }
 
+const bgWallPatternCache = new WeakMap<
+  CanvasRenderingContext2D,
+  WeakMap<HTMLCanvasElement, CanvasPattern>
+>();
+
 /** Tile a subtle recessed dark biome background wall texture across the dungeon chamber. */
 export function drawModularBiomeBgWall(
   ctx: CanvasRenderingContext2D,
@@ -1468,11 +1533,21 @@ export function drawModularBiomeBgWall(
   const slice = getTileSlice(biomeStyleOrId, 'bgWall', tilePx);
   if (!slice) return false;
 
-  const pat = ctx.createPattern(slice, 'repeat');
-  if (!pat) return false;
+  let ctxMap = bgWallPatternCache.get(ctx);
+  if (!ctxMap) {
+    ctxMap = new WeakMap();
+    bgWallPatternCache.set(ctx, ctxMap);
+  }
+  let pat = ctxMap.get(slice);
+  if (!pat) {
+    const created = ctx.createPattern(slice, 'repeat');
+    if (!created) return false;
+    pat = created;
+    ctxMap.set(slice, pat);
+  }
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha *= alpha;
   ctx.fillStyle = pat;
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   ctx.restore();

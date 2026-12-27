@@ -395,8 +395,20 @@ export function resolveSlotCenterPx(
     typeof slot.offsetY === 'number' &&
     Number.isFinite(slot.offsetY)
   ) {
-    rawCx = slot.anchorX === 'left' ? slot.offsetX * vScale : safeW - slot.offsetX * vScale;
-    rawCy = slot.anchorY === 'top' ? slot.offsetY * vScale : safeH - slot.offsetY * vScale;
+    const scaledOffX = slot.offsetX * vScale;
+    const scaledOffY = slot.offsetY * vScale;
+    rawCx =
+      scaledOffX > safeW * 0.5
+        ? slot.x * safeW
+        : slot.anchorX === 'left'
+        ? scaledOffX
+        : safeW - scaledOffX;
+    rawCy =
+      scaledOffY > safeH * 0.5
+        ? slot.y * safeH
+        : slot.anchorY === 'top'
+        ? scaledOffY
+        : safeH - scaledOffY;
   }
 
   return clampControlCenterPx(rawCx, rawCy, effW, effH, safeW, safeH, safeArea);

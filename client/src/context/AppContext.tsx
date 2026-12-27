@@ -17,6 +17,8 @@ interface AppContextValue {
   refreshSettings: () => Promise<void>;
   refreshAuth: () => Promise<void>;
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
+  registerNavigationGuard: (fn: (() => boolean) | null) => void;
+  canNavigateAway: () => boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -42,6 +44,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const authSeqRef = useRef(0);
   const settingsSeqRef = useRef(0);
   const toastTimersRef = useRef<Map<number, number>>(new Map());
+  const navigationGuardRef = useRef<(() => boolean) | null>(null);
+
+  const registerNavigationGuard = useCallback((fn: (() => boolean) | null) => {
+    navigationGuardRef.current = fn;
+  }, []);
+
+  const canNavigateAway = useCallback((): boolean => {
+    const guard = navigationGuardRef.current;
+    return guard ? guard() : true;
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -137,6 +149,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshSettings,
         refreshAuth,
         notify,
+        registerNavigationGuard,
+        canNavigateAway,
       }}
     >
       {children}

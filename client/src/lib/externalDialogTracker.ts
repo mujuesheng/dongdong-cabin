@@ -13,8 +13,91 @@ export function isDialogElementVisible(el: Element): el is HTMLElement {
   if (!el.isConnected || el.hidden) return false;
   if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
   const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  if (
+    style.display === 'none' ||
+    style.visibility === 'hidden' ||
+    style.visibility === 'collapse' ||
+    Number.parseFloat(style.opacity || '1') <= 0.01
+  ) {
+    return false;
+  }
   return el.getClientRects().length > 0;
+}
+
+interface StackingLayer {
+  el: HTMLElement;
+  z: number;
+}
+
+function getDialogStackingChain(el: HTMLElement): StackingLayer[] {
+  const chain: StackingLayer[] = [];
+  let cur: HTMLElement | null = el;
+  while (
+    cur &&
+    cur !== document.body &&
+    cur !== document.documentElement &&
+    cur.id !== 'root'
+  ) {
+    const style = window.getComputedStyle(cur);
+    if (style.zIndex !== 'auto') {
+      const parsed = Number.parseInt(style.zIndex, 10);
+      if (Number.isFinite(parsed)) {
+        chain.push({ el: cur, z: parsed });
+      }
+    }
+    cur = cur.parentElement;
+  }
+  chain.reverse();
+  if (chain.length === 0 && el.matches('.px-modal[data-px-fullscreen="true"]')) {
+    chain.push({ el, z: 72 });
+  }
+  return chain;
+}
+
+export function compareDialogStackingOrder(a: HTMLElement, b: HTMLElement): number {
+  if (a === b) return 0;
+  const chainA = getDialogStackingChain(a);
+  const chainB = getDialogStackingChain(b);
+  const len = Math.max(chainA.length, chainB.length);
+  for (let i = 0; i < len; i++) {
+    const layerA = chainA[i];
+    const layerB = chainB[i];
+    if (layerA && layerB && layerA.el === layerB.el) continue;
+    const zA = layerA?.z ?? 0;
+    const zB = layerB?.z ?? 0;
+    if (zA !== zB) return zA - zB;
+    break;
+  }
+  const pos = a.compareDocumentPosition(b);
+  if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+  if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+  return 0;
+}
+
+/**
+ * Root-to-leaf CSS stacking-context comparator determining whether `el` (or a dialog nested inside `el`)
+ * is the topmost visible modal/dialog overlay. Never uses flat `Math.max(zIndex)`, which breaks when
+ * a lower-z stacking context contains a high-z child.
+ */
+export function isElementTopmostDialog(el: HTMLElement | null): boolean {
+  if (!el || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const raw = Array.from(document.querySelectorAll(MODAL_OR_DIALOG_SELECTOR)).filter(
+    isDialogElementVisible
+  );
+  if (raw.length === 0) return true;
+
+  // Deduplicate outer [role="dialog"] wrappers that contain an inner .px-modal / [role="dialog"]
+  const active = raw.filter(
+    (node) => !raw.some((other) => other !== node && node.contains(other))
+  );
+  if (active.length === 0) return true;
+
+  const sorted = [...active].sort(compareDialogStackingOrder);
+  const topmost = sorted[sorted.length - 1];
+  if (!topmost) return true;
+  return topmost === el || el.contains(topmost) || topmost.contains(el);
 }
 
 type Listener = () => void;

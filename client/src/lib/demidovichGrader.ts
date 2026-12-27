@@ -453,6 +453,7 @@ function normalizeLatexInput(raw: string): string {
     .replace(/\\textstyle/g, ' ')
     .replace(/\\scriptstyle/g, ' ')
     .replace(/\\operatorname\{([a-zA-Z]+)\}/g, '\\$1')
+    .replace(/\\(?:text|mbox|mathrm)\{\s*const\.?\s*\}/gi, ' C ')
     .replace(/\\(?:text|mbox)\{\s*([eC])\s*\}/g, ' $1 ')
     .replace(/\\mathrm\{([a-zA-Z]+)\}/g, '$1')
     .replace(/\\left\s*\|/g, ' «ABS_L» ')
@@ -818,25 +819,34 @@ class LatexMathParser {
     return this.parsePrimary();
   }
 
-  private parseFunctionArg(): MathAstNode {
+  private parseFunctionArg(fnName?: string): MathAstNode {
+    const allowArgPower = fnName === 'ln' || fnName === 'log' || fnName === 'lg';
+    const maybeAttachArgPower = (node: MathAstNode): MathAstNode => {
+      if (allowArgPower && this.peek().kind === 'op' && this.peek().value === '^') {
+        this.consume();
+        const exp = this.parseExponent();
+        return { type: 'binary', op: '^', left: node, right: exp };
+      }
+      return node;
+    };
     const tok = this.peek();
     if (tok.kind === 'lparen') {
       this.consume();
       const inner = this.parseAddSub();
       this.expect('rparen');
-      return inner;
+      return maybeAttachArgPower(inner);
     }
     if (tok.kind === 'lbrace') {
       this.consume();
       const inner = this.parseAddSub();
       this.expect('rbrace');
-      return inner;
+      return maybeAttachArgPower(inner);
     }
     if (tok.kind === 'absOpen') {
       this.consume();
       const inner = this.parseAddSub();
       this.expect('absClose');
-      return { type: 'func', name: 'abs', arg: inner };
+      return maybeAttachArgPower({ type: 'func', name: 'abs', arg: inner });
     }
     if (tok.kind === 'bar') {
       this.consume();
@@ -844,7 +854,7 @@ class LatexMathParser {
       const inner = this.parseAddSub();
       this.expect('bar');
       this.barDepth--;
-      return { type: 'func', name: 'abs', arg: inner };
+      return maybeAttachArgPower({ type: 'func', name: 'abs', arg: inner });
     }
     // Unparenthesized argument e.g. \sin 2x, \sin -x, \ln\frac{a}{b}, \arctan e^x, \cos\frac{t}{2}
     let arg = this.parseUnary();
@@ -922,7 +932,7 @@ class LatexMathParser {
         this.consume();
         baseNode = this.parseBracedOrPrimary();
       }
-      const arg = this.parseFunctionArg();
+      const arg = this.parseFunctionArg(fnName);
       if (powerExp) {
         const isNegOne =
           (powerExp.type === 'unary' &&
@@ -935,6 +945,8 @@ class LatexMathParser {
           cos: 'arccos',
           tan: 'arctan',
           tg: 'arctan',
+          cot: 'arccot',
+          ctg: 'arcctg',
           sinh: 'arsinh',
           sh: 'arsinh',
           cosh: 'arcosh',
@@ -1171,7 +1183,10 @@ function extractBalancedGroup(src: string, openIdx: number): string | null {
 }
 
 const DOMAIN_QUALIFIER_PREDICATE_RE =
-  /(?:[<>≠≤≥∈]|\\(?:neq|ne|le|leq|leqslant|ge|geq|geqslant|lt|gt|in|notin)\b|!=|>=|<=|其中|当|where\b|for\b)/i;
+  /(?:[<>≠≤≥∈]|\\(?:neq|ne|le|leq|leqslant|ge|geq|geqslant|lt|gt|in|notin|to|rightarrow)\b|!=|>=|<=|其中|当|where\b|for\b|(?:任意)?常数|\bconst\b)/i;
+
+const TRAILING_QUALIFIER_SEP_RE =
+  /(?:\s*(?:\\qquad|\\quad|\\enspace|\\[,;:!]|[,;，；]|\\(?:text|mbox)\{\s*[,;，；]\s*\}))+\s*$/g;
 
 function stripTrailingDomainQualifier(expr: string): string {
   let current = expr.trim();
@@ -1197,10 +1212,22 @@ function stripTrailingDomainQualifier(expr: string): string {
         const inner = rawInner.replace(/\\right\s*$/, '').trim();
         if (DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
           let before = current.slice(0, openIdx).replace(/\\left\s*$/, '');
-          before = before
-            .replace(/(?:\s*(?:\\qquad|\\quad|\\enspace|\\[,;:!]|[,;，；]))+\s*$/g, '')
-            .trim();
+          before = before.replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
           if (before) {
+            current = before;
+            stripped = true;
+          }
+        }
+      }
+      if (!stripped) {
+        // Mixed \text{（}...） or \text{(}...） qualifier
+        const mixedMatch = current.match(
+          /^(.*)\s*\\(?:text|mbox)\{\s*[（(]([^}]*)\}([\s\S]*?)[）)]\s*$/
+        );
+        if (mixedMatch) {
+          const inner = `${mixedMatch[2]}${mixedMatch[3]}`.trim();
+          const before = mixedMatch[1].replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
+          if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
             current = before;
             stripped = true;
           }
@@ -1209,13 +1236,57 @@ function stripTrailingDomainQualifier(expr: string): string {
     }
     if (stripped) continue;
 
+    // \text{（...）} or \text{(...)} single-group trailing qualifier
+    const textParenMatch = current.match(
+      /^(.*)\s*\\(?:text|mbox)\{\s*[（(]([^}]*)[）)]\s*\}$/
+    );
+    if (textParenMatch) {
+      const before = textParenMatch[1].replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
+      const inner = textParenMatch[2].trim();
+      if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
+        current = before;
+        continue;
+      }
+    }
+
+    // \text{（}...\text{...）} split-group trailing qualifier (e.g. \text{（}C\text{为常数）})
+    const splitTextParenMatch = current.match(
+      /^(.*)\s*\\(?:text|mbox)\{\s*[（(]([^}]*)\}([\s\S]*?)\\(?:text|mbox)\{([^}]*)[）)]\s*\}$/
+    );
+    if (splitTextParenMatch) {
+      const before = splitTextParenMatch[1].replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
+      const inner = `${splitTextParenMatch[2]}${splitTextParenMatch[3]}${splitTextParenMatch[4]}`.trim();
+      if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
+        current = before;
+        continue;
+      }
+    }
+
     const sepMatch = current.match(
-      /^(.*?)(?:\s*(?:\\qquad\b|\\quad\b|[,;，；]\s*\\[,;:!]|[,;，；]\s+(?=(?:其中|当|for\b|where\b))))\s*([^()]+)$/i
+      /^(.*?)(?:\s*(?:\\qquad\b|\\quad\b|\\enspace\b|\\(?:text|mbox)\{\s*[,;，；]\s*\}|[,;，；]))\s*([^()]+)$/i
     );
     if (sepMatch) {
       const head = sepMatch[1].trim();
       const tail = sepMatch[2].trim();
-      if (head && tail && DOMAIN_QUALIFIER_PREDICATE_RE.test(tail)) {
+      const looksLikeEquationOrLimit = /(?:=|≈|\\(?:lim|approx|equiv|Rightarrow|implies)\b)/i.test(
+        tail
+      );
+      const isValidArrowQualifier =
+        !/\\(?:to|rightarrow)\b/i.test(tail) ||
+        (/^(?:(?:\\(?:text|mbox)\{)?\s*(?:当|其中|as\b|for\b|where\b)|[a-zA-Z]\s*\\(?:to|rightarrow)\b)/i.test(
+          tail
+        ) &&
+          !/\\(?:frac|sin|cos|tan|cot|sec|csc|ln|log|exp|sqrt)\b/i.test(tail));
+      const isValidConstQualifier =
+        !/(?:(?:任意)?常数|\bconst\b)/i.test(tail) || !/[+-]/.test(tail);
+      if (
+        head &&
+        tail &&
+        !looksLikeEquationOrLimit &&
+        isValidArrowQualifier &&
+        isValidConstQualifier &&
+        DOMAIN_QUALIFIER_PREDICATE_RE.test(tail)
+      ) {
         current = head;
         continue;
       }
@@ -1235,26 +1306,47 @@ function stripTrailingPunctuation(s: string): string {
     .trim();
 }
 
-function findLastTopLevelEquals(str: string): number {
+function findLastTopLevelRelation(str: string): { start: number; end: number } | null {
   let braceDepth = 0;
-  let lastIdx = -1;
+  let lastRel: { start: number; end: number } | null = null;
   for (let i = 0; i < str.length; i++) {
     const ch = str[i];
     if (ch === '\\') {
-      i++;
+      let j = i + 1;
+      while (j < str.length && /[a-zA-Z]/.test(str[j])) j++;
+      if (j === i + 1) {
+        // Escaped single character (e.g. \{ or \})
+        i++;
+        continue;
+      }
+      const cmd = str.slice(i + 1, j);
+      if (
+        braceDepth === 0 &&
+        (cmd === 'approx' ||
+          cmd === 'equiv' ||
+          cmd === 'Rightarrow' ||
+          cmd === 'implies' ||
+          cmd === 'to' ||
+          cmd === 'rightarrow')
+      ) {
+        lastRel = { start: i, end: j };
+      }
+      i = j - 1;
       continue;
     }
     if (ch === '{') {
       braceDepth++;
     } else if (ch === '}') {
       if (braceDepth > 0) braceDepth--;
+    } else if (ch === '≈' && braceDepth === 0) {
+      lastRel = { start: i, end: i + 1 };
     } else if (ch === '=' && braceDepth === 0) {
       const prev = i > 0 ? str[i - 1] : '';
       if (prev === '<' || prev === '>' || prev === '!') continue;
-      lastIdx = i;
+      lastRel = { start: i, end: i + 1 };
     }
   }
-  return lastIdx;
+  return lastRel;
 }
 
 function unwrapOuterParens(expr: string): string {
@@ -1329,16 +1421,17 @@ function stripConstantC(expr: string, allowVars: readonly string[]): { cleaned: 
   let cleaned = unwrapOuterParens(expr.trim());
   let hasC = false;
 
-  // Strip leading C (e.g. "C + \sin x" or "C - \cos x"), keeping unary '-' and stripping leading '+'
-  const leadRegex = /^\\?(?:(?:mathrm|text|mbox)\{\s*)?[Cc](?:_\{?[0-9]+\}?)?(?:\s*\})?\s*(?=[+-])/;
+  // Strip leading C / \text{const} (e.g. "C + \sin x", "\text{const} + \sin x", "C - \cos x"), keeping unary '-' and stripping leading '+'
+  const leadRegex =
+    /^\\?(?:(?:mathrm|text|mbox)\{\s*)?(?:[Cc](?:_\{?[0-9]+\}?)?|const\.?)(?:\s*\})?\s*(?=[+-])/i;
   if (leadRegex.test(cleaned)) {
     cleaned = cleaned.replace(leadRegex, '').replace(/^\+\s*/, '').trim();
     hasC = true;
   }
 
-  // Strip standalone mid-expression or trailing additive ±C (e.g. "-\cos x + C + 1", "\sin x + C_1", "\sin x + \text{C}")
+  // Strip standalone mid-expression or trailing additive ±C / ±\text{const} (e.g. "-\cos x + C + 1", "\sin x + C_1", "\sin x + \text{const}")
   const additiveCRegex =
-    /[+-]\s*\\?(?:(?:mathrm|text|mbox)\{\s*)?[Cc](?:_\{?[0-9]+\}?)?(?:\s*\})?(?=\s*[+-]|\s*$)/g;
+    /[+-]\s*\\?(?:(?:mathrm|text|mbox)\{\s*)?(?:[Cc](?:_\{?[0-9]+\}?)?|const\.?)(?:\s*\})?(?=\s*[+-]|\s*$)/gi;
   const afterAdditive = cleaned.replace(additiveCRegex, '').replace(/^\+\s*/, '').trim();
   if (afterAdditive !== cleaned) {
     cleaned = afterAdditive;
@@ -1347,7 +1440,9 @@ function stripConstantC(expr: string, allowVars: readonly string[]): { cleaned: 
 
   return {
     cleaned,
-    hasC: hasC || /[+-]\s*\\?(?:(?:mathrm|text|mbox)\{\s*)?[Cc]\b/.test(expr),
+    hasC:
+      hasC ||
+      /[+-]\s*\\?(?:(?:mathrm|text|mbox)\{\s*)?(?:[Cc]\b|const\.?(?:\s*\}|\b))/i.test(expr),
   };
 }
 
@@ -1366,9 +1461,12 @@ export function extractCandidateAnswer(submission: string): string {
       const cleanedBox = stripTrailingDomainQualifier(
         stripTrailingPunctuation(stripLatexEnvironments(inner))
       );
-      const eqPos = findLastTopLevelEquals(cleanedBox);
-      if (eqPos !== -1 && eqPos < cleanedBox.length - 1) {
-        return stripTrailingDomainQualifier(stripTrailingPunctuation(cleanedBox.slice(eqPos + 1)));
+      const rel = findLastTopLevelRelation(cleanedBox);
+      if (rel && rel.end < cleanedBox.length) {
+        const rhs = stripTrailingDomainQualifier(
+          stripTrailingPunctuation(cleanedBox.slice(rel.end))
+        );
+        if (rhs) return rhs;
       }
       return cleanedBox;
     }
@@ -1390,8 +1488,8 @@ export function extractCandidateAnswer(submission: string): string {
       const strippedRaw = stripTrailingDomainQualifier(
         stripTrailingPunctuation(stripLatexEnvironments(candidateRaw))
       );
-      const eqPos = findLastTopLevelEquals(strippedRaw);
-      const rhs = eqPos !== -1 ? strippedRaw.slice(eqPos + 1) : strippedRaw;
+      const rel = findLastTopLevelRelation(strippedRaw);
+      const rhs = rel ? strippedRaw.slice(rel.end) : strippedRaw;
       const cleaned = stripTrailingDomainQualifier(stripTrailingPunctuation(rhs));
       if (cleaned && parseLatexMathAst(stripConstantC(cleaned, []).cleaned)) {
         return cleaned;
@@ -1399,7 +1497,7 @@ export function extractCandidateAnswer(submission: string): string {
     }
   }
 
-  // Priority 3: inspect the last math block / row first, then fall back to earlier '=' rows
+  // Priority 3: inspect the last math block / row first, then fall back to earlier relation rows
   const allMathBlocks = [...trimmed.matchAll(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g)].flatMap((m) => {
     if (m[1] !== undefined) {
       const cleanedBlock = m[1].replace(LATEX_ENV_RE, ' ').trim();
@@ -1422,9 +1520,9 @@ export function extractCandidateAnswer(submission: string): string {
 
   if (searchPool.length > 0) {
     const lastSeg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[searchPool.length - 1]));
-    const lastEqIdx = findLastTopLevelEquals(lastSeg);
-    if (lastEqIdx !== -1 && lastEqIdx < lastSeg.length - 1) {
-      const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(lastSeg.slice(lastEqIdx + 1)));
+    const lastRel = findLastTopLevelRelation(lastSeg);
+    if (lastRel && lastRel.end < lastSeg.length) {
+      const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(lastSeg.slice(lastRel.end)));
       if (rhs) return rhs;
     } else {
       if (lastSeg && parseLatexMathAst(lastSeg)) {
@@ -1434,9 +1532,9 @@ export function extractCandidateAnswer(submission: string): string {
 
     for (let i = searchPool.length - 2; i >= 0; i--) {
       const seg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[i]));
-      const eqIdx = findLastTopLevelEquals(seg);
-      if (eqIdx !== -1 && eqIdx < seg.length - 1) {
-        const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(seg.slice(eqIdx + 1)));
+      const rel = findLastTopLevelRelation(seg);
+      if (rel && rel.end < seg.length) {
+        const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(seg.slice(rel.end)));
         if (rhs) return rhs;
       }
     }
@@ -1755,7 +1853,7 @@ export function gradeLocally(
   // 4. Construct verdict & suggestions
   const suggestions: string[] = [];
   if (constantCMissing) {
-    suggestions.push('不定积分结果已通过数值等价校验，但遗漏了任意常数 `+ C`，扣 5 分，记得随手补上哦！');
+    suggestions.push('不定积分结果已通过数值等价校验，但遗漏了任意常数 $+ C$，扣 5 分，记得随手补上哦！');
   }
   if (finalAnswerMatched === false) {
     if (equiv && !equiv.parsedOk) {
@@ -1969,8 +2067,15 @@ function sanitizeAiReport(
 export async function gradeDemidovichSubmission(
   problem: DemidovichProblem,
   submission: string,
-  config: AiGraderConfig
+  config: AiGraderConfig,
+  signal?: AbortSignal
 ): Promise<DemidovichGradeReport> {
+  if (signal?.aborted) {
+    const abortErr = new Error('Operation aborted');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  }
+
   const localReport = gradeLocally(problem, submission);
 
   if (!submission.trim() || config.mode !== 'ai') {
@@ -1991,7 +2096,19 @@ export async function gradeDemidovichSubmission(
   const model = config.model.trim() || preset.model;
 
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 22000);
+  let timedOut = false;
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 22000);
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort();
+    } else {
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
 
   try {
     let rawText = '';
@@ -2058,8 +2175,13 @@ export async function gradeDemidovichSubmission(
 
     return sanitizeAiReport(parsedObj, localReport, preset.label, model);
   } catch (err) {
+    if (signal?.aborted) {
+      const abortErr = new Error('Operation aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
     const reason =
-      err instanceof Error && err.name === 'AbortError'
+      timedOut || (err instanceof Error && err.name === 'AbortError')
         ? '请求超时'
         : err instanceof Error
           ? err.message
@@ -2070,5 +2192,6 @@ export async function gradeDemidovichSubmission(
     };
   } finally {
     window.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onExternalAbort);
   }
 }

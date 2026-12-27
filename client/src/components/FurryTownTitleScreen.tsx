@@ -65,6 +65,7 @@ export interface FurryTownTitleScreenProps {
   character: CharacterConfig;
   pet: PetConfig;
   skyMode: SkyMode;
+  suspended?: boolean;
   onCycleSky: () => void;
   onStartGame: (openStudioAfter?: boolean) => void;
   onOpenBackup: () => void;
@@ -134,7 +135,15 @@ function readSlotStoryCompleted(
       const raw = window.localStorage.getItem(key);
       if (!raw) continue;
       const parsed = JSON.parse(raw) as { data?: Record<string, string> } | null;
-      const storyRaw = parsed?.data?.['furry_town_main_story_v1'];
+      if (
+        !parsed?.data ||
+        typeof parsed.data !== 'object' ||
+        Array.isArray(parsed.data) ||
+        Object.keys(parsed.data).length === 0
+      ) {
+        continue;
+      }
+      const storyRaw = parsed.data['furry_town_main_story_v1'];
       if (!storyRaw) return 0;
       const storyParsed = JSON.parse(storyRaw) as { completedNodeIds?: unknown } | null;
       if (Array.isArray(storyParsed?.completedNodeIds)) {
@@ -301,12 +310,15 @@ export function FurryTownTitleScreen({
   character,
   pet,
   skyMode,
+  suspended = false,
   onCycleSky,
   onStartGame,
   onOpenBackup,
   onSaveSlotChanged,
 }: FurryTownTitleScreenProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const suspendedRef = useRef(suspended);
+  suspendedRef.current = suspended;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keyArtRef = useRef<HTMLImageElement | null>(null);
   const menuListRef = useRef<HTMLDivElement | null>(null);
@@ -451,9 +463,11 @@ export function FurryTownTitleScreen({
 
   const hasActiveSave = !activeSlot.empty;
   const displayCharName = hasActiveSave
-    ? activeSlot.charName
+    ? character.nickname?.trim() || activeSlot.charName
     : character.nickname?.trim() || (EDITION.isPureGame ? '阿绒' : '东东');
-  const displaySpeciesId = hasActiveSave ? activeSlot.species : character.species;
+  const displaySpeciesId = hasActiveSave
+    ? character.species || activeSlot.species
+    : character.species;
   const displayIdentity = useMemo(() => {
     const rawSpeciesLabel = getSpeciesLabel(displaySpeciesId);
     const cleanSpeciesLabel = rawSpeciesLabel.replace(/\(福瑞\)$/, '').trim();
@@ -865,11 +879,16 @@ export function FurryTownTitleScreen({
   const handleConfirmDeleteSlot = useCallback(
     (slotId: SaveSlotId) => {
       if (enteringRef.current || cloudBusyRef.current) return;
-      soundEngine.playClick();
-      deleteSaveSlot(slotId);
+      const ok = deleteSaveSlot(slotId);
       setConfirmDeleteSlot(null);
       refreshSlots();
       onSaveSlotChanged?.();
+      if (!ok) {
+        soundEngine.playHurt();
+        showToast(`清空 存档 ${slotId} 失败或回退写入受限，请检查存储空间`);
+        return;
+      }
+      soundEngine.playClick();
       showToast(`已清空 存档 ${slotId}`);
     },
     [refreshSlots, onSaveSlotChanged, showToast]
@@ -896,6 +915,7 @@ export function FurryTownTitleScreen({
         label: '选择存档槽位',
         sub: `(${usedSlotsCount}/3 已用)`,
         run: () => {
+          if (enteringRef.current || cloudBusyRef.current) return;
           soundEngine.playClick();
           refreshSlots();
           setConfirmDeleteSlot(null);
@@ -915,6 +935,7 @@ export function FurryTownTitleScreen({
         label: '画面与音频设置',
         sub: `CRT: ${crtLevel === 'classic' ? '经典' : crtLevel === 'subtle' ? '轻度' : '关闭'}`,
         run: () => {
+          if (enteringRef.current || cloudBusyRef.current) return;
           soundEngine.playClick();
           setSteamStatus(getSteamBridgeStatus());
           setIsFullscreen(isAppFullscreen());
@@ -933,6 +954,7 @@ export function FurryTownTitleScreen({
         icon: 'quit',
         label: '退出游戏',
         run: () => {
+          if (enteringRef.current || cloudBusyRef.current) return;
           soundEngine.playClick();
           const closed = quitDesktopGame();
           if (!closed) {
@@ -960,6 +982,7 @@ export function FurryTownTitleScreen({
   safeFocusedIdxRef.current = safeFocusedIdx;
 
   const hasExternalModalOpen = useCallback(() => {
+    if (suspendedRef.current) return true;
     if (typeof document === 'undefined') return false;
     const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
     if (dialogs.length === 0) return false;
@@ -973,6 +996,7 @@ export function FurryTownTitleScreen({
 
   // Move focus into save-slots / settings modals on open and restore focus to the triggering menu button on close
   useEffect(() => {
+    if (suspended) return;
     const modalEl = settingsOpen
       ? settingsModalRef.current
       : saveSlotsOpen
@@ -982,6 +1006,7 @@ export function FurryTownTitleScreen({
     if (modalEl) {
       prevModalOpenRef.current = true;
       const rafId = window.requestAnimationFrame(() => {
+        if (suspendedRef.current) return;
         const focusables = getFocusableElements(modalEl);
         if (focusables.length > 0) {
           focusables[0]!.focus({ preventScroll: true });
@@ -996,12 +1021,13 @@ export function FurryTownTitleScreen({
       prevModalOpenRef.current = false;
       if (!enteringRef.current && !hasExternalModalOpen()) {
         const rafId = window.requestAnimationFrame(() => {
+          if (suspendedRef.current || hasExternalModalOpen()) return;
           menuButtonRefs.current[safeFocusedIdxRef.current]?.focus({ preventScroll: true });
         });
         return () => window.cancelAnimationFrame(rafId);
       }
     }
-  }, [saveSlotsOpen, settingsOpen, hasExternalModalOpen]);
+  }, [saveSlotsOpen, settingsOpen, suspended, hasExternalModalOpen]);
 
   // Full keyboard navigation (ArrowUp/Down/W/S/Home/End + Enter/Space + Escape)
   useEffect(() => {
@@ -1194,19 +1220,23 @@ export function FurryTownTitleScreen({
   }, [hasExternalModalOpen]);
 
   const toggleMute = () => {
-    worldBgmEngine.unlock();
+    if (enteringRef.current || cloudBusyRef.current) return;
     worldBgmEngine.toggleMute();
-    setMuted(worldBgmEngine.getStatus().muted);
+    const nextMuted = worldBgmEngine.getStatus().muted;
+    if (!nextMuted) {
+      worldBgmEngine.unlock();
+    }
+    setMuted(nextMuted);
   };
 
   const handleBgmVolumeChange = (nextVol: number) => {
     const clamped = Math.max(0, Math.min(1, nextVol));
-    worldBgmEngine.unlock();
     if (clamped <= 0.001) {
       worldBgmEngine.setMuted(true);
       setMuted(true);
       return;
     }
+    worldBgmEngine.unlock();
     worldBgmEngine.setVolume(clamped);
     setBgmVolume(worldBgmEngine.getStatus().volume);
     if (muted) {
@@ -1232,12 +1262,15 @@ export function FurryTownTitleScreen({
   };
 
   const handleSetCrt = (next: WebGL2CrtLevel) => {
+    if (enteringRef.current || cloudBusyRef.current) return;
     soundEngine.playClick();
     setCrtLevel(next);
-    saveWebGL2Prefs({ ...loadWebGL2Prefs(), crtLevel: next });
+    const cur = loadWebGL2Prefs();
+    saveWebGL2Prefs({ ...cur, enabled: next !== 'off' ? true : cur.enabled, crtLevel: next });
   };
 
   const handleToggleFullscreen = async () => {
+    if (enteringRef.current || cloudBusyRef.current) return;
     soundEngine.playClick();
     const next = await toggleAppFullscreen();
     if (!mountedRef.current) return;
@@ -1347,7 +1380,9 @@ export function FurryTownTitleScreen({
         <div className="px-hud-bar gap-1.5">
           <button
             type="button"
+            disabled={entering || cloudSyncing || cloudPulling}
             onClick={() => {
+              if (enteringRef.current || cloudBusyRef.current) return;
               soundEngine.playClick();
               setSeason(cycleTownSeason());
             }}
@@ -1358,7 +1393,9 @@ export function FurryTownTitleScreen({
           </button>
           <button
             type="button"
+            disabled={entering || cloudSyncing || cloudPulling}
             onClick={() => {
+              if (enteringRef.current || cloudBusyRef.current) return;
               soundEngine.playClick();
               onCycleSky();
             }}
@@ -1372,6 +1409,8 @@ export function FurryTownTitleScreen({
           </button>
           <button
             type="button"
+            data-bgm-mute-toggle="true"
+            disabled={entering || cloudSyncing || cloudPulling}
             onClick={toggleMute}
             aria-label="切换音乐静音"
             className="px-btn px-btn-icon !h-[26px] !w-[26px]"
@@ -1491,6 +1530,7 @@ export function FurryTownTitleScreen({
                   }}
                   type="button"
                   role="menuitem"
+                  disabled={entering || cloudSyncing || cloudPulling}
                   data-menu-id={item.id}
                   data-focused={focused ? 'true' : 'false'}
                   aria-current={focused ? 'true' : undefined}
@@ -1635,6 +1675,12 @@ export function FurryTownTitleScreen({
                   const slotDungeonClears = isActive
                     ? liveSaveStats.dungeonClears
                     : slot.dungeonClears;
+                  const slotCharacter = isActive ? character : slot.character;
+                  const slotPet = isActive ? pet : slot.pet;
+                  const slotCharName = isActive
+                    ? character.nickname?.trim() || slot.charName
+                    : slot.charName;
+                  const slotSpecies = isActive ? character.species || slot.species : slot.species;
 
                   return (
                     <div
@@ -1672,13 +1718,13 @@ export function FurryTownTitleScreen({
                         {!slot.empty ? (
                           <div className="mt-2 flex flex-col gap-2">
                             <div className="flex items-center gap-2.5">
-                              <SlotPortraitCanvas character={slot.character} pet={slot.pet} />
+                              <SlotPortraitCanvas character={slotCharacter} pet={slotPet} />
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-sm font-black text-[#2a170b]">
-                                  {slot.charName}
+                                  {slotCharName}
                                 </div>
                                 <div className="mt-0.5 truncate text-[11px] font-bold text-[#754a26]">
-                                  {getSpeciesLabel(slot.species)}
+                                  {getSpeciesLabel(slotSpecies)}
                                 </div>
                               </div>
                             </div>
@@ -1723,6 +1769,7 @@ export function FurryTownTitleScreen({
                             <input
                               type="text"
                               maxLength={12}
+                              disabled={entering || cloudSyncing || cloudPulling}
                               value={newSlotNames[slot.slotId]}
                               onChange={(e) =>
                                 setNewSlotNames((prev) => ({
@@ -1730,6 +1777,17 @@ export function FurryTownTitleScreen({
                                   [slot.slotId]: e.target.value,
                                 }))
                               }
+                              onKeyDown={(e) => {
+                                if (
+                                  e.key === 'Enter' &&
+                                  !e.nativeEvent.isComposing &&
+                                  e.keyCode !== 229
+                                ) {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleCreateSlot(slot.slotId);
+                                }
+                              }}
                               placeholder="自定义昵称（可选）"
                               aria-label={`存档 ${slot.slotId} 角色昵称`}
                               className="w-full border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-xs font-bold text-[#2a170b] outline-none focus:border-[#b47822]"
@@ -1744,6 +1802,7 @@ export function FurryTownTitleScreen({
                           <>
                             <button
                               type="button"
+                              disabled={entering || cloudSyncing || cloudPulling}
                               onClick={() => handleEnterSlot(slot.slotId)}
                               className="px-touch-pill px-touch-honey flex w-full items-center justify-center gap-1.5 !py-1.5 text-xs font-black"
                             >
@@ -1755,6 +1814,7 @@ export function FurryTownTitleScreen({
                               <div className="grid grid-cols-2 gap-1.5">
                                 <button
                                   type="button"
+                                  disabled={entering || cloudSyncing || cloudPulling}
                                   onClick={() => handleConfirmDeleteSlot(slot.slotId)}
                                   className="px-touch-pill px-touch-carmine flex items-center justify-center gap-1 !py-1 text-[11px] font-black"
                                 >
@@ -1763,6 +1823,7 @@ export function FurryTownTitleScreen({
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={entering || cloudSyncing || cloudPulling}
                                   onClick={() => {
                                     soundEngine.playClick();
                                     setConfirmDeleteSlot(null);
@@ -1777,6 +1838,7 @@ export function FurryTownTitleScreen({
                                 {firstEmptySlotId !== null && (
                                   <button
                                     type="button"
+                                    disabled={entering || cloudSyncing || cloudPulling}
                                     onClick={() => handleDuplicateSlot(slot.slotId)}
                                     className="px-btn flex-1 justify-center !min-h-[26px] !px-2 text-[11px]"
                                     title={`复制到 存档 ${firstEmptySlotId}`}
@@ -1787,7 +1849,9 @@ export function FurryTownTitleScreen({
                                 )}
                                 <button
                                   type="button"
+                                  disabled={entering || cloudSyncing || cloudPulling}
                                   onClick={() => {
+                                    if (enteringRef.current || cloudBusyRef.current) return;
                                     soundEngine.playClick();
                                     setConfirmDeleteSlot(slot.slotId);
                                   }}
@@ -1803,6 +1867,7 @@ export function FurryTownTitleScreen({
                         ) : (
                           <button
                             type="button"
+                            disabled={entering || cloudSyncing || cloudPulling}
                             onClick={() => handleCreateSlot(slot.slotId)}
                             className="px-touch-pill px-touch-herb flex w-full items-center justify-center gap-1.5 !py-1.5 text-xs font-black"
                           >
@@ -1820,9 +1885,10 @@ export function FurryTownTitleScreen({
             {/* Pinned Bottom Bar: New Adventure Slot CTA + Cross-device Sync + Steam Cloud Status */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] bg-[#f4e2bc] px-3 py-2 sm:px-4">
               <div className="flex flex-wrap items-center gap-2">
-                {firstEmptySlotId !== null && (
+                {firstEmptySlotId !== null ? (
                   <button
                     type="button"
+                    disabled={entering || cloudSyncing || cloudPulling}
                     onClick={() => handleCreateSlot(firstEmptySlotId)}
                     className="px-touch-pill px-touch-herb inline-flex items-center justify-center gap-1.5 !px-3 !py-1.5 text-xs font-black"
                     title={`在 存档 ${firstEmptySlotId} 新建冒险存档`}
@@ -1830,10 +1896,20 @@ export function FurryTownTitleScreen({
                     <PixelUiIcon name="play" size={13} />
                     <span>新建冒险存档</span>
                   </button>
+                ) : (
+                  <span
+                    data-testid="save-slots-full-hint"
+                    className="px-plate inline-flex items-center gap-1.5 text-[11px]"
+                  >
+                    <PixelUiIcon name="save" size={12} />
+                    <span>3 个存档槽位已满，如需新建请先清空任一旧档</span>
+                  </span>
                 )}
                 <button
                   type="button"
+                  disabled={entering || cloudSyncing || cloudPulling}
                   onClick={() => {
+                    if (enteringRef.current || cloudBusyRef.current) return;
                     soundEngine.playClick();
                     setSaveSlotsOpen(false);
                     onOpenBackup();
@@ -1933,6 +2009,8 @@ export function FurryTownTitleScreen({
                     </span>
                     <button
                       type="button"
+                      data-bgm-mute-toggle="true"
+                      disabled={entering || cloudSyncing || cloudPulling}
                       onClick={toggleMute}
                       className="px-btn !min-h-[24px] !px-2 text-[10px]"
                     >
@@ -2068,9 +2146,9 @@ export function FurryTownTitleScreen({
               {/* Cross-device sync shortcut */}
               <button
                 type="button"
-                disabled={cloudSyncing || cloudPulling}
+                disabled={entering || cloudSyncing || cloudPulling}
                 onClick={() => {
-                  if (cloudBusyRef.current) return;
+                  if (enteringRef.current || cloudBusyRef.current) return;
                   soundEngine.playClick();
                   setSettingsOpen(false);
                   onOpenBackup();

@@ -1,11 +1,29 @@
+import type React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BookOpen, FolderDown, Gamepad2, Home, Moon, Shield, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { EDITION } from '../lib/editionConfig';
 
 export function Navbar() {
-  const { settings, auth, darkMode, toggleDarkMode } = useApp();
+  const { settings, auth, darkMode, toggleDarkMode, canNavigateAway } = useApp();
   const location = useLocation();
+
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, targetTo: string) => {
+    if (
+      e.defaultPrevented ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey ||
+      e.button !== 0
+    ) {
+      return;
+    }
+    if (location.pathname === targetTo) return;
+    if (!canNavigateAway()) {
+      e.preventDefault();
+    }
+  };
 
   const isNotes = location.pathname.startsWith('/notes');
   const isResources = location.pathname.startsWith('/resources');
@@ -55,7 +73,11 @@ export function Navbar() {
     <header className="no-print safe-pt sticky top-0 z-30 border-b-2 border-amber-950/15 bg-amber-50/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95">
       <div className="mx-auto max-w-6xl px-3 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-2 md:h-16 md:gap-3">
-          <Link to="/" className="group flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <Link
+            to="/"
+            onClick={(e) => handleNavClick(e, '/')}
+            className="group flex min-w-0 items-center gap-2 sm:gap-2.5"
+          >
             {/* Tiny pixel house icon */}
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-amber-950 bg-amber-400 shadow-[2px_2px_0_0_#451a03] transition-transform group-hover:-translate-y-0.5 sm:h-9 sm:w-9">
               <svg viewBox="0 0 16 16" shapeRendering="crispEdges" className="pixel-art h-5 w-5 sm:h-6 sm:w-6">
@@ -82,6 +104,7 @@ export function Navbar() {
           <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
             <Link
               to="/"
+              onClick={(e) => handleNavClick(e, '/')}
               className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border-2 border-amber-950 bg-amber-300 px-2.5 py-1.5 text-xs font-black tracking-wide whitespace-nowrap text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[3px_3px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] md:min-h-0 lg:gap-1.5 lg:px-3 lg:text-sm dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[2px_2px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
             >
               <Home className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" aria-hidden="true" />
@@ -96,6 +119,7 @@ export function Navbar() {
                   <Link
                     key={item.to}
                     to={item.to}
+                    onClick={(e) => handleNavClick(e, item.to)}
                     title={item.title}
                     aria-current={item.active ? 'page' : undefined}
                     className={desktopLinkClass(item.active)}
@@ -138,6 +162,7 @@ export function Navbar() {
               <Link
                 key={item.to}
                 to={item.to}
+                onClick={(e) => handleNavClick(e, item.to)}
                 title={item.title}
                 aria-current={item.active ? 'page' : undefined}
                 className={mobileLinkClass(item.active)}

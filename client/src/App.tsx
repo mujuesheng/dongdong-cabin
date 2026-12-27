@@ -1,8 +1,9 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { IS_STATIC_MODE } from './lib/api';
 import { EDITION } from './lib/editionConfig';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalWebGL2Runtime } from './components/GlobalWebGL2Runtime';
@@ -12,22 +13,22 @@ import { GlobalGamepadFocusNavigator } from './components/GlobalGamepadFocusNavi
 import { GlobalModalFullscreenEnhancer } from './components/GlobalModalFullscreenEnhancer';
 import { CabinPage } from './pages/CabinPage';
 
-const HomePage = lazy(() =>
+const HomePage = lazyWithRetry(() =>
   import('./pages/HomePage').then((m) => ({ default: m.HomePage })),
 );
-const NoteDetailPage = lazy(() =>
+const NoteDetailPage = lazyWithRetry(() =>
   import('./pages/NoteDetailPage').then((m) => ({ default: m.NoteDetailPage })),
 );
-const ResourcesPage = lazy(() =>
+const ResourcesPage = lazyWithRetry(() =>
   import('./pages/ResourcesPage').then((m) => ({ default: m.ResourcesPage })),
 );
-const GamesPage = lazy(() =>
+const GamesPage = lazyWithRetry(() =>
   import('./pages/GamesPage').then((m) => ({ default: m.GamesPage })),
 );
-const AdminPage = lazy(() =>
+const AdminPage = lazyWithRetry(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
-const NoteEditorPage = lazy(() =>
+const NoteEditorPage = lazyWithRetry(() =>
   import('./pages/NoteEditorPage').then((m) => ({ default: m.NoteEditorPage })),
 );
 
@@ -76,8 +77,10 @@ function AppShell() {
               <Route path="/resources" element={<ResourcesPage />} />
               <Route path="/games" element={<GamesPage />} />
               {EDITION.hasAdminFeatures && (
+                <Route path="/admin" element={<AdminPage />} />
+              )}
+              {EDITION.hasAdminFeatures && !IS_STATIC_MODE && (
                 <>
-                  <Route path="/admin" element={<AdminPage />} />
                   <Route path="/admin/notes/new" element={<NoteEditorPage />} />
                   <Route path="/admin/notes/:id/edit" element={<NoteEditorPage />} />
                 </>

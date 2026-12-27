@@ -9,7 +9,13 @@ import type {
   SiteSettings,
   TagItem,
 } from '../types';
-import type { CreateGuestbookPayload, GuestbookCardColor, GuestbookEntry } from './api';
+import type {
+  CreateGuestbookPayload,
+  GetNoteOptions,
+  GuestbookCardColor,
+  GuestbookEntry,
+  RequestSignalOptions,
+} from './api';
 
 interface StaticIndexPayload {
   generated_at: string;
@@ -23,8 +29,52 @@ interface StaticIndexPayload {
 }
 
 const LOCAL_GUESTBOOK_KEY = 'dongdong_static_guestbook_v1';
+const LEGACY_LOCAL_GUESTBOOK_KEY = 'dongdong_local_guestbook_v1';
 const LOCAL_LIKES_KEY = 'dongdong_static_guestbook_likes_v1';
 const LOCAL_VIEWS_KEY = 'dongdong_static_note_views_v1';
+
+function createAbortError(): Error {
+  if (typeof DOMException !== 'undefined') {
+    return new DOMException('The operation was aborted.', 'AbortError');
+  }
+  const err = new Error('The operation was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function resolveSignal(input?: AbortSignal | RequestSignalOptions): AbortSignal | undefined {
+  if (!input) return undefined;
+  if (typeof AbortSignal !== 'undefined' && input instanceof AbortSignal) return input;
+  if ('aborted' in input && typeof input.aborted === 'boolean') return input as AbortSignal;
+  return (input as RequestSignalOptions).signal;
+}
+
+function awaitWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(createAbortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) {
+          reject(createAbortError());
+        } else {
+          resolve(value);
+        }
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(signal.aborted ? createAbortError() : err);
+      }
+    );
+  });
+}
 
 const STATIC_READONLY_MSG =
   '当前为 GitHub Pages 纯静态托管版：添加或修改笔记请直接编辑仓库内 content/notes/*.md 并推送至 GitHub，或启动本地 Express 后台管理。';
@@ -163,9 +213,9 @@ function readSafeCountMap(key: string): Record<string, number> {
   }
 }
 
-function readGuestbookEntries(): GuestbookEntry[] {
+function readGuestbookEntriesFromKey(storageKey: string): GuestbookEntry[] {
   try {
-    const raw = window.localStorage.getItem(LOCAL_GUESTBOOK_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -221,6 +271,10 @@ function readGuestbookEntries(): GuestbookEntry[] {
   } catch {
     return [];
   }
+}
+
+function readGuestbookEntries(): GuestbookEntry[] {
+  return readGuestbookEntriesFromKey(LOCAL_GUESTBOOK_KEY);
 }
 
 function writeJsonStorage(key: string, value: unknown): void {
@@ -297,9 +351,17 @@ export const staticApi = {
     return idx.tags;
   },
   getNotes: async (
-    params: { q?: string; category?: string; tag?: string; status?: string } = {}
+    params: { q?: string; category?: string; tag?: string; status?: string; signal?: AbortSignal } = {},
+    options?: AbortSignal | RequestSignalOptions
   ): Promise<NoteSummary[]> => {
-    const idx = await loadStaticIndex();
+    const signal = resolveSignal(options) ?? params.signal;
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    const idx = await awaitWithSignal(loadStaticIndex(), signal);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const viewMap = getLocalViewMap();
     const q = (params.q || '').trim().toLowerCase();
     const cat = params.category && params.category !== 'all' ? params.category : '';
@@ -324,57 +386,70 @@ export const staticApi = {
         views: n.views + (viewMap[String(n.id)] || 0),
       }));
   },
-  getNote: async (id: number | string, noView = false): Promise<NoteDetail> => {
+  getNote: async (
+    id: number | string,
+    options: boolean | GetNoteOptions = false,
+    signalArg?: AbortSignal
+  ): Promise<NoteDetail> => {
+    const noView = typeof options === 'boolean' ? options : Boolean(options?.noView);
+    const signal =
+      signalArg ?? (typeof options === 'object' && options !== null ? options.signal : undefined);
+
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+
     const numId = Number(id);
     if (!Number.isInteger(numId) || numId <= 0) {
       throw new Error('无效的笔记编号');
     }
-    const cached = cachedNoteDetails.get(numId);
-    if (cached) {
-      const extraViews = noView ? getLocalViewMap()[String(numId)] || 0 : bumpLocalNoteView(numId);
-      return {
-        ...cached,
-        views: cached.views + extraViews,
-      };
-    }
-    const existing = inFlightNoteRequests.get(numId);
-    if (existing) {
-      return existing;
-    }
-    const req = (async (): Promise<NoteDetail> => {
-      const url = resolveStaticAssetUrl(`static-data/notes/${numId}.json`);
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('未找到该篇笔记');
-      let raw: NoteDetail;
-      try {
-        raw = (await res.json()) as NoteDetail;
-      } catch {
-        throw new Error('未找到该篇笔记');
+
+    let detail = cachedNoteDetails.get(numId);
+    if (!detail) {
+      let req = inFlightNoteRequests.get(numId);
+      if (!req) {
+        req = (async (): Promise<NoteDetail> => {
+          const url = resolveStaticAssetUrl(`static-data/notes/${numId}.json`);
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('未找到该篇笔记');
+          let raw: NoteDetail;
+          try {
+            raw = (await res.json()) as NoteDetail;
+          } catch {
+            throw new Error('未找到该篇笔记');
+          }
+          if (!raw || typeof raw !== 'object') {
+            throw new Error('未找到该篇笔记');
+          }
+          const normalized: NoteDetail = {
+            ...raw,
+            content:
+              typeof raw.content === 'string' ? resolveNoteContentAssetUrls(raw.content) : '',
+            attachments: (Array.isArray(raw.attachments) ? raw.attachments : []).map((a) => ({
+              ...a,
+              view_url: resolveStaticAssetUrl(a.view_url),
+              download_url: resolveStaticAssetUrl(a.download_url),
+            })),
+          };
+          cachedNoteDetails.set(numId, normalized);
+          return normalized;
+        })().finally(() => {
+          inFlightNoteRequests.delete(numId);
+        });
+        inFlightNoteRequests.set(numId, req);
       }
-      if (!raw || typeof raw !== 'object') {
-        throw new Error('未找到该篇笔记');
-      }
-      const detail: NoteDetail = {
-        ...raw,
-        content:
-          typeof raw.content === 'string' ? resolveNoteContentAssetUrls(raw.content) : '',
-        attachments: (Array.isArray(raw.attachments) ? raw.attachments : []).map((a) => ({
-          ...a,
-          view_url: resolveStaticAssetUrl(a.view_url),
-          download_url: resolveStaticAssetUrl(a.download_url),
-        })),
-      };
-      cachedNoteDetails.set(numId, detail);
-      const extraViews = noView ? getLocalViewMap()[String(numId)] || 0 : bumpLocalNoteView(numId);
-      return {
-        ...detail,
-        views: detail.views + extraViews,
-      };
-    })().finally(() => {
-      inFlightNoteRequests.delete(numId);
-    });
-    inFlightNoteRequests.set(numId, req);
-    return req;
+      detail = await awaitWithSignal(req, signal);
+    }
+
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+
+    const extraViews = noView ? getLocalViewMap()[String(numId)] || 0 : bumpLocalNoteView(numId);
+    return {
+      ...detail,
+      views: detail.views + extraViews,
+    };
   },
   createNote: () => readonlyReject(),
   updateNote: () => readonlyReject(),
@@ -382,9 +457,17 @@ export const staticApi = {
 
   // Resources
   getResources: async (
-    params: { q?: string; category?: string; type?: string; noteId?: number } = {}
+    params: { q?: string; category?: string; type?: string; noteId?: number; signal?: AbortSignal } = {},
+    options?: AbortSignal | RequestSignalOptions
   ): Promise<ResourceItem[]> => {
-    const idx = await loadStaticIndex();
+    const signal = resolveSignal(options) ?? params.signal;
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    const idx = await awaitWithSignal(loadStaticIndex(), signal);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const q = (params.q || '').trim().toLowerCase();
     const cat = params.category && params.category !== 'all' ? params.category : '';
     const rawType = params.type && params.type !== 'all' ? params.type.toLowerCase() : '';
@@ -414,8 +497,15 @@ export const staticApi = {
   deleteResource: () => readonlyReject(),
 
   // Games
-  getGames: async (): Promise<GameItem[]> => {
-    const idx = await loadStaticIndex();
+  getGames: async (options?: AbortSignal | RequestSignalOptions): Promise<GameItem[]> => {
+    const signal = resolveSignal(options);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    const idx = await awaitWithSignal(loadStaticIndex(), signal);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     return idx.games;
   },
   createGame: () => readonlyReject(),
@@ -423,11 +513,36 @@ export const staticApi = {
   deleteGame: () => readonlyReject(),
 
   // Guestbook Postcard Wall (seeded entries + localStorage interactive postcards & likes!)
-  getGuestbook: async (): Promise<GuestbookEntry[]> => {
-    const idx = await loadStaticIndex();
+  getGuestbook: async (options?: AbortSignal | RequestSignalOptions): Promise<GuestbookEntry[]> => {
+    const signal = resolveSignal(options);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    let seededEntries: GuestbookEntry[] = [];
+    try {
+      const idx = await awaitWithSignal(loadStaticIndex(), signal);
+      seededEntries = Array.isArray(idx.guestbook) ? idx.guestbook : [];
+    } catch (err) {
+      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+        throw err;
+      }
+      // Pure-game builds (steam / mobile-game) intentionally omit static-data/index.json;
+      // fall back cleanly to local/legacy postcards instead of failing with 404.
+      seededEntries = [];
+    }
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const localEntries = readGuestbookEntries();
+    const legacyEntries = readGuestbookEntriesFromKey(LEGACY_LOCAL_GUESTBOOK_KEY);
     const likeBonus = readSafeCountMap(LOCAL_LIKES_KEY);
-    const merged = [...localEntries, ...(idx.guestbook || [])];
+    const seenIds = new Set<number>();
+    const merged: GuestbookEntry[] = [];
+    for (const entry of [...localEntries, ...legacyEntries, ...seededEntries]) {
+      if (seenIds.has(entry.id)) continue;
+      seenIds.add(entry.id);
+      merged.push(entry);
+    }
     return merged.map((e) => ({
       ...e,
       likes: e.likes + (likeBonus[String(e.id)] || 0),
@@ -439,6 +554,7 @@ export const staticApi = {
       throw new Error('留言内容需在 2 至 240 个字符之间');
     }
     const localEntries = readGuestbookEntries();
+    const legacyEntries = readGuestbookEntriesFromKey(LEGACY_LOCAL_GUESTBOOK_KEY);
     let seededEntries: GuestbookEntry[] = [];
     try {
       const idx = await loadStaticIndex();
@@ -446,7 +562,7 @@ export const staticApi = {
     } catch {
       // Fall back to local entries when static index is unavailable
     }
-    const maxExistingId = [...localEntries, ...seededEntries].reduce(
+    const maxExistingId = [...localEntries, ...legacyEntries, ...seededEntries].reduce(
       (max, entry) => (Number.isFinite(entry.id) ? Math.max(max, entry.id) : max),
       0
     );
@@ -499,6 +615,13 @@ export const staticApi = {
       LOCAL_GUESTBOOK_KEY,
       localEntries.filter((e) => e.id !== id)
     );
+    const legacyEntries = readGuestbookEntriesFromKey(LEGACY_LOCAL_GUESTBOOK_KEY);
+    if (legacyEntries.some((e) => e.id === id)) {
+      writeJsonStorage(
+        LEGACY_LOCAL_GUESTBOOK_KEY,
+        legacyEntries.filter((e) => e.id !== id)
+      );
+    }
     return { ok: true };
   },
 };

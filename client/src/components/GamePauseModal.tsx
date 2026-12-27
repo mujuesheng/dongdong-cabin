@@ -29,75 +29,25 @@ import {
   toggleAppFullscreen,
   type SteamBridgeStatus,
 } from '../lib/steamBridge';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import {
+  KEYBINDS_CHANGED_EVENT,
+  cloneKeybinds,
+  formatInputCode,
+  loadKeybinds,
+  type DungeonActionId,
+  type KeybindMap,
+} from '../lib/keybinds';
+import {
+  WEBGL2_PREFS_EVENT,
   loadWebGL2Prefs,
   saveWebGL2Prefs,
   type WebGL2CrtLevel,
+  type WebGL2UserPrefs,
 } from '../lib/webgl2/webgl2Config';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { SPECIES_OPTIONS } from '../lib/character';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-
-function getEffectiveDialogZIndex(el: Element): number {
-  let maxZ = 0;
-  let cur: Element | null = el;
-  while (cur && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const selfDialog =
-    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
-    modalEl;
-  const rawDialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
-    )
-  );
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical =
-      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
-    if (
-      !dlg.isConnected ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
-      dlg.getClientRects().length === 0
-    ) {
-      continue;
-    }
-    const style = window.getComputedStyle(dlg);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
-  }
-  return !topDialog || topDialog === selfDialog;
-}
 
 export interface GamePauseModalProps {
   open: boolean;
@@ -130,19 +80,55 @@ const TOWN_CONTROL_ROWS: ReadonlyArray<{
   { action: '世界地图 / 快捷面板', keyboard: 'M / Tab', gamepad: 'Select / Y' },
 ];
 
-const DUNGEON_CONTROL_ROWS: ReadonlyArray<{
-  action: string;
-  keyboard: string;
-  gamepad: string;
-}> = [
-  { action: '移动与走位', keyboard: 'WASD / 方向键', gamepad: '左摇杆 / 十字键' },
-  { action: '瞄准方向', keyboard: '鼠标指针 / 移动方向', gamepad: '右摇杆' },
-  { action: '近战连斩 / 普攻', keyboard: 'J / 鼠标左键', gamepad: 'X / RB' },
-  { action: '无敌帧冲刺闪避', keyboard: 'Space / Shift', gamepad: 'B / LT' },
-  { action: '元素法术 / 重击', keyboard: 'K / 鼠标右键', gamepad: 'Y / RT' },
-  { action: '饮用药水 / 拾取互动', keyboard: 'Q / E', gamepad: 'LB / A' },
-  { action: '暂停战斗', keyboard: 'Esc', gamepad: 'Start' },
-];
+function formatPauseInputCode(code: string | null): string {
+  if (!code) return '';
+  if (code === ' ') return 'Space';
+  return formatInputCode(code);
+}
+
+function formatPauseKeybindSlots(binds: KeybindMap, actionId: DungeonActionId): string {
+  const slots = binds[actionId];
+  const labels = slots
+    .map((code) => formatPauseInputCode(code))
+    .filter((label) => label.length > 0);
+  return labels.length > 0 ? labels.join(' / ') : '未绑定';
+}
+
+function formatPauseMoveKeybinds(binds: KeybindMap): string {
+  const isDefaultWasdArrows =
+    binds.moveLeft[0] === 'a' &&
+    binds.moveLeft[1] === 'arrowleft' &&
+    binds.moveRight[0] === 'd' &&
+    binds.moveRight[1] === 'arrowright' &&
+    binds.up[0] === 'w' &&
+    binds.up[1] === 'arrowup' &&
+    binds.down[0] === 's' &&
+    binds.down[1] === 'arrowdown';
+  if (isDefaultWasdArrows) return 'WASD / 方向键';
+  const dirs = [
+    formatPauseInputCode(binds.up[0] ?? binds.up[1]),
+    formatPauseInputCode(binds.moveLeft[0] ?? binds.moveLeft[1]),
+    formatPauseInputCode(binds.down[0] ?? binds.down[1]),
+    formatPauseInputCode(binds.moveRight[0] ?? binds.moveRight[1]),
+  ].filter(Boolean);
+  return dirs.length > 0 ? dirs.join(' / ') : 'WASD / 方向键';
+}
+
+function buildDungeonControlRows(
+  binds: KeybindMap
+): ReadonlyArray<{ action: string; keyboard: string; gamepad: string }> {
+  return [
+    { action: '移动与走位', keyboard: formatPauseMoveKeybinds(binds), gamepad: '左摇杆 / 十字键' },
+    { action: '跳跃 / 二段跳', keyboard: formatPauseKeybindSlots(binds, 'jump'), gamepad: 'A' },
+    { action: '暗影冲刺闪避', keyboard: formatPauseKeybindSlots(binds, 'dash'), gamepad: 'B' },
+    { action: '近战连斩 / 普攻', keyboard: formatPauseKeybindSlots(binds, 'attack'), gamepad: 'X' },
+    { action: '灵魂冲击波', keyboard: formatPauseKeybindSlots(binds, 'spell'), gamepad: 'Y' },
+    { action: '凝聚灵魂回血', keyboard: formatPauseKeybindSlots(binds, 'heal'), gamepad: 'LT' },
+    { action: '交互 / 长椅休息', keyboard: formatPauseKeybindSlots(binds, 'interact'), gamepad: 'RT' },
+    { action: '切换武器栏', keyboard: 'Q / 1-6 / 滚轮', gamepad: 'LB / RB' },
+    { action: '地牢地图 / 暂停战斗', keyboard: 'M / Esc', gamepad: 'Select / Start' },
+  ];
+}
 
 function getSpeciesLabel(speciesId: string): string {
   const found = SPECIES_OPTIONS.find((opt) => opt.id === speciesId);
@@ -194,6 +180,7 @@ export function GamePauseModal({
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [cloudPulling, setCloudPulling] = useState(false);
   const [gamepadName, setGamepadName] = useState<string | null>(() => getConnectedGamepadName());
+  const [keybinds, setKeybinds] = useState<KeybindMap>(() => loadKeybinds());
 
   // Guard against immediately closing on the exact frame Start opened the pause modal
   const openedAtRef = useRef<number>(0);
@@ -262,7 +249,29 @@ export function GamePauseModal({
     setIsFullscreen(isAppFullscreen());
     setSteamStatus(getSteamBridgeStatus());
     setGamepadName(getConnectedGamepadName());
+    setKeybinds(loadKeybinds());
   }, [open, refreshSlots]);
+
+  // Focus the primary main-menu button whenever opening or returning to 'main' so Enter/Space immediately resumes
+  useEffect(() => {
+    if (!open || view !== 'main') return;
+    setFocusedIdx(0);
+    const focusPrimary = () => {
+      const btn = menuButtonRefs.current[0];
+      if (btn && btn.isConnected) {
+        btn.focus({ preventScroll: true });
+        btn.scrollIntoView({ block: 'nearest' });
+        return true;
+      }
+      return false;
+    };
+    if (!focusPrimary()) {
+      const rafId = window.requestAnimationFrame(() => {
+        focusPrimary();
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+  }, [open, view]);
 
   useEffect(() => {
     if (!open) return;
@@ -292,12 +301,33 @@ export function GamePauseModal({
         typeof detail === 'number' ? detail : soundEngine.getEffectiveSfxVolume()
       );
     };
+    const onWebgl2PrefsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<WebGL2UserPrefs> | undefined)?.detail;
+      setCrtLevel(detail?.crtLevel ?? loadWebGL2Prefs().crtLevel ?? 'off');
+    };
+    const onKeybindsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<KeybindMap> | undefined)?.detail;
+      setKeybinds(detail ? cloneKeybinds(detail) : loadKeybinds());
+    };
+    const onStorageChange = (ev: StorageEvent) => {
+      if (!ev.key || ev.key === 'dongdong_dungeon_keybinds_v1') {
+        setKeybinds(loadKeybinds());
+      }
+    };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
+    window.addEventListener(WEBGL2_PREFS_EVENT, onWebgl2PrefsChange);
+    window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
+    window.addEventListener('storage', onStorageChange);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
+      window.removeEventListener(WEBGL2_PREFS_EVENT, onWebgl2PrefsChange);
+      window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
+      window.removeEventListener('storage', onStorageChange);
     };
   }, [open]);
+
+  const dungeonControlRows = useMemo(() => buildDungeonControlRows(keybinds), [keybinds]);
 
   const firstEmptySlotId = useMemo<SaveSlotId | null>(() => {
     const empty = slots.find((s) => s.empty);
@@ -413,7 +443,7 @@ export function GamePauseModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
 
       const target = e.target as HTMLElement | null;
       const inInput =
@@ -470,6 +500,7 @@ export function GamePauseModal({
         const next = (focusedIdx + 1) % mainMenuItems.length;
         setFocusedIdx(next);
         menuButtonRefs.current[next]?.focus({ preventScroll: true });
+        menuButtonRefs.current[next]?.scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         e.stopPropagation();
@@ -477,6 +508,7 @@ export function GamePauseModal({
         const next = (focusedIdx - 1 + mainMenuItems.length) % mainMenuItems.length;
         setFocusedIdx(next);
         menuButtonRefs.current[next]?.focus({ preventScroll: true });
+        menuButtonRefs.current[next]?.scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'Enter' || e.key === ' ') {
         const interactiveTarget = target?.closest('button, a, [role="button"]');
         if (interactiveTarget && !interactiveTarget.hasAttribute('data-pause-action')) {
@@ -507,7 +539,7 @@ export function GamePauseModal({
       if (snap.connected) {
         setGamepadName((prev) => (prev === snap.padName ? prev : snap.padName || 'Standard Gamepad'));
       }
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
 
       const activeEl = document.activeElement as HTMLElement | null;
       const isEditableFocused = Boolean(
@@ -556,11 +588,13 @@ export function GamePauseModal({
         const next = (st.focusedIdx + 1) % st.mainMenuItems.length;
         setFocusedIdx(next);
         menuButtonRefs.current[next]?.focus({ preventScroll: true });
+        menuButtonRefs.current[next]?.scrollIntoView({ block: 'nearest' });
       } else if (snap.navUp) {
         soundEngine.playClick();
         const next = (st.focusedIdx - 1 + st.mainMenuItems.length) % st.mainMenuItems.length;
         setFocusedIdx(next);
         menuButtonRefs.current[next]?.focus({ preventScroll: true });
+        menuButtonRefs.current[next]?.scrollIntoView({ block: 'nearest' });
       } else if (snap.justPressed.confirm) {
         st.mainMenuItems[st.focusedIdx]?.run();
       }
@@ -627,9 +661,14 @@ export function GamePauseModal({
 
   const handleConfirmDeleteSlot = (slotId: SaveSlotId) => {
     soundEngine.playClick();
-    deleteSaveSlot(slotId);
+    const deleted = deleteSaveSlot(slotId);
     setConfirmDeleteSlot(null);
     refreshSlots();
+    if (!deleted) {
+      soundEngine.playHurt();
+      showToast(`删除 存档 ${slotId} 失败，本地存储不可用或受限，请稍后重试`);
+      return;
+    }
     onSaveSlotChanged();
     showToast(`已清空 存档 ${slotId}`);
   };
@@ -677,7 +716,12 @@ export function GamePauseModal({
   const handleSetCrt = (next: WebGL2CrtLevel) => {
     soundEngine.playClick();
     setCrtLevel(next);
-    saveWebGL2Prefs({ ...loadWebGL2Prefs(), crtLevel: next });
+    const cur = loadWebGL2Prefs();
+    saveWebGL2Prefs({
+      ...cur,
+      enabled: next !== 'off' ? true : cur.enabled,
+      crtLevel: next,
+    });
   };
 
   const handleToggleFullscreen = async () => {
@@ -1346,7 +1390,7 @@ export function GamePauseModal({
                   </span>
                 </div>
                 <div className="flex flex-col gap-1.5 text-[11px]">
-                  {DUNGEON_CONTROL_ROWS.map((row) => (
+                  {dungeonControlRows.map((row) => (
                     <div
                       key={row.action}
                       className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-[#e2c28b] pb-1 last:border-b-0 last:pb-0"

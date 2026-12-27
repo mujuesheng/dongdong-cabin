@@ -8,6 +8,9 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  api,
+  ApiError,
+  isAbortError,
   IS_STATIC_MODE,
   type CreateGuestbookPayload,
   type GuestbookCardColor,
@@ -170,9 +173,27 @@ function createLocalGuestbookEntry(
   };
 }
 
-function isJsonResponse(res: Response): boolean {
-  const ct = res.headers.get('content-type');
-  return Boolean(ct && ct.toLowerCase().includes('application/json'));
+function isOfflineOrUnreachable(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    // 4xx validation / rate-limit / auth errors are real server responses — never treat as offline
+    if (err.status >= 400 && err.status < 500) {
+      return err.status === 404 && !err.isJson;
+    }
+    if (
+      !err.isJson &&
+      (err.status === 200 || err.status === 502 || err.status === 503 || err.status === 504)
+    ) {
+      return true;
+    }
+    return false;
+  }
+  if (err instanceof TypeError) {
+    return true;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  return false;
 }
 
 interface PaperTheme {
@@ -542,7 +563,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const messageTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const justPinnedTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
-  const localModeRef = useRef<boolean>(IS_STATIC_MODE);
+  const offlineFallbackRef = useRef<boolean>(false);
   const fetchSeqRef = useRef(0);
   const fetchAbortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
@@ -618,53 +639,36 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     const seq = ++fetchSeqRef.current;
     setLoading(true);
     setLoadError('');
-    if (IS_STATIC_MODE || localModeRef.current) {
-      localModeRef.current = true;
-      const localList = loadLocalGuestbookEntries();
-      if (isMountedRef.current && seq === fetchSeqRef.current) {
-        entriesRef.current = localList;
-        setEntries(localList);
-        setLoading(false);
-      }
-      return;
-    }
 
     const controller = new AbortController();
     fetchAbortRef.current = controller;
 
     try {
-      const res = await fetch('/api/guestbook', {
-        credentials: 'include',
-        signal: controller.signal,
-      });
+      const data = await api.getGuestbook({ signal: controller.signal });
       if (!isMountedRef.current || seq !== fetchSeqRef.current) return;
-      if (!res.ok || !isJsonResponse(res)) {
-        localModeRef.current = true;
+      offlineFallbackRef.current = false;
+      const valid = Array.isArray(data) ? data.filter(isValidGuestbookEntry) : [];
+      const resolved = valid.length === 0 && IS_STATIC_MODE ? loadLocalGuestbookEntries() : valid;
+      entriesRef.current = resolved;
+      setEntries(resolved);
+    } catch (err: unknown) {
+      if (
+        isAbortError(err) ||
+        controller.signal.aborted ||
+        !isMountedRef.current ||
+        seq !== fetchSeqRef.current
+      ) {
+        return;
+      }
+      if (isOfflineOrUnreachable(err)) {
+        offlineFallbackRef.current = true;
         const localList = loadLocalGuestbookEntries();
         entriesRef.current = localList;
         setEntries(localList);
         return;
       }
-      const data: unknown = await res.json();
-      if (!isMountedRef.current || seq !== fetchSeqRef.current) return;
-      if (Array.isArray(data)) {
-        const valid = data.filter(isValidGuestbookEntry);
-        entriesRef.current = valid;
-        setEntries(valid);
-      } else {
-        localModeRef.current = true;
-        const localList = loadLocalGuestbookEntries();
-        entriesRef.current = localList;
-        setEntries(localList);
-      }
-    } catch {
-      if (controller.signal.aborted || !isMountedRef.current || seq !== fetchSeqRef.current) {
-        return;
-      }
-      localModeRef.current = true;
-      const localList = loadLocalGuestbookEntries();
-      entriesRef.current = localList;
-      setEntries(localList);
+      offlineFallbackRef.current = false;
+      setLoadError(err instanceof Error ? err.message : '加载明信片墙失败，请稍后重试');
     } finally {
       if (fetchAbortRef.current === controller) {
         fetchAbortRef.current = null;
@@ -804,40 +808,25 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     };
 
     try {
-      if (IS_STATIC_MODE || localModeRef.current) {
-        localModeRef.current = true;
-        const localCurrent = loadLocalGuestbookEntries();
-        const created = createLocalGuestbookEntry(payload, localCurrent);
-        commitCreated(created, true);
-        return;
-      }
-
-      const res = await fetch('/api/guestbook', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok || !isJsonResponse(res)) {
-        localModeRef.current = true;
-        const localCurrent = loadLocalGuestbookEntries();
-        const created = createLocalGuestbookEntry(payload, localCurrent);
-        commitCreated(created, true);
-        return;
-      }
-      const created: unknown = await res.json();
+      const created = await api.postGuestbook(payload);
+      if (!isMountedRef.current) return;
       if (!isValidGuestbookEntry(created)) {
-        localModeRef.current = true;
-        const localCurrent = loadLocalGuestbookEntries();
-        commitCreated(createLocalGuestbookEntry(payload, localCurrent), true);
+        setSubmitError('服务器返回的数据格式异常，请稍后重试');
         return;
       }
+      offlineFallbackRef.current = false;
       commitCreated(created, false);
-    } catch {
-      localModeRef.current = true;
-      const localCurrent = loadLocalGuestbookEntries();
-      const created = createLocalGuestbookEntry(payload, localCurrent);
-      commitCreated(created, true);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      if (!IS_STATIC_MODE && isOfflineOrUnreachable(err)) {
+        offlineFallbackRef.current = true;
+        const localCurrent =
+          entriesRef.current.length > 0 ? entriesRef.current : loadLocalGuestbookEntries();
+        const created = createLocalGuestbookEntry(payload, localCurrent);
+        commitCreated(created, true);
+        return;
+      }
+      setSubmitError(err instanceof Error ? err.message : '发送明信片失败，请稍后重试');
     } finally {
       submittingRef.current = false;
       if (isMountedRef.current) {
@@ -877,21 +866,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       setLikedIds(nextLiked);
     };
 
-    if (IS_STATIC_MODE || localModeRef.current) {
-      localModeRef.current = true;
-      const nextEntries = entriesRef.current.map((item) =>
-        item.id === entryId ? { ...item, likes: item.likes + 1 } : item
-      );
-      entriesRef.current = nextEntries;
-      saveLocalGuestbookEntries(nextEntries);
-      setEntries(nextEntries);
-      persistLiked();
-      likingIdsRef.current.delete(entryId);
-      setLikingIds(new Set(likingIdsRef.current));
-      return;
-    }
-
-    // Optimistic update for backend mode
+    // Optimistic update while request is in flight
     const optimisticEntries = entriesRef.current.map((item) =>
       item.id === entryId ? { ...item, likes: item.likes + 1 } : item
     );
@@ -899,19 +874,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     setEntries(optimisticEntries);
 
     try {
-      const res = await fetch(`/api/guestbook/${entryId}/like`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (!res.ok || !isJsonResponse(res)) {
-        localModeRef.current = true;
-        if (!isMountedRef.current) return;
-        saveLocalGuestbookEntries(entriesRef.current);
-        persistLiked();
-        return;
-      }
-      const updated: unknown = await res.json();
+      const updated = await api.likeGuestbook(entryId);
       if (!isMountedRef.current) return;
+      offlineFallbackRef.current = false;
       if (isValidGuestbookEntry(updated)) {
         const syncedEntries = entriesRef.current.map((item) =>
           item.id === entryId ? updated : item
@@ -920,11 +885,21 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         setEntries(syncedEntries);
       }
       persistLiked();
-    } catch {
-      localModeRef.current = true;
+    } catch (err: unknown) {
       if (!isMountedRef.current) return;
-      saveLocalGuestbookEntries(entriesRef.current);
-      persistLiked();
+      if (isOfflineOrUnreachable(err) || offlineFallbackRef.current) {
+        offlineFallbackRef.current = true;
+        saveLocalGuestbookEntries(entriesRef.current);
+        persistLiked();
+        return;
+      }
+      // Server rejected (e.g. 400 / 404 / 429): rollback optimistic increment and surface error
+      const rolledBack = entriesRef.current.map((item) =>
+        item.id === entryId ? { ...item, likes: Math.max(0, item.likes - 1) } : item
+      );
+      entriesRef.current = rolledBack;
+      setEntries(rolledBack);
+      setSubmitError(err instanceof Error ? err.message : '点赞失败，请稍后重试');
     } finally {
       likingIdsRef.current.delete(entryId);
       if (isMountedRef.current) {

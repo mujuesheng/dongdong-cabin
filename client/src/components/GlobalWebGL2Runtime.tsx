@@ -28,15 +28,24 @@ import {
   type WebGL2UserPrefs,
 } from '../lib/webgl2/webgl2Config';
 import {
+  EMPTY_TRANSITION,
   resolveWebGL2Lut,
   resolveWebGL2Transition,
   setWebGL2SurfaceActive,
   type WebGL2LutRamp,
   type WebGL2TransitionUniforms,
 } from '../lib/webgl2/webgl2EffectsState';
-import { getFreshVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  compareDialogStackingOrder,
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 interface SurfaceGeometryCache {
+  offL: number;
+  offT: number;
   l: number;
   t: number;
   w: number;
@@ -70,6 +79,7 @@ interface AttachedSurface {
   parentEl: HTMLElement | null;
   geom: SurfaceGeometryCache;
   resizeObserver: ResizeObserver | null;
+  styleObserver: MutationObserver | null;
   geomDirty: boolean;
   contextLost: boolean;
   contextLostFallback: boolean;
@@ -117,7 +127,15 @@ function isEligibleSceneCanvas(
   if (failedSources?.has(canvas)) return false;
   if (canvas.getAttribute('data-webgl2-output') === 'true') return false;
   if (canvas.getAttribute('data-webgl2-ignore') === 'true') return false;
-  if (canvas.getAttribute('data-engine')?.includes('three')) return false;
+  if (canvas.closest('[data-webgl2-ignore="true"]')) return false;
+
+  const explicitScene = canvas.getAttribute('data-webgl2-scene')?.trim() ?? '';
+  if (explicitScene === 'false') return false;
+
+  // Never call mutating canvas.getContext('2d') here — doing so permanently locks an
+  // uninitialized canvas to 2D and poisons WebGL / Three.js / WebGPU canvases!
+  if (canvas.getAttribute('data-engine')) return false;
+  if (canvas.getAttribute('data-webgl') === 'true') return false;
 
   const rect = canvas.getBoundingClientRect();
   if (rect.width < 320 || rect.height < 180) return false;
@@ -125,17 +143,8 @@ function isEligibleSceneCanvas(
 
   const style = window.getComputedStyle(canvas);
   if (style.display === 'none' || style.visibility === 'hidden') return false;
-  if (
-    !canvas.hasAttribute('data-webgl2-scene') &&
-    style.position === 'fixed' &&
-    style.pointerEvents === 'none'
-  ) {
-    return false;
-  }
-
-  try {
-    if (!canvas.getContext('2d')) return false;
-  } catch {
+  // Exclude non-interactive transparent overlay canvases (fixed, absolute, etc.) unless explicitly opted in
+  if (!explicitScene && style.pointerEvents === 'none') {
     return false;
   }
 
@@ -178,7 +187,7 @@ function computeObjectFitUvRect(
     return [0, 0, 1, 1];
   }
   const fit = (objectFit || 'fill').trim().toLowerCase();
-  if (fit !== 'cover' && fit !== 'contain' && fit !== 'scale-down') {
+  if (fit !== 'cover' && fit !== 'contain' && fit !== 'scale-down' && fit !== 'none') {
     return [0, 0, 1, 1];
   }
 
@@ -187,6 +196,8 @@ function computeObjectFitUvRect(
     scale = Math.max(boxW / srcW, boxH / srcH);
   } else if (fit === 'contain') {
     scale = Math.min(boxW / srcW, boxH / srcH);
+  } else if (fit === 'none') {
+    scale = 1;
   } else {
     scale = Math.min(1, Math.min(boxW / srcW, boxH / srcH));
   }
@@ -210,6 +221,21 @@ function computeObjectFitUvRect(
     boxW / renderedW,
     boxH / renderedH,
   ];
+}
+
+function adjustTransformOrigin(rawOrigin: string, dx: number, dy: number): string {
+  if (!rawOrigin || (dx === 0 && dy === 0)) return rawOrigin;
+  const parts = rawOrigin.trim().split(/\s+/);
+  if (parts.length < 2) return rawOrigin;
+  const shiftPx = (token: string, delta: number): string => {
+    if (!token.endsWith('px')) return token;
+    const val = Number.parseFloat(token);
+    if (!Number.isFinite(val)) return token;
+    return `${val - delta}px`;
+  };
+  parts[0] = shiftPx(parts[0], dx);
+  parts[1] = shiftPx(parts[1], dy);
+  return parts.join(' ');
 }
 
 function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
@@ -248,9 +274,15 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
     geom.cliH = cliH;
 
     const br = cs.borderRadius;
-    const z = cs.zIndex === 'auto' ? '0' : cs.zIndex;
+    // Preserve 'auto' instead of coercing to '0' so we never create a spurious stacking context
+    const z = cs.zIndex || 'auto';
     const tf = cs.transform === 'none' ? '' : cs.transform;
-    const tfo = cs.transformOrigin;
+    const insetX = cliL + padL;
+    const insetY = cliT + padT;
+    const tfo =
+      insetX > 0 || insetY > 0
+        ? adjustTransformOrigin(cs.transformOrigin, insetX, insetY)
+        : cs.transformOrigin;
     const objectFit = cs.objectFit || 'fill';
     const objectPosition = cs.objectPosition || '50% 50%';
     if (geom.br !== br) {
@@ -278,6 +310,9 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
       fitChanged = true;
     }
   }
+
+  geom.offL = offL;
+  geom.offT = offT;
 
   // Align WebGL2 overlay to source's content box (offset + border + padding)
   const l = offL + cliL + geom.padL;
@@ -321,11 +356,104 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
   return { w, h };
 }
 
+function isOverlayElementVisible(el: HTMLElement): boolean {
+  if (!el.isConnected || el.hidden) return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function getComputedBgAlpha(el: HTMLElement): number {
+  const bg = window.getComputedStyle(el).backgroundColor;
+  if (!bg || bg === 'transparent') return 0;
+  const rgba = bg.match(/^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*([\d.]+))?\s*\)$/i);
+  if (!rgba) return 0;
+  if (rgba[1] === undefined) return 1;
+  const parsed = Number.parseFloat(rgba[1]);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function isFullscreenBlockingDialog(el: HTMLElement): boolean {
+  if (el.getAttribute('aria-modal') === 'false') return false;
+  if (
+    el.getAttribute('data-px-fullscreen') === 'true' ||
+    Boolean(el.querySelector('[data-px-fullscreen="true"]'))
+  ) {
+    return true;
+  }
+  const vw = window.innerWidth || 0;
+  const vh = window.innerHeight || 0;
+  if (vw <= 0 || vh <= 0) return false;
+
+  const r = el.getBoundingClientRect();
+  const selfCoversViewport = r.width >= vw * 0.85 && r.height >= vh * 0.85;
+  if (!selfCoversViewport) return false;
+
+  if (getComputedBgAlpha(el) >= 0.95) return true;
+  const canvases = el.querySelectorAll('canvas');
+  for (let i = 0; i < canvases.length; i++) {
+    if (isEligibleSceneCanvas(canvases[i])) return true;
+  }
+  return false;
+}
+
+function getTopmostFullscreenOverlay(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+
+  const candidates: HTMLElement[] = [];
+
+  const titleScreens = document.querySelectorAll<HTMLElement>('[data-title-screen]');
+  for (let i = 0; i < titleScreens.length; i++) {
+    const el = titleScreens[i];
+    if (isOverlayElementVisible(el)) {
+      candidates.push(el);
+    }
+  }
+
+  const minigames = document.querySelectorAll<HTMLElement>('[data-fullscreen-minigame="true"]');
+  for (let i = 0; i < minigames.length; i++) {
+    const el = minigames[i];
+    if (isOverlayElementVisible(el)) {
+      candidates.push(el);
+    }
+  }
+
+  const dialogs = getCachedVisibleDialogs(false);
+  for (let i = 0; i < dialogs.length; i++) {
+    const el = dialogs[i];
+    if (el.hasAttribute('data-webgl2-panel')) continue;
+    if (isFullscreenBlockingDialog(el)) {
+      candidates.push(el);
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0];
+
+  let topmost = candidates[0];
+  for (let i = 1; i < candidates.length; i++) {
+    const next = candidates[i];
+    if (next === topmost) continue;
+    if (topmost.contains(next)) {
+      topmost = next;
+      continue;
+    }
+    if (next.contains(topmost)) {
+      continue;
+    }
+    if (compareDialogStackingOrder(topmost, next) < 0) {
+      topmost = next;
+    }
+  }
+  return topmost;
+}
+
 function isBlockingOverlayOpen(): boolean {
   if (typeof document === 'undefined') return false;
   if (document.documentElement.dataset.titleScreenOpen === 'true') return true;
   if (document.querySelector('[data-touch-edit-mode="true"]')) return true;
-  if (document.querySelector('[role="dialog"]')) return true;
+  if (hasCachedVisibleDialog({ excludeAttr: 'data-webgl2-panel' })) return true;
   if (document.querySelector('[data-title-screen]')) return true;
   if (document.querySelector('[data-fullscreen-minigame="true"]')) return true;
   return false;
@@ -452,15 +580,19 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     const surfaces = surfacesRef.current;
     const failedSources = new WeakSet<HTMLCanvasElement>();
+    let activeOverlayScope: HTMLElement | null = getTopmostFullscreenOverlay();
     let unmounted = false;
     let rafId = 0;
+
+    const isSurfaceOccluded = (s: AttachedSurface): boolean =>
+      Boolean(activeOverlayScope && !activeOverlayScope.contains(s.source));
 
     const shouldRunLoop = () => {
       if (unmounted || !prefsRef.current.enabled || surfaces.size === 0 || document.hidden) {
         return false;
       }
       for (const s of surfaces.values()) {
-        if (!s.contextLost && s.engine.isReady) return true;
+        if (!s.contextLost && s.engine.isReady && !isSurfaceOccluded(s)) return true;
       }
       return false;
     };
@@ -480,6 +612,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       s.output.removeEventListener('webglcontextlost', s.onContextLost, false);
       s.output.removeEventListener('webglcontextrestored', s.onContextRestored, false);
       s.resizeObserver?.disconnect();
+      s.styleObserver?.disconnect();
       try {
         // Releases WebGL2 programs, textures, framebuffers, VAOs, and GPU context slot
         s.engine.dispose();
@@ -583,6 +716,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         prevParentPosition,
         parentEl,
         geom: {
+          offL: -1,
+          offT: -1,
           l: -1,
           t: -1,
           w: -1,
@@ -606,6 +741,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           uvRect: [0, 0, 1, 1],
         },
         resizeObserver: null,
+        styleObserver: null,
         geomDirty: true,
         contextLost: false,
         contextLostFallback: false,
@@ -669,6 +805,16 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         ro.observe(parentEl);
         surface.resizeObserver = ro;
       }
+      if (typeof MutationObserver !== 'undefined') {
+        const styleMo = new MutationObserver(() => {
+          surface.geomDirty = true;
+        });
+        styleMo.observe(source, {
+          attributes: true,
+          attributeFilter: ['style', 'class'],
+        });
+        surface.styleObserver = styleMo;
+      }
       surfaces.set(source, surface);
       setWebGL2SurfaceActive(source, true);
       if (engine.rendererName) {
@@ -677,6 +823,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     };
 
     const syncOverlayVisibility = () => {
+      activeOverlayScope = getTopmostFullscreenOverlay();
       const hidden = isBlockingOverlayOpen();
       setHiddenByOverlay((prev) => {
         if (prev !== hidden && hidden) {
@@ -710,10 +857,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           : rawCrtStrength;
         for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
+          if (isSurfaceOccluded(s)) continue;
           if (
             s.geomDirty ||
             s.geom.w <= 0 ||
             s.geom.h <= 0 ||
+            s.geom.offL !== s.source.offsetLeft ||
+            s.geom.offT !== s.source.offsetTop ||
             s.geom.srcW !== s.source.width ||
             s.geom.srcH !== s.source.height
           ) {
@@ -736,7 +886,10 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           const params = resolveModeParams(s.profile, mode, isReducedMotion);
           renderExtras.lut = resolveWebGL2Lut(s.source);
           renderExtras.crtStrength = crtStrength;
-          renderExtras.transition = resolveWebGL2Transition(s.source, nowMs);
+          // Suppress spinning pixelStar/pixelClock & strobing frontier wipes under prefers-reduced-motion
+          renderExtras.transition = isReducedMotion
+            ? EMPTY_TRANSITION
+            : resolveWebGL2Transition(s.source, nowMs);
           renderExtras.uvRect = s.geom.uvRect;
           let rendered = false;
           try {
@@ -797,14 +950,18 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
 
       for (const [src, s] of Array.from(surfaces.entries())) {
-        if (!isEligibleSceneCanvas(src, failedSources)) {
+        if (
+          (activeOverlayScope && !activeOverlayScope.contains(src)) ||
+          !isEligibleSceneCanvas(src, failedSources)
+        ) {
           detachSurface(src);
         } else {
           s.profile = inferSceneProfile(src);
         }
       }
 
-      const allCanvases = document.querySelectorAll('canvas');
+      const queryRoot: ParentNode = activeOverlayScope ?? document;
+      const allCanvases = queryRoot.querySelectorAll('canvas');
       const scoredCandidates: {
         canvas: HTMLCanvasElement;
         explicit: number;
@@ -963,6 +1120,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       attributeFilter: [
         'data-webgl2-scene',
         'data-webgl2-ignore',
+        'data-engine',
         'data-touch-edit-mode',
         'data-title-screen',
         'data-fullscreen-minigame',
@@ -972,10 +1130,16 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     const rootMo = new MutationObserver(() => {
       syncOverlayVisibility();
+      scheduleScan();
     });
     rootMo.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-title-screen-open'],
+    });
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      syncOverlayVisibility();
+      scheduleScan();
     });
 
     const scanTimer = window.setInterval(scanDom, 900);
@@ -997,6 +1161,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       mo.disconnect();
       rootMo.disconnect();
+      unsubDialogs();
       detachAll();
     };
   }, [supported]);

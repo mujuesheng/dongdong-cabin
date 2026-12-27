@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpDown, Download, FolderDown, Home, Layers, RotateCcw, Search, X } from 'lucide-react';
-import { api } from '../lib/api';
+import {
+  AlertCircle,
+  ArrowUpDown,
+  Download,
+  FolderDown,
+  Home,
+  Layers,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
+import { api, isAbortError } from '../lib/api';
 import type { Category, ResourceItem } from '../types';
 import { ResourceCard } from '../components/ResourceCard';
 import { PreviewModal } from '../components/PreviewModal';
@@ -56,6 +66,8 @@ export function ResourcesPage() {
   const [unfilteredResources, setUnfilteredResources] = useState<ResourceItem[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -82,37 +94,60 @@ export function ResourcesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
+
+  // Dedicated baseline effect independent of filter changes so initial unfiltered counts
+  // never drop uncategorized items if the user clicks a filter while initial load is in flight.
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .getResources({}, { signal: controller.signal })
+      .then((list) => {
+        if (controller.signal.aborted) return;
+        setUnfilteredResources(list);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [reloadTick]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && selectedType === 'all';
     setLoading(true);
+    setLoadError(null);
     api
-      .getResources({
-        q: debouncedQuery,
-        category: selectedCategory,
-        type: selectedType,
-      })
+      .getResources(
+        {
+          q: debouncedQuery,
+          category: selectedCategory,
+          type: selectedType,
+        },
+        { signal: controller.signal }
+      )
       .then((list) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setResources(list);
         if (isUnfiltered) {
           setUnfilteredResources(list);
         }
       })
-      .catch(() => {
-        if (cancelled) return;
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
         setResources([]);
+        setLoadError(err instanceof Error ? err.message : '加载资料库失败，请稍后重试');
       })
       .finally(() => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [debouncedQuery, selectedCategory, selectedType]);
+  }, [debouncedQuery, selectedCategory, selectedType, reloadTick]);
 
   const gradeCounts = useMemo(() => {
     const counts: Record<GradeFilter, number> = {
@@ -450,6 +485,25 @@ export function ResourcesPage() {
                 className="h-52 animate-pulse rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
               />
             ))}
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-200 bg-rose-50/80 p-10 text-center dark:border-rose-900/70 dark:bg-rose-950/30"
+          >
+            <AlertCircle className="mx-auto h-10 w-10 text-rose-500 dark:text-rose-400" />
+            <p className="mt-3 text-sm font-semibold text-rose-800 dark:text-rose-200">
+              资料库加载失败
+            </p>
+            <p className="mt-1 text-xs text-rose-600 dark:text-rose-300">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => setReloadTick((t) => t + 1)}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>重新加载</span>
+            </button>
           </div>
         ) : filteredResources.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center sm:p-14 dark:border-zinc-700 dark:bg-zinc-900">

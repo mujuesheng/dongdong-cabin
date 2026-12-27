@@ -806,7 +806,7 @@ export function drawNb3ActionPose(
 
         ctx.save();
         if (opts.alpha !== undefined && opts.alpha < 1) {
-          ctx.globalAlpha = opts.alpha;
+          ctx.globalAlpha *= Math.max(0, opts.alpha);
         }
         if (opts.drawShadow !== false) {
           const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
@@ -874,7 +874,7 @@ export function drawNb3ActionPose(
 
   ctx.save();
   if (opts.alpha !== undefined && opts.alpha < 1) {
-    ctx.globalAlpha = opts.alpha;
+    ctx.globalAlpha *= Math.max(0, opts.alpha);
   }
   if (opts.drawShadow !== false) {
     const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
@@ -1131,6 +1131,7 @@ export function drawNb3Sprite(
   y: number,
   opts: Nb3DrawOpts
 ): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta) return false;
   const isDeterministicStatic = Boolean(opts.deterministicStatic || opts.staticFrame !== undefined);
@@ -1148,7 +1149,8 @@ export function drawNb3Sprite(
     return false;
   }
 
-  const timeMs = opts.timeMs ?? 0;
+  const timeMs =
+    opts.timeMs !== undefined && Number.isFinite(opts.timeMs) ? Math.max(0, opts.timeMs) : 0;
   const scale = opts.scale ?? 1;
   const drawSize = Math.round(meta.worldSize * scale);
   const footRatio = meta.footY / meta.cell;
@@ -1180,7 +1182,10 @@ export function drawNb3Sprite(
     // Unified Left/Right 8-frame running kinematics — locked directly to exact Euclidean ground travel (dx, dy)!
     // Works identically for Up, Down, Left, Right & Diagonal movement with ZERO drifting!
     const trackKey = opts.entityKey ?? id;
-    const nowMs = timeMs > 0 ? timeMs : (typeof performance !== 'undefined' ? performance.now() : 0);
+    const nowMs =
+      opts.timeMs !== undefined && Number.isFinite(opts.timeMs)
+        ? Math.max(0, opts.timeMs)
+        : (typeof performance !== 'undefined' ? performance.now() : 0);
     const targetTurnX = opts.facing === 'right' ? 1 : -1;
     let gait = gaitTracker.get(trackKey);
     if (!gait) {
@@ -1204,6 +1209,15 @@ export function drawNb3Sprite(
     } else {
       gaitTracker.delete(trackKey);
       gaitTracker.set(trackKey, gait);
+      if (!Number.isFinite(gait.lastX)) gait.lastX = x;
+      if (!Number.isFinite(gait.lastY)) gait.lastY = y;
+      if (!Number.isFinite(gait.lastMs)) gait.lastMs = nowMs;
+      if (!Number.isFinite(gait.lastMovedMs)) gait.lastMovedMs = 0;
+      if (!Number.isFinite(gait.dist)) gait.dist = 0;
+      if (!Number.isFinite(gait.animFrame)) gait.animFrame = 0;
+      if (!Number.isFinite(gait.turnX)) gait.turnX = targetTurnX;
+      if (!Number.isFinite(gait.poseSwitchMs)) gait.poseSwitchMs = 0;
+      if (!Number.isFinite(gait.smoothSpeed)) gait.smoothSpeed = 0;
     }
     if (opts.entityKey && opts.characterConfig &&
         (gait.readyOutfit?.id !== id || gait.readyOutfit.config !== opts.characterConfig)) {
@@ -1214,7 +1228,7 @@ export function drawNb3Sprite(
     const vx = x - gait.lastX;
     const vy = y - gait.lastY;
     const stepDist = Math.hypot(vx, vy);
-    if (dtMs > 0 && dtMs < 280 && stepDist > 0.005 && stepDist < 48) {
+    if (Number.isFinite(stepDist) && dtMs > 0 && dtMs < 280 && stepDist > 0.005 && stepDist < 48) {
       gait.dist += stepDist;
       gait.lastMovedMs = nowMs;
       const instSpeed = stepDist / dtSec;
@@ -1224,8 +1238,11 @@ export function drawNb3Sprite(
         meta.frames === 4
           ? Math.max(5.5, Math.min(8.2, 5.2 + gait.smoothSpeed * 0.024))
           : Math.max(7.2, Math.min(11.2, 6.8 + gait.smoothSpeed * 0.034));
-      gait.animFrame = (gait.animFrame + walkFps * dtSec) % meta.frames;
-    } else if (stepDist >= 48 || dtMs >= 800) {
+      const nextAnim = gait.animFrame + walkFps * dtSec;
+      gait.animFrame = Number.isFinite(nextAnim)
+        ? ((nextAnim % meta.frames) + meta.frames) % meta.frames
+        : 0;
+    } else if (!Number.isFinite(stepDist) || stepDist >= 48 || dtMs >= 800) {
       gait.dist = 0;
       gait.animFrame = 0;
       gait.turnX = targetTurnX;
@@ -1256,18 +1273,24 @@ export function drawNb3Sprite(
       phaseOffsetMs = (phaseOffsetMs * 31 + trackKey.charCodeAt(i) * 137) % 1600;
     }
 
+    const posMod = (raw: number, count: number): number => {
+      if (!Number.isFinite(raw) || count <= 0) return 0;
+      const fl = Math.floor(raw);
+      return ((fl % count) + count) % count;
+    };
+
     if (meta.frames === 8) {
       if (isMovingNow) {
         if (opts.walkFrame !== undefined) {
-          frameIdx = ((Math.floor(opts.walkFrame) % 8) + 8) % 8;
+          frameIdx = posMod(opts.walkFrame, 8);
         } else if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
-          frameIdx = Math.floor(gait.animFrame) % 8;
+          frameIdx = posMod(gait.animFrame, 8);
         } else {
-          frameIdx = Math.floor(nowMs / 105) % 8;
+          frameIdx = posMod(nowMs / 105, 8);
         }
       } else if (hasAliveIdle4) {
         // STOPPED -> Native 4-frame smooth standing breathing loop (F8 -> F9 -> F10 -> F11, ~1.44s per breath)!
-        const idlePhase = Math.floor((nowMs + phaseOffsetMs) / 360) % 4;
+        const idlePhase = posMod((nowMs + phaseOffsetMs) / 360, 4);
         frameIdx = 8 + idlePhase;
       } else {
         frameIdx = hasFrontIdleFrame ? 8 : 2;
@@ -1275,22 +1298,23 @@ export function drawNb3Sprite(
     } else if (meta.frames === 4) {
       if (isMovingNow) {
         if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
-          frameIdx = Math.floor(gait.animFrame) % 4;
+          frameIdx = posMod(gait.animFrame, 4);
         } else {
-          frameIdx = Math.floor(nowMs / 130) % 4;
+          frameIdx = posMod(nowMs / 130, 4);
         }
       } else if (hasPetIdle2) {
         // Alive pet idle breathing (F4 <-> F5 while paws stay planted!)
-        frameIdx = 4 + (Math.floor((nowMs + phaseOffsetMs) / 460) % 2);
+        frameIdx = 4 + posMod((nowMs + phaseOffsetMs) / 460, 2);
       } else {
         frameIdx = 0;
       }
     } else {
       // Stationary 1-frame critters (e.g. outer_baby_seal): gentle 1px alive breath bob
-      bobY = Math.floor((nowMs + phaseOffsetMs) / 520) % 2 === 1 ? -1 : 0;
+      bobY = posMod((nowMs + phaseOffsetMs) / 520, 2) === 1 ? -1 : 0;
     }
+    frameIdx = Math.max(0, Math.min(totalCols - 1, frameIdx));
     if (opts.speaking) {
-      bobY += Math.floor(nowMs / 190) % 2 === 0 ? -1 : 0;
+      bobY += posMod(nowMs / 190, 2) === 0 ? -1 : 0;
     }
 
     facingDir = gait.turnX < 0 ? 'left' : 'right';
@@ -1326,7 +1350,7 @@ export function drawNb3Sprite(
 
   ctx.save();
   if (opts.alpha !== undefined && opts.alpha < 1) {
-    ctx.globalAlpha = opts.alpha;
+    ctx.globalAlpha *= Math.max(0, opts.alpha);
   }
 
   // 1. Crisp grounded pixel contact shadow (zero blur!)

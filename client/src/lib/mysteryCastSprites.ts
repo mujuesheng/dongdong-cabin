@@ -3249,24 +3249,8 @@ export function drawMysteryCastSprite(
   const highlight = opts?.highlight ?? false;
   const bobPhase = opts?.bobPhase ?? 0;
 
-  const idSeed = hashIdOffset(id);
-  const phaseMs = timeMs + Math.round(bobPhase * 320) + idSeed;
-
-  // 2-frame breathing & signature prop gesture animation (faster lively rhythm when speaking)
-  const framePeriod = speaking ? 340 : 680;
-  const frame: 0 | 1 = Math.floor(phaseMs / framePeriod) % 2 === 0 ? 0 : 1;
-
-  // Natural staggered eye blink (~every 3.7s for 150ms, never synchronized across cast)
-  const blinkCycle = 3500 + (idSeed % 700);
-  const blink = !speaking && phaseMs % blinkCycle > blinkCycle - 150;
-
-  const sprite = getCachedMysteryCastSprite(id, frame, blink);
-
   const drawX = Math.round(x);
   const drawY = Math.round(y);
-  const drawW = Math.round(WORLD_BASE_W * scale);
-  const drawH = Math.round(WORLD_BASE_H * scale);
-  const footPad = Math.round(3 * scale);
   const shadowHalfW = Math.round(11 * scale);
 
   // 1. Warm layered alpha speaking halo under feet when speaking === true (strictly crisp pixel layers!)
@@ -3300,10 +3284,8 @@ export function drawMysteryCastSprite(
     ctx.fillRect(drawX + rx, drawY - 3, 1, 6);
   }
 
-  // 4. Gentle idle breath bounce + lively speaking bounce
+  // 4. Lively speaking bounce
   const speakBounce = speaking ? -Math.round(Math.abs(Math.sin(timeMs / 135 + bobPhase)) * 2.4) : 0;
-  const idleBounce = !speaking && frame === 1 ? -1 : 0;
-  const topY = Math.round(drawY - drawH + footPad + speakBounce + idleBounce);
 
   // 5. Prefer NB3 studio_64 true-pixel sprite when registered & loaded; fallback cleanly to procedural 72×96 sprite
   const drewNb3 = drawNb3Sprite(ctx, `mystery_${id}`, drawX, drawY, {
@@ -3317,6 +3299,24 @@ export function drawMysteryCastSprite(
   });
 
   if (!drewNb3) {
+    const idSeed = hashIdOffset(id);
+    const phaseMs = timeMs + Math.round(bobPhase * 320) + idSeed;
+
+    // 2-frame breathing & signature prop gesture animation (faster lively rhythm when speaking)
+    const framePeriod = speaking ? 340 : 680;
+    const frame: 0 | 1 = Math.floor(phaseMs / framePeriod) % 2 === 0 ? 0 : 1;
+
+    // Natural staggered eye blink (~every 3.7s for 150ms, never synchronized across cast)
+    const blinkCycle = 3500 + (idSeed % 700);
+    const blink = !speaking && phaseMs % blinkCycle > blinkCycle - 150;
+
+    const sprite = getCachedMysteryCastSprite(id, frame, blink);
+    const drawW = Math.round(WORLD_BASE_W * scale);
+    const drawH = Math.round(WORLD_BASE_H * scale);
+    const footPad = Math.round(3 * scale);
+    const idleBounce = !speaking && frame === 1 ? -1 : 0;
+    const topY = Math.round(drawY - drawH + footPad + speakBounce + idleBounce);
+
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (facing === 'left') {

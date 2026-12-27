@@ -2155,8 +2155,43 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setSessionAnswered(0);
     setSessionCorrect(0);
     const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+    const onSaveSlotChanged = () => {
+      matchRewardGrantedRef.current = false;
+      questionAnsweredRef.current = false;
+      matchRewardEligibleRef.current = true;
+      runSlotConsumedRef.current = false;
+      liveCoinsEarnedRef.current = 0;
+      bossHpRef.current = 100;
+      setSaveData(loadQuizSave());
+      setHoneyCoins(getTownHoneyCoins());
+      setLobbyFilter('all');
+      setPhase('lobby');
+      setQuestions([]);
+      setCurrentIndex(0);
+      setScore(0);
+      setStreak(0);
+      setMaxStreak(0);
+      setFiftyFiftyLeft(INITIAL_FIFTY_FIFTY_CHARGES);
+      setEliminatedIndices([]);
+      setTimeLeftMs(QUESTION_TIME_LIMIT_SEC * 1000);
+      setRecords([]);
+      setCurrentAnswer(null);
+      setBossHp(100);
+      setLastBossHit(null);
+      setLiveCoinsEarned(0);
+      setBossBonusCoins(0);
+      setEarnedCoins(0);
+      setMatchRewardCapped(false);
+      setIsNewBestScore(false);
+      setSessionAnswered(0);
+      setSessionCorrect(0);
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
-    return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
   }, [open]);
 
   const startMatch = useCallback((subject: QuizSubjectId) => {

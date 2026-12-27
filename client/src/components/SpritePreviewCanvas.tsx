@@ -62,6 +62,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
   useEffect(() => {
     let raf = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
 
     const drawFrame = (t: number): boolean => {
@@ -78,6 +79,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
       ctx.scale(4, 4);
       ctx.imageSmoothingEnabled = false;
 
+      const reducedMotion = isPixelcoreReducedMotion();
       const isMoving = previewMode === 'walk';
       const outfitSpriteId = resolvePlayerNb3SpriteId(config);
       const actionSpriteId = resolvePlayerNb3ActionId(config);
@@ -211,6 +213,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
               moving: isMoving,
               timeMs: t,
               walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
+              deterministicStatic: reducedMotion,
               scale: 1.15,
               drawShadow: true,
               shadowHalfW: 11,
@@ -223,6 +226,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
                 moving: isMoving,
                 timeMs: t,
                 walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
+                deterministicStatic: reducedMotion,
                 scale: 1.15,
                 drawShadow: true,
                 shadowHalfW: 11,
@@ -251,6 +255,10 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         cancelAnimationFrame(raf);
         raf = 0;
       }
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
     };
 
     const render = (t: number) => {
@@ -267,21 +275,22 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
       if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
       if (isPixelcoreReducedMotion()) {
         if (!drawFrame(0)) {
-          const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          let attempt = 0;
           const retryStatic = () => {
-            raf = 0;
+            retryTimer = null;
             if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
             if (!isPixelcoreReducedMotion()) {
               raf = requestAnimationFrame(render);
               return;
             }
             if (drawFrame(0)) return;
-            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-            if (now - startedAt < 3000) {
-              raf = requestAnimationFrame(retryStatic);
+            attempt += 1;
+            if (attempt <= 12) {
+              const delayMs = Math.min(4000, Math.round(120 * Math.pow(1.5, attempt - 1)));
+              retryTimer = setTimeout(retryStatic, delayMs);
             }
           };
-          raf = requestAnimationFrame(retryStatic);
+          retryTimer = setTimeout(retryStatic, 120);
         }
         return;
       }
@@ -366,6 +375,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
 
   useEffect(() => {
     let raf = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
 
     const drawFrame = (t: number): boolean => {
@@ -380,6 +390,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
       ctx.scale(4, 4);
       ctx.imageSmoothingEnabled = false;
 
+      const reducedMotion = isPixelcoreReducedMotion();
       const isMoving = previewMode === 'walk';
       const petSpriteId = resolvePetNb3SpriteId(config);
       const petFallbackId = `pet_${config.species}`;
@@ -387,6 +398,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         facing: 'right' as const,
         moving: isMoving,
         timeMs: t,
+        deterministicStatic: reducedMotion,
         scale: 1.36,
         drawShadow: true,
         shadowHalfW: 12,
@@ -413,6 +425,10 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         cancelAnimationFrame(raf);
         raf = 0;
       }
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
     };
 
     const render = (t: number) => {
@@ -429,21 +445,22 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
       if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
       if (isPixelcoreReducedMotion()) {
         if (!drawFrame(0)) {
-          const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          let attempt = 0;
           const retryStatic = () => {
-            raf = 0;
+            retryTimer = null;
             if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
             if (!isPixelcoreReducedMotion()) {
               raf = requestAnimationFrame(render);
               return;
             }
             if (drawFrame(0)) return;
-            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-            if (now - startedAt < 3000) {
-              raf = requestAnimationFrame(retryStatic);
+            attempt += 1;
+            if (attempt <= 12) {
+              const delayMs = Math.min(4000, Math.round(120 * Math.pow(1.5, attempt - 1)));
+              retryTimer = setTimeout(retryStatic, delayMs);
             }
           };
-          raf = requestAnimationFrame(retryStatic);
+          retryTimer = setTimeout(retryStatic, 120);
         }
         return;
       }
