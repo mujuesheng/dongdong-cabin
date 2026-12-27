@@ -464,6 +464,25 @@ export function recordStoryChoiceOutcome(
   const nextFlags = new Set(cur.storyFlags);
   const nextUnlockedEndings = new Set<StoryEndingId>(cur.unlockedEndings);
   let nextActiveEnding: StoryEndingId | null = cur.activeEnding;
+
+  // Clear mutually exclusive non-ending flags from sibling choices on the same beat
+  const selectedFlagSet = new Set(
+    (choice.setFlags ?? []).map((f) => f.trim()).filter(Boolean),
+  );
+  const matchingBeat = STORY_NODE_MAP[nodeId]?.beats.find((b) =>
+    b.choices?.some((c) => c.id === choice.id),
+  );
+  if (matchingBeat?.choices) {
+    for (const sibling of matchingBeat.choices) {
+      if (sibling.id === choice.id || !sibling.setFlags) continue;
+      for (const sf of sibling.setFlags) {
+        const trimmed = sf.trim();
+        if (!trimmed || selectedFlagSet.has(trimmed) || isStoryEndingId(trimmed)) continue;
+        nextFlags.delete(trimmed);
+      }
+    }
+  }
+
   if (choice.setFlags) {
     for (const f of choice.setFlags) {
       const trimmed = f.trim();

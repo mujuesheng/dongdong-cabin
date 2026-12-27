@@ -421,6 +421,10 @@ export function PixelCanvasStudioModal({
   }, []);
 
   const handleUndo = useCallback(() => {
+    isDrawingRef.current = false;
+    lastCellRef.current = null;
+    strokeSnapshotRef.current = null;
+    strokeMutatedRef.current = false;
     const prev = undoStackRef.current;
     if (prev.length === 0) return;
     const last = prev[prev.length - 1];
@@ -742,9 +746,15 @@ export function PixelCanvasStudioModal({
       const canvas = editorCanvasRef.current;
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
-      const col = Math.floor(((e.clientX - rect.left) / rect.width) * MURAL_SIZE);
-      const row = Math.floor(((e.clientY - rect.top) / rect.height) * MURAL_SIZE);
+      const contentWidth = canvas.clientWidth;
+      const contentHeight = canvas.clientHeight;
+      if (contentWidth <= 0 || contentHeight <= 0) return null;
+      const col = Math.floor(
+        ((e.clientX - rect.left - canvas.clientLeft) / contentWidth) * MURAL_SIZE
+      );
+      const row = Math.floor(
+        ((e.clientY - rect.top - canvas.clientTop) / contentHeight) * MURAL_SIZE
+      );
       if (col < 0 || col >= MURAL_SIZE || row < 0 || row >= MURAL_SIZE) return null;
       return { col, row };
     },

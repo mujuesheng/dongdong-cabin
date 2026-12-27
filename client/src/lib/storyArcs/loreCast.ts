@@ -22,7 +22,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
   {
     id: 'cuicuisha',
     name: '脆脆鲨',
-    title: '冒险搭档 · 元气鲨鱼',
+    title: '冒险搭档 · 元气深蓝小狐狸',
     regionId: 'valley',
     regionName: '福瑞绒谷',
     group: 'core',

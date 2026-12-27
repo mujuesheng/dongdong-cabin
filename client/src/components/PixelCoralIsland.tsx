@@ -1643,10 +1643,14 @@ export function PixelCoralIsland({
           }
           drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec);
 
-          // 3. Foreground drifting hibiscus petals, palm-shake shower, bioluminescent motes & VFX
-          if (!isPixelcoreReducedMotion() && weatherParticlesEnabledRef.current) {
-            renderCoralForegroundParticles(ctx, now, skyModeRef.current, burstPetalsRef.current);
-          }
+          // 3. Foreground corner palms (always drawn!) + drifting hibiscus petals, palm-shake shower & VFX
+          renderCoralForegroundParticles(
+            ctx,
+            now,
+            skyModeRef.current,
+            burstPetalsRef.current,
+            !isPixelcoreReducedMotion() && weatherParticlesEnabledRef.current
+          );
           vfxRef.current.render(ctx, tSec);
         }
       }

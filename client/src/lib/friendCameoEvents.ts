@@ -88,7 +88,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
     id: 'seaside_lingxun_windchime',
     title: '栈桥听风铃',
     zoneLabel: '潮汐海滨镇',
-    clueHint: '在潮汐海滨镇的望海栈桥附近，寻找系着风铃的银狼身影。',
+    clueHint: '在潮汐海滨镇的望海栈桥附近，寻找系着风铃的风系龙身影。',
     primaryFriendId: 'lingxun',
     icon: 'winter',
     summary: '凌巽在海滨栈桥借海风调校新挂上的苍龙风铃，黄昏或星夜造访会听到他的私藏心声。',
@@ -627,7 +627,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
         speakerId: 'ramian',
         speakerName: '拉面',
         expression: 'happy',
-        text: '哈哈哈哈！合着你俩一唱一和，最后赢麻了的是某只闻香而来的小蓝鲨鱼呀！来，主角也坐下，人人有份！',
+        text: '哈哈哈哈！合着你俩一唱一和，最后赢麻了的是某只闻香而来的深蓝小狐狸呀！来，主角也坐下，人人有份！',
       },
     ],
     secretLines: [

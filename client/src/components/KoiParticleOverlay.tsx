@@ -180,6 +180,11 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           clearParticlesAndStop();
           return;
         }
+        if (typeof document !== 'undefined' && document.hidden) {
+          rafRef.current = null;
+          lastTsRef.current = 0;
+          return;
+        }
         const canvas = canvasRef.current;
         const pool = poolRef.current;
         const fxMgr = fxMgrRef.current;
@@ -229,6 +234,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
 
     const wakeLoop = useCallback(() => {
       if (reducedMotionRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       const hasWork = poolRef.current.length > 0 || (fxMgrRef.current?.count ?? 0) > 0;
       if (rafRef.current === null && hasWork) {
         if (!sizeRef.current.initialized || sizeRef.current.w <= 1 || sizeRef.current.h <= 1) {
@@ -257,7 +263,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
       ref,
       () => ({
         burst(nx, ny, color, opts) {
-          if (reducedMotionRef.current) return;
+          if (reducedMotionRef.current || (typeof document !== 'undefined' && document.hidden)) return;
           const { x, y } = resolveCoords(nx, ny, opts?.normalized ?? true);
           const count = opts?.count ?? 14;
           emitKoiBurst(poolRef.current, x, y, color, {
@@ -288,31 +294,31 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           wakeLoop();
         },
         explosion(nx, ny, color = '#f97316', scale = 1, normalized = true) {
-          if (reducedMotionRef.current) return;
+          if (reducedMotionRef.current || (typeof document !== 'undefined' && document.hidden)) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiExplosion(poolRef.current, x, y, color, scale);
           wakeLoop();
         },
         splash(nx, ny, color = '#38bdf8', count = 14, normalized = true) {
-          if (reducedMotionRef.current) return;
+          if (reducedMotionRef.current || (typeof document !== 'undefined' && document.hidden)) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiSplash(poolRef.current, x, y, color, count);
           wakeLoop();
         },
         electricHit(nx, ny, color = '#38bdf8', count = 8, normalized = true) {
-          if (reducedMotionRef.current) return;
+          if (reducedMotionRef.current || (typeof document !== 'undefined' && document.hidden)) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiElectricHit(poolRef.current, x, y, color, count);
           wakeLoop();
         },
         victoryShower(nx = 0.5, ny = 0.72, count = 30, normalized = true) {
-          if (reducedMotionRef.current) return;
+          if (reducedMotionRef.current || (typeof document !== 'undefined' && document.hidden)) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiVictoryShower(poolRef.current, x, y, count);
           wakeLoop();
         },
         burstAtClientPoint(clientX, clientY, color, opts) {
-          if (reducedMotionRef.current) return;
+          if (reducedMotionRef.current || (typeof document !== 'undefined' && document.hidden)) return;
           const canvas = canvasRef.current;
           if (!canvas) return;
           const rect = canvas.getBoundingClientRect();
@@ -328,7 +334,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           wakeLoop();
         },
         triggerPixelFx(id, normX, normY, opts) {
-          if (reducedMotionRef.current) return;
+          if (reducedMotionRef.current || (typeof document !== 'undefined' && document.hidden)) return;
           const { x, y } = resolveCoords(normX, normY, true);
           getFxMgr().spawn(id, x, y, opts);
           wakeLoop();
@@ -357,6 +363,25 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
       mq.addListener(handleMotionChange);
       return () => mq.removeListener(handleMotionChange);
     }, [clearParticlesAndStop]);
+
+    useEffect(() => {
+      if (typeof document === 'undefined') return;
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          if (rafRef.current !== null) {
+            cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+          }
+          lastTsRef.current = 0;
+        } else {
+          wakeLoop();
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }, [wakeLoop]);
 
     useEffect(() => {
       const canvas = canvasRef.current;

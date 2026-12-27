@@ -17,7 +17,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { CharacterConfig } from '../lib/character';
+import type { CharacterConfig, CharacterSpecies } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
@@ -369,6 +369,92 @@ interface PilotRig {
   hoverLight: THREE.PointLight;
 }
 
+type PilotEarArchetype =
+  | 'human_ahoge'
+  | 'fox_tall'
+  | 'wolf_erect'
+  | 'dragon_wolf'
+  | 'cat_perky'
+  | 'corgi_big'
+  | 'shiba_tri'
+  | 'bunny_long'
+  | 'bear_round'
+  | 'panda_round'
+  | 'bigcat_round'
+  | 'raccoon_rim'
+  | 'otter_side'
+  | 'dragon_horns'
+  | 'frost_beast'
+  | 'deer_antlers'
+  | 'owl_tufts';
+
+const PILOT_SPECIES_EAR_ARCHETYPE: Readonly<Record<CharacterSpecies, PilotEarArchetype>> = {
+  human: 'human_ahoge',
+  dongdong: 'fox_tall',
+  fox: 'fox_tall',
+  cuicuisha: 'fox_tall',
+  wolf: 'wolf_erect',
+  rf_cui: 'wolf_erect',
+  mingsu: 'wolf_erect',
+  dragonwolf: 'dragon_wolf',
+  cat: 'cat_perky',
+  corgi: 'corgi_big',
+  shiba: 'shiba_tri',
+  bunny: 'bunny_long',
+  bear: 'bear_round',
+  panda: 'panda_round',
+  ramian: 'panda_round',
+  tiger: 'bigcat_round',
+  snowleopard: 'bigcat_round',
+  panther: 'bigcat_round',
+  raccoon: 'raccoon_rim',
+  otter: 'otter_side',
+  dragon: 'dragon_horns',
+  lingxun: 'dragon_horns',
+  xiaoyu: 'frost_beast',
+  deer: 'deer_antlers',
+  owl: 'owl_tufts',
+};
+
+type PilotTailArchetype =
+  | 'human_scarf'
+  | 'bushy'
+  | 'cat_long'
+  | 'shiba_curl'
+  | 'dragon_spade'
+  | 'puff'
+  | 'raccoon_ringed'
+  | 'otter_paddle'
+  | 'owl_feathers';
+
+const PILOT_SPECIES_TAIL_ARCHETYPE: Readonly<Record<CharacterSpecies, PilotTailArchetype>> = {
+  human: 'human_scarf',
+  dongdong: 'bushy',
+  fox: 'bushy',
+  cuicuisha: 'bushy',
+  wolf: 'bushy',
+  rf_cui: 'bushy',
+  mingsu: 'bushy',
+  dragonwolf: 'dragon_spade',
+  cat: 'cat_long',
+  tiger: 'cat_long',
+  snowleopard: 'cat_long',
+  panther: 'cat_long',
+  shiba: 'shiba_curl',
+  corgi: 'puff',
+  bunny: 'puff',
+  bear: 'puff',
+  panda: 'puff',
+  ramian: 'puff',
+  deer: 'puff',
+  dragon: 'dragon_spade',
+  lingxun: 'dragon_spade',
+  xiaoyu: 'dragon_spade',
+  raccoon: 'raccoon_ringed',
+  otter: 'otter_paddle',
+  owl: 'owl_feathers',
+};
+
 function buildVoxelFurryPilot(
   character: CharacterConfig,
   trackDisposable: <T extends THREE.BufferGeometry | THREE.Material>(item: T) => T
@@ -591,88 +677,332 @@ function buildVoxelFurryPilot(
     headGroup.add(ew, ep);
   }
 
-  // Species-Specific 3D Voxel Ears
-  if (character.species === 'bunny') {
-    const earGeo = trackDisposable(new THREE.BoxGeometry(0.15, 0.56, 0.14));
-    const innerGeo = trackDisposable(new THREE.BoxGeometry(0.08, 0.42, 0.06));
-    const leftEar = new THREE.Mesh(earGeo, furMat);
-    leftEar.position.set(-0.18, 0.56, 0.02);
-    leftEar.rotation.z = 0.08;
-    leftEar.castShadow = true;
-    const leftInner = new THREE.Mesh(innerGeo, skinMat);
-    leftInner.position.set(-0.18, 0.55, -0.04);
-    leftInner.rotation.z = 0.08;
+  // Species-Specific 3D Voxel Ears (exhaustive across all 24 furry CharacterSpecies + human)
+  const earArchetype = PILOT_SPECIES_EAR_ARCHETYPE[character.species];
+  switch (earArchetype) {
+    case 'bunny_long': {
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.15, 0.56, 0.14));
+      const innerGeo = trackDisposable(new THREE.BoxGeometry(0.08, 0.42, 0.06));
+      const leftEar = new THREE.Mesh(earGeo, furMat);
+      leftEar.position.set(-0.18, 0.56, 0.02);
+      leftEar.rotation.z = 0.08;
+      leftEar.castShadow = true;
+      const leftInner = new THREE.Mesh(innerGeo, skinMat);
+      leftInner.position.set(-0.18, 0.55, -0.04);
+      leftInner.rotation.z = 0.08;
 
-    const rightEar = new THREE.Mesh(earGeo, furMat);
-    rightEar.position.set(0.18, 0.54, 0.02);
-    rightEar.rotation.z = -0.18;
-    rightEar.rotation.x = 0.15;
-    rightEar.castShadow = true;
-    const rightInner = new THREE.Mesh(innerGeo, skinMat);
-    rightInner.position.set(0.18, 0.53, -0.04);
-    rightInner.rotation.z = -0.18;
-    rightInner.rotation.x = 0.15;
+      const rightEar = new THREE.Mesh(earGeo, furMat);
+      rightEar.position.set(0.18, 0.54, 0.02);
+      rightEar.rotation.z = -0.18;
+      rightEar.rotation.x = 0.15;
+      rightEar.castShadow = true;
+      const rightInner = new THREE.Mesh(innerGeo, skinMat);
+      rightInner.position.set(0.18, 0.53, -0.04);
+      rightInner.rotation.z = -0.18;
+      rightInner.rotation.x = 0.15;
 
-    headGroup.add(leftEar, leftInner, rightEar, rightInner);
-  } else if (character.species === 'bear' || character.species === 'panda') {
-    const earGeo = trackDisposable(new THREE.BoxGeometry(0.22, 0.22, 0.14));
-    const innerGeo = trackDisposable(new THREE.BoxGeometry(0.12, 0.12, 0.08));
-    const earMat = character.species === 'panda' ? darkMat : furMat;
-    for (const sx of [-0.26, 0.26]) {
-      const ear = new THREE.Mesh(earGeo, earMat);
-      ear.position.set(sx, 0.34, 0.02);
-      ear.castShadow = true;
-      const inner = new THREE.Mesh(innerGeo, character.species === 'panda' ? darkMat : skinMat);
-      inner.position.set(sx, 0.34, -0.04);
-      headGroup.add(ear, inner);
+      headGroup.add(leftEar, leftInner, rightEar, rightInner);
+      break;
     }
-  } else if (character.species === 'dragon') {
-    const hornMat = trackDisposable(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 }));
-    const hornGeo = trackDisposable(new THREE.ConeGeometry(0.11, 0.36, 4));
-    for (const sx of [-0.2, 0.2]) {
-      const horn = new THREE.Mesh(hornGeo, hornMat);
-      horn.position.set(sx, 0.44, 0.02);
-      horn.rotation.z = sx < 0 ? 0.26 : -0.26;
-      horn.castShadow = true;
-      headGroup.add(horn);
+    case 'bear_round': {
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.22, 0.22, 0.14));
+      const innerGeo = trackDisposable(new THREE.BoxGeometry(0.12, 0.12, 0.08));
+      for (const sx of [-0.26, 0.26]) {
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(sx, 0.34, 0.02);
+        ear.castShadow = true;
+        const inner = new THREE.Mesh(innerGeo, skinMat);
+        inner.position.set(sx, 0.34, -0.04);
+        headGroup.add(ear, inner);
+      }
+      break;
     }
-  } else if (character.species === 'deer') {
-    const antlerMat = trackDisposable(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 }));
-    const stemGeo = trackDisposable(new THREE.BoxGeometry(0.07, 0.42, 0.07));
-    const tineGeo = trackDisposable(new THREE.BoxGeometry(0.06, 0.22, 0.06));
-    for (const sx of [-0.2, 0.2]) {
-      const stem = new THREE.Mesh(stemGeo, antlerMat);
-      stem.position.set(sx, 0.46, 0.02);
-      stem.rotation.z = sx < 0 ? 0.18 : -0.18;
-      const tine = new THREE.Mesh(tineGeo, antlerMat);
-      tine.position.set(sx * 1.45, 0.52, 0.02);
-      tine.rotation.z = sx < 0 ? 0.55 : -0.55;
-      headGroup.add(stem, tine);
+    case 'panda_round': {
+      const isRamian = character.species === 'ramian';
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.22, 0.22, 0.14));
+      const innerGeo = trackDisposable(new THREE.BoxGeometry(0.12, 0.12, 0.08));
+      const earMat = isRamian
+        ? trackDisposable(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 }))
+        : darkMat;
+      const innerMat = isRamian
+        ? trackDisposable(new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.55 }))
+        : darkMat;
+      for (const sx of [-0.26, 0.26]) {
+        const ear = new THREE.Mesh(earGeo, earMat);
+        ear.position.set(sx, 0.34, 0.02);
+        ear.castShadow = true;
+        const inner = new THREE.Mesh(innerGeo, innerMat);
+        inner.position.set(sx, 0.34, -0.04);
+        headGroup.add(ear, inner);
+      }
+      break;
     }
-  } else if (character.species === 'fox' || character.species === 'wolf' || character.species === 'cat') {
-    const earHeight = character.species === 'cat' ? 0.32 : 0.42;
-    const earRadius = character.species === 'wolf' ? 0.15 : 0.17;
-    const earGeo = trackDisposable(new THREE.ConeGeometry(earRadius, earHeight, 4));
-    const innerGeo = trackDisposable(new THREE.ConeGeometry(earRadius * 0.56, earHeight * 0.65, 4));
-    for (const sx of [-0.22, 0.22]) {
-      const ear = new THREE.Mesh(earGeo, furMat);
-      ear.position.set(sx, 0.3 + earHeight * 0.42, 0.02);
-      ear.rotation.y = Math.PI / 4;
-      ear.rotation.z = sx < 0 ? 0.14 : -0.14;
-      ear.castShadow = true;
-      const inner = new THREE.Mesh(innerGeo, skinMat);
-      inner.position.set(sx, 0.28 + earHeight * 0.36, -0.04);
-      inner.rotation.y = Math.PI / 4;
-      inner.rotation.z = sx < 0 ? 0.14 : -0.14;
-      headGroup.add(ear, inner);
+    case 'bigcat_round': {
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.21, 0.2, 0.14));
+      const rimGeo = trackDisposable(new THREE.BoxGeometry(0.19, 0.06, 0.15));
+      const innerGeo = trackDisposable(new THREE.BoxGeometry(0.11, 0.11, 0.07));
+      const rimMat =
+        character.species === 'panther'
+          ? trackDisposable(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48 }))
+          : darkMat;
+      for (const sx of [-0.26, 0.26]) {
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(sx, 0.34, 0.02);
+        ear.rotation.z = sx < 0 ? 0.16 : -0.16;
+        ear.castShadow = true;
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        rim.position.set(sx * 1.04, 0.43, 0.03);
+        rim.rotation.z = sx < 0 ? 0.16 : -0.16;
+        const inner = new THREE.Mesh(innerGeo, skinMat);
+        inner.position.set(sx, 0.33, -0.04);
+        inner.rotation.z = sx < 0 ? 0.16 : -0.16;
+        headGroup.add(ear, rim, inner);
+      }
+      break;
     }
-  } else {
-    // Human ahoge tuft
-    const ahogeGeo = trackDisposable(new THREE.ConeGeometry(0.08, 0.24, 4));
-    const ahoge = new THREE.Mesh(ahogeGeo, furMat);
-    ahoge.position.set(0, 0.44, 0.02);
-    ahoge.rotation.z = -0.2;
-    headGroup.add(ahoge);
+    case 'raccoon_rim': {
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.2, 0.22, 0.13));
+      const rimGeo = trackDisposable(new THREE.BoxGeometry(0.22, 0.05, 0.14));
+      const innerGeo = trackDisposable(new THREE.BoxGeometry(0.1, 0.12, 0.06));
+      for (const sx of [-0.25, 0.25]) {
+        const ear = new THREE.Mesh(earGeo, darkMat);
+        ear.position.set(sx, 0.35, 0.02);
+        ear.rotation.z = sx < 0 ? 0.18 : -0.18;
+        ear.castShadow = true;
+        const rim = new THREE.Mesh(rimGeo, whiteMat);
+        rim.position.set(sx * 1.05, 0.45, 0.02);
+        rim.rotation.z = sx < 0 ? 0.18 : -0.18;
+        const inner = new THREE.Mesh(innerGeo, skinMat);
+        inner.position.set(sx, 0.34, -0.04);
+        inner.rotation.z = sx < 0 ? 0.18 : -0.18;
+        headGroup.add(ear, rim, inner);
+      }
+      break;
+    }
+    case 'otter_side': {
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.16, 0.16, 0.12));
+      const innerGeo = trackDisposable(new THREE.BoxGeometry(0.09, 0.09, 0.06));
+      for (const sx of [-0.34, 0.34]) {
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(sx, 0.2, 0.02);
+        ear.castShadow = true;
+        const inner = new THREE.Mesh(innerGeo, skinMat);
+        inner.position.set(sx, 0.2, -0.04);
+        headGroup.add(ear, inner);
+      }
+      break;
+    }
+    case 'dragon_horns': {
+      const hornMat = trackDisposable(
+        new THREE.MeshStandardMaterial({
+          color: character.species === 'lingxun' ? 0xfacc15 : 0xf59e0b,
+          metalness: 0.35,
+          roughness: 0.32,
+        })
+      );
+      const hornGeo = trackDisposable(new THREE.ConeGeometry(0.11, 0.38, 4));
+      const finGeo = trackDisposable(new THREE.BoxGeometry(0.2, 0.09, 0.1));
+      for (const sx of [-0.2, 0.2]) {
+        const side = sx < 0 ? -1 : 1;
+        const horn = new THREE.Mesh(hornGeo, hornMat);
+        horn.position.set(sx, 0.44, 0.02);
+        horn.rotation.z = -side * 0.26;
+        horn.castShadow = true;
+        const fin = new THREE.Mesh(finGeo, furMat);
+        fin.position.set(side * 0.36, 0.14, 0.02);
+        fin.rotation.z = side * 0.28;
+        headGroup.add(horn, fin);
+      }
+      break;
+    }
+    case 'frost_beast': {
+      const crystalMat = trackDisposable(
+        new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.45,
+          roughness: 0.2,
+          metalness: 0.3,
+        })
+      );
+      const hornGeo = trackDisposable(new THREE.ConeGeometry(0.1, 0.38, 4));
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.24, 0.12, 0.11));
+      const innerGeo = trackDisposable(new THREE.BoxGeometry(0.16, 0.07, 0.06));
+      for (const sx of [-0.18, 0.18]) {
+        const side = sx < 0 ? -1 : 1;
+        const horn = new THREE.Mesh(hornGeo, crystalMat);
+        horn.position.set(sx, 0.45, 0.02);
+        horn.rotation.z = -side * 0.22;
+        horn.rotation.x = 0.16;
+        horn.castShadow = true;
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(side * 0.36, 0.18, 0.02);
+        ear.rotation.z = side * 0.24;
+        const inner = new THREE.Mesh(innerGeo, crystalMat);
+        inner.position.set(side * 0.37, 0.18, -0.03);
+        inner.rotation.z = side * 0.24;
+        headGroup.add(horn, ear, inner);
+      }
+      break;
+    }
+    case 'dragon_wolf': {
+      const hornMat = trackDisposable(
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45, roughness: 0.3 })
+      );
+      const earGeo = trackDisposable(new THREE.ConeGeometry(0.14, 0.36, 4));
+      const innerGeo = trackDisposable(new THREE.ConeGeometry(0.08, 0.22, 4));
+      const hornGeo = trackDisposable(new THREE.ConeGeometry(0.08, 0.34, 4));
+      for (const sx of [-0.24, 0.24]) {
+        const side = sx < 0 ? -1 : 1;
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(sx, 0.44, 0.02);
+        ear.rotation.y = Math.PI / 4;
+        ear.rotation.z = -side * 0.2;
+        ear.castShadow = true;
+        const inner = new THREE.Mesh(innerGeo, skinMat);
+        inner.position.set(sx, 0.41, -0.04);
+        inner.rotation.y = Math.PI / 4;
+        inner.rotation.z = -side * 0.2;
+        const horn = new THREE.Mesh(hornGeo, hornMat);
+        horn.position.set(side * 0.13, 0.46, 0.08);
+        horn.rotation.z = -side * 0.18;
+        horn.rotation.x = 0.2;
+        horn.castShadow = true;
+        headGroup.add(ear, inner, horn);
+      }
+      break;
+    }
+    case 'deer_antlers': {
+      const antlerMat = trackDisposable(
+        new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 })
+      );
+      const stemGeo = trackDisposable(new THREE.BoxGeometry(0.07, 0.42, 0.07));
+      const tineGeo = trackDisposable(new THREE.BoxGeometry(0.06, 0.22, 0.06));
+      const earGeo = trackDisposable(new THREE.BoxGeometry(0.16, 0.1, 0.08));
+      for (const sx of [-0.2, 0.2]) {
+        const side = sx < 0 ? -1 : 1;
+        const stem = new THREE.Mesh(stemGeo, antlerMat);
+        stem.position.set(sx, 0.46, 0.02);
+        stem.rotation.z = -side * 0.18;
+        const tine = new THREE.Mesh(tineGeo, antlerMat);
+        tine.position.set(sx * 1.45, 0.52, 0.02);
+        tine.rotation.z = -side * 0.55;
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(side * 0.35, 0.22, 0.02);
+        ear.rotation.z = -side * 0.2;
+        headGroup.add(stem, tine, ear);
+      }
+      break;
+    }
+    case 'owl_tufts': {
+      const beakMat = trackDisposable(
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 })
+      );
+      const tuftGeo = trackDisposable(new THREE.BoxGeometry(0.18, 0.24, 0.12));
+      const tipGeo = trackDisposable(new THREE.BoxGeometry(0.1, 0.16, 0.09));
+      for (const sx of [-0.24, 0.24]) {
+        const side = sx < 0 ? -1 : 1;
+        const tuft = new THREE.Mesh(tuftGeo, furMat);
+        tuft.position.set(sx, 0.37, 0.02);
+        tuft.rotation.z = -side * 0.42;
+        tuft.castShadow = true;
+        const tip = new THREE.Mesh(tipGeo, skinMat);
+        tip.position.set(sx * 1.24, 0.45, 0.0);
+        tip.rotation.z = -side * 0.42;
+        headGroup.add(tuft, tip);
+      }
+      const beakGeo = trackDisposable(new THREE.ConeGeometry(0.08, 0.14, 4));
+      const beak = new THREE.Mesh(beakGeo, beakMat);
+      beak.position.set(0, -0.05, -0.42);
+      beak.rotation.x = -Math.PI / 2;
+      headGroup.add(beak);
+      break;
+    }
+    case 'corgi_big': {
+      const innerPinkMat = trackDisposable(
+        new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.55 })
+      );
+      const earGeo = trackDisposable(new THREE.ConeGeometry(0.2, 0.44, 4));
+      const innerGeo = trackDisposable(new THREE.ConeGeometry(0.12, 0.3, 4));
+      for (const sx of [-0.24, 0.24]) {
+        const side = sx < 0 ? -1 : 1;
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(sx, 0.48, 0.02);
+        ear.rotation.y = Math.PI / 4;
+        ear.rotation.z = -side * 0.26;
+        ear.castShadow = true;
+        const inner = new THREE.Mesh(innerGeo, innerPinkMat);
+        inner.position.set(sx, 0.45, -0.04);
+        inner.rotation.y = Math.PI / 4;
+        inner.rotation.z = -side * 0.26;
+        headGroup.add(ear, inner);
+      }
+      break;
+    }
+    case 'shiba_tri': {
+      const earGeo = trackDisposable(new THREE.ConeGeometry(0.16, 0.34, 4));
+      const innerGeo = trackDisposable(new THREE.ConeGeometry(0.09, 0.22, 4));
+      for (const sx of [-0.23, 0.23]) {
+        const side = sx < 0 ? -1 : 1;
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(sx, 0.44, 0.0);
+        ear.rotation.y = Math.PI / 4;
+        ear.rotation.z = -side * 0.18;
+        ear.rotation.x = -0.12;
+        ear.castShadow = true;
+        const inner = new THREE.Mesh(innerGeo, skinMat);
+        inner.position.set(sx, 0.42, -0.05);
+        inner.rotation.y = Math.PI / 4;
+        inner.rotation.z = -side * 0.18;
+        inner.rotation.x = -0.12;
+        headGroup.add(ear, inner);
+      }
+      break;
+    }
+    case 'fox_tall':
+    case 'wolf_erect':
+    case 'cat_perky': {
+      const earHeight = earArchetype === 'cat_perky' ? 0.32 : earArchetype === 'fox_tall' ? 0.44 : 0.42;
+      const earRadius = earArchetype === 'wolf_erect' ? 0.15 : 0.17;
+      const earGeo = trackDisposable(new THREE.ConeGeometry(earRadius, earHeight, 4));
+      const innerGeo = trackDisposable(new THREE.ConeGeometry(earRadius * 0.56, earHeight * 0.65, 4));
+      const tipMat =
+        earArchetype === 'fox_tall'
+          ? character.species === 'cuicuisha'
+            ? trackDisposable(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 }))
+            : darkMat
+          : null;
+      const tipGeo = tipMat ? trackDisposable(new THREE.ConeGeometry(earRadius * 0.42, earHeight * 0.34, 4)) : null;
+      for (const sx of [-0.22, 0.22]) {
+        const ear = new THREE.Mesh(earGeo, furMat);
+        ear.position.set(sx, 0.3 + earHeight * 0.42, 0.02);
+        ear.rotation.y = Math.PI / 4;
+        ear.rotation.z = sx < 0 ? 0.14 : -0.14;
+        ear.castShadow = true;
+        const inner = new THREE.Mesh(innerGeo, skinMat);
+        inner.position.set(sx, 0.28 + earHeight * 0.36, -0.04);
+        inner.rotation.y = Math.PI / 4;
+        inner.rotation.z = sx < 0 ? 0.14 : -0.14;
+        headGroup.add(ear, inner);
+        if (tipMat && tipGeo) {
+          const tip = new THREE.Mesh(tipGeo, tipMat);
+          tip.position.set(sx * 1.09, 0.3 + earHeight * 0.78, 0.02);
+          tip.rotation.y = Math.PI / 4;
+          tip.rotation.z = sx < 0 ? 0.14 : -0.14;
+          headGroup.add(tip);
+        }
+      }
+      break;
+    }
+    case 'human_ahoge': {
+      // Reserved strictly for character.species === 'human'
+      const ahogeGeo = trackDisposable(new THREE.ConeGeometry(0.08, 0.24, 4));
+      const ahoge = new THREE.Mesh(ahogeGeo, furMat);
+      ahoge.position.set(0, 0.44, 0.02);
+      ahoge.rotation.z = -0.2;
+      headGroup.add(ahoge);
+      break;
+    }
   }
 
   // Optional cute accessory highlight
@@ -718,49 +1048,159 @@ function buildVoxelFurryPilot(
     headGroup.add(brim, cone);
   }
 
-  // --- Wagging 3D Tail ---
+  // --- Wagging 3D Tail (exhaustive across all 24 furry CharacterSpecies + human) ---
   const tailGroup = new THREE.Group();
   tailGroup.position.set(0, 0.48, 0.22);
   bodyGroup.add(tailGroup);
 
-  if (character.species === 'bunny') {
-    const pomGeo = trackDisposable(new THREE.BoxGeometry(0.24, 0.24, 0.24));
-    const pom = new THREE.Mesh(pomGeo, skinMat);
-    pom.position.set(0, 0.02, 0.16);
-    pom.castShadow = true;
-    tailGroup.add(pom);
-  } else if (character.species === 'bear') {
-    const stubGeo = trackDisposable(new THREE.BoxGeometry(0.2, 0.2, 0.18));
-    const stub = new THREE.Mesh(stubGeo, furMat);
-    stub.position.set(0, 0.02, 0.14);
-    tailGroup.add(stub);
-  } else if (character.species === 'cat') {
-    const seg1Geo = trackDisposable(new THREE.BoxGeometry(0.12, 0.12, 0.42));
-    const seg2Geo = trackDisposable(new THREE.BoxGeometry(0.11, 0.36, 0.11));
-    const seg1 = new THREE.Mesh(seg1Geo, furMat);
-    seg1.position.set(0, 0.05, 0.22);
-    seg1.rotation.x = 0.25;
-    const seg2 = new THREE.Mesh(seg2Geo, furMat);
-    seg2.position.set(0, 0.24, 0.4);
-    tailGroup.add(seg1, seg2);
-  } else if (character.species === 'fox' || character.species === 'wolf') {
-    const baseGeo = trackDisposable(new THREE.BoxGeometry(0.24, 0.24, 0.46));
-    const tipGeo = trackDisposable(new THREE.BoxGeometry(0.22, 0.22, 0.24));
-    const base = new THREE.Mesh(baseGeo, furMat);
-    base.position.set(0, 0.06, 0.24);
-    base.rotation.x = 0.22;
-    base.castShadow = true;
-    const tip = new THREE.Mesh(tipGeo, skinMat);
-    tip.position.set(0, 0.12, 0.56);
-    tip.rotation.x = 0.22;
-    tip.castShadow = true;
-    tailGroup.add(base, tip);
-  } else {
-    // Human fluttering scarf ribbon
-    const ribbonGeo = trackDisposable(new THREE.BoxGeometry(0.18, 0.08, 0.52));
-    const ribbon = new THREE.Mesh(ribbonGeo, outfitMat);
-    ribbon.position.set(0, 0.32, 0.28);
-    tailGroup.add(ribbon);
+  const tailArchetype = PILOT_SPECIES_TAIL_ARCHETYPE[character.species];
+  switch (tailArchetype) {
+    case 'puff': {
+      const puffMat =
+        character.species === 'bunny' || character.species === 'deer' || character.species === 'corgi'
+          ? whiteMat
+          : character.species === 'panda'
+            ? darkMat
+            : character.species === 'ramian'
+              ? trackDisposable(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 }))
+              : furMat;
+      const pomGeo = trackDisposable(
+        new THREE.BoxGeometry(
+          character.species === 'bunny' ? 0.24 : 0.21,
+          character.species === 'bunny' ? 0.24 : 0.21,
+          character.species === 'bunny' ? 0.24 : 0.2
+        )
+      );
+      const pom = new THREE.Mesh(pomGeo, puffMat);
+      pom.position.set(0, 0.02, 0.16);
+      pom.castShadow = true;
+      tailGroup.add(pom);
+      break;
+    }
+    case 'cat_long': {
+      const seg1Geo = trackDisposable(new THREE.BoxGeometry(0.12, 0.12, 0.42));
+      const seg2Geo = trackDisposable(new THREE.BoxGeometry(0.11, 0.36, 0.11));
+      const seg1 = new THREE.Mesh(seg1Geo, furMat);
+      seg1.position.set(0, 0.05, 0.22);
+      seg1.rotation.x = 0.25;
+      seg1.castShadow = true;
+      const seg2 = new THREE.Mesh(seg2Geo, furMat);
+      seg2.position.set(0, 0.24, 0.4);
+      seg2.castShadow = true;
+      tailGroup.add(seg1, seg2);
+      break;
+    }
+    case 'bushy': {
+      const baseGeo = trackDisposable(new THREE.BoxGeometry(0.24, 0.24, 0.46));
+      const tipGeo = trackDisposable(new THREE.BoxGeometry(0.22, 0.22, 0.24));
+      const base = new THREE.Mesh(baseGeo, furMat);
+      base.position.set(0, 0.06, 0.24);
+      base.rotation.x = 0.22;
+      base.castShadow = true;
+      const tip = new THREE.Mesh(tipGeo, skinMat);
+      tip.position.set(0, 0.12, 0.56);
+      tip.rotation.x = 0.22;
+      tip.castShadow = true;
+      tailGroup.add(base, tip);
+      break;
+    }
+    case 'shiba_curl': {
+      const curlGeo = trackDisposable(new THREE.TorusGeometry(0.14, 0.065, 6, 12, Math.PI * 1.5));
+      const curl = new THREE.Mesh(curlGeo, furMat);
+      curl.position.set(0, 0.16, 0.18);
+      curl.rotation.y = Math.PI / 2;
+      curl.castShadow = true;
+      tailGroup.add(curl);
+      break;
+    }
+    case 'dragon_spade': {
+      const tipMat =
+        character.species === 'xiaoyu'
+          ? trackDisposable(
+              new THREE.MeshStandardMaterial({
+                color: 0x7dd3fc,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.4,
+                roughness: 0.25,
+              })
+            )
+          : trackDisposable(
+              new THREE.MeshStandardMaterial({
+                color: 0xfbbf24,
+                metalness: 0.55,
+                roughness: 0.3,
+              })
+            );
+      const baseGeo = trackDisposable(new THREE.BoxGeometry(0.16, 0.16, 0.48));
+      const tipGeo = trackDisposable(new THREE.BoxGeometry(0.2, 0.2, 0.2));
+      const base = new THREE.Mesh(baseGeo, furMat);
+      base.position.set(0, 0.05, 0.25);
+      base.rotation.x = 0.2;
+      base.castShadow = true;
+      const tip = new THREE.Mesh(tipGeo, tipMat);
+      tip.position.set(0, 0.14, 0.52);
+      tip.rotation.x = 0.35;
+      tip.castShadow = true;
+      tailGroup.add(base, tip);
+      break;
+    }
+    case 'raccoon_ringed': {
+      const segGeo = trackDisposable(new THREE.BoxGeometry(0.22, 0.22, 0.15));
+      const tipGeo = trackDisposable(new THREE.BoxGeometry(0.19, 0.19, 0.14));
+      const s1 = new THREE.Mesh(segGeo, furMat);
+      s1.position.set(0, 0.04, 0.14);
+      s1.rotation.x = 0.22;
+      s1.castShadow = true;
+      const s2 = new THREE.Mesh(segGeo, darkMat);
+      s2.position.set(0, 0.09, 0.29);
+      s2.rotation.x = 0.26;
+      s2.castShadow = true;
+      const s3 = new THREE.Mesh(segGeo, furMat);
+      s3.position.set(0, 0.14, 0.44);
+      s3.rotation.x = 0.3;
+      s3.castShadow = true;
+      const s4 = new THREE.Mesh(tipGeo, darkMat);
+      s4.position.set(0, 0.19, 0.58);
+      s4.rotation.x = 0.32;
+      s4.castShadow = true;
+      tailGroup.add(s1, s2, s3, s4);
+      break;
+    }
+    case 'otter_paddle': {
+      const baseGeo = trackDisposable(new THREE.BoxGeometry(0.2, 0.12, 0.48));
+      const tipGeo = trackDisposable(new THREE.BoxGeometry(0.16, 0.09, 0.22));
+      const base = new THREE.Mesh(baseGeo, furMat);
+      base.position.set(0, 0.02, 0.25);
+      base.rotation.x = 0.16;
+      base.castShadow = true;
+      const tip = new THREE.Mesh(tipGeo, skinMat);
+      tip.position.set(0, 0.07, 0.54);
+      tip.rotation.x = 0.2;
+      tip.castShadow = true;
+      tailGroup.add(base, tip);
+      break;
+    }
+    case 'owl_feathers': {
+      const fan1Geo = trackDisposable(new THREE.BoxGeometry(0.3, 0.09, 0.24));
+      const fan2Geo = trackDisposable(new THREE.BoxGeometry(0.22, 0.07, 0.18));
+      const fan1 = new THREE.Mesh(fan1Geo, furMat);
+      fan1.position.set(0, 0.04, 0.14);
+      fan1.rotation.x = -0.32;
+      fan1.castShadow = true;
+      const fan2 = new THREE.Mesh(fan2Geo, skinMat);
+      fan2.position.set(0, 0.01, 0.27);
+      fan2.rotation.x = -0.38;
+      tailGroup.add(fan1, fan2);
+      break;
+    }
+    case 'human_scarf': {
+      // Reserved strictly for character.species === 'human'
+      const ribbonGeo = trackDisposable(new THREE.BoxGeometry(0.18, 0.08, 0.52));
+      const ribbon = new THREE.Mesh(ribbonGeo, outfitMat);
+      ribbon.position.set(0, 0.32, 0.28);
+      tailGroup.add(ribbon);
+      break;
+    }
   }
 
   // --- Energy Shield Bubble (visible when shielded) ---
@@ -872,6 +1312,7 @@ export function FurrySkyRunner3DModal({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const contextLostRef = useRef(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   mutedRef.current = muted;
@@ -971,6 +1412,7 @@ export function FurrySkyRunner3DModal({
     if (!container) return;
 
     setWebglError(null);
+    contextLostRef.current = false;
 
     // Track every allocated geometry and material for guaranteed 100% disposal
     const disposableGeometries = new Set<THREE.BufferGeometry>();
@@ -1774,6 +2216,7 @@ export function FurrySkyRunner3DModal({
     }
 
     function resetAndStartRun() {
+      if (contextLostRef.current) return;
       clearWorldEntities();
       sim.phase = 'playing';
       sim.laneIndex = 1;
@@ -1871,6 +2314,7 @@ export function FurrySkyRunner3DModal({
     }
 
     function handleTogglePause() {
+      if (contextLostRef.current) return;
       if (sim.phase === 'playing') {
         sim.phase = 'paused';
         playSfx(() => soundEngine.playClick());
@@ -2314,6 +2758,7 @@ export function FurrySkyRunner3DModal({
                   showEventToast('碰撞受损！注意闪避', 1.3);
                   if (sim.hearts <= 0) {
                     triggerGameOver();
+                    break;
                   } else {
                     syncHudNow();
                   }
@@ -2329,76 +2774,78 @@ export function FurrySkyRunner3DModal({
         }
 
         // Update Collectibles & Swept-Z Pickup Detection
-        for (let i = collectibles.length - 1; i >= 0; i--) {
-          const col = collectibles[i];
-          const prevZ = col.z;
-          col.z += moveDist;
-          col.y = col.baseY + Math.sin(sim.elapsed * 4.2 + col.bobPhase) * 0.22;
+        if (sim.phase === 'playing') {
+          for (let i = collectibles.length - 1; i >= 0; i--) {
+            const col = collectibles[i];
+            const prevZ = col.z;
+            col.z += moveDist;
+            col.y = col.baseY + Math.sin(sim.elapsed * 4.2 + col.bobPhase) * 0.22;
 
-          // Turbo boost magnetic pull!
-          if (sim.boostActive && col.z > -12 && col.z < 2.2) {
-            col.x += (sim.playerX - col.x) * Math.min(1, dt * 11);
-            col.y += (sim.playerY + 1.0 - col.y) * Math.min(1, dt * 11);
-          }
+            // Turbo boost magnetic pull!
+            if (sim.boostActive && col.z > -12 && col.z < 2.2) {
+              col.x += (sim.playerX - col.x) * Math.min(1, dt * 11);
+              col.y += (sim.playerY + 1.0 - col.y) * Math.min(1, dt * 11);
+            }
 
-          col.mesh.position.set(col.x, col.y, col.z);
-          col.mesh.rotation.y += dt * (col.kind === 'starRing' ? 3.2 : 2.6);
-          if (col.kind === 'honeyCube') {
-            col.mesh.rotation.x += dt * 1.4;
-          }
+            col.mesh.position.set(col.x, col.y, col.z);
+            col.mesh.rotation.y += dt * (col.kind === 'starRing' ? 3.2 : 2.6);
+            if (col.kind === 'honeyCube') {
+              col.mesh.rotation.x += dt * 1.4;
+            }
 
-          if (!col.collected) {
-            const distX = Math.abs(sim.playerX - col.x);
-            const distY = Math.abs(sim.playerY + 0.9 - col.y);
-            if (distX < 1.32 && distY < 1.45 && prevZ <= 1.4 && col.z >= -1.4) {
-              col.collected = true;
+            if (!col.collected) {
+              const distX = Math.abs(sim.playerX - col.x);
+              const distY = Math.abs(sim.playerY + 0.9 - col.y);
+              if (distX < 1.32 && distY < 1.45 && prevZ <= 1.4 && col.z >= -1.4) {
+                col.collected = true;
+                scene.remove(col.mesh);
+                collectibles.splice(i, 1);
+
+                sim.combo += 1;
+                sim.maxCombo = Math.max(sim.maxCombo, sim.combo);
+                sim.comboDecayTimer = 5.5;
+
+                const comboBonus = Math.min(2.5, 1 + sim.combo * 0.08);
+                if (col.kind === 'starRing') {
+                  const pts = Math.round(50 * mult * comboBonus);
+                  sim.score += pts;
+                  if (!sim.boostActive) {
+                    sim.boostCharge = Math.min(100, sim.boostCharge + 7.5);
+                  }
+                  emitBurst(col.x, col.y, col.z, 14, 1.0, 0.85, 0.25);
+                  playSfx(() => soundEngine.playClick());
+                } else if (col.kind === 'honeyCube') {
+                  sim.honeyCrystals += 1;
+                  const pts = Math.round(120 * mult * comboBonus);
+                  sim.score += pts;
+                  if (!sim.boostActive) {
+                    sim.boostCharge = Math.min(100, sim.boostCharge + 14);
+                  }
+                  emitBurst(col.x, col.y, col.z, 20, 1.0, 0.65, 0.12);
+                  playSfx(() => soundEngine.playHeal());
+                  showEventToast('蜜晶 +2 蜜罐币！', 1.1);
+                } else {
+                  // Shield Orb
+                  if (sim.hasShield) {
+                    sim.score += Math.round(180 * mult);
+                    if (!sim.boostActive) sim.boostCharge = Math.min(100, sim.boostCharge + 25);
+                    showEventToast('护盾充能 +180分！', 1.2);
+                  } else {
+                    sim.hasShield = true;
+                    showEventToast('能量护盾已激活！', 1.4);
+                  }
+                  emitBurst(col.x, col.y, col.z, 22, 0.25, 0.9, 1.0);
+                  playSfx(() => soundEngine.playSecretUnlock());
+                  syncHudNow();
+                }
+                continue;
+              }
+            }
+
+            if (col.z > 14) {
               scene.remove(col.mesh);
               collectibles.splice(i, 1);
-
-              sim.combo += 1;
-              sim.maxCombo = Math.max(sim.maxCombo, sim.combo);
-              sim.comboDecayTimer = 5.5;
-
-              const comboBonus = Math.min(2.5, 1 + sim.combo * 0.08);
-              if (col.kind === 'starRing') {
-                const pts = Math.round(50 * mult * comboBonus);
-                sim.score += pts;
-                if (!sim.boostActive) {
-                  sim.boostCharge = Math.min(100, sim.boostCharge + 7.5);
-                }
-                emitBurst(col.x, col.y, col.z, 14, 1.0, 0.85, 0.25);
-                playSfx(() => soundEngine.playClick());
-              } else if (col.kind === 'honeyCube') {
-                sim.honeyCrystals += 1;
-                const pts = Math.round(120 * mult * comboBonus);
-                sim.score += pts;
-                if (!sim.boostActive) {
-                  sim.boostCharge = Math.min(100, sim.boostCharge + 14);
-                }
-                emitBurst(col.x, col.y, col.z, 20, 1.0, 0.65, 0.12);
-                playSfx(() => soundEngine.playHeal());
-                showEventToast('蜜晶 +2 蜜罐币！', 1.1);
-              } else {
-                // Shield Orb
-                if (sim.hasShield) {
-                  sim.score += Math.round(180 * mult);
-                  if (!sim.boostActive) sim.boostCharge = Math.min(100, sim.boostCharge + 25);
-                  showEventToast('护盾充能 +180分！', 1.2);
-                } else {
-                  sim.hasShield = true;
-                  showEventToast('能量护盾已激活！', 1.4);
-                }
-                emitBurst(col.x, col.y, col.z, 22, 0.25, 0.9, 1.0);
-                playSfx(() => soundEngine.playSecretUnlock());
-                syncHudNow();
-              }
-              continue;
             }
-          }
-
-          if (col.z > 14) {
-            scene.remove(col.mesh);
-            collectibles.splice(i, 1);
           }
         }
       } else if (isReady) {
@@ -2523,6 +2970,8 @@ export function FurrySkyRunner3DModal({
     const onContextLost = (e: Event) => {
       e.preventDefault();
       contextLost = true;
+      contextLostRef.current = true;
+      setWebglError('3D 渲染上下文暂时中断，正在等待 GPU 自动恢复…');
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2536,6 +2985,8 @@ export function FurrySkyRunner3DModal({
     const onContextRestored = () => {
       if (destroyed) return;
       contextLost = false;
+      contextLostRef.current = false;
+      setWebglError(null);
       lastTime = performance.now();
       syncFromContainer();
       if (!rafId) {
@@ -2551,6 +3002,7 @@ export function FurrySkyRunner3DModal({
     // Full WebGL & Memory Cleanup on Close / Unmount
     return () => {
       destroyed = true;
+      contextLostRef.current = false;
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2702,7 +3154,7 @@ export function FurrySkyRunner3DModal({
               <button
                 type="button"
                 onClick={() => controlsRef.current.togglePause()}
-                disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+                disabled={Boolean(webglError) || (hud.phase !== 'playing' && hud.phase !== 'paused')}
                 title={hud.phase === 'paused' ? '继续滑翔 (P)' : '暂停游戏 (P)'}
                 className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
               >
@@ -2738,7 +3190,7 @@ export function FurrySkyRunner3DModal({
 
             {/* WebGL Fallback Error */}
             {webglError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/95 p-6 text-center">
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#090814]/95 p-6 text-center">
                 <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
                 <p className="mt-3 max-w-md text-sm font-bold text-rose-300">{webglError}</p>
                 <button
@@ -2752,7 +3204,7 @@ export function FurrySkyRunner3DModal({
             )}
 
             {/* In-Game Floating HUD Overlays (Boost Meter + Toasts) */}
-            {hud.phase === 'playing' && (
+            {hud.phase === 'playing' && !webglError && (
               <>
                 {/* Zone Transition Banner */}
                 {hud.zoneToast && (
@@ -2876,7 +3328,7 @@ export function FurrySkyRunner3DModal({
             )}
 
             {/* Paused Overlay */}
-            {hud.phase === 'paused' && (
+            {hud.phase === 'paused' && !webglError && (
               <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
                 <div className="px-card my-auto flex w-full max-w-sm flex-col items-center bg-[#0e0c1d]/95 px-6 py-4 text-center shadow-[4px_4px_0_0_#070412]">
                   <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#11214a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -2914,7 +3366,7 @@ export function FurrySkyRunner3DModal({
             )}
 
             {/* Game Over Overlay */}
-            {hud.phase === 'gameover' && (
+            {hud.phase === 'gameover' && !webglError && (
               <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-3.5">
                 <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-4 py-3 text-center">
                   <div className="mb-1.5 flex items-center justify-center gap-3">

@@ -21,7 +21,7 @@ import {
   type LanternPoolAnchor,
   type TownSeason,
 } from './townSeason';
-import { hash2d, px, rect } from './pixelRenderer';
+import { bevelRect, hash2d, px, rect } from './pixelRenderer';
 import {
   drawThemedBed,
   drawThemedBookshelf,
@@ -1132,6 +1132,82 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(bedImg, sx, sy, sw, sh, 546, 188, 88, 64);
         }
+      }
+
+      // Render player's saved custom 16×16 pixel mural in ornate carved gallery frame at (548, 38)
+      const mural = getCachedCustomMural();
+      if (mural) {
+        ctx.save();
+        ctx.scale(0.5, 0.5);
+        ctx.imageSmoothingEnabled = false;
+        const fx = 1096;
+        const fy = 76;
+        const frameW = 84;
+        const frameH = 84;
+        const nailX = fx + 42;
+        const nailY = fy - 12;
+
+        // Braided V-shaped hanging wire
+        for (let step = 0; step < 12; step++) {
+          const col = step % 2 === 0 ? '#78350f' : '#b45309';
+          rect(ctx, nailX - step * 2 - 2, nailY + step, 2, 2, col);
+          rect(ctx, nailX + step * 2 + 1, nailY + step, 2, 2, col);
+        }
+        // Brass hanging nail with highlight
+        rect(ctx, nailX - 3, nailY - 3, 6, 6, '#3b1e0a');
+        rect(ctx, nailX - 2, nailY - 2, 4, 4, '#eab308');
+        px(ctx, nailX - 1, nailY - 1, '#fef9c3');
+
+        // Crisp wall drop shadow
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        rect(ctx, fx + 4, fy + 4, frameW, frameH, '#1c0f07');
+        ctx.restore();
+
+        // Sculpted golden-oak gallery molding
+        bevelRect(ctx, fx, fy, frameW, frameH, '#a6652c', '#2b1608');
+        rect(ctx, fx + 3, fy + 3, frameW - 6, frameH - 6, '#c88743');
+        rect(ctx, fx + 5, fy + 5, frameW - 10, frameH - 10, '#6e3d16');
+        // Inner gold-leaf fillet
+        rect(ctx, fx + 6, fy + 6, frameW - 12, frameH - 12, '#eab308');
+        rect(ctx, fx + 6, fy + 6, frameW - 12, 1, '#fef08a');
+        rect(ctx, fx + 6, fy + 6, 1, frameH - 12, '#fef08a');
+        rect(ctx, fx + 8, fy + 8, frameW - 16, frameH - 16, '#713f12');
+
+        // Carved corner gilded rosettes
+        const rosettes = [
+          [fx + 2, fy + 2],
+          [fx + frameW - 7, fy + 2],
+          [fx + 2, fy + frameH - 7],
+          [fx + frameW - 7, fy + frameH - 7],
+        ];
+        for (const [rx0, ry0] of rosettes) {
+          rect(ctx, rx0, ry0, 5, 5, '#713f12');
+          rect(ctx, rx0 + 1, ry0 + 1, 3, 3, '#facc15');
+          px(ctx, rx0 + 1, ry0 + 1, '#fef9c3');
+        }
+
+        // Warm museum linen mat (66×66)
+        rect(ctx, fx + 9, fy + 9, frameW - 18, frameH - 18, '#faf3e3');
+        rect(ctx, fx + 9, fy + 9, frameW - 18, 1, '#d6c5a3');
+        rect(ctx, fx + 9, fy + 9, 1, frameH - 18, '#d6c5a3');
+
+        // Crisp 16×16 pixel mural artwork (4×4 native px per cell when MURAL_SIZE=16)
+        const safeSize = Math.max(1, MURAL_SIZE);
+        const cellPx = Math.max(1, Math.floor(64 / safeSize));
+        const artSpan = cellPx * safeSize;
+        const ax = fx + Math.floor((frameW - artSpan) / 2);
+        const ay = fy + Math.floor((frameH - artSpan) / 2);
+        rect(ctx, ax, ay, artSpan, artSpan, '#fffaf0');
+        for (let idx = 0; idx < mural.length; idx++) {
+          const col = mural[idx];
+          if (!col) continue;
+          const colX = ax + (idx % safeSize) * cellPx;
+          const colY = ay + Math.floor(idx / safeSize) * cellPx;
+          ctx.fillStyle = col;
+          ctx.fillRect(colX, colY, cellPx, cellPx);
+        }
+        ctx.restore();
       }
 
       // Subtle evening veil when the room lamp is switched off

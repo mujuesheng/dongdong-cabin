@@ -56,6 +56,7 @@ import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalD
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
+import { getLivingWorldSnapshot } from '../lib/livingNpcSchedule';
 import {
   FRIEND_CAMEO_CHANGED_EVENT,
   isFriendCameoDiscovered,
@@ -432,7 +433,10 @@ export function PixelAuroraTown({
     preloadNb3Sprites(['town_xiaoyu', 'town_ramian_bluepanda', 'town_lingxun', 'town_dongdong']);
     const syncXiaoYu = () => {
       const xy = xiaoyuRef.current;
-      if (character.species !== 'xiaoyu') {
+      const scheduledHere = getLivingWorldSnapshot(skyMode).xiaoyuLocation === 'aurora_town';
+      const questPinned = Boolean(matchActiveMainStoryNpc('aurora', 'npc_xiaoyu'));
+      const shouldBeActive = character.species !== 'xiaoyu' && (scheduledHere || questPinned);
+      if (shouldBeActive) {
         if (!xy.active) {
           const safe = findNearestWalkable(376, 294, AURORA_COLLISION, 80) ?? { x: 376, y: 294 };
           xy.x = safe.x;
@@ -459,11 +463,15 @@ export function PixelAuroraTown({
     };
     syncXiaoYu();
     syncCameos();
+    const xiaoyuScheduleTimer = window.setInterval(syncXiaoYu, 55000);
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
     return () => {
+      window.clearInterval(xiaoyuScheduleTimer);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
     };
-  }, [character.species]);
+  }, [character.species, skyMode]);
 
   const hoveredIdRef = useRef<string | null>(null);
   const exploreStateRef = useRef<AuroraExploreState>(exploreState);
@@ -2004,10 +2012,13 @@ export function PixelAuroraTown({
           }
           drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
 
-          // 3. Foreground falling snowflakes, glittering frost dust & physical VFX
-          if (!reducedMotion && weatherParticlesEnabledRef.current) {
-            renderAuroraForegroundParticles(ctx, now, skyModeRef.current);
-          }
+          // 3. Foreground corner trees (always drawn!) + falling snowflakes & glittering frost dust
+          renderAuroraForegroundParticles(
+            ctx,
+            now,
+            skyModeRef.current,
+            !reducedMotion && weatherParticlesEnabledRef.current
+          );
           vfxRef.current.render(ctx, tSec);
         }
       }

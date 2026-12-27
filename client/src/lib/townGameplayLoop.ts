@@ -23,7 +23,10 @@ import {
 } from './townCooking';
 import {
   FRIEND_BOND_PROFILES,
+  FRIEND_BOND_THRESHOLDS,
   FRIEND_KEEPSAKES,
+  getFriendBondTierTitle,
+  getFriendDishGiftReaction,
   loadFriendBondState,
   resolveFriendBondId,
   saveFriendBondState,
@@ -1431,11 +1434,25 @@ export function giftCookedDishToFriend(
     };
   }
 
+  const computeBondLevelFromXp = (xp: number): number => {
+    const safeXp = Math.max(0, Math.floor(xp));
+    let level = 1;
+    for (let i = FRIEND_BOND_THRESHOLDS.length - 1; i >= 0; i--) {
+      if (safeXp >= FRIEND_BOND_THRESHOLDS[i]) {
+        level = i + 1;
+        break;
+      }
+    }
+    return level;
+  };
+
   const bondState = loadFriendBondState();
   const prevRec = bondState[canonicalId] ?? { xp: 0, giftsGiven: 0 };
+  const prevLevel = computeBondLevelFromXp(prevRec.xp);
+  const nextXp = prevRec.xp + xpGained;
   bondState[canonicalId] = {
     ...prevRec,
-    xp: prevRec.xp + xpGained,
+    xp: nextXp,
     giftsGiven: prevRec.giftsGiven + 1,
     lastGiftAt: Date.now(),
   };
@@ -1454,10 +1471,26 @@ export function giftCookedDishToFriend(
 
   decrementCookedPantryCount(recipeId, 1);
 
+  const nextLevel = computeBondLevelFromXp(nextXp);
+  const leveledUp = nextLevel > prevLevel;
+  const reachedMaxNow = leveledUp && nextLevel >= FRIEND_BOND_THRESHOLDS.length;
   const profile = FRIEND_BOND_PROFILES[canonicalId];
-  const reply = isFavorite
-    ? `天呐，你竟然亲手做了我最念叨的「${recipe.name}」！这火候与香气简直绝了，${profile.shortName}的专属被动特权都干劲十足！（羁绊 +${xpGained}）`
-    : `哇，是你亲手在像素厨房烹制的「${recipe.name}」！还带着锅气与暖意，谢谢你的用心！（羁绊 +${xpGained}）`;
+  const baseReply = getFriendDishGiftReaction(canonicalId, recipe.name, {
+    isFavorite,
+    xpGained,
+  });
+
+  let reply = baseReply;
+  if (reachedMaxNow) {
+    reply = `${baseReply} ★【羁绊满级 Lv.5 · 解锁金色称号「${profile.maxBondTitle}」】${profile.maxBondQuote}`;
+  } else if (leveledUp) {
+    const tierTitle = getFriendBondTierTitle(canonicalId, nextLevel);
+    const milestoneQuote =
+      nextLevel === 2 || nextLevel === 3 || nextLevel === 4
+        ? profile.tierMilestones[nextLevel]
+        : `与${profile.shortName}的默契更深一层！`;
+    reply = `${baseReply} ★【羁绊升级 Lv.${nextLevel} · ${tierTitle}】${milestoneQuote}`;
+  }
 
   return { ok: true, isFavorite, xpGained, reply, recipeName: recipe.name };
 }

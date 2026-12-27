@@ -1777,15 +1777,21 @@ export function claimInteriorNpcDailyGift(
   }
 
   claimed[npcId] = true;
+  let persisted = false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(
         INTERIOR_NPC_GIFT_KEY,
         JSON.stringify({ date: today, claimed })
       );
+      persisted = true;
     }
   } catch {
     // ignore storage error
+  }
+
+  if (!persisted) {
+    return { granted: false, coinsEarned: 0, coinsTotal: getTownHoneyCoins() };
   }
 
   const coinsTotal = addTownHoneyCoins(coins);

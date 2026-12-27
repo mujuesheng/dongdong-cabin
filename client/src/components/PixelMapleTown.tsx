@@ -1673,10 +1673,14 @@ export function PixelMapleTown({
           }
           drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
 
-          // 3. Foreground drifting crimson & gold maple leaves, tree-shake shower, amber fireflies & VFX
-          if (!reducedMotion && weatherParticlesEnabledRef.current) {
-            renderMapleForegroundParticles(ctx, now, skyModeRef.current, burstLeavesRef.current);
-          }
+          // 3. Foreground corner autumn maples (always drawn!) + drifting maple leaves & amber fireflies
+          renderMapleForegroundParticles(
+            ctx,
+            now,
+            skyModeRef.current,
+            burstLeavesRef.current,
+            !reducedMotion && weatherParticlesEnabledRef.current
+          );
           vfxRef.current.render(ctx, tSec);
         }
       }

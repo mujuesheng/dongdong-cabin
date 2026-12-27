@@ -696,12 +696,12 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
   {
     id: 'patrolling_npcs',
     icon: 'paw',
-    title: '巡游居民：狐狸掌柜与柯基教官',
+    title: '六大户外区域：十二位常驻居民巡游',
     tag: '每日见面礼',
-    body: '狐狸掌柜阿东与柯基教官每天都会在庭院、夜市、森林站台、温泉与鱼塘间悠闲巡游。点击他们不仅能听见随场景变化的趣闻，每日首次问候还会送上 +10 蜜罐币！',
+    body: '小镇六大户外区域（庭院、夜市、森林站台、温泉、鱼塘与农场）常驻着 12 位各具性格的巡游居民与亲友。点击他们不仅能听见随场景与时段变化的趣闻，每日首次问候还会送上 +10 蜜罐币！',
     hint: '小贴士：不同区域与时段触发的对话与快捷推荐按钮都会不一样哦。',
-    jumpZone: 'market',
-    jumpLabel: '去夜市偶遇',
+    jumpZone: 'yard',
+    jumpLabel: '去庭院偶遇',
   },
   {
     id: 'attic_404_door',
@@ -1072,7 +1072,7 @@ export function TownDailyNewsModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  const now = useMemo(() => new Date(), [open]);
+  const now = useMemo(() => new Date(), [open, snapshot.todayKey, headlineTick]);
   const formattedDate = useMemo(() => formatChineseDateWithWeekday(now), [now]);
   const issueNumber = useMemo(() => computeIssueNumber(now), [now]);
   const weatherTip = useMemo(() => getTimeOfDayWeatherTip(now), [now]);

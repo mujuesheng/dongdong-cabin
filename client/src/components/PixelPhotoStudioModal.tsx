@@ -10,6 +10,7 @@ import {
   type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
+import { drawWorldCharacter } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import {
@@ -439,7 +440,11 @@ function encodeCompressedThumbnail(
   try {
     const oCtx = out.getContext('2d');
     if (!oCtx) {
-      return sourceCanvas.toDataURL('image/jpeg', quality);
+      try {
+        return sourceCanvas.toDataURL('image/jpeg', quality);
+      } catch {
+        return '';
+      }
     }
     oCtx.imageSmoothingEnabled = false;
     oCtx.drawImage(sourceCanvas, 0, 0, out.width, out.height);
@@ -452,7 +457,13 @@ function encodeCompressedThumbnail(
     } catch {
       // fallback to jpeg below
     }
-    return out.toDataURL('image/jpeg', quality);
+    try {
+      return out.toDataURL('image/jpeg', quality);
+    } catch {
+      return '';
+    }
+  } catch {
+    return '';
   } finally {
     out.width = 0;
     out.height = 0;
@@ -473,12 +484,14 @@ function persistPhotoAlbum(
     let working = [...capped];
     if (sourceCanvas && working.length > 0) {
       const compactUrl = encodeCompressedThumbnail(sourceCanvas, 0.75, 0.68);
-      working[0] = { ...working[0], imageDataUrl: compactUrl };
-      try {
-        localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(working));
-        return { savedList: working, trimmedOld: 0, ok: true };
-      } catch {
-        // continue to fallback #2
+      if (compactUrl) {
+        working[0] = { ...working[0], imageDataUrl: compactUrl };
+        try {
+          localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(working));
+          return { savedList: working, trimmedOld: 0, ok: true };
+        } catch {
+          // continue to fallback #2
+        }
       }
     }
 
@@ -498,12 +511,14 @@ function persistPhotoAlbum(
     // Final ultra-compact fallback for single photo
     if (sourceCanvas && working.length === 1) {
       const tinyUrl = encodeCompressedThumbnail(sourceCanvas, 0.6, 0.58);
-      working = [{ ...working[0], imageDataUrl: tinyUrl }];
-      try {
-        localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(working));
-        return { savedList: working, trimmedOld, ok: true };
-      } catch {
-        // storage completely blocked
+      if (tinyUrl) {
+        working = [{ ...working[0], imageDataUrl: tinyUrl }];
+        try {
+          localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(working));
+          return { savedList: working, trimmedOld, ok: true };
+        } catch {
+          // storage completely blocked
+        }
       }
     }
 
@@ -1462,8 +1477,19 @@ function renderFramedPolaroid({
       phaseShiftMs = 0
     ) => {
       const t = animTimeMs + phaseShiftMs;
-      if (activePose === 'idle') {
-        drawNb3Sprite(ctx, spriteId, x, footY, {
+      let drew = false;
+      if (activePose !== 'idle') {
+        drew = drawNb3ActionPose(ctx, actionId, activePose as Nb3ActionPose, x, footY, {
+          facing,
+          scale,
+          drawShadow: !isSeated,
+          timeMs: t,
+          breathe: activePose !== 'dance_b',
+          characterConfig: cfg,
+        });
+      }
+      if (!drew) {
+        drew = drawNb3Sprite(ctx, spriteId, x, footY, {
           facing,
           moving: false,
           timeMs: t,
@@ -1472,15 +1498,14 @@ function renderFramedPolaroid({
           entityKey: `photo_${spriteId}`,
           characterConfig: cfg,
         });
-      } else {
-        drawNb3ActionPose(ctx, actionId, activePose as Nb3ActionPose, x, footY, {
-          facing,
-          scale,
-          drawShadow: !isSeated,
-          timeMs: t,
-          breathe: activePose !== 'dance_b',
-          characterConfig: cfg,
-        });
+      }
+      if (!drew && cfg) {
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(footY));
+        ctx.scale(scale, scale);
+        ctx.imageSmoothingEnabled = false;
+        drawWorldCharacter(ctx, 0, 0, cfg, facing, false, t);
+        ctx.restore();
       }
     };
 
@@ -1778,7 +1803,9 @@ export function PixelPhotoStudioModal({
 
     renderFramedPolaroid({
       ctx,
-      image: poseImage ?? loadedImageRef.current,
+      image:
+        (poseImage && poseImage.width > 0 && poseImage.height > 0 ? poseImage : null) ??
+        loadedImageRef.current,
       frame,
       stamp,
       season: townSeason,
@@ -1916,6 +1943,11 @@ export function PixelPhotoStudioModal({
     if (!canvas) return;
 
     const compressedDataUrl = encodeCompressedThumbnail(canvas, 1, 0.82);
+    if (!compressedDataUrl) {
+      soundEngine.playHurt();
+      showNotice('当前照片画面无法编码保存，请稍后重试');
+      return;
+    }
     const newItem: SavedPhotoItem = {
       id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       imageDataUrl: compressedDataUrl,
@@ -1966,13 +1998,18 @@ export function PixelPhotoStudioModal({
   const handleDownloadCurrentPng = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    soundEngine.playHeal();
-    const pngUrl = canvas.toDataURL('image/png');
-    triggerPngDownload(
-      pngUrl,
-      `${EDITION.isPureGame ? 'furry-town' : 'dongdong-town'}-${frame}-${formattedDates.fileStamp}.png`
-    );
-    showNotice('高清 760×520 PNG 已开始下载');
+    try {
+      const pngUrl = canvas.toDataURL('image/png');
+      soundEngine.playHeal();
+      triggerPngDownload(
+        pngUrl,
+        `${EDITION.isPureGame ? 'furry-town' : 'dongdong-town'}-${frame}-${formattedDates.fileStamp}.png`
+      );
+      showNotice('高清 760×520 PNG 已开始下载');
+    } catch {
+      soundEngine.playHurt();
+      showNotice('高清 PNG 导出失败，请稍后重试');
+    }
   }, [formattedDates.fileStamp, frame, showNotice]);
 
   const handleDeletePhoto = useCallback(

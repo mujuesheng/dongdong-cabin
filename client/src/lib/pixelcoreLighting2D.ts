@@ -220,7 +220,11 @@ function getOrBuildLightPoolSprite(
   off.width = cw;
   off.height = ch;
   const c = off.getContext('2d');
-  if (!c) return null;
+  if (!c) {
+    off.width = 0;
+    off.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
   c.globalCompositeOperation = 'lighter';
 

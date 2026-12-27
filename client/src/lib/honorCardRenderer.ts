@@ -26,6 +26,7 @@ import {
   formatRunDuration,
   loadDungeonClearRecords,
 } from './dungeonClearRecords';
+import { loadHallOfGodsRecords } from './hallOfGods';
 import {
   drawWorldCharacter,
   drawWorldPet,
@@ -39,7 +40,6 @@ import { getFriendBondSummary } from './friendBonding';
 const CARD_W = 960;
 const CARD_H = 540;
 
-const HALL_OF_GODS_KEY = 'dongdong_hall_of_gods_v1';
 const FRIEND_BONDING_KEY = 'dongdong_friend_bonding_v1';
 const ENDLESS_BEST_FLOOR_KEY = 'dongdong_endless_tower_best_v1';
 const BOSS_RUSH_CLEARS_KEY = 'dongdong_boss_rush_clears_v1';
@@ -137,106 +137,45 @@ function readHallOfGodsStats(): HallOfGodsSnapshot {
     radiant: 0,
     statueTiers: new Array(TOTAL_HALL_OF_GODS_STATUES).fill(0),
   };
-  const parsed = safeJsonParse(safeGetItem(HALL_OF_GODS_KEY));
-  if (!parsed || typeof parsed !== 'object') return empty;
 
-  let entries: unknown[] = [];
-  if (Array.isArray(parsed)) {
-    entries = parsed;
-  } else {
-    const root = parsed as Record<string, unknown>;
-    const container =
-      root.records ?? root.statues ?? root.bosses ?? root.entries ?? root.tiers ?? root;
-    if (Array.isArray(container)) {
-      entries = container;
-    } else if (container && typeof container === 'object') {
-      const skipKeys = new Set([
-        'version',
-        'v',
-        'updatedAt',
-        'lastUpdated',
-        'totalClears',
-        'selectedBossId',
-      ]);
-      for (const [k, v] of Object.entries(container as Record<string, unknown>)) {
-        if (skipKeys.has(k)) continue;
-        entries.push(v);
+  try {
+    const records = loadHallOfGodsRecords();
+    let attuned = 0;
+    let ascended = 0;
+    let radiant = 0;
+    const tiers: number[] = [];
+
+    for (const rec of Object.values(records)) {
+      if (rec.radiant) {
+        radiant += 1;
+        ascended += 1;
+        attuned += 1;
+        tiers.push(3);
+      } else if (rec.ascended) {
+        ascended += 1;
+        attuned += 1;
+        tiers.push(2);
+      } else if (rec.attuned) {
+        attuned += 1;
+        tiers.push(1);
       }
     }
-  }
 
-  let attuned = 0;
-  let ascended = 0;
-  let radiant = 0;
-  const tiers: number[] = [];
-
-  for (const item of entries) {
-    let hasAttuned = false;
-    let hasAscended = false;
-    let hasRadiant = false;
-
-    if (typeof item === 'string') {
-      const lower = item.toLowerCase();
-      if (lower === 'radiant') hasRadiant = true;
-      else if (lower === 'ascended') hasAscended = true;
-      else if (lower === 'attuned') hasAttuned = true;
-    } else if (typeof item === 'number' && Number.isFinite(item)) {
-      if (item >= 3) hasRadiant = true;
-      else if (item >= 2) hasAscended = true;
-      else if (item >= 1) hasAttuned = true;
-    } else if (item && typeof item === 'object' && !Array.isArray(item)) {
-      const rec = item as Record<string, unknown>;
-      const tierStr = String(
-        rec.highestTier ?? rec.bestTier ?? rec.tier ?? rec.rank ?? ''
-      ).toLowerCase();
-      const tierNum = asNonNegInt(rec.tierLevel ?? rec.bestTierLevel ?? 0);
-
-      hasRadiant =
-        Boolean(rec.radiant) ||
-        asNonNegInt(rec.radiantClears) > 0 ||
-        tierStr === 'radiant' ||
-        tierNum >= 3;
-      hasAscended =
-        hasRadiant ||
-        Boolean(rec.ascended) ||
-        asNonNegInt(rec.ascendedClears) > 0 ||
-        tierStr === 'ascended' ||
-        tierNum >= 2;
-      hasAttuned =
-        hasAscended ||
-        Boolean(rec.attuned) ||
-        asNonNegInt(rec.attunedClears) > 0 ||
-        tierStr === 'attuned' ||
-        tierNum >= 1;
+    tiers.sort((a, b) => b - a);
+    const statueTiers = new Array(TOTAL_HALL_OF_GODS_STATUES).fill(0);
+    for (let i = 0; i < Math.min(tiers.length, TOTAL_HALL_OF_GODS_STATUES); i++) {
+      statueTiers[i] = tiers[i];
     }
 
-    if (hasRadiant) {
-      radiant += 1;
-      ascended += 1;
-      attuned += 1;
-      tiers.push(3);
-    } else if (hasAscended) {
-      ascended += 1;
-      attuned += 1;
-      tiers.push(2);
-    } else if (hasAttuned) {
-      attuned += 1;
-      tiers.push(1);
-    }
+    return {
+      attuned: Math.min(TOTAL_HALL_OF_GODS_STATUES, attuned),
+      ascended: Math.min(TOTAL_HALL_OF_GODS_STATUES, ascended),
+      radiant: Math.min(TOTAL_HALL_OF_GODS_STATUES, radiant),
+      statueTiers,
+    };
+  } catch {
+    return empty;
   }
-
-  tiers.sort((a, b) => b - a);
-  const statueTiers = new Array(TOTAL_HALL_OF_GODS_STATUES).fill(0);
-  for (let i = 0; i < Math.min(tiers.length, TOTAL_HALL_OF_GODS_STATUES); i++) {
-    statueTiers[i] = tiers[i];
-  }
-
-  return {
-    attuned: Math.min(TOTAL_HALL_OF_GODS_STATUES, attuned),
-    ascended: Math.min(TOTAL_HALL_OF_GODS_STATUES, ascended),
-    radiant: Math.min(TOTAL_HALL_OF_GODS_STATUES, radiant),
-    statueTiers,
-  };
 }
 
 function readFriendBondingStats(): FriendBondingSnapshot {
@@ -1366,20 +1305,27 @@ export function renderHonorCardDataUrl(): string {
   canvas.width = CARD_W;
   canvas.height = CARD_H;
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
 
-  // Strictly crisp integer pixel mode (ZERO shadowBlur)
-  ctx.imageSmoothingEnabled = false;
+    // Strictly crisp integer pixel mode (ZERO shadowBlur)
+    ctx.imageSmoothingEnabled = false;
 
-  drawBackgroundTwilight(ctx);
-  drawGoldenDoubleBorder(ctx);
-  drawHeaderBanner(ctx, snap);
-  drawAvatarIdentityPanel(ctx, snap);
-  drawStatCardsGrid(ctx, snap);
-  drawBindingSealsFooter(ctx, snap);
+    drawBackgroundTwilight(ctx);
+    drawGoldenDoubleBorder(ctx);
+    drawHeaderBanner(ctx, snap);
+    drawAvatarIdentityPanel(ctx, snap);
+    drawStatCardsGrid(ctx, snap);
+    drawBindingSealsFooter(ctx, snap);
 
-  return canvas.toDataURL('image/png');
+    return canvas.toDataURL('image/png');
+  } catch {
+    return '';
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 /**

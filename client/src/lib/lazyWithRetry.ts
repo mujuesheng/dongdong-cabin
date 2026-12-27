@@ -9,10 +9,29 @@ import {
 } from 'react';
 
 const RETRY_BACKOFF_MS = 350;
+const ATTEMPT_TIMEOUT_MS = 20_000;
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
+  });
+}
+
+function withTimeout<R>(promise: Promise<R>, timeoutMs: number): Promise<R> {
+  return new Promise<R>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Lazy chunk load timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
   });
 }
 
@@ -39,7 +58,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
       const totalAttempts = Math.max(0, Math.floor(retries)) + 1;
       for (let attempt = 0; attempt < totalAttempts; attempt += 1) {
         try {
-          return await factory();
+          return await withTimeout(factory(), ATTEMPT_TIMEOUT_MS);
         } catch (err) {
           lastError = err;
           if (attempt + 1 < totalAttempts) {

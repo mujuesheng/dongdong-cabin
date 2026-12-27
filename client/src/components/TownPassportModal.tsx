@@ -500,8 +500,10 @@ export function TownPassportModal({
   useEffect(() => {
     if (!open) {
       setReplayCameo(null);
+      setMemoryFriendId(null);
       return;
     }
+    setSelectedStoryRegion(getCurrentActiveStoryNode()?.regionId ?? 'valley');
     refreshProfile();
 
     const handleRefresh = () => {

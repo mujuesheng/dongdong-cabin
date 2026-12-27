@@ -1197,6 +1197,7 @@ export interface SeasideRenderState {
   diggingPoolIndex?: number | null;
   lighthouseCleared?: boolean;
   reducedMotion?: boolean;
+  extraActors?: ReadonlyArray<{ y: number; draw: () => void }>;
 }
 
 /**
@@ -1663,7 +1664,9 @@ function drawOceanAndWaves(
             ? '#f4a282'
             : '#67d4e8';
     for (let i = 0; i < 16; i++) {
-      const wx = ((i * 44 + (layer % 2) * 19 + t * speed * (layer % 2 === 0 ? 1 : -0.65)) % (SEASIDE_W + 40)) - 20;
+      const span = SEASIDE_W + 40;
+      const rawWx = i * 44 + (layer % 2) * 19 + t * speed * (layer % 2 === 0 ? 1 : -0.65);
+      const wx = (((rawWx % span) + span) % span) - 20;
       const wy = baseY + Math.sin(t * 2.1 + i * 0.8 + layer) * 1.6;
       const wLen = 10 + (i % 3) * 5;
       fillR(ctx, wx, wy, wLen, 1.5, crestColor);
@@ -4511,6 +4514,11 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       },
     },
   ];
+  if (state.extraActors && state.extraActors.length > 0) {
+    for (const extra of state.extraActors) {
+      actors.push(extra);
+    }
+  }
   actors.sort((a, b) => a.y - b.y);
   for (const actor of actors) {
     actor.draw();

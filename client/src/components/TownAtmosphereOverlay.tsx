@@ -427,6 +427,10 @@ export function TownAtmosphereOverlay({
     let lastTs = performance.now();
 
     const draw = (now: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       rafId = window.requestAnimationFrame(draw);
       if (document.visibilityState !== 'visible') {
         lastTs = now;
@@ -530,9 +534,28 @@ export function TownAtmosphereOverlay({
       ctx.globalAlpha = 1;
     };
 
-    rafId = window.requestAnimationFrame(draw);
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(draw);
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
   }, [isOutdoor, weatherParticlesEnabled, reducedMotion, kind, skyMode]);
 

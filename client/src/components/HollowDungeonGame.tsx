@@ -155,6 +155,7 @@ import {
 } from '../lib/webgl2/webgl2Config';
 import {
   buildDungeonBiomeLut,
+  isWebGL2SurfaceActive,
   setWebGL2LutOverride,
   setWebGL2ManualTransition,
   triggerWebGL2Reveal,
@@ -3939,7 +3940,7 @@ export function HollowDungeonGame({
     setRoomId(nextId);
     // Sync LutLight2D biome palette ramp + trigger crisp Universal-Transition-Shader reveal on room entry!
     setWebGL2LutOverride(canvasRef.current, buildDungeonBiomeLut(map.biome.palette, def.kind));
-    if (!sim.floorTransition && webgl2EnabledRef.current) {
+    if (!sim.floorTransition && webgl2EnabledRef.current && isWebGL2SurfaceActive(canvasRef.current)) {
       const trPreset = pickRoomTransitionPreset(def.kind, map.biome.palette.midAccent);
       triggerWebGL2Reveal(canvasRef.current, {
         style: trPreset.style,
@@ -17858,7 +17859,7 @@ export function HollowDungeonGame({
         const maxR = Math.hypot(VIEW_W, VIEW_H);
         const cxPlayer = Math.max(40, Math.min(VIEW_W - 40, sim.px - camX));
         const cyPlayer = Math.max(40, Math.min(VIEW_H - 40, sim.py - 18 - camY));
-        const useWebglShader = webgl2EnabledRef.current;
+        const useWebglShader = webgl2EnabledRef.current && isWebGL2SurfaceActive(canvasRef.current);
 
         ctx.save();
         if (ft.elapsedMs < ft.closeMs) {

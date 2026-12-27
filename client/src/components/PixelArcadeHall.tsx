@@ -68,8 +68,8 @@ export interface PixelArcadeHallProps {
   equippedTitleLabel?: string;
 }
 
-// 1280x720 collision geometry matching Tier B floor islands & Tier C study desks
-const ARCADE_HALL_COLLISION: ZoneCollisionMap = {
+// 1280x720 collision geometry matching Tier B floor islands, Tier C study desks & optional Champion Trophy Kiosk
+const BASE_ARCADE_HALL_COLLISION: ZoneCollisionMap = {
   bounds: { x: 40, y: 274, w: 1200, h: 406 },
   blocked: [
     // Tier B central floor islands (1280×720 space)
@@ -88,6 +88,19 @@ const ARCADE_HALL_COLLISION: ZoneCollisionMap = {
       : []),
   ],
 };
+
+const TROPHY_KIOSK_ARCADE_HALL_COLLISION: ZoneCollisionMap = {
+  bounds: BASE_ARCADE_HALL_COLLISION.bounds,
+  blocked: [
+    ...BASE_ARCADE_HALL_COLLISION.blocked,
+    // Champion Trophy Kiosk in lower-right honor corner (prevents walk-through & Z-pop)
+    { x: 1164, y: 584, w: 76, h: 90 },
+  ],
+};
+
+function getArcadeHallCollision(hasTrophyKiosk: boolean): ZoneCollisionMap {
+  return hasTrophyKiosk ? TROPHY_KIOSK_ARCADE_HALL_COLLISION : BASE_ARCADE_HALL_COLLISION;
+}
 
 function getDepthLayerForY(y: number): ArcadeDepthLayer {
   // Midpoint cutoffs inside Tier B (blocked y=386..484) and Tier C (blocked y=584..680)
@@ -465,9 +478,10 @@ export function PixelArcadeHall({
 
   const navigateToPoint = (tx: number, ty: number) => {
     const av = avatarRef.current;
-    const safeGoal = findNearestWalkable(tx, ty, ARCADE_HALL_COLLISION, 140);
+    const colMap = getArcadeHallCollision(stateRef.current.hasTrophyKiosk);
+    const safeGoal = findNearestWalkable(tx, ty, colMap, 140);
     if (!safeGoal) return;
-    const path = computeWalkPath(av.x, av.y, safeGoal.x, safeGoal.y, ARCADE_HALL_COLLISION, 16);
+    const path = computeWalkPath(av.x, av.y, safeGoal.x, safeGoal.y, colMap, 16);
     pathQueueRef.current = path.length > 0 ? path : [safeGoal];
   };
 
@@ -688,6 +702,7 @@ export function PixelArcadeHall({
         if (pendingStationRef.current) pendingStationRef.current = null;
         av.moving = false;
       } else {
+        const colMap = getArcadeHallCollision(s.hasTrophyKiosk);
         let vx = 0;
         let vy = 0;
         if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
@@ -700,7 +715,7 @@ export function PixelArcadeHall({
           const speed = 5.4 * frameScale;
           const dx = (vx / len) * speed;
           const dy = (vy / len) * speed;
-          const res = moveWithCollision(av.x, av.y, dx, dy, ARCADE_HALL_COLLISION);
+          const res = moveWithCollision(av.x, av.y, dx, dy, colMap);
           av.x = res.x;
           av.y = res.y;
           if (vx < 0) av.facing = 'left';
@@ -723,7 +738,7 @@ export function PixelArcadeHall({
               av.y,
               (tx / dist) * step,
               (ty / dist) * step,
-              ARCADE_HALL_COLLISION
+              colMap
             );
             av.x = res.x;
             av.y = res.y;
@@ -732,7 +747,7 @@ export function PixelArcadeHall({
             if (!res.moved) {
               const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
               const reroute = finalGoal
-                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, ARCADE_HALL_COLLISION, 16)
+                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, colMap, 16)
                 : [];
               if (reroute.length > 0 && Math.hypot(reroute[0]!.x - wp.x, reroute[0]!.y - wp.y) > 4) {
                 pathQueueRef.current = reroute;
@@ -763,6 +778,7 @@ export function PixelArcadeHall({
       }
 
       // 2. Companion Pet AI (dt-normalized follow & aisle wander with collision)
+      const petColMap = getArcadeHallCollision(s.hasTrophyKiosk);
       const now = Date.now();
       const petCheering = timeMs < petHeartUntilRef.current;
       const distToPlayer = Math.hypot(av.x - pt.x, av.y - pt.y);
@@ -785,7 +801,7 @@ export function PixelArcadeHall({
             pt.y,
             (pdx / dist) * followStep,
             (pdy / dist) * followStep,
-            ARCADE_HALL_COLLISION
+            petColMap
           );
           pt.x = pres.x;
           pt.y = pres.y;
@@ -802,7 +818,7 @@ export function PixelArcadeHall({
           } else {
             const rx = Math.max(80, Math.min(1200, av.x + (Math.random() - 0.5) * 260));
             const ry = Math.random() < 0.55 ? 292 + Math.random() * 54 : 504 + Math.random() * 44;
-            if (isPositionWalkable(rx, ry, ARCADE_HALL_COLLISION)) {
+            if (isPositionWalkable(rx, ry, petColMap)) {
               petTargetRef.current = { x: rx, y: ry };
             }
           }
@@ -822,7 +838,7 @@ export function PixelArcadeHall({
               pt.y,
               (pdx / dist) * wanderStep,
               (pdy / dist) * wanderStep,
-              ARCADE_HALL_COLLISION
+              petColMap
             );
             pt.x = pres.x;
             pt.y = pres.y;

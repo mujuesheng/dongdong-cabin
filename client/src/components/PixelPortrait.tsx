@@ -407,7 +407,7 @@ const FRIEND_PROCEDURAL_PALETTES: Record<PortraitFriendId, ProceduralPortraitPal
     eye: '#0f172a',
     outfit: '#0284c7',
     outfitAccent: '#e0f2fe',
-    style: 'shark',
+    style: 'fox',
   },
   mingsu: {
     bgTop: '#0f172a',
@@ -448,14 +448,14 @@ const FRIEND_PROCEDURAL_PALETTES: Record<PortraitFriendId, ProceduralPortraitPal
   ramian: {
     bgTop: '#3b1d0c',
     bgBottom: '#5c2d12',
-    furMain: '#fbbf24',
-    furShade: '#b45309',
-    furLight: '#fffbeb',
-    earInner: '#fcd34d',
+    furMain: '#38bdf8',
+    furShade: '#1d4ed8',
+    furLight: '#f0f9ff',
+    earInner: '#bae6fd',
     eye: '#1c1917',
     outfit: '#991b1b',
     outfitAccent: '#fef08a',
-    style: 'shiba',
+    style: 'bear',
   },
   rf_cui: {
     bgTop: '#11183b',

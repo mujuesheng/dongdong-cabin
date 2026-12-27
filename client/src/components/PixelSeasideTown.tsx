@@ -1802,31 +1802,6 @@ export function PixelSeasideTown({
         const ctx = shot?.ctx ?? canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
-          renderSeasideTownScene(ctx, {
-            timeMs: now,
-            skyMode: skyModeRef.current,
-            season: seasonRef.current,
-            // Hide default standing player & pet inside renderSeasideTownScene so we Y-sort
-            // drawInteractiveWorldCharacter, companion pet & boardwalk café/bell props seamlessly!
-            playerX: -200,
-            playerY: -200,
-            playerFacing: av.facing,
-            playerMoving: av.moving,
-            character: characterRef.current,
-            petX: -200,
-            petY: -200,
-            petFacing: pt.facing,
-            petState: pt.state,
-            pet: petConfigRef.current,
-            petBubbleText: null,
-            activeEmote: null,
-            hoveredId: hoveredIdRef.current,
-            diggingPoolIndex: diggingPoolRef.current,
-            lighthouseCleared: lighthouseClearedRef.current,
-          });
-
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
 
           const playerSortY = activeAction ? activeAction.y : av.y;
           const overlayDrawables: Array<{ y: number; draw: () => void }> = [
@@ -1941,10 +1916,33 @@ export function PixelSeasideTown({
             });
           }
 
-          overlayDrawables.sort((a, b) => a.y - b.y);
-          for (const item of overlayDrawables) {
-            item.draw();
-          }
+          renderSeasideTownScene(ctx, {
+            timeMs: now,
+            skyMode: skyModeRef.current,
+            season: seasonRef.current,
+            // Hide default standing player & pet inside renderSeasideTownScene so extraActors Y-sort
+            // drawInteractiveWorldCharacter, companion pet, cameos & boardwalk café/bell props seamlessly
+            // alongside Surf Shiba / Baby Seal AND receive seaside sunset/night lighting!
+            playerX: -200,
+            playerY: -200,
+            playerFacing: av.facing,
+            playerMoving: av.moving,
+            character: characterRef.current,
+            petX: -200,
+            petY: -200,
+            petFacing: pt.facing,
+            petState: pt.state,
+            pet: petConfigRef.current,
+            petBubbleText: null,
+            activeEmote: null,
+            hoveredId: hoveredIdRef.current,
+            diggingPoolIndex: diggingPoolRef.current,
+            lighthouseCleared: lighthouseClearedRef.current,
+            extraActors: overlayDrawables,
+          });
+
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
           if (!shot) {
             drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000);
           }

@@ -518,7 +518,7 @@ export class PixelFxManager {
       } catch {
         continue;
       }
-      composite(buf.frame, buf.imgData.data, null, item.lightK);
+      composite(buf.frame, buf.imgData.data, null, 1);
       buf.ctx.putImageData(buf.imgData, 0, 0);
 
       const sx = (item.x - safeCamX) * safeZoom;

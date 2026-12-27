@@ -73,12 +73,14 @@ const H = 360;
 const ZOO_PLAZA_COLLISION: ZoneCollisionMap = {
   bounds: { x: 24, y: 246, w: 592, h: 100 },
   blocked: [
-    // Left perimeter wall, ticket booth, vintage streetlamp & left stone lion statue
+    // Left perimeter wall, vintage streetlamp & left stone lion statue
     { x: 24, y: 246, w: 214, h: 8 },
-    // Right stone lion statue, right archway tower & vintage streetlamp
-    { x: 402, y: 246, w: 116, h: 8 },
-    // Right forecourt notice board & post
-    { x: 544, y: 246, w: 38, h: 18 },
+    // Left forecourt notice board & post (x=128..172)
+    { x: 128, y: 246, w: 44, h: 18 },
+    // Right stone lion statue, right archway tower, vintage streetlamp & right ticket booth (x=504..616)
+    { x: 402, y: 246, w: 214, h: 8 },
+    // HD left foreground iron streetlamp base
+    { x: 38, y: 280, w: 24, h: 16 },
   ],
 };
 
@@ -302,7 +304,8 @@ function drawMonumentalZooPlaza(
   character: CharacterConfig,
   pet: PetConfig,
   hovered: string | null,
-  zooCleared: boolean
+  zooCleared: boolean,
+  stageExtras?: ReadonlyArray<{ y: number; draw: (ctx: CanvasRenderingContext2D) => void }>
 ): void {
   // When uncleared, the 00:04 curse locks the plaza in eternal oppressive midnight indigo!
   const reducedMotion = isPixelcoreReducedMotion();
@@ -342,9 +345,6 @@ function drawMonumentalZooPlaza(
       const buntX = reducedMotion ? 0 : Math.round(Math.sin(animT * 1.9) * 1.1);
       const buntY = reducedMotion ? 0 : Math.round(Math.sin(animT * 2.5) * 0.6);
       drawModularSpriteBottom(ctx, 'props', 'ext_zoo_bunting', 322.5 + buntX, 126 + buntY, 162, 34.5);
-      // L3: Independent iron streetlamps
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_l_day', 50.2, 291.5, 39.5, 200.5);
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_r_day', 621.8, 257, 34.5, 154.5);
     } else {
       // L2 (Cursed): Live flickering & glitch-buzzing neon pink "404" sign inside the locked iron arch!
       const glitchCycle = animT % 4.3;
@@ -362,9 +362,6 @@ function drawMonumentalZooPlaza(
       drawModularSpriteBottom(ctx, 'props', 'ext_zoo_neon_404', 322.2 + jitterX, 150, 107.5, 64, {
         alpha: neonAlpha,
       });
-      // L3: Independent glowing midnight iron streetlamps
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_l_cursed', 50, 291.5, 47, 205);
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_r_cursed', 619, 256.5, 41, 156);
 
       // L4: Live creeping cyan-indigo abyssal mist rolling beneath the cursed 404 gate!
       for (let m = 0; m < 8; m++) {
@@ -970,97 +967,97 @@ function drawMonumentalZooPlaza(
   }
   }
 
-  // 6. Left Brick Ticket Pavilion (x=48..146, y=156..246) with Staggered Masonry, Pitched Shingle Awning & Eaves Shadow
+  // 6. Right Brick Ticket Pavilion (x=504..598, y=156..246) with Staggered Masonry, Pitched Shingle Awning & Eaves Shadow
   if (!zooCleared) {
     // Dim shadowed ticket booth with staggered weathered brick masonry & ominous dark silhouette behind frosted glass!
-    p(ctx, 50, 168, 94, 78, '#1a121b');
-    p(ctx, 53, 171, 88, 73, '#331d25');
+    p(ctx, 504, 168, 94, 78, '#1a121b');
+    p(ctx, 507, 171, 88, 73, '#331d25');
     for (let row = 0; row < 9; row++) {
       const by = 174 + row * 8;
       const off = (row % 2) * 7;
-      p(ctx, 53, by + 7, 88, 1, '#1f1016');
-      for (let bx = 54 + off; bx < 138; bx += 14) {
-        p(ctx, bx, by, Math.min(12, 140 - bx), 6, (row + bx) % 2 === 0 ? '#3f242e' : '#331d25');
+      p(ctx, 507, by + 7, 88, 1, '#1f1016');
+      for (let bx = 508 + off; bx < 592; bx += 14) {
+        p(ctx, bx, by, Math.min(12, 594 - bx), 6, (row + bx) % 2 === 0 ? '#3f242e' : '#331d25');
         p(ctx, bx - 1, by, 1, 7, '#1f1016');
       }
     }
     // Pitched faded weathered awning with stepped shingle slope & eaves cast shadow
-    p(ctx, 48, 154, 98, 5, '#0f172a');
-    p(ctx, 50, 155, 94, 3, '#334155');
-    for (let ax = 46; ax < 148; ax += 12) {
+    p(ctx, 502, 154, 98, 5, '#0f172a');
+    p(ctx, 504, 155, 94, 3, '#334155');
+    for (let ax = 500; ax < 602; ax += 12) {
       p(ctx, ax, 158, 6, 12, '#475569');
       p(ctx, ax + 6, 158, 6, 12, '#3b1520');
       p(ctx, ax, 170, 11, 2, '#1e293b');
     }
-    p(ctx, 50, 172, 94, 4, 'rgba(8, 10, 18, 0.45)'); // awning eaves shadow
+    p(ctx, 504, 172, 94, 4, 'rgba(8, 10, 18, 0.45)'); // awning eaves shadow
     // Flickering dim overhead ticket lamp
     const lampOn = reducedMotion ? true : Math.sin(animT * 13.3) * Math.cos(animT * 5.7) > -0.65;
-    p(ctx, 93, 172, 8, 4, '#1e293b');
-    p(ctx, 94, 176, 6, 3, lampOn ? '#ca8a04' : '#334155');
+    p(ctx, 547, 172, 8, 4, '#1e293b');
+    p(ctx, 548, 176, 6, 3, lampOn ? '#ca8a04' : '#334155');
     // Frosted dim glass window + ominous dark silhouette inside
-    p(ctx, 68, 180, 58, 36, '#090d16');
-    p(ctx, 71, 183, 52, 30, lampOn ? '#475569' : '#334155');
+    p(ctx, 522, 180, 58, 36, '#090d16');
+    p(ctx, 525, 183, 52, 30, lampOn ? '#475569' : '#334155');
     // Ominous dark bear silhouette behind frosted glass
-    p(ctx, 88, 193, 18, 20, '#090d16');
-    p(ctx, 86, 190, 5, 5, '#090d16');
-    p(ctx, 103, 190, 5, 5, '#090d16');
+    p(ctx, 542, 193, 18, 20, '#090d16');
+    p(ctx, 540, 190, 5, 5, '#090d16');
+    p(ctx, 557, 190, 5, 5, '#090d16');
     // Frosted glass streaks over silhouette
-    p(ctx, 72, 188, 50, 2, 'rgba(148, 163, 184, 0.28)');
-    p(ctx, 72, 198, 50, 2, 'rgba(148, 163, 184, 0.24)');
-    p(ctx, 72, 207, 50, 2, 'rgba(148, 163, 184, 0.22)');
-    p(ctx, 66, 214, 62, 5, '#78350f');
+    p(ctx, 526, 188, 50, 2, 'rgba(148, 163, 184, 0.28)');
+    p(ctx, 526, 198, 50, 2, 'rgba(148, 163, 184, 0.24)');
+    p(ctx, 526, 207, 50, 2, 'rgba(148, 163, 184, 0.22)');
+    p(ctx, 520, 214, 62, 5, '#78350f');
   } else {
     // Bright cheerful red-and-cream striped ticket booth with stone/brick courses, eaves shadow & smiling fox ticket-keeper!
-    p(ctx, 50, 168, 94, 78, '#7f1d1d');
-    p(ctx, 53, 171, 88, 73, '#f5e6c8');
+    p(ctx, 504, 168, 94, 78, '#7f1d1d');
+    p(ctx, 507, 171, 88, 73, '#f5e6c8');
     // Subtle staggered cream-brick masonry on upper facade
     for (let row = 0; row < 5; row++) {
       const by = 175 + row * 8;
       const off = (row % 2) * 7;
-      p(ctx, 53, by + 7, 88, 1, '#d4bfa0');
-      for (let bx = 54 + off; bx < 138; bx += 14) {
+      p(ctx, 507, by + 7, 88, 1, '#d4bfa0');
+      for (let bx = 508 + off; bx < 592; bx += 14) {
         p(ctx, bx - 1, by, 1, 7, '#d4bfa0');
       }
     }
     // Cheerful red vertical wainscot panels below counter
-    for (let sx = 58; sx < 136; sx += 12) {
+    for (let sx = 512; sx < 590; sx += 12) {
       p(ctx, sx, 220, 6, 22, '#dc2626');
       p(ctx, sx + 1, 221, 2, 20, '#ef4444');
     }
     // Pitched tile ridge + crisp bright red-and-cream striped awning canopy + eaves shadow!
-    p(ctx, 48, 154, 98, 5, '#7f1d1d');
-    p(ctx, 50, 155, 94, 3, '#dc2626');
-    for (let ax = 46; ax < 148; ax += 12) {
+    p(ctx, 502, 154, 98, 5, '#7f1d1d');
+    p(ctx, 504, 155, 94, 3, '#dc2626');
+    for (let ax = 500; ax < 602; ax += 12) {
       p(ctx, ax, 158, 6, 12, '#ffffff');
       p(ctx, ax + 6, 158, 6, 12, '#ef4444');
       p(ctx, ax, 170, 6, 2, '#cbd5e1');
       p(ctx, ax + 6, 170, 6, 2, '#991b1b');
     }
-    p(ctx, 50, 172, 94, 4, 'rgba(54, 28, 16, 0.28)'); // awning eaves shadow
+    p(ctx, 504, 172, 94, 4, 'rgba(54, 28, 16, 0.28)'); // awning eaves shadow
     // Warm illuminated ticket counter window
-    p(ctx, 68, 180, 58, 36, '#92400e');
-    p(ctx, 71, 183, 52, 30, '#fef08a');
-    p(ctx, 74, 186, 46, 24, '#fffbeb');
+    p(ctx, 522, 180, 58, 36, '#92400e');
+    p(ctx, 525, 183, 52, 30, '#fef08a');
+    p(ctx, 528, 186, 46, 24, '#fffbeb');
     // Cute smiling furry fox/bear ticket-keeper waving inside!
     const waveY = reducedMotion ? 0 : Math.sin(animT * 6.5) > 0 ? -2 : 0;
-    p(ctx, 89, 195, 16, 18, '#ea580c'); // warm cinnamon-fox body & head
-    p(ctx, 88, 190, 5, 6, '#ea580c'); // left ear
-    p(ctx, 101, 190, 5, 6, '#ea580c'); // right ear
-    p(ctx, 89, 191, 3, 4, '#fed7aa'); // inner ear
-    p(ctx, 102, 191, 3, 4, '#fed7aa');
-    p(ctx, 91, 200, 12, 6, '#fff7ed'); // cream furry muzzle & cheeks
-    p(ctx, 93, 198, 2, 2, '#1e293b'); // happy eye
-    p(ctx, 99, 198, 2, 2, '#1e293b');
-    p(ctx, 91, 201, 2, 1, '#fb7185'); // rosy cheek
-    p(ctx, 101, 201, 2, 1, '#fb7185');
-    p(ctx, 96, 201, 2, 2, '#7c2d12'); // cute nose
-    p(ctx, 94, 207, 6, 3, '#dc2626'); // red bow-tie!
+    p(ctx, 543, 195, 16, 18, '#ea580c'); // warm cinnamon-fox body & head
+    p(ctx, 542, 190, 5, 6, '#ea580c'); // left ear
+    p(ctx, 555, 190, 5, 6, '#ea580c'); // right ear
+    p(ctx, 543, 191, 3, 4, '#fed7aa'); // inner ear
+    p(ctx, 556, 191, 3, 4, '#fed7aa');
+    p(ctx, 545, 200, 12, 6, '#fff7ed'); // cream furry muzzle & cheeks
+    p(ctx, 547, 198, 2, 2, '#1e293b'); // happy eye
+    p(ctx, 553, 198, 2, 2, '#1e293b');
+    p(ctx, 545, 201, 2, 1, '#fb7185'); // rosy cheek
+    p(ctx, 555, 201, 2, 1, '#fb7185');
+    p(ctx, 550, 201, 2, 2, '#7c2d12'); // cute nose
+    p(ctx, 548, 207, 6, 3, '#dc2626'); // red bow-tie!
     // Animated waving furry paw!
-    p(ctx, 105, 197 + waveY, 6, 5, '#ea580c');
-    p(ctx, 108, 196 + waveY, 3, 3, '#fff7ed');
+    p(ctx, 559, 197 + waveY, 6, 5, '#ea580c');
+    p(ctx, 562, 196 + waveY, 3, 3, '#fff7ed');
     // Polished golden-amber ticket counter
-    p(ctx, 66, 214, 62, 5, '#f59e0b');
-    p(ctx, 68, 215, 58, 2, '#fef08a');
+    p(ctx, 520, 214, 62, 5, '#f59e0b');
+    p(ctx, 522, 215, 58, 2, '#fef08a');
   }
 
   // 7. Twin Sculpted Stone Lion Statues (+ Colorful Blooming Pixel Flowerbeds when purified!)
@@ -1128,24 +1125,24 @@ function drawMonumentalZooPlaza(
     );
   }
 
-  // Notice Board on Right Forecourt (x=538..582, y=218..258)
-  p(ctx, 544, 222, 36, 26, zooCleared ? '#92400e' : '#451a03');
-  p(ctx, 547, 225, 30, 20, zooCleared ? '#fffbeb' : '#cbd5e1');
+  // Notice Board on Left Forecourt (x=128..172, y=218..258)
+  p(ctx, 134, 222, 36, 26, zooCleared ? '#92400e' : '#451a03');
+  p(ctx, 137, 225, 30, 20, zooCleared ? '#fffbeb' : '#cbd5e1');
   if (!zooCleared) {
-    p(ctx, 550, 229, 24, 2, '#991b1b');
-    p(ctx, 550, 234, 20, 2, '#1e293b');
-    p(ctx, 550, 239, 22, 2, '#991b1b');
+    p(ctx, 140, 229, 24, 2, '#991b1b');
+    p(ctx, 140, 234, 20, 2, '#1e293b');
+    p(ctx, 140, 239, 22, 2, '#991b1b');
   } else {
     // Cheerful colorful park map icons on clean notice board
-    p(ctx, 550, 228, 8, 6, '#38bdf8');
-    p(ctx, 560, 228, 12, 5, '#4ade80');
-    p(ctx, 550, 237, 22, 2, '#f59e0b');
-    p(ctx, 550, 241, 16, 2, '#1e3a5f');
+    p(ctx, 140, 228, 8, 6, '#38bdf8');
+    p(ctx, 150, 228, 12, 5, '#4ade80');
+    p(ctx, 140, 237, 22, 2, '#f59e0b');
+    p(ctx, 140, 241, 16, 2, '#1e3a5f');
   }
-  p(ctx, 560, 248, 4, 14, zooCleared ? '#78350f' : '#271206');
+  p(ctx, 150, 248, 4, 14, zooCleared ? '#78350f' : '#271206');
   }
 
-  // 9. Y-sorted Player & Companion Pet walking freely across the 2D collision-aware plaza!
+  // 9. Y-sorted Player, Companion Pet, HD Streetlamps & Cutscene Stage Actors across the 2D collision-aware plaza!
   const timeMs = t * 1000;
   const actors: Array<{ y: number; draw: () => void }> = [
     {
@@ -1157,6 +1154,32 @@ function drawMonumentalZooPlaza(
       draw: () => drawWorldPet(ctx, petX, petY, pet, petFacing, petState, timeMs),
     },
   ];
+  if (hdZooDrawn) {
+    actors.push(
+      {
+        y: 291.5,
+        draw: () =>
+          zooCleared
+            ? drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_l_day', 50.2, 291.5, 39.5, 200.5)
+            : drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_l_cursed', 50, 291.5, 47, 205),
+      },
+      {
+        y: 257,
+        draw: () =>
+          zooCleared
+            ? drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_r_day', 621.8, 257, 34.5, 154.5)
+            : drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_r_cursed', 619, 256.5, 41, 156),
+      }
+    );
+  }
+  if (stageExtras && stageExtras.length > 0) {
+    for (const extra of stageExtras) {
+      actors.push({
+        y: extra.y,
+        draw: () => extra.draw(ctx),
+      });
+    }
+  }
   actors.sort((a, b) => a.y - b.y);
   for (const actor of actors) {
     actor.draw();
@@ -1205,7 +1228,7 @@ function drawMonumentalZooPlaza(
           { x: 128, y: 254, radius: 62, rgb: '245, 172, 74', intensity: 0.18, aspect: 0.34, flicker: 0.12, seed: 12 },
           { x: 512, y: 195, radius: 52, rgb: '245, 178, 80', intensity: 0.24, aspect: 0.85, flicker: 0.12, seed: 21 },
           { x: 512, y: 254, radius: 62, rgb: '245, 172, 74', intensity: 0.18, aspect: 0.34, flicker: 0.12, seed: 22 },
-          { x: 97, y: 198, radius: 42, rgb: '214, 168, 92', intensity: 0.16, aspect: 0.72, flicker: 0.18, seed: 41 },
+          { x: 556, y: 198, radius: 42, rgb: '214, 168, 92', intensity: 0.16, aspect: 0.72, flicker: 0.18, seed: 41 },
           { x: 524, y: 154, radius: 104, rgb: '56, 189, 248', intensity: 0.2, aspect: 0.78, flicker: 0.06, seed: 51 },
           { x: 320, y: 90, radius: 84, rgb: '56, 232, 255', intensity: 0.16, aspect: 0.42, flicker: 0.14, seed: 52 },
         ],
@@ -1242,7 +1265,7 @@ function drawMonumentalZooPlaza(
             { x: 512, y: 195, radius: 56, rgb: '255, 208, 108', intensity: 0.28, aspect: 0.85, flicker: 0.04, seed: 21 },
             { x: 187, y: 57, radius: 34, rgb: '255, 212, 112', intensity: 0.24, aspect: 0.9, flicker: 0.03, seed: 31 },
             { x: 453, y: 57, radius: 34, rgb: '255, 212, 112', intensity: 0.24, aspect: 0.9, flicker: 0.03, seed: 32 },
-            { x: 97, y: 202, radius: 58, rgb: '255, 214, 120', intensity: 0.28, aspect: 0.72, flicker: 0.03, seed: 41 },
+            { x: 556, y: 202, radius: 58, rgb: '255, 214, 120', intensity: 0.28, aspect: 0.72, flicker: 0.03, seed: 41 },
             { x: 524, y: 154, radius: 112, rgb: '56, 232, 255', intensity: 0.22, aspect: 0.78, flicker: 0.03, seed: 51 },
           ],
           speculars: [
@@ -1286,7 +1309,7 @@ function drawMonumentalZooPlaza(
             pools: [
               { x: 128, y: 195, radius: 44, rgb: '255, 204, 108', intensity: 0.2, aspect: 0.85, flicker: 0.03, seed: 11 },
               { x: 512, y: 195, radius: 44, rgb: '255, 204, 108', intensity: 0.2, aspect: 0.85, flicker: 0.03, seed: 21 },
-              { x: 97, y: 202, radius: 48, rgb: '255, 214, 120', intensity: 0.2, aspect: 0.72, seed: 41 },
+              { x: 556, y: 202, radius: 48, rgb: '255, 214, 120', intensity: 0.2, aspect: 0.72, seed: 41 },
               { x: 524, y: 154, radius: 100, rgb: '56, 232, 255', intensity: 0.14, aspect: 0.78, seed: 51 },
             ],
             speculars: [
@@ -1838,6 +1861,14 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           ctx.save();
           ctx.scale(2, 2);
           ctx.imageSmoothingEnabled = false;
+          const stageExtras = buildCutsceneStageEntities({
+            colMap: ZOO_PLAZA_COLLISION,
+            playerX: s.playerX,
+            playerY: s.playerY,
+            playerSpecies: characterRef.current.species,
+            existingActors: [],
+            timeMs: now,
+          });
           drawMonumentalZooPlaza(
             ctx,
             now / 1000,
@@ -1853,18 +1884,9 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             characterRef.current,
             petRef.current,
             hoveredRef.current,
-            zooClearedRef.current
+            zooClearedRef.current,
+            stageExtras
           );
-          for (const extra of buildCutsceneStageEntities({
-            colMap: ZOO_PLAZA_COLLISION,
-            playerX: s.playerX,
-            playerY: s.playerY,
-            playerSpecies: characterRef.current.species,
-            existingActors: [],
-            timeMs: now,
-          })) {
-            extra.draw(ctx);
-          }
           drawZoneStoryAndLoreOverlays(ctx, 'zoo_plaza', now / 1000);
           ctx.restore();
         }

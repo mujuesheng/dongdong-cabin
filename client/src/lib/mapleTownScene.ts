@@ -4439,15 +4439,30 @@ function drawFarMapleLeavesLayer(ctx: CanvasRenderingContext2D, t: number): void
   }
 }
 
+let lastMapleSceneUsedHd = false;
+
 export function renderMapleForegroundParticles(
   ctx: CanvasRenderingContext2D,
   timeMs: number,
   skyMode: SkyMode,
-  burstLeaves?: readonly MapleBurstLeaf[]
+  burstLeaves?: readonly MapleBurstLeaf[],
+  drawParticles = true
 ): void {
   const t = timeMs / 1000;
+  const fxT = isPixelcoreReducedMotion() ? 0 : t;
   const windGust = Math.sin(t * 0.42) * 34 + Math.sin(t * 1.07 + 0.8) * 12;
   beginHiRes(ctx);
+
+  // Foreground corner autumn maples drawn AFTER actors so characters never walk in front of south-rooted trunks
+  if (!lastMapleSceneUsedHd) {
+    drawAutumnMapleTreeHiRes(ctx, 18, 696, 0.82, fxT, 8.2, skyMode, 'scarlet');
+    drawAutumnMapleTreeHiRes(ctx, 1262, 692, 0.86, fxT, 9.4, skyMode, 'amber');
+  }
+
+  if (!drawParticles) {
+    endHiRes(ctx);
+    return;
+  }
 
   // Foreground swirling crimson, amber & gold 5-lobe pixel maple leaves (zero per-frame allocs!)
   for (let i = 0; i < MAPLE_FG_LEAF_SEEDS.length; i++) {
@@ -4582,6 +4597,7 @@ export function renderMapleTownScene(
   const fxT = reducedMotion ? 0 : t;
   const fxTimeMs = reducedMotion ? 0 : timeMs;
   if (drawHdSceneBackdrop(ctx, mapleSceneId, MAPLE_W, MAPLE_H, skyMode)) {
+    lastMapleSceneUsedHd = true;
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE MAPLE CLEAN PLATE ===
     // L0.5: Subtle warm autumn twilight sky shimmer & rising sky-lantern halos strictly behind trees/roofs
     drawMapleTwilightSkyShimmer(ctx, fxT, skyMode);
@@ -4645,6 +4661,7 @@ export function renderMapleTownScene(
     return;
   }
 
+  lastMapleSceneUsedHd = false;
   beginHiRes(ctx);
 
   // 1. Native 1280×720 Bayer-Dithered Autumn Sky, Sculpted Clouds, Sun/Moon & Rising Sky Lanterns
@@ -4694,10 +4711,6 @@ export function renderMapleTownScene(
     const [lx, ly, sc] = toroSpots[i]!;
     drawHiResStoneToro(ctx, lx, ly, sc, t, skyMode, i * 19 + 5);
   }
-
-  // 9. Foreground corner autumn maple framing (depth without blocking walkable street)
-  drawAutumnMapleTreeHiRes(ctx, 18, 696, 0.82, t, 8.2, skyMode, 'scarlet');
-  drawAutumnMapleTreeHiRes(ctx, 1262, 692, 0.86, t, 9.4, skyMode, 'amber');
 
   endHiRes(ctx);
 

@@ -1425,7 +1425,13 @@ export function WorldMapModal({
    * LEVEL 0-A: DONGDONG TOWN INTERIOR PINS
    * ======================================================================== */
   const renderOverlandPin = (pin: PinDef) => {
-    const isCurrent = currentZone === pin.id;
+    const isCurrent =
+      currentZone === pin.id ||
+      (pin.id === 'farm' && (currentZone === 'barn' || currentZone === 'windmill')) ||
+      (pin.id === 'market' &&
+        (currentZone === 'ramen_interior' ||
+          currentZone === 'magic_shop_interior' ||
+          currentZone === 'tavern_interior'));
     const isHovered = hoveredZone === pin.id;
     const friendsHere = npcRadarByZone[pin.id] ?? [];
     const friendPillLabel = formatCompactFriendPill(friendsHere, isCurrent);
@@ -1771,6 +1777,87 @@ export function WorldMapModal({
       });
     };
 
+    const focusProvEmerald = () => {
+      setHoveredNodeId('prov_emerald');
+      inspectProvince(
+        'prov_emerald',
+        '',
+        '星绒海湾省 · 绒海市所在',
+        `温暖翠绿的森林山谷与星光海湾交汇之地，绒海市与${VALLEY_DISPLAY_NAME}、潮汐海滨镇均位于此！点击进入城市群图。`,
+        true,
+        playerInEmeraldProvince
+      );
+    };
+    const focusProvAurora = () => {
+      setHoveredNodeId('prov_aurora');
+      if (!auroraRegionOpen) {
+        setInspectedNode(buildLockedInspectedNode('prov_aurora', '极光雪峰省', 'aurora'));
+        return;
+      }
+      setInspectedNode({
+        id: 'prov_aurora',
+        emoji: '◆',
+        title: snowstormCleared ? '极光雪峰省 · 雪松暖庄已净化' : '极光雪峰省 · 暴风雪山庄',
+        desc: snowstormCleared
+          ? '雪松暖庄已净化！风雪重归温柔，在极光雪松镇赏极光飘带、喝热可可、冰湖听钟，尽享冬日暖意！'
+          : '北方雪境童话小镇现已通车，但深山古堡正被暴风雪异象笼罩——踏入《暴风雪山庄》探明真相！',
+        badgeText: playerInAurora
+          ? '当前所在 · 极光雪峰省'
+          : snowstormCleared
+            ? '已净化 · 雪松暖庄已净化'
+            : '异象笼罩 · 待净化',
+        badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
+        actionLabel: '直达极光雪松镇',
+        onAction: () => handleGo('aurora'),
+      });
+    };
+    const focusProvMaple = () => {
+      setHoveredNodeId('prov_maple');
+      if (!mapleRegionOpen) {
+        setInspectedNode(buildLockedInspectedNode('prov_maple', '赤枫高原省', 'maple_town'));
+        return;
+      }
+      setInspectedNode({
+        id: 'prov_maple',
+        emoji: '◆',
+        title: mapleParadeCleared ? '赤枫高原省 · 赤枫鸟居已净化' : '赤枫高原省 · 赤枫古镇',
+        desc: mapleParadeCleared
+          ? '赤枫鸟居已净化！丹枫山谷灯火安宁，锦鲤拱桥、升空天灯与鲷鱼烧摊位迎接每一位安然归来的旅人！'
+          : '层叠丹枫山谷与锦鲤拱桥已通车，但红灯笼古道深处正被百鬼夜行异象笼罩，等待旅人破雾净化！',
+        badgeText: playerInMaple
+          ? '当前所在 · 赤枫古镇'
+          : mapleParadeCleared
+            ? '已净化 · 赤枫鸟居已净化'
+            : '异象笼罩 · 待净化',
+        badgeTone: playerInMaple ? 'current' : mapleParadeCleared ? 'purified' : 'mystery',
+        actionLabel: '直达赤枫古镇',
+        onAction: () => handleGo('maple_town'),
+      });
+    };
+    const focusProvCoral = () => {
+      setHoveredNodeId('prov_coral');
+      if (!coralRegionOpen) {
+        setInspectedNode(buildLockedInspectedNode('prov_coral', '珊瑚群岛省', 'coral_island'));
+        return;
+      }
+      setInspectedNode({
+        id: 'prov_coral',
+        emoji: '◆',
+        title: ghostShipCleared ? '珊瑚群岛省 · 星潮黄金帆船已复航' : '珊瑚群岛省 · 珊瑚珍珠岛',
+        desc: ghostShipCleared
+          ? '星潮黄金帆船已复航！翡翠珊瑚环礁与荧光夜潮恢复晴朗安宁，登岛畅饮冰椰汁、共赏黄金帆影！'
+          : '翡翠珊瑚环礁与彩羽椰汁吧已开放，但外海迷雾中正被星潮幽灵船异象笼罩，等待破雾净化！',
+        badgeText: playerInCoral
+          ? '当前所在 · 珊瑚珍珠岛'
+          : ghostShipCleared
+            ? '已净化 · 星潮黄金帆船已复航'
+            : '异象笼罩 · 待净化',
+        badgeTone: playerInCoral ? 'current' : ghostShipCleared ? 'purified' : 'mystery',
+        actionLabel: '登岛珊瑚珍珠岛',
+        onAction: () => handleGo('coral_island'),
+      });
+    };
+
     return (
       <svg
         key="map-country"
@@ -1879,18 +1966,10 @@ export function WorldMapModal({
           aria-label="星绒海湾省（绒海市）"
           onClick={() => goLevel('city')}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('city'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('prov_emerald');
-            inspectProvince(
-              'prov_emerald',
-              '',
-              '星绒海湾省 · 绒海市所在',
-              `温暖翠绿的森林山谷与星光海湾交汇之地，绒海市与${VALLEY_DISPLAY_NAME}、潮汐海滨镇均位于此！点击进入城市群图。`,
-              true,
-              playerInEmeraldProvince
-            );
-          }}
+          onMouseEnter={focusProvEmerald}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusProvEmerald}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_emerald' ? null : prev))}
         >
           {playerInEmeraldProvince && (
             <CurrentLocationBeacon x={410} y={292} color="#ef4444" ringRadius={38} />
@@ -1918,30 +1997,10 @@ export function WorldMapModal({
           aria-label={auroraRegionOpen ? '极光雪峰省' : '极光雪峰省（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('prov_aurora');
-            if (!auroraRegionOpen) {
-              setInspectedNode(buildLockedInspectedNode('prov_aurora', '极光雪峰省', 'aurora'));
-              return;
-            }
-            setInspectedNode({
-              id: 'prov_aurora',
-              emoji: '◆',
-              title: snowstormCleared ? '极光雪峰省 · 雪松暖庄已净化' : '极光雪峰省 · 暴风雪山庄',
-              desc: snowstormCleared
-                ? '雪松暖庄已净化！风雪重归温柔，在极光雪松镇赏极光飘带、喝热可可、冰湖听钟，尽享冬日暖意！'
-                : '北方雪境童话小镇现已通车，但深山古堡正被暴风雪异象笼罩——踏入《暴风雪山庄》探明真相！',
-              badgeText: playerInAurora
-                ? '当前所在 · 极光雪峰省'
-                : snowstormCleared
-                  ? '已净化 · 雪松暖庄已净化'
-                  : '异象笼罩 · 待净化',
-              badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
-              actionLabel: '直达极光雪松镇',
-              onAction: () => handleGo('aurora'),
-            });
-          }}
+          onMouseEnter={focusProvAurora}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusProvAurora}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_aurora' ? null : prev))}
         >
           {playerInAurora && auroraRegionOpen && (
             <CurrentLocationBeacon x={212} y={152} color="#38bdf8" ringRadius={36} />
@@ -2010,30 +2069,10 @@ export function WorldMapModal({
             handleGo('maple_town');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('prov_maple');
-            if (!mapleRegionOpen) {
-              setInspectedNode(buildLockedInspectedNode('prov_maple', '赤枫高原省', 'maple_town'));
-              return;
-            }
-            setInspectedNode({
-              id: 'prov_maple',
-              emoji: '◆',
-              title: mapleParadeCleared ? '赤枫高原省 · 赤枫鸟居已净化' : '赤枫高原省 · 赤枫古镇',
-              desc: mapleParadeCleared
-                ? '赤枫鸟居已净化！丹枫山谷灯火安宁，锦鲤拱桥、升空天灯与鲷鱼烧摊位迎接每一位安然归来的旅人！'
-                : '层叠丹枫山谷与锦鲤拱桥已通车，但红灯笼古道深处正被百鬼夜行异象笼罩，等待旅人破雾净化！',
-              badgeText: playerInMaple
-                ? '当前所在 · 赤枫古镇'
-                : mapleParadeCleared
-                  ? '已净化 · 赤枫鸟居已净化'
-                  : '异象笼罩 · 待净化',
-              badgeTone: playerInMaple ? 'current' : mapleParadeCleared ? 'purified' : 'mystery',
-              actionLabel: '直达赤枫古镇',
-              onAction: () => handleGo('maple_town'),
-            });
-          }}
+          onMouseEnter={focusProvMaple}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusProvMaple}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_maple' ? null : prev))}
         >
           {playerInMaple && mapleRegionOpen && (
             <CurrentLocationBeacon x={648} y={140} color="#ef4444" ringRadius={36} />
@@ -2101,30 +2140,10 @@ export function WorldMapModal({
             handleGo('coral_island');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('prov_coral');
-            if (!coralRegionOpen) {
-              setInspectedNode(buildLockedInspectedNode('prov_coral', '珊瑚群岛省', 'coral_island'));
-              return;
-            }
-            setInspectedNode({
-              id: 'prov_coral',
-              emoji: '◆',
-              title: ghostShipCleared ? '珊瑚群岛省 · 星潮黄金帆船已复航' : '珊瑚群岛省 · 珊瑚珍珠岛',
-              desc: ghostShipCleared
-                ? '星潮黄金帆船已复航！翡翠珊瑚环礁与荧光夜潮恢复晴朗安宁，登岛畅饮冰椰汁、共赏黄金帆影！'
-                : '翡翠珊瑚环礁与彩羽椰汁吧已开放，但外海迷雾中正被星潮幽灵船异象笼罩，等待破雾净化！',
-              badgeText: playerInCoral
-                ? '当前所在 · 珊瑚珍珠岛'
-                : ghostShipCleared
-                  ? '已净化 · 星潮黄金帆船已复航'
-                  : '异象笼罩 · 待净化',
-              badgeTone: playerInCoral ? 'current' : ghostShipCleared ? 'purified' : 'mystery',
-              actionLabel: '登岛珊瑚珍珠岛',
-              onAction: () => handleGo('coral_island'),
-            });
-          }}
+          onMouseEnter={focusProvCoral}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusProvCoral}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'prov_coral' ? null : prev))}
         >
           {playerInCoral && coralRegionOpen && (
             <CurrentLocationBeacon x={716} y={352} color="#06b6d4" ringRadius={36} />
@@ -2239,6 +2258,61 @@ export function WorldMapModal({
       });
     };
 
+    const focusCityFluffbay = () => {
+      setHoveredNodeId('city_fluffbay');
+      inspectCity(
+        'city_fluffbay',
+        '',
+        '绒海市 · 滨海森林都市圈',
+        `背靠翠绿绒谷、面朝星穹海湾的宜居名城，下辖${VALLEY_DISPLAY_NAME}、潮汐灯塔海滨镇与 K404 秘境铁道等特色镇区！点击进入小镇群。`,
+        true,
+        playerInVelvetSeaCity
+      );
+    };
+    const focusCityFrostcrown = () => {
+      setHoveredNodeId('city_frostcrown');
+      if (!auroraRegionOpen) {
+        setInspectedNode(buildLockedInspectedNode('city_frostcrown', '霜冠雪原市 · 极光雪松镇', 'aurora'));
+        return;
+      }
+      setInspectedNode({
+        id: 'city_frostcrown',
+        emoji: '◆',
+        title: snowstormCleared ? '霜冠雪原市 · 雪松暖庄已净化' : '霜冠雪原市 · 极光雪松镇',
+        desc: snowstormCleared
+          ? '雪松暖庄已净化！乘北方雪松铁路漫步极光雪松镇，打卡热可可木屋、星光冰湖与温暖安宁的雪松庄园！'
+          : '北方雪松铁路已通车！漫步极光雪松镇之余，深山古堡正被暴风雪异象笼罩，等待旅人前往净化！',
+        badgeText: playerInAurora
+          ? '当前所在 · 雪松镇'
+          : snowstormCleared
+            ? '已净化 · 雪松暖庄已净化'
+            : '异象笼罩 · 待净化',
+        badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
+        actionLabel: '前往极光雪松镇',
+        onAction: () => handleGo('aurora'),
+      });
+    };
+    const focusCitySkyport = () => {
+      setHoveredNodeId('city_skyport');
+      inspectCity(
+        'city_skyport',
+        '',
+        '苍穹星港城',
+        '悬于东北海岸云端之上的蒸汽飞艇母港与黄铜星象台，未来可乘飞艇巡游星海航线。敬请期待！',
+        false
+      );
+    };
+    const focusCityOasis = () => {
+      setHoveredNodeId('city_oasis');
+      inspectCity(
+        'city_oasis',
+        '',
+        '琥珀砂海城',
+        '藏在金色沙丘尽头的翡翠绿洲商都，砂岩钟楼下聚集着来自各国的福瑞驼队与香料集市。敬请期待！',
+        false
+      );
+    };
+
     return (
       <svg
         key="map-city"
@@ -2288,18 +2362,10 @@ export function WorldMapModal({
           aria-label="绒海市"
           onClick={() => goLevel('towns')}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('towns'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('city_fluffbay');
-            inspectCity(
-              'city_fluffbay',
-              '',
-              '绒海市 · 滨海森林都市圈',
-              `背靠翠绿绒谷、面朝星穹海湾的宜居名城，下辖${VALLEY_DISPLAY_NAME}、潮汐灯塔海滨镇与 K404 秘境铁道等特色镇区！点击进入小镇群。`,
-              true,
-              playerInVelvetSeaCity
-            );
-          }}
+          onMouseEnter={focusCityFluffbay}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusCityFluffbay}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_fluffbay' ? null : prev))}
         >
           {playerInVelvetSeaCity && (
             <CurrentLocationBeacon x={505} y={248} color="#ef4444" ringRadius={38} />
@@ -2331,31 +2397,9 @@ export function WorldMapModal({
           aria-label={auroraRegionOpen ? '霜冠雪原市' : '霜冠雪原市（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('city_frostcrown');
-            if (!auroraRegionOpen) {
-              setInspectedNode(buildLockedInspectedNode('city_frostcrown', '霜冠雪原市 · 极光雪松镇', 'aurora'));
-              return;
-            }
-            setInspectedNode({
-              id: 'city_frostcrown',
-              emoji: '◆',
-              title: snowstormCleared ? '霜冠雪原市 · 雪松暖庄已净化' : '霜冠雪原市 · 极光雪松镇',
-              desc: snowstormCleared
-                ? '雪松暖庄已净化！乘北方雪松铁路漫步极光雪松镇，打卡热可可木屋、星光冰湖与温暖安宁的雪松庄园！'
-                : '北方雪松铁路已通车！漫步极光雪松镇之余，深山古堡正被暴风雪异象笼罩，等待旅人前往净化！',
-              badgeText: playerInAurora
-                ? '当前所在 · 雪松镇'
-                : snowstormCleared
-                  ? '已净化 · 雪松暖庄已净化'
-                  : '异象笼罩 · 待净化',
-              badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
-              actionLabel: '前往极光雪松镇',
-              onAction: () => handleGo('aurora'),
-            });
-          }}
+          onMouseEnter={focusCityFrostcrown}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('city_frostcrown')}
+          onFocus={focusCityFrostcrown}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'city_frostcrown' ? null : prev))}
         >
           {playerInAurora && auroraRegionOpen && (
@@ -2417,17 +2461,10 @@ export function WorldMapModal({
               );
             })
           }
-          onMouseEnter={() => {
-            setHoveredNodeId('city_skyport');
-            inspectCity(
-              'city_skyport',
-              '',
-              '苍穹星港城',
-              '悬于东北海岸云端之上的蒸汽飞艇母港与黄铜星象台，未来可乘飞艇巡游星海航线。敬请期待！',
-              false
-            );
-          }}
+          onMouseEnter={focusCitySkyport}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusCitySkyport}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_skyport' ? null : prev))}
         >
           <CitySkyportIcon x={648} y={114} scale={1.04} />
           <MapNodePlaque
@@ -2471,17 +2508,10 @@ export function WorldMapModal({
               );
             })
           }
-          onMouseEnter={() => {
-            setHoveredNodeId('city_oasis');
-            inspectCity(
-              'city_oasis',
-              '',
-              '琥珀砂海城',
-              '藏在金色沙丘尽头的翡翠绿洲商都，砂岩钟楼下聚集着来自各国的福瑞驼队与香料集市。敬请期待！',
-              false
-            );
-          }}
+          onMouseEnter={focusCityOasis}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusCityOasis}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_oasis' ? null : prev))}
         >
           <CityAmberOasisIcon x={168} y={344} scale={1.04} />
           <MapNodePlaque
@@ -2529,6 +2559,185 @@ export function WorldMapModal({
    * ======================================================================== */
   const renderTownsMap = () => {
     const inspectTownNode = (node: InspectedNode) => setInspectedNode(node);
+
+    const focusSignMaple = () => {
+      setHoveredNodeId('sign_maple');
+      if (!mapleRegionOpen) {
+        inspectTownNode(buildLockedInspectedNode('sign_maple', '赤枫古镇', 'maple_town'));
+        return;
+      }
+      inspectTownNode({
+        id: 'sign_maple',
+        emoji: '◆',
+        title: mapleParadeCleared ? '赤枫古镇 · 赤枫鸟居已净化' : '赤枫古镇 · 百鬼夜行',
+        desc: mapleParadeCleared
+          ? '赤枫鸟居已净化！红枫拱桥与天灯市集灯火安宁，乘赤枫干线即可直达漫游！'
+          : '赤枫古镇深处正被百鬼夜行异象笼罩，乘赤枫干线前往揭开红灯笼守则之谜！',
+        badgeText: mapleParadeCleared ? '已净化 · 赤枫鸟居已净化' : '异象笼罩 · 待净化',
+        badgeTone: mapleParadeCleared ? 'purified' : 'mystery',
+        actionLabel: '直达赤枫古镇',
+        onAction: () => handleGo('maple_town'),
+      });
+    };
+    const focusSignCoral = () => {
+      setHoveredNodeId('sign_coral');
+      if (!coralRegionOpen) {
+        inspectTownNode(buildLockedInspectedNode('sign_coral', '珊瑚珍珠岛', 'coral_island'));
+        return;
+      }
+      inspectTownNode({
+        id: 'sign_coral',
+        emoji: '◆',
+        title: ghostShipCleared ? '珊瑚珍珠岛 · 星潮黄金帆船已复航' : '珊瑚珍珠岛 · 星潮幽灵船',
+        desc: ghostShipCleared
+          ? '星潮黄金帆船已复航！翡翠环礁波光晴朗，乘海铁联运登岛畅饮冰椰汁、共赏黄金帆影！'
+          : '珊瑚珍珠岛外海正被星潮幽灵船异象笼罩，乘海铁联运登岛探索破雾！',
+        badgeText: ghostShipCleared ? '已净化 · 星潮黄金帆船已复航' : '异象笼罩 · 待净化',
+        badgeTone: ghostShipCleared ? 'purified' : 'mystery',
+        actionLabel: '登岛珊瑚珍珠岛',
+        onAction: () => handleGo('coral_island'),
+      });
+    };
+    const focusSignZoo = () => {
+      setHoveredNodeId('sign_zoo');
+      if (!zooRegionOpen) {
+        inspectTownNode(buildLockedInspectedNode('sign_zoo', '404 星海动物园', 'zoo_plaza'));
+        return;
+      }
+      inspectTownNode({
+        id: 'sign_zoo',
+        emoji: '◆',
+        title: midnightZooCleared ? '404 星海动物园 · 已净化开放' : '404 午夜动物园',
+        desc: midnightZooCleared
+          ? '404星海动物园已开放！守则迷雾彻底退散，暖金石柱、彩旗与星海灯火迎接每一位归来的游人！'
+          : '福瑞夜市东侧铁门后的 404 动物园正被守则异象笼罩，点击直达广场探索破雾！',
+        badgeText: playerInZoo
+          ? '当前所在 · 404动物园'
+          : midnightZooCleared
+            ? '已净化 · 404星海动物园已开放'
+            : '异象笼罩 · 待净化',
+        badgeTone: playerInZoo ? 'current' : midnightZooCleared ? 'purified' : 'mystery',
+        actionLabel: midnightZooCleared ? '前往星海动物园' : '前往404动物园',
+        onAction: () => handleGo('zoo_plaza'),
+      });
+    };
+    const focusTownDongdong = () => {
+      setHoveredNodeId('town_dongdong');
+      inspectTownNode({
+        id: 'town_dongdong',
+        emoji: '◆',
+        title: `${TOWN_DISPLAY_NAME} · 安全乡`,
+        desc: EDITION.isPureGame
+          ? '温馨治愈的福瑞家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。'
+          : '东东的家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。',
+        badgeText: playerInDongdong ? '当前所在 · 安全乡' : '安全乡 · 已开放',
+        badgeTone: playerInDongdong ? 'current' : 'open',
+        actionLabel: '瞬移回小屋庭院',
+        onAction: () => handleGo('yard'),
+      });
+    };
+    const focusTownSeaside = () => {
+      setHoveredNodeId('town_seaside');
+      if (!seasideRegionOpen) {
+        inspectTownNode(buildLockedInspectedNode('town_seaside', '潮汐灯塔海滨镇', 'seaside'));
+        return;
+      }
+      inspectTownNode({
+        id: 'town_seaside',
+        emoji: '◆',
+        title: lighthouseCleared ? '潮汐灯塔海滨镇 · 星光灯塔重燃' : '潮汐灯塔海滨镇 · 雾海灯塔',
+        desc: lighthouseCleared
+          ? '星光灯塔重燃！海岸迷雾散尽，森林车站列车随时直达，赶海滩、深海钓台与海獭小馆等你漫步！'
+          : '森林车站列车随时直达金色赶海滩与海獭小馆，唯独海岬尽头的雾海灯塔正被海雾异象笼罩，静待重燃！',
+        badgeText: playerInSeaside
+          ? lighthouseCleared
+            ? '当前所在 · 星光灯塔重燃'
+            : '当前所在 · 雾海异象待净化'
+          : lighthouseCleared
+            ? '已净化 · 星光灯塔重燃'
+            : '雾海灯塔异象 · 待净化',
+        badgeTone: playerInSeaside ? 'current' : lighthouseCleared ? 'purified' : 'mystery',
+        actionLabel: '乘车直达海滨镇',
+        onAction: () => handleGo('seaside'),
+      });
+    };
+    const focusTownK404 = () => {
+      setHoveredNodeId('town_k404');
+      inspectTownNode({
+        id: 'town_k404',
+        emoji: '◆',
+        title: railwayPurified ? 'K404 星穹专列铁道 · 已净化' : 'K404 午夜迷雾铁道',
+        desc: railwayPurified
+          ? 'K404星穹专列已净化！可随时重温 6 节车厢，或驾驶炫酷 404 星穹豪华专列往返海滨镇！'
+          : '穿行于绒谷与海岸之间的午夜高架线正被异象笼罩：探索 6 节规则车厢，净化后解锁 404 星穹专列！',
+        badgeText: railwayPurified ? '已净化 · K404星穹专列已净化' : '异象笼罩 · 待净化',
+        badgeTone: playerInTrain ? 'current' : railwayPurified ? 'purified' : 'mystery',
+        actionLabel: '立即登上 K404 列车',
+        onAction: () => handleGo('train'),
+      });
+    };
+    const focusTownSpruce = () => {
+      setHoveredNodeId('town_spruce');
+      inspectTownNode({
+        id: 'town_spruce',
+        emoji: '◆',
+        title: '云杉雪岭 · 雾岭老宅堡垒',
+        desc: '《末世重生》剧情副本已开放！重返灾前 72 小时，拜访德牧林越与林爷爷开启守护之战。',
+        badgeText: moshiCleared ? '已通关 · 可重温选幕' : playerInFortress ? '当前所在 · 雪岭老宅' : '11幕剧情副本 · 可玩',
+        badgeTone: playerInFortress ? 'current' : moshiCleared ? 'purified' : 'mystery',
+        actionLabel: '前往雾岭老宅',
+        onAction: () => handleGo('fortress'),
+      });
+    };
+    const focusTownMaple = () => {
+      setHoveredNodeId('town_maple');
+      inspectTownNode({
+        id: 'town_maple',
+        emoji: '◆',
+        title: '枫影古巷 · 绒谷第一学园',
+        desc: '《重启高三》剧情副本已开放！重返考前十四天，找银耳雪狐苏晴揭开离奇失分之谜。',
+        badgeText: gaokaoCleared ? '已通关 · 可重温选幕' : '可玩剧情副本',
+        badgeTone: playerInSchool ? 'current' : gaokaoCleared ? 'purified' : 'mystery',
+        actionLabel: '前往绒谷第一学园',
+        onAction: () => handleGo('school'),
+      });
+    };
+    const focusTownZhaosheng = () => {
+      setHoveredNodeId('town_zhaosheng');
+      inspectTownNode({
+        id: 'town_zhaosheng',
+        emoji: '◆',
+        title: '绒海金融港 · 昭盛集团大楼',
+        desc: '《真假千金》剧情副本已开放！拜访归来的黑豹少女沈昭宁，踏入豪门暗流迷局。',
+        badgeText: zhenjiaCleared ? '已通关 · 可重温选幕' : playerInZhaosheng ? '当前所在 · 昭盛大楼' : '11幕剧情副本 · 可玩',
+        badgeTone: playerInZhaosheng ? 'current' : zhenjiaCleared ? 'purified' : 'mystery',
+        actionLabel: '前往昭盛集团大楼',
+        onAction: () => handleGo('zhaosheng'),
+      });
+    };
+    const focusTownAurora = () => {
+      setHoveredNodeId('town_aurora');
+      if (!auroraRegionOpen) {
+        inspectTownNode(buildLockedInspectedNode('town_aurora', '极光雪松镇', 'aurora'));
+        return;
+      }
+      inspectTownNode({
+        id: 'town_aurora',
+        emoji: '◆',
+        title: snowstormCleared ? '极光雪松镇 · 雪松暖庄已净化' : '极光雪松镇 · 暴风雪山庄',
+        desc: snowstormCleared
+          ? '雪松暖庄已净化！风雪重归温柔，在极光飘带、霜糖热可可木屋与暖意山庄之间悠闲漫步吧！'
+          : '北方雪境小镇的深山古堡正被暴风雪异象笼罩——喝杯热可可后踏入《暴风雪山庄》探明真相！',
+        badgeText: playerInAurora
+          ? '当前所在 · 雪松镇'
+          : snowstormCleared
+            ? '已净化 · 雪松暖庄已净化'
+            : '异象笼罩 · 待净化',
+        badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
+        actionLabel: '前往极光雪松镇',
+        onAction: () => handleGo('aurora'),
+      });
+    };
 
     return (
       <svg
@@ -2599,27 +2808,9 @@ export function WorldMapModal({
             handleGo('maple_town');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('sign_maple');
-            if (!mapleRegionOpen) {
-              inspectTownNode(buildLockedInspectedNode('sign_maple', '赤枫古镇', 'maple_town'));
-              return;
-            }
-            inspectTownNode({
-              id: 'sign_maple',
-              emoji: '◆',
-              title: mapleParadeCleared ? '赤枫古镇 · 赤枫鸟居已净化' : '赤枫古镇 · 百鬼夜行',
-              desc: mapleParadeCleared
-                ? '赤枫鸟居已净化！红枫拱桥与天灯市集灯火安宁，乘赤枫干线即可直达漫游！'
-                : '赤枫古镇深处正被百鬼夜行异象笼罩，乘赤枫干线前往揭开红灯笼守则之谜！',
-              badgeText: mapleParadeCleared ? '已净化 · 赤枫鸟居已净化' : '异象笼罩 · 待净化',
-              badgeTone: mapleParadeCleared ? 'purified' : 'mystery',
-              actionLabel: '直达赤枫古镇',
-              onAction: () => handleGo('maple_town'),
-            });
-          }}
+          onMouseEnter={focusSignMaple}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('sign_maple')}
+          onFocus={focusSignMaple}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_maple' ? null : prev))}
         >
           <rect x="-74" y="-11" width="152" height="26" rx="0" fill="#1c1108" opacity="0.48" />
@@ -2668,27 +2859,9 @@ export function WorldMapModal({
             handleGo('coral_island');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('sign_coral');
-            if (!coralRegionOpen) {
-              inspectTownNode(buildLockedInspectedNode('sign_coral', '珊瑚珍珠岛', 'coral_island'));
-              return;
-            }
-            inspectTownNode({
-              id: 'sign_coral',
-              emoji: '◆',
-              title: ghostShipCleared ? '珊瑚珍珠岛 · 星潮黄金帆船已复航' : '珊瑚珍珠岛 · 星潮幽灵船',
-              desc: ghostShipCleared
-                ? '星潮黄金帆船已复航！翡翠环礁波光晴朗，乘海铁联运登岛畅饮冰椰汁、共赏黄金帆影！'
-                : '珊瑚珍珠岛外海正被星潮幽灵船异象笼罩，乘海铁联运登岛探索破雾！',
-              badgeText: ghostShipCleared ? '已净化 · 星潮黄金帆船已复航' : '异象笼罩 · 待净化',
-              badgeTone: ghostShipCleared ? 'purified' : 'mystery',
-              actionLabel: '登岛珊瑚珍珠岛',
-              onAction: () => handleGo('coral_island'),
-            });
-          }}
+          onMouseEnter={focusSignCoral}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('sign_coral')}
+          onFocus={focusSignCoral}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_coral' ? null : prev))}
         >
           <rect x="-74" y="-11" width="152" height="26" rx="0" fill="#1c1108" opacity="0.48" />
@@ -2737,31 +2910,9 @@ export function WorldMapModal({
             handleGo('zoo_plaza');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('sign_zoo');
-            if (!zooRegionOpen) {
-              inspectTownNode(buildLockedInspectedNode('sign_zoo', '404 星海动物园', 'zoo_plaza'));
-              return;
-            }
-            inspectTownNode({
-              id: 'sign_zoo',
-              emoji: '◆',
-              title: midnightZooCleared ? '404 星海动物园 · 已净化开放' : '404 午夜动物园',
-              desc: midnightZooCleared
-                ? '404星海动物园已开放！守则迷雾彻底退散，暖金石柱、彩旗与星海灯火迎接每一位归来的游人！'
-                : '福瑞夜市东侧铁门后的 404 动物园正被守则异象笼罩，点击直达广场探索破雾！',
-              badgeText: playerInZoo
-                ? '当前所在 · 404动物园'
-                : midnightZooCleared
-                  ? '已净化 · 404星海动物园已开放'
-                  : '异象笼罩 · 待净化',
-              badgeTone: playerInZoo ? 'current' : midnightZooCleared ? 'purified' : 'mystery',
-              actionLabel: midnightZooCleared ? '前往星海动物园' : '前往404动物园',
-              onAction: () => handleGo('zoo_plaza'),
-            });
-          }}
+          onMouseEnter={focusSignZoo}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('sign_zoo')}
+          onFocus={focusSignZoo}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_zoo' ? null : prev))}
         >
           {playerInZoo && zooRegionOpen && (
@@ -2879,23 +3030,9 @@ export function WorldMapModal({
             goLevel('town_interior', 'dongdong');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('town_interior', 'dongdong'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('town_dongdong');
-            inspectTownNode({
-              id: 'town_dongdong',
-              emoji: '◆',
-              title: `${TOWN_DISPLAY_NAME} · 安全乡`,
-              desc: EDITION.isPureGame
-                ? '温馨治愈的福瑞家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。'
-                : '东东的家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。',
-              badgeText: playerInDongdong ? '当前所在 · 安全乡' : '安全乡 · 已开放',
-              badgeTone: playerInDongdong ? 'current' : 'open',
-              actionLabel: '瞬移回小屋庭院',
-              onAction: () => handleGo('yard'),
-            });
-          }}
+          onMouseEnter={focusTownDongdong}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('town_dongdong')}
+          onFocus={focusTownDongdong}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_dongdong' ? null : prev))}
         >
           <rect x={182} y={156} width={160} height={138} fill="transparent" pointerEvents="all" />
@@ -2940,33 +3077,9 @@ export function WorldMapModal({
               seasideRegionOpen ? goLevel('town_interior', 'seaside') : handleGo('seaside')
             )
           }
-          onMouseEnter={() => {
-            setHoveredNodeId('town_seaside');
-            if (!seasideRegionOpen) {
-              inspectTownNode(buildLockedInspectedNode('town_seaside', '潮汐灯塔海滨镇', 'seaside'));
-              return;
-            }
-            inspectTownNode({
-              id: 'town_seaside',
-              emoji: '◆',
-              title: lighthouseCleared ? '潮汐灯塔海滨镇 · 星光灯塔重燃' : '潮汐灯塔海滨镇 · 雾海灯塔',
-              desc: lighthouseCleared
-                ? '星光灯塔重燃！海岸迷雾散尽，森林车站列车随时直达，赶海滩、深海钓台与海獭小馆等你漫步！'
-                : '森林车站列车随时直达金色赶海滩与海獭小馆，唯独海岬尽头的雾海灯塔正被海雾异象笼罩，静待重燃！',
-              badgeText: playerInSeaside
-                ? lighthouseCleared
-                  ? '当前所在 · 星光灯塔重燃'
-                  : '当前所在 · 雾海异象待净化'
-                : lighthouseCleared
-                  ? '已净化 · 星光灯塔重燃'
-                  : '雾海灯塔异象 · 待净化',
-              badgeTone: playerInSeaside ? 'current' : lighthouseCleared ? 'purified' : 'mystery',
-              actionLabel: '乘车直达海滨镇',
-              onAction: () => handleGo('seaside'),
-            });
-          }}
+          onMouseEnter={focusTownSeaside}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('town_seaside')}
+          onFocus={focusTownSeaside}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_seaside' ? null : prev))}
         >
           <rect x={628} y={136} width={168} height={140} fill="transparent" pointerEvents="all" />
@@ -3036,23 +3149,9 @@ export function WorldMapModal({
             handleGo('train');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('town_k404');
-            inspectTownNode({
-              id: 'town_k404',
-              emoji: '◆',
-              title: railwayPurified ? 'K404 星穹专列铁道 · 已净化' : 'K404 午夜迷雾铁道',
-              desc: railwayPurified
-                ? 'K404星穹专列已净化！可随时重温 6 节车厢，或驾驶炫酷 404 星穹豪华专列往返海滨镇！'
-                : '穿行于绒谷与海岸之间的午夜高架线正被异象笼罩：探索 6 节规则车厢，净化后解锁 404 星穹专列！',
-              badgeText: railwayPurified ? '已净化 · K404星穹专列已净化' : '异象笼罩 · 待净化',
-              badgeTone: playerInTrain ? 'current' : railwayPurified ? 'purified' : 'mystery',
-              actionLabel: '立即登上 K404 列车',
-              onAction: () => handleGo('train'),
-            });
-          }}
+          onMouseEnter={focusTownK404}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('town_k404')}
+          onFocus={focusTownK404}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_k404' ? null : prev))}
         >
           <rect x={390} y={292} width={172} height={134} fill="transparent" pointerEvents="all" />
@@ -3103,21 +3202,9 @@ export function WorldMapModal({
             handleGo('fortress');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('fortress'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('town_spruce');
-            inspectTownNode({
-              id: 'town_spruce',
-              emoji: '◆',
-              title: '云杉雪岭 · 雾岭老宅堡垒',
-              desc: '《末世重生》剧情副本已开放！重返灾前 72 小时，拜访德牧林越与林爷爷开启守护之战。',
-              badgeText: moshiCleared ? '已通关 · 可重温选幕' : playerInFortress ? '当前所在 · 雪岭老宅' : '11幕剧情副本 · 可玩',
-              badgeTone: playerInFortress ? 'current' : 'mystery',
-              actionLabel: '前往雾岭老宅',
-              onAction: () => handleGo('fortress'),
-            });
-          }}
+          onMouseEnter={focusTownSpruce}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('town_spruce')}
+          onFocus={focusTownSpruce}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_spruce' ? null : prev))}
         >
           <rect x={60} y={46} width={144} height={124} fill="transparent" pointerEvents="all" />
@@ -3163,33 +3250,9 @@ export function WorldMapModal({
             handleGo('school');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('school'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('town_maple');
-            inspectTownNode({
-              id: 'town_maple',
-              emoji: '◆',
-              title: '枫影古巷 · 绒谷第一学园',
-              desc: '《重启高三》剧情副本已开放！重返考前十四天，找银耳雪狐苏晴揭开离奇失分之谜。',
-              badgeText: gaokaoCleared ? '已通关 · 可重温选幕' : '可玩剧情副本',
-              badgeTone: playerInSchool ? 'current' : 'mystery',
-              actionLabel: '前往绒谷第一学园',
-              onAction: () => handleGo('school'),
-            });
-          }}
+          onMouseEnter={focusTownMaple}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => {
-            setHoveredNodeId('town_maple');
-            inspectTownNode({
-              id: 'town_maple',
-              emoji: '◆',
-              title: '枫影古巷 · 绒谷第一学园',
-              desc: '《重启高三》剧情副本已开放！重返考前十四天，找银耳雪狐苏晴揭开离奇失分之谜。',
-              badgeText: gaokaoCleared ? '已通关 · 可重温选幕' : '可玩剧情副本',
-              badgeTone: playerInSchool ? 'current' : 'mystery',
-              actionLabel: '前往绒谷第一学园',
-              onAction: () => handleGo('school'),
-            });
-          }}
+          onFocus={focusTownMaple}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_maple' ? null : prev))}
         >
           <rect x={82} y={305} width={156} height={128} fill="transparent" pointerEvents="all" />
@@ -3235,21 +3298,9 @@ export function WorldMapModal({
             handleGo('zhaosheng');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zhaosheng'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('town_zhaosheng');
-            inspectTownNode({
-              id: 'town_zhaosheng',
-              emoji: '◆',
-              title: '绒海金融港 · 昭盛集团大楼',
-              desc: '《真假千金》剧情副本已开放！拜访归来的黑豹少女沈昭宁，踏入豪门暗流迷局。',
-              badgeText: zhenjiaCleared ? '已通关 · 可重温选幕' : playerInZhaosheng ? '当前所在 · 昭盛大楼' : '11幕剧情副本 · 可玩',
-              badgeTone: playerInZhaosheng ? 'current' : 'mystery',
-              actionLabel: '前往昭盛集团大楼',
-              onAction: () => handleGo('zhaosheng'),
-            });
-          }}
+          onMouseEnter={focusTownZhaosheng}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('town_zhaosheng')}
+          onFocus={focusTownZhaosheng}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_zhaosheng' ? null : prev))}
         >
           <rect x={480} y={42} width={144} height={124} fill="transparent" pointerEvents="all" />
@@ -3295,31 +3346,9 @@ export function WorldMapModal({
             handleGo('aurora');
           }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
-          onMouseEnter={() => {
-            setHoveredNodeId('town_aurora');
-            if (!auroraRegionOpen) {
-              inspectTownNode(buildLockedInspectedNode('town_aurora', '极光雪松镇', 'aurora'));
-              return;
-            }
-            inspectTownNode({
-              id: 'town_aurora',
-              emoji: '◆',
-              title: snowstormCleared ? '极光雪松镇 · 雪松暖庄已净化' : '极光雪松镇 · 暴风雪山庄',
-              desc: snowstormCleared
-                ? '雪松暖庄已净化！风雪重归温柔，在极光飘带、霜糖热可可木屋与暖意山庄之间悠闲漫步吧！'
-                : '北方雪境小镇的深山古堡正被暴风雪异象笼罩——喝杯热可可后踏入《暴风雪山庄》探明真相！',
-              badgeText: playerInAurora
-                ? '当前所在 · 雪松镇'
-                : snowstormCleared
-                  ? '已净化 · 雪松暖庄已净化'
-                  : '异象笼罩 · 待净化',
-              badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
-              actionLabel: '前往极光雪松镇',
-              onAction: () => handleGo('aurora'),
-            });
-          }}
+          onMouseEnter={focusTownAurora}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('town_aurora')}
+          onFocus={focusTownAurora}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_aurora' ? null : prev))}
         >
           <rect x={273} y={26} width={150} height={120} fill="transparent" pointerEvents="all" />
@@ -3423,6 +3452,89 @@ export function WorldMapModal({
       }
     };
 
+    const focusCoastStation = () => {
+      setHoveredNodeId('coast_station');
+      setInspectedNode({
+        id: 'coast_station',
+        emoji: '◆',
+        title: '潮汐海滨车站',
+        desc: SEASIDE_LANDMARKS[0].desc,
+        badgeText: '返回森林车站',
+        badgeTone: 'open',
+        actionLabel: '乘车返回森林车站',
+        onAction: () => handleGo('station'),
+      });
+    };
+    const focusTideCove = () => {
+      setHoveredNodeId('tide_cove');
+      setInspectedNode({
+        id: 'tide_cove',
+        emoji: '◆',
+        title: '潮汐赶海滩',
+        desc: SEASIDE_LANDMARKS[1].desc,
+        badgeText: playerInSeaside ? '当前海滨场景' : '点击瞬移赶海',
+        badgeTone: playerInSeaside ? 'current' : 'open',
+        actionLabel: playerInSeaside ? '继续漫步海滨' : '瞬移去赶海',
+        onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1]),
+      });
+    };
+    const focusOtterCafe = () => {
+      setHoveredNodeId('otter_cafe');
+      setInspectedNode({
+        id: 'otter_cafe',
+        emoji: '◆',
+        title: '海獭阿浪小馆',
+        desc: SEASIDE_LANDMARKS[2].desc,
+        badgeText: '海景咖啡馆',
+        badgeTone: 'open',
+        actionLabel: '前往海獭小馆',
+        onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2]),
+      });
+    };
+    const focusFishingPier = () => {
+      setHoveredNodeId('fishing_pier');
+      setInspectedNode({
+        id: 'fishing_pier',
+        emoji: '◆',
+        title: '栈桥深海钓台',
+        desc: SEASIDE_LANDMARKS[3].desc,
+        badgeText: '深海垂钓点',
+        badgeTone: 'open',
+        actionLabel: '前往深海钓台',
+        onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3]),
+      });
+    };
+    const focusLighthouse = () => {
+      setHoveredNodeId('lighthouse');
+      setInspectedNode({
+        id: 'lighthouse',
+        emoji: '◆',
+        title: lighthouseCleared ? '星光古灯塔 · 已净化重燃' : '雾海古灯塔 · 异象笼罩',
+        desc: lighthouseCleared
+          ? '星光灯塔重燃！二十八年浓雾散尽，旋转的金色星光稳稳照亮海湾，迎接归港航船！'
+          : '矗立在海岬悬崖的红白条纹灯塔正被诡秘海雾异象笼罩，登塔调查往事，重燃守护海湾的星光！',
+        badgeText: lighthouseCleared ? '已净化 · 星光灯塔重燃' : '异象笼罩 · 待净化',
+        badgeTone: lighthouseCleared ? 'purified' : 'mystery',
+        actionLabel: lighthouseCleared ? '前往星光灯塔' : '前往雾海灯塔',
+        onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]),
+      });
+    };
+    const focusK404Status = () => {
+      setHoveredNodeId('k404_status');
+      setInspectedNode({
+        id: 'k404_status',
+        emoji: '◆',
+        title: railwayPurified ? 'K404 星穹专列 · 已净化编组' : 'K404 午夜迷雾铁道 · 待净化',
+        desc: railwayPurified
+          ? 'K404星穹专列已净化！炫酷紫金星穹专列已投入海滨专线运行，点击可随时登车体验。'
+          : '当前由普通观光列车运营海滨专线；净化异象笼罩的【K404 午夜怪谈列车】即可解锁星穹豪华专列！',
+        badgeText: railwayPurified ? '已净化 · K404星穹专列已净化' : '异象笼罩 · 待净化',
+        badgeTone: railwayPurified ? 'purified' : 'mystery',
+        actionLabel: '登上 K404 列车',
+        onAction: () => handleGo('train'),
+      });
+    };
+
     return (
       <svg
         key="map-seaside"
@@ -3453,20 +3565,10 @@ export function WorldMapModal({
           aria-label="潮汐海滨车站"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[0])}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[0]))}
-          onMouseEnter={() => {
-            setHoveredNodeId('coast_station');
-            setInspectedNode({
-              id: 'coast_station',
-              emoji: '◆',
-              title: '潮汐海滨车站',
-              desc: SEASIDE_LANDMARKS[0].desc,
-              badgeText: '返回森林车站',
-              badgeTone: 'open',
-              actionLabel: '乘车返回森林车站',
-              onAction: () => handleGo('station'),
-            });
-          }}
+          onMouseEnter={focusCoastStation}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusCoastStation}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'coast_station' ? null : prev))}
         >
           <SeasideStationIcon x={132} y={178} scale={1.12} isK404Skin={railwayPurified} />
           <MapNodePlaque
@@ -3489,20 +3591,10 @@ export function WorldMapModal({
           aria-label="潮汐赶海滩"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1])}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1]))}
-          onMouseEnter={() => {
-            setHoveredNodeId('tide_cove');
-            setInspectedNode({
-              id: 'tide_cove',
-              emoji: '◆',
-              title: '潮汐赶海滩',
-              desc: SEASIDE_LANDMARKS[1].desc,
-              badgeText: playerInSeaside ? '当前海滨场景' : '点击瞬移赶海',
-              badgeTone: playerInSeaside ? 'current' : 'open',
-              actionLabel: playerInSeaside ? '继续漫步海滨' : '瞬移去赶海',
-              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1]),
-            });
-          }}
+          onMouseEnter={focusTideCove}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusTideCove}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'tide_cove' ? null : prev))}
         >
           {playerInSeaside && <CurrentLocationBeacon x={218} y={338} color="#0284c7" ringRadius={34} />}
           <SeasideTidePoolIcon x={218} y={338} scale={1.12} />
@@ -3527,20 +3619,10 @@ export function WorldMapModal({
           aria-label="海獭阿浪小馆"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2])}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2]))}
-          onMouseEnter={() => {
-            setHoveredNodeId('otter_cafe');
-            setInspectedNode({
-              id: 'otter_cafe',
-              emoji: '◆',
-              title: '海獭阿浪小馆',
-              desc: SEASIDE_LANDMARKS[2].desc,
-              badgeText: '海景咖啡馆',
-              badgeTone: 'open',
-              actionLabel: '前往海獭小馆',
-              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2]),
-            });
-          }}
+          onMouseEnter={focusOtterCafe}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusOtterCafe}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'otter_cafe' ? null : prev))}
         >
           <SeasideOtterCafeIcon x={424} y={152} scale={1.12} />
           <MapNodePlaque
@@ -3563,20 +3645,10 @@ export function WorldMapModal({
           aria-label="栈桥深海钓台"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3])}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3]))}
-          onMouseEnter={() => {
-            setHoveredNodeId('fishing_pier');
-            setInspectedNode({
-              id: 'fishing_pier',
-              emoji: '◆',
-              title: '栈桥深海钓台',
-              desc: SEASIDE_LANDMARKS[3].desc,
-              badgeText: '深海垂钓点',
-              badgeTone: 'open',
-              actionLabel: '前往深海钓台',
-              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3]),
-            });
-          }}
+          onMouseEnter={focusFishingPier}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusFishingPier}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'fishing_pier' ? null : prev))}
         >
           <SeasideFishingPierIcon x={528} y={326} scale={1.12} />
           <MapNodePlaque
@@ -3599,22 +3671,10 @@ export function WorldMapModal({
           aria-label="星穹古灯塔"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4])}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]))}
-          onMouseEnter={() => {
-            setHoveredNodeId('lighthouse');
-            setInspectedNode({
-              id: 'lighthouse',
-              emoji: '◆',
-              title: lighthouseCleared ? '星光古灯塔 · 已净化重燃' : '雾海古灯塔 · 异象笼罩',
-              desc: lighthouseCleared
-                ? '星光灯塔重燃！二十八年浓雾散尽，旋转的金色星光稳稳照亮海湾，迎接归港航船！'
-                : '矗立在海岬悬崖的红白条纹灯塔正被诡秘海雾异象笼罩，登塔调查往事，重燃守护海湾的星光！',
-              badgeText: lighthouseCleared ? '已净化 · 星光灯塔重燃' : '异象笼罩 · 待净化',
-              badgeTone: lighthouseCleared ? 'purified' : 'mystery',
-              actionLabel: lighthouseCleared ? '前往星光灯塔' : '前往雾海灯塔',
-              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]),
-            });
-          }}
+          onMouseEnter={focusLighthouse}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusLighthouse}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'lighthouse' ? null : prev))}
         >
           <SeasideLighthouseIcon x={748} y={174} scale={1.14} />
           <g transform="translate(748, 118)">
@@ -3648,22 +3708,10 @@ export function WorldMapModal({
         <g
           transform="translate(646, 16)"
           onClick={() => handleGo('train')}
-          onMouseEnter={() => {
-            setHoveredNodeId('k404_status');
-            setInspectedNode({
-              id: 'k404_status',
-              emoji: '◆',
-              title: railwayPurified ? 'K404 星穹专列 · 已净化编组' : 'K404 午夜迷雾铁道 · 待净化',
-              desc: railwayPurified
-                ? 'K404星穹专列已净化！炫酷紫金星穹专列已投入海滨专线运行，点击可随时登车体验。'
-                : '当前由普通观光列车运营海滨专线；净化异象笼罩的【K404 午夜怪谈列车】即可解锁星穹豪华专列！',
-              badgeText: railwayPurified ? '已净化 · K404星穹专列已净化' : '异象笼罩 · 待净化',
-              badgeTone: railwayPurified ? 'purified' : 'mystery',
-              actionLabel: '登上 K404 列车',
-              onAction: () => handleGo('train'),
-            });
-          }}
+          onMouseEnter={focusK404Status}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={focusK404Status}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'k404_status' ? null : prev))}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
           className="cursor-pointer focus:outline-none"
           role="button"

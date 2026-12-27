@@ -30,6 +30,7 @@ import {
 import {
   resolveWebGL2Lut,
   resolveWebGL2Transition,
+  setWebGL2SurfaceActive,
 } from '../lib/webgl2/webgl2EffectsState';
 import { getFreshVisibleDialogs } from '../lib/externalDialogTracker';
 
@@ -62,6 +63,7 @@ interface AttachedSurface {
   geomDirty: boolean;
   contextLost: boolean;
   contextLostFallback: boolean;
+  consecutiveFailures: number;
   onContextLost: (e: Event) => void;
   onContextRestored: () => void;
 }
@@ -420,7 +422,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       !unmounted &&
       prefsRef.current.enabled &&
       surfaces.size > 0 &&
-      !document.hidden;
+      !document.hidden &&
+      Array.from(surfaces.values()).some((s) => !s.contextLost && s.engine.isReady);
 
     const stopRenderLoop = () => {
       if (rafId) {
@@ -433,6 +436,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       const s = surfaces.get(source);
       if (!s) return;
       surfaces.delete(source);
+      setWebGL2SurfaceActive(s.source, false);
       s.output.removeEventListener('webglcontextlost', s.onContextLost, false);
       s.output.removeEventListener('webglcontextrestored', s.onContextRestored, false);
       s.resizeObserver?.disconnect();
@@ -547,6 +551,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         geomDirty: true,
         contextLost: false,
         contextLostFallback: false,
+        consecutiveFailures: 0,
         onContextLost: () => {},
         onContextRestored: () => {},
       };
@@ -554,16 +559,20 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       const onContextLost = (e: Event) => {
         e.preventDefault();
         surface.contextLost = true;
+        surface.consecutiveFailures = 0;
+        setWebGL2SurfaceActive(surface.source, false);
         if (!surface.contextLostFallback) {
           surface.source.style.opacity = surface.prevOpacity;
           surface.output.style.display = 'none';
           surface.contextLostFallback = true;
         }
+        ensureRenderLoop();
       };
 
       const onContextRestored = () => {
         if (unmounted || !surfaces.has(source)) return;
         surface.contextLost = false;
+        surface.consecutiveFailures = 0;
         if (!surface.engine.isReady) {
           // Re-initialize cleanly with a fresh output canvas so loseContext() in dispose()
           // cannot taint the newly restored context.
@@ -584,6 +593,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           surface.output.style.display = 'block';
           surface.contextLostFallback = false;
         }
+        setWebGL2SurfaceActive(surface.source, true);
         ensureRenderLoop();
       };
 
@@ -602,6 +612,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         surface.resizeObserver = ro;
       }
       surfaces.set(source, surface);
+      setWebGL2SurfaceActive(source, true);
       if (engine.rendererName) {
         setGpuName(engine.rendererName);
       }
@@ -632,7 +643,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             ? Math.min(0.2, rawCrtStrength * 0.25)
             : 0
           : rawCrtStrength;
-        for (const s of surfaces.values()) {
+        for (const s of Array.from(surfaces.values())) {
           if (!s.source.isConnected) continue;
           if (
             s.geomDirty ||
@@ -652,6 +663,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
               s.source.style.opacity = s.prevOpacity;
               s.output.style.display = 'none';
               s.contextLostFallback = true;
+              setWebGL2SurfaceActive(s.source, false);
             }
             continue;
           }
@@ -687,11 +699,24 @@ export const GlobalWebGL2Runtime: React.FC = () => {
               s.source.style.opacity = s.prevOpacity;
               s.output.style.display = 'none';
               s.contextLostFallback = true;
+              setWebGL2SurfaceActive(s.source, false);
             }
-          } else if (s.contextLostFallback) {
-            s.source.style.opacity = '0';
-            s.output.style.display = 'block';
-            s.contextLostFallback = false;
+            if (!s.contextLost && s.engine.isReady) {
+              s.consecutiveFailures += 1;
+              if (s.consecutiveFailures >= 3) {
+                failedSources.add(s.source);
+                detachSurface(s.source);
+                setActiveCount((prev) => (prev === surfaces.size ? prev : surfaces.size));
+              }
+            }
+          } else {
+            s.consecutiveFailures = 0;
+            if (s.contextLostFallback) {
+              s.source.style.opacity = '0';
+              s.output.style.display = 'block';
+              s.contextLostFallback = false;
+              setWebGL2SurfaceActive(s.source, true);
+            }
           }
         }
       } finally {

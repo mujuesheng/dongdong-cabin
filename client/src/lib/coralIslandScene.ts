@@ -4848,15 +4848,36 @@ function drawCoralEveningLanternPools(
   ctx.restore();
 }
 
+let lastCoralSceneUsedHd = false;
+
 export function renderCoralForegroundParticles(
   ctx: CanvasRenderingContext2D,
   timeMs: number,
   skyMode: SkyMode,
-  burstPetals?: readonly CoralBurstPetal[]
+  burstPetals?: readonly CoralBurstPetal[],
+  drawParticles = true
 ): void {
   const t = timeMs / 1000;
+  const fxT = isPixelcoreReducedMotion() ? 0 : t;
   const seaBreeze = Math.sin(t * 0.45) * 20;
+
+  // 0. Foreground corner coconut palms drawn AFTER actors so characters never walk in front of south-rooted trunks
+  if (lastCoralSceneUsedHd) {
+    const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, fxTimeMs, CORAL_PALM_FG_LEFT);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, fxTimeMs, CORAL_PALM_FG_RIGHT);
+  }
+
   beginHiRes(ctx);
+  if (!lastCoralSceneUsedHd) {
+    drawCurvedCoconutPalmHiRes(ctx, 20, 708, 128, 36, 0.84, fxT, 7.2, skyMode);
+    drawCurvedCoconutPalmHiRes(ctx, 1264, 708, 132, -36, 0.86, fxT, 8.6, skyMode);
+  }
+
+  if (!drawParticles) {
+    endHiRes(ctx);
+    return;
+  }
 
   // 1. Ambient drifting pink hibiscus petals & sea-breeze blossoms (zero per-frame allocs!)
   for (let i = 0; i < CORAL_PETAL_SEEDS.length; i++) {
@@ -4954,6 +4975,7 @@ export function renderCoralIslandScene(
   const fxTimeMs = reducedMotion ? 0 : timeMs;
   const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
   if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
+    lastCoralSceneUsedHd = true;
     releaseFallbackBackdropCaches();
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
     // L0.5: 7-FPS stepped pixel coral lagoon surf & shimmering water/sun diamond glints rendered STRICTLY UNDER
@@ -5024,13 +5046,10 @@ export function renderCoralIslandScene(
     // L2.5: Subtle warm pearlescent shimmer around Pearl Gate Arch & evening warm lantern/tiki pools
     drawPearlArchShimmer(ctx, fxT, skyMode, pearlGlowElapsedSec);
     drawCoralEveningLanternPools(ctx, fxT, skyMode, ghostShipCleared);
-
-    // L3: 2 Foreground Corner Swaying Coconut Palms (rooted cleanly on beach corners!)
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, fxTimeMs, CORAL_PALM_FG_LEFT);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, fxTimeMs, CORAL_PALM_FG_RIGHT);
     return;
   }
 
+  lastCoralSceneUsedHd = false;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
@@ -5089,10 +5108,6 @@ export function renderCoralIslandScene(
     const [tx, ty] = torchSpots[i]!;
     drawTikiTorchHiRes(ctx, tx, ty, fxT, i, skyMode);
   }
-
-  // 8. Foreground corner sculpted coconut palms for cozy cinematic framing!
-  drawCurvedCoconutPalmHiRes(ctx, 20, 708, 128, 36, 0.84, t, 7.2, skyMode);
-  drawCurvedCoconutPalmHiRes(ctx, 1264, 708, 132, -36, 0.86, t, 8.6, skyMode);
 
   endHiRes(ctx);
 

@@ -67,6 +67,19 @@ interface ActiveRevealAnim {
 const revealAnims = new WeakMap<HTMLCanvasElement, ActiveRevealAnim>();
 const manualTransitions = new WeakMap<HTMLCanvasElement, WebGL2TransitionUniforms>();
 const lutOverrides = new WeakMap<HTMLCanvasElement, WebGL2LutRamp>();
+const activeSurfaces = new WeakSet<HTMLCanvasElement>();
+
+export function setWebGL2SurfaceActive(canvas: HTMLCanvasElement, active: boolean): void {
+  if (active) {
+    activeSurfaces.add(canvas);
+  } else {
+    activeSurfaces.delete(canvas);
+  }
+}
+
+export function isWebGL2SurfaceActive(canvas: HTMLCanvasElement | null): boolean {
+  return Boolean(canvas && activeSurfaces.has(canvas));
+}
 
 export const EMPTY_TRANSITION: WebGL2TransitionUniforms = {
   typeId: 0,

@@ -400,7 +400,6 @@ function buildOutdoorPixelcoreLighting(
     pools.push(
       { x: 116, y: 216, radius: 54, rgb: '255, 186, 92', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.07, seed: 241 },
       { x: 332, y: 216, radius: 54, rgb: '255, 186, 92', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.07, seed: 242 },
-      { x: 546, y: 266, radius: 66, rgb: '255, 152, 68', intensity: 0.34 * poolScale, aspect: 0.62, flicker: 0.11, seed: 243 },
       { x: 468, y: 192, radius: 46, rgb: '176, 224, 255', intensity: 0.2 * poolScale, aspect: 0.78, seed: 244 }
     );
     const springRgb = isDay ? '220, 248, 255' : isSunset ? '255, 198, 154' : '168, 228, 255';
@@ -6067,6 +6066,18 @@ export function PixelOutdoorWorld({
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleSitSpringBench}
               />
+              {/* Stargaze hilltop hitbox placed BEFORE Sakura Gazebo so upper-left gazebo clicks hit sakuraGazebo */}
+              <rect
+                x="388"
+                y="144"
+                width="132"
+                height="90"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('stargaze')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleStargaze}
+              />
               {/* Built Sakura Onsen Tea Gazebo (stands proudly on the clean right meadow under the grand sakura tree) */}
               {builtProjects.includes('sakura_gazebo') && (
                 <>
@@ -6103,20 +6114,9 @@ export function PixelOutdoorWorld({
                 textColor: '#7c2d12',
                 onClick: handleSitSpringBench,
               })}
-              <rect
-                x="418"
-                y="142"
-                width="102"
-                height="86"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered('stargaze')}
-                onMouseLeave={() => setHovered(null)}
-                onClick={handleStargaze}
-              />
               {renderOutdoorTag({
                 id: 'stargaze',
-                cx: 469,
+                cx: 454,
                 y: 128,
                 text:'山顶观星',
                 onClick: handleStargaze,

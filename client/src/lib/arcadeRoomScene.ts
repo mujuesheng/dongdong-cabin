@@ -2691,6 +2691,12 @@ export function renderArcadeHallScene(
       drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
     }
   } else {
+    if (cachedStaticBackdrop) {
+      cachedStaticBackdrop.width = 0;
+      cachedStaticBackdrop.height = 0;
+      cachedStaticBackdrop = null;
+    }
+
     // Live CRT floor reflection bands cast beneath back-wall cabinets on the HD backdrop
     drawBackWallFloorReflections(ctx, timeSec, reducedMotion);
 

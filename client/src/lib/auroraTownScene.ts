@@ -4063,16 +4063,37 @@ function drawFarSnowLayer(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.restore();
 }
 
+let lastAuroraSceneUsedHd = false;
+
 export function renderAuroraForegroundParticles(
   ctx: CanvasRenderingContext2D,
   timeMs: number,
-  skyMode: SkyMode
+  skyMode: SkyMode,
+  drawParticles = true
 ): void {
   const t = timeMs / 1000;
+  const fxT = isPixelcoreReducedMotion() ? 0 : t;
   const windGust = Math.sin(t * 0.38) * 14 + Math.sin(t * 0.92 + 1.1) * 5;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+
+  // 0. Foreground corner snow pines drawn AFTER actors so characters never walk in front of south-rooted trunks
+  if (lastAuroraSceneUsedHd) {
+    const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
+    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 16, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_LEFT);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 623, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_RIGHT);
+  } else {
+    beginHiRes(ctx);
+    drawHiResSprucePine(ctx, 18, 692, 0.86, fxT, 8.1, skyMode);
+    drawHiResSprucePine(ctx, 1262, 688, 0.88, fxT, 9.3, skyMode);
+    endHiRes(ctx);
+  }
+
+  if (!drawParticles) {
+    ctx.restore();
+    return;
+  }
 
   // 1. Mid-depth crisp 1×1 integer-pixel snowflakes
   for (let i = 0; i < AURORA_MID_SNOW_SEEDS.length; i++) {
@@ -4205,6 +4226,7 @@ export function renderAuroraTownScene(
   const fxT = reducedMotion ? 0 : t;
   const fxTimeMs = reducedMotion ? 0 : timeMs;
   if (drawHdSceneBackdrop(ctx, auroraSceneId, AURORA_W, AURORA_H, skyMode)) {
+    lastAuroraSceneUsedHd = true;
     releaseFallbackBackdropCaches();
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE AURORA CLEAN PLATE ===
     // L0.5: Layered stepped-pixel dancing aurora ribbon curtains with vertical shimmer columns (upper sky!)
@@ -4247,13 +4269,10 @@ export function renderAuroraTownScene(
     drawRisingSteamPlumes(ctx, AURORA_HD_CHIMNEY_STEAM, fxTimeMs);
     drawWaterSparkles(ctx, AURORA_HD_LAKE_SPARKLE_BOX, 12, fxTimeMs, '#bae6fd', 91);
     drawFarHdSnowLayer(ctx, fxT);
-
-    // L3: Foreground swaying corner snow pines
-    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 16, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_LEFT);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 623, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_RIGHT);
     return;
   }
 
+  lastAuroraSceneUsedHd = false;
   beginHiRes(ctx);
 
   // 1. Bayer 4×4 Dithered Alpine Sky, Stars, Aurora Borealis, Pixel Clouds, Faceted Peaks & Pine Ridge
@@ -4321,10 +4340,6 @@ export function renderAuroraTownScene(
     [1066, 524],
   ];
   lampSpots.forEach(([lx, ly], i) => drawHiResAlpineStreetLamp(ctx, lx, ly, t, skyMode, i));
-
-  // 9. Foreground Corner Sculpted Spruce Pines (adds rich parallax depth without blocking paths)
-  drawHiResSprucePine(ctx, 18, 692, 0.86, t, 8.1, skyMode);
-  drawHiResSprucePine(ctx, 1262, 688, 0.88, t, 9.3, skyMode);
 
   endHiRes(ctx);
 

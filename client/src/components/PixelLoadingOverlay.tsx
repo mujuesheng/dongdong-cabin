@@ -50,6 +50,14 @@ export function PixelLoadingOverlay({
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
   const [stepIndex, setStepIndex] = useState(() => (reducedMotion ? 5 : 0));
+  const [showSlowReload, setShowSlowReload] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setShowSlowReload(true);
+    }, 12_000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -245,6 +253,16 @@ export function PixelLoadingOverlay({
       </div>
 
       <p className="text-[10px] leading-snug font-bold opacity-80">{tip}</p>
+
+      {showSlowReload && (
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="px-btn mt-0.5 px-2.5 py-1 text-[10px] font-bold"
+        >
+          加载较慢 · 点击刷新重试
+        </button>
+      )}
     </div>
   );
 

@@ -162,7 +162,7 @@ void main() {
   float waterSparkle = 0.0;
   if (uWaterBand.z > 0.001 && uv.y >= uWaterBand.x && uv.y <= uWaterBand.y) {
     float bandFade = smoothstep(uWaterBand.x, uWaterBand.x + 0.03, uv.y)
-                   * smoothstep(uWaterBand.y, uWaterBand.y - 0.03, uv.y);
+                   * (1.0 - smoothstep(uWaterBand.y - 0.03, uWaterBand.y, uv.y));
     float rowWave = sin(gridPx.y * 0.38 + uTime * 2.4 + sin(gridPx.x * 0.04) * 2.0);
     // Quantize ripple shift to whole source pixels so pixel art stays razor-crisp!
     float pxShift = floor(rowWave * 1.35 * uWaterBand.z * bandFade + 0.5);
@@ -252,7 +252,7 @@ void main() {
     float rayA = 0.5 + 0.5 * sin(diag * 3.14159 + uTime * 0.22);
     float rayB = 0.5 + 0.5 * sin(diag * 7.4 - uTime * 0.14 + 1.3);
     float shaft = pow(rayA * 0.65 + rayB * 0.35, 3.2);
-    float topFade = smoothstep(0.95, 0.1, uv.y) * smoothstep(0.0, 0.18, uv.x);
+    float topFade = (1.0 - smoothstep(0.1, 0.95, uv.y)) * smoothstep(0.0, 0.18, uv.x);
     float steppedShaft = floor(shaft * topFade * 5.0 + bDith * 0.5 + 0.5) / 5.0;
     graded = clamp(graded + uGodRayColor * steppedShaft * uGodRayStrength, 0.0, 1.0);
   }
@@ -323,7 +323,7 @@ void main() {
     } else if (uTransType == 5) {
       // 5: Pixel Clock (radial radar sweep from 12 o'clock)
       vec2 d = qUv - uTransOrigin;
-      float ang = atan(d.x, -d.y); // -PI..PI, 0 at top
+      float ang = (dot(d, d) < 1e-8) ? 0.0 : atan(d.x, -d.y); // -PI..PI, 0 at top
       float normAng = fract(ang / 6.2831853 + 1.0);
       threshold = normAng;
     } else if (uTransType == 6) {
@@ -338,9 +338,10 @@ void main() {
       // 8: Pixel Star (8-point star iris burst)
       vec2 d = (qUv - uTransOrigin) * vec2(aspect, 1.0);
       float r = length(d);
-      float a = atan(d.y, d.x);
+      float a = (r < 1e-5) ? 0.0 : atan(d.y, d.x);
       float starWave = 0.78 + 0.22 * cos(a * 5.0 - p * 2.6);
-      float maxDist = length(vec2(aspect * 0.72, 0.72));
+      float maxCorner = length(vec2(max(uTransOrigin.x, 1.0 - uTransOrigin.x) * aspect, max(uTransOrigin.y, 1.0 - uTransOrigin.y)));
+      float maxDist = maxCorner / 0.56;
       threshold = 1.0 - clamp(r / max(0.001, maxDist * starWave), 0.0, 1.0);
     }
 
@@ -420,8 +421,14 @@ function createBloomTarget(gl: WebGL2RenderingContext, w: number, h: number): Bl
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.bindTexture(gl.TEXTURE_2D, null);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.deleteFramebuffer(fbo);
+    gl.deleteTexture(tex);
+    throw new Error(`WebGL2: bloom framebuffer incomplete (0x${status.toString(16)})`);
+  }
 
   return { fbo, tex, w, h };
 }
