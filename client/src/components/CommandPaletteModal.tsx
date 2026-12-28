@@ -244,7 +244,7 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   ramen_interior: {
     badge: '建筑',
-    keywords: 'ramen boba noodle izakaya fox chef lamianguan hulilamian naicha 拉面馆 狐狸拉面 奶茶 豚骨 波霸 阿焰 夜市 室内',
+    keywords: 'ramen boba noodle izakaya panda chef lamianguan lanxiongmao naicha 拉面馆 蓝熊猫拉面馆 蓝熊猫 奶茶 豚骨 波霸 阿焰 夜市 室内',
   },
   magic_shop_interior: {
     badge: '魔法铺',
@@ -605,8 +605,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '魔法穿衣镜 · 角色与萌宠工坊',
     subtitle: '自由定制角色与伙伴宠物，支持 256×256 像素头像导出 PNG 与随机盲盒造型',
     category: '系统工具',
-    primaryAliases: ['穿衣镜', 'chuanyijing', '试衣间', '衣柜', '宠物工坊', '捏脸', '换装'],
-    keywords: 'studio character avatar dressup skin chuanyijing shiyijian yigui chongwugongfang nielian huanzhuang touxiang gongfang manghe juese chuanda 穿衣镜 试衣间 衣柜 宠物工坊 头像 导出 PNG 盲盒 256 捏脸 换装 角色 外观 衣服 造型 工坊 皮肤 穿搭',
+    primaryAliases: ['穿衣镜', 'chuanyijing', '试衣间', '衣柜', '宠物工坊', '换装'],
+    keywords: 'studio character avatar dressup skin chuanyijing shiyijian yigui chongwugongfang huanzhuang touxiang gongfang manghe juese chuanda 穿衣镜 试衣间 衣柜 宠物工坊 头像 导出 PNG 盲盒 256 换装 角色 外观 衣服 造型 工坊 皮肤 穿搭',
   },
   {
     id: 'action:decorator',
@@ -1197,7 +1197,11 @@ export function CommandPaletteModal({
         e.stopPropagation();
         e.stopImmediatePropagation();
         if (visualEntries.length > 0) {
-          setSelectedIndex((prev) => (prev + 1) % visualEntries.length);
+          const next = (selectedIndex + 1) % visualEntries.length;
+          setSelectedIndex(next);
+          if (document.activeElement?.closest('[role="listbox"]')) {
+            itemRefs.current[next]?.focus({ preventScroll: true });
+          }
         }
         return;
       }
@@ -1207,7 +1211,11 @@ export function CommandPaletteModal({
         e.stopPropagation();
         e.stopImmediatePropagation();
         if (visualEntries.length > 0) {
-          setSelectedIndex((prev) => (prev - 1 + visualEntries.length) % visualEntries.length);
+          const next = (selectedIndex - 1 + visualEntries.length) % visualEntries.length;
+          setSelectedIndex(next);
+          if (document.activeElement?.closest('[role="listbox"]')) {
+            itemRefs.current[next]?.focus({ preventScroll: true });
+          }
         }
         return;
       }
@@ -1592,9 +1600,9 @@ export function CommandPaletteModal({
           )}
         </div>
 
-        {/* Compact keyboard hint footer */}
+        {/* Compact keyboard / touch hint footer */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 text-[11px] font-bold text-[var(--px-fg)]">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="hidden flex-wrap items-center gap-1.5 md:flex [@media(pointer:coarse)]:hidden">
             <kbd className="px-badge font-mono text-[10px]">↑↓</kbd>
             <span>选择</span>
             <span className="text-[var(--px-muted)]">·</span>
@@ -1607,6 +1615,9 @@ export function CommandPaletteModal({
             <kbd className="px-badge font-mono text-[10px]">Ctrl+K</kbd>
             <span>随时唤起</span>
           </div>
+          <span className="text-[11px] font-bold text-[var(--px-muted)] md:hidden [@media(pointer:coarse)]:inline">
+            点按条目直达 · 分类切换筛选
+          </span>
           <span className="px-plate font-mono text-[10px]">
             {filteredEntries.length} / {availableEntries.length} 项
           </span>

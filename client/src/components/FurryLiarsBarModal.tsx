@@ -1303,9 +1303,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     }
   }, [open, clearAllTimers, setPhaseSync]);
 
-  // Reload wallet & career stats and reset active match cleanly on save-slot switch
+  // Unconditionally reload wallet & career stats and reset active match cleanly on save-slot switch (even when closed)
   useEffect(() => {
-    if (!open) return;
     const handleSaveSlotChanged = () => {
       clearAllTimers();
       matchTokenRef.current += 1;
@@ -1339,7 +1338,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, clearAllTimers, setPhaseSync]);
+  }, [clearAllTimers, setPhaseSync]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -3241,7 +3240,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             <Crown className="w-3.5 h-3.5 text-amber-400/80" />
             <span>福瑞骗子酒馆 · 趣味软弹奶油派版（无暴力，纯欢脱）</span>
           </span>
-          <span className="hidden sm:inline">按 ESC 可随时离开酒馆</span>
+          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">按 ESC 可随时离开酒馆</span>
         </div>
       </div>
     </div>

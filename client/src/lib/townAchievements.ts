@@ -1,6 +1,6 @@
 /**
  * Unified Global Achievements & Claimable Honey Coin Rewards system for
- * 《东东的小屋》 (24 achievements across Leisure Life, Dungeon Roguelike,
+ * 《东东的小屋》 (53 achievements across Leisure Life, Dungeon Roguelike,
  * Lying Flat Dormitory, and Arcade Mastery).
  *
  * Reads live progress directly from each subsystem's persistent state and
@@ -575,7 +575,7 @@ function hasDungeonRadiantClear(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// 3. 24 Global Achievements (6 per Category)
+// 3. 53 Global Achievements
 // ---------------------------------------------------------------------------
 
 export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
@@ -1298,7 +1298,7 @@ export function evaluateAchievementStatus(
 }
 
 /**
- * Evaluates live status for all 24 achievements in one pass.
+ * Evaluates live status for all 53 achievements in one pass.
  */
 export function getAllAchievementStatuses(): AchievementStatus[] {
   const claimedSet = new Set<string>(loadClaimedAchievements());
@@ -1454,7 +1454,7 @@ export function claimAllReadyAchievements(): ClaimAllAchievementsResult {
 
 /**
  * Returns a live summary of achievement completion and claimable rewards
- * across all 24 global achievements.
+ * across all 53 global achievements.
  */
 export function getAchievementSummary(): AchievementSummary {
   const statuses = getAllAchievementStatuses();

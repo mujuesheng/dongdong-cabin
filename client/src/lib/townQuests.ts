@@ -267,7 +267,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     emoji: '◆',
     title: '铜锅暖炉今日特供',
     desc: '回到小屋点亮铜锅暖炉，掌勺烹出 1 道热气腾腾的自制佳肴（可装盒带入地牢）。',
-    requester: '狐狸拉面主厨',
+    requester: '蓝熊猫拉面馆·阿焰',
     requesterEmoji: '',
     target: 1,
     rewardCoins: 25,

@@ -1712,7 +1712,10 @@ export function HorrorDeathSequenceModal({
       {/* Subtle skip hint before epitaph card fades in */}
       {!showDeathCard && (
         <div className="pointer-events-none absolute bottom-3 right-4 z-10 bg-black/65 px-2.5 py-1 text-[11px] font-mono tracking-wider text-slate-200/85 whitespace-nowrap">
-          [Space / Enter] 跳过演出 · [R] 立即重试
+          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+            [Space / Enter] 跳过演出 · [R] 立即重试
+          </span>
+          <span className="md:hidden [@media(pointer:coarse)]:inline">轻触屏幕跳过演出</span>
         </div>
       )}
 
@@ -1794,7 +1797,9 @@ export function HorrorDeathSequenceModal({
                 >
                   <PixelUiIcon name="quit" size={14} />
                   <span>退出副本</span>
-                  <span className="ml-0.5 font-mono text-[10px] text-slate-400">[Esc]</span>
+                  <span className="ml-0.5 hidden font-mono text-[10px] text-slate-400 md:inline [@media(pointer:coarse)]:hidden">
+                    [Esc]
+                  </span>
                 </button>
               )}
               <button
@@ -1807,7 +1812,9 @@ export function HorrorDeathSequenceModal({
                 }}
               >
                 <span>↺ 回到机关前重试</span>
-                <span className="ml-0.5 font-mono text-[10px] text-white/80">[R]</span>
+                <span className="ml-0.5 hidden font-mono text-[10px] text-white/80 md:inline [@media(pointer:coarse)]:hidden">
+                  [R]
+                </span>
               </button>
             </div>
           </div>
@@ -1837,7 +1844,7 @@ export function HorrorDeathSequenceModal({
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2 whitespace-nowrap px-1 text-[11px] font-mono text-slate-300/75">
+          <div className="hidden items-center justify-between gap-2 whitespace-nowrap px-1 text-[11px] font-mono text-slate-300/75 md:flex [@media(pointer:coarse)]:hidden">
             <span className="truncate">
               {epitaphDone ? '[Space / Enter / R] 立即重试' : '[Space / Enter] 补全遗言 · [R] 立即重试'}
             </span>

@@ -1542,7 +1542,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   <span>留在大世界探索</span>
                 </button>
               </div>
-              <div className="mt-1.5 text-[10px] font-bold text-[#754a26]">
+              <div className="mt-1.5 hidden text-[10px] font-bold text-[#754a26] md:block [@media(pointer:coarse)]:hidden">
                 按 Space / Enter / Esc 收下奖励并返回大世界
               </div>
             </div>
@@ -1782,7 +1782,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   <PixelUiIcon name="sparkle" size={10} />
                   <span>举证对质 · 指出证言矛盾</span>
                 </span>
-                <span className="text-[#fecaca]">1-4 选证 · 选错将被反驳</span>
+                <span className="text-[#fecaca]">
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">1-4 选证 · </span>
+                  选错将被反驳
+                </span>
               </div>
             )}
             {isCrossExamBeat && currentBeat.testimonyQuote && (
@@ -1814,9 +1817,27 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                     </span>
                   </div>
                   <span className="shrink-0 text-[10px] text-amber-200/75 tabular-nums">
-                    {waitingForChoice
-                      ? '按键 1-4 选择'
-                      : `${!isLineComplete ? 'Space 显示全文' : isFinalLineOfAct ? 'Space 结束对话' : 'Space 继续'} · A ${autoPlay ? `自动中 ${autoSpeed}×` : `自动 ${autoSpeed}×`} · L 回放 ▼`}
+                    {waitingForChoice ? (
+                      <>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          按键 1-4 选择
+                        </span>
+                        <span className="md:hidden [@media(pointer:coarse)]:inline">请选择回应</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          {`${!isLineComplete ? 'Space 显示全文' : isFinalLineOfAct ? 'Space 结束对话' : 'Space 继续'} · A ${autoPlay ? `自动中 ${autoSpeed}×` : `自动 ${autoSpeed}×`} · L 回放 ▼`}
+                        </span>
+                        <span className="md:hidden [@media(pointer:coarse)]:inline">
+                          {!isLineComplete
+                            ? '点击显示全文'
+                            : isFinalLineOfAct
+                              ? '点击结束对话 ▼'
+                              : '点击继续 ▼'}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-sm">

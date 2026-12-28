@@ -1959,7 +1959,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </span>
           </div>
 
-          <div className="hidden md:flex items-center gap-2 text-[11px] text-[#d6b99c]/80 font-mono">
+          <div className="hidden md:flex [@media(pointer:coarse)]:hidden items-center gap-2 text-[11px] text-[#d6b99c]/80 font-mono">
             <span>[H/Space]要牌</span>
             <span>[S]停牌</span>
             <span>[D]双倍</span>

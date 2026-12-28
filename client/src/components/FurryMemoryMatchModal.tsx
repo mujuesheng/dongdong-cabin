@@ -1004,21 +1004,25 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     [clearPendingTimers]
   );
 
-  // Sync wallet & clean up timers safely when modal opens/closes or save slot changes
+  // Always reset board & reload records when active save slot changes (even while modal is closed)
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      clearPendingTimers();
+      setHoneyCoins(getTownHoneyCoins());
+      setBestSave(loadMemoryBestSave());
+      startBoard(difficultyIdRef.current);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [clearPendingTimers, startBoard]);
+
+  // Sync wallet & clean up timers safely when modal opens/closes
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
       setBestSave(loadMemoryBestSave());
-      const handleSaveSlotChanged = () => {
-        clearPendingTimers();
-        setHoneyCoins(getTownHoneyCoins());
-        setBestSave(loadMemoryBestSave());
-        startBoard(difficultyIdRef.current);
-      };
-      window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-      return () => {
-        window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-      };
     } else {
       clearPendingTimers();
       setIsPeeking(false);
@@ -1595,11 +1599,11 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         )}
 
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-7 !w-7 shrink-0" />
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-5 !w-5 shrink-0 sm:!h-7 sm:!w-7" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
-              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate whitespace-nowrap">
+              <h2 className="text-[13px] tracking-normal sm:text-base sm:tracking-wide font-extrabold text-[var(--px-head-fg)] truncate whitespace-nowrap">
                 福瑞像素记忆翻牌大挑战
               </h2>
               <span className="px-badge hidden sm:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px]">
@@ -1608,9 +1612,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap">
             <div
-              className="px-plate text-xs sm:text-sm text-[#fde59c]"
+              className="px-plate hidden sm:inline-flex text-xs sm:text-sm text-[#fde59c]"
               title="小镇统一蜜罐币余额"
             >
               <PixelUiIcon name="honey" size={14} />
@@ -2065,11 +2069,15 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               </div>
               <p className="text-[11px] text-[#5c361a] leading-snug mb-1.5">
                 短暂翻开全部未配对卡牌 <span className="font-bold text-[#1e6b52]">1.5 秒</span>
-                ，每局免费 1 次（快捷键{' '}
-                <kbd className="border border-[#b88246] bg-[#f6e6c4] px-1 text-[11px] font-bold text-[#3b210e]">
-                  P
-                </kbd>
-                ）。
+                ，每局免费 1 次
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                  （快捷键{' '}
+                  <kbd className="border border-[#b88246] bg-[#f6e6c4] px-1 text-[11px] font-bold text-[#3b210e]">
+                    P
+                  </kbd>
+                  ）
+                </span>
+                。
               </p>
               <button
                 type="button"

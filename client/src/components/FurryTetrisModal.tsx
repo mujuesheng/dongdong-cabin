@@ -2789,7 +2789,7 @@ export function FurryTetrisModal({
           </div>
 
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
-          <div className="order-first flex min-h-[310px] min-w-0 flex-1 flex-col items-center justify-center sm:order-none sm:min-h-0">
+          <div className="order-first flex w-full min-h-[310px] min-w-0 flex-1 flex-col items-center justify-center sm:order-none sm:min-h-0">
             <div
               ref={stageRef}
               className="relative flex h-full min-h-[310px] w-full flex-1 items-center justify-center sm:min-h-0"
@@ -2813,23 +2813,23 @@ export function FurryTetrisModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2 text-center sm:p-4">
                   <div className="m-auto flex w-full max-w-[300px] flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-1 sm:mb-1.5" />
-                  <div className="px-plate mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] text-cyan-200 sm:mb-1.5">
+                  <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-0.5 !h-6 !w-6 sm:mb-1.5 sm:!h-8 sm:!w-8" />
+                  <div className="px-plate mb-0.5 inline-flex items-center gap-1 px-2.5 !py-0 text-[10px] text-cyan-200 sm:mb-1.5 sm:!py-0.5">
                     <Sparkles className="h-3 w-3" />
                     <PixelUiIcon name="paw" size={12} />
                     <span>{character.nickname}</span>
                   </div>
-                  <h3 className="whitespace-nowrap text-base font-black tracking-wide text-white sm:text-lg">
+                  <h3 className="whitespace-nowrap text-sm font-black tracking-wide text-white sm:text-lg">
                     霓虹像素俄罗斯方块
                   </h3>
-                  <p className="mt-0.5 whitespace-nowrap text-[9.5px] font-semibold text-fuchsia-200 sm:text-[10px]">
+                  <p className="mt-0 whitespace-normal text-[10px] font-semibold text-fuchsia-200 sm:mt-0.5 sm:whitespace-nowrap">
                     Furry Neon Stack · 10×20 现代竞技版
                   </p>
 
                   {/* Starting Speed Cards inside Ready Overlay */}
-                  <div className="mt-2 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5">
+                  <div className="mt-1.5 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5">
                     {START_PRESETS.map((preset) => {
                       const active = hud.startLevel === preset.level;
                       return (
@@ -2840,7 +2840,7 @@ export function FurryTetrisModal({
                             if (e.detail > 0) e.currentTarget.blur();
                             selectStartLevel(preset.level);
                           }}
-                          className={`border-2 px-2 py-1 transition sm:px-2.5 sm:py-1.5 ${
+                          className={`border-2 px-2 py-0.5 transition sm:px-2.5 sm:py-1.5 ${
                             active
                               ? 'border-cyan-300 bg-cyan-950/75 text-white'
                               : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:border-slate-500'
@@ -2864,7 +2864,7 @@ export function FurryTetrisModal({
                   <button
                     type="button"
                     onClick={() => startGame()}
-                    className="px-btn px-btn-accent mt-2.5 px-4 py-1.5 text-xs sm:mt-3 sm:py-2 sm:text-sm"
+                    className="px-btn px-btn-accent mt-2 px-4 py-1.5 text-xs sm:mt-3 sm:py-2 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>

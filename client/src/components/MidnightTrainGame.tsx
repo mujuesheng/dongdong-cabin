@@ -3788,14 +3788,12 @@ export function MidnightTrainGame({
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY TRAIN STAGE CONTAINER */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2.5 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
         <div
-          className="relative flex h-full w-full items-center justify-center"
-          style={{ containerType: 'size' }}
+          className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0"
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-500/45 bg-[#070b14] shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:border-0 [@media(max-height:540px)]:border-0"
-            style={{ containerType: 'size' }}
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-500/45 bg-[#070b14] shadow-[0_0_40px_rgba(0,0,0,0.75)] [container-type:size] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2"
           >
             <canvas
               ref={canvasRef}
@@ -3816,8 +3814,8 @@ export function MidnightTrainGame({
               <div
                 className={`pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[90cqw] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] transition-all duration-150 ${
                   stageMode === 'cutscene' && currentBeat && bubbleMode && (isNarratorBeat || !bubbleAnchor)
-                    ? 'bottom-3'
-                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9'
+                    ? 'bottom-3 max-md:portrait:bottom-auto max-md:portrait:top-2'
+                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2'
                 } ${
                   toast.tone === 'good'
                     ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
@@ -3838,7 +3836,7 @@ export function MidnightTrainGame({
             {stageMode === 'cutscene' && currentBeat && bubbleMode && (
               <div
                 onClick={advanceBeat}
-                className="absolute z-20 cursor-pointer transition-all duration-150"
+                className="absolute z-20 cursor-pointer transition-all duration-150 max-md:portrait:hidden"
                 style={
                   isNarratorBeat || !bubbleAnchor
                     ? {
@@ -3924,7 +3922,7 @@ export function MidnightTrainGame({
             {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
               <div
                 onClick={advanceBeat}
-                className="absolute right-3 bottom-2.5 left-3 z-20 max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-400/80 bg-[#0a1310]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
+                className="absolute right-3 bottom-2.5 left-3 z-20 max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-400/80 bg-[#0a1310]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:portrait:hidden"
               >
                 <div className="flex items-start gap-2.5">
                   <StorySpeakerPortrait
@@ -3965,6 +3963,129 @@ export function MidnightTrainGame({
               </div>
             )}
           </div>
+        </div>
+
+        {/* DOCKED PORTRAIT VISUAL-NOVEL DIALOGUE & EXPLORE DECK */}
+        <div className="hidden max-md:portrait:flex min-h-0 flex-1 w-full flex-col">
+          {stageMode === 'cutscene' && currentBeat ? (
+            <div
+              onClick={advanceBeat}
+              className="flex min-h-0 flex-1 cursor-pointer flex-col justify-between border-2 border-amber-400/75 bg-[#0b111c]/96 p-3 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-400/25 pb-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <StorySpeakerPortrait
+                    speakerId={
+                      currentBeat.speakerId === 'player'
+                        ? resolvePlayerPortraitSpeakerId(character.species)
+                        : currentBeat.speakerId
+                    }
+                    speakerName={resolvedSpeakerName}
+                    dialogueText={fullBeatText}
+                    typedLength={typedChars}
+                    isNarrator={isNarratorBeat}
+                    size="sm"
+                    tone="amber"
+                  />
+                  <div className="min-w-0">
+                    <span
+                      className={`inline-block max-w-full truncate rounded px-2 py-0.5 text-xs font-black ${
+                        isNarratorBeat
+                          ? 'bg-amber-500/20 text-amber-200'
+                          : 'bg-[#3d2210] text-[#fef08a]'
+                      }`}
+                    >
+                      {resolvedSpeakerName}
+                    </span>
+                    <div className="mt-0.5 font-mono text-[10px] font-bold text-amber-200/70 tabular-nums">
+                      {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+                    </div>
+                  </div>
+                </div>
+                <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                  <StoryBacklogTriggerButton
+                    count={backlog.count}
+                    onClick={() => setShowBacklog(true)}
+                    variant="compact"
+                  />
+                </div>
+              </div>
+
+              <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto py-2">
+                <p className="text-[13px] leading-relaxed font-bold break-words whitespace-pre-wrap text-amber-50">
+                  {typedText}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-amber-400/25 pt-2">
+                <span className="text-[11px] font-bold text-amber-200/65">轻触推进剧情</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    advanceBeat();
+                  }}
+                  className="px-btn px-btn-accent !px-3.5 !py-1.5 active:scale-95"
+                >
+                  {isTypewriterDone ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>继续</span>
+                      <PixelUiIcon name="play" size={10} />
+                    </span>
+                  ) : (
+                    <span>显示全文</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : stageMode === 'explore' ? (
+            <div className="flex min-h-0 flex-1 flex-col justify-start pb-14">
+              <div className="flex flex-col gap-2 border-2 border-amber-500/50 bg-[#0b111c]/94 p-3 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-black text-amber-200">
+                    {currentChapter.code} · {currentChapter.name}
+                  </span>
+                  <span
+                    className={`px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px] ${
+                      doorUnlocked
+                        ? '!border-emerald-400/75 !bg-emerald-950/85 !text-emerald-300'
+                        : ''
+                    }`}
+                  >
+                    {doorUnlocked ? (
+                      <>
+                        <PixelUiIcon name="check" size={11} />
+                        <span>本节已查清</span>
+                      </>
+                    ) : (
+                      <span>
+                        线索 {inspectedRequiredCount}/{requiredClues.length}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <p className="inline-flex items-start gap-1.5 text-xs leading-relaxed font-bold text-amber-100/90">
+                  <PixelUiIcon
+                    name={doorUnlocked ? 'sparkle' : 'compass'}
+                    size={13}
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span>
+                    {doorUnlocked
+                      ? '本节线索已全部查清！可步行至车门或点击右下角前往下一节车厢。'
+                      : currentChapter.ambientHint}
+                  </span>
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-400/20 pt-2 text-[10px] font-bold text-amber-200/70">
+                  <span>
+                    手账 {collectedNotes.length}/{TRUTH_NOTES.length} · 异常{' '}
+                    {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}
+                  </span>
+                  <span>点击场景热点或使用下方按键移动</span>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       </main>
 
@@ -4277,7 +4398,7 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={advanceBeat}
-            className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
+            className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1 active:scale-95 max-md:portrait:hidden"
           >
             {isTypewriterDone ? (
               <span className="inline-flex items-center gap-1">

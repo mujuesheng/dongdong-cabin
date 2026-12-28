@@ -2,6 +2,7 @@ import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, u
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { loadGameSettings } from '../lib/gameSettings';
@@ -1184,40 +1185,7 @@ export function WorldMapModal({
           e.preventDefault();
           return;
         }
-        const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-        if (ownDialog) {
-          const getEffectiveZ = (el: HTMLElement): number => {
-            let cur: HTMLElement | null = el;
-            let outerZ = 0;
-            while (cur && cur !== document.body && cur !== document.documentElement) {
-              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-              if (Number.isFinite(z)) outerZ = z;
-              cur = cur.parentElement;
-            }
-            return outerZ;
-          };
-          const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-            (el) =>
-              el.isConnected &&
-              !el.hidden &&
-              el.getAttribute('aria-hidden') !== 'true' &&
-              window.getComputedStyle(el).display !== 'none' &&
-              window.getComputedStyle(el).visibility !== 'hidden' &&
-              el.getClientRects().length > 0
-          );
-          if (dialogs.length > 1) {
-            let topDialog = dialogs[0];
-            let topZ = getEffectiveZ(topDialog);
-            for (let i = 1; i < dialogs.length; i++) {
-              const z = getEffectiveZ(dialogs[i]);
-              if (z >= topZ) {
-                topZ = z;
-                topDialog = dialogs[i];
-              }
-            }
-            if (topDialog !== ownDialog) return;
-          }
-        }
+        if (!isElementTopmostDialog(modalRef.current)) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();

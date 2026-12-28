@@ -1633,7 +1633,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
-  // Sync wallet & save when opened; reset chamber state on save-slot change; clear pending chime timer on close/unmount
+  // Sync wallet & save when opened; clear pending chime timer on close/unmount
   useEffect(() => {
     backdropDownRef.current = false;
     if (!open) {
@@ -1645,7 +1645,16 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     }
     setCoins(getTownHoneyCoins());
     setVaultSave(loadVaultSave());
+    return () => {
+      if (unlockSoundTimerRef.current !== null) {
+        window.clearTimeout(unlockSoundTimerRef.current);
+        unlockSoundTimerRef.current = null;
+      }
+    };
+  }, [open]);
 
+  // Unconditionally reset chamber state & reload wallet/save on save-slot change (even when closed)
+  useEffect(() => {
     const handleSaveSlotChanged = () => {
       if (unlockSoundTimerRef.current !== null) {
         window.clearTimeout(unlockSoundTimerRef.current);
@@ -1687,12 +1696,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-      if (unlockSoundTimerRef.current !== null) {
-        window.clearTimeout(unlockSoundTimerRef.current);
-        unlockSoundTimerRef.current = null;
-      }
     };
-  }, [open]);
+  }, []);
 
   // Fullscreen-first Escape key cleanly exits fullscreen before closing modal
   useEffect(() => {
@@ -1735,7 +1740,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
   // Unified chamber completion handler (persists progress + awards Honey Coins)
   const recordChamberClear = useCallback(
-    (chamberId: 1 | 2 | 3 | 4 | 5 | 6, moves: number, parMoves: number, hintsCount: number) => {
+    (chamberId: 1 | 2 | 3 | 4 | 5 | 6, moves: number, parMoves: number, hintsCount: number): boolean => {
       const stars =
         hintsCount === 0 && moves <= parMoves ? 3 : hintsCount <= 1 && moves <= parMoves + 5 ? 2 : 1;
       const meta = CHAMBERS.find((c) => c.id === chamberId)!;
@@ -1768,7 +1773,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
           awardedCoins: 0,
           storageError: '本地存档写入失败，本次通关记录与奖励未能保存，请清理存储空间后重试。',
         });
-        return;
+        return false;
       }
 
       let awardedCoins = 0;
@@ -1795,7 +1800,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
             awardedCoins: 0,
             storageError: '本地存储写入失败，蜜罐币奖励未入账，已回滚本次首通记录。',
           });
-          return;
+          return false;
         }
         appliedCoins = credit.appliedDelta;
       }
@@ -1819,6 +1824,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         unlockSoundTimerRef.current = null;
         soundEngine.playSecretUnlock();
       }, 180);
+      return true;
     },
     []
   );
@@ -2015,8 +2021,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
     if (next.every(Boolean)) {
       solvedChambersRef.current.add(1);
-      setC1Solved(true);
-      recordChamberClear(1, nextMoves, 4, hintsUsedByChamber[1]);
+      if (recordChamberClear(1, nextMoves, 4, hintsUsedByChamber[1])) {
+        setC1Solved(true);
+      }
     }
   };
 
@@ -2052,8 +2059,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
     if (exact === 4) {
       solvedChambersRef.current.add(2);
-      setC2Status('won');
-      recordChamberClear(2, nextAttempts.length, 5, hintsUsedByChamber[2]);
+      if (recordChamberClear(2, nextAttempts.length, 5, hintsUsedByChamber[2])) {
+        setC2Status('won');
+      }
     } else if (nextAttempts.length >= MASTERMIND_MAX_ATTEMPTS) {
       setC2Status('lost');
       soundEngine.playHurt();
@@ -2088,8 +2096,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       const trace = traceLaserBeam(CHAMBER3_LASER_LEVEL, nextMirrors);
       if (trace.litReceivers.size === CHAMBER3_LASER_LEVEL.receivers.length) {
         solvedChambersRef.current.add(3);
-        setC3Solved(true);
-        recordChamberClear(3, nextMoves, CHAMBER3_LASER_LEVEL.parMoves, hintsUsedByChamber[3]);
+        if (recordChamberClear(3, nextMoves, CHAMBER3_LASER_LEVEL.parMoves, hintsUsedByChamber[3])) {
+          setC3Solved(true);
+        }
       }
     },
     [c3Mirrors, c3Moves, c3HintMirror, c3Solved, hintsUsedByChamber, recordChamberClear]
@@ -2116,8 +2125,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     const wet = computeWetPipes(nextRots);
     if (wet.has(15)) {
       solvedChambersRef.current.add(4);
-      setC4Solved(true);
-      recordChamberClear(4, nextMoves, 20, hintsUsedByChamber[4]);
+      if (recordChamberClear(4, nextMoves, 20, hintsUsedByChamber[4])) {
+        setC4Solved(true);
+      }
     }
   };
 
@@ -2136,8 +2146,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
     if (nextGears.every((v) => v === 0)) {
       solvedChambersRef.current.add(5);
-      setC5Solved(true);
-      recordChamberClear(5, nextMoves, 6, hintsUsedByChamber[5]);
+      if (recordChamberClear(5, nextMoves, 6, hintsUsedByChamber[5])) {
+        setC5Solved(true);
+      }
     }
   };
 
@@ -2158,8 +2169,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       const trace = traceLaserBeam(CHAMBER6_LASER_LEVEL, nextMirrors);
       if (trace.litReceivers.size === CHAMBER6_LASER_LEVEL.receivers.length) {
         solvedChambersRef.current.add(6);
-        setC6Solved(true);
-        recordChamberClear(6, nextMoves, CHAMBER6_LASER_LEVEL.parMoves, hintsUsedByChamber[6]);
+        if (recordChamberClear(6, nextMoves, CHAMBER6_LASER_LEVEL.parMoves, hintsUsedByChamber[6])) {
+          setC6Solved(true);
+        }
       }
     },
     [c6Mirrors, c6Moves, c6HintMirror, c6Solved, hintsUsedByChamber, recordChamberClear]

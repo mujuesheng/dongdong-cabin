@@ -29,9 +29,11 @@ import { worldBgmEngine } from '../lib/worldBgm';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
+  WEBGL2_PREFS_EVENT,
   loadWebGL2Prefs,
   saveWebGL2Prefs,
   type WebGL2CrtLevel,
+  type WebGL2UserPrefs,
 } from '../lib/webgl2/webgl2Config';
 import {
   createNewSaveInSlot,
@@ -451,10 +453,16 @@ export function FurryTownTitleScreen({
         typeof detail === 'number' ? detail : soundEngine.getEffectiveSfxVolume()
       );
     };
+    const onWebgl2PrefsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<WebGL2UserPrefs> | undefined)?.detail;
+      setCrtLevel(detail?.crtLevel ?? loadWebGL2Prefs().crtLevel ?? 'off');
+    };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
+    window.addEventListener(WEBGL2_PREFS_EVENT, onWebgl2PrefsChange);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
+      window.removeEventListener(WEBGL2_PREFS_EVENT, onWebgl2PrefsChange);
     };
   }, []);
 
@@ -922,7 +930,7 @@ export function FurryTownTitleScreen({
         id: 'continue',
         icon: 'play',
         label: hasActiveSave ? `继续冒险 · 存档 ${activeSlotId}` : `开始新冒险 · 存档 ${activeSlotId}`,
-        sub: hasActiveSave ? `${displayCharName} · ${displayHoneyCoins} 蜜罐币` : '踏入福瑞小镇',
+        sub: hasActiveSave ? `${displayCharName} · ${displayHoneyCoins} 蜜罐币` : `踏入${EDITION.appTitle}`,
         run: () => handleBegin(false),
       },
       {
@@ -958,6 +966,7 @@ export function FurryTownTitleScreen({
           setBgmVolume(worldBgmEngine.getStatus().volume);
           setMuted(worldBgmEngine.getStatus().muted);
           setSfxVolume(soundEngine.getEffectiveSfxVolume());
+          setCrtLevel(loadWebGL2Prefs().crtLevel ?? 'off');
           setSettingsOpen(true);
         },
       },
@@ -1394,7 +1403,13 @@ export function FurryTownTitleScreen({
       <div className="relative z-10 flex w-full items-center justify-between px-4 pt-2.5 sm:px-6 sm:pt-3">
         <div className="px-hud-bar gap-1.5">
           <span className="px-plate !py-0.5 text-[10px]">
-            {EDITION.isSteam ? 'STEAM EDITION' : 'MOBILE EDITION'}
+            {EDITION.isSteam
+              ? 'STEAM EDITION'
+              : EDITION.isMobileGame
+                ? 'MOBILE EDITION'
+                : EDITION.isMobileStudy
+                  ? 'STUDY EDITION'
+                  : 'WEB EDITION'}
           </span>
           <span className="hidden items-center gap-1 text-[11px] font-black text-[#3b210e] sm:inline-flex">
             <PixelUiIcon name={season} size={13} />
@@ -1652,6 +1667,7 @@ export function FurryTownTitleScreen({
             tabIndex={-1}
             data-px-theme="cabin"
             data-testid="save-slots-panel"
+            data-esc-substate={confirmDeleteSlot !== null ? 'true' : undefined}
             role="dialog"
             aria-modal="true"
             aria-label="选择存档槽位"

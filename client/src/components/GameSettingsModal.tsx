@@ -11,6 +11,8 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import {
   GAME_SETTINGS_CHANGED_EVENT,
+  GAME_SETTINGS_STORAGE_KEY,
+  invalidateGameSettingsCache,
   loadGameSettings,
   resolveEffectiveInputPromptStyle,
   updateGameSettings,
@@ -327,84 +329,127 @@ function GamepadGlyphLegendStrip({
   );
 }
 
-const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
+function formatSettingsInputCode(code: string | null): string {
+  if (!code) return '';
+  if (code === ' ') return 'Space';
+  return formatInputCode(code);
+}
+
+function formatSettingsKeybindSlots(binds: KeybindMap, actionId: DungeonActionId): string {
+  const slots = binds[actionId];
+  const labels = slots
+    .map((code) => formatSettingsInputCode(code))
+    .filter((label) => label.length > 0);
+  return labels.length > 0 ? labels.join(' / ') : '未绑定';
+}
+
+function formatSettingsMoveKeybinds(binds: KeybindMap): string {
+  const isDefaultWasdArrows =
+    binds.moveLeft[0] === 'a' &&
+    binds.moveLeft[1] === 'arrowleft' &&
+    binds.moveRight[0] === 'd' &&
+    binds.moveRight[1] === 'arrowright' &&
+    binds.up[0] === 'w' &&
+    binds.up[1] === 'arrowup' &&
+    binds.down[0] === 's' &&
+    binds.down[1] === 'arrowdown';
+  if (isDefaultWasdArrows) return 'W A S D / 方向键';
+  const dirs = [
+    formatSettingsInputCode(binds.up[0] ?? binds.up[1]),
+    formatSettingsInputCode(binds.moveLeft[0] ?? binds.moveLeft[1]),
+    formatSettingsInputCode(binds.down[0] ?? binds.down[1]),
+    formatSettingsInputCode(binds.moveRight[0] ?? binds.moveRight[1]),
+  ].filter(Boolean);
+  return dirs.length > 0 ? dirs.join(' / ') : 'W A S D / 方向键';
+}
+
+function buildUnifiedControlsTable(binds: KeybindMap): ReadonlyArray<{
   action: string;
   keyboard: string;
   xbox: string;
   playstation: string;
   switch: string;
-}> = [
-  {
-    action: '移动 / 菜单导航',
-    keyboard: 'W A S D / 方向键',
-    xbox: '左摇杆 / 十字键',
-    playstation: '左摇杆 / 十字键',
-    switch: '左摇杆 / 十字键',
-  },
-  {
-    action: '跳跃 / 确认 / 推进对话',
-    keyboard: 'Space',
-    xbox: 'A',
-    playstation: '× (Cross)',
-    switch: 'B',
-  },
-  {
-    action: '冲刺 / 取消 / 关闭弹窗',
-    keyboard: 'Shift / Esc',
-    xbox: 'B / RT',
-    playstation: '○ / R2',
-    switch: 'A / ZR',
-  },
-  {
-    action: '武器攻击（地牢） / 主线手账（大世界）',
-    keyboard: '鼠标左键 / J',
-    xbox: 'X',
-    playstation: '□ (Square)',
-    switch: 'Y',
-  },
-  {
-    action: '弹窗全屏 / 桌面全屏',
-    keyboard: 'Alt + Enter / F11',
-    xbox: '—',
-    playstation: '—',
-    switch: '—',
-  },
-  {
-    action: '场景交互（大世界） / 地牢魂术与长椅',
-    keyboard: 'E / F',
-    xbox: 'Y / RT',
-    playstation: '△ / R2',
-    switch: 'X / ZR',
-  },
-  {
-    action: '法术技能 / 聚焦回血（地牢）',
-    keyboard: '鼠标右键 / K / Q',
-    xbox: 'LT',
-    playstation: 'L2',
-    switch: 'ZL',
-  },
-  {
-    action: '切换武器 / 切页 / 剧情回看',
-    keyboard: '1-6 / 滚轮 / L',
-    xbox: 'LB / RB',
-    playstation: 'L1 / R1',
-    switch: 'L / R',
-  },
-  {
-    action: '世界地图 / 地牢地图 / 快捷指令',
-    keyboard: 'M / Ctrl + K',
-    xbox: 'Select (View)',
-    playstation: 'Share / Create',
-    switch: '- (Minus)',
-  },
-  {
-    action: '暂停菜单 / 设置中心',
-    keyboard: 'Esc / F1 / F2',
-    xbox: 'Start (Menu)',
-    playstation: 'Options',
-    switch: '+ (Plus)',
-  },
-];
+}> {
+  return [
+    {
+      action: '移动 / 菜单导航',
+      keyboard: formatSettingsMoveKeybinds(binds),
+      xbox: '左摇杆 / 十字键',
+      playstation: '左摇杆 / 十字键',
+      switch: '左摇杆 / 十字键',
+    },
+    {
+      action: '跳跃 / 确认 / 推进对话',
+      keyboard: formatSettingsKeybindSlots(binds, 'jump'),
+      xbox: 'A',
+      playstation: '× (Cross)',
+      switch: 'B',
+    },
+    {
+      action: '暗影冲刺（地牢） / 取消 / 关闭弹窗',
+      keyboard: `${formatSettingsKeybindSlots(binds, 'dash')} / Esc`,
+      xbox: 'B',
+      playstation: '○ (Circle)',
+      switch: 'A',
+    },
+    {
+      action: '武器攻击（地牢） / 主线手账（大世界）',
+      keyboard: formatSettingsKeybindSlots(binds, 'attack'),
+      xbox: 'X',
+      playstation: '□ (Square)',
+      switch: 'Y',
+    },
+    {
+      action: '法术技能 / 灵魂冲击波（地牢）',
+      keyboard: formatSettingsKeybindSlots(binds, 'spell'),
+      xbox: 'Y',
+      playstation: '△ (Triangle)',
+      switch: 'X',
+    },
+    {
+      action: '聚焦回血 / 凝聚灵魂（地牢）',
+      keyboard: formatSettingsKeybindSlots(binds, 'heal'),
+      xbox: 'LT',
+      playstation: 'L2',
+      switch: 'ZL',
+    },
+    {
+      action: '场景交互（大世界） / 长椅休息（地牢）',
+      keyboard: formatSettingsKeybindSlots(binds, 'interact'),
+      xbox: 'RT',
+      playstation: 'R2',
+      switch: 'ZR',
+    },
+    {
+      action: '切换武器 / 切页 / 剧情回看',
+      keyboard: '1-6 / 滚轮 / L',
+      xbox: 'LB / RB',
+      playstation: 'L1 / R1',
+      switch: 'L / R',
+    },
+    {
+      action: '弹窗全屏 / 桌面全屏',
+      keyboard: 'Alt + Enter / F11',
+      xbox: '—',
+      playstation: '—',
+      switch: '—',
+    },
+    {
+      action: '世界地图 / 地牢地图 / 快捷指令',
+      keyboard: 'M / Ctrl + K',
+      xbox: 'Select (View)',
+      playstation: 'Share / Create',
+      switch: '- (Minus)',
+    },
+    {
+      action: '暂停菜单 / 设置中心',
+      keyboard: 'Esc / F1 / F2',
+      xbox: 'Start (Menu)',
+      playstation: 'Options',
+      switch: '+ (Plus)',
+    },
+  ];
+}
 
 interface ComfortToggleRowProps {
   icon: PixelUiIconName;
@@ -601,6 +646,10 @@ export function GameSettingsModal({
     const onStorageChange = (ev: StorageEvent) => {
       if (!ev.key || ev.key === 'dongdong_dungeon_keybinds_v1') {
         setKeybinds(loadKeybinds());
+      }
+      if (!ev.key || ev.key === GAME_SETTINGS_STORAGE_KEY) {
+        invalidateGameSettingsCache();
+        setGameSettings(loadGameSettings());
       }
     };
 
@@ -799,6 +848,10 @@ export function GameSettingsModal({
   const keybindConflictSummary = useMemo(
     () => formatKeybindConflictSummary(keybindConflicts),
     [keybindConflicts],
+  );
+  const unifiedControlsTable = useMemo(
+    () => buildUnifiedControlsTable(keybinds),
+    [keybinds],
   );
 
   if (!open) return null;
@@ -1662,7 +1715,7 @@ export function GameSettingsModal({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#ebe3d5]">
-                            {UNIFIED_CONTROLS_TABLE.map((row, idx) => {
+                            {unifiedControlsTable.map((row, idx) => {
                               const isOdd = idx % 2 === 1;
                               const activeCellBg = isOdd ? 'bg-[#e6f2ec]' : 'bg-[#eef6f1]';
                               return (
@@ -1729,7 +1782,7 @@ export function GameSettingsModal({
                       </div>
 
                       <div className="space-y-2 sm:hidden">
-                        {UNIFIED_CONTROLS_TABLE.map((row) => {
+                        {unifiedControlsTable.map((row) => {
                           const platforms: ReadonlyArray<{
                             id: 'keyboard' | 'xbox' | 'playstation' | 'switch';
                             label: string;

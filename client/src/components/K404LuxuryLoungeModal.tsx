@@ -1135,6 +1135,41 @@ export function K404LuxuryLoungeModal({
     }
   }, []);
 
+  const [isTouchOrNarrow, setIsTouchOrNarrow] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.innerWidth < 768 ||
+      Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    );
+  });
+  const isTouchOrNarrowRef = useRef<boolean>(isTouchOrNarrow);
+  isTouchOrNarrowRef.current = isTouchOrNarrow;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const coarseMq = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
+    const syncTouchOrNarrow = () => {
+      const next = window.innerWidth < 768 || Boolean(coarseMq?.matches);
+      isTouchOrNarrowRef.current = next;
+      setIsTouchOrNarrow(next);
+    };
+    syncTouchOrNarrow();
+    window.addEventListener('resize', syncTouchOrNarrow);
+    if (coarseMq?.addEventListener) {
+      coarseMq.addEventListener('change', syncTouchOrNarrow);
+    } else if (coarseMq?.addListener) {
+      coarseMq.addListener(syncTouchOrNarrow);
+    }
+    return () => {
+      window.removeEventListener('resize', syncTouchOrNarrow);
+      if (coarseMq?.removeEventListener) {
+        coarseMq.removeEventListener('change', syncTouchOrNarrow);
+      } else if (coarseMq?.removeListener) {
+        coarseMq.removeListener(syncTouchOrNarrow);
+      }
+    };
+  }, []);
+
   const handleSceneChange = useCallback((mode: WindowSceneMode) => {
     soundEngine.playClick();
     setWindowMode(mode);
@@ -1168,7 +1203,9 @@ export function K404LuxuryLoungeModal({
           celebrateUntilRef.current = performance.now() + 700;
           pushToast(
             spot.id === 'sofa'
-              ? '舒舒服服窝进紫金丝绒观景沙发里赏星海啦（按 WASD 或点击地毯即可起身）'
+              ? isTouchOrNarrowRef.current
+                ? '舒舒服服窝进紫金丝绒观景沙发里赏星海啦（点击地毯或方向按钮即可起身）'
+                : '舒舒服服窝进紫金丝绒观景沙发里赏星海啦（按 WASD 或点击地毯即可起身）'
               : '坐上了中庭星夜丝绒卡座，伴着列车轻轻摇曳小憩片刻～'
           );
         }
@@ -1837,7 +1874,10 @@ export function K404LuxuryLoungeModal({
                         : sp.id === 'sofa' || sp.id === 'chair'
                           ? `${sp.glyph} 坐下观景`
                           : `${sp.glyph} ${sp.label}`;
-                    const text = isNear && sp.id !== 'window' ? `${seatLabel} [E]` : seatLabel;
+                    const text =
+                      isNear && sp.id !== 'window' && !isTouchOrNarrow
+                        ? `${seatLabel} [E]`
+                        : seatLabel;
                     const fs = 5.4;
                     const boxW = Math.max(48, text.length * 5.8 + 12);
                     const boxH = 12.5;
@@ -1906,7 +1946,16 @@ export function K404LuxuryLoungeModal({
                   </div>
                 ) : (
                   <div className="pointer-events-none absolute right-2 bottom-2 border-2 border-[var(--px-ink)] bg-[#24090c]/90 px-2 py-0.5 text-[10px] font-bold text-[#ffefd4]">
-                    {seatedSpot ? '正在卡座赏星海 · 按 WASD 起身' : 'WASD / 点击地毯自由漫步 · 点击沙发可坐下'}
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      {seatedSpot
+                        ? '正在卡座赏星海 · 按 WASD 起身'
+                        : 'WASD / 点击地毯自由漫步 · 点击沙发可坐下'}
+                    </span>
+                    <span className="md:hidden [@media(pointer:coarse)]:inline">
+                      {seatedSpot
+                        ? '正在卡座赏星海 · 点击地毯起身'
+                        : '点击地毯或方向键漫步 · 点击沙发可坐下'}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1971,11 +2020,18 @@ export function K404LuxuryLoungeModal({
                     title="与附近地标互动 (E)"
                     className="px-btn px-btn-accent px-2.5 py-1 text-[11px]"
                   >
-                    {nearbySpotId
-                      ? `互动：${LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label} [E]`
-                      : seatedSpot
-                        ? '起身散步'
-                        : '坐沙发赏景'}
+                    {nearbySpotId ? (
+                      <>
+                        <span>
+                          互动：{LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label}
+                        </span>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [E]</span>
+                      </>
+                    ) : seatedSpot ? (
+                      '起身散步'
+                    ) : (
+                      '坐沙发赏景'
+                    )}
                   </button>
                 </div>
               </div>
@@ -2006,7 +2062,9 @@ export function K404LuxuryLoungeModal({
                       >
                         <PixelUiIcon name={sc.icon} size={13} />
                         <span className="truncate">{sc.label}</span>
-                        <span className="hidden text-[10px] opacity-70 tabular-nums sm:inline">[{idx + 1}]</span>
+                        <span className="hidden text-[10px] opacity-70 tabular-nums md:inline [@media(pointer:coarse)]:hidden">
+                          [{idx + 1}]
+                        </span>
                       </button>
                     );
                   })}

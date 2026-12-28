@@ -1,6 +1,6 @@
 /**
  * 23-Character Progressive Cast Compendium for 《星穹归航纪事》
- * As players advance through all 6 regions (24 acts), each character's dossier
+ * As players advance through all 6 regions (36 acts), each character's dossier
  * unlocks progressively with authentic worldbuilding & emotional arc notes.
  */
 
@@ -33,7 +33,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
   {
     id: 'ramian',
     name: '拉面',
-    title: '暖雾拉面屋主理人',
+    title: '蓝熊猫拉面馆主理人',
     regionId: 'valley',
     regionName: '福瑞绒谷',
     group: 'core',

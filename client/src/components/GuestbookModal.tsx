@@ -508,6 +508,36 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const [likedIds, setLikedIds] = useState<Set<number>>(() => loadLikedIds());
   const [likingIds, setLikingIds] = useState<Set<number>>(() => new Set());
   const [equippedTitle, setEquippedTitle] = useState<PassportTitleDef>(() => getEquippedTitle());
+  const [isTouchOrNarrow, setIsTouchOrNarrow] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.innerWidth < 768 ||
+      Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    );
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const coarseMq = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
+    const syncTouchOrNarrow = () => {
+      setIsTouchOrNarrow(window.innerWidth < 768 || Boolean(coarseMq?.matches));
+    };
+    syncTouchOrNarrow();
+    window.addEventListener('resize', syncTouchOrNarrow);
+    if (coarseMq?.addEventListener) {
+      coarseMq.addEventListener('change', syncTouchOrNarrow);
+    } else if (coarseMq?.addListener) {
+      coarseMq.addListener(syncTouchOrNarrow);
+    }
+    return () => {
+      window.removeEventListener('resize', syncTouchOrNarrow);
+      if (coarseMq?.removeEventListener) {
+        coarseMq.removeEventListener('change', syncTouchOrNarrow);
+      } else if (coarseMq?.removeListener) {
+        coarseMq.removeListener(syncTouchOrNarrow);
+      }
+    };
+  }, []);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
@@ -1163,7 +1193,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                       if (submitError) setSubmitError('');
                     }}
                     onKeyDown={handleTextareaKeyDown}
-                    placeholder="写下你的来访感言、心情小记、钓鱼战绩或好友码～（Ctrl+Enter 快捷钉上墙）"
+                    placeholder={
+                      isTouchOrNarrow
+                        ? '写下你的来访感言、心情小记、钓鱼战绩或好友码～'
+                        : '写下你的来访感言、心情小记、钓鱼战绩或好友码～（Ctrl+Enter 快捷钉上墙）'
+                    }
                     className="w-full resize-none border-2 border-[#2a170b] bg-white/90 px-2.5 py-1.5 text-[13px] leading-6 focus-visible:outline-2 focus-visible:outline-[#f59e0b] focus:border-[#b47822] focus:bg-white"
                     style={{
                       color: activePaper.textColor,

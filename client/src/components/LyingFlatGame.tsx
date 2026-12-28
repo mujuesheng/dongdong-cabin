@@ -6946,6 +6946,8 @@ export function LyingFlatGame({
         <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible lg:max-w-[calc(100%-170px)]">
           <span
             className={`px-plate shrink-0 !px-2 !py-0.5 text-[11px] sm:text-xs ${
+              hud.phase === 'playing' ? 'hidden sm:inline-flex' : 'inline-flex'
+            } ${
               isHunterMode ? 'border-rose-500 text-rose-200' : 'text-[var(--px-head-fg)]'
             }`}
           >
@@ -6966,9 +6968,16 @@ export function LyingFlatGame({
               {hud.countdownSec > 0 ? (
                 <span className="px-plate !max-w-none shrink-0 whitespace-nowrap border-rose-500 bg-rose-950/90 !px-2 !py-0.5 text-rose-100 tabular-nums">
                   <PixelUiIcon name="clock" size={13} />
-                  {isHunterMode
-                    ? `${hud.countdownSec}s 后开猎`
-                    : `猛鬼 Lv.${hud.hunterLevel} · ${hud.countdownSec}s 后出击`}
+                  <span className="sm:hidden">
+                    {isHunterMode
+                      ? `${hud.countdownSec}s开猎`
+                      : `猛鬼Lv.${hud.hunterLevel}·${hud.countdownSec}s`}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {isHunterMode
+                      ? `${hud.countdownSec}s 后开猎`
+                      : `猛鬼 Lv.${hud.hunterLevel} · ${hud.countdownSec}s 后出击`}
+                  </span>
                 </span>
               ) : isHunterMode ? (
                 <>
@@ -6985,6 +6994,10 @@ export function LyingFlatGame({
                 <>
                   {(() => {
                     const nextMilestone = getNextHunterMilestone(hud.hunterLevel);
+                    const isUrgentThreatTag =
+                      hud.hunterAttackingPlayer ||
+                      hud.hunterApproachingPlayer ||
+                      hud.hunterState === 'retreatHeal';
                     const threatTag = hud.hunterAttackingPlayer
                       ? '挠门!'
                       : hud.hunterApproachingPlayer
@@ -7026,7 +7039,7 @@ export function LyingFlatGame({
                           {hud.hunterHp}/{hud.hunterMaxHp}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-[2px] border px-1 py-0.5 text-[11px] font-black leading-none ${
+                          className={`${isUrgentThreatTag ? 'inline-flex' : 'hidden sm:inline-flex'} items-center gap-1 rounded-[2px] border px-1 py-0.5 text-[11px] font-black leading-none ${
                             hud.hunterAttackingPlayer
                               ? 'border-rose-300/80 bg-rose-500/35 text-rose-50'
                               : hud.hunterApproachingPlayer
@@ -7154,7 +7167,7 @@ export function LyingFlatGame({
               lyingFlatBgm.toggleMute();
             }}
             title={`当前配乐：${bgmStatus.title}（${bgmStatus.moodLabel}）`}
-            className="px-btn !px-2"
+            className="px-btn !px-1.5 sm:!px-2"
           >
             <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'volume'} size={14} />
             <span className="hidden 2xl:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
@@ -7164,10 +7177,11 @@ export function LyingFlatGame({
             type="button"
             onClick={handleExitToCabin}
             title="返回上一场景"
-            className="px-btn"
+            aria-label="返回上一场景"
+            className="px-btn !px-1.5 sm:!px-2.5"
           >
             <PixelUiIcon name="hall" size={14} />
-            <span>返回</span>
+            <span className="hidden sm:inline">返回</span>
           </button>
 
           <button
@@ -7177,7 +7191,7 @@ export function LyingFlatGame({
             data-active={topMenuOpen ? 'true' : undefined}
             title="展开/收起宿舍菜单（触控、商店、图鉴、重开、世界地图、小屋）"
             onClick={() => setTopMenuOpen((v) => !v)}
-            className={`px-btn ${topMenuOpen ? 'px-btn-accent' : ''}`}
+            className={`px-btn !px-1.5 sm:!px-2 ${topMenuOpen ? 'px-btn-accent' : ''}`}
           >
             <PixelUiIcon name="settings" size={14} />
             <span>菜单</span>

@@ -358,7 +358,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   },
   {
     id: 'ramen_fox_apron_cat',
-    name: '狐狸拉面店招财猫',
+    name: '蓝熊猫拉面馆招财猫',
     emoji: '◆',
     rarity: 'rare',
     desc: '系着红白围裙、端着豚骨拉面的招财小猫，右手会轻轻摆动。',

@@ -1070,7 +1070,14 @@ export function HallOfGodsModal({
                       >
                         <PixelUiIcon name="sword" size={14} />
                         <span className="inline-flex items-center gap-1">
-                          <span>{isSelected ? '立即单挑 (Enter)' : '立即单挑'}</span>
+                          <span>
+                            立即单挑
+                            {isSelected && (
+                              <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                                {' '}(Enter)
+                              </span>
+                            )}
+                          </span>
                           {bindingRules.isRadiant ? (
                             <span className="inline-flex items-center gap-0.5">
                               <span>· 辐辉 1</span>
@@ -1091,11 +1098,15 @@ export function HallOfGodsModal({
 
           {/* Compact Bottom Ergonomics Bar: Selected Boss + Keyboard Shortcuts + Quick Launch */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 sm:px-4">
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium text-[#5C5346]">
+            <div className="hidden min-w-0 items-center gap-2 text-[11px] font-medium text-[#5C5346] md:flex [@media(pointer:coarse)]:hidden">
               <PixelUiIcon name="keyboard" size={13} />
               <span className="truncate">
                 ↑↓←→ 选王 · Enter / 双击开战 · Alt+Enter 全屏 · ESC 返回
               </span>
+            </div>
+            <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-[#5C5346] md:hidden [@media(pointer:coarse)]:flex">
+              <PixelUiIcon name="sword" size={13} />
+              <span className="truncate">轻触雕像选王 · 点击立即单挑</span>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
@@ -1133,7 +1144,8 @@ export function HallOfGodsModal({
                 onClick={handleClose}
                 className="cursor-pointer border border-[#C8BEA9] bg-[#FFFDF8] px-3 py-1 text-xs font-semibold text-[#1F1B16] transition hover:border-[#8C5A14]"
               >
-                返回 (ESC)
+                返回
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (ESC)</span>
               </button>
             </div>
           </div>

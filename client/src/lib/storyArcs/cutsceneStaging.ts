@@ -86,13 +86,13 @@ export const CUTSCENE_SPEAKER_SPRITE_MAP: Readonly<Record<string, CutsceneActorS
   lingxun: {
     spriteId: 'town_lingxun',
     defaultName: '凌巽',
-    residentIds: ['lingxun', 'seaside_lingxun_pier'],
+    residentIds: ['lingxun', 'seaside_lingxun_windchime'],
     playerSpecies: 'lingxun',
   },
   xiaoyu: {
     spriteId: 'town_xiaoyu',
     defaultName: '萧羽',
-    residentIds: ['xiaoyu', 'npc_xiaoyu', 'seaside_xiaoyu_breeze'],
+    residentIds: ['xiaoyu', 'npc_xiaoyu', 'seaside_xiaoyu_sketch', 'aurora_xiaoyu_starlight'],
     playerSpecies: 'xiaoyu',
   },
 

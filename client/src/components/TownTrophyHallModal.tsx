@@ -16,6 +16,7 @@ import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
 import { GAMEPLAY_LOOP_CHANGED_EVENT } from '../lib/townGameplayLoop';
 import { loadStoryTheaterSave, type StoryBookId } from '../lib/storyTheaterTypes';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { useApp } from '../context/AppContext';
 
@@ -168,67 +169,6 @@ interface ClaimToastState {
   coins: number;
 }
 
-function getEffectiveDialogZIndex(el: Element): number {
-  let maxZ = 0;
-  let cur: Element | null = el;
-  while (cur && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const selfDialog =
-    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
-    modalEl;
-  const rawDialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
-    )
-  );
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical =
-      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
-    if (
-      !dlg.isConnected ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
-      dlg.getClientRects().length === 0
-    ) {
-      continue;
-    }
-    const style = window.getComputedStyle(dlg);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
-  }
-  return !topDialog || topDialog === selfDialog;
-}
-
 export function TownTrophyHallModal({
   open,
   onClose,
@@ -337,7 +277,7 @@ export function TownTrophyHallModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) {
         e.preventDefault();
@@ -487,7 +427,14 @@ export function TownTrophyHallModal({
   const handleClaimSingle = useCallback(
     (id: string) => {
       const res = claimAchievementReward(id);
-      if (!res.ok || !res.achievement) return;
+      if (!res.ok) {
+        if (!res.alreadyClaimed && !res.notUnlocked && !res.notFound) {
+          soundEngine.playHurt();
+          notify('本地存档空间不足，暂无法领取成就奖励，请先清理或导出备份', 'error');
+        }
+        return;
+      }
+      if (!res.achievement) return;
       soundEngine.playSecretUnlock();
       setHoneyCoins(res.coinsTotal);
       setStatuses(getAllAchievementStatuses());
@@ -503,6 +450,11 @@ export function TownTrophyHallModal({
 
   const handleClaimAll = useCallback(() => {
     const res = claimAllReadyAchievements();
+    if (res.ok === false) {
+      soundEngine.playHurt();
+      notify('本地存档空间不足，暂无法领取成就奖励，请先清理或导出备份', 'error');
+      return;
+    }
     if (res.claimedCount <= 0) return;
     soundEngine.playSecretUnlock();
     setHoneyCoins(res.coinsTotal);

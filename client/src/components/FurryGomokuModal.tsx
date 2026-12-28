@@ -1314,7 +1314,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     [clearAiTimer, scheduleAiMove]
   );
 
-  // Sync wallet & clean up timers when modal opens/closes; reset board & reload on save-slot change
+  // Sync wallet & clean up timers when modal opens/closes
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
@@ -1323,29 +1323,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         turnLockRef.current = true;
         scheduleAiMove(moves, opponentId, aiStone);
       }
-      const handleSaveSlotChanged = () => {
-        clearAiTimer();
-        turnTokenRef.current += 1;
-        turnLockRef.current = false;
-        rewardGrantedRef.current = false;
-        setPlayerSide('black');
-        setMoves([]);
-        setStatus('playing');
-        setWinningLine(null);
-        setWinAnimStart(0);
-        setHintCell(null);
-        hoverCellRef.current = null;
-        setLastRewardEarned(0);
-        setStorageError(null);
-        setLastAiMs(null);
-        setAiThinking(false);
-        setStats(loadGomokuStats());
-        setHoneyCoins(getTownHoneyCoins());
-        setSpeech(pickRandom(OPPONENT_MAP[opponentIdRef.current].speech.opening));
-      };
-      window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       return () => {
-        window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
         clearAiTimer();
       };
     } else {
@@ -1359,6 +1337,34 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Unconditionally reset board & reload stats/wallet on save-slot change (even when closed)
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      clearAiTimer();
+      turnTokenRef.current += 1;
+      turnLockRef.current = false;
+      rewardGrantedRef.current = false;
+      setPlayerSide('black');
+      setMoves([]);
+      setStatus('playing');
+      setWinningLine(null);
+      setWinAnimStart(0);
+      setHintCell(null);
+      hoverCellRef.current = null;
+      setLastRewardEarned(0);
+      setStorageError(null);
+      setLastAiMs(null);
+      setAiThinking(false);
+      setStats(loadGomokuStats());
+      setHoneyCoins(getTownHoneyCoins());
+      setSpeech(pickRandom(OPPONENT_MAP[opponentIdRef.current].speech.opening));
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [clearAiTimer]);
 
   useEffect(() => {
     backdropDownRef.current = false;

@@ -1565,11 +1565,30 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                       </span>
                     </span>
                     <span className="text-[11px] font-medium text-[#786c5c]">
-                      {isTyping
-                        ? '点击或按空格补全对话'
-                        : isChoiceStep
-                          ? '请选择你的暖心回应 (按 1 / 2)'
-                          : '点击或按空格继续'}
+                      {isTyping ? (
+                        <>
+                          点击
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                            或按空格
+                          </span>
+                          补全对话
+                        </>
+                      ) : isChoiceStep ? (
+                        <>
+                          请选择你的暖心回应
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                            {' '}(按 1 / 2)
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          点击
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                            或按空格
+                          </span>
+                          继续
+                        </>
+                      )}
                     </span>
                   </div>
 
@@ -1741,9 +1760,18 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
           <span className="inline-flex items-center gap-1">
             <PixelUiIcon name="sparkle" size={12} />
             <span>
-              {isFinaleCard
-                ? '纪念品已自动存入冒险者护照 · 随时可重复温习'
-                : 'Space / Enter 推进对话 · 1 / 2 选择分支 · ESC 退出'}
+              {isFinaleCard ? (
+                '纪念品已自动存入冒险者护照 · 随时可重复温习'
+              ) : (
+                <>
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                    Space / Enter 推进对话 · 1 / 2 选择分支 · ESC 退出
+                  </span>
+                  <span className="md:hidden [@media(pointer:coarse)]:inline">
+                    轻触对话卡片推进剧情 · 点选回应分支
+                  </span>
+                </>
+              )}
             </span>
           </span>
           <span className="inline-flex items-center gap-1 font-mono text-[#8c5a14]">

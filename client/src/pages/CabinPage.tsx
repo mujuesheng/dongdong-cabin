@@ -2315,7 +2315,7 @@ export function CabinPage() {
           character={character}
           pet={pet}
           skyMode={skyMode}
-          suspended={backupOpen || showGameSettings}
+          suspended={backupOpen || showGameSettings || keybindsOpen}
           onCycleSky={handleCycleSky}
           onStartGame={(openStudioAfter) => {
             saveActiveSlotSnapshot({ allowCreateIfEmpty: true });

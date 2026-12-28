@@ -4180,7 +4180,7 @@ export function drawNightMarketScene(
   }
 
   // =========================================================================
-  // STALL 1: 狐狸拉面与奶茶铺 (hitbox x: 88..428, y: 244..476)
+  // STALL 1: 蓝熊猫拉面馆 (hitbox x: 88..428, y: 244..476)
   // =========================================================================
   {
     const sx = 88;
@@ -4291,7 +4291,7 @@ export function drawNightMarketScene(
     bevelRect(ctx, sx + 28, 230, 14, 14, '#facc15', '#451a03');
     bevelRect(ctx, sx + sw - 42, 230, 14, 14, '#facc15', '#451a03');
 
-    // Illuminated Timber Signboard (`狐狸拉面 · 奶茶铺`)
+    // Illuminated Timber Signboard (`蓝熊猫拉面馆`)
     drawPixelGlow(ctx, sx + sw / 2, 274, 122, 24, '#fde047', 0.22 * glowMult);
     bevelRect(ctx, sx + 54, 256, sw - 108, 36, '#451a03', '#1c0f08');
     bevelRect(ctx, sx + 58, 260, sw - 116, 28, '#fef3c7', '#78350f');
@@ -4308,7 +4308,7 @@ export function drawNightMarketScene(
     ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('狐狸拉面 · 奶茶铺', Math.round(sx + sw / 2), 281);
+    ctx.fillText('蓝熊猫拉面馆', Math.round(sx + sw / 2), 281);
 
     // Crisp dark eaves cast shadow band under crimson roof overhang for 3D stall depth
     ctx.save();
@@ -4318,7 +4318,7 @@ export function drawNightMarketScene(
     rect(ctx, sx + 24, 315, sw - 48, 6, '#1a0a06');
     ctx.restore();
 
-    // Gently Fluttering Patterned Japanese Noren Curtains (拉面 / Pixel Fox Crest / 奶茶)
+    // Gently Fluttering Patterned Japanese Noren Curtains for 蓝熊猫拉面馆 (拉面 / Emblem / 奶茶)
     const norenPanels = [
       { ox: 34, w: 68, bg: '#dc2626', trim: '#facc15', txt: '拉面', col: '#fef9c3', ph: 0, foxCrest: false },
       { ox: 110, w: 50, bg: '#fef3c7', trim: '#ea580c', txt: '', col: '#9a3412', ph: 0.9, foxCrest: true },

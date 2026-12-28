@@ -2225,7 +2225,14 @@ export function FishingMiniGameModal({
                       哎呀，鱼儿一个摆尾挣脱跑掉了！
                     </h3>
                     <p className="mt-1 text-xs font-medium text-rose-700">
-                      小技巧：轻点空格或间歇按住鼠标，可以让绿条稳稳悬停在鱼身附近，碰到池底还会弹性缓冲哦！
+                      小技巧：
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                        轻点空格或间歇按住鼠标
+                      </span>
+                      <span className="md:hidden [@media(pointer:coarse)]:inline">
+                        间歇按住水柱或上浮按钮
+                      </span>
+                      ，可以让绿条稳稳悬停在鱼身附近，碰到池底还会弹性缓冲哦！
                     </p>
                     <button
                       type="button"
@@ -2297,7 +2304,10 @@ export function FishingMiniGameModal({
                       <div className="border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-1.5">
                         <div className="text-[11px] font-bold text-[var(--px-muted)]">操作方式</div>
                         <div className="mt-0.5 font-black text-[var(--px-fg)]">
-                          长按水柱 / 空格 / 回车
+                          长按水柱
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                            {' '}/ 空格 / 回车
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -2312,11 +2322,22 @@ export function FishingMiniGameModal({
                     <ol className="mt-2 space-y-1 text-xs font-medium text-[var(--px-muted)]">
                       <li>
                         <strong className="text-[var(--px-fg)]">1. 抛竿等待：</strong>
-                        点击 <strong>「抛竿垂钓!」</strong> 或按 <strong>空格 / 回车键</strong>，浮标下沉时可立即提竿。
+                        点击 <strong>「抛竿垂钓!」</strong>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          {' '}或按 <strong>空格 / 回车键</strong>
+                        </span>
+                        ，浮标下沉时可立即提竿。
                       </li>
                       <li>
                         <strong className="text-[var(--px-fg)]">2. 控条博弈：</strong>
-                        按住 <strong>鼠标左键 / 空格 / 回车 / 触屏</strong> 让绿色浮条上升，松开缓缓下沉。
+                        按住{' '}
+                        <strong className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          鼠标左键 / 空格 / 回车 / 触屏
+                        </strong>
+                        <strong className="md:hidden [@media(pointer:coarse)]:inline">
+                          水柱或上浮按钮
+                        </strong>{' '}
+                        让绿色浮条上升，松开缓缓下沉。
                       </li>
                       <li>
                         <strong className="text-[var(--px-fg)]">3. 巨物赏金：</strong>

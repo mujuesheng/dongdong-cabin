@@ -579,6 +579,18 @@ export function PetCareModal({
     const onCoinsChanged = () => {
       setCoins(getTownHoneyCoins());
     };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onGameplayLoopChanged);
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onGameplayLoopChanged);
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+    };
+  }, [open, pet.name]);
+
+  // Unconditionally reset pet care state & reload slot data on save-slot change (even when closed)
+  useEffect(() => {
     const onSlotChanged = () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
@@ -612,17 +624,11 @@ export function PetCareModal({
       setActiveTrickCue(null);
       activeTrickRef.current = null;
     };
-    window.addEventListener('storage', onStorage);
-    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onGameplayLoopChanged);
-    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onGameplayLoopChanged);
-      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
     };
-  }, [open, pet.name]);
+  }, [pet.name]);
 
   // Gentle cooldown countdown ticker for homemade dish feeding
   useEffect(() => {

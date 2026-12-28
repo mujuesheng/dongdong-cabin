@@ -2471,7 +2471,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 <span className="tabular-nums">
                   萌宠 <strong className="text-[#be185d]">+{perfectPreview.petXp} XP</strong>
                 </span>
-                <span className="hidden text-[10.5px] text-[#754a26] xl:inline">
+                <span className="hidden text-[10.5px] text-[#754a26] xl:inline [@media(pointer:coarse)]:hidden">
                   按 <kbd className="border border-[#2a170b] bg-[#fff5db] px-1 font-black text-[#3b210e]">Space</kbd> /{' '}
                   <kbd className="border border-[#2a170b] bg-[#fff5db] px-1 font-black text-[#3b210e]">Enter</kbd> 快速开火
                 </span>
@@ -2517,7 +2517,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           {phase === 'cooking' && (
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <p className="text-[11px] font-bold text-[#9a3412]">
-                盯紧火焰指针，点击灶台或按 Space / Enter 停在黄金火候区享 1.45× 收益！
+                盯紧火焰指针，点击灶台
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                  或按 Space / Enter{' '}
+                </span>
+                停在黄金火候区享 1.45× 收益！
               </p>
               <button
                 type="button"
@@ -2525,7 +2529,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 className="px-btn px-btn-accent w-full shrink-0 !py-1.5 !text-sm sm:w-auto sm:min-w-[230px]"
               >
                 <PixelUiIcon name="sparkle" size={15} />
-                <span>立刻起锅！(按 Space / Enter)</span>
+                <span>
+                  立刻起锅！
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                    (按 Space / Enter)
+                  </span>
+                </span>
               </button>
             </div>
           )}

@@ -167,7 +167,38 @@ export const BARD_HEAL_SONGS = [
 ] as const;
 
 const BARD_SONG_PREF_KEY = 'dongdong_rf_bard_song_v1';
+const STORAGE_KEY = 'dongdong_rf_magic_shop_v1';
 export const BARD_BGM_EVENT = 'dongdong:rf-bard-bgm-changed';
+
+interface RfMagicShopSave {
+  ownedIds: string[];
+  healsCount: number;
+}
+
+function loadMagicShopSave(): RfMagicShopSave {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ownedIds: [], healsCount: 0 };
+    const parsed = JSON.parse(raw) as Partial<RfMagicShopSave>;
+    return {
+      ownedIds: Array.isArray(parsed.ownedIds) ? parsed.ownedIds : [],
+      healsCount: typeof parsed.healsCount === 'number' ? parsed.healsCount : 0,
+    };
+  } catch {
+    return { ownedIds: [], healsCount: 0 };
+  }
+}
+
+function saveMagicShopSave(next: RfMagicShopSave): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    // ignore storage quota errors
+    return false;
+  }
+}
 
 let activeBardAudio: HTMLAudioElement | null = null;
 let activeBardSongIdx = 0;
@@ -198,11 +229,18 @@ function computeBardAudioVolume(worldBgmVolume: number): number {
   return Math.max(0, Math.min(1, worldBgmVolume * 0.75));
 }
 
+export function getUnlockedMagicShopSongCount(): number {
+  return loadMagicShopSave().ownedIds.includes('wolf_bard_songbook')
+    ? BARD_HEAL_SONGS.length
+    : 3;
+}
+
 export function getSavedMagicShopSongIdx(): number {
+  const unlockedCount = getUnlockedMagicShopSongCount();
   try {
     const raw = localStorage.getItem(BARD_SONG_PREF_KEY);
     const n = raw ? Number.parseInt(raw, 10) : 0;
-    if (Number.isFinite(n) && n >= 0 && n < BARD_HEAL_SONGS.length) return n;
+    if (Number.isFinite(n) && n >= 0 && n < unlockedCount) return n;
   } catch {
     // ignore
   }
@@ -286,16 +324,30 @@ export function setMagicShopBardMuted(muted: boolean): void {
  * Persists the player's chosen bard song so it keeps playing even after closing the modal.
  */
 export function startMagicShopBardBgm(songIdx?: number): void {
-  const targetIdx =
-    typeof songIdx === 'number'
-      ? ((songIdx % BARD_HEAL_SONGS.length) + BARD_HEAL_SONGS.length) % BARD_HEAL_SONGS.length
-      : getSavedMagicShopSongIdx();
+  const unlockedCount = getUnlockedMagicShopSongCount();
+  let targetIdx: number;
+  let shouldPersistPref = false;
+  if (typeof songIdx === 'number' && Number.isFinite(songIdx)) {
+    const normalized =
+      ((Math.trunc(songIdx) % BARD_HEAL_SONGS.length) + BARD_HEAL_SONGS.length) %
+      BARD_HEAL_SONGS.length;
+    if (normalized < unlockedCount) {
+      targetIdx = normalized;
+      shouldPersistPref = true;
+    } else {
+      targetIdx = 0;
+    }
+  } else {
+    targetIdx = getSavedMagicShopSongIdx();
+  }
   const song = BARD_HEAL_SONGS[targetIdx] ?? BARD_HEAL_SONGS[0];
   activeBardSongIdx = targetIdx;
-  try {
-    localStorage.setItem(BARD_SONG_PREF_KEY, String(targetIdx));
-  } catch {
-    // ignore
+  if (shouldPersistPref) {
+    try {
+      localStorage.setItem(BARD_SONG_PREF_KEY, String(targetIdx));
+    } catch {
+      // ignore
+    }
   }
 
   // Stop previous track cleanly without restoring worldBgm yet
@@ -417,6 +469,14 @@ export function startMagicShopBardBgm(songIdx?: number): void {
       !activeBardMuted &&
       !initialDucked &&
       initialVol > 0.001 &&
+      typeof document !== 'undefined' &&
+      document.hidden
+    ) {
+      bardPausedByVisibility = true;
+    } else if (
+      !activeBardMuted &&
+      !initialDucked &&
+      initialVol > 0.001 &&
       !(typeof document !== 'undefined' && document.hidden)
     ) {
       const playPromise = audio.play();
@@ -471,38 +531,6 @@ export function startMagicShopBardBgm(songIdx?: number): void {
 
 export const stopBardPerformance = stopMagicShopBardBgm;
 export const playBardSongTrack = (songIdx: number) => startMagicShopBardBgm(songIdx);
-
-const STORAGE_KEY = 'dongdong_rf_magic_shop_v1';
-
-interface RfMagicShopSave {
-  ownedIds: string[];
-  healsCount: number;
-}
-
-function loadMagicShopSave(): RfMagicShopSave {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ownedIds: [], healsCount: 0 };
-    const parsed = JSON.parse(raw) as Partial<RfMagicShopSave>;
-    return {
-      ownedIds: Array.isArray(parsed.ownedIds) ? parsed.ownedIds : [],
-      healsCount: typeof parsed.healsCount === 'number' ? parsed.healsCount : 0,
-    };
-  } catch {
-    return { ownedIds: [], healsCount: 0 };
-  }
-}
-
-function saveMagicShopSave(next: RfMagicShopSave): boolean {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    return true;
-  } catch {
-    // ignore storage quota errors
-    return false;
-  }
-}
 
 let bardMelodyAudioCtx: AudioContext | null = null;
 let bardMelodyMasterGain: GainNode | null = null;
@@ -721,6 +749,12 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       saveRef.current = freshSave;
       setSave(freshSave);
       setCoins(getTownHoneyCoins());
+      const nextUnlockedCount = freshSave.ownedIds.includes('wolf_bard_songbook')
+        ? BARD_HEAL_SONGS.length
+        : 3;
+      if (activeBardAudio && activeBardSongIdx >= nextUnlockedCount) {
+        startMagicShopBardBgm(0);
+      }
       setActiveSongIdx(getSavedMagicShopSongIdx());
       const st = getMagicShopBardStatus();
       setPlayingSongIdx(st.playing ? st.songIdx : null);
@@ -884,7 +918,10 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     onCastVfx(`获得【${item.name}】！`, item.color, false);
   };
 
+  const unlockedSongCount = save.ownedIds.includes('wolf_bard_songbook') ? BARD_HEAL_SONGS.length : 3;
+
   const handleSingHealSong = (songIdx: number) => {
+    if (songIdx < 0 || songIdx >= unlockedSongCount) return;
     const song = BARD_HEAL_SONGS[songIdx % BARD_HEAL_SONGS.length];
     setActiveSongIdx(songIdx);
     setPlayingSongIdx(songIdx);
@@ -908,8 +945,6 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     setFeedback(msg);
     onCastVfx(`已点播 ${song.title} · 治愈祝福生效！`, '#34d399', true);
   };
-
-  const unlockedSongCount = save.ownedIds.includes('wolf_bard_songbook') ? BARD_HEAL_SONGS.length : 3;
 
   return (
     <div

@@ -764,6 +764,10 @@ export function GlobalModalFullscreenEnhancer() {
         }
         const isCurrentlyFs = modalOverlay.getAttribute('data-px-fullscreen') === 'true';
         if (!isCurrentlyFs) {
+          const head = modalOverlay.querySelector<HTMLElement>('.px-modal-head');
+          if (!head || head.closest('.px-modal') !== modalOverlay) {
+            return;
+          }
           const rect = modalOverlay.getBoundingClientRect();
           if (rect.width < 340 && rect.height < 260) {
             return;
@@ -788,6 +792,9 @@ export function GlobalModalFullscreenEnhancer() {
         topOverlay.getAttribute('data-no-fullscreen') !== 'true' &&
         topOverlay.getAttribute('data-px-fullscreen') === 'true'
       ) {
+        if (topOverlay.getAttribute('data-esc-substate') === 'true') {
+          return;
+        }
         if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
           return;
         }

@@ -163,6 +163,7 @@ export function resolveCastPortraitId(
   if (combined.includes('mili') || combined.includes('米粒') || combined.includes('图书管理员')) return 'mili';
   if (
     combined.includes('bunny_newsie') ||
+    combined.includes('rabbit_voice') ||
     combined.includes('xueqiu') ||
     combined.includes('雪球') ||
     (combined.includes('垂耳兔') && !combined.includes('mili') && !combined.includes('米粒'))
@@ -190,13 +191,13 @@ export function resolveCastPortraitId(
   }
   if (combined.includes('ayan') || combined.includes('阿焰')) return 'ayan';
   if (combined.includes('aju') || combined.includes('阿橘')) return 'aju';
-  if (combined.includes('boen') || combined.includes('伯恩')) return 'boen';
-  if (combined.includes('linling') || combined.includes('林铃')) return 'linling';
-  if (combined.includes('fubo') || combined.includes('福伯')) return 'fubo';
-  if (combined.includes('luchen') || combined.includes('陆沉')) return 'luchen';
+  if (combined.includes('boen') || combined.includes('owl_passenger') || combined.includes('伯恩')) return 'boen';
+  if (combined.includes('linling') || combined.includes('fox_girl') || combined.includes('林铃')) return 'linling';
+  if (combined.includes('fubo') || combined.includes('chef_shiba') || combined.includes('福伯')) return 'fubo';
+  if (combined.includes('luchen') || combined.includes('wolf_inspector') || combined.includes('cargo_wolf') || combined.includes('陆沉')) return 'luchen';
   if (combined.includes('penguin_coach') || combined.includes('yuangungun') || combined.includes('圆滚滚')) return 'yuangungun';
   if (combined.includes('polar_ranger') || combined.includes('bingyan') || combined.includes('冰岩')) return 'bingyan';
-  if (combined.includes('fox_miko') || combined.includes('feiying') || combined.includes('绯樱')) return 'feiying';
+  if (combined.includes('fox_miko') || combined.includes('feiying') || combined.includes('feiyin') || combined.includes('绯樱')) return 'feiying';
   if (combined.includes('turtle_shipwright') || combined.includes('qingke') || combined.includes('青壳')) return 'qingke';
   // Wave 6: 12 flagship Mystery Instance leads (Lighthouse, Ghost Ship, Midnight Zoo, Maple Parade, Snowstorm Manor)
   if (combined.includes('seagull_captain') || combined.includes('baifan') || combined.includes('白帆')) return 'baifan';
@@ -213,10 +214,11 @@ export function resolveCastPortraitId(
   if (combined.includes('sika_deer') || combined.includes('lingdang') || combined.includes('铃铛')) return 'lingdang';
   if (combined.includes('owl_director') || combined.includes('yexiao') || combined.includes('夜鸮')) return 'yexiao';
   if (combined.includes('tanuki_teller') || combined.includes('ali') || combined.includes('阿狸')) return 'ali';
-  if (combined.includes('ninetails_elder') || combined.includes('jiuyao') || combined.includes('九曜')) return 'jiuyao';
+  if (combined.includes('ninetails_elder') || combined.includes('jiuyao') || combined.includes('baili') || combined.includes('九曜')) return 'jiuyao';
   if (
     combined.includes('wolf_butler') ||
     combined.includes('huijue') ||
+    combined.includes('graylord') ||
     combined.includes('灰爵') ||
     combined.includes('凛风')
   ) {
@@ -236,7 +238,7 @@ export function resolveCastPortraitId(
   if (combined.includes('snowy_owl') || combined.includes('snowowl_nav') || combined.includes('xingyu') || combined.includes('星羽')) return 'xingyu';
   if (combined.includes('bear_bosun') || combined.includes('tiemao') || combined.includes('铁锚')) return 'tiemao';
   if (combined.includes('seal_spirit') || combined.includes('chaoyin') || combined.includes('潮音')) return 'chaoyin';
-  if (combined.includes('blackcat_craft') || combined.includes('black_cat_artisan') || combined.includes('mozhua') || combined.includes('墨爪')) return 'mozhua';
+  if (combined.includes('blackcat_craft') || combined.includes('black_cat_artisan') || combined.includes('mozhua') || combined.includes('moying') || combined.includes('墨爪')) return 'mozhua';
   if (combined.includes('qingyu') || combined.includes('crane_flutist') || combined.includes('baiyu_crane')) return 'baiyu_crane';
   if (
     combined.includes('owl_teacher') ||
@@ -252,7 +254,7 @@ export function resolveCastPortraitId(
   if (combined.includes('白羽')) return 'baiyu_crane';
   if (combined.includes('black_panther') || combined.includes('cat_heiress') || combined.includes('mofei') || combined.includes('墨菲')) return 'mofei';
   if (combined.includes('golden_lion') || combined.includes('bear_dealer') || combined.includes('hupo') || combined.includes('琥珀')) return 'hupo';
-  if (combined.includes('angora_bunny') || combined.includes('baitu') || combined.includes('白兔')) return 'baitu';
+  if (combined.includes('angora_bunny') || combined.includes('baitu') || combined.includes('fake_steward') || combined.includes('白兔')) return 'baitu';
   if (
     combined.includes('shiba_lord') ||
     combined.includes('laoshu') ||

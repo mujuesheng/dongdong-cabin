@@ -336,28 +336,13 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       setCoins(getTownHoneyCoins());
       setMeta(loadTownMeta());
     };
-    const syncSlot = () => {
-      clearAllTimers();
-      clearSetBonusToastTimer();
-      spinningRef.current = false;
-      setIsSpinning(false);
-      setCoins(getTownHoneyCoins());
-      setMeta(loadTownMeta());
-      setRevealedPrizes([]);
-      setFocusedPrizeIdx(0);
-      setSelectedShelfItem(null);
-      setLowCoinNotice(null);
-      setSetBonusToast(null);
-    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('storage', syncStorage);
-    window.addEventListener('furrytown:save-slot-changed', syncSlot);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('storage', syncStorage);
-      window.removeEventListener('furrytown:save-slot-changed', syncSlot);
     };
-  }, [open, clearAllTimers, clearSetBonusToastTimer]);
+  }, [open]);
 
   useEffect(() => {
     return () => {
@@ -581,6 +566,29 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       setSetsExpanded(true);
     }
   }, [collectionSetStatus.claimableCount]);
+
+  // Unconditionally reset transient gachapon UI & reload slot data on save-slot switch (even when closed)
+  useEffect(() => {
+    const syncSlot = () => {
+      clearAllTimers();
+      clearSetBonusToastTimer();
+      spinningRef.current = false;
+      setIsSpinning(false);
+      const nextMeta = loadTownMeta();
+      setCoins(getTownHoneyCoins());
+      setMeta(nextMeta);
+      setRevealedPrizes([]);
+      setFocusedPrizeIdx(0);
+      setSelectedShelfItem(null);
+      setLowCoinNotice(null);
+      setSetBonusToast(null);
+      setSetsExpanded(getGachaCollectionSetStatus(nextMeta).claimableCount > 0);
+    };
+    window.addEventListener('furrytown:save-slot-changed', syncSlot);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', syncSlot);
+    };
+  }, [clearAllTimers, clearSetBonusToastTimer]);
 
   const handleClaimCollectionSet = useCallback(
     (setId: string, setTitle: string) => {

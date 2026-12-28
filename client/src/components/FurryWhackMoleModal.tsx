@@ -2834,12 +2834,12 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="flex w-full max-w-[580px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] [[data-px-fullscreen=true]_&]:max-w-[780px]">
-              <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
+            <div className="flex w-full max-w-[580px] shrink-0 flex-col gap-0.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] sm:flex-row sm:items-center sm:justify-between [[data-px-fullscreen=true]_&]:max-w-[780px]">
+              <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-amber-200 sm:truncate">
                 <PixelUiIcon name={currentModeCfg.icon} size={13} className="shrink-0" />
-                <span className="truncate">{hud.lastCallout}</span>
+                <span className="sm:truncate">{hud.lastCallout}</span>
               </span>
-              <span className="shrink-0 pl-2 font-mono text-[10px] text-[var(--px-muted)]">
+              <span className="shrink-0 text-right font-mono text-[10px] text-[var(--px-muted)] sm:pl-2">
                 命中 {hud.hits} · 挥空 {hud.misses} · 炸弹 {hud.bombsHit}
               </span>
             </div>

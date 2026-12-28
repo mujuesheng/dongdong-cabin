@@ -1193,13 +1193,38 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                     {activeSpeakerTitle ? ` · ${activeSpeakerTitle}` : ''}
                   </span>
                   <span className="text-[10px] opacity-75">
-                    {waitingForChoice
-                      ? '按键 1-4 选择'
-                      : !isLineComplete
-                        ? '点击 / Space 显示全文'
-                        : isFinalLineOfQuest
-                          ? '点击 / Space 结束对话 ▼'
-                          : '点击 / Space 继续 ▼'}
+                    {waitingForChoice ? (
+                      <>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          按键 1-4 选择
+                        </span>
+                        <span className="md:hidden [@media(pointer:coarse)]:inline">请选择回应</span>
+                      </>
+                    ) : !isLineComplete ? (
+                      <>
+                        点击
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          {' '}/ Space
+                        </span>{' '}
+                        显示全文
+                      </>
+                    ) : isFinalLineOfQuest ? (
+                      <>
+                        点击
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          {' '}/ Space
+                        </span>{' '}
+                        结束对话 ▼
+                      </>
+                    ) : (
+                      <>
+                        点击
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          {' '}/ Space
+                        </span>{' '}
+                        继续 ▼
+                      </>
+                    )}
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed font-bold sm:text-sm">

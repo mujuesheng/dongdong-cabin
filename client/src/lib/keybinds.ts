@@ -173,7 +173,7 @@ const FALLBACK_INPUT_CODES: readonly InputCode[] = [
   'a', 'd', 'w', 's', ' ', 'mouse0', 'j', 'shift', 'k', 'mouse2', 'u', 'q', 'h', 'e', 'f',
   'arrowleft', 'arrowright', 'arrowup', 'arrowdown',
   'z', 'x', 'c', 'v', 'b', 'n', 'm', 'g', 'r', 't', 'y', 'i', 'o', 'p', 'l',
-  'enter', 'tab', 'control', 'alt', 'mouse1', 'mouse3', 'mouse4',
+  'enter', 'tab', 'mouse1', 'mouse3', 'mouse4',
 ];
 
 function sanitizeStoredInputCode(raw: unknown): InputCode | null {

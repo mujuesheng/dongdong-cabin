@@ -347,6 +347,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
     partnerFriendId: 'lingxun',
     icon: 'sunset',
     summary: '溟溯与凌巽在庭院树下碰杯暖茶，顺便点评你在地牢里的飒爽连招。',
+    secretConditionHint: '黄昏或星夜时段在庭院对话触发暖茶夜话彩蛋',
     defaultLines: [
       {
         speakerId: 'mingsu',
@@ -359,6 +360,20 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
         speakerName: '凌巽',
         expression: 'happy',
         text: '你的冲刺节奏比前几天利落多了。来，这杯刚温好的麦茶留给凯旋的主角。',
+      },
+    ],
+    secretLines: [
+      {
+        speakerId: 'mingsu',
+        speakerName: '溟溯',
+        expression: 'happy',
+        text: '晚风一吹下来，院子里的草木香跟刚焙好的麦茶正好配成一对——这会儿连巡街都舍不得走快了。',
+      },
+      {
+        speakerId: 'lingxun',
+        speakerName: '凌巽',
+        expression: 'happy',
+        text: '暮色和星光最适合歇一口气。来，坐长椅这边，这壶刚续上的热茶一直替你温着呢。',
       },
     ],
   },
@@ -597,7 +612,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
     id: 'market_ramen_stall_rivalry',
     title: '夜市拉面汤头擂台',
     zoneLabel: '福瑞夜市',
-    clueHint: '夜幕降临后逛逛福瑞夜市拉面摊前，围观一场热气腾腾的秘制汤底争霸赛。',
+    clueHint: '夜幕降临后逛逛福瑞夜市蓝熊猫拉面馆前，围观一场热气腾腾的秘制汤底争霸赛。',
     primaryFriendId: 'ramian',
     partnerFriendId: 'mingsu',
     thirdFriendId: 'cuicuisha',

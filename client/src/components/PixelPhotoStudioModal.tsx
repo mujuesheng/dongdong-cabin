@@ -1957,7 +1957,7 @@ export function PixelPhotoStudioModal({
       if (ownIdx < 0) return true;
       const ownZ = getEffectiveZ(ownDialog);
       return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
+        if (other === ownDialog || ownDialog.contains(other)) return false;
         const otherZ = getEffectiveZ(other);
         return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
       });

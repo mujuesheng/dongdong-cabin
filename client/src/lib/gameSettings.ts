@@ -59,13 +59,18 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
 
 let cachedSettingsRaw: string | null | undefined = undefined;
 let cachedSettings: GameSettings | null = null;
+let memoryOverrideActive = false;
 
 export function invalidateGameSettingsCache(): void {
   cachedSettingsRaw = undefined;
   cachedSettings = null;
+  memoryOverrideActive = false;
 }
 
 export function loadGameSettings(): GameSettings {
+  if (memoryOverrideActive && cachedSettings) {
+    return cachedSettings;
+  }
   if (typeof window === 'undefined' || !window.localStorage) {
     return { ...DEFAULT_GAME_SETTINGS };
   }
@@ -131,9 +136,15 @@ export function updateGameSettings(patch: Partial<GameSettings>): GameSettings {
   cachedSettings = next;
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage?.setItem(GAME_SETTINGS_STORAGE_KEY, serialized);
+      if (window.localStorage) {
+        window.localStorage.setItem(GAME_SETTINGS_STORAGE_KEY, serialized);
+        memoryOverrideActive = false;
+      } else {
+        memoryOverrideActive = true;
+      }
     } catch {
-      // ignore quota errors
+      // Preserve in-memory settings when localStorage quota is exceeded
+      memoryOverrideActive = true;
     }
     window.dispatchEvent(new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: next }));
   }

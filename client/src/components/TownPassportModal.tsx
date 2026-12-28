@@ -9,6 +9,7 @@ import {
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import {
   FRIEND_BOND_CHANGED_EVENT,
@@ -514,7 +515,7 @@ export function TownPassportModal({
     };
   }, [open, refreshProfile]);
 
-  // Fullscreen-first ESC key dismissal (only close when topmost visible dialog by effective-z + DOM order)
+  // Fullscreen-first ESC key dismissal (only close when topmost visible dialog)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -523,40 +524,7 @@ export function TownPassportModal({
         e.preventDefault();
         return;
       }
-      const ownDialog = dialogRef.current;
-      if (ownDialog) {
-        const getEffectiveZ = (el: HTMLElement): number => {
-          let cur: HTMLElement | null = el;
-          let outerZ = 0;
-          while (cur && cur !== document.body && cur !== document.documentElement) {
-            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-            if (Number.isFinite(z)) outerZ = z;
-            cur = cur.parentElement;
-          }
-          return outerZ;
-        };
-        const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-          (el) =>
-            el.isConnected &&
-            !el.hidden &&
-            el.getAttribute('aria-hidden') !== 'true' &&
-            window.getComputedStyle(el).display !== 'none' &&
-            window.getComputedStyle(el).visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-        );
-        if (dialogs.length > 1) {
-          let topDialog = dialogs[0];
-          let topZ = getEffectiveZ(topDialog);
-          for (let i = 1; i < dialogs.length; i += 1) {
-            const z = getEffectiveZ(dialogs[i]);
-            if (z >= topZ) {
-              topZ = z;
-              topDialog = dialogs[i];
-            }
-          }
-          if (topDialog !== ownDialog) return;
-        }
-      }
+      if (!isElementTopmostDialog(dialogRef.current)) return;
       const fsModal = dialogRef.current?.querySelector<HTMLElement>(
         '.px-modal[data-px-fullscreen="true"]'
       );

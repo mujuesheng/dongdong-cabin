@@ -332,6 +332,8 @@ export function KeybindSettingsModal({
       e.stopPropagation();
       e.stopImmediatePropagation();
 
+      if (e.repeat) return;
+
       if (e.isComposing || e.keyCode === 229) {
         playTactileSwitch(false);
         setNotice({
@@ -725,7 +727,9 @@ export function KeybindSettingsModal({
         {/* ==================== Footer ==================== */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-2">
           <span className="truncate text-[11px] font-bold text-[#c7bddc]">
-            打开设置时地牢自动暂停 · 录制中按 Esc 取消录制 · Alt + Enter 切换弹窗全屏
+            {dungeonInternal
+              ? '打开设置时地牢自动暂停 · 录制中按 Esc 取消录制 · Alt + Enter 切换弹窗全屏'
+              : '设置已自动保存 · 录制中按 Esc 取消录制 · Alt + Enter 切换弹窗全屏'}
           </span>
           <button
             type="button"
@@ -737,7 +741,7 @@ export function KeybindSettingsModal({
             className="px-btn px-btn-accent shrink-0 !min-h-[30px] !px-3.5 text-xs font-black"
           >
             <PixelUiIcon name="check" size={14} />
-            <span>完成并返回战斗</span>
+            <span>{dungeonInternal ? '完成并返回战斗' : '完成并返回'}</span>
           </button>
         </div>
       </div>

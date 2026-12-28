@@ -125,7 +125,7 @@ function buildDungeonControlRows(
     { action: '灵魂冲击波', keyboard: formatPauseKeybindSlots(binds, 'spell'), gamepad: 'Y' },
     { action: '凝聚灵魂回血', keyboard: formatPauseKeybindSlots(binds, 'heal'), gamepad: 'LT' },
     { action: '交互 / 长椅休息', keyboard: formatPauseKeybindSlots(binds, 'interact'), gamepad: 'RT' },
-    { action: '切换武器栏', keyboard: 'Q / 1-6 / 滚轮', gamepad: 'LB / RB' },
+    { action: '切换武器栏', keyboard: '1-6 / 滚轮', gamepad: 'LB / RB' },
     { action: '地牢地图 / 暂停战斗', keyboard: 'M / Esc', gamepad: 'Select / Start' },
   ];
 }
@@ -314,18 +314,24 @@ export function GamePauseModal({
         setKeybinds(loadKeybinds());
       }
     };
+    const onSaveSlotChangedEvent = () => {
+      refreshSlots();
+      setConfirmDeleteSlot(null);
+    };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     window.addEventListener(WEBGL2_PREFS_EVENT, onWebgl2PrefsChange);
     window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
     window.addEventListener('storage', onStorageChange);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChangedEvent);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
       window.removeEventListener(WEBGL2_PREFS_EVENT, onWebgl2PrefsChange);
       window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
       window.removeEventListener('storage', onStorageChange);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChangedEvent);
     };
-  }, [open]);
+  }, [open, refreshSlots]);
 
   const dungeonControlRows = useMemo(() => buildDungeonControlRows(keybinds), [keybinds]);
 
@@ -837,6 +843,7 @@ export function GamePauseModal({
         data-px-theme="cabin"
         data-testid="game-pause-modal"
         data-gamepad-owned={view === 'main' ? 'true' : undefined}
+        data-esc-substate={confirmDeleteSlot !== null ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
         aria-label="游戏暂停菜单"
@@ -1172,7 +1179,11 @@ export function GamePauseModal({
                                 [slot.slotId]: e.target.value,
                               }))
                             }
-                            placeholder="新角色昵称（留空默认东东）"
+                            placeholder={
+                              EDITION.isPureGame
+                                ? '新角色昵称（留空默认阿绒）'
+                                : '新角色昵称（留空默认东东）'
+                            }
                             aria-label={`新建存档 ${slot.slotId} 昵称`}
                             className="min-w-[140px] flex-1 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-xs font-bold text-[#2a170b] outline-none focus:border-[#b47822]"
                           />
