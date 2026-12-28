@@ -225,12 +225,13 @@ export const HORROR_DEATH_DEFS: Record<HorrorDeathId, HorrorDeathDef> = {
 };
 
 const DEATH_STORAGE_KEY = 'dongdong_horror_death_codex_v1';
+const LEGACY_DEATH_STORAGE_KEY = 'dongdong_horror_deaths_seen_v1';
 
-export function loadHorrorDeaths(): HorrorDeathId[] {
+function readStoredHorrorDeathIds(storageKey: string): HorrorDeathId[] {
   try {
-    const raw = localStorage.getItem(DEATH_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
       (id): id is HorrorDeathId =>
@@ -239,6 +240,14 @@ export function loadHorrorDeaths(): HorrorDeathId[] {
   } catch {
     return [];
   }
+}
+
+export function loadHorrorDeaths(): HorrorDeathId[] {
+  const merged = new Set<HorrorDeathId>(readStoredHorrorDeathIds(DEATH_STORAGE_KEY));
+  for (const id of readStoredHorrorDeathIds(LEGACY_DEATH_STORAGE_KEY)) {
+    merged.add(id);
+  }
+  return Array.from(merged);
 }
 
 export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[]; isNew: boolean } {

@@ -2527,7 +2527,16 @@ export function FurrySkyRunner3DModal({
     };
 
     const syncViewportSize = (rawW: number, rawH: number) => {
-      if (destroyed || contextLost || rawW <= 0 || rawH <= 0) return;
+      if (
+        destroyed ||
+        contextLost ||
+        !Number.isFinite(rawW) ||
+        !Number.isFinite(rawH) ||
+        rawW <= 0 ||
+        rawH <= 0
+      ) {
+        return;
+      }
       const w = Math.max(Math.floor(rawW), 240);
       const h = Math.max(Math.floor(rawH), 180);
       camera.aspect = w / h;
@@ -3097,11 +3106,47 @@ export function FurrySkyRunner3DModal({
 
     const onSaveSlotChanged = () => {
       if (destroyed) return;
+      clearWorldEntities();
+      sim.phase = 'ready';
+      renderedPausedFrame = false;
+      sim.laneIndex = 1;
+      sim.playerX = 0;
+      sim.playerY = 0;
+      sim.vy = 0;
+      sim.jumpsUsed = 0;
+      sim.flipTimer = 0;
+      sim.distance = 0;
+      sim.score = 0;
+      sim.combo = 0;
+      sim.maxCombo = 0;
+      sim.comboDecayTimer = 0;
+      sim.hearts = MAX_HEARTS;
+      sim.hasShield = false;
+      sim.invulnTimer = 0;
+      sim.shakeTimer = 0;
+      sim.boostCharge = 0;
+      sim.boostActive = false;
+      sim.boostTimer = 0;
+      sim.zoneIndex = 0;
+      sim.honeyCrystals = 0;
+      sim.spawnCooldown = 8;
+      sim.rowCount = 0;
+      sim.isNewBest = false;
+      sim.coinsEarnedRun = 0;
+      sim.runDeposited = false;
+      sim.zoneToast = null;
+      sim.zoneToastTimer = 0;
+      sim.eventToast = null;
+      sim.eventToastTimer = 0;
+      sim.endedAtPerfMs = 0;
       const nextBest = loadBestRecord();
       sim.bestDistance = nextBest.bestDistance;
       sim.bestScore = nextBest.bestScore;
       sim.walletCoins = getTownHoneyCoins();
       syncHudNow();
+      if (!pausedByVisibility && !contextLost) {
+        startAnimationLoop();
+      }
     };
 
     const onCoinsChanged = (e: Event) => {
@@ -3377,8 +3422,8 @@ export function FurrySkyRunner3DModal({
                 )}
 
                 {/* Turbo Boost Bar (Bottom-Left inside viewport) */}
-                <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1 border-2 border-[var(--px-ink)] bg-[#0e0c1d]/92 px-3 py-2 shadow-[3px_3px_0_0_#070412]">
-                  <div className="flex items-center justify-between gap-3 text-[11px] font-bold">
+                <div className="pointer-events-none absolute bottom-2 left-2 flex flex-col gap-1 border-2 border-[var(--px-ink)] bg-[#0e0c1d]/92 px-2 py-1 shadow-[3px_3px_0_0_#070412] sm:bottom-3 sm:left-3 sm:px-3 sm:py-2">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-bold sm:gap-3 sm:text-[11px]">
                     <span className="flex items-center gap-1 text-cyan-200">
                       <Zap className="h-3.5 w-3.5 text-amber-300" />
                       {hud.boostActive ? (
@@ -3389,7 +3434,8 @@ export function FurrySkyRunner3DModal({
                             按 Shift 激活涡轮冲刺！
                           </span>
                           <span className="md:hidden [@media(pointer:coarse)]:inline">
-                            点击涡轮按钮冲刺！
+                            <span className="sm:hidden">点击涡轮！</span>
+                            <span className="hidden sm:inline">点击涡轮按钮冲刺！</span>
                           </span>
                         </>
                       ) : (
@@ -3398,7 +3444,7 @@ export function FurrySkyRunner3DModal({
                     </span>
                     <span className="font-mono text-amber-200">{hud.boostCharge}%</span>
                   </div>
-                  <div className="px-bar h-2.5 w-44">
+                  <div className="px-bar h-2.5 w-28 sm:w-44">
                     <div
                       className={`px-bar-fill transition-all duration-100 ${
                         hud.boostActive
@@ -3413,7 +3459,7 @@ export function FurrySkyRunner3DModal({
                 </div>
 
                 {/* Live Best Distance Pill (Bottom-Right inside viewport) */}
-                <div className="pointer-events-none absolute bottom-3 right-3 px-plate bg-[#0e0c1d]/92 px-3 py-1.5 text-[11px] font-bold text-slate-200">
+                <div className="pointer-events-none absolute bottom-2 right-2 px-plate bg-[#0e0c1d]/92 px-2 py-1 text-[10px] font-bold text-slate-200 sm:bottom-3 sm:right-3 sm:px-3 sm:py-1.5 sm:text-[11px]">
                   <Trophy className="h-3.5 w-3.5 text-amber-300" />
                   <span>最佳：{Math.max(hud.bestDistance, hud.distance)}m</span>
                 </div>
@@ -3710,7 +3756,7 @@ export function FurrySkyRunner3DModal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
             <button
               type="button"
               onClick={(e) => {
@@ -3723,12 +3769,12 @@ export function FurrySkyRunner3DModal({
               {showTouchPad ? '隐藏触控键' : '触控按键'}
             </button>
 
-            {/* Clickable / Touch Pilot Controls (Auto on touch/coarse; toggleable on pointer:fine) */}
+            {/* Clickable / Touch Pilot Controls (Auto on mobile/coarse; toggleable on desktop pointer:fine) */}
             <div
               className={
                 showTouchPad
-                  ? 'flex items-center gap-1.5 select-none'
-                  : 'hidden items-center gap-1.5 select-none [@media(pointer:coarse)]:flex'
+                  ? 'flex w-full justify-between items-center gap-1.5 select-none sm:w-auto sm:justify-end'
+                  : 'flex w-full justify-between items-center gap-1.5 select-none md:hidden [@media(pointer:coarse)]:flex sm:w-auto sm:justify-end'
               }
             >
               <button
@@ -3742,7 +3788,7 @@ export function FurrySkyRunner3DModal({
                 onClick={(e) => {
                   if (e.detail === 0) controlsRef.current.moveLane(-1);
                 }}
-                className="px-btn h-10 touch-none select-none px-3 text-xs"
+                className="px-btn h-11 touch-none select-none px-3 text-xs"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span className="hidden sm:inline">左轨</span>
@@ -3759,7 +3805,7 @@ export function FurrySkyRunner3DModal({
                 onClick={(e) => {
                   if (e.detail === 0) controlsRef.current.jump();
                 }}
-                className="px-btn px-btn-accent h-10 touch-none select-none px-3.5 text-xs"
+                className="px-btn px-btn-accent h-11 touch-none select-none px-3.5 text-xs"
               >
                 <ArrowUp className="h-4 w-4" />
                 <span>跳跃</span>
@@ -3777,7 +3823,7 @@ export function FurrySkyRunner3DModal({
                 onClick={(e) => {
                   if (e.detail === 0) controlsRef.current.triggerBoost();
                 }}
-                className={`px-btn h-10 touch-none select-none px-3 text-xs ${
+                className={`px-btn h-11 touch-none select-none px-3 text-xs ${
                   boostReady
                     ? 'px-btn-accent'
                     : 'opacity-45 cursor-not-allowed'
@@ -3798,7 +3844,7 @@ export function FurrySkyRunner3DModal({
                 onClick={(e) => {
                   if (e.detail === 0) controlsRef.current.moveLane(1);
                 }}
-                className="px-btn h-10 touch-none select-none px-3 text-xs"
+                className="px-btn h-11 touch-none select-none px-3 text-xs"
               >
                 <span className="hidden sm:inline">右轨</span>
                 <ArrowRight className="h-4 w-4" />

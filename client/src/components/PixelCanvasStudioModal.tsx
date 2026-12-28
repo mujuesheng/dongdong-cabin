@@ -962,14 +962,15 @@ export function PixelCanvasStudioModal({
         return;
       }
       const pointerIdToRelease = activePointerIdRef.current;
+      const targetCanvas = e?.currentTarget ?? editorCanvasRef.current;
       if (
-        e &&
+        targetCanvas &&
         pointerIdToRelease !== null &&
-        typeof e.currentTarget.hasPointerCapture === 'function' &&
-        e.currentTarget.hasPointerCapture(pointerIdToRelease)
+        typeof targetCanvas.hasPointerCapture === 'function' &&
+        targetCanvas.hasPointerCapture(pointerIdToRelease)
       ) {
         try {
-          e.currentTarget.releasePointerCapture(pointerIdToRelease);
+          targetCanvas.releasePointerCapture(pointerIdToRelease);
         } catch {
           // Ignore synthetic or unsupported pointer release failures
         }
@@ -1121,7 +1122,8 @@ export function PixelCanvasStudioModal({
   );
 
   const handleApplyTemplate = (tpl: MuralTemplate) => {
-    pushUndoSnapshot([...grid]);
+    resetDragState();
+    pushUndoSnapshot([...gridRef.current]);
     const next = [...tpl.grid];
     gridRef.current = next;
     setGrid(next);
@@ -1130,8 +1132,9 @@ export function PixelCanvasStudioModal({
   };
 
   const handleClearCanvas = () => {
-    if (!hasAnyPixel(grid)) return;
-    pushUndoSnapshot([...grid]);
+    resetDragState();
+    if (!hasAnyPixel(gridRef.current)) return;
+    pushUndoSnapshot([...gridRef.current]);
     const empty = createEmptyMuralGrid();
     gridRef.current = empty;
     setGrid(empty);
@@ -1236,7 +1239,10 @@ export function PixelCanvasStudioModal({
     let dataUrl = '';
     try {
       const ctx = exportCanvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) {
+        showToast('导出 PNG 失败，请稍后重试', 'red', 'warning');
+        return;
+      }
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, 256, 256);
 
@@ -1251,21 +1257,27 @@ export function PixelCanvasStudioModal({
       }
 
       dataUrl = exportCanvas.toDataURL('image/png');
+      if (!dataUrl || !dataUrl.startsWith('data:image/png')) {
+        showToast('导出 PNG 失败，请稍后重试', 'red', 'warning');
+        return;
+      }
+
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = EDITION.isPureGame
+        ? 'furry-town-pixel-mural-256x256.png'
+        : 'dongdong-pixel-mural-256x256.png';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      soundEngine.playClick();
+      showToast('已导出高清无损 256×256 PNG 图片！', 'green', 'save');
+    } catch {
+      showToast('导出 PNG 失败，请稍后重试', 'red', 'warning');
     } finally {
       exportCanvas.width = 0;
       exportCanvas.height = 0;
     }
-
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = EDITION.isPureGame
-      ? 'furry-town-pixel-mural-256x256.png'
-      : 'dongdong-pixel-mural-256x256.png';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    soundEngine.playClick();
-    showToast('已导出高清无损 256×256 PNG 图片！', 'green', 'save');
   };
 
   const paintedPixelCount = useMemo(() => {

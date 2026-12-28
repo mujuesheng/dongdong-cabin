@@ -135,7 +135,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       title: '仓储狂飙 · 坚果罐头全扫空',
       stage: 'supermarket_rush',
       bgmMood: 'tense',
-      walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
+      walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 346 },
       actors: [
         {
           id: 'lin_yue',
@@ -408,7 +408,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       stage: 'homestead_yard',
       bgmMood: 'dramatic',
       screenDisplayText: '◆ 堡垒加固进度：95%',
-      walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
+      walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 330 },
       actors: [
         {
           id: 'lin_yue',

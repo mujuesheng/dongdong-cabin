@@ -690,7 +690,10 @@ export function FurryNeonSnakeModal({
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [muted, setMuted] = useState(false);
-  const [showTouchPad, setShowTouchPad] = useState(false);
+  const [showTouchPad, setShowTouchPad] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 640 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  });
   const mutedRef = useRef(false);
   const [bestStore, setBestStore] = useState<SnakeBestStore>(() => loadBestStore());
   const bestStoreRef = useRef<SnakeBestStore>(bestStore);
@@ -2877,8 +2880,8 @@ export function FurryNeonSnakeModal({
         {/* Main Body: 600x440 Canvas + Compact Side HUD */}
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Playfield Canvas Container */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage relative min-h-[240px] w-full sm:min-h-0">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 max-sm:flex-none">
+            <div className="px-arcade-stage relative min-h-[240px] w-full max-sm:!flex-none max-sm:h-[min(46dvh,360px)] sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -3119,7 +3122,7 @@ export function FurryNeonSnakeModal({
           </div>
 
           {/* Right Compact Side Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[228px] md:w-[238px] [[data-px-fullscreen=true]_&]:md:w-[264px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-none max-sm:overflow-visible sm:w-[228px] md:w-[238px] [[data-px-fullscreen=true]_&]:md:w-[264px]">
             {/* Score, Length, Stamina & Fever Card */}
             <div className="px-card p-2">
               <div className="flex items-center justify-between">
@@ -3136,7 +3139,7 @@ export function FurryNeonSnakeModal({
                 <span className="text-xs font-black text-emerald-300">
                   长度 {hud.length}{' '}
                   <span className="text-[10px] font-normal text-slate-400">
-                    (最{arenaBest.maxLength})
+                    (最长 {arenaBest.maxLength})
                   </span>
                 </span>
               </div>
@@ -3188,7 +3191,7 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* 4 Arena Quick Switcher */}
-            <div className="px-card p-2">
+            <div className={`px-card p-2 ${hud.phase === 'ready' ? 'hidden sm:block' : ''}`}>
               <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
                   <PixelUiIcon name="map" size={12} />
@@ -3270,12 +3273,12 @@ export function FurryNeonSnakeModal({
               <span className="font-mono text-[10px] font-bold text-amber-300">Shift/Space 冲刺</span>
             </div>
 
-            {/* Compact Touch / Click D-Pad + Turbo (Auto on touch/coarse; toggleable on pointer:fine) */}
+            {/* Compact Touch / Click D-Pad + Turbo (Auto on mobile/coarse; toggleable on all viewports) */}
             <div
               className={
                 showTouchPad
-                  ? 'px-card block p-2'
-                  : 'px-card hidden p-2 [@media(pointer:coarse)]:block'
+                  ? 'px-card order-first block p-2 sm:order-last'
+                  : 'px-card order-first hidden p-2 sm:order-last'
               }
             >
               <div className="flex items-center justify-between gap-2">
@@ -3381,7 +3384,7 @@ export function FurryNeonSnakeModal({
                 if (e.detail > 0) e.currentTarget.blur();
                 setShowTouchPad((prev) => !prev);
               }}
-              className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+              className="px-btn inline-flex shrink-0 px-2 py-0.5 text-[10px]"
               title="显示或隐藏屏幕方向键"
             >
               {showTouchPad ? '隐藏方向键' : '触控方向键'}

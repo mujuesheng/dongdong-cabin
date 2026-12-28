@@ -3613,9 +3613,45 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         </div>
 
         {/* Main Content: Side-by-Side Table Canvas + Compact Arcade Control Deck */}
-        <div className="flex min-h-0 flex-1 flex-col items-stretch justify-center gap-2.5 overflow-hidden p-2 sm:flex-row sm:items-stretch">
+        <div className="flex min-h-0 flex-1 flex-col items-stretch gap-2 overflow-y-auto p-2 sm:flex-row sm:items-stretch sm:justify-center sm:gap-2.5 sm:overflow-hidden">
           {/* Left: 460×660 Neon Pinball Canvas Cabinet (Zero-Scroll Fit in Windowed & Fullscreen!) */}
-          <div className="px-arcade-stage w-full min-h-[240px] sm:min-h-0">
+          <div className="order-first flex min-h-0 flex-1 flex-col gap-1.5 max-sm:flex-none sm:order-none">
+            {/* Compact Mobile 1-Line Live Telemetry Strip */}
+            <div className="flex shrink-0 items-center justify-between gap-1.5 border-2 border-[var(--px-ink)] bg-[#100b26] px-2 py-1 text-[11px] font-bold sm:hidden">
+              <span className="inline-flex items-baseline gap-1 font-mono tabular-nums">
+                <span className="text-[10px] text-slate-400">得分</span>
+                <span className="font-black text-white">{hud.score.toLocaleString()}</span>
+              </span>
+              <span className="px-badge !px-1.5 !py-0 font-mono text-[10px] text-cyan-200">
+                ×{hud.multiplier}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-cyan-200">
+                <span className="text-[10px] text-slate-400">弹珠</span>
+                <span className="font-black">
+                  {hud.ballsLeft}/{INITIAL_BALLS}
+                </span>
+              </span>
+              <span
+                className={`inline-flex items-center gap-0.5 font-mono tabular-nums text-[10px] font-black ${
+                  hud.ballSaveTimer > 0
+                    ? hud.ballSaveTimer <= 2.2
+                      ? 'text-rose-300'
+                      : 'text-emerald-300'
+                    : 'text-slate-500'
+                }`}
+              >
+                <Shield className="h-3 w-3 shrink-0" />
+                <span>
+                  {hud.ballSaveTimer > 0
+                    ? hud.ballSaveArmed
+                      ? `${hud.ballSaveTimer.toFixed(1)}s`
+                      : '待命'
+                    : '关'}
+                </span>
+              </span>
+            </div>
+
+            <div className="px-arcade-stage w-full min-h-[240px] max-sm:!flex-none max-sm:h-[min(56dvh,455px)] sm:min-h-0">
             <div
               className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050512] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as React.CSSProperties}
@@ -3783,8 +3819,114 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
           </div>
 
+            {/* Ergonomic Mobile Touch Flipper + Plunger/Nudge Bar directly below canvas */}
+            <div className="flex shrink-0 flex-col gap-1 sm:hidden">
+              {hud.waitingLaunch && hud.phase === 'playing' && (
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <div className="px-bar h-1.5 flex-1">
+                    <div
+                      className="px-bar-fill bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-500 transition-[width] duration-75"
+                      style={{ width: `${Math.round(hud.plungerCharge * 100)}%` }}
+                    />
+                  </div>
+                  <span className="shrink-0 font-mono text-[10px] font-black tabular-nums text-amber-300">
+                    {Math.round(hud.plungerCharge * 100)}%
+                  </span>
+                </div>
+              )}
+              <div className="grid grid-cols-[1fr_84px_1fr] gap-1.5">
+                <button
+                  type="button"
+                  disabled={hud.phase !== 'playing'}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore capture failures on unsupported/synthetic pointers
+                    }
+                    setLeftFlipper(true);
+                  }}
+                  onPointerUp={() => setLeftFlipper(false)}
+                  onPointerCancel={() => setLeftFlipper(false)}
+                  onLostPointerCapture={() => setLeftFlipper(false)}
+                  className={`min-h-[48px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
+                    hud.leftPressed
+                      ? 'border-amber-300 bg-[#472d08] text-amber-100'
+                      : 'border-cyan-400/75 bg-[#0e2a3a] text-cyan-100 active:brightness-115'
+                  }`}
+                >
+                  ◄ 左挡板
+                </button>
+
+                {hud.waitingLaunch ? (
+                  <button
+                    type="button"
+                    disabled={hud.phase !== 'playing'}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore capture failures on unsupported/synthetic pointers
+                      }
+                      startPlungerHold();
+                    }}
+                    onPointerUp={() => releasePlunger()}
+                    onPointerCancel={() => releasePlunger()}
+                    onLostPointerCapture={() => releasePlunger()}
+                    className="min-h-[48px] touch-none select-none border-2 border-amber-300 bg-gradient-to-b from-amber-500 to-rose-500 px-1 py-1.5 text-[11px] font-black leading-tight text-white transition active:scale-[0.98] disabled:opacity-45"
+                  >
+                    蓄力发射
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={hud.phase !== 'playing' || hud.nudgeCooldown > 0}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onClick={triggerNudge}
+                    className={`flex min-h-[48px] touch-none select-none flex-col items-center justify-center border-2 px-1 py-1 text-[11px] font-black leading-tight transition ${
+                      hud.nudgeCooldown <= 0 && hud.phase === 'playing'
+                        ? 'border-sky-400/75 bg-[#0e263b] text-sky-200 active:brightness-115'
+                        : 'cursor-not-allowed border-[var(--px-ink)] bg-[#110c24] text-slate-500'
+                    }`}
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    <span className="mt-0.5 tabular-nums">
+                      {hud.nudgeCooldown > 0 ? `${hud.nudgeCooldown.toFixed(1)}s` : '轻推救球'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={hud.phase !== 'playing'}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore capture failures on unsupported/synthetic pointers
+                    }
+                    setRightFlipper(true);
+                  }}
+                  onPointerUp={() => setRightFlipper(false)}
+                  onPointerCancel={() => setRightFlipper(false)}
+                  onLostPointerCapture={() => setRightFlipper(false)}
+                  className={`min-h-[48px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
+                    hud.rightPressed
+                      ? 'border-amber-300 bg-[#472d08] text-amber-100'
+                      : 'border-fuchsia-400/75 bg-[#2d123d] text-fuchsia-100 active:brightness-115'
+                  }`}
+                >
+                  右挡板 ►
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* Right: Compact Telemetry HUD & Interactive Tactile Controls (Zero-Scroll at 1280×610) */}
-          <div className="flex w-full shrink-0 flex-col justify-between gap-1.5 max-sm:max-h-[34%] sm:w-[290px] min-h-0 overflow-y-auto">
+          <div className="flex w-full shrink-0 flex-col justify-between gap-1.5 max-sm:max-h-none max-sm:overflow-visible sm:w-[290px] sm:min-h-0 sm:overflow-y-auto">
             {/* Scoreboard Card */}
             <div className="px-card p-1.5">
               <div className="flex items-center justify-between text-[11px] font-bold">
@@ -3934,7 +4076,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
 
             {/* Interactive Controls Deck (Mouse / Touch + Live Keyboard Mirror) */}
-            <div className="px-card p-1.5">
+            <div className="px-card hidden p-1.5 sm:block">
               {/* Spring Plunger Launch Control + Tension Bar */}
               <div className="mb-1">
                 <div className="mb-0.5 flex items-center justify-between text-[10px] font-bold">

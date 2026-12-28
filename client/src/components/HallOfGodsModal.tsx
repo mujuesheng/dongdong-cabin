@@ -455,7 +455,7 @@ export function HallOfGodsModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="众神殿堂 24 Boss 雕像单挑"
+      aria-label={`众神殿堂 ${DUNGEON_BIOMES.length} Boss 雕像单挑`}
       data-px-theme="cabin"
       onMouseDown={(e) => {
         backdropDownRef.current =
@@ -489,7 +489,7 @@ export function HallOfGodsModal({
               <PixelUiIcon name="crown" size={16} />
             </div>
             <h1 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-              众神殿堂 · 24王雕像
+              众神殿堂 · {DUNGEON_BIOMES.length}王雕像
             </h1>
             <span className="px-plate hidden shrink-0 !py-0.5 text-[11px] md:inline-flex">
               单挑试炼
@@ -595,7 +595,7 @@ export function HallOfGodsModal({
               <PixelUiIcon name={isAllRadiant ? 'crown' : 'trophy'} size={12} />
               <span>
                 {isAllRadiant
-                  ? '全24王辐辉圆满 · 100%'
+                  ? `全${DUNGEON_BIOMES.length}王辐辉圆满 · 100%`
                   : `总勋章 ${totalMedals}/${totalMaxMedals} (${overallPct}%)`}
               </span>
             </div>
@@ -832,7 +832,7 @@ export function HallOfGodsModal({
                   }}
                   className="mt-1 cursor-pointer border border-[#1E6B52] bg-[#1E6B52] px-4 py-1.5 text-xs font-semibold text-[#FAF6EE] hover:bg-[#175540]"
                 >
-                  显示全部 24 王
+                  显示全部 {DUNGEON_BIOMES.length} 王
                 </button>
               </div>
             ) : (

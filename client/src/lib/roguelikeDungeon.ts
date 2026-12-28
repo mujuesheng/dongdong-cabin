@@ -2182,12 +2182,164 @@ function sanitizeRoomGeometry(
     finalSafeZones.push({ x: ped.x - 110, y: ped.y - 120, w: 220, h: 150 });
   }
 
+  // Reconcile traps against final sanitized `safePlatforms` BEFORE safe-zone filtering:
+  // eliminate mid-air floating upward vents, thin-air crushers, and buried laser gates!
+  let reconciledTraps: BiomeTrap[] = traps;
+  if (node.kind !== 'parkour' && traps.length > 0) {
+    const survivingSolidTerraces = solidInteriorBlocks.filter((p) => p.y > CEIL_H + 16);
+    const survivingCeilingVaults = solidInteriorBlocks.filter((p) => p.y <= CEIL_H + 16);
+    const survivingFloorSlabs = safePlatforms.filter(
+      (p) => !p.oneWay && !p.bounce && p.y >= floorY - 2
+    );
+    const isPointBuriedInSolid = (px: number, py: number): boolean =>
+      solidInteriorBlocks.some(
+        (p) => px >= p.x && px <= p.x + p.w && py > p.y + 1 && py < p.y + p.h - 1
+      );
+
+    const nextTraps: BiomeTrap[] = [];
+    for (const tr of traps) {
+      if (tr.kind === 'flameVent') {
+        if (!tr.dir || tr.dir === 'up') {
+          const overlapping = survivingSolidTerraces.filter(
+            (p) => p.x < tr.x + tr.width - 2 && p.x + p.w > tr.x + 2
+          );
+          if (overlapping.length > 0) {
+            const topY = Math.round(Math.min(...overlapping.map((p) => p.y)));
+            if (topY > CEIL_H + 40) {
+              nextTraps.push({ ...tr, y: topY });
+            }
+          } else {
+            const hasFloorSupport = survivingFloorSlabs.some(
+              (p) => p.x < tr.x + tr.width - 2 && p.x + p.w > tr.x + 2
+            );
+            if (hasFloorSupport) {
+              nextTraps.push({ ...tr, y: floorY });
+            }
+          }
+        } else {
+          const overlappingVaults = survivingCeilingVaults.filter(
+            (p) => p.x < tr.x + tr.width - 2 && p.x + p.w > tr.x + 2
+          );
+          const targetY =
+            overlappingVaults.length > 0
+              ? Math.round(Math.max(...overlappingVaults.map((p) => p.y + p.h)))
+              : CEIL_H + 2;
+          if (targetY < floorY - 64) {
+            nextTraps.push({ ...tr, y: targetY });
+          }
+        }
+      } else if (tr.kind === 'crusher') {
+        const buriedAtTop = survivingSolidTerraces.some(
+          (p) =>
+            p.x < tr.x + tr.w - 2 &&
+            p.x + p.w > tr.x + 2 &&
+            p.y < tr.topY + tr.h &&
+            p.y + p.h > tr.topY
+        );
+        if (buriedAtTop) continue;
+
+        const overlappingSolidBelow = survivingSolidTerraces.filter(
+          (p) => p.x < tr.x + tr.w - 2 && p.x + p.w > tr.x + 2 && p.y >= tr.topY + tr.h
+        );
+        const highestSolidBelow =
+          overlappingSolidBelow.length > 0
+            ? Math.round(Math.min(...overlappingSolidBelow.map((p) => p.y)))
+            : floorY;
+
+        const origSurfaceY = tr.bottomY + tr.h + 7;
+        const origSupportPlat = safePlatforms.find(
+          (p) =>
+            !p.bounce &&
+            p.x < tr.x + tr.w - 4 &&
+            p.x + p.w > tr.x + 4 &&
+            Math.abs(p.y - origSurfaceY) <= 10
+        );
+
+        let targetSurfaceY: number;
+        if (origSupportPlat && origSupportPlat.y <= highestSolidBelow + 2) {
+          targetSurfaceY = Math.round(origSupportPlat.y);
+        } else {
+          targetSurfaceY = highestSolidBelow;
+        }
+
+        if (targetSurfaceY >= floorY - 2) {
+          const hasFloorSupport = survivingFloorSlabs.some(
+            (p) => p.x < tr.x + tr.w - 2 && p.x + p.w > tr.x + 2
+          );
+          if (!hasFloorSupport) continue;
+        }
+
+        const newBottomY = Math.round(targetSurfaceY - tr.h - 7);
+        if (newBottomY - tr.topY < 48) continue;
+        nextTraps.push({ ...tr, bottomY: newBottomY });
+      } else if (tr.kind === 'laserGate') {
+        if (Math.abs(tr.x1 - tr.x2) <= 2) {
+          const lx = Math.round((tr.x1 + tr.x2) * 0.5);
+          let topY = Math.round(Math.min(tr.y1, tr.y2));
+          let botY = Math.round(Math.max(tr.y1, tr.y2));
+          const blockers = solidInteriorBlocks
+            .filter(
+              (p) =>
+                lx >= p.x - 3 &&
+                lx <= p.x + p.w + 3 &&
+                p.y + p.h > topY + 1 &&
+                p.y < botY - 1
+            )
+            .sort((a, b) => a.y - b.y);
+
+          if (blockers.length === 0) {
+            if (botY - topY >= 56 && !isPointBuriedInSolid(tr.x1, tr.y1) && !isPointBuriedInSolid(tr.x2, tr.y2)) {
+              nextTraps.push(tr);
+            }
+          } else {
+            // Compute unobstructed vertical spans along [topY, botY] and keep the longest valid span
+            const spans: Array<{ a: number; b: number }> = [];
+            let cursor = topY;
+            for (const p of blockers) {
+              const segEnd = Math.round(p.y - 2);
+              if (segEnd - cursor >= 56) {
+                spans.push({ a: cursor, b: segEnd });
+              }
+              cursor = Math.max(cursor, Math.round(p.y + p.h + 2));
+            }
+            if (botY - cursor >= 56) {
+              spans.push({ a: cursor, b: botY });
+            }
+            spans.sort((u, v) => v.b - v.a - (u.b - u.a));
+            const best = spans[0];
+            if (
+              best &&
+              !isPointBuriedInSolid(lx, best.a) &&
+              !isPointBuriedInSolid(lx, best.b)
+            ) {
+              const reversed = tr.y1 > tr.y2;
+              nextTraps.push({
+                ...tr,
+                x1: lx,
+                x2: lx,
+                y1: reversed ? best.b : best.a,
+                y2: reversed ? best.a : best.b,
+              });
+            }
+          }
+        } else {
+          if (!isPointBuriedInSolid(tr.x1, tr.y1) && !isPointBuriedInSolid(tr.x2, tr.y2)) {
+            nextTraps.push(tr);
+          }
+        }
+      } else {
+        nextTraps.push(tr);
+      }
+    }
+    reconciledTraps = nextTraps;
+  }
+
   let safeSpikes = spikes;
-  let safeTraps = traps;
+  let safeTraps = reconciledTraps;
   if (node.kind !== 'parkour') {
     const filtered = filterSpikesAndTrapsSafe(
       filterSpikesSafeFromShaftsAndDoors(spikes, width, shafts, WALL_W + 176, WALL_W + 176),
-      traps,
+      reconciledTraps,
       finalSafeZones
     );
     safeSpikes = filtered.spikes;
@@ -2316,6 +2468,16 @@ function wireRoomExits(rooms: Record<string, RoguelikeRoomDef>): void {
 }
 
 export function getSafeRoomTeleportSpawn(rm: RoguelikeRoomDef): { x: number; y: number } {
+  if (rm.kind === 'parkour') {
+    if (rm.checkpoints && rm.checkpoints.length > 0) {
+      return { x: Math.round(rm.checkpoints[0].x), y: Math.round(rm.checkpoints[0].y) };
+    }
+    if (rm.bench) {
+      return { x: Math.round(rm.bench.x), y: Math.round(rm.bench.y) };
+    }
+    return { x: 108, y: rm.height - FLOOR_H };
+  }
+
   const bottomFloorPlatform = rm.platforms
     .filter(
       (p) =>
@@ -2390,7 +2552,9 @@ export function getSafeRoomTeleportSpawn(rm: RoguelikeRoomDef): { x: number; y: 
   const candidates: Array<{ x: number; y: number }> = [];
   if (rm.bench) candidates.push({ x: Math.round(rm.bench.x), y: Math.round(rm.bench.y) });
   if (rm.eventShrine) candidates.push({ x: Math.round(rm.eventShrine.x), y: Math.round(rm.eventShrine.y) });
-  if (rm.portal) candidates.push({ x: Math.round(rm.portal.x), y: Math.round(rm.portal.y) });
+  if (rm.portal && rm.kind !== 'boss') {
+    candidates.push({ x: Math.round(rm.portal.x), y: Math.round(rm.portal.y) });
+  }
   if (rm.weaponPedestals && rm.weaponPedestals[0]) {
     candidates.push({ x: Math.round(rm.weaponPedestals[0].x), y: Math.round(rm.weaponPedestals[0].y) });
   }

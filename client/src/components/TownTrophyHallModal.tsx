@@ -233,6 +233,7 @@ export function TownTrophyHallModal({
     window.addEventListener('dongdong:achievement-check', onSync);
     window.addEventListener('dongdong:photo-album-changed', onSync);
     window.addEventListener('dongdong:pet-bond-changed', onSync);
+    window.addEventListener('dongdong:story-theater-changed', onSync);
     window.addEventListener('furrytown:save-slot-changed', onSync);
     return () => {
       window.removeEventListener('storage', onSync);
@@ -242,6 +243,7 @@ export function TownTrophyHallModal({
       window.removeEventListener('dongdong:achievement-check', onSync);
       window.removeEventListener('dongdong:photo-album-changed', onSync);
       window.removeEventListener('dongdong:pet-bond-changed', onSync);
+      window.removeEventListener('dongdong:story-theater-changed', onSync);
       window.removeEventListener('furrytown:save-slot-changed', onSync);
       clearTransientTimers();
     };

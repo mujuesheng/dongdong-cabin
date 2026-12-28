@@ -158,7 +158,7 @@ export function resolveCastPortraitId(
   }
   if (combined.includes('collie_herder') || combined.includes('maisui') || combined.includes('麦穗') || combined.includes('牧羊犬')) return 'maisui';
   if (combined.includes('beaver_angler') || combined.includes('laomu') || combined.includes('老木') || combined.includes('河狸')) return 'laomu';
-  if (combined.includes('shiba_chef') || combined.includes('tuanziwan') || combined.includes('团子丸')) return 'tuanziwan';
+  if (combined.includes('shiba_chef') || combined.includes('tuanziwan') || combined.includes('团子丸') || combined.includes('lin_yue') || combined.includes('linyue') || combined.includes('林越')) return 'tuanziwan';
   if (combined.includes('otter_painter') || combined.includes('tuanzi') || combined.includes('团子')) return 'tuanzi';
   if (combined.includes('mili') || combined.includes('米粒') || combined.includes('图书管理员')) return 'mili';
   if (
@@ -186,7 +186,7 @@ export function resolveCastPortraitId(
   if (combined.includes('dolphin_guide') || combined.includes('paopao') || combined.includes('泡泡')) return 'paopao';
   if (combined.includes('raccoon_artisan') || combined.includes('youzhijun') || combined.includes('油纸君')) return 'youzhijun';
   if (combined.includes('frost_fox') || combined.includes('shuangtang') || combined.includes('霜糖')) return 'shuangtang';
-  if (combined.includes('wangcai') || combined.includes('旺财') || combined.includes('柯基') || combined.includes('阿黄') || combined.includes('lin_yue') || combined.includes('linyue') || combined.includes('林越')) {
+  if (combined.includes('wangcai') || combined.includes('旺财') || combined.includes('柯基') || combined.includes('阿黄')) {
     return 'wangcai';
   }
   if (combined.includes('ayan') || combined.includes('阿焰')) return 'ayan';
@@ -278,7 +278,7 @@ export function resolveCastPortraitId(
   ) {
     return 'xueyin';
   }
-  if (combined.includes('xiao_xia') || combined.includes('小夏')) return 'zhouming';
+  if (combined.includes('xiao_xia') || combined.includes('xiaoxia') || combined.includes('小夏')) return 'chenrui';
   if (
     combined.includes('ayu_courier') ||
     combined.includes('ayu_owl') ||
@@ -298,7 +298,7 @@ export function resolveCastPortraitId(
   if (combined.includes('gu_jingchuan') || combined.includes('顾景川')) return 'caiyu';
   if (combined.includes('wang_daqiang') || combined.includes('王大强')) return 'chenrui';
   if (combined.includes('azhou_bunny') || combined.includes('阿舟')) return 'xueqiu';
-  if (combined.includes('chen_ge') || combined.includes('陈哥')) return 'tiedun';
+  if (combined.includes('chen_ge') || combined.includes('chenge') || combined.includes('陈哥')) return 'huijue';
   return null;
 }
 

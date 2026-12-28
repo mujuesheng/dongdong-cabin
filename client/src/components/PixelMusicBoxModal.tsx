@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
@@ -322,16 +329,19 @@ function loadSavedState(): SavedMusicBoxState {
       return fallback;
     }
 
+    const validActivePresetId =
+      typeof parsed.activePresetId === 'string' &&
+      PRESETS.some((preset) => preset.id === parsed.activePresetId)
+        ? parsed.activePresetId
+        : null;
+
     return {
       grid: cloneGrid(parsed.grid),
       instrument: isValidInstrument(parsed.instrument)
         ? parsed.instrument
         : fallback.instrument,
       bpm: typeof parsed.bpm === 'number' ? clampBpm(parsed.bpm) : fallback.bpm,
-      activePresetId:
-        typeof parsed.activePresetId === 'string' || parsed.activePresetId === null
-          ? parsed.activePresetId
-          : null,
+      activePresetId: validActivePresetId,
     };
   } catch {
     return fallback;
@@ -351,15 +361,15 @@ function serializeState(state: SavedMusicBoxState): string {
   return JSON.stringify(state);
 }
 
-function persistState(state: SavedMusicBoxState): string {
+function persistState(state: SavedMusicBoxState): { ok: boolean; serialized: string } {
   const serialized = serializeState(state);
-  if (typeof window === 'undefined') return serialized;
+  if (typeof window === 'undefined') return { ok: true, serialized };
   try {
     window.localStorage.setItem(STORAGE_KEY, serialized);
+    return { ok: true, serialized };
   } catch {
-    // Ignore storage quota errors gracefully
+    return { ok: false, serialized };
   }
-  return serialized;
 }
 
 /**
@@ -529,6 +539,7 @@ interface ActiveMusicBoxVoice {
 class MusicBoxSynthEngine {
   private static readonly DEFAULT_ECHO_FEEDBACK = 0.26;
   private static readonly DEFAULT_ECHO_RETURN = 1.0;
+  private static readonly MAX_ACTIVE_VOICES = 32;
 
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -545,6 +556,8 @@ class MusicBoxSynthEngine {
   private activeVoices = new Set<ActiveMusicBoxVoice>();
   private activeVoiceCleanups = new Set<() => void>();
   private pendingFadeCleanups = new Map<number, () => void>();
+  private stateChangeListeners = new Set<(state: AudioContextState) => void>();
+  private ctxStateChangeCleanup: (() => void) | null = null;
   private sfxVolumeListenerCleanup: (() => void) | null = null;
   private bgmUnsub: (() => void) | null = null;
 
@@ -663,6 +676,27 @@ class MusicBoxSynthEngine {
         this.echoReturn = echoReturn;
         this.echoSilenced = false;
         this.echoMutedUntil = 0;
+
+        if (this.ctxStateChangeCleanup) {
+          this.ctxStateChangeCleanup();
+          this.ctxStateChangeCleanup = null;
+        }
+        const boundCtx = ctx;
+        const onCtxStateChange = () => {
+          if (this.ctx !== boundCtx) return;
+          const nextState = boundCtx.state;
+          for (const listener of Array.from(this.stateChangeListeners)) {
+            try {
+              listener(nextState);
+            } catch {
+              // Ignore listener errors
+            }
+          }
+        };
+        boundCtx.addEventListener('statechange', onCtxStateChange);
+        this.ctxStateChangeCleanup = () => {
+          boundCtx.removeEventListener('statechange', onCtxStateChange);
+        };
       } catch {
         ctx?.close().catch(() => {});
         this.ctx = null;
@@ -691,9 +725,65 @@ class MusicBoxSynthEngine {
     return this.ctx;
   }
 
+  public onStateChange(listener: (state: AudioContextState) => void): () => void {
+    this.stateChangeListeners.add(listener);
+    return () => {
+      this.stateChangeListeners.delete(listener);
+    };
+  }
+
   public getCurrentTime(): number {
     const ctx = this.ensureContext();
     return ctx ? ctx.currentTime : 0;
+  }
+
+  private evictOldestVoice(): void {
+    const oldest = this.activeVoices.values().next().value;
+    if (!oldest) return;
+    this.activeVoices.delete(oldest);
+    this.activeVoiceCleanups.delete(oldest.cleanup);
+
+    const ctx = this.ctx;
+    if (ctx && ctx.state === 'running') {
+      const now = ctx.currentTime;
+      const fadeSec = 0.01;
+      const stopAt = now + fadeSec + 0.002;
+      try {
+        cancelAndHoldParam(oldest.ampGain.gain, now);
+        oldest.ampGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      } catch {
+        // Ignore AudioParam races
+      }
+      for (const src of oldest.sources) {
+        this.activeNodes.delete(src);
+        try {
+          src.stop(stopAt);
+        } catch {
+          // Already stopped
+        }
+      }
+      if (typeof window !== 'undefined') {
+        const timerId = window.setTimeout(() => {
+          this.pendingFadeCleanups.delete(timerId);
+          oldest.cleanup();
+        }, 30);
+        this.pendingFadeCleanups.set(timerId, oldest.cleanup);
+      } else {
+        oldest.cleanup();
+      }
+      return;
+    }
+
+    const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
+    for (const src of oldest.sources) {
+      this.activeNodes.delete(src);
+      try {
+        src.stop(now);
+      } catch {
+        // Already stopped
+      }
+    }
+    oldest.cleanup();
   }
 
   private registerVoice(
@@ -702,6 +792,10 @@ class MusicBoxSynthEngine {
     longestSource: AudioScheduledSourceNode,
     ampGain: GainNode
   ): void {
+    while (this.activeVoices.size >= MusicBoxSynthEngine.MAX_ACTIVE_VOICES) {
+      this.evictOldestVoice();
+    }
+
     let cleaned = false;
     const voice: ActiveMusicBoxVoice = {
       sources,
@@ -882,6 +976,11 @@ class MusicBoxSynthEngine {
       this.sfxVolumeListenerCleanup();
       this.sfxVolumeListenerCleanup = null;
     }
+    if (this.ctxStateChangeCleanup) {
+      this.ctxStateChangeCleanup();
+      this.ctxStateChangeCleanup = null;
+    }
+    this.stateChangeListeners.clear();
     this.stopAllNotes(true);
     const nodesToDisconnect: Array<AudioNode | null> = [
       this.echoReturn,
@@ -935,47 +1034,76 @@ class MusicBoxSynthEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.dryGain || !this.echoInput) return;
 
-    const startTime = Math.max(ctx.currentTime + 0.002, when ?? ctx.currentTime + 0.004);
-    if (this.echoSilenced) {
-      this.echoSilenced = false;
-      const now = ctx.currentTime;
-      const restoreAt = Math.max(now, this.echoMutedUntil);
-      const restoreParam = (param: AudioParam, target: number) => {
-        try {
-          if (restoreAt <= now + 0.001) {
-            cancelAndHoldParam(param, now);
-            param.linearRampToValueAtTime(target, now + 0.015);
-          } else {
-            param.setValueAtTime(0.0001, restoreAt);
-            param.linearRampToValueAtTime(target, restoreAt + 0.015);
-          }
-        } catch {
-          // Ignore AudioParam races
-        }
-      };
-      if (this.echoFeedback) {
-        restoreParam(this.echoFeedback.gain, MusicBoxSynthEngine.DEFAULT_ECHO_FEEDBACK);
-      }
-      if (this.echoReturn) {
-        restoreParam(this.echoReturn.gain, MusicBoxSynthEngine.DEFAULT_ECHO_RETURN);
-      }
-    }
-    const polyScale = 1 / Math.sqrt(Math.max(1, polyphonyCount));
+    const triggerNote = (activeCtx: AudioContext, targetWhen?: number) => {
+      if (activeCtx !== this.ctx || activeCtx.state !== 'running') return;
+      if (!this.dryGain || !this.echoInput) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.computeMasterGain() <= 0.0001) return;
 
-    switch (instrument) {
-      case 'musicbox':
-        this.synthMusicBox(ctx, freq, startTime, polyScale);
-        break;
-      case 'piano':
-        this.synthPiano(ctx, freq, startTime, polyScale);
-        break;
-      case 'guzheng':
-        this.synthGuzheng(ctx, freq, startTime, polyScale);
-        break;
-      case 'chiptune':
-        this.synthChiptune(ctx, freq, startTime, polyScale);
-        break;
+      const startTime = Math.max(
+        activeCtx.currentTime + 0.002,
+        targetWhen ?? activeCtx.currentTime + 0.004
+      );
+      if (this.echoSilenced) {
+        this.echoSilenced = false;
+        const now = activeCtx.currentTime;
+        const restoreAt = Math.max(now, this.echoMutedUntil);
+        const restoreParam = (param: AudioParam, target: number) => {
+          try {
+            if (restoreAt <= now + 0.001) {
+              cancelAndHoldParam(param, now);
+              param.linearRampToValueAtTime(target, now + 0.015);
+            } else {
+              param.setValueAtTime(0.0001, restoreAt);
+              param.linearRampToValueAtTime(target, restoreAt + 0.015);
+            }
+          } catch {
+            // Ignore AudioParam races
+          }
+        };
+        if (this.echoFeedback) {
+          restoreParam(this.echoFeedback.gain, MusicBoxSynthEngine.DEFAULT_ECHO_FEEDBACK);
+        }
+        if (this.echoReturn) {
+          restoreParam(this.echoReturn.gain, MusicBoxSynthEngine.DEFAULT_ECHO_RETURN);
+        }
+      }
+      const polyScale = 1 / Math.sqrt(Math.max(1, polyphonyCount));
+
+      switch (instrument) {
+        case 'musicbox':
+          this.synthMusicBox(activeCtx, freq, startTime, polyScale);
+          break;
+        case 'piano':
+          this.synthPiano(activeCtx, freq, startTime, polyScale);
+          break;
+        case 'guzheng':
+          this.synthGuzheng(activeCtx, freq, startTime, polyScale);
+          break;
+        case 'chiptune':
+          this.synthChiptune(activeCtx, freq, startTime, polyScale);
+          break;
+      }
+    };
+
+    if (ctx.state !== 'running') {
+      // Drop scheduled sequencer notes while AudioContext is suspended/interrupted
+      if (when !== undefined) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+        ctx
+          .resume()
+          .then(() => {
+            if (ctx.state === 'running' && !(typeof document !== 'undefined' && document.hidden)) {
+              triggerNote(ctx, undefined);
+            }
+          })
+          .catch(() => {});
+      }
+      return;
     }
+
+    triggerNote(ctx, when);
   }
 
   /**
@@ -1280,15 +1408,17 @@ export function PixelMusicBoxModal({
   // Lookahead scheduler refs
   const schedulerTimerRef = useRef<number | null>(null);
   const runSchedulerRef = useRef<(() => void) | null>(null);
+  const stateChangeUnsubRef = useRef<(() => void) | null>(null);
   const visualTimersRef = useRef<number[]>([]);
   const nextStepTimeRef = useRef<number>(0);
   const currentStepRef = useRef<number>(0);
 
-  // Drag-painting state ref
+  // Drag-painting state ref & last cell pointerType tracking (for touch scroll vs tap)
   const paintStateRef = useRef<{ active: boolean; value: boolean }>({
     active: false,
     value: true,
   });
+  const lastCellPointerTypeRef = useRef<string>('');
 
   // Pitch key flash timer
   const flashTimerRef = useRef<number | null>(null);
@@ -1342,9 +1472,13 @@ export function PixelMusicBoxModal({
     };
     const serialized = serializeState(nextState);
     if (serialized === lastSyncedSerializedRef.current) return;
-    persistState(nextState);
-    lastSyncedSerializedRef.current = serialized;
-    lastStorageRawRef.current = serialized;
+    const { ok } = persistState(nextState);
+    if (ok) {
+      lastSyncedSerializedRef.current = serialized;
+      lastStorageRawRef.current = serialized;
+    } else {
+      setSaveNotice('存储空间不足（未保存）');
+    }
   }, [grid, instrument, bpm, activePresetId]);
 
   const getSynth = useCallback((): MusicBoxSynthEngine => {
@@ -1395,6 +1529,10 @@ export function PixelMusicBoxModal({
       if (schedulerTimerRef.current !== null) {
         window.clearInterval(schedulerTimerRef.current);
         schedulerTimerRef.current = null;
+      }
+      if (stateChangeUnsubRef.current) {
+        stateChangeUnsubRef.current();
+        stateChangeUnsubRef.current = null;
       }
       runSchedulerRef.current = null;
       clearVisualTimers();
@@ -1454,8 +1592,35 @@ export function PixelMusicBoxModal({
       visualTimersRef.current.push(timerId);
     };
 
+    let wasNonRunning = ctx.state !== 'running';
+
+    if (stateChangeUnsubRef.current) {
+      stateChangeUnsubRef.current();
+      stateChangeUnsubRef.current = null;
+    }
+    stateChangeUnsubRef.current = synth.onStateChange((state) => {
+      if (!isPlayingRef.current) return;
+      if (state === 'running') {
+        wasNonRunning = false;
+        const activeCtx = synth.getContext();
+        if (activeCtx && activeCtx.state === 'running') {
+          nextStepTimeRef.current = activeCtx.currentTime + 0.05;
+        }
+      } else {
+        wasNonRunning = true;
+      }
+    });
+
     const runScheduler = () => {
       if (!isPlayingRef.current || ctx.state === 'closed') return;
+      if (ctx.state !== 'running') {
+        wasNonRunning = true;
+        return;
+      }
+      if (wasNonRunning) {
+        wasNonRunning = false;
+        nextStepTimeRef.current = ctx.currentTime + 0.05;
+      }
       // Guard against tab-backgrounding catch-up bursts
       if (nextStepTimeRef.current < ctx.currentTime - 0.25) {
         nextStepTimeRef.current = ctx.currentTime + 0.02;
@@ -1608,6 +1773,10 @@ export function PixelMusicBoxModal({
         window.clearInterval(schedulerTimerRef.current);
         schedulerTimerRef.current = null;
       }
+      if (stateChangeUnsubRef.current) {
+        stateChangeUnsubRef.current();
+        stateChangeUnsubRef.current = null;
+      }
       if (flashTimerRef.current !== null) {
         window.clearTimeout(flashTimerRef.current);
         flashTimerRef.current = null;
@@ -1631,7 +1800,7 @@ export function PixelMusicBoxModal({
     };
   }, []);
 
-  // Global pointer-up listener to end drag-painting safely
+  // Global pointer-up / blur listener to end drag-painting safely
   useEffect(() => {
     if (!open) return;
     const stopPainting = () => {
@@ -1639,9 +1808,11 @@ export function PixelMusicBoxModal({
     };
     window.addEventListener('pointerup', stopPainting);
     window.addEventListener('pointercancel', stopPainting);
+    window.addEventListener('blur', stopPainting);
     return () => {
       window.removeEventListener('pointerup', stopPainting);
       window.removeEventListener('pointercancel', stopPainting);
+      window.removeEventListener('blur', stopPainting);
     };
   }, [open]);
 
@@ -1738,8 +1909,12 @@ export function PixelMusicBoxModal({
   );
 
   const handleCellPointerEnter = useCallback(
-    (row: number, col: number) => {
+    (e: ReactPointerEvent<HTMLButtonElement>, row: number, col: number) => {
       if (!paintStateRef.current.active) return;
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        paintStateRef.current.active = false;
+        return;
+      }
       const targetVal = paintStateRef.current.value;
       if (gridRef.current[row][col] === targetVal) return;
 
@@ -2154,7 +2329,7 @@ export function PixelMusicBoxModal({
               <span>16 步音序 · 左右滑动编辑 →</span>
             </div>
             <div className="overflow-x-auto overflow-y-hidden pb-1.5 touch-pan-x lg:min-h-0 lg:flex-1 lg:pb-0">
-              <div className="flex min-w-[540px] flex-col lg:h-full">
+              <div className="flex min-w-[660px] flex-col sm:min-w-[540px] lg:h-full">
             {/* Beat Ruler & Glowing Playhead Strip */}
             <div className="mb-1.5 flex shrink-0 items-center [[data-px-fullscreen=true]_&]:lg:mb-2">
               <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [[data-px-fullscreen=true]_&]:lg:w-[88px]">
@@ -2204,12 +2379,12 @@ export function PixelMusicBoxModal({
                   (isPlaying && activeStep >= 0 && grid[pitch.index][activeStep]);
 
                 return (
-                  <div key={pitch.label} className="flex min-h-[26px] flex-1 items-center lg:min-h-[24px]">
+                  <div key={pitch.label} className="flex min-h-[34px] flex-1 items-center sm:min-h-[26px] lg:min-h-[24px]">
                     {/* Left Pitch Audition Key */}
                     <button
                       type="button"
                       onClick={() => auditionPitch(pitch.index)}
-                      className={`mr-2 flex h-full min-h-[26px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:w-[74px] lg:min-h-[24px] [[data-px-fullscreen=true]_&]:lg:w-[88px] [[data-px-fullscreen=true]_&]:lg:text-sm ${
+                      className={`mr-2 flex h-full min-h-[34px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:min-h-[26px] sm:w-[74px] lg:min-h-[24px] [[data-px-fullscreen=true]_&]:lg:w-[88px] [[data-px-fullscreen=true]_&]:lg:text-sm ${
                         isRowTriggered ? 'scale-105 brightness-110' : 'hover:brightness-105'
                       }`}
                       style={{
@@ -2247,15 +2422,21 @@ export function PixelMusicBoxModal({
                                   key={col}
                                   type="button"
                                   onPointerDown={(e) => {
+                                    lastCellPointerTypeRef.current = e.pointerType;
+                                    if (e.pointerType === 'touch') return;
                                     if (e.button !== 0) return;
                                     e.preventDefault();
                                     handleCellPointerDown(pitch.index, col);
                                   }}
-                                  onPointerEnter={() =>
-                                    handleCellPointerEnter(pitch.index, col)
+                                  onPointerEnter={(e) =>
+                                    handleCellPointerEnter(e, pitch.index, col)
                                   }
                                   onClick={(e) => {
-                                    if (e.detail === 0) {
+                                    if (
+                                      e.detail === 0 ||
+                                      lastCellPointerTypeRef.current === 'touch'
+                                    ) {
+                                      lastCellPointerTypeRef.current = '';
                                       handleCellKeyToggle(pitch.index, col);
                                     }
                                   }}
@@ -2276,7 +2457,7 @@ export function PixelMusicBoxModal({
                                     active ? '已开启' : '未开启'
                                   }`}
                                   aria-pressed={active}
-                                  className={`relative flex h-full min-h-[26px] cursor-pointer items-center justify-center border-2 transition-transform duration-75 lg:min-h-[24px] ${
+                                  className={`relative flex h-full min-h-[34px] cursor-pointer items-center justify-center border-2 transition-transform duration-75 sm:min-h-[26px] lg:min-h-[24px] ${
                                     active && isPlayhead
                                       ? 'z-10 scale-105 ring-2 ring-[#fef08a]'
                                       : active

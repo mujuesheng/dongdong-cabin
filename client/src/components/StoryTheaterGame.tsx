@@ -358,8 +358,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [clearSaveError, setClearSaveError] = useState<string | null>(null);
 
   const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
+  const [externalMuted, setExternalMuted] = useState<boolean>(() =>
+    worldBgmEngine.hasExternalMuteOtherThan('story_theater')
+  );
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
   const mutedRef = useRef<boolean>(muted);
   mutedRef.current = muted;
+  const effectiveMuted = muted || worldBgmEngine.getStatus().muted || externalMuted;
   const isAudioMuted = () =>
     mutedRef.current ||
     worldBgmEngine.getStatus().muted ||
@@ -474,7 +481,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   }, []);
 
   const allDeaths = useMemo(() => collectAllDeathsFromBook(book), [book]);
-  const discoveredDeathIds = save.discoveredDeaths[book.id] ?? [];
+  const validDeathIdSet = useMemo(() => new Set(allDeaths.map((d) => d.id)), [allDeaths]);
+  const discoveredDeathIds = useMemo(
+    () => (save.discoveredDeaths[book.id] ?? []).filter((id) => validDeathIdSet.has(id)),
+    [save.discoveredDeaths, book.id, validDeathIdSet]
+  );
   const checkpointAct = clamp(save.checkpointAct[book.id] ?? 0, 0, Math.max(0, book.acts.length - 1));
   const bookCleared = save.clearedBooks.includes(book.id);
   const climaxRewardClaimed = Boolean(save.climaxRewardBookIds?.includes(book.id));
@@ -614,17 +625,23 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         mutedRef.current = status.muted;
         setMuted(status.muted);
       }
-      player.setMuted(
-        mutedRef.current ||
-          status.muted ||
-          worldBgmEngine.hasExternalMuteOtherThan('story_theater')
-      );
+      const nextExternalMuted = worldBgmEngine.hasExternalMuteOtherThan('story_theater');
+      setExternalMuted(nextExternalMuted);
+      player.setMuted(mutedRef.current || status.muted || nextExternalMuted);
     });
     return () => {
       unsubBgm();
       player.dispose(0.35);
       audioRef.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      setIsTabHidden(document.hidden);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
   useEffect(() => () => disposeStoryTheaterRendererCaches(), []);
@@ -846,7 +863,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const isTypewriterDone = typedChars >= fullBeatText.length;
 
   useEffect(() => {
-    if (!currentBeat || phase !== 'playing') return;
+    if (!currentBeat || phase !== 'playing' || isTabHidden) return;
     if (typedChars >= fullBeatText.length) return;
 
     const charDelayMs = autoPlay ? Math.max(10, Math.round(24 / autoSpeed)) : 24;
@@ -854,7 +871,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       setTypedChars((c) => Math.min(fullBeatText.length, c + 1));
     }, charDelayMs);
     return () => window.clearTimeout(timer);
-  }, [currentBeat, phase, typedChars, fullBeatText, autoPlay, autoSpeed]);
+  }, [currentBeat, phase, isTabHidden, typedChars, fullBeatText, autoPlay, autoSpeed]);
 
   // ---- Transition after reaching Walk Objective (with Climax Tactile Mini-Game Hook!) ----
   const proceedAfterWalk = useCallback(() => {
@@ -1126,6 +1143,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   useEffect(() => {
     if (
       !autoPlay ||
+      isTabHidden ||
       phase !== 'playing' ||
       (actStep !== 'intro' && actStep !== 'post_walk' && actStep !== 'success') ||
       !currentBeat ||
@@ -1143,6 +1161,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   }, [
     autoPlay,
     autoSpeed,
+    isTabHidden,
     phase,
     actStep,
     currentBeat,
@@ -2907,14 +2926,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       )}
 
       {/* Center 16:9 Stage Viewport — Fullscreen on Mobile/Compact, Crisp Framed 16:9 on Desktop */}
-      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 [@media(max-height:660px)]:py-0.5 max-md:p-0 [@media(max-height:540px)]:p-0">
+      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 [@media(max-height:660px)]:py-0.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2.5 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
         <div
-          className="relative flex h-full w-full items-center justify-center"
-          style={{ containerType: 'size' }}
+          className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0"
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/55 bg-[#0e091b] shadow-2xl max-md:border-0 [@media(max-height:540px)]:border-0"
-            style={{ containerType: 'size' }}
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/55 bg-[#0e091b] shadow-2xl [container-type:size] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2"
           >
             {/* Native 1280×720 2× Pixel Canvas */}
             <canvas
@@ -2954,7 +2971,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     key={`bubble-${actIndex}-${actStep}-${beatIndex}`}
                     onPointerDown={(e) => e.stopPropagation()}
                     style={bubbleStyle}
-                    className="absolute z-25 transition-[left,bottom] duration-150 ease-out"
+                    className="absolute z-25 transition-[left,bottom] duration-150 ease-out max-md:portrait:hidden"
                   >
                     <div
                       className="relative overflow-y-auto border-2 border-[#22132e] bg-[#fffdf4]/96 px-3 py-2 text-[#22132e] shadow-[3px_3px_0_rgba(18,11,30,0.88)] ring-1 ring-amber-300/75 ring-inset transition hover:bg-white"
@@ -3018,6 +3035,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                           speakerName={currentBeat.speakerName}
                           dialogueText={fullBeatText}
                           typedLength={typedChars}
+                          muteBlips={effectiveMuted}
                           size="xs"
                           tone="wood"
                         />
@@ -3060,7 +3078,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     transform: 'translateX(-50%)',
                     width: 'min(480px, 86cqw)',
                   }}
-                  className="absolute z-25"
+                  className="absolute z-25 max-md:portrait:hidden"
                 >
                   <div
                     className="max-h-[64cqh] overflow-y-auto border-2 border-amber-300/85 bg-[#140c26]/96 px-3 py-2 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] transition hover:border-amber-200"
@@ -3120,6 +3138,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         speakerName={currentBeat.speakerName}
                         dialogueText={fullBeatText}
                         typedLength={typedChars}
+                        muteBlips={effectiveMuted}
                         isNarrator={!currentBeat.speakerId || currentBeat.speakerId === 'narrator'}
                         size="xs"
                         tone="amber"
@@ -3152,7 +3171,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   e.stopPropagation();
                   advanceBeat();
                 }}
-                className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-300/80 bg-[#140c26]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:block [@media(max-height:540px)]:block"
+                className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-300/80 bg-[#140c26]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:block [@media(max-height:540px)]:block max-md:portrait:hidden"
               >
                 <div className="flex items-start gap-2.5">
                   <StorySpeakerPortrait
@@ -3160,6 +3179,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     speakerName={currentBeat.speakerName}
                     dialogueText={fullBeatText}
                     typedLength={typedChars}
+                    muteBlips={effectiveMuted}
                     isNarrator={!currentBeat.speakerId || currentBeat.speakerId === 'narrator'}
                     size="sm"
                     tone="amber"
@@ -3175,14 +3195,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                             自动 {autoSpeed}×
                           </span>
                         )}
-                        <StoryBacklogTriggerButton
-                          count={backlog.count}
-                          onClick={() => {
-                            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-                            setShowBacklog(true);
-                          }}
-                          variant="compact"
-                        />
+                        <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                          <StoryBacklogTriggerButton
+                            count={backlog.count}
+                            onClick={() => {
+                              if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                              setShowBacklog(true);
+                            }}
+                            variant="compact"
+                          />
+                        </div>
                         <span className="font-mono text-[10px] text-slate-300 tabular-nums">
                           第 {beatIndex + 1}/{activeBeats.length} 句 · {isTypewriterDone ? '继续 ▼' : '展开'}
                         </span>
@@ -3197,6 +3219,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-300 align-middle" />
                       )}
                     </p>
+                    {currentBeat.systemNote && (
+                      <div className="mt-1 inline-flex items-center gap-1 rounded border border-fuchsia-400/35 bg-fuchsia-950/55 px-1.5 py-0.5 text-[10px] leading-snug font-bold text-fuchsia-200">
+                        <PixelUiIcon name="sparkle" size={11} />
+                        <span>{currentBeat.systemNote}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -3224,11 +3252,194 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           </div>
         </div>
 
-        {/* Playable Walk Touch D-Pad & Trigger Button (anchored to full <main> so portrait phones keep stage unobstructed!) */}
+        {/* DOCKED PORTRAIT VISUAL-NOVEL DIALOGUE & WALK DECK (Portrait Mobile <768px only) */}
+        <div className="hidden max-md:portrait:flex min-h-0 flex-1 w-full flex-col gap-2">
+          {phase === 'playing' && currentBeat ? (
+            <div
+              onClick={advanceBeat}
+              className="flex min-h-0 flex-1 cursor-pointer flex-col justify-between border-2 border-amber-300/80 bg-[#140c26]/96 p-3 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-400/25 pb-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <StorySpeakerPortrait
+                    speakerId={currentBeat.speakerId}
+                    speakerName={currentBeat.speakerName}
+                    dialogueText={fullBeatText}
+                    typedLength={typedChars}
+                    muteBlips={true}
+                    isNarrator={!currentBeat.speakerId || currentBeat.speakerId === 'narrator'}
+                    size="sm"
+                    tone="amber"
+                  />
+                  <div className="min-w-0">
+                    <span className="inline-block max-w-full truncate rounded border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 text-xs font-black text-amber-200">
+                      {currentBeat.speakerName}
+                    </span>
+                    <div className="mt-0.5 font-mono text-[10px] font-bold text-amber-200/75 tabular-nums">
+                      第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
+                    </div>
+                  </div>
+                </div>
+                <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                  <StoryBacklogTriggerButton
+                    count={backlog.count}
+                    onClick={() => {
+                      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                      setShowBacklog(true);
+                    }}
+                    variant="compact"
+                  />
+                </div>
+              </div>
+
+              <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto py-2.5">
+                <p className="text-[13px] leading-relaxed font-bold break-words whitespace-pre-wrap text-amber-50">
+                  {fullBeatText.slice(0, typedChars)}
+                  {!isTypewriterDone && (
+                    <span className="ml-0.5 inline-block h-3 w-1 animate-pulse bg-amber-300 align-middle" />
+                  )}
+                </p>
+                {currentBeat.systemNote && (
+                  <div className="mt-2 inline-flex items-start gap-1.5 rounded border border-fuchsia-400/40 bg-fuchsia-950/60 px-2 py-1 text-[11px] leading-snug font-bold text-fuchsia-200">
+                    <PixelUiIcon name="sparkle" size={12} className="mt-0.5 shrink-0" />
+                    <span>{currentBeat.systemNote}</span>
+                  </div>
+                )}
+              </div>
+
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex shrink-0 items-center justify-between gap-2 border-t border-amber-400/25 pt-2"
+              >
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="自动播放"
+                    aria-pressed={autoPlay}
+                    data-active={autoPlay}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.currentTarget.blur();
+                      toggleAutoPlay();
+                    }}
+                    className={`px-btn !min-h-[32px] !px-2.5 !py-1 !text-[11px] ${autoPlay ? 'px-btn-accent' : ''}`}
+                  >
+                    <PixelUiIcon name={autoPlay ? 'clock' : 'play'} size={12} />
+                    <span>{autoPlay ? '自动中' : '自动'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.currentTarget.blur();
+                      cycleAutoSpeed();
+                    }}
+                    aria-label={`自动播放倍速 ${autoSpeed} 倍，点击切换`}
+                    className="px-btn !min-h-[32px] !px-2 !py-1 font-mono !text-[11px] tabular-nums"
+                  >
+                    {autoSpeed}×
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    advanceBeat();
+                  }}
+                  className="px-btn px-btn-accent !min-h-[34px] !px-3.5 !py-1.5 !text-xs active:scale-95"
+                >
+                  {isTypewriterDone ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>继续</span>
+                      <PixelUiIcon name="play" size={10} />
+                    </span>
+                  ) : (
+                    <span>显示全文</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : phase === 'playing' && actStep === 'walk' && currentAct?.walkObjective ? (
+            <div className="flex min-h-0 flex-1 flex-col justify-between gap-2">
+              <div className="flex flex-col gap-1.5 border-2 border-amber-400/60 bg-[#140c26]/95 p-3 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black text-amber-200">
+                    <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
+                    <span className="truncate">{cleanWalkLabel}</span>
+                  </span>
+                  <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
+                    {walkNear ? '可触发' : '探索中'}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed font-semibold text-amber-100/90">
+                  {currentAct.walkObjective.hint}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 border-2 border-amber-400/45 bg-[#100920]/95 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]">
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div />
+                  <button
+                    type="button"
+                    {...bindHoldKey('up')}
+                    className="px-btn px-btn-icon touch-none select-none min-h-[42px] min-w-[42px]"
+                    aria-label="向上移动"
+                  >
+                    <ChevronUp className="h-4 w-4" />
+                  </button>
+                  <div />
+                  <button
+                    type="button"
+                    {...bindHoldKey('left')}
+                    className="px-btn px-btn-icon touch-none select-none min-h-[42px] min-w-[42px]"
+                    aria-label="向左移动"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    {...bindHoldKey('down')}
+                    className="px-btn px-btn-icon touch-none select-none min-h-[42px] min-w-[42px]"
+                    aria-label="向下移动"
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    {...bindHoldKey('right')}
+                    className="px-btn px-btn-icon touch-none select-none min-h-[42px] min-w-[42px]"
+                    aria-label="向右移动"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="flex flex-1 flex-col items-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleWalkInteract}
+                    className={`px-btn !min-h-[44px] w-full max-w-[168px] !px-3.5 !py-2 !text-xs ${
+                      walkNear ? 'px-btn-accent' : ''
+                    }`}
+                  >
+                    <Sparkles className="h-4 w-4 shrink-0" />
+                    <span>{walkNear ? '触发剧情' : '前往并触发'}</span>
+                  </button>
+                  <span className="text-[10px] font-bold text-amber-200/70">
+                    也可直接点击上方画面移动
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Playable Walk Touch D-Pad & Trigger Button (anchored to full <main> so landscape phones keep stage unobstructed; portrait uses docked deck above!) */}
         {phase === 'playing' && actStep === 'walk' && currentAct?.walkObjective && (
           <>
             {/* Compact Mobile/Touch D-Pad (Bottom-Left) */}
-            <div className="pointer-events-none safe-pb absolute bottom-2 left-2 z-30 grid grid-cols-3 gap-1 sm:bottom-3 sm:left-3 [@media(max-height:460px)]:bottom-1.5 [@media(max-height:460px)]:left-2">
+            <div className="pointer-events-none safe-pb absolute bottom-2 left-2 z-30 grid grid-cols-3 gap-1 sm:bottom-3 sm:left-3 [@media(max-height:460px)]:bottom-1.5 [@media(max-height:460px)]:left-2 max-md:portrait:hidden">
               <div />
               <button
                 type="button"
@@ -3266,7 +3477,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </div>
 
             {/* Trigger Objective Button (Bottom-Right) */}
-            <div className="safe-pb absolute right-2 bottom-2 z-30 sm:right-3 sm:bottom-3 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-1.5">
+            <div className="safe-pb absolute right-2 bottom-2 z-30 sm:right-3 sm:bottom-3 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-1.5 max-md:portrait:hidden">
               <button
                 type="button"
                 onClick={handleWalkInteract}
@@ -3302,14 +3513,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               >
                 <div className="px-modal-head flex-nowrap gap-2 [@media(max-height:660px)]:!py-2">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
-                      抉择时刻
-                    </span>
-                    <h3
-                      className="truncate text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs"
-                      title={currentAct.choicePrompt}
-                    >
-                      {currentAct.choicePrompt}
+                    <PixelUiIcon name="sparkle" size={14} className="shrink-0" />
+                    <h3 className="truncate text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
+                      抉择时刻 · 第 {actIndex + 1} 幕
                     </h3>
                   </div>
                   {currentAct.id === climaxSpec.actId && (
@@ -3332,6 +3538,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 </div>
 
                 <div className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-3.5 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:p-2.5 [@media(max-height:460px)]:space-y-1 [@media(max-height:460px)]:p-2">
+                  <div className="px-card border-l-[3px] border-l-[var(--px-accent)] bg-[var(--px-badge-bg)] px-3 py-2 text-xs leading-relaxed font-black break-words whitespace-pre-wrap text-[var(--px-fg)] sm:text-[13px] [@media(max-height:660px)]:px-2.5 [@media(max-height:660px)]:py-1.5 [@media(max-height:660px)]:text-xs">
+                    {currentAct.choicePrompt}
+                  </div>
                   {currentAct.options.map((opt, idx) => {
                     const optDeathId = !opt.correct
                       ? (opt.deathId ?? `act_${currentAct.id}_${opt.id}`)
@@ -3493,7 +3702,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact Return + Current Act Badge */}
-        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
+        <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-96px-var(--safe-left)-var(--safe-right))] items-center gap-1">
           <button
             type="button"
             onClick={() => {
@@ -3516,7 +3725,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
+          className="px-float-pill fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >
@@ -3542,7 +3751,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-max(0.375rem,var(--safe-top))-3rem)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs"
             >
               {/* Current Act Status & System Note / Walk Hint */}
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
@@ -3818,7 +4027,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               e.stopPropagation();
               advanceBeat();
             }}
-            className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
+            className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1 active:scale-95 max-md:portrait:hidden"
           >
             {isTypewriterDone ? (
               <span className="inline-flex items-center gap-1">
@@ -3930,6 +4139,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               speakerId={currentBeat.speakerId}
               speakerName={currentBeat.speakerName}
               dialogueText={fullBeatText}
+              muteBlips={true}
               isNarrator={!currentBeat.speakerId || currentBeat.speakerId === 'narrator'}
               size="sm"
               tone="amber"
@@ -4044,7 +4254,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           gameId={activeMinigame}
           onComplete={handleMinigameComplete}
           onClose={handleMinigameClose}
-          muted={muted}
+          muted={effectiveMuted}
         />
       )}
     </div>

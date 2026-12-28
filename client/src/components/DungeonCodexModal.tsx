@@ -331,7 +331,7 @@ const MEDAL_META: Record<
 };
 
 const BOSS_FILTER_OPTIONS: { id: BossFilterMode; label: string; icon: PixelUiIconName }[] = [
-  { id: 'all', label: '全部 24', icon: 'hall' },
+  { id: 'all', label: `全部 ${DUNGEON_BIOMES.length}`, icon: 'hall' },
   { id: 'defeated', label: '已击败', icon: 'trophy' },
   { id: 'undefeated', label: '未击败', icon: 'lock' },
   { id: 'radiant', label: '辉光全清', icon: 'crown' },
@@ -1521,7 +1521,7 @@ export function DungeonCodexModal({
               [
                 {
                   id: 'bosses' as const,
-                  label: '24 首领图鉴',
+                  label: `${DUNGEON_BIOMES.length} 首领图鉴`,
                   icon: 'crown' as PixelUiIconName,
                   badge: `${hallSummary.attunedCount}/${DUNGEON_BIOMES.length}`,
                 },
@@ -1954,7 +1954,7 @@ export function DungeonCodexModal({
                         value={enemyQuery}
                         onChange={(e) => setEnemyQuery(e.target.value)}
                         onKeyDown={handleSearchInputKeyDown}
-                        placeholder="全局搜索480种怪物名 / 技能 / 生态..."
+                        placeholder={`全局搜索${TOTAL_BIOME_ENEMY_COUNT}种怪物名 / 技能 / 生态...`}
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
                       {enemyQuery && (

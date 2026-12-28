@@ -1365,6 +1365,7 @@ export function HorrorDeathSequenceModal({
       setGameSettings(detail ?? loadGameSettings());
     };
     const onSaveSlotChanged = () => {
+      lastRecordedRef.current = null;
       setCodexCount(readSeenHorrorDeaths().length);
     };
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
@@ -1681,6 +1682,23 @@ export function HorrorDeathSequenceModal({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [deathId, def, showDeathCard, epitaphDone, onRetry, onExit, revealDeathCardNow]);
 
+  const handleDialogClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (
+        e.target instanceof Element &&
+        e.target.closest('button, a[href], [role="button"]')
+      ) {
+        return;
+      }
+      if (!showDeathCard) {
+        revealDeathCardNow(true);
+      } else if (!epitaphDone) {
+        setTypedEpitaphLen(epitaphFull.length);
+      }
+    },
+    [showDeathCard, epitaphDone, epitaphFull.length, revealDeathCardNow]
+  );
+
   if (!deathId || !def) return null;
 
   const visibleEpitaph = epitaphFull.slice(0, typedEpitaphLen);
@@ -1688,6 +1706,7 @@ export function HorrorDeathSequenceModal({
   return (
     <div
       ref={dialogRef}
+      onClick={handleDialogClick}
       className="fixed inset-0 z-[82] overflow-hidden select-none bg-transparent"
       role="dialog"
       aria-modal="true"
@@ -1704,7 +1723,7 @@ export function HorrorDeathSequenceModal({
           data-webgl2-ignore="true"
           width={STAGE_W}
           height={STAGE_H}
-          className="block w-full h-full object-cover"
+          className="block w-full h-full object-cover max-md:portrait:object-contain max-md:portrait:bg-black/45"
           style={{ imageRendering: 'pixelated' }}
         />
       </div>
@@ -1736,7 +1755,7 @@ export function HorrorDeathSequenceModal({
           <div className="min-w-0 flex items-center gap-2 whitespace-nowrap">
             <span className="inline-flex shrink-0 items-center gap-1.5 border-l-2 border-rose-500 pl-2">
               <PixelUiIcon name="skull" size={14} />
-              <span className="font-mono text-xs font-bold tracking-[0.18em] text-rose-200 tabular-nums">
+              <span className="font-mono text-xs font-bold tracking-wider sm:tracking-[0.18em] text-rose-200 tabular-nums">
                 {def.code}
               </span>
             </span>
@@ -1747,7 +1766,9 @@ export function HorrorDeathSequenceModal({
                 }`}
               >
                 <span aria-hidden="true">★</span>
-                <span>新收录怪谈死法</span>
+                <span>
+                  新收录<span className="hidden sm:inline">怪谈死法</span>
+                </span>
               </span>
             )}
           </div>
@@ -1755,7 +1776,7 @@ export function HorrorDeathSequenceModal({
           <div className="shrink-0 inline-flex items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-200">
             <PixelUiIcon name="book" size={13} />
             <span className="whitespace-nowrap">
-              已收录死法{' '}
+              <span className="hidden sm:inline">已收录死法 </span>
               <span className="font-mono font-bold text-rose-200 tabular-nums">
                 {codexCount}/{TOTAL_DEATH_CODEX}
               </span>

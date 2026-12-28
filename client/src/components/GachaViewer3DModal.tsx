@@ -2139,7 +2139,18 @@ export function GachaViewer3DModal({
 
   // Sync initial selection & refresh owned/pity/coin state whenever modal opens
   useEffect(() => {
-    if (!open) return;
+    const clearSetBonusToastTimer = () => {
+      if (setBonusToastTimerRef.current !== null) {
+        window.clearTimeout(setBonusToastTimerRef.current);
+        setBonusToastTimerRef.current = null;
+      }
+    };
+    if (!open) {
+      clearSetBonusToastTimer();
+      setSetBonusToast(null);
+      return;
+    }
+    clearSetBonusToastTimer();
     setTownMeta(loadTownMeta());
     setHoneyCoins(getTownHoneyCoins());
     setSetBonusToast(null);
@@ -2160,6 +2171,7 @@ export function GachaViewer3DModal({
       setHoneyCoins(getTownHoneyCoins());
     };
     const onSaveSlotChanged = () => {
+      clearSetBonusToastTimer();
       setTownMeta(loadTownMeta());
       setHoneyCoins(getTownHoneyCoins());
       setSetBonusToast(null);
@@ -2314,6 +2326,16 @@ export function GachaViewer3DModal({
         }, 3200);
       } else {
         soundEngine.playClick();
+        if (res.reason) {
+          setSetBonusToast(res.reason);
+          if (setBonusToastTimerRef.current !== null) {
+            window.clearTimeout(setBonusToastTimerRef.current);
+          }
+          setBonusToastTimerRef.current = window.setTimeout(() => {
+            setSetBonusToast(null);
+            setBonusToastTimerRef.current = null;
+          }, 3200);
+        }
       }
     },
     [collectionSetStatus.sets]
@@ -2625,6 +2647,21 @@ export function GachaViewer3DModal({
       }
     };
 
+    const clearActivePointers = () => {
+      for (const pointerId of Array.from(activePointers.keys())) {
+        try {
+          if (dom.hasPointerCapture(pointerId)) {
+            dom.releasePointerCapture(pointerId);
+          }
+        } catch {
+          // Ignore pointer release errors
+        }
+      }
+      activePointers.clear();
+      pinchStartDist = null;
+      orbitRef.current.dragging = false;
+    };
+
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = e.deltaY * 0.0028;
@@ -2640,6 +2677,9 @@ export function GachaViewer3DModal({
     dom.addEventListener('pointercancel', onPointerUp);
     dom.addEventListener('lostpointercapture', onPointerUp);
     dom.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('blur', clearActivePointers);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
 
     // Animation loop + Graceful WebGL Context Loss & Visibility Pause/Resume
     let rafId = 0;
@@ -2650,7 +2690,16 @@ export function GachaViewer3DModal({
     let elapsed = 0;
 
     const syncViewportSize = (rawW: number, rawH: number) => {
-      if (destroyed || contextLost) return;
+      if (
+        destroyed ||
+        contextLost ||
+        !Number.isFinite(rawW) ||
+        !Number.isFinite(rawH) ||
+        rawW <= 0 ||
+        rawH <= 0
+      ) {
+        return;
+      }
       const w = Math.max(Math.floor(rawW), 200);
       const h = Math.max(Math.floor(rawH), 140);
       camera.aspect = w / h;
@@ -2718,6 +2767,7 @@ export function GachaViewer3DModal({
       if (destroyed) return;
       pausedByVisibility = document.hidden;
       if (pausedByVisibility) {
+        clearActivePointers();
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -2804,9 +2854,7 @@ export function GachaViewer3DModal({
 
     return () => {
       destroyed = true;
-      activePointers.clear();
-      pinchStartDist = null;
-      orbitRef.current.dragging = false;
+      clearActivePointers();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2822,6 +2870,9 @@ export function GachaViewer3DModal({
       fsMutationObserver?.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('resize', onWindowResize);
+      window.removeEventListener('blur', clearActivePointers);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       dom.removeEventListener('webglcontextlost', onContextLost);
       dom.removeEventListener('webglcontextrestored', onContextRestored);

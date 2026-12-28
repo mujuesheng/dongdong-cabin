@@ -376,8 +376,8 @@ export function recordStoryDeath(bookId: StoryBookId, deathId: string): {
       [bookId]: [...list, cleanDeathId],
     },
   };
-  saveStoryTheaterSave(next);
-  return { save: next, isNew: true };
+  const persisted = trySaveStoryTheaterSave(next);
+  return { save: persisted ? next : cur, isNew: persisted };
 }
 
 export function saveStoryCheckpoint(bookId: StoryBookId, actIndex: number): StoryTheaterSaveState {

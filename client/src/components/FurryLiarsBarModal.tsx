@@ -515,7 +515,7 @@ function TavernPlayingCard({
     size === 'sm'
       ? 'w-11 h-16 text-xs'
       : size === 'lg'
-        ? 'w-[52px] h-[72px] sm:w-[56px] sm:h-[78px] [[data-px-fullscreen=true]_&]:lg:w-20 [[data-px-fullscreen=true]_&]:lg:h-28 text-xs sm:text-sm [[data-px-fullscreen=true]_&]:lg:text-base'
+        ? 'w-[50px] h-[66px] sm:w-[56px] sm:h-[78px] [[data-px-fullscreen=true]_&]:lg:w-20 [[data-px-fullscreen=true]_&]:lg:h-28 text-xs sm:text-sm [[data-px-fullscreen=true]_&]:lg:text-base'
         : 'w-14 h-[80px] sm:w-[58px] sm:h-[84px] [[data-px-fullscreen=true]_&]:lg:w-16 [[data-px-fullscreen=true]_&]:lg:h-24 text-xs sm:text-sm';
 
   if (faceDown || !card) {
@@ -716,11 +716,11 @@ function RivalSeatPanel({
       <div
         className={`relative min-w-0 ${
           compact
-            ? 'w-full'
+            ? 'w-full px-1.5 py-1'
             : position === 'top'
-              ? 'w-full sm:w-auto sm:min-w-[184px] md:min-w-[206px]'
-              : 'w-full lg:w-[178px] [[data-px-fullscreen=true]_&]:lg:w-[196px]'
-        } border-2 px-2 py-1 transition-all duration-200 ${
+              ? 'w-full sm:w-auto sm:min-w-[184px] md:min-w-[206px] px-2 py-1'
+              : 'w-full lg:w-[178px] [[data-px-fullscreen=true]_&]:lg:w-[196px] px-2 py-1'
+        } border-2 transition-all duration-200 ${
           isRouletteTarget
             ? 'border-rose-400 bg-[#3a1219] shadow-[4px_4px_0_rgba(0,0,0,0.75)]'
             : isTurn
@@ -740,68 +740,143 @@ function RivalSeatPanel({
           </div>
         )}
 
-        <div className="flex items-center gap-1.5">
-          {/* Avatar */}
-          <div className="relative shrink-0">
-            <StorySpeakerPortrait
-              speakerId={
-                seat.persona === 'fox'
-                  ? 'xueyin'
-                  : seat.persona === 'corgi'
-                    ? 'wangcai'
-                    : 'huijue'
-              }
-              speakerName={seat.shortName}
-              size="xs"
-              tone="amber"
-            />
-            {seat.eliminated && (
-              <span
-                className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[10px] font-black text-white"
-                title="已被奶油派淘汰"
-              >
-                ×
-              </span>
-            )}
-          </div>
-
-          {/* Info */}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-1 min-w-0">
-              <span className="text-[11px] sm:text-xs font-extrabold text-amber-100 truncate">
+        {compact ? (
+          <>
+            {/* Row 1: Compact Avatar + Full 5-Char Name (zero clipping) */}
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+              <div className="relative shrink-0">
+                <StorySpeakerPortrait
+                  speakerId={
+                    seat.persona === 'fox'
+                      ? 'xueyin'
+                      : seat.persona === 'corgi'
+                        ? 'wangcai'
+                        : 'huijue'
+                  }
+                  speakerName={seat.shortName}
+                  size="xs"
+                  tone="amber"
+                  className="!h-6 !w-6 sm:!h-10 sm:!w-10"
+                />
+                {seat.eliminated && (
+                  <span
+                    className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[9px] sm:text-[10px] font-black text-white"
+                    title="已被奶油派淘汰"
+                  >
+                    ×
+                  </span>
+                )}
+              </div>
+              <span className="min-w-0 flex-1 text-[10.5px] sm:text-xs font-extrabold leading-tight text-amber-100 whitespace-nowrap">
                 {seat.shortName}
               </span>
+            </div>
+
+            {/* Row 2: Full-Width Compact Stats Strip */}
+            <div className="mt-1 flex items-center justify-between gap-1 text-[10px] whitespace-nowrap">
+              <div className="flex items-center gap-1 min-w-0">
+                {seat.eliminated ? (
+                  <span className="text-rose-300 font-bold whitespace-nowrap">已出局</span>
+                ) : seat.hand.length === 0 ? (
+                  <span className="text-emerald-300 font-bold whitespace-nowrap">
+                    <span className="hidden sm:inline">✦ </span>已出完
+                  </span>
+                ) : (
+                  <span className="text-amber-200/90 font-semibold whitespace-nowrap shrink-0">
+                    <span className="hidden sm:inline">◆ </span>
+                    {seat.hand.length}张
+                  </span>
+                )}
+                <span className="text-amber-500/70 shrink-0">·</span>
+                <span
+                  className={`font-bold whitespace-nowrap shrink-0 ${
+                    seat.chambersUsed >= 4
+                      ? 'text-rose-400'
+                      : seat.chambersUsed >= 2
+                        ? 'text-amber-300'
+                        : 'text-stone-300'
+                  }`}
+                >
+                  <span className="hidden sm:inline">轮盘 </span>
+                  {seat.chambersUsed}/6
+                </span>
+              </div>
               {isTurn && !seat.eliminated && (
-                <span className="shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[10px] font-black leading-none whitespace-nowrap">
+                <span className="hidden sm:inline-block shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[10px] font-black leading-none whitespace-nowrap">
                   思考中…
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 mt-0.5 text-[10px] whitespace-nowrap">
-              {seat.eliminated ? (
-                <span className="text-rose-300 font-bold whitespace-nowrap">已出局</span>
-              ) : seat.hand.length === 0 ? (
-                <span className="text-emerald-300 font-bold whitespace-nowrap">✦ 已出完</span>
-              ) : (
-                <span className="text-amber-200/90 font-semibold whitespace-nowrap shrink-0">
-                  ◆ {seat.hand.length}张
+            {isTurn && !seat.eliminated && (
+              <div className="mt-0.5 sm:hidden text-center border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[10px] font-black leading-tight whitespace-nowrap">
+                思考中…
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            {/* Avatar */}
+            <div className="relative shrink-0">
+              <StorySpeakerPortrait
+                speakerId={
+                  seat.persona === 'fox'
+                    ? 'xueyin'
+                    : seat.persona === 'corgi'
+                      ? 'wangcai'
+                      : 'huijue'
+                }
+                speakerName={seat.shortName}
+                size="xs"
+                tone="amber"
+              />
+              {seat.eliminated && (
+                <span
+                  className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[10px] font-black text-white"
+                  title="已被奶油派淘汰"
+                >
+                  ×
                 </span>
               )}
-              <span className="text-amber-500/70 shrink-0">·</span>
-              <span
-                className={`font-bold whitespace-nowrap shrink-0 ${
-                  seat.chambersUsed >= 4
-                    ? 'text-rose-400'
-                    : seat.chambersUsed >= 2
-                      ? 'text-amber-300'
-                      : 'text-stone-300'
-                }`}
-              >
-                轮盘 {seat.chambersUsed}/6
-              </span>
+            </div>
+
+            {/* Info */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1 min-w-0">
+                <span className="text-[11px] sm:text-xs font-extrabold text-amber-100 truncate">
+                  {seat.shortName}
+                </span>
+                {isTurn && !seat.eliminated && (
+                  <span className="shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[10px] font-black leading-none whitespace-nowrap">
+                    思考中…
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1 mt-0.5 text-[10px] whitespace-nowrap">
+                {seat.eliminated ? (
+                  <span className="text-rose-300 font-bold whitespace-nowrap">已出局</span>
+                ) : seat.hand.length === 0 ? (
+                  <span className="text-emerald-300 font-bold whitespace-nowrap">✦ 已出完</span>
+                ) : (
+                  <span className="text-amber-200/90 font-semibold whitespace-nowrap shrink-0">
+                    ◆ {seat.hand.length}张
+                  </span>
+                )}
+                <span className="text-amber-500/70 shrink-0">·</span>
+                <span
+                  className={`font-bold whitespace-nowrap shrink-0 ${
+                    seat.chambersUsed >= 4
+                      ? 'text-rose-400'
+                      : seat.chambersUsed >= 2
+                        ? 'text-amber-300'
+                        : 'text-stone-300'
+                  }`}
+                >
+                  轮盘 {seat.chambersUsed}/6
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Mini card fan + 6-chamber pips */}
         <div className="mt-1 flex items-center justify-between gap-1">
@@ -2334,7 +2409,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       {/* Main Dark-Wood Candlelit Tavern Frame */}
       <div
         ref={modalRef}
-        className="px-modal relative w-full max-w-5xl h-[min(95dvh,760px)] max-h-[96dvh] bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50"
+        className="px-modal relative w-full max-w-5xl h-[min(96dvh,780px)] sm:h-[min(95dvh,760px)] max-h-[96dvh] bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50"
       >
         {/* Flickering ambient warm candlelight radial */}
         <div
@@ -2729,16 +2804,16 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                 </div>
 
                 {/* CENTER CANDLELIT FELT TABLE */}
-                <div className="relative overflow-hidden border-[4px] border-[#6b3c1e] bg-gradient-to-b from-[#173f2d] via-[#123324] to-[#0d241a] p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:lg:p-3.5 w-full h-full min-h-[136px] sm:min-h-[144px] flex flex-col items-center justify-between gap-1 shadow-[inset_0_0_0_2px_#2a170b,4px_4px_0_rgba(0,0,0,0.65)]">
+                <div className="relative overflow-hidden border-[4px] border-[#6b3c1e] bg-gradient-to-b from-[#173f2d] via-[#123324] to-[#0d241a] p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:lg:p-3.5 w-full h-full min-h-[112px] sm:min-h-[144px] flex flex-col items-center justify-between gap-1 shadow-[inset_0_0_0_2px_#2a170b,4px_4px_0_rgba(0,0,0,0.65)]">
                   {/* Decorative Inner Gold Trim */}
                   <div className="pointer-events-none absolute inset-1.5 border-2 border-amber-400/25" />
 
                   {/* Corner Candles */}
-                  <PixelCandle className="pointer-events-none absolute top-1 left-1.5 scale-75 opacity-85" />
-                  <PixelCandle className="pointer-events-none absolute top-1 right-1.5 scale-75 opacity-85" />
+                  <PixelCandle className="hidden sm:block pointer-events-none absolute top-1 left-1.5 scale-75 opacity-85" />
+                  <PixelCandle className="hidden sm:block pointer-events-none absolute top-1 right-1.5 scale-75 opacity-85" />
 
                   {/* Top Plaque: Round + Remaining Cards Cue + Target Card + Pot */}
-                  <div className="relative z-10 shrink-0 w-full flex flex-wrap items-center justify-between gap-1.5 px-5">
+                  <div className="relative z-10 shrink-0 w-full flex flex-wrap items-center justify-between gap-1 sm:gap-1.5 px-1.5 sm:px-5">
                     <div
                       className={`px-plate inline-flex items-center gap-1.5 text-[11px] tabular-nums whitespace-nowrap ${
                         overMaxTruthAlert ? 'text-rose-200 border-rose-400/70' : 'text-amber-200'
@@ -3075,28 +3150,29 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               {/* ========================= PLAYER HAND & CONTROLS ========================= */}
               {playerSeat && (
                 <div
-                  className={`relative shrink-0 border-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2.5 transition-all duration-200 ${
+                  className={`relative shrink-0 border-2 px-2 py-1 sm:px-2.5 sm:py-1.5 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2.5 transition-all duration-200 ${
                     isPlayerTurn
                       ? 'border-amber-400 bg-gradient-to-b from-[#341c10] to-[#221109] shadow-[4px_4px_0_rgba(0,0,0,0.65)]'
                       : 'border-amber-900/80 bg-[#1e100a]'
                   }`}
                 >
                   {/* Player Header Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1 [[data-px-fullscreen=true]_&]:lg:mb-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2 mb-0.5 sm:mb-1 [[data-px-fullscreen=true]_&]:lg:mb-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       <StorySpeakerPortrait
                         speakerId={resolvePlayerPortraitSpeakerId(character.species)}
                         speakerName={playerSeat.shortName}
                         size="xs"
                         tone="amber"
+                        className="!h-6 !w-6 sm:!h-10 sm:!w-10"
                       />
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-black text-amber-100">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                          <span className="text-xs sm:text-sm font-black text-amber-100">
                             {playerSeat.shortName}（你）
                           </span>
                           {isPlayerTurn && (
-                            <span className="px-2 py-0.5 border border-[#281308] bg-amber-400 text-[#281308] text-[10px] font-black whitespace-nowrap">
+                            <span className="px-1.5 sm:px-2 py-0.5 border border-[#281308] bg-amber-400 text-[#281308] text-[10px] font-black whitespace-nowrap">
                               轮到你行动！
                             </span>
                           )}
@@ -3110,13 +3186,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                     </div>
 
                     {/* Player's 6-Chamber Roulette Status */}
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-[11px] sm:text-xs">
                       {playerSeat.bubble && (
                         <span className="hidden sm:inline-block px-2 py-0.5 bg-amber-950 border border-amber-500/60 text-amber-200 font-semibold">
                           {playerSeat.bubble}
                         </span>
                       )}
-                      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-[#120905] border-2 border-amber-700/70 whitespace-nowrap shrink-0">
+                      <div className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 bg-[#120905] border-2 border-amber-700/70 whitespace-nowrap shrink-0">
                         <span className="text-amber-300 font-bold whitespace-nowrap">
                           你的轮盘 {playerSeat.chambersUsed}/6
                         </span>
@@ -3124,7 +3200,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           {Array.from({ length: 6 }).map((_, i) => (
                             <span
                               key={i}
-                              className={`w-2 h-2 rounded-full px-keep-circle ${
+                              className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full px-keep-circle ${
                                 i < playerSeat.chambersUsed ? 'bg-rose-400' : 'bg-stone-700'
                               }`}
                             />
@@ -3135,9 +3211,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Player Cards + Action Buttons */}
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 [[data-px-fullscreen=true]_&]:lg:gap-3">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-2 [[data-px-fullscreen=true]_&]:lg:gap-3">
                     {/* Hand Cards (single horizontal row on 640px+ so 5th card never wraps & clips CTA buttons!) */}
-                    <div className="flex items-end justify-center flex-wrap sm:flex-nowrap gap-1 sm:gap-1.5 min-h-[76px] sm:min-h-[82px] [[data-px-fullscreen=true]_&]:lg:min-h-[112px] pt-1">
+                    <div className="flex items-end justify-center flex-wrap sm:flex-nowrap gap-1 sm:gap-1.5 min-h-[68px] sm:min-h-[82px] [[data-px-fullscreen=true]_&]:lg:min-h-[112px] pt-0.5 sm:pt-1">
                       {playerSeat.hand.length > 0 ? (
                         playerSeat.hand.map((card) => (
                           <TavernPlayingCard
@@ -3181,7 +3257,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           )
                         ) : isPlayerTurn ? (
                           <span className="text-amber-200/75">
-                            点击左侧 1~3 张手牌扣牌出牌，或质疑上家
+                            点击<span className="sm:hidden">上方</span>
+                            <span className="hidden sm:inline">左侧</span> 1~3 张手牌扣牌出牌，或质疑上家
                           </span>
                         ) : (
                           <span className="text-amber-200/60">
@@ -3190,42 +3267,48 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         )}
                       </div>
 
-                      {/* Play Face-down Button */}
-                      <button
-                        type="button"
-                        disabled={!isPlayerTurn || playerMustChallenge || selectedCards.length === 0}
-                        onClick={handlePlayerPlay}
-                        className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2 px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                          isPlayerTurn && !playerMustChallenge && selectedCards.length > 0
-                            ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5 cursor-pointer'
-                            : 'bg-stone-800 text-stone-400 border-stone-700 cursor-not-allowed'
-                        }`}
-                      >
-                        <PixelUiIcon name="play" size={13} />
-                        <span className="truncate">
-                          扣牌出牌（宣称全是『{targetRank}』）
-                        </span>
-                      </button>
+                      <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-1">
+                        {/* Play Face-down Button */}
+                        <button
+                          type="button"
+                          disabled={!isPlayerTurn || playerMustChallenge || selectedCards.length === 0}
+                          onClick={handlePlayerPlay}
+                          className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2 px-2 sm:px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                            isPlayerTurn && !playerMustChallenge && selectedCards.length > 0
+                              ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5 cursor-pointer'
+                              : 'bg-stone-800 text-stone-400 border-stone-700 cursor-not-allowed'
+                          }`}
+                        >
+                          <PixelUiIcon name="play" size={13} />
+                          <span className="truncate sm:hidden">
+                            扣牌出牌 ({targetRank})
+                          </span>
+                          <span className="hidden truncate sm:inline">
+                            扣牌出牌（宣称全是『{targetRank}』）
+                          </span>
+                        </button>
 
-                      {/* Call LIAR Button */}
-                      <button
-                        type="button"
-                        disabled={!canPlayerChallenge}
-                        onClick={handlePlayerChallenge}
-                        className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2 px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                          canPlayerChallenge
-                            ? `bg-gradient-to-b from-rose-500 to-red-700 hover:from-rose-400 hover:to-red-600 text-white border-rose-300/80 shadow-[0_3px_0_#4c0519] active:translate-y-0.5 cursor-pointer ${
-                                playerMustChallenge ? 'ring-2 ring-rose-300' : ''
-                              }`
-                            : 'bg-stone-900 text-stone-500 border-stone-800 cursor-not-allowed'
-                        }`}
-                      >
-                        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">
-                          抓谎！(LIAR!)
-                          {lastActor && canPlayerChallenge ? ` · ${lastActor.shortName}` : ''}
-                        </span>
-                      </button>
+                        {/* Call LIAR Button */}
+                        <button
+                          type="button"
+                          disabled={!canPlayerChallenge}
+                          onClick={handlePlayerChallenge}
+                          className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2 px-2 sm:px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                            canPlayerChallenge
+                              ? `bg-gradient-to-b from-rose-500 to-red-700 hover:from-rose-400 hover:to-red-600 text-white border-rose-300/80 shadow-[0_3px_0_#4c0519] active:translate-y-0.5 cursor-pointer ${
+                                  playerMustChallenge ? 'ring-2 ring-rose-300' : ''
+                                }`
+                              : 'bg-stone-900 text-stone-500 border-stone-800 cursor-not-allowed'
+                          }`}
+                        >
+                          <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate sm:hidden">抓谎！(LIAR!)</span>
+                          <span className="hidden truncate sm:inline">
+                            抓谎！(LIAR!)
+                            {lastActor && canPlayerChallenge ? ` · ${lastActor.shortName}` : ''}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -3235,7 +3318,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         </div>
 
         {/* Subtle Footer */}
-        <div className="relative z-20 shrink-0 px-4 py-1 border-t border-amber-900/50 bg-[#140a06]/95 flex items-center justify-between text-[11px] text-amber-300/65">
+        <div className="relative z-20 hidden shrink-0 px-4 py-1 border-t border-amber-900/50 bg-[#140a06]/95 sm:flex items-center justify-between text-[11px] text-amber-300/65">
           <span className="flex items-center gap-1.5">
             <Crown className="w-3.5 h-3.5 text-amber-400/80" />
             <span>福瑞骗子酒馆 · 趣味软弹奶油派版（无暴力，纯欢脱）</span>

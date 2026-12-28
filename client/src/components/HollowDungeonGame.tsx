@@ -97,6 +97,7 @@ import {
 } from '../lib/dungeonClearRecords';
 import {
   DUNGEON_BUILD_SYNERGIES,
+  DUNGEON_RELICS,
   RELIC_RARITY_META,
   RELIC_SYNERGY_META,
   computeActiveRelicSynergies,
@@ -317,6 +318,7 @@ import {
   type EnemyProjectile,
 } from '../lib/dungeonEnemies';
 import {
+  TOTAL_BIOME_ENEMY_COUNT,
   getBiomeEnemySpecById,
   getFloorDifficultyProfile,
   triggerBiomeEnemyDeathSkill,
@@ -719,6 +721,8 @@ interface SavedRoguelikeRun {
   checkpointY: number;
   hiredMercenary: HiredMercenary | null;
   minions: MinionEntity[];
+  activeBindings: DungeonBindingId[];
+  runBonuses: ActiveRunBonuses;
 }
 
 const EMPTY_FLOOR_PROGRESS: FloorProgress = {
@@ -802,6 +806,7 @@ interface PersistedRoguelikeRunV1 {
   ownedRelics: DungeonRelicId[];
   activeBindings?: DungeonBindingId[];
   trialWeaponIds: FurryWeaponId[];
+  parkourRewardClaimedFloorCode?: string | null;
   floorProgress: FloorProgress;
   clearedCombatRooms: string[];
   killedEnemyIds: string[];
@@ -4617,6 +4622,8 @@ export function HollowDungeonGame({
         segments: m.segments ? m.segments.map((s) => ({ ...s })) : undefined,
         hitUntilMap: m.hitUntilMap ? new Map() : undefined,
       })),
+      activeBindings: [...activeBindingsRef.current],
+      runBonuses: { ...runBonusesRef.current },
     };
     setSavedFloorCode(curMap.floorCode);
 
@@ -4766,10 +4773,17 @@ export function HollowDungeonGame({
           : `${persisted.stage}-${persisted.subFloor}`
         : '1-1';
       const targetTitle = persisted ? `回到肉鸽第 ${targetCode} 层` : '肉鸽地牢 · 1-1 层';
+      const persistedClaimedCode =
+        typeof persisted?.parkourRewardClaimedFloorCode === 'string' &&
+        persisted.parkourRewardClaimedFloorCode.trim().length > 0
+          ? persisted.parkourRewardClaimedFloorCode.trim()
+          : null;
       const alreadyClaimedThisFloor =
         awardTrialRelic &&
         persisted !== null &&
-        (isVictoryHallSave || parkourRewardClaimedFloorCodeRef.current === targetCode);
+        (isVictoryHallSave ||
+          parkourRewardClaimedFloorCodeRef.current === targetCode ||
+          persistedClaimedCode === targetCode);
       const shouldGrantReward = awardTrialRelic && !alreadyClaimedThisFloor;
       const rewardRelic = shouldGrantReward
         ? rollTrialRelicForClass(
@@ -4857,6 +4871,11 @@ export function HollowDungeonGame({
         floorMapRef.current = saved.floorMap;
         setFloorProgress(saved.floorProgress);
         floorProgressRef.current = saved.floorProgress;
+
+        const restoredBindings = normalizeBindings(saved.activeBindings);
+        setActiveBindings(restoredBindings);
+        activeBindingsRef.current = restoredBindings;
+        runBonusesRef.current = { ...saved.runBonuses };
 
         resetTransientFloorAndRunState(sim);
         const bRules = getBindingRules();
@@ -5010,7 +5029,7 @@ export function HollowDungeonGame({
       weaponCount: inventoryRef.current.length,
       relicCount: ownedRelicsRef.current.length,
       clearedRoomsCount: clearedArr.length,
-      bindings: [...activeBindingsRef.current],
+      bindings: midRunSnap ? [...midRunSnap.activeBindings] : [...activeBindingsRef.current],
     };
 
     const snapshot: PersistedRoguelikeRunV1 = {
@@ -5032,7 +5051,7 @@ export function HollowDungeonGame({
       hp: activeHp,
       maxHp: activeMaxHp,
       shieldCharges: midRunSnap ? midRunSnap.shieldCharges : sim.shieldCharges,
-      runBonuses: { ...runBonusesRef.current },
+      runBonuses: midRunSnap ? { ...midRunSnap.runBonuses } : { ...runBonusesRef.current },
       soul: midRunSnap ? midRunSnap.soul : sim.soul,
       gold: midRunSnap ? midRunSnap.gold : sim.gold,
       maxSummonSlots: midRunSnap ? midRunSnap.maxSummonSlots : sim.maxSummonSlots,
@@ -5049,8 +5068,9 @@ export function HollowDungeonGame({
       weaponUpgrades: { ...upgradesRef.current },
       talents: { ...talentsRef.current },
       ownedRelics: [...ownedRelicsRef.current],
-      activeBindings: [...activeBindingsRef.current],
+      activeBindings: midRunSnap ? [...midRunSnap.activeBindings] : [...activeBindingsRef.current],
       trialWeaponIds: [...trialWeaponIdsRef.current],
+      parkourRewardClaimedFloorCode: parkourRewardClaimedFloorCodeRef.current,
       floorProgress: {
         visited: [...prog.visited],
         openedChests: [...prog.openedChests],
@@ -5250,6 +5270,11 @@ export function HollowDungeonGame({
     setRelicDraftChoices(null);
     relicDraftRef.current = null;
     phoenixUsedRef.current = Boolean(persisted.phoenixUsed);
+    parkourRewardClaimedFloorCodeRef.current =
+      typeof persisted.parkourRewardClaimedFloorCode === 'string' &&
+      persisted.parkourRewardClaimedFloorCode.trim().length > 0
+        ? persisted.parkourRewardClaimedFloorCode.trim()
+        : null;
 
     const restoredBindings = normalizeBindings(persisted.activeBindings);
     setActiveBindings(restoredBindings);
@@ -5363,14 +5388,21 @@ export function HollowDungeonGame({
         sim.pedestalOffersByRoom[rid] = { weaponIds: validIds, claimed: Boolean(entry.claimed) };
       }
     }
-    const ckRoom = restoredMap.rooms[persisted.checkpointRoom]
+    const hasPersistedCkRoom = Boolean(restoredMap.rooms[persisted.checkpointRoom]);
+    const ckRoom = hasPersistedCkRoom
       ? persisted.checkpointRoom
       : restoredMap.startRoomId;
     const ckDef = restoredMap.rooms[ckRoom];
     const ckSafe = getSafeRoomTeleportSpawn(ckDef);
+    const ckPt =
+      hasPersistedCkRoom &&
+      Number.isFinite(persisted.checkpointX) &&
+      Number.isFinite(persisted.checkpointY)
+        ? findSafeRoomPoint(ckDef, persisted.checkpointX, persisted.checkpointY)
+        : ckSafe;
     sim.checkpointRoom = ckRoom;
-    sim.checkpointX = Number.isFinite(persisted.checkpointX) ? persisted.checkpointX : ckSafe.x;
-    sim.checkpointY = Number.isFinite(persisted.checkpointY) ? persisted.checkpointY : ckSafe.y;
+    sim.checkpointX = ckPt.x;
+    sim.checkpointY = ckPt.y;
     sim.hiredMercenary = persisted.hasHiredMercenary
       ? {
           x: spawnPt.x - 28,
@@ -5631,8 +5663,10 @@ export function HollowDungeonGame({
   };
 
   const startParkourChallenge = (clsId: FurryClassId, preserveSavedRun = false) => {
-    setActiveBindings([]);
-    activeBindingsRef.current = [];
+    if (!preserveSavedRun) {
+      setActiveBindings([]);
+      activeBindingsRef.current = [];
+    }
     const cls = getFurryClassDef(clsId);
     const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
       ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
@@ -5697,7 +5731,9 @@ export function HollowDungeonGame({
 
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
-    runBonusesRef.current = { ...DEFAULT_RUN_BONUSES };
+    if (!preserveSavedRun) {
+      runBonusesRef.current = { ...DEFAULT_RUN_BONUSES };
+    }
     sim.maxHp = 8;
     sim.hp = 8;
     sim.shieldCharges = 0;
@@ -6199,6 +6235,7 @@ export function HollowDungeonGame({
     bindingsArg?: DungeonBindingId[],
     retry?: DuelSetup
   ) => {
+    if (!retry) persistRunFnRef.current(false);
     const biome = resolveHallOfGodsBiome(biomeId) ?? getBiomeById('forest');
     const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
     setActiveBindings(nextBindings);
@@ -6775,10 +6812,10 @@ export function HollowDungeonGame({
     showLootBanner(
       `无尽深渊爬塔开启！第 1 层 · ${endlessTowerRef.current.affixName}`,
       bRules.lockStarterWeapon
-        ? '锈刃之锁生效：仅携初始武器挑战无尽深渊！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！'
+        ? `锈刃之锁生效：仅携初始武器挑战无尽深渊！每层随机切换 ${DUNGEON_BIOMES.length} 种生态与词缀，每 3 层遭遇生态首领！`
         : bonusRare
-          ? `已配发开局稀有武器【${bonusRare.name}】！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！`
-          : '每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！',
+          ? `已配发开局稀有武器【${bonusRare.name}】！每层随机切换 ${DUNGEON_BIOMES.length} 种生态与词缀，每 3 层遭遇生态首领！`
+          : `每层随机切换 ${DUNGEON_BIOMES.length} 种生态与词缀，每 3 层遭遇生态首领！`,
       bonusRare ?? undefined
     );
   };
@@ -13091,6 +13128,10 @@ export function HollowDungeonGame({
             } else if (room.portal.isFinalVictory) {
               // Step through 3-5 Boss Portal -> Enter bespoke 3-6 Victory Hall ("星穹荣耀殿堂")!
               const nextHall = generateVictoryHallFloor(getBiomeById('astral'));
+              const expiredLabel =
+                trialWeaponIdsRef.current.length > 0
+                  ? `绒锋试炼神器【${trialWeaponIdsRef.current.map((id) => getFurryWeaponDef(id).name).join('/')}】灵力已随本层消散`
+                  : undefined;
               triggerFloorTransition({
                 headline: '荣耀降临 · 步入星穹殿堂',
                 fromCode: map.floorCode,
@@ -13098,9 +13139,12 @@ export function HollowDungeonGame({
                 toTitle: '星穹荣耀殿堂',
                 toSubtitle: 'HALL OF CHAMPIONS',
                 accentHex: '#facc15',
+                expiredNote: expiredLabel,
                 originScreenX: Math.max(40, Math.min(VIEW_W - 40, room.portal.x - sim.camRenderX)),
                 originScreenY: Math.max(40, Math.min(VIEW_H - 40, room.portal.y - 30 - sim.camRenderY)),
                 onSwap: () => {
+                  expireTrialWeapons();
+                  parkourRewardClaimedFloorCodeRef.current = null;
                   const hallRoom = nextHall.rooms[nextHall.startRoomId];
                   const freshProg: FloorProgress = {
                     visited: [hallRoom.id],
@@ -13113,11 +13157,26 @@ export function HollowDungeonGame({
                   floorMapRef.current = nextHall;
                   setFloorProgress(freshProg);
                   floorProgressRef.current = freshProg;
+                  resetTransientFloorAndRunState(sim);
+                  sim.droppedWeaponsByRoom = {};
+                  sim.clearChestsByRoom = {};
+                  sim.pedestalOffersByRoom = {};
+                  sim.clearedCombatRooms.clear();
+                  sim.killedEnemyIds.clear();
+                  sim.enemyRemainingHp = {};
+                  sim.brokenDestructibleIds.clear();
+                  setRoomsWithUnopenedChest([]);
+                  sim.checkpointRoom = hallRoom.id;
+                  sim.checkpointX = 138;
+                  sim.checkpointY = 356;
                   sim.trophyLifted = false;
                   sim.trophyCelebrateMs = 0;
-                  sim.hp = sim.maxHp;
-                  sim.soul = Math.min(getBindingRules().maxSoulCap, 100);
-                  enterRoom(hallRoom.id, 138, 356);
+                  const hallBind = getBindingRules();
+                  if (!hallBind.noHeal) {
+                    sim.hp = sim.maxHp;
+                  }
+                  sim.soul = Math.min(hallBind.maxSoulCap, 100);
+                  enterRoom(hallRoom.id, 138, 356, 0, 0, nextHall, freshProg);
                   showLootBanner(
                     '欢迎来到 3-6 · 星穹荣耀殿堂！',
                     '走向殿堂正中央的黄金冠军奖杯，按互动键举起奖杯完成通关仪式！'
@@ -19970,6 +20029,18 @@ export function HollowDungeonGame({
                 expanded={false}
                 onToggleExpand={() => setMapExpanded(true)}
                 onFastTravel={(rm) => {
+                  if (isParkourModeRef.current) {
+                    soundEngine.playLampSwitch(false);
+                    spawnText(
+                      simRef.current.px,
+                      simRef.current.py - 44,
+                      '绒锋试炼中不可传送，请沿路线冲刺！',
+                      '#f59e0b',
+                      true
+                    );
+                    showLootBanner('绒锋试炼中不可传送', '绒锋试炼中不可传送，请沿路线冲刺！');
+                    return;
+                  }
                   const safePt = getSafeRoomTeleportSpawn(rm);
                   enterRoom(rm.id, safePt.x, safePt.y);
                 }}
@@ -20171,7 +20242,7 @@ export function HollowDungeonGame({
                       });
                       setHallOfGodsOpen(true);
                     }}
-                    title="打开众神殿堂：切换 24 生态 Boss 雕像单挑"
+                    title={`打开众神殿堂：切换 ${DUNGEON_BIOMES.length} 生态 Boss 雕像单挑`}
                     className="px-btn justify-start !text-yellow-200"
                   >
                     <PixelUiIcon name="hall" size={14} />
@@ -20186,7 +20257,7 @@ export function HollowDungeonGame({
                       clearAllInputs();
                       setShowCodex(true);
                     }}
-                    title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
+                    title={`查看 ${TOTAL_WEAPON_COUNT} 武器 / ${TOTAL_BIOME_ENEMY_COUNT} 生态怪 / ${DUNGEON_RELICS.length} 遗物全图鉴`}
                     className="px-btn justify-start"
                   >
                     <PixelUiIcon name="book" size={14} />
@@ -20428,6 +20499,17 @@ export function HollowDungeonGame({
                         totalHoneyEarned: 0,
                       });
                       resetEndlessTower();
+                      setIsParkourMode(false);
+                      isParkourModeRef.current = false;
+                      savedRunRef.current = null;
+                      setSavedFloorCode(null);
+                      setBossPostDraft(null);
+                      bossPostDraftRef.current = null;
+                      setRelicDraftChoices(null);
+                      relicDraftRef.current = null;
+                      setPopup(null);
+                      popupRef.current = null;
+                      setShowInstructor(false);
                       setSelectedClass(null);
                     }}
                     className="px-btn justify-start"
@@ -20537,6 +20619,18 @@ export function HollowDungeonGame({
           onToggleExpand={() => setMapExpanded(false)}
           onFastTravel={(rm) => {
             setMapExpanded(false);
+            if (isParkourModeRef.current) {
+              soundEngine.playLampSwitch(false);
+              spawnText(
+                simRef.current.px,
+                simRef.current.py - 44,
+                '绒锋试炼中不可传送，请沿路线冲刺！',
+                '#f59e0b',
+                true
+              );
+              showLootBanner('绒锋试炼中不可传送', '绒锋试炼中不可传送，请沿路线冲刺！');
+              return;
+            }
             const safePt = getSafeRoomTeleportSpawn(rm);
             enterRoom(rm.id, safePt.x, safePt.y);
           }}
@@ -21136,7 +21230,7 @@ export function HollowDungeonGame({
                 setHallOfGodsDraft({ classId: classRef.current, bindings: [...activeBindingsRef.current] });
                 setHallOfGodsOpen(true);
               }}
-              title="打开众神殿堂：切换 24 生态 Boss 雕像单挑"
+              title={`打开众神殿堂：切换 ${DUNGEON_BIOMES.length} 生态 Boss 雕像单挑`}
               className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] !text-yellow-200"
             >
               <PixelUiIcon name="hall" size={12} />
@@ -21150,7 +21244,7 @@ export function HollowDungeonGame({
                 clearAllInputs();
                 setShowCodex(true);
               }}
-              title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
+              title={`查看 ${TOTAL_WEAPON_COUNT} 武器 / ${TOTAL_BIOME_ENEMY_COUNT} 生态怪 / ${DUNGEON_RELICS.length} 遗物全图鉴`}
               className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px]"
             >
               <PixelUiIcon name="book" size={12} />
@@ -21886,12 +21980,19 @@ export function HollowDungeonGame({
                 <PixelUiIcon name="honey" size={30} />
               </div>
               <div className="mt-2 inline-flex items-center justify-center gap-1 font-mono text-sm font-black text-amber-300">
-                <span>共赢取 +{bossRushInfo.totalHoneyEarned || 260}</span>
+                <span>共赢取 +{bossRushInfo.totalHoneyEarned}</span>
                 <PixelUiIcon name="honey" size={14} />
                 <span>蜜罐币！</span>
               </div>
+              {bossRushInfo.totalHoneyEarned === 0 && (
+                <p className="mt-1.5 text-xs font-bold text-rose-300">
+                  提示：浏览器存储空间受限，本轮蜜罐币奖励未能写入本地存档（实际入账 0）。
+                </p>
+              )}
               <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">
-                连续击溃 {BOSS_RUSH_TOTAL_ROUNDS} 位随机生态首领（+20 / +30 / +45 / +65 / +100 蜜罐币），已自动存入全镇蜜罐币账户！
+                {bossRushInfo.totalHoneyEarned > 0
+                  ? `连续击溃 ${BOSS_RUSH_TOTAL_ROUNDS} 位随机生态首领（+20 / +30 / +45 / +65 / +100 蜜罐币），已自动存入全镇蜜罐币账户！`
+                  : `连续击溃 ${BOSS_RUSH_TOTAL_ROUNDS} 位随机生态首领，清理浏览器存储空间后可正常累计蜜罐币奖励！`}
               </p>
               {ownedRelics.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
@@ -22438,7 +22539,7 @@ export function HollowDungeonGame({
       })()}
 
       {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
-      {relicDraftChoices && relicDraftChoices.length > 0 && (
+      {selectedClass && relicDraftChoices && relicDraftChoices.length > 0 && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div
             role="dialog"
@@ -22632,6 +22733,9 @@ export function HollowDungeonGame({
           onClose={() => setShowAdminModal(false)}
           onJumpToStage={(st, sub, biomeId) => {
             setIsParkourMode(false);
+            isParkourModeRef.current = false;
+            savedRunRef.current = null;
+            setSavedFloorCode(null);
             setTrainingMode(false);
             trainingModeRef.current = false;
             setTrainingPickerOpen(false);

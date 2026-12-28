@@ -1759,7 +1759,10 @@ export function FurryPixelRacerModal({
 
   const [autoCruise, setAutoCruise] = useState(true);
   const [sfxEnabled, setSfxEnabled] = useState(true);
-  const [showTouchPedals, setShowTouchPedals] = useState(false);
+  const [showTouchPedals, setShowTouchPedals] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 640 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  });
   const [walletCoins, setWalletCoins] = useState(() => getTownHoneyCoins());
   const [bestRecords, setBestRecords] = useState<RacerBestRecords>(() => loadRacerBest());
   const [hud, setHud] = useState<HudSnapshot>(() => ({
@@ -3121,11 +3124,13 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* 3 Progressive Tracks Selector Strip */}
-        <div className="grid shrink-0 grid-cols-1 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 sm:grid-cols-3">
+        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 sm:gap-1.5 sm:px-3">
           {TRACK_ORDER.map((tid) => {
             const t = TRACK_CONFIGS[tid];
             const active = hud.trackId === tid;
             const rec = bestRecords[tid];
+            const compactName =
+              tid === 'sunset' ? '日落海滨' : tid === 'sakura' ? '樱花山谷' : '赛博高架';
             return (
               <button
                 key={tid}
@@ -3134,25 +3139,26 @@ export function FurryPixelRacerModal({
                   e.currentTarget.blur();
                   selectTrack(tid);
                 }}
-                className={`flex items-center justify-between border-2 px-2.5 py-1 text-left transition ${
+                className={`flex min-w-0 items-center justify-between border-2 px-1.5 py-1 text-left transition sm:px-2.5 ${
                   active
                     ? 'border-cyan-400 bg-cyan-950/75 text-white'
                     : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-slate-300 hover:border-slate-400'
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1 truncate text-xs font-black">
-                    <PixelUiIcon name={t.icon} size={13} />
-                    <span className="truncate">{t.name}</span>
+                  <div className="flex items-center gap-1 truncate text-[11px] font-black sm:text-xs">
+                    <PixelUiIcon name={t.icon} size={13} className="shrink-0" />
+                    <span className="truncate sm:hidden">{compactName}</span>
+                    <span className="hidden truncate sm:inline">{t.name}</span>
                   </div>
                   <div className="flex items-center gap-0.5 truncate text-[10px] text-slate-300/90">
-                    <span>
+                    <span className="truncate">
                       {t.subtitle} · +{t.basePrize}
                     </span>
-                    <PixelUiIcon name="honey" size={10} />
+                    <PixelUiIcon name="honey" size={10} className="shrink-0" />
                   </div>
                 </div>
-                <div className="ml-1.5 flex shrink-0 flex-col items-end">
+                <div className="ml-1.5 hidden shrink-0 flex-col items-end sm:flex">
                   {active && (
                     <span className="border border-[var(--px-ink)] bg-cyan-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
                       已选
@@ -3403,34 +3409,30 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Compact On-Screen Touch/Click Controls + Callout Strip */}
-            <div className="mx-auto flex w-full max-w-[640px] shrink-0 items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 [[data-px-fullscreen=true]_&]:max-w-none">
-              <span className="min-w-0 flex-1 truncate text-xs font-bold text-cyan-200">
-                {hud.lastCallout}
-              </span>
-              <div className="flex shrink-0 items-center gap-2">
+            <div className="mx-auto flex w-full max-w-[640px] shrink-0 flex-col gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-2.5 sm:py-1 [[data-px-fullscreen=true]_&]:max-w-none">
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                <span className="min-w-0 flex-1 truncate text-xs font-bold text-cyan-200">
+                  {hud.lastCallout}
+                </span>
                 <button
                   type="button"
                   onClick={(e) => {
                     e.currentTarget.blur();
                     setShowTouchPedals((prev) => !prev);
                   }}
-                  className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+                  className="px-btn inline-flex shrink-0 px-2 py-0.5 text-[10px]"
                   title="显示或隐藏屏幕触控踏板"
                 >
                   {showTouchPedals ? '隐藏踏板' : '触控踏板'}
                 </button>
-                <div
-                  className={
-                    showTouchPedals
-                      ? 'flex shrink-0 items-center gap-1'
-                      : 'hidden shrink-0 items-center gap-1 [@media(pointer:coarse)]:flex'
-                  }
-                >
+              </div>
+              {showTouchPedals && (
+                <div className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:shrink-0 sm:items-center">
                   <button
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('left')}
-                    className="px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs"
+                    className="px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>左</span>
@@ -3439,7 +3441,7 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('right')}
-                    className="px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs"
+                    className="px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
                   >
                     <span>右</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -3448,7 +3450,7 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('down')}
-                    className="px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs text-rose-200"
+                    className="px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs text-rose-200"
                   >
                     刹车
                   </button>
@@ -3456,7 +3458,7 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('nitro')}
-                    className={`px-btn min-h-[40px] touch-none select-none px-2.5 py-1 text-xs ${
+                    className={`px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs ${
                       hud.nitroActive ? 'px-btn-accent' : ''
                     }`}
                   >
@@ -3464,7 +3466,7 @@ export function FurryPixelRacerModal({
                     <span>氮气</span>
                   </button>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 

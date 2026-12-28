@@ -2299,7 +2299,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   }}
                   title={
                     phase === 'cooking'
-                      ? '点击灶台或按 Space / Enter 立刻起锅'
+                      ? '点击灶台立刻起锅'
                       : undefined
                   }
                   className={`mx-auto block w-full max-w-[260px] aspect-[360/226] border-2 border-[#b87c47] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
@@ -2406,7 +2406,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     </div>
                   )}
 
-                  <p className="mt-1 line-clamp-1 text-[11px] leading-snug text-[#5c361a] [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
+                  <p className="mt-1 text-[11px] leading-snug text-[#5c361a] lg:line-clamp-1 [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
                     {selectedRecipe.desc}
                   </p>
                 </div>
@@ -2414,11 +2414,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Cozy Chef & Pet Progress Strip */}
-            <div className="grid shrink-0 grid-cols-2 gap-1.5 text-[11px] [[data-px-fullscreen=true]_&]:gap-2">
+            <div className="grid shrink-0 grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2">
               <div className="px-card px-2 py-1 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1 font-black text-[#3b210e]">
-                  <PixelUiIcon name="crown" size={12} />
-                  <span className="truncate">{chefTitle.title}</span>
+                  <PixelUiIcon name="crown" size={12} className="shrink-0" />
+                  <span className="sm:truncate">{chefTitle.title}</span>
                 </div>
                 <div className="px-bar mt-1 h-2 w-full">
                   <div
@@ -2426,7 +2426,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     style={{ width: `${chefProgressPct}%` }}
                   />
                 </div>
-                <div className="mt-0.5 truncate text-[11px] font-bold text-[#754a26]">
+                <div className="mt-0.5 text-[11px] font-bold text-[#754a26] sm:truncate">
                   {chefTitle.nextThreshold !== null
                     ? `再做 ${Math.max(0, chefTitle.nextThreshold - cookingState.totalCooked)} 道晋升`
                     : `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}最高厨神`}
@@ -2434,8 +2434,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
               <div className="px-card px-2 py-1 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1 font-black text-[#9d174d]">
-                  <PixelUiIcon name="heart" size={12} />
-                  <span className="truncate">萌宠 Lv.{petLevelInfo.level} · {petLevelInfo.title}</span>
+                  <PixelUiIcon name="heart" size={12} className="shrink-0" />
+                  <span className="sm:truncate">萌宠 Lv.{petLevelInfo.level} · {petLevelInfo.title}</span>
                 </div>
                 <div className="px-bar mt-1 h-2 w-full">
                   <div
@@ -2443,7 +2443,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     style={{ width: `${petXpProgressPct}%` }}
                   />
                 </div>
-                <div className="mt-0.5 truncate text-[11px] font-bold text-[#754a26]">
+                <div className="mt-0.5 text-[11px] font-bold text-[#754a26] sm:truncate">
                   {petLevelInfo.isMaxLevel
                     ? '已满级 · 灵魂挚友满格'
                     : `距 Lv.${petLevelInfo.level + 1} 差 ${Math.max(0, petLevelInfo.xpNeededForNext - petLevelInfo.xpIntoLevel)} XP`}
@@ -2471,9 +2471,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 <span className="tabular-nums">
                   萌宠 <strong className="text-[#be185d]">+{perfectPreview.petXp} XP</strong>
                 </span>
-                <span className="hidden text-[10.5px] text-[#754a26] xl:inline [@media(pointer:coarse)]:hidden">
+                <span className="hidden text-[10.5px] text-[#754a26] md:inline [@media(pointer:coarse)]:!hidden">
                   按 <kbd className="border border-[#2a170b] bg-[#fff5db] px-1 font-black text-[#3b210e]">Space</kbd> /{' '}
                   <kbd className="border border-[#2a170b] bg-[#fff5db] px-1 font-black text-[#3b210e]">Enter</kbd> 快速开火
+                </span>
+                <span className="inline text-[10.5px] text-[#754a26] md:hidden [@media(pointer:coarse)]:!inline">
+                  点击开火，再点灶台停在黄金区
                 </span>
               </div>
 
@@ -2518,7 +2521,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <p className="text-[11px] font-bold text-[#9a3412]">
                 盯紧火焰指针，点击灶台
-                <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">
                   或按 Space / Enter{' '}
                 </span>
                 停在黄金火候区享 1.45× 收益！
@@ -2531,7 +2534,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 <PixelUiIcon name="sparkle" size={15} />
                 <span>
                   立刻起锅！
-                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                  <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">
                     (按 Space / Enter)
                   </span>
                 </span>
