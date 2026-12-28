@@ -159,7 +159,7 @@ const EXPLORATION_GOALS: readonly {
   title: string;
   desc: string;
 }[] = [
-  { key: 'dressup', icon: 'dressup', title: '魔法换装', desc: '使用穿衣镜换衣服、变身福瑞或图片转像素小人' },
+  { key: 'dressup', icon: 'dressup', title: '魔法换装', desc: '使用穿衣镜切换 25 种福瑞物种与 7 套专属时装' },
   { key: 'pet', icon: 'pet', title: '结交萌宠', desc: '摸摸自由散步的小宠物，或给它换种动物/穿新衣' },
   {
     key: 'bookshelf',

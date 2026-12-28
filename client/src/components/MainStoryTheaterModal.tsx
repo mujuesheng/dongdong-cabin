@@ -536,10 +536,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       activeSpeakerId,
       castSpeakers,
     });
-    return () => {
-      setActiveStoryCutscene(null);
-    };
   }, [open, node.id, node.targetZone, node.targetNpcIds, anchor, activeSpeakerId, castSpeakers]);
+
+  useEffect(() => () => {
+    setActiveStoryCutscene(null);
+  }, []);
 
   // Log spoken lines into Story Backlog (deduplicated per beat key so Cross-Exam retryOnMiss never duplicates witness testimony)
   useEffect(() => {

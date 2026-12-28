@@ -436,7 +436,7 @@ function buildStaticDataFromContent() {
   }
 
   // Always clear stale static uploads before copying allowlisted ones (or leaving clean when omitted)
-  fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
+  fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
   // Merge allowlisted uploads from content/uploads/ (higher priority) and data/uploads/ (fallback)
   const copiedUploads = new Set();
@@ -476,7 +476,7 @@ function buildStaticDataFromContent() {
           }
         }
         if (copiedUploads.size === 0) {
-          fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
+          fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
         } else {
           console.log(
             `[build-static] Synced allowlisted uploads into client/public/uploads (${copied} new/updated files).`
@@ -525,7 +525,7 @@ function buildStaticDataFromContent() {
     }
   }
 
-  fs.rmSync(STATIC_OUT_DIR, { recursive: true, force: true });
+  fs.rmSync(STATIC_OUT_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   fs.mkdirSync(STATIC_NOTES_DIR, { recursive: true });
 
   const noteSummaries = [];
@@ -661,8 +661,8 @@ function buildStaticDataFromContent() {
 }
 
 if (doCleanGenerated) {
-  fs.rmSync(STATIC_OUT_DIR, { recursive: true, force: true });
-  fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
+  fs.rmSync(STATIC_OUT_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   console.log('[build-static] Cleaned generated client/public/static-data and client/public/uploads.');
   process.exit(0);
 }

@@ -809,6 +809,63 @@ function handleSvgNodeKeyDown(
   }
 }
 
+function resolveActiveMapPinX(
+  mapLevel: MapLevel,
+  effectiveInteriorTown: TownId,
+  currentZone: WorldZone
+): number | null {
+  if (mapLevel === 'town_interior') {
+    if (effectiveInteriorTown === 'seaside') {
+      if (currentZone === 'seaside_cafe') return 424;
+      if (currentZone === 'lighthouse_interior' || currentZone === 'lighthouse_mystery') return 748;
+      if (currentZone === 'seaside') return 218;
+      return null;
+    }
+    const normalizedZone: WorldZone =
+      currentZone === 'barn' || currentZone === 'windmill'
+        ? 'farm'
+        : currentZone === 'ramen_interior' ||
+            currentZone === 'magic_shop_interior' ||
+            currentZone === 'tavern_interior'
+          ? 'market'
+          : currentZone;
+    const matchedPin =
+      OUTDOOR_PINS.find((pin) => pin.id === normalizedZone) ??
+      INDOOR_PINS.find((pin) => pin.id === normalizedZone);
+    return matchedPin ? matchedPin.x : null;
+  }
+  if (mapLevel === 'towns') {
+    if (
+      currentZone === 'seaside' ||
+      currentZone === 'seaside_cafe' ||
+      currentZone === 'lighthouse_interior' ||
+      currentZone === 'lighthouse_mystery'
+    ) {
+      return 712;
+    }
+    if (currentZone === 'train') return 476;
+    if (currentZone === 'fortress' || currentZone === 'fortress_interior') return 132;
+    if (currentZone === 'school' || currentZone === 'school_interior') return 160;
+    if (currentZone === 'zhaosheng' || currentZone === 'zhaosheng_interior') return 552;
+    if (currentZone === 'aurora' || currentZone === 'snowstorm_manor') return 348;
+    if (currentZone === 'zoo_plaza' || currentZone === 'midnight_zoo') return 744;
+    if (currentZone === 'coral_island' || currentZone === 'ghost_ship') return 806;
+    if (currentZone === 'maple_town' || currentZone === 'maple_parade') return 806;
+    return 262;
+  }
+  if (mapLevel === 'city') {
+    if (currentZone === 'aurora' || currentZone === 'snowstorm_manor') return 236;
+    return 505;
+  }
+  if (mapLevel === 'country') {
+    if (currentZone === 'aurora' || currentZone === 'snowstorm_manor') return 212;
+    if (currentZone === 'maple_town' || currentZone === 'maple_parade') return 648;
+    if (currentZone === 'coral_island' || currentZone === 'ghost_ship') return 716;
+    return 410;
+  }
+  return null;
+}
+
 export function WorldMapModal({
   open,
   currentZone,
@@ -819,7 +876,12 @@ export function WorldMapModal({
 }: WorldMapModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const mapBgImgRef = useRef<HTMLImageElement>(null);
+  const mapScrollRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
+  const [panState, setPanState] = useState<{ canPanLeft: boolean; canPanRight: boolean }>({
+    canPanLeft: false,
+    canPanRight: false,
+  });
   const hoverIntentTimerRef = useRef<number | null>(null);
   const clearHoverIntentTimer = () => {
     if (hoverIntentTimerRef.current !== null) {
@@ -1041,6 +1103,62 @@ export function WorldMapModal({
       const style = window.getComputedStyle(el);
       return style.display !== 'none' && style.visibility !== 'hidden';
     });
+
+  // Center horizontal map viewport on the active zone pin and track pan hints on mobile
+  useEffect(() => {
+    if (!open) return;
+    const el = mapScrollRef.current;
+    if (!el) return;
+
+    const syncPanState = () => {
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      if (maxScroll <= 2) {
+        setPanState((prev) =>
+          !prev.canPanLeft && !prev.canPanRight
+            ? prev
+            : { canPanLeft: false, canPanRight: false }
+        );
+        return;
+      }
+      const canPanLeft = el.scrollLeft > 4;
+      const canPanRight = el.scrollLeft < maxScroll - 4;
+      setPanState((prev) =>
+        prev.canPanLeft === canPanLeft && prev.canPanRight === canPanRight
+          ? prev
+          : { canPanLeft, canPanRight }
+      );
+    };
+
+    const centerActivePin = () => {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll > 0) {
+        const pinX = resolveActiveMapPinX(mapLevel, effectiveInteriorTown, currentZone);
+        const targetLeft =
+          pinX !== null
+            ? (pinX / 900) * el.scrollWidth - el.clientWidth / 2
+            : maxScroll / 2;
+        el.scrollLeft = Math.max(0, Math.min(maxScroll, Math.round(targetLeft)));
+      }
+      syncPanState();
+    };
+
+    centerActivePin();
+    const rafId = window.requestAnimationFrame(centerActivePin);
+    el.addEventListener('scroll', syncPanState, { passive: true });
+    window.addEventListener('resize', syncPanState);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncPanState);
+      ro.observe(el);
+    }
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', syncPanState);
+      window.removeEventListener('resize', syncPanState);
+      ro?.disconnect();
+    };
+  }, [open, mapLevel, effectiveInteriorTown, currentZone]);
 
   // Keep keyboard focus inside the atlas after goLevel() swaps the active SVG layer
   useEffect(() => {
@@ -4647,7 +4765,30 @@ export function WorldMapModal({
               <span>{lockNotice}</span>
             </div>
           )}
-          <div className="touch-pan-x-smooth flex h-full w-full items-center justify-center overflow-x-auto overflow-y-hidden max-sm:justify-start">
+          {panState.canPanLeft && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[#1a1009]/85 to-transparent sm:hidden"
+            />
+          )}
+          {panState.canPanRight && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[#1a1009]/85 to-transparent sm:hidden"
+            />
+          )}
+          {(panState.canPanLeft || panState.canPanRight) && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-1.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap border border-[#e5b979]/80 bg-[#1e120a]/88 px-2 py-0.5 text-[10px] font-black text-[#fef08a] shadow-[0_2px_0_rgba(0,0,0,0.65)] sm:hidden"
+            >
+              ← 左右滑动浏览全图 →
+            </div>
+          )}
+          <div
+            ref={mapScrollRef}
+            className="touch-pan-x-smooth flex h-full w-full items-center justify-center overflow-x-auto overflow-y-hidden max-sm:justify-start"
+          >
             <div
               className="px-fs-expand relative mx-auto max-h-full shrink-0 overflow-hidden bg-[#2d1c11] max-sm:mx-0 max-sm:min-w-[640px]"
               style={{

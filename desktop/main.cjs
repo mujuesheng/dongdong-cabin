@@ -267,6 +267,34 @@ function isSteamCloudEnabled() {
   return Boolean(enabledForApp && enabledForAccount);
 }
 
+const RETRYABLE_RENAME_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+function renameSyncWithRetry(src, dest, maxRetries = 4) {
+  let lastErr;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      fs.renameSync(src, dest);
+      return;
+    } catch (err) {
+      lastErr = err;
+      const code = err && typeof err.code === 'string' ? err.code : '';
+      if (!RETRYABLE_RENAME_CODES.has(code) || attempt === maxRetries) {
+        throw err;
+      }
+      const delayMs = 25 * (attempt + 1);
+      try {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs);
+      } catch {
+        const deadline = Date.now() + delayMs;
+        while (Date.now() < deadline) {
+          // Fallback brief pause when SharedArrayBuffer is unavailable
+        }
+      }
+    }
+  }
+  throw lastErr;
+}
+
 function getFallbackSavePath(filename) {
   const savesDir = path.join(app.getPath('userData'), 'saves');
   fs.mkdirSync(savesDir, { recursive: true });
@@ -333,7 +361,7 @@ function writeCloudSave(filename, content) {
       }
     }
     fs.writeFileSync(tmpPath, text, 'utf8');
-    fs.renameSync(tmpPath, fallbackPath);
+    renameSyncWithRetry(tmpPath, fallbackPath);
     return {
       ok: true,
       viaSteamCloud,
@@ -464,6 +492,8 @@ const WINDOW_MIN_HEIGHT = 540;
 const WINDOW_DEFAULT_WIDTH = 1280;
 const WINDOW_DEFAULT_HEIGHT = 720;
 const WINDOW_VISIBLE_OVERLAP_MIN = 80;
+const WINDOW_BOUND_COORD_LIMIT = 100000;
+const WINDOW_BOUND_SIZE_LIMIT = 100000;
 
 /** @type {ReturnType<typeof setTimeout> | null} */
 let saveStateTimer = null;
@@ -487,8 +517,14 @@ function clampWindowBounds(rawBounds) {
     !Number.isFinite(rawBounds.y) ||
     !Number.isFinite(rawBounds.width) ||
     !Number.isFinite(rawBounds.height) ||
+    rawBounds.x < -WINDOW_BOUND_COORD_LIMIT ||
+    rawBounds.x > WINDOW_BOUND_COORD_LIMIT ||
+    rawBounds.y < -WINDOW_BOUND_COORD_LIMIT ||
+    rawBounds.y > WINDOW_BOUND_COORD_LIMIT ||
     rawBounds.width <= 0 ||
-    rawBounds.height <= 0
+    rawBounds.width > WINDOW_BOUND_SIZE_LIMIT ||
+    rawBounds.height <= 0 ||
+    rawBounds.height > WINDOW_BOUND_SIZE_LIMIT
   ) {
     return null;
   }
@@ -557,8 +593,8 @@ function loadWindowState() {
 
     return {
       bounds: clampedBounds,
-      isMaximized: Boolean(parsed.isMaximized),
-      isFullScreen: Boolean(parsed.isFullScreen),
+      isMaximized: parsed.isMaximized === true,
+      isFullScreen: parsed.isFullScreen === true,
     };
   } catch {
     return fallback;
@@ -611,7 +647,7 @@ function saveWindowState(win) {
     fs.mkdirSync(path.dirname(statePath), { recursive: true });
     tmpPath = `${statePath}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
-    fs.renameSync(tmpPath, statePath);
+    renameSyncWithRetry(tmpPath, statePath);
   } catch {
     if (tmpPath) {
       try {

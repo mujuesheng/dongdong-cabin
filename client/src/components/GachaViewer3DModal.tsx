@@ -2914,25 +2914,25 @@ export function GachaViewer3DModal({
         className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden text-stone-100"
       >
         {/* Top Header: strictly single-line flex-nowrap, zero subtitle */}
-        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2">
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b]">
+            <div className="hidden h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b] sm:flex">
               <PixelUiIcon name="cube3d" size={16} />
             </div>
-            <h2 className="truncate whitespace-nowrap text-base font-black tracking-wide text-amber-100 sm:text-lg">
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-amber-100 sm:text-lg">
               3D 手办展示台
             </h2>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span className="px-plate hidden shrink-0 whitespace-nowrap sm:inline-flex">
               <PixelUiIcon name="honey" size={14} />
               <span className="tabular-nums">{honeyCoins.toLocaleString()}</span>
             </span>
-            <span className="px-plate hidden shrink-0 whitespace-nowrap sm:inline-flex">
+            <span className="px-plate inline-flex shrink-0 whitespace-nowrap !px-1.5 sm:!px-2">
               <PixelUiIcon name="treasure" size={14} />
               <span className="tabular-nums">
-                已收藏 {ownedUniqueCount} / {GACHA_ITEMS.length}
+                已收藏 {ownedUniqueCount}/{GACHA_ITEMS.length}
               </span>
             </span>
             <button
@@ -3033,7 +3033,7 @@ export function GachaViewer3DModal({
                   >
                     <RotateCcw className="h-3 w-3 shrink-0" />
                     <span className="hidden sm:inline">重置视角</span>
-                    <kbd className="border border-current/35 bg-black/35 px-1 text-[10px] leading-tight font-bold">
+                    <kbd className="hidden border border-current/35 bg-black/35 px-1 text-[10px] leading-tight font-bold md:inline [@media(pointer:coarse)]:hidden">
                       R
                     </kbd>
                   </button>
@@ -3099,8 +3099,8 @@ export function GachaViewer3DModal({
 
               {/* Bottom Interaction Hint (in-flow strip on <md, bottom-left overlay on md+) */}
               <div className="border-t-2 border-[var(--px-ink)] bg-[#120d21] px-2.5 py-1 text-center text-[11px] font-bold text-stone-200 md:pointer-events-none md:absolute md:bottom-2 md:left-2.5 md:z-10 md:border-2 md:bg-[#120d21]/90 md:py-0.5 md:text-left">
-                <span className="md:hidden">拖拽旋转 · 双指缩放</span>
-                <span className="hidden md:inline">
+                <span className="md:hidden [@media(pointer:coarse)]:inline">拖拽旋转 · 双指缩放</span>
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                   拖拽 360° 旋转 · 上下俯仰 · 滚轮/双指缩放 · R 重置视角
                 </span>
               </div>
@@ -3230,7 +3230,7 @@ export function GachaViewer3DModal({
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300">
-                      根据你的角色工坊配色、耳朵、尾巴与配饰实时生成的 3D 体素福瑞手办，拖拽即可全方位欣赏！
+                      根据你的角色工坊所选物种与 7 套专属时装实时生成的 3D 体素福瑞手办，拖拽即可全方位欣赏！
                     </p>
                   </div>
                 </div>

@@ -2165,12 +2165,12 @@ export function GhostShipMysteryGame({
     const isNarrator = currentBeat.speakerId === 'narrator';
     backlog.pushEntry({
       speaker: isPlayer ? playerDisplayName : (currentBeat.speakerName || '旁白'),
-      speakerId: isPlayer || isNarrator ? undefined : currentBeat.speakerId,
+      speakerId: isPlayer ? resolvePlayerPortraitSpeakerId(character.species) : isNarrator ? undefined : currentBeat.speakerId,
       text: currentBeat.text,
       chapter: currentDeck.name,
       tag: 'dialogue',
     });
-  }, [phase, stageMode, currentBeat, currentDeck, playerDisplayName, backlog.pushEntry]);
+  }, [phase, stageMode, currentBeat, currentDeck, playerDisplayName, character.species, backlog.pushEntry]);
 
   const closeHeaderDetails = useCallback(() => {
     headerRef.current?.querySelectorAll('details[open]').forEach((el) => {

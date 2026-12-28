@@ -30,6 +30,74 @@ const PORTRAIT_FRIEND_SET: ReadonlySet<string> = new Set<PortraitFriendId>([
   'rf_cui',
 ]);
 
+const CAST_PORTRAIT_IDS = [
+  'adong',
+  'wangcai',
+  'ayan',
+  'aju',
+  'boen',
+  'linling',
+  'fubo',
+  'luchen',
+  'yuangungun',
+  'bingyan',
+  'feiying',
+  'qingke',
+  'baifan',
+  'ayou',
+  'bingchuan',
+  'mochao',
+  'chiwei',
+  'manpai',
+  'lingdang',
+  'yexiao',
+  'ali',
+  'jiuyao',
+  'huijue',
+  'xueyin',
+  'weilan',
+  'baizong',
+  'xingyu',
+  'tiemao',
+  'chaoyin',
+  'mozhua',
+  'baiyu_crane',
+  'mofei',
+  'hupo',
+  'baiyu_owl',
+  'baitu',
+  'laoshu',
+  // Wave 14: 24 remaining Town Villagers, Interior Residents & Regional Shopkeepers (88 total HD portraits)
+  'laomu',
+  'tuanzi',
+  'maidou',
+  'maisui',
+  'xueqiu',
+  'daxiong',
+  'hongye',
+  'dingdang',
+  'lingdu',
+  'wangcai_guard',
+  'naitang',
+  'fengbo',
+  'zhouming',
+  'mili',
+  'linxi',
+  'chenrui',
+  'zhuzhu',
+  'tiedun',
+  'alang',
+  'caiyu',
+  'paopao',
+  'tuanziwan',
+  'youzhijun',
+  'shuangtang',
+] as const;
+
+export type CastPortraitId = (typeof CAST_PORTRAIT_IDS)[number];
+
+const CAST_PORTRAIT_ID_SET: ReadonlySet<string> = new Set<string>(CAST_PORTRAIT_IDS);
+
 /** Resolve any NPC id, prefixed building id (`npc_ramian`), or Chinese display name to its HD portrait key. */
 export function resolvePortraitId(
   npcId?: string | null,
@@ -38,6 +106,9 @@ export function resolvePortraitId(
   const raw = (npcId ?? '').toLowerCase().replace(/^npc_/, '');
   if (PORTRAIT_FRIEND_SET.has(raw)) {
     return raw as PortraitFriendId;
+  }
+  if (raw && CAST_PORTRAIT_ID_SET.has(raw)) {
+    return null;
   }
   const combined = `${raw} ${speakerName ?? ''}`.toLowerCase();
   if (combined.includes('dongdong') || combined.includes('东东')) return 'dongdong';
@@ -66,69 +137,6 @@ export function inferDialogueExpression(text: string): PortraitExpression {
   }
   return 'neutral';
 }
-
-export type CastPortraitId =
-  | 'adong'
-  | 'wangcai'
-  | 'ayan'
-  | 'aju'
-  | 'boen'
-  | 'linling'
-  | 'fubo'
-  | 'luchen'
-  | 'yuangungun'
-  | 'bingyan'
-  | 'feiying'
-  | 'qingke'
-  | 'baifan'
-  | 'ayou'
-  | 'bingchuan'
-  | 'mochao'
-  | 'chiwei'
-  | 'manpai'
-  | 'lingdang'
-  | 'yexiao'
-  | 'ali'
-  | 'jiuyao'
-  | 'huijue'
-  | 'xueyin'
-  | 'weilan'
-  | 'baizong'
-  | 'xingyu'
-  | 'tiemao'
-  | 'chaoyin'
-  | 'mozhua'
-  | 'baiyu_crane'
-  | 'mofei'
-  | 'hupo'
-  | 'baiyu_owl'
-  | 'baitu'
-  | 'laoshu'
-  // Wave 14: 24 remaining Town Villagers, Interior Residents & Regional Shopkeepers (88 total HD portraits)
-  | 'laomu'
-  | 'tuanzi'
-  | 'maidou'
-  | 'maisui'
-  | 'xueqiu'
-  | 'daxiong'
-  | 'hongye'
-  | 'dingdang'
-  | 'lingdu'
-  | 'wangcai_guard'
-  | 'naitang'
-  | 'fengbo'
-  | 'zhouming'
-  | 'mili'
-  | 'linxi'
-  | 'chenrui'
-  | 'zhuzhu'
-  | 'tiedun'
-  | 'alang'
-  | 'caiyu'
-  | 'paopao'
-  | 'tuanziwan'
-  | 'youzhijun'
-  | 'shuangtang';
 
 /** Resolve recurring Town, Mystery Instance & Regional Town cast NPCs to their bespoke 160x160 HD pixel bust. */
 export function resolveCastPortraitId(

@@ -782,6 +782,7 @@ export function CabinPage() {
       )?.detail;
       if (detail?.nodeId) {
         setPassportOpen(false);
+        setSideQuestId(null);
         setStoryTheaterState({ nodeId: detail.nodeId, anchor: detail.anchor });
       }
     };
@@ -818,6 +819,7 @@ export function CabinPage() {
       const detail = (ev as CustomEvent<{ questId?: SideQuestId }> | undefined)?.detail;
       if (detail?.questId) {
         setPassportOpen(false);
+        setStoryTheaterState(null);
         setSideQuestId(detail.questId);
       }
     };

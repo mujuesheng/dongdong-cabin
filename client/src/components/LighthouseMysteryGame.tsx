@@ -1890,12 +1890,12 @@ export function LighthouseMysteryGame({
     const isNarrator = currentBeat.speakerId === 'narrator';
     backlog.pushEntry({
       speaker: isPlayer ? playerDisplayName : (currentBeat.speakerName || '旁白'),
-      speakerId: isPlayer || isNarrator ? undefined : currentBeat.speakerId,
+      speakerId: isPlayer ? resolvePlayerPortraitSpeakerId(character.species) : isNarrator ? undefined : currentBeat.speakerId,
       text: currentBeat.text,
       chapter: `${currentFloor.floorNumber}F · ${currentFloor.name}`,
       tag: 'dialogue',
     });
-  }, [phase, stageMode, currentBeat, currentFloor, playerDisplayName, backlog.pushEntry]);
+  }, [phase, stageMode, currentBeat, currentFloor, playerDisplayName, character.species, backlog.pushEntry]);
 
   // Pause held walk keys when opening Notebook, Backlog, Minigame, Mobile Menu, Death, or Exit Confirm overlays
   useEffect(() => {

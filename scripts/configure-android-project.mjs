@@ -115,6 +115,7 @@ function patchMainActivity() {
 
   const patchedJava = `package ${pkgName};
 
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -149,6 +150,12 @@ public class MainActivity extends BridgeActivity {
         if (hasFocus) {
             applyImmersiveFullscreen();
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyImmersiveFullscreen();
     }
 
     private void applyImmersiveFullscreen() {

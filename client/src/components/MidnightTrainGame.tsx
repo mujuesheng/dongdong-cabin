@@ -1845,12 +1845,12 @@ export function MidnightTrainGame({
     const isNarrator = currentBeat.speakerId === 'narrator';
     backlog.pushEntry({
       speaker: isPlayer ? playerDisplayName : (currentBeat.speakerName || '旁白'),
-      speakerId: isPlayer || isNarrator ? undefined : currentBeat.speakerId,
+      speakerId: isPlayer ? resolvePlayerPortraitSpeakerId(character.species) : isNarrator ? undefined : currentBeat.speakerId,
       text: currentBeat.text,
       chapter: `${currentChapter.code} · ${currentChapter.name}`,
       tag: 'dialogue',
     });
-  }, [phase, stageMode, currentBeat, currentChapter, playerDisplayName, backlog.pushEntry]);
+  }, [phase, stageMode, currentBeat, currentChapter, playerDisplayName, character.species, backlog.pushEntry]);
 
   // Pause held walk keys when opening Manual, Backlog, Archive, Lounge, Minigame, or Exit Confirm overlays
   useEffect(() => {

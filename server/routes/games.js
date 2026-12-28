@@ -27,6 +27,35 @@ function parseOptionalPositiveId(raw) {
   return { valid: true, value: num };
 }
 
+function extractInlineResourceIds(content) {
+  const ids = new Set();
+  const re = /\/api\/resources\/(\d+)\/(?:view|download)\b/g;
+  const text = String(content || '');
+  let match;
+  while ((match = re.exec(text)) !== null) {
+    const num = parsePositiveInt(match[1]);
+    if (num) {
+      ids.add(num);
+    }
+  }
+  return [...ids];
+}
+
+function findReferencingNoteForAsset(assetId) {
+  const pattern = `%/api/resources/${assetId}/%`;
+  const candidates = db
+    .prepare(
+      "SELECT id, is_published, content FROM notes WHERE content LIKE ? ESCAPE '\\' ORDER BY is_published DESC, id ASC"
+    )
+    .all(pattern);
+  for (const row of candidates) {
+    if (extractInlineResourceIds(row.content).includes(assetId)) {
+      return row;
+    }
+  }
+  return null;
+}
+
 function cleanupOrphanInlineGameScreenshot(resourceId) {
   if (!resourceId) return;
   const otherRef = db
@@ -38,6 +67,16 @@ function cleanupOrphanInlineGameScreenshot(resourceId) {
     .prepare('SELECT id, stored_name, is_inline_asset, note_id FROM resources WHERE id = ?')
     .get(resourceId);
   if (!resRow || resRow.is_inline_asset !== 1 || resRow.note_id) return;
+
+  const referencingNote = findReferencingNoteForAsset(resRow.id);
+  if (referencingNote) {
+    db.prepare('UPDATE resources SET note_id = ?, is_public = ? WHERE id = ?').run(
+      referencingNote.id,
+      referencingNote.is_published ? 1 : 0,
+      resRow.id
+    );
+    return;
+  }
 
   db.prepare('DELETE FROM resources WHERE id = ?').run(resRow.id);
   if (resRow.stored_name) {

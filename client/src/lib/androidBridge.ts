@@ -230,6 +230,16 @@ export function initAndroidBridge(): void {
 
   void applyImmersiveStatusBar();
 
+  const onOrientationChange = (): void => {
+    void applyImmersiveStatusBar();
+  };
+  window.addEventListener('orientationchange', onOrientationChange);
+  try {
+    window.screen?.orientation?.addEventListener?.('change', onOrientationChange);
+  } catch {
+    // Ignore on WebViews without ScreenOrientation EventTarget support
+  }
+
   void CapApp.addListener('appStateChange', ({ isActive }) => {
     if (isActive) {
       worldBgmEngine.setExternalMute(false, 'android_background');
@@ -282,7 +292,14 @@ export function initAndroidBridge(): void {
       return;
     }
 
-    // b) Active fullscreen minigame always consumes Back via synthetic Escape (never exits app)
+    // b) Exit native DOM fullscreen element before closing modals or exiting app
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+      void document.exitFullscreen().catch(() => {});
+      resetBackExitConfirmation();
+      return;
+    }
+
+    // c) Active fullscreen minigame always consumes Back via synthetic Escape (never exits app)
     if (hasActiveFullscreenMinigame()) {
       dispatchEscapeToCloseModal();
       resetBackExitConfirmation();

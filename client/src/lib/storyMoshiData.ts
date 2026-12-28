@@ -101,6 +101,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               sfx: 'triumph',
             },
             {
+              speakerId: 'grandpa_lin',
               speakerName: '林爷爷（电话中）',
               speakerEmoji: '✦',
               text: '「哈哈大孙儿！咱老柴犬爷俩想到一块儿去了！你尽管往回拉货，爷爷这就去腾空地窖、擦亮工兵铲等你！」',

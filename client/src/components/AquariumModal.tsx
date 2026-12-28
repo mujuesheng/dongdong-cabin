@@ -1365,6 +1365,10 @@ export function AquariumModal({
     const aspect = CANVAS_W / CANVAS_H;
 
     const updateSize = () => {
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setTankBox((prev) => (prev === null ? prev : null));
+        return;
+      }
       const sw = el.clientWidth;
       const sh = el.clientHeight;
       if (sw <= 0 || sh <= 0) return;
@@ -2479,7 +2483,7 @@ export function AquariumModal({
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     if (!paused) {
-      rafId = window.requestAnimationFrame(renderFrame);
+      renderFrame(performance.now());
     }
     return () => {
       paused = true;
@@ -2701,35 +2705,47 @@ export function AquariumModal({
         {/* ==================== Viewport-Fit Main Content ==================== */}
         <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
-          <div className="flex flex-col lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
+          <div className="flex shrink-0 flex-col lg:shrink lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}
-              className="relative flex min-h-[220px] min-w-0 flex-1 items-start justify-center overflow-hidden lg:min-h-0 [[data-px-fullscreen=true]_&]:items-center"
+              className="relative flex w-full shrink-0 flex-col items-center justify-center lg:min-h-0 lg:flex-1 lg:flex-row lg:items-start lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:items-center"
             >
               <div
-                className="relative overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
-                style={{
-                  width: tankBox ? `${tankBox.width}px` : '100%',
-                  height: tankBox ? `${tankBox.height}px` : 'auto',
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                  maxWidth: '100%',
-                  maxHeight: '100%',
-                  backgroundColor: activeTheme.waterStops[3],
-                }}
+                className="relative w-full lg:w-auto"
+                style={
+                  tankBox
+                    ? {
+                        width: `${tankBox.width}px`,
+                        height: `${tankBox.height}px`,
+                        maxWidth: '100%',
+                        maxHeight: '100%',
+                      }
+                    : undefined
+                }
               >
-                <canvas
-                  ref={canvasRef}
-                  width={CANVAS_W}
-                  height={CANVAS_H}
-                  onClick={handleCanvasClick}
-                  onMouseMove={handleCanvasMouseMove}
-                  onMouseLeave={handleCanvasMouseLeave}
-                  style={{ imageRendering: 'pixelated' }}
-                  className={`block w-full h-full select-none touch-manipulation ${
-                    isHoveringFish ? 'cursor-pointer' : 'cursor-crosshair'
-                  }`}
-                />
+                <div
+                  className="relative w-full aspect-[720/380] overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
+                  style={{
+                    ...(tankBox ? { width: `${tankBox.width}px`, height: `${tankBox.height}px` } : {}),
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    backgroundColor: activeTheme.waterStops[3],
+                  }}
+                >
+                  <canvas
+                    ref={canvasRef}
+                    data-webgl2-ignore="true"
+                    width={CANVAS_W}
+                    height={CANVAS_H}
+                    onClick={handleCanvasClick}
+                    onMouseMove={handleCanvasMouseMove}
+                    onMouseLeave={handleCanvasMouseLeave}
+                    style={{ imageRendering: 'pixelated' }}
+                    className={`block w-full h-full select-none touch-manipulation ${
+                      isHoveringFish ? 'cursor-pointer' : 'cursor-crosshair'
+                    }`}
+                  />
 
               {/* Crisp Non-Overlapping Fish Inspector Overlay Card (Top-Left) */}
               {inspectorVisible && selectedEntry && selectedRarity && (
@@ -2845,9 +2861,11 @@ export function AquariumModal({
                 </div>
               )}
 
-              {/* Empty Tank Starter Visitor Welcome Banner */}
+              </div>
+
+              {/* Empty Tank Starter Visitor Welcome Banner (in-flow below tank on <md, overlaid at tank bottom on md+) */}
               {!hasCaughtAnyFish && (
-                <div className="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#0d273b]/95 border-2 border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153]">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#0a1f30] bg-[#0d273b]/95 px-3 py-2 shadow-[inset_0_0_0_2px_#e0b153] md:absolute md:right-2.5 md:bottom-2.5 md:left-2.5 md:z-10 md:mt-0">
                   <div className="flex items-center gap-2 text-xs text-[#f0f9ff]">
                     <PixelUiIcon name="sparkle" size={15} />
                     <span>
@@ -2882,7 +2900,7 @@ export function AquariumModal({
                 >
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>撒一把鱼食</span>
-                  <span className="border border-current/35 bg-black/15 px-1 py-0.5 text-[10px] leading-none">
+                  <span className="hidden border border-current/35 bg-black/15 px-1 py-0.5 text-[10px] leading-none md:inline [@media(pointer:coarse)]:hidden">
                     Space
                   </span>
                 </button>
@@ -3088,8 +3106,16 @@ export function AquariumModal({
 
                 <div className="flex items-center justify-between gap-1 border-t border-[#4e8ab0]/40 pt-1 text-[10px] font-bold text-[#3c6582]">
                   <span className="inline-flex items-center gap-1 truncate">
-                    <PixelUiIcon name="keyboard" size={11} />
-                    <span>点击水面 / Space 撒食</span>
+                    <PixelUiIcon
+                      name="keyboard"
+                      size={11}
+                      className="hidden md:inline-block [@media(pointer:coarse)]:hidden"
+                    />
+                    <span>
+                      点击水面
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> / Space </span>
+                      撒食
+                    </span>
                   </span>
                   <span className="shrink-0 text-[#0f2c42]">
                     光影：{activeTheme.label}

@@ -297,6 +297,7 @@ const INACTIVE_CUTSCENE: ActiveStoryCutsceneState = Object.freeze({
 
 let currentCutscene: ActiveStoryCutsceneState = INACTIVE_CUTSCENE;
 let speakerPositions: Record<string, { x: number; y: number }> = {};
+let saveSlotListenerBound = false;
 
 export function getActiveStoryCutscene(): ActiveStoryCutsceneState {
   return currentCutscene;
@@ -320,6 +321,13 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
           castSpeakers: next.castSpeakers ?? [],
         }
       : INACTIVE_CUTSCENE;
+
+  if (normalized.active && typeof window !== 'undefined' && !saveSlotListenerBound) {
+    saveSlotListenerBound = true;
+    window.addEventListener('furrytown:save-slot-changed', () => {
+      setActiveStoryCutscene(null);
+    });
+  }
 
   const prevActive = currentCutscene.active;
   const changed =

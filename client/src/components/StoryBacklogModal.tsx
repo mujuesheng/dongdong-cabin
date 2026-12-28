@@ -1115,10 +1115,12 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   const { entry, seqNum, speaker, chapter, text, bookmarkKey } = item;
                   const tag = entry.tag ?? 'dialogue';
                   const tagMeta = TAG_META[tag];
-                  const hasHdPortrait = Boolean(
-                    resolvePortraitId(entry.speakerId, speaker) ||
-                      resolveCastPortraitId(entry.speakerId, speaker),
-                  );
+                  const hasHdPortrait =
+                    tag === 'dialogue' &&
+                    Boolean(
+                      resolvePortraitId(entry.speakerId, speaker) ||
+                        resolveCastPortraitId(entry.speakerId, speaker),
+                    );
                   const isSpeakerFocused = activeSpeaker === speaker;
                   const isChapterFocused = Boolean(chapter && activeChapter === chapter);
                   const isBookmarked = bookmarkedKeys.has(bookmarkKey);

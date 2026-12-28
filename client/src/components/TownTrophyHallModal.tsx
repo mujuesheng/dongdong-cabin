@@ -922,8 +922,8 @@ export function TownTrophyHallModal({
                             : 'border-[#dfd6c5] border-l-[#cfc4b0] bg-[#fffdf8]'
                       } ${isJustClaimed ? 'ring-1 ring-[#1e6b52]' : ''}`}
                     >
-                      {/* Top Row: Medal Icon + Title & Concise 1-Line Condition */}
-                      <div className="flex items-center gap-2.5">
+                      {/* Top Row: Medal Icon + Title & Concise 2-Line Condition */}
+                      <div className="flex items-start gap-2.5">
                         <div
                           className={`flex h-10 w-10 shrink-0 items-center justify-center border ${
                             claimable
@@ -953,7 +953,7 @@ export function TownTrophyHallModal({
                           </div>
                           <p
                             title={def.desc}
-                            className="mt-0.5 line-clamp-1 text-xs text-[#6b6052]"
+                            className="mt-0.5 line-clamp-2 text-xs leading-snug text-[#6b6052]"
                           >
                             {def.desc}
                           </p>

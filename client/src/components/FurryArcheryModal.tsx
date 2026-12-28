@@ -2650,7 +2650,7 @@ export function FurryArcheryModal({
           pushVfx(st, 'jumpSmoke', arrow.x, GROUND_Y + 2, '#22c55e', '#bbf7d0', 0.72, 0.28);
           playSfx(() => soundEngine.playHit());
           hudDirty = true;
-        } else if (arrow.x > CANVAS_W + 40 || arrow.x < -40 || arrow.y < -260 || arrow.age > 5) {
+        } else if (arrow.x > CANVAS_W + 40 || arrow.x < -40 || arrow.y < -600 || arrow.age > 5) {
           arrow.state = 'gone';
           if (!arrow.scoredTarget && arrow.pierceCount === 0) {
             st.streak = 0;

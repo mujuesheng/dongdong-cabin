@@ -480,8 +480,8 @@ export function PixelCanvasStudioModal({
       const next = !prev;
       showToast(
         next
-          ? '镜像对称已开启 [M] · 画笔与橡皮将沿中轴水平镜像'
-          : '镜像对称已关闭 [M]',
+          ? '镜像对称已开启 · 画笔与橡皮将沿中轴水平镜像'
+          : '镜像对称已关闭',
         'info',
         'decor'
       );
@@ -1334,17 +1334,17 @@ export function PixelCanvasStudioModal({
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Warm Artist-Easel Header (strictly single-line) */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <div className="hidden h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] sm:flex">
               <PixelUiIcon name="decor" size={16} />
             </div>
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-lg">
                 像素画板工坊
               </h2>
               {!firstRewardClaimed && (
-                <span className="px-badge shrink-0 tabular-nums">
+                <span className="px-badge shrink-0 !px-1.5 !text-[10px] sm:!text-[10.5px] tabular-nums">
                   <PixelUiIcon name="sparkle" size={12} />
                   <span>首画 +15</span>
                   <PixelUiIcon name="honey" size={12} />
@@ -1489,7 +1489,7 @@ export function PixelCanvasStudioModal({
                   <FlipHorizontal2 className="h-3.5 w-3.5" />
                   <span>镜像对称</span>
                   <span
-                    className={`border px-1 text-[10px] leading-tight ${
+                    className={`hidden border px-1 text-[10px] leading-tight md:inline [@media(pointer:coarse)]:hidden ${
                       mirrorMode
                         ? 'border-[#881337] bg-[#881337] text-[#fff1f2]'
                         : 'border-[var(--px-ink)] bg-[#381e0c]/15 text-[var(--px-btn-fg)]'
@@ -1604,13 +1604,22 @@ export function PixelCanvasStudioModal({
                 </div>
                 <div className="mt-1.5 flex w-full max-w-[460px] shrink-0 items-center justify-between gap-2 text-[11px] font-bold text-[#4a2612] [[data-px-fullscreen=true]_&]:max-w-full">
                   <span className="truncate tabular-nums">
-                    {hoverCell
-                      ? `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})${
-                          mirrorMode && tool !== 'eyedropper'
-                            ? ` · 镜像 (${MURAL_SIZE - hoverCell.col}, ${hoverCell.row + 1})`
-                            : ''
-                        }`
-                      : '左键拖拽绘制 · 右键速擦 · 按 M 切换镜像对称'}
+                    {hoverCell ? (
+                      `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})${
+                        mirrorMode && tool !== 'eyedropper'
+                          ? ` · 镜像 (${MURAL_SIZE - hoverCell.col}, ${hoverCell.row + 1})`
+                          : ''
+                      }`
+                    ) : (
+                      <>
+                        <span className="md:hidden [@media(pointer:coarse)]:inline">
+                          点按拖拽绘制 · 点上方切换工具
+                        </span>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          左键拖拽绘制 · 右键速擦 · 按 M 切换镜像对称
+                        </span>
+                      </>
+                    )}
                   </span>
                   <span className="shrink-0 tabular-nums">
                     已绘 {paintedPixelCount} / {MURAL_CELL_COUNT}
@@ -1781,8 +1790,8 @@ export function PixelCanvasStudioModal({
                 </div>
               </div>
 
-              {/* Pinned Compact Action Footer (always visible without offscreen fold) */}
-              <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5">
+              {/* Compact Action Footer (in-flow on <lg, pinned via flex column on lg+) */}
+              <div className="flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5">
                 <button
                   type="button"
                   onClick={handleSaveToWall}

@@ -21,7 +21,11 @@ const CLIENT_DIST_STEAM = path.resolve(__dirname, '../client/dist-steam');
 const CLIENT_PUBLIC_BGM = path.resolve(__dirname, '../client/public/bgm');
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3001;
+const parsedPort = Number(process.env.PORT);
+const PORT =
+  Number.isInteger(parsedPort) && parsedPort >= 1 && parsedPort <= 65535
+    ? parsedPort
+    : 3001;
 
 app.disable('x-powered-by');
 app.use((_req, res, next) => {
@@ -366,6 +370,16 @@ app.use((err, req, res, next) => {
 const server = app.listen(PORT, () => {
   console.log(`\n📚 学习版（东东的小屋）: http://localhost:${PORT}/`);
   console.log(`🐾 游戏版（福瑞小镇 · Steam预览）: http://localhost:${PORT}/steam/`);
+});
+
+server.on('error', (err) => {
+  console.error('[Server] Listen error:', err);
+  try {
+    db.close();
+  } catch {
+    // Ignore DB close error on startup bind failure
+  }
+  process.exit(1);
 });
 
 let isShuttingDown = false;

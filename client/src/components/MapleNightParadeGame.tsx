@@ -1765,12 +1765,14 @@ export function MapleNightParadeGame({
   // ---- Auto-record every active dialogue beat into Story Backlog ----
   useEffect(() => {
     if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
-    const speaker =
-      currentBeat.speakerId === 'player'
-        ? playerDisplayName
-        : currentBeat.speakerName || '旁白';
-    const speakerId =
-      currentBeat.speakerId === 'player' || currentBeat.speakerId === 'narrator'
+    const isPlayer = currentBeat.speakerId === 'player';
+    const isNarrator = currentBeat.speakerId === 'narrator';
+    const speaker = isPlayer
+      ? playerDisplayName
+      : currentBeat.speakerName || '旁白';
+    const speakerId = isPlayer
+      ? resolvePlayerPortraitSpeakerId(character.species)
+      : isNarrator
         ? undefined
         : currentBeat.speakerId;
     pushBacklogEntry({
@@ -1781,6 +1783,7 @@ export function MapleNightParadeGame({
       tag: 'dialogue',
     });
   }, [
+    character.species,
     currentBeat,
     currentChapter.pillLabel,
     currentScene.name,

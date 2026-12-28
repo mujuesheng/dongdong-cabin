@@ -654,10 +654,10 @@ export function PixelCabinExterior({
         )}
         {hovered === 'dongdong' && (
           <g pointerEvents="none">
-            <rect x="108" y="112" width="52" height="10" fill="#593318" />
-            <rect x="109" y="113" width="50" height="8" fill="#fef3c7" />
+            <rect x="105" y="112" width="58" height="10" fill="#593318" />
+            <rect x="106" y="113" width="56" height="8" fill="#fef3c7" />
             <text x="134" y="118.5" textAnchor="middle" fontSize="4.5" fontWeight="bold" fill="#593318">
-              ✦ 点击换装 / 捏人
+              ✦ 点击打开魔法穿衣镜
             </text>
           </g>
         )}
@@ -698,11 +698,11 @@ export function PixelCabinExterior({
             soundEngine.playClick();
             onOpenStudio('character');
           }}
-          title="换装 / 捏人 / 图片转像素小人"
+          title="魔法穿衣镜 · 切换福瑞物种与 7 套专属时装"
           className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black"
         >
           <Sparkles className="h-3.5 w-3.5 text-amber-700" />
-          <span className="hidden sm:inline">换装捏人</span>
+          <span className="hidden sm:inline">魔法换装</span>
         </button>
 
         <button

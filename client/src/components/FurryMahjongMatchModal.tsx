@@ -1859,7 +1859,14 @@ export function FurryMahjongMatchModal({
 
   const handleTileClick = useCallback(
     (tile: BoardTile) => {
-      if (status !== 'playing' || tile.removed || matchingIds !== null) return;
+      if (
+        status !== 'playing' ||
+        tile.removed ||
+        matchingIds !== null ||
+        pendingMatchRef.current !== null
+      ) {
+        return;
+      }
 
       if (!freeTileIds.has(tile.tileId)) {
         soundEngine.playHit();
@@ -1989,6 +1996,9 @@ export function FurryMahjongMatchModal({
           nextScore,
           nextMaxCombo,
         };
+        if (popTimerRef.current !== null) {
+          window.clearTimeout(popTimerRef.current);
+        }
         popTimerRef.current = window.setTimeout(() => {
           flushPendingMatch();
         }, MATCH_POP_MS);
@@ -2018,7 +2028,7 @@ export function FurryMahjongMatchModal({
   );
 
   const handleHint = useCallback(() => {
-    if (status !== 'playing' || matchingIds !== null) return;
+    if (status !== 'playing' || matchingIds !== null || pendingMatchRef.current !== null) return;
     if (availablePairs.length === 0) {
       soundEngine.playHit();
       showToast(
@@ -2047,7 +2057,13 @@ export function FurryMahjongMatchModal({
   }, [status, matchingIds, availablePairs, shufflesLeft, showToast, emitTileElectric]);
 
   const handleShuffle = useCallback(() => {
-    if ((status !== 'playing' && status !== 'deadlock') || matchingIds !== null) return;
+    if (
+      (status !== 'playing' && status !== 'deadlock') ||
+      matchingIds !== null ||
+      pendingMatchRef.current !== null
+    ) {
+      return;
+    }
     if (shufflesLeft <= 0) {
       soundEngine.playHit();
       showToast('本局洗牌次数已用完！');
@@ -2081,6 +2097,7 @@ export function FurryMahjongMatchModal({
     if (
       (status !== 'playing' && status !== 'deadlock') ||
       matchingIds !== null ||
+      pendingMatchRef.current !== null ||
       undoStack.length === 0
     ) {
       return;

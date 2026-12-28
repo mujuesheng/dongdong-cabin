@@ -387,10 +387,11 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       activeSpeakerId,
       castSpeakers,
     });
-    return () => {
-      setActiveStoryCutscene(null);
-    };
   }, [open, quest.id, activeSpeakerId, castSpeakers]);
+
+  useEffect(() => () => {
+    setActiveStoryCutscene(null);
+  }, []);
 
   useEffect(() => {
     if (!open || finished || !formattedText) return;

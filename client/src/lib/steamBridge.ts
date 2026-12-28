@@ -418,6 +418,8 @@ export async function pushSteamCloudBackup(
     return false;
   }
 
+  // Note: exportCompactSyncCode only exports the active slot's live keys (excluding slot envelopes),
+  // so both getActiveSaveSlotMeta().empty AND !hasAnyPopulatedSaveSlot() must block overwriting Steam Cloud.
   const allowEmpty = Boolean(opts?.forceEmpty) && !prepareQuitDispatching;
   if (!allowEmpty && (getActiveSaveSlotMeta().empty || !hasAnyPopulatedSaveSlot())) {
     lastSteamCloudError = 'EMPTY_INSTALL';

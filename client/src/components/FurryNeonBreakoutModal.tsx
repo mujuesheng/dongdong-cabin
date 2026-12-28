@@ -2457,10 +2457,14 @@ export function FurryNeonBreakoutModal({
             playSfx('click');
           }
 
-          // Anti-infinite-loop gentle vertical nudge if ball bounces 12x without hitting bricks
+          // Anti-infinite-loop escape for both near-vertical (wall <-> bumper) and near-horizontal loops
           if (ball.staleBounces >= 12) {
             ball.staleBounces = 0;
-            ball.vy += ball.vy > 0 ? 45 : -45;
+            if (Math.abs(ball.vx) < targetSpeed * 0.25) {
+              ball.vx += (ball.x < CANVAS_W * 0.5 ? 1 : -1) * 65;
+            } else {
+              ball.vy += ball.vy > 0 ? 45 : -45;
+            }
             normalizeBallVelocity(ball, targetSpeed);
           }
 
@@ -2535,7 +2539,11 @@ export function FurryNeonBreakoutModal({
             const dx = ball.x - closestX;
             const dy = ball.y - closestY;
             if (dx * dx + dy * dy <= ball.radius * ball.radius) {
-              ball.staleBounces = 0;
+              if (brick.indestructible) {
+                ball.staleBounces += 1;
+              } else {
+                ball.staleBounces = 0;
+              }
 
               const dmg = isFire ? 2 : 1;
               // Fireball tears straight through any non-boss destructible brick it one-shots without bouncing!
@@ -2558,6 +2566,15 @@ export function FurryNeonBreakoutModal({
                   ball.y += overlapTop < overlapBottom ? -minVert - 0.5 : minVert + 0.5;
                 }
                 normalizeBallVelocity(ball, targetSpeed);
+                if (brick.indestructible && ball.staleBounces >= 12) {
+                  ball.staleBounces = 0;
+                  if (Math.abs(ball.vx) < targetSpeed * 0.25) {
+                    ball.vx += (ball.x < CANVAS_W * 0.5 ? 1 : -1) * 65;
+                  } else {
+                    ball.vy += ball.vy > 0 ? 45 : -45;
+                  }
+                  normalizeBallVelocity(ball, targetSpeed);
+                }
               }
 
               damageBrick(brick, dmg);

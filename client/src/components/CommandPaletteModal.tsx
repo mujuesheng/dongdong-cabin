@@ -602,7 +602,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:studio',
     kind: 'action',
     actionId: 'studio',
-    title: '角色与宠物捏脸工坊',
+    title: '魔法穿衣镜 · 角色与萌宠工坊',
     subtitle: '自由定制角色与伙伴宠物，支持 256×256 像素头像导出 PNG 与随机盲盒造型',
     category: '系统工具',
     primaryAliases: ['穿衣镜', 'chuanyijing', '试衣间', '衣柜', '宠物工坊', '捏脸', '换装'],
