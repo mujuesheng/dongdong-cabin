@@ -176,10 +176,12 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   );
   const [, setSyncTick] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed());
-  const [isCompactHeight, setIsCompactHeight] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.innerHeight <= 460,
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.innerHeight <= 460 || window.innerWidth < 768),
   );
-  const autoCompactZone = compactIndoor || currentZone === 'farm' || isCompactHeight;
+  const autoCompactZone = compactIndoor || currentZone === 'farm' || isCompactViewport;
   const [zoneCompactExpanded, setZoneCompactExpanded] = useState<boolean>(false);
   const effectiveCollapsed = autoCompactZone ? !zoneCompactExpanded : collapsed;
   const [titleScreenActive, setTitleScreenActive] = useState<boolean>(() =>
@@ -263,7 +265,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onResize = () => {
-      setIsCompactHeight(window.innerHeight <= 460);
+      setIsCompactViewport(window.innerHeight <= 460 || window.innerWidth < 768);
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -438,8 +440,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
             ? '室内自动收起以避让门户热区 · 点击展开'
             : currentZone === 'farm'
               ? '农场自动收起以避让选种耕作栏 · 点击展开'
-              : isCompactHeight
-                ? '横屏紧凑视口自动收起 · 点击展开'
+              : isCompactViewport
+                ? '紧凑视口自动收起 · 点击展开'
                 : '点击展开主线追踪卡片',
         ].join('\n')
       : '点击展开主线追踪';

@@ -1587,7 +1587,10 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 </span>
                 <span className="flex items-center gap-0.5 text-[10px] font-bold text-[#7c4b22]">
                   <RotateCcw className="h-2.5 w-2.5" />
-                  点我重开 (R)
+                  <span>
+                    点我重开
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (R)</span>
+                  </span>
                 </span>
               </div>
             </button>
@@ -1629,7 +1632,10 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 }`}
               >
                 <Flag className="h-3.5 w-3.5" />
-                <span>{flagMode ? '插旗模式：开启 (F)' : '插旗模式 (F)'}</span>
+                <span>
+                  {flagMode ? '插旗模式：开启' : '插旗模式'}
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (F)</span>
+                </span>
               </button>
 
               {/* Safety Radar Hint Button */}
@@ -1668,14 +1674,19 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   {statusTip}
                 </span>
               ) : (
-                <span>
-                  首击必安全 · 左键翻开 · 右键循环{' '}
-                  <strong className="inline-flex items-center gap-0.5 align-middle text-[#991b1b]">
-                    <Flag className="inline h-3 w-3" />
-                    <span>/?</span>
-                  </strong>{' '}
-                  · 点已翻数字连开
-                </span>
+                <>
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                    首击必安全 · 左键翻开 · 右键循环{' '}
+                    <strong className="inline-flex items-center gap-0.5 align-middle text-[#991b1b]">
+                      <Flag className="inline h-3 w-3" />
+                      <span>/?</span>
+                    </strong>{' '}
+                    · 点已翻数字连开
+                  </span>
+                  <span className="inline md:hidden [@media(pointer:coarse)]:inline">
+                    首击必安全 · 点格翻开 · 切插旗标雷 · 点数字连开
+                  </span>
+                </>
               )}
             </div>
           </div>

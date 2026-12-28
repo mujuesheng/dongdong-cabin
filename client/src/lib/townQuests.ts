@@ -706,7 +706,8 @@ function createFreshDailyRecord(todayKey: string, now: Date = new Date()): Store
       ? toSafeNonNegInt(townMeta.dailyGachaSpins, 0)
       : 0;
   const hasEquippedBentoToday =
-    loopState.equippedMealBuffId !== null || loopState.lastMealEquippedDate === todayKey;
+    loopState.lastMealEquippedDate === todayKey ||
+    (loopState.equippedMealBuffId !== null && !loopState.lastMealEquippedDate);
 
   // Credit actions already completed earlier today before the board was opened
   const adjustedBaseline: DailyQuestBaseline = {

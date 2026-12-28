@@ -719,7 +719,8 @@ interface PendingWheelRecoveryResult {
 /**
  * Auto-settles any uncollected lucky wheel payout persisted in `dongdong_daily_fortune_v1`
  * (e.g. after a hard crash, tab kill, quota retry, or switching back to a save slot).
- * Only clears `pendingWheelCoins` once `tryAddTownHoneyCoins` succeeds.
+ * Persists the cleared state BEFORE crediting the wallet and rolls back if wallet write fails,
+ * preventing infinite coin duplication on storage quota errors.
  */
 function settleStoredPendingWheelReward(): PendingWheelRecoveryResult | null {
   const latest = loadDailyFortuneState();
@@ -727,10 +728,30 @@ function settleStoredPendingWheelReward(): PendingWheelRecoveryResult | null {
   if (pendingCoins <= 0) return null;
 
   const label = latest.pendingWheelLabel ?? `+${pendingCoins} 蜜罐币`;
+  const nextState: DailyFortuneStorageState = {
+    lastFreeDate: latest.lastFreeDate,
+    lastFreeSpinDate: latest.lastFreeSpinDate,
+    extraSpinsDate: latest.extraSpinsDate,
+    extraSpinsUsed: latest.extraSpinsUsed,
+    streakDays: latest.streakDays,
+    todayLot: latest.todayLot,
+    totalSpins: latest.totalSpins + 1,
+    pendingWheelCoins: 0,
+  };
+  if (!saveDailyFortuneState(nextState)) {
+    return {
+      settled: false,
+      coinsAwarded: 0,
+      label,
+      coinsTotal: getTownHoneyCoins(),
+      state: latest,
+    };
+  }
   const creditRes = tryAddTownHoneyCoins(pendingCoins, {
     skipArcadeMultiplier: true,
   });
   if (!creditRes.ok) {
+    saveDailyFortuneState(latest);
     return {
       settled: false,
       coinsAwarded: 0,
@@ -740,16 +761,6 @@ function settleStoredPendingWheelReward(): PendingWheelRecoveryResult | null {
     };
   }
 
-  const nextState: DailyFortuneStorageState = {
-    lastFreeDate: latest.lastFreeDate,
-    lastFreeSpinDate: latest.lastFreeSpinDate,
-    extraSpinsDate: latest.extraSpinsDate,
-    extraSpinsUsed: latest.extraSpinsUsed,
-    streakDays: latest.streakDays,
-    todayLot: latest.todayLot,
-    totalSpins: latest.totalSpins + 1,
-  };
-  saveDailyFortuneState(nextState);
   return {
     settled: true,
     coinsAwarded: creditRes.appliedDelta,
@@ -1501,8 +1512,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const lastFrameTimeRef = useRef<number>(0);
 
   const todayStr = getTodayDateStr();
-  const hasDrawnToday =
-    fortuneState.lastFreeDate === todayStr && fortuneState.todayLot !== null;
+  const hasDrawnToday = fortuneState.lastFreeDate === todayStr;
   const hasFreeSpinToday = fortuneState.lastFreeSpinDate !== todayStr;
 
   const effectiveStreakPreview = useMemo(() => {
@@ -1592,24 +1602,30 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       let creditFailed = false;
 
       if (pendingCoins > 0) {
-        const creditRes = tryAddTownHoneyCoins(pendingCoins, {
-          skipArcadeMultiplier: true,
-        });
-        if (!creditRes.ok) {
+        const candidateNextState: DailyFortuneStorageState = {
+          lastFreeDate: latest.lastFreeDate,
+          lastFreeSpinDate: latest.lastFreeSpinDate,
+          extraSpinsDate: latest.extraSpinsDate,
+          extraSpinsUsed: latest.extraSpinsUsed,
+          streakDays: latest.streakDays,
+          todayLot: latest.todayLot,
+          totalSpins: latest.totalSpins + 1,
+          pendingWheelCoins: 0,
+        };
+        if (!saveDailyFortuneState(candidateNextState)) {
           creditFailed = true;
-          updatedCoins = creditRes.coins;
         } else {
-          updatedCoins = creditRes.coins;
-          nextState = {
-            lastFreeDate: latest.lastFreeDate,
-            lastFreeSpinDate: latest.lastFreeSpinDate,
-            extraSpinsDate: latest.extraSpinsDate,
-            extraSpinsUsed: latest.extraSpinsUsed,
-            streakDays: latest.streakDays,
-            todayLot: latest.todayLot,
-            totalSpins: latest.totalSpins + 1,
-          };
-          saveDailyFortuneState(nextState);
+          const creditRes = tryAddTownHoneyCoins(pendingCoins, {
+            skipArcadeMultiplier: true,
+          });
+          if (!creditRes.ok) {
+            saveDailyFortuneState(latest);
+            creditFailed = true;
+            updatedCoins = creditRes.coins;
+          } else {
+            updatedCoins = creditRes.coins;
+            nextState = candidateNextState;
+          }
         }
       }
 
@@ -1996,7 +2012,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       const today = getTodayDateStr();
       const yesterday = getYesterdayDateStr();
       const current = loadDailyFortuneState();
-      if (current.lastFreeDate === today && current.todayLot !== null) {
+      if (current.lastFreeDate === today) {
         setFortuneState(current);
         setIsShaking(false);
         shakeTimerRef.current = null;

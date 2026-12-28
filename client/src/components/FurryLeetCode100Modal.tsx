@@ -1054,7 +1054,7 @@ export function FurryLeetCode100Modal({
         void handleRunJudge();
         return;
       }
-      if (e.key === 'Tab') {
+      if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         const ta = e.currentTarget;
         const start = ta.selectionStart;
@@ -1137,6 +1137,7 @@ export function FurryLeetCode100Modal({
         );
       if (isEditable(target) || isEditable(active)) {
         e.preventDefault();
+        e.stopPropagation();
         active?.blur();
         return;
       }
@@ -1269,6 +1270,7 @@ export function FurryLeetCode100Modal({
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
+            aria-label="搜索力扣热题"
             placeholder="搜索 #题号 / 标题 / 专题..."
             className="w-full border border-[#d8cebc] bg-[#fffdf8] py-1.5 pl-8 pr-7 text-xs text-[#1f1b16] placeholder:text-[#8a7f6f] focus:border-[#1e6b52] focus:outline-none"
           />
@@ -1288,6 +1290,7 @@ export function FurryLeetCode100Modal({
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value as 'all' | LeetCodeCategoryId)}
+          aria-label="按算法专题筛选题目"
           className="w-full border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1.5 text-xs font-medium text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
         >
           <option value="all">全部分类（15 大专题 · 100 题）</option>
@@ -1747,10 +1750,12 @@ export function FurryLeetCode100Modal({
 
                 {/* Quiet Editorial Coach Note */}
                 <div
-                  className={`flex items-center gap-1.5 border-l-2 px-2.5 py-1 text-xs leading-snug transition-colors ${coachState.cls}`}
+                  className={`flex items-start gap-1.5 border-l-2 px-2.5 py-1 text-xs leading-snug transition-colors ${coachState.cls}`}
                 >
                   <span className="shrink-0 font-semibold">陪学提示：</span>
-                  <span className="truncate">{coachState.text}</span>
+                  <span className="min-w-0 flex-1 break-words line-clamp-2" title={coachState.text}>
+                    {coachState.text}
+                  </span>
                 </div>
               </div>
 
@@ -2014,6 +2019,7 @@ export function FurryLeetCode100Modal({
                       <select
                         value={language}
                         onChange={(e) => handleLanguageChange(e.target.value as CodeLanguage)}
+                        aria-label="选择编程语言"
                         className="border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1 text-xs font-semibold text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
                       >
                         {LANG_OPTIONS.map((opt) => (
@@ -2081,6 +2087,7 @@ export function FurryLeetCode100Modal({
                       value={currentCode}
                       onChange={(e) => updateCode(e.target.value)}
                       onKeyDown={handleEditorKeyDown}
+                      aria-label="算法代码编辑器"
                       spellCheck={false}
                       autoCapitalize="off"
                       autoComplete="off"
@@ -2088,12 +2095,12 @@ export function FurryLeetCode100Modal({
                       className="lc-code-editor h-full w-full flex-1 resize-none border-0 bg-[#1f1d1a] p-3.5 [@media(max-height:540px)]:p-2.5 [[data-px-fullscreen=true]_&]:lg:p-4 [[data-px-fullscreen=true]_&]:lg:text-sm font-mono text-xs sm:text-[13px] leading-relaxed text-[#f4efe6] placeholder:text-[#8b8275] focus:outline-none"
                       placeholder="// 在此编写你的算法实现，支持 Tab 2 空格缩进、Ctrl+Enter 一键判题..."
                     />
-                    <div className="flex items-center justify-between border-t border-[#3d372f] bg-[#26231f] px-3.5 py-1.5 text-[11px] tabular-nums text-[#b8ae9e]">
-                      <span>
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#3d372f] bg-[#26231f] px-3.5 py-1.5 text-[11px] tabular-nums text-[#b8ae9e]">
+                      <span className="min-w-0 break-all">
                         函数/类入口：<code className="font-mono text-[#e8c589]">{currentProblem.funcName}</code> ·
                         测试用例数：<strong className="text-[#f4efe6]">{currentProblem.testCases.length}</strong>
                       </span>
-                      <span>Tab = 2空格 · 沙箱限时 2000ms</span>
+                      <span className="shrink-0">Tab 缩进 · Esc 退出编辑 · 限时 2000ms</span>
                     </div>
                   </div>
 

@@ -680,6 +680,23 @@
   overflow-x: auto;
 }
 
+@layer components {
+  @media (max-width: 639px) {
+    .editorial-surface .katex {
+      display: inline-block;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      vertical-align: middle;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .editorial-surface .katex-display > .katex {
+      display: block;
+    }
+  }
+}
+
 .px-modal .editorial-surface:not(.no-scrollbar)::-webkit-scrollbar,
 .px-modal .editorial-surface *:not(.no-scrollbar)::-webkit-scrollbar,
 .editorial-surface::-webkit-scrollbar,

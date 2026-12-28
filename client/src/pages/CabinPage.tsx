@@ -54,6 +54,9 @@ import {
   loadGameSettings,
   type GameSettings,
 } from '../lib/gameSettings';
+import { invalidateAnomalyTrainSaveCache } from '../lib/anomalyTrainData';
+import { invalidateIndoorPropsStoryCache } from '../lib/hiResIndoorProps';
+import { invalidateLivingWorldSnapshotCache } from '../lib/livingNpcSchedule';
 import { invalidateCustomMuralCache } from '../lib/pixelMural';
 import { soundEngine } from '../lib/sound';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -77,6 +80,7 @@ import {
   OPEN_MAIN_STORY_NODE_EVENT,
   getCurrentActiveStoryNode,
   getWorldZoneLockInfo,
+  invalidateMainStoryCache,
   isStoryNodeGateSatisfied,
   type StoryQuestNodeId,
   type StoryWorldAnchor,
@@ -85,7 +89,7 @@ import {
   OPEN_SIDE_QUEST_EVENT,
   type SideQuestId,
 } from '../lib/storyArcs/sideQuests';
-import { OPEN_LORE_PICKUP_EVENT } from '../lib/storyArcs/worldLoreEggs';
+import { OPEN_LORE_PICKUP_EVENT, invalidateWorldLoreCache } from '../lib/storyArcs/worldLoreEggs';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { MainStoryTrackerHud } from '../components/MainStoryTrackerHud';
 import { WorldLorePickupCard } from '../components/WorldLorePickupCard';
@@ -1392,45 +1396,58 @@ export function CabinPage() {
     void syncAchievementsToSteam();
   };
 
+  const isHandlingSaveSlotChangeRef = useRef(false);
+
   const handleSaveSlotChanged = (options?: {
     preservePause?: boolean;
     preserveBackup?: boolean;
   }) => {
-    clearSceneTransitionTimers();
-    pendingZoneRef.current = null;
-    setSceneTransition((prev) => (prev.phase === 'idle' ? prev : { ...prev, phase: 'idle' }));
-    invalidateGameSettingsCache();
-    invalidateCustomMuralCache();
-    setCharacter(loadOrCreateCharacter());
-    setPet(loadOrCreatePet());
-    setDecor(loadRoomDecor());
-    setExplored(loadExplorationProgress());
-    setDungeonKeybinds(loadKeybinds());
-    const nextSettings = loadGameSettings();
-    setAutoRealTimeSky(nextSettings.autoRealTimeSky);
-    if (nextSettings.autoRealTimeSky) {
-      setSkyMode(resolveRealTimeSkyMode());
-    }
-    zoneRef.current = 'yard';
-    previousZoneRef.current = 'yard';
-    lastZoneRef.current = 'yard';
-    setZone('yard');
-    closeAllTransientModals({
-      keepPause: options?.preservePause,
-      keepBackup: options?.preserveBackup,
-    });
-    setZoneLockToast(null);
-    setSaveSlotEpoch((n) => n + 1);
-    refreshAchievements();
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('furrytown:save-slot-changed'));
-      window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
-      window.dispatchEvent(
-        new CustomEvent('dongdong:season-changed', { detail: loadTownSeason() }),
-      );
-      window.dispatchEvent(
-        new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: nextSettings }),
-      );
+    if (isHandlingSaveSlotChangeRef.current) return;
+    isHandlingSaveSlotChangeRef.current = true;
+    try {
+      clearSceneTransitionTimers();
+      pendingZoneRef.current = null;
+      setSceneTransition((prev) => (prev.phase === 'idle' ? prev : { ...prev, phase: 'idle' }));
+      invalidateGameSettingsCache();
+      invalidateCustomMuralCache();
+      invalidateAnomalyTrainSaveCache();
+      invalidateMainStoryCache();
+      invalidateWorldLoreCache();
+      invalidateIndoorPropsStoryCache();
+      invalidateLivingWorldSnapshotCache();
+      setCharacter(loadOrCreateCharacter());
+      setPet(loadOrCreatePet());
+      setDecor(loadRoomDecor());
+      setExplored(loadExplorationProgress());
+      setDungeonKeybinds(loadKeybinds());
+      const nextSettings = loadGameSettings();
+      setAutoRealTimeSky(nextSettings.autoRealTimeSky);
+      if (nextSettings.autoRealTimeSky) {
+        setSkyMode(resolveRealTimeSkyMode());
+      }
+      zoneRef.current = 'yard';
+      previousZoneRef.current = 'yard';
+      lastZoneRef.current = 'yard';
+      setZone('yard');
+      closeAllTransientModals({
+        keepPause: options?.preservePause,
+        keepBackup: options?.preserveBackup,
+      });
+      setZoneLockToast(null);
+      setSaveSlotEpoch((n) => n + 1);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('furrytown:save-slot-changed'));
+        window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
+        window.dispatchEvent(
+          new CustomEvent('dongdong:season-changed', { detail: loadTownSeason() }),
+        );
+        window.dispatchEvent(
+          new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: nextSettings }),
+        );
+      }
+      refreshAchievements();
+    } finally {
+      isHandlingSaveSlotChangeRef.current = false;
     }
   };
 

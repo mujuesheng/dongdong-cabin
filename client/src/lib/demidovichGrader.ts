@@ -1458,6 +1458,69 @@ function stripConstantC(expr: string, allowVars: readonly string[]): { cleaned: 
 }
 
 /**
+ * Scans prose for unescaped `$$...$$` and `$...$` math segments while skipping escaped `\$`.
+ */
+function extractMathSegments(src: string): Array<{ expr: string; display: boolean }> {
+  const segments: Array<{ expr: string; display: boolean }> = [];
+  let i = 0;
+  const n = src.length;
+
+  while (i < n) {
+    if (src[i] === '\\') {
+      let bsEnd = i;
+      while (bsEnd < n && src[bsEnd] === '\\') bsEnd++;
+      if (bsEnd < n && src[bsEnd] === '$') {
+        i = (bsEnd - i) % 2 === 1 ? bsEnd + 1 : bsEnd;
+        continue;
+      }
+      i = bsEnd;
+      continue;
+    }
+
+    if (src[i] === '$') {
+      const isDisplay = i + 1 < n && src[i + 1] === '$';
+      const delimLen = isDisplay ? 2 : 1;
+      let j = i + delimLen;
+      let end = -1;
+
+      while (j < n) {
+        if (src[j] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (!isDisplay && src[j] === '\n') {
+          break;
+        }
+        if (isDisplay && src[j] === '$' && j + 1 < n && src[j + 1] === '$') {
+          end = j;
+          break;
+        }
+        if (!isDisplay && src[j] === '$') {
+          end = j;
+          break;
+        }
+        j++;
+      }
+
+      if (end > i + delimLen) {
+        const expr = src.slice(i + delimLen, end);
+        if (expr.trim()) {
+          segments.push({ expr, display: isDisplay });
+        }
+        i = end + delimLen;
+        continue;
+      }
+      i += delimLen;
+      continue;
+    }
+
+    i++;
+  }
+
+  return segments;
+}
+
+/**
  * Extracts the student's final candidate mathematical expression from multi-line LaTeX.
  */
 export function extractCandidateAnswer(submission: string): string {
@@ -1489,13 +1552,13 @@ export function extractCandidateAnswer(submission: string): string {
   if (conclusionMatches.length > 0) {
     const lastMatch = conclusionMatches[conclusionMatches.length - 1];
     const matchEnd = (lastMatch.index ?? 0) + lastMatch[0].length;
-    const hasLaterMathBlock = /\$\$[\s\S]+?\$\$|\$[^$\n]+\$/.test(trimmed.slice(matchEnd));
+    const hasLaterMathBlock = extractMathSegments(trimmed.slice(matchEnd)).length > 0;
     if (!hasLaterMathBlock) {
       const lastLine = lastMatch[1].trim();
-      // Prefer the last $...$ block inside that line if present
-      const mathBlocks = [...lastLine.matchAll(/\$\$?([^$]+)\$\$?/g)];
+      // Prefer the last unescaped $...$ block inside that line if present
+      const mathBlocks = extractMathSegments(lastLine);
       const candidateRaw =
-        mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1][1] : lastLine;
+        mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1].expr : lastLine;
       const strippedRaw = stripTrailingDomainQualifier(
         stripTrailingPunctuation(stripLatexEnvironments(candidateRaw))
       );
@@ -1509,15 +1572,15 @@ export function extractCandidateAnswer(submission: string): string {
   }
 
   // Priority 3: inspect the last math block / row first, then fall back to earlier relation rows
-  const allMathBlocks = [...trimmed.matchAll(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g)].flatMap((m) => {
-    if (m[1] !== undefined) {
-      const cleanedBlock = m[1].replace(LATEX_ENV_RE, ' ').trim();
+  const allMathBlocks = extractMathSegments(trimmed).flatMap((seg) => {
+    if (seg.display) {
+      const cleanedBlock = seg.expr.replace(LATEX_ENV_RE, ' ').trim();
       return cleanedBlock
         .split(/\\\\(?:\[[^\]]*\])?/)
         .map((row) => row.replace(/&/g, ' ').trim())
         .filter(Boolean);
     }
-    const inline = stripLatexEnvironments(m[2] ?? '');
+    const inline = stripLatexEnvironments(seg.expr);
     return inline ? [inline] : [];
   });
   const searchPool =
@@ -2108,7 +2171,7 @@ export async function gradeDemidovichSubmission(
 
   const controller = new AbortController();
   let timedOut = false;
-  const timeoutId = window.setTimeout(() => {
+  const timeoutId = globalThis.setTimeout(() => {
     timedOut = true;
     controller.abort();
   }, 22000);
@@ -2202,7 +2265,7 @@ export async function gradeDemidovichSubmission(
       aiNote: `外部 AI 请求失败（${reason}），已自动回退至本地符号数值引擎评阅`,
     };
   } finally {
-    window.clearTimeout(timeoutId);
+    globalThis.clearTimeout(timeoutId);
     signal?.removeEventListener('abort', onExternalAbort);
   }
 }

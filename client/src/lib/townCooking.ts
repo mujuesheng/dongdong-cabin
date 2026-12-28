@@ -511,11 +511,22 @@ function toSafeNonNegInt(value: unknown, fallback = 0): number {
   return Math.max(0, Math.floor(value));
 }
 
+const VALID_RECIPE_ID_SET = new Set<string>(COOKING_RECIPES.map((r) => r.id));
+
 function sanitizeCountMap(value: unknown): Record<string, number> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, number> = {};
   for (const [key, rawCount] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof key !== 'string' || !key) continue;
+    if (
+      typeof key !== 'string' ||
+      !key ||
+      key === '__proto__' ||
+      key === 'constructor' ||
+      key === 'prototype' ||
+      !VALID_RECIPE_ID_SET.has(key)
+    ) {
+      continue;
+    }
     const count = toSafeNonNegInt(rawCount, 0);
     if (count > 0) out[key] = count;
   }
@@ -827,8 +838,6 @@ function sanitizeMasteryStars(value: unknown): DishMasteryStars {
   if (value >= 2) return 2;
   return 1;
 }
-
-const VALID_RECIPE_ID_SET = new Set<string>(COOKING_RECIPES.map((r) => r.id));
 
 function sanitizeKitchenMasteryMap(value: unknown): KitchenMasteryMap {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};

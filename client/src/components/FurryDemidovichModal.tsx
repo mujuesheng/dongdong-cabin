@@ -411,6 +411,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const [difficultyFilter, setDifficultyFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
@@ -859,6 +862,23 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     }
   }, [grading, currentProblem, currentDraft, aiConfig, triggerCelebration, abortGrading]);
 
+  // Sync mobile/desktop drawer state across the 1024px breakpoint
+  useEffect(() => {
+    if (!open) return;
+    const onResize = () => {
+      const desktop = window.innerWidth >= 1024;
+      setIsDesktopViewport((prev) => {
+        if (prev !== desktop) {
+          setSidebarOpen(desktop);
+        }
+        return desktop;
+      });
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [open]);
+
   // Ctrl+Enter / Cmd+Enter shortcut to grade & Fullscreen-first Escape handling
   useEffect(() => {
     if (!open) return;
@@ -933,6 +953,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           );
         if (isEditable(target) || isEditable(active)) {
           e.preventDefault();
+          e.stopPropagation();
           active?.blur();
           return;
         }
@@ -1305,10 +1326,17 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     {aiConfig.mode === 'ai' && (
                       <div className="space-y-3 border-t border-[#e5ddd0] pt-3">
                         <div>
-                          <label className="mb-1.5 block text-xs font-semibold text-[#2a251f]">
+                          <div
+                            id="demidovich-ai-provider-label"
+                            className="mb-1.5 block text-xs font-semibold text-[#2a251f]"
+                          >
                             模型服务商预设
-                          </label>
-                          <div className="grid grid-cols-2 gap-1.5">
+                          </div>
+                          <div
+                            role="group"
+                            aria-labelledby="demidovich-ai-provider-label"
+                            className="grid grid-cols-2 gap-1.5"
+                          >
                             {(Object.keys(AI_PROVIDER_PRESETS) as AiProviderId[]).map((pid) => (
                               <button
                                 key={pid}
@@ -1330,10 +1358,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-[#2a251f]">
+                          <label
+                            htmlFor="demidovich-ai-apikey"
+                            className="mb-1 block text-xs font-semibold text-[#2a251f]"
+                          >
                             API Key（仅保存在本地浏览器 localStorage）
                           </label>
                           <input
+                            id="demidovich-ai-apikey"
                             type="password"
                             value={aiConfig.apiKey}
                             onChange={(e) => updateAiConfig({ apiKey: e.target.value })}
@@ -1344,10 +1376,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
                         <div className="grid grid-cols-1 gap-2.5">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-[#2a251f]">
+                            <label
+                              htmlFor="demidovich-ai-baseurl"
+                              className="mb-1 block text-xs font-semibold text-[#2a251f]"
+                            >
                               API Base URL
                             </label>
                             <input
+                              id="demidovich-ai-baseurl"
                               type="text"
                               value={aiConfig.baseUrl}
                               onChange={(e) => updateAiConfig({ baseUrl: e.target.value })}
@@ -1355,10 +1391,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-[#2a251f]">
+                            <label
+                              htmlFor="demidovich-ai-model"
+                              className="mb-1 block text-xs font-semibold text-[#2a251f]"
+                            >
                               Model 名称
                             </label>
                             <input
+                              id="demidovich-ai-model"
                               type="text"
                               value={aiConfig.model}
                               onChange={(e) => updateAiConfig({ model: e.target.value })}
@@ -1408,7 +1448,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 }
               }}
             >
-              <aside className="flex h-full w-[268px] max-w-[85vw] xl:w-[296px] [[data-px-fullscreen=true]_&]:lg:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc] shadow-lg lg:shadow-none">
+              <aside
+                role={!isDesktopViewport ? 'dialog' : undefined}
+                aria-modal={!isDesktopViewport ? true : undefined}
+                aria-label={!isDesktopViewport ? '吉米多维奇题单' : undefined}
+                className="flex h-full w-[268px] max-w-[85vw] xl:w-[296px] [[data-px-fullscreen=true]_&]:lg:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc] shadow-lg lg:shadow-none"
+              >
                 <div className="flex items-center justify-between border-b border-[#dfd6c5] bg-[#e9e0cf] px-3 py-2 lg:hidden">
                   <span className="text-xs font-bold text-[#1f1b16]">吉米多维奇题单</span>
                   <button
@@ -1428,6 +1473,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="搜索吉米多维奇题目"
                     placeholder="搜题号 № / 标题 / 考点标签..."
                     className="w-full border border-[#d8cebc] bg-[#fffdf8] py-1.5 pl-8 pr-2.5 text-xs text-[#1f1b16] placeholder:text-[#8a7f6f] outline-none focus:border-[#1e6b52]"
                   />
@@ -1930,6 +1976,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       ref={textareaRef}
                       value={currentDraft}
                       onChange={(e) => updateDraft(e.target.value)}
+                      aria-label="LaTeX 答题编辑器"
                       rows={4}
                       spellCheck={false}
                       placeholder={
@@ -2194,7 +2241,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           ) : (
                             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8c5a14]" />
                           )}
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1 overflow-x-auto">
                             <div
                               className={
                                 sr.hit ? 'font-semibold text-[#175440]' : 'font-semibold text-[#1f1b16]'
@@ -2227,9 +2274,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     <ul className="divide-y divide-[#ebe3d4] border-t border-[#ebe3d4] text-xs leading-relaxed text-[#2a251f]">
                       {(reportRendered?.suggestionsHtml ?? []).map((sugHtml, idx) => (
                         <li key={idx} className="flex items-start gap-2 py-2">
-                          <span className="font-bold text-[#8c5a14]">•</span>
+                          <span className="shrink-0 font-bold text-[#8c5a14]">•</span>
                           <span
-                            className="demi-katex-inline min-w-0"
+                            className="demi-katex-inline min-w-0 flex-1 overflow-x-auto"
                             dangerouslySetInnerHTML={{ __html: sugHtml }}
                           />
                         </li>
@@ -2248,8 +2295,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     <BookOpen className="h-4 w-4 text-[#1e6b52]" />
                     <span>标准分步解析 · {currentProblem.number}</span>
                   </div>
-                  <div className="demi-katex-sheet flex items-center gap-2 border border-[#a9cfc0] bg-[#e6f2ec] px-3 py-1 text-xs">
-                    <span className="font-semibold text-[#175440]">标准结论：</span>
+                  <div className="demi-katex-sheet flex max-w-full items-center gap-2 overflow-x-auto border border-[#a9cfc0] bg-[#e6f2ec] px-3 py-1 text-xs">
+                    <span className="shrink-0 font-semibold text-[#175440]">标准结论：</span>
                     <span
                       className="text-[#1f1b16]"
                       dangerouslySetInnerHTML={{ __html: answerRendered.html }}

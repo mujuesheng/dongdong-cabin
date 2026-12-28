@@ -57,7 +57,7 @@ export function GaokaoCheatCardBanner({
             <div className="text-[11px] font-semibold tracking-wider text-[#786c5c] mb-1">
               核心抓手
             </div>
-            <p className="text-[#1f1b16] leading-relaxed">
+            <p className="overflow-x-auto max-w-full text-[#1f1b16] leading-relaxed">
               <GaokaoRichText text={card.coreIdea} />
             </p>
           </div>
@@ -73,7 +73,7 @@ export function GaokaoCheatCardBanner({
                   <span className="shrink-0 text-xs font-semibold text-[#786c5c] tabular-nums w-4">
                     {idx + 1}.
                   </span>
-                  <span className="min-w-0 flex-1 leading-relaxed">
+                  <span className="min-w-0 flex-1 overflow-x-auto max-w-full leading-relaxed">
                     <GaokaoRichText text={formula} />
                   </span>
                 </li>
@@ -88,7 +88,7 @@ export function GaokaoCheatCardBanner({
             </div>
             <ul className="space-y-1 border-l-2 border-[#d49a95] pl-3 text-[13px] text-[#3a2a26]">
               {card.commonTraps.map((trap, idx) => (
-                <li key={idx} className="leading-relaxed">
+                <li key={idx} className="overflow-x-auto max-w-full leading-relaxed">
                   <GaokaoRichText text={trap} />
                 </li>
               ))}
@@ -98,7 +98,7 @@ export function GaokaoCheatCardBanner({
           {/* 3-Second Memory Chant */}
           <div className="border-t border-[#e3dac9] pt-2.5 flex items-baseline gap-2 text-[13px]">
             <span className="shrink-0 text-[11px] font-semibold text-[#8c5a14]">三秒口诀</span>
-            <span className="font-medium text-[#2c2214]">
+            <span className="min-w-0 flex-1 overflow-x-auto max-w-full font-medium text-[#2c2214]">
               <GaokaoRichText text={card.memoryChant} />
             </span>
           </div>
@@ -167,7 +167,7 @@ export function GaokaoDeepExplanationCard({
           <span className="shrink-0 text-[11px] font-semibold tracking-wider text-[#786c5c]">
             模型
           </span>
-          <span className="font-semibold text-[#1f1b16]">
+          <span className="min-w-0 flex-1 overflow-x-auto max-w-full font-semibold text-[#1f1b16]">
             <GaokaoRichText text={question.modelTag} />
           </span>
         </div>
@@ -183,7 +183,7 @@ export function GaokaoDeepExplanationCard({
                 <span className="shrink-0 text-xs font-semibold text-[#1e6b52] tabular-nums w-4">
                   {idx + 1}.
                 </span>
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 overflow-x-auto max-w-full">
                   <GaokaoRichText text={step} />
                 </span>
               </li>
@@ -196,7 +196,7 @@ export function GaokaoDeepExplanationCard({
           <div className="text-[11px] font-semibold tracking-wider text-[#a93838] mb-1">
             排错与易错点
           </div>
-          <p className="border-l-2 border-[#d49a95] pl-3 leading-relaxed text-[#3a2a26]">
+          <p className="border-l-2 border-[#d49a95] pl-3 overflow-x-auto max-w-full leading-relaxed text-[#3a2a26]">
             <GaokaoRichText text={question.pitfalls} />
           </p>
         </div>
@@ -206,7 +206,7 @@ export function GaokaoDeepExplanationCard({
           <div className="text-[11px] font-semibold tracking-wider text-[#1e6b52] mb-1">
             结论与口诀
           </div>
-          <p className="border-l-2 border-[#1e6b52] pl-3 font-medium leading-relaxed text-[#1a3a2f]">
+          <p className="border-l-2 border-[#1e6b52] pl-3 overflow-x-auto max-w-full font-medium leading-relaxed text-[#1a3a2f]">
             <GaokaoRichText text={question.takeaway} />
           </p>
         </div>

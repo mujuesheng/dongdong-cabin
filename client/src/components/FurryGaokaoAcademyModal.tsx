@@ -188,25 +188,40 @@ function loadSave(): GaokaoAcademySave {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<GaokaoAcademySave>;
+    const parsedRaw: unknown = JSON.parse(raw);
+    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) return base;
+    const parsed = parsedRaw as Partial<GaokaoAcademySave>;
     const today = getTodayKey();
     const sameDay = parsed.dailyDate === today;
+
+    const sanitizeIdList = (val: unknown): string[] => {
+      if (!Array.isArray(val)) return [];
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of val) {
+        if (typeof item === 'string' && item.length > 0 && !seen.has(item)) {
+          seen.add(item);
+          out.push(item);
+        }
+      }
+      return out;
+    };
+    const clampNonNegInt = (val: unknown): number =>
+      typeof val === 'number' && Number.isFinite(val) ? Math.max(0, Math.floor(val)) : 0;
+
+    const streak = clampNonNegInt(parsed.streak);
+    const bestStreak = Math.max(streak, clampNonNegInt(parsed.bestStreak));
+
     return {
-      readChapterIds: Array.isArray(parsed.readChapterIds) ? parsed.readChapterIds : [],
-      masteredQuestionIds: Array.isArray(parsed.masteredQuestionIds)
-        ? parsed.masteredQuestionIds
-        : [],
-      wrongQuestionIds: Array.isArray(parsed.wrongQuestionIds) ? parsed.wrongQuestionIds : [],
-      claimedChapterChestIds: Array.isArray(parsed.claimedChapterChestIds)
-        ? parsed.claimedChapterChestIds
-        : [],
-      xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, parsed.xp) : 0,
-      streak: typeof parsed.streak === 'number' ? Math.max(0, parsed.streak) : 0,
-      bestStreak: typeof parsed.bestStreak === 'number' ? Math.max(0, parsed.bestStreak) : 0,
-      bossesDefeated:
-        typeof parsed.bossesDefeated === 'number' ? Math.max(0, parsed.bossesDefeated) : 0,
-      blitzCompleted:
-        typeof parsed.blitzCompleted === 'number' ? Math.max(0, parsed.blitzCompleted) : 0,
+      readChapterIds: sanitizeIdList(parsed.readChapterIds),
+      masteredQuestionIds: sanitizeIdList(parsed.masteredQuestionIds),
+      wrongQuestionIds: sanitizeIdList(parsed.wrongQuestionIds),
+      claimedChapterChestIds: sanitizeIdList(parsed.claimedChapterChestIds),
+      xp: clampNonNegInt(parsed.xp),
+      streak,
+      bestStreak,
+      bossesDefeated: clampNonNegInt(parsed.bossesDefeated),
+      blitzCompleted: clampNonNegInt(parsed.blitzCompleted),
       chosenPlan:
         parsed.chosenPlan === 'plan30' ||
         parsed.chosenPlan === 'plan60' ||
@@ -214,20 +229,11 @@ function loadSave(): GaokaoAcademySave {
           ? parsed.chosenPlan
           : 'plan30',
       dailyDate: today,
-      dailyReadCount: sameDay && typeof parsed.dailyReadCount === 'number' ? parsed.dailyReadCount : 0,
-      dailyQuizCount: sameDay && typeof parsed.dailyQuizCount === 'number' ? parsed.dailyQuizCount : 0,
-      dailyReviewCount:
-        sameDay && typeof parsed.dailyReviewCount === 'number' ? parsed.dailyReviewCount : 0,
-      dailyRewardedRunCount:
-        sameDay &&
-        typeof parsed.dailyRewardedRunCount === 'number' &&
-        Number.isFinite(parsed.dailyRewardedRunCount)
-          ? Math.max(0, Math.floor(parsed.dailyRewardedRunCount))
-          : 0,
-      dailyReviewXpQuestionIds:
-        sameDay && Array.isArray(parsed.dailyReviewXpQuestionIds)
-          ? parsed.dailyReviewXpQuestionIds.filter((x): x is string => typeof x === 'string')
-          : [],
+      dailyReadCount: sameDay ? clampNonNegInt(parsed.dailyReadCount) : 0,
+      dailyQuizCount: sameDay ? clampNonNegInt(parsed.dailyQuizCount) : 0,
+      dailyReviewCount: sameDay ? clampNonNegInt(parsed.dailyReviewCount) : 0,
+      dailyRewardedRunCount: sameDay ? clampNonNegInt(parsed.dailyRewardedRunCount) : 0,
+      dailyReviewXpQuestionIds: sameDay ? sanitizeIdList(parsed.dailyReviewXpQuestionIds) : [],
       dailyRewardClaimedDate:
         typeof parsed.dailyRewardClaimedDate === 'string' ? parsed.dailyRewardClaimedDate : '',
     };
@@ -622,7 +628,18 @@ export function FurryGaokaoAcademyModal({
     setBlitzSelectedOpt(null);
     setWrongBattleActive(false);
     setWrongBattleSelected(null);
-    if (!open) return;
+    if (!open) {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+        victoryTimerRef.current = null;
+      }
+      setToastMsg(null);
+      return;
+    }
     const loaded = loadSave();
     saveRef.current = loaded;
     setSave(loaded);
@@ -1001,23 +1018,11 @@ export function FurryGaokaoAcademyModal({
         setBattleCorrect(nextCorrect);
         setBossHp(nextHp);
 
-        let instantCoins = 0;
-        let instantXp = 0;
-        if (isNewMastery) {
-          const reward = getFirstMasteryReward(currentBattleQuestion.difficulty);
-          instantCoins = reward.coins;
-          instantXp = reward.xp + (isCrit ? 5 : 0);
-        } else {
-          instantXp =
-            getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP
-              ? isCrit
-                ? 10
-                : 6
-              : 0;
-        }
-
         // Persist mastery transactionally with coin payout to prevent double-claim
         if (isNewMastery) {
+          const reward = getFirstMasteryReward(currentBattleQuestion.difficulty);
+          const instantCoins = reward.coins;
+          const instantXp = reward.xp + (isCrit ? 5 : 0);
           const res = commitRewardedSave(
             (prev) => {
               const fresh = !prev.masteredQuestionIds.includes(currentBattleQuestion.id);
@@ -1042,15 +1047,29 @@ export function FurryGaokaoAcademyModal({
             setBattleInstantBonus(null);
           }
         } else {
-          updateSave((prev) => ({
-            ...prev,
-            xp: prev.xp + instantXp,
-            streak: prev.streak + 1,
-            bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-            wrongQuestionIds: prev.wrongQuestionIds.filter(
-              (id) => id !== currentBattleQuestion.id,
-            ),
-          }));
+          updateSave((prev) => {
+            const canGrantRepeat =
+              !prev.dailyReviewXpQuestionIds.includes(currentBattleQuestion.id);
+            const repeatXp =
+              canGrantRepeat && getTodayRewardedRuns(prev) < DAILY_REWARDED_RUN_CAP
+                ? isCrit
+                  ? 10
+                  : 6
+                : 0;
+            const nextStreak = canGrantRepeat ? prev.streak + 1 : prev.streak;
+            return {
+              ...prev,
+              xp: prev.xp + repeatXp,
+              streak: nextStreak,
+              bestStreak: Math.max(prev.bestStreak, nextStreak),
+              dailyReviewXpQuestionIds: canGrantRepeat
+                ? [...prev.dailyReviewXpQuestionIds, currentBattleQuestion.id]
+                : prev.dailyReviewXpQuestionIds,
+              wrongQuestionIds: prev.wrongQuestionIds.filter(
+                (id) => id !== currentBattleQuestion.id,
+              ),
+            };
+          });
           setBattleInstantBonus(null);
         }
 
@@ -1247,11 +1266,6 @@ export function FurryGaokaoAcademyModal({
         const firstMasteryReward = isNewMastery
           ? getFirstMasteryReward(currentBlitzQ.difficulty)
           : null;
-        const instantXp = firstMasteryReward
-          ? firstMasteryReward.xp
-          : getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP
-            ? 10
-            : 0;
 
         if (firstMasteryReward) {
           const res = commitRewardedSave(
@@ -1259,7 +1273,7 @@ export function FurryGaokaoAcademyModal({
               const fresh = !prev.masteredQuestionIds.includes(currentBlitzQ.id);
               return {
                 ...prev,
-                xp: prev.xp + instantXp,
+                xp: prev.xp + firstMasteryReward.xp,
                 streak: prev.streak + 1,
                 bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
                 masteredQuestionIds: fresh
@@ -1276,13 +1290,25 @@ export function FurryGaokaoAcademyModal({
             setBlitzInstantBonus(null);
           }
         } else {
-          updateSave((prev) => ({
-            ...prev,
-            xp: prev.xp + instantXp,
-            streak: prev.streak + 1,
-            bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-            wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
-          }));
+          updateSave((prev) => {
+            const canGrantRepeat =
+              !prev.dailyReviewXpQuestionIds.includes(currentBlitzQ.id);
+            const repeatXp =
+              canGrantRepeat && getTodayRewardedRuns(prev) < DAILY_REWARDED_RUN_CAP
+                ? 10
+                : 0;
+            const nextStreak = canGrantRepeat ? prev.streak + 1 : prev.streak;
+            return {
+              ...prev,
+              xp: prev.xp + repeatXp,
+              streak: nextStreak,
+              bestStreak: Math.max(prev.bestStreak, nextStreak),
+              dailyReviewXpQuestionIds: canGrantRepeat
+                ? [...prev.dailyReviewXpQuestionIds, currentBlitzQ.id]
+                : prev.dailyReviewXpQuestionIds,
+              wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
+            };
+          });
           setBlitzInstantBonus(null);
         }
 
@@ -1969,7 +1995,7 @@ export function FurryGaokaoAcademyModal({
                 </div>
 
                 {/* Chapter Drawer Trigger + Prev/Next + Mobile Toggle */}
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
                   <button
                     type="button"
                     aria-expanded={chapterDrawerOpen}
@@ -1977,7 +2003,7 @@ export function FurryGaokaoAcademyModal({
                       soundEngine.playClick();
                       setChapterDrawerOpen((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer max-w-[230px] sm:max-w-[290px] ${
+                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer min-w-0 flex-1 sm:flex-none sm:max-w-[290px] ${
                       chapterDrawerOpen
                         ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                         : 'border-[#d8cebc] bg-[#fffdf8] text-[#2a251f] hover:border-[#1e6b52]'
@@ -2055,7 +2081,12 @@ export function FurryGaokaoAcademyModal({
 
               {/* Collapsible Chapter Directory Sheet */}
               {chapterDrawerOpen && (
-                <div className="shrink-0 max-h-[58%] overflow-y-auto border-b border-[#cfc4b0] bg-[#f4eee2] px-4 py-3.5 shadow-md z-30 gk-pop">
+                <div
+                  role="dialog"
+                  aria-modal="false"
+                  aria-label="章节目录"
+                  className="shrink-0 max-h-[58%] overflow-y-auto border-b border-[#cfc4b0] bg-[#f4eee2] px-4 py-3.5 shadow-md z-30 gk-pop"
+                >
                   <div className="mb-2.5 flex items-center justify-between gap-2">
                     <div className="text-xs font-semibold text-[#1f1b16]">
                       {currentSubject.name}目录 · 共 {currentSubject.chapters.length} 讲
@@ -2188,7 +2219,7 @@ export function FurryGaokaoAcademyModal({
                     )}
 
                     {/* Clean Textbook Markdown Body with KaTeX */}
-                    <article className="space-y-3 text-[14px] leading-[1.8] text-[#2a251f]">
+                    <article className="overflow-x-auto max-w-full space-y-3 text-[14px] leading-[1.8] text-[#2a251f]">
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm, remarkMath]}
                         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
@@ -2537,7 +2568,7 @@ export function FurryGaokaoAcademyModal({
                             )}
                           </div>
 
-                          <div className="text-[15px] font-semibold leading-[1.75] text-[#1f1b16]">
+                          <div className="overflow-x-auto max-w-full text-[15px] font-semibold leading-[1.75] text-[#1f1b16]">
                             <GaokaoRichText text={currentBattleQuestion.prompt} />
                           </div>
 
@@ -2585,7 +2616,7 @@ export function FurryGaokaoAcademyModal({
                           </div>
 
                           {battleShowHint && (
-                            <div className="border-l-2 border-[#b59c72] bg-[#f2ece0] px-3.5 py-2 text-[13px] leading-relaxed text-[#3a3126] gk-pop">
+                            <div className="overflow-x-auto max-w-full border-l-2 border-[#b59c72] bg-[#f2ece0] px-3.5 py-2 text-[13px] leading-relaxed text-[#3a3126] gk-pop">
                               <span className="font-semibold text-[#8c5a14] mr-1.5">思路：</span>
                               <GaokaoRichText text={currentBattleQuestion.metaphorHint} />
                             </div>
@@ -2638,7 +2669,7 @@ export function FurryGaokaoAcademyModal({
                                 >
                                   {OPTION_LETTERS[idx]}
                                 </span>
-                                <span className="flex-1 text-[13.5px] leading-snug">
+                                <span className="min-w-0 flex-1 overflow-x-auto text-[13.5px] leading-snug">
                                   <GaokaoRichText text={opt} />
                                 </span>
                                 {revealed && isCorrectOpt && (
@@ -3073,12 +3104,12 @@ export function FurryGaokaoAcademyModal({
                       </div>
                     </div>
 
-                    <div className="text-[15px] font-semibold leading-[1.75] text-[#1f1b16]">
+                    <div className="overflow-x-auto max-w-full text-[15px] font-semibold leading-[1.75] text-[#1f1b16]">
                       <GaokaoRichText text={currentBlitzQ.prompt} />
                     </div>
 
                     {blitzShowHint && (
-                      <div className="border-l-2 border-[#b59c72] bg-[#f2ece0] px-3.5 py-2 text-[13px] text-[#3a3126]">
+                      <div className="overflow-x-auto max-w-full border-l-2 border-[#b59c72] bg-[#f2ece0] px-3.5 py-2 text-[13px] text-[#3a3126]">
                         <span className="font-semibold text-[#8c5a14] mr-1.5">思路：</span>
                         <GaokaoRichText text={currentBlitzQ.metaphorHint} />
                       </div>
@@ -3115,7 +3146,7 @@ export function FurryGaokaoAcademyModal({
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-current/25 text-xs font-semibold">
                             {OPTION_LETTERS[idx]}
                           </span>
-                          <span className="text-[13.5px] leading-relaxed">
+                          <span className="min-w-0 flex-1 overflow-x-auto text-[13.5px] leading-relaxed">
                             <GaokaoRichText text={opt} />
                           </span>
                         </button>
@@ -3243,11 +3274,11 @@ export function FurryGaokaoAcademyModal({
                         {wrongBattleHint ? '收起提示' : '思路提示'}
                       </button>
                     </div>
-                    <div className="text-[15px] font-semibold text-[#1f1b16] leading-[1.75]">
+                    <div className="overflow-x-auto max-w-full text-[15px] font-semibold text-[#1f1b16] leading-[1.75]">
                       <GaokaoRichText text={currentWrongQ.prompt} />
                     </div>
                     {wrongBattleHint && (
-                      <div className="border-l-2 border-[#b59c72] bg-[#f2ece0] px-3.5 py-2 text-[13px] text-[#3a3126]">
+                      <div className="overflow-x-auto max-w-full border-l-2 border-[#b59c72] bg-[#f2ece0] px-3.5 py-2 text-[13px] text-[#3a3126]">
                         <GaokaoRichText text={currentWrongQ.metaphorHint} />
                       </div>
                     )}
@@ -3278,7 +3309,7 @@ export function FurryGaokaoAcademyModal({
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-current/25 text-xs font-semibold">
                             {OPTION_LETTERS[idx]}
                           </span>
-                          <span className="text-[13.5px] leading-relaxed">
+                          <span className="min-w-0 flex-1 overflow-x-auto text-[13.5px] leading-relaxed">
                             <GaokaoRichText text={opt} />
                           </span>
                         </button>
@@ -3372,18 +3403,18 @@ export function FurryGaokaoAcademyModal({
                         {questions.map((q) => (
                           <div
                             key={q.id}
-                            className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5 space-y-2"
+                            className="min-w-0 border border-[#dfd6c5] bg-[#fffdf8] p-3.5 space-y-2"
                           >
                             <div className="flex items-center justify-between gap-2 text-[11px] text-[#786c5c]">
-                              <span className="font-medium text-[#1e6b52]">
+                              <span className="min-w-0 flex-1 overflow-x-auto max-w-full font-medium text-[#1e6b52]">
                                 <GaokaoRichText text={q.modelTag} />
                               </span>
-                              <span>{difficultyText(q.difficulty)}</span>
+                              <span className="shrink-0">{difficultyText(q.difficulty)}</span>
                             </div>
-                            <div className="text-[13px] font-medium text-[#1f1b16] leading-relaxed">
+                            <div className="overflow-x-auto max-w-full text-[13px] font-medium text-[#1f1b16] leading-relaxed">
                               <GaokaoRichText text={q.prompt} />
                             </div>
-                            <div className="border-l-2 border-[#1e6b52] pl-2.5 text-xs text-[#3a3126] leading-relaxed">
+                            <div className="overflow-x-auto max-w-full border-l-2 border-[#1e6b52] pl-2.5 text-xs text-[#3a3126] leading-relaxed">
                               <GaokaoRichText text={q.takeaway} />
                             </div>
                             <div className="flex items-center justify-between gap-2 pt-1 text-xs">

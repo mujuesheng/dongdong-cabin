@@ -17,6 +17,8 @@ export function invalidateIndoorPropsStoryCache(): void {
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('furrytown:save-slot-changed', invalidateIndoorPropsStoryCache);
+  window.addEventListener('storage', invalidateIndoorPropsStoryCache);
+  window.addEventListener('dongdong:story-theater-changed', invalidateIndoorPropsStoryCache);
 }
 
 function getClearedStoryBooksCached(): StoryBookId[] {

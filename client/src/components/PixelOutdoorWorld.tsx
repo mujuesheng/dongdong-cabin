@@ -7054,7 +7054,7 @@ export function PixelOutdoorWorld({
           className={`group fixed right-[max(0.5rem,var(--safe-right))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
               ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
-              : 'bottom-[calc(4.3rem+var(--safe-bottom))]'
+              : 'bottom-[calc(6.75rem+var(--safe-bottom))]'
           }`}
         >
           <svg

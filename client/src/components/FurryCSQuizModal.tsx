@@ -135,7 +135,7 @@ function renderInlineCodeText(text: string): ReactNode {
     idx % 2 === 1 ? (
       <code
         key={idx}
-        className="rounded bg-amber-950/15 px-1 py-0.5 font-mono text-[0.92em]"
+        className="rounded bg-amber-950/15 px-1 py-0.5 font-mono text-[0.92em] break-words"
       >
         {part}
       </code>
@@ -1824,9 +1824,10 @@ function loadQuizSave(): CSQuizBestSave {
       for (const s of SUBJECTS) {
         const entry = rawMastery[s.id];
         if (entry && typeof entry === 'object') {
+          const answered = toSafeInt(entry.answered, 0);
           baseMastery[s.id] = {
-            answered: toSafeInt(entry.answered, 0),
-            correct: toSafeInt(entry.correct, 0),
+            answered,
+            correct: Math.min(answered, toSafeInt(entry.correct, 0)),
             bestScore: toSafeInt(entry.bestScore, 0),
             bestAccuracy: Math.min(100, toSafeInt(entry.bestAccuracy, 0)),
           };
@@ -1836,10 +1837,11 @@ function loadQuizSave(): CSQuizBestSave {
 
     const todayKey = getLocalDateKey();
     const sameDay = parsed.rewardedDate === todayKey;
+    const totalAnswered = toSafeInt(parsed.totalAnswered, 0);
 
     return {
-      totalAnswered: toSafeInt(parsed.totalAnswered, 0),
-      totalCorrect: toSafeInt(parsed.totalCorrect, 0),
+      totalAnswered,
+      totalCorrect: Math.min(totalAnswered, toSafeInt(parsed.totalCorrect, 0)),
       bestScore: toSafeInt(parsed.bestScore, 0),
       bestStreak: toSafeInt(parsed.bestStreak, 0),
       matchesPlayed: toSafeInt(parsed.matchesPlayed, 0),
@@ -2575,6 +2577,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       if (e.key === 'Escape') {
         if (inInput) {
           e.preventDefault();
+          e.stopPropagation();
           active?.blur();
           return;
         }
@@ -3236,19 +3239,24 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-xs text-[#5c5346]">
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        <PixelUiIcon name="pet" size={13} />
-                        <strong className="font-semibold text-[#1f1b16] shrink-0">陪学小福瑞：</strong>
-                        <span className="truncate">
-                          {bossSlain
-                            ? activeBoss.defeatLine
-                            : streak >= 3
-                              ? `已达 ${streak} 连击，每题暴击 -20 HP 并即时获得 +6 蜜罐币。`
-                              : currentAnswer && !currentAnswer.isCorrect
-                                ? '先看下方考点精析理清思路，下一题继续。'
-                                : activeBoss.taunt}
-                        </span>
-                      </span>
+                      {(() => {
+                        const companionText = bossSlain
+                          ? activeBoss.defeatLine
+                          : streak >= 3
+                            ? `已达 ${streak} 连击，每题暴击 -20 HP 并即时获得 +6 蜜罐币。`
+                            : currentAnswer && !currentAnswer.isCorrect
+                              ? '先看下方考点精析理清思路，下一题继续。'
+                              : activeBoss.taunt;
+                        return (
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <PixelUiIcon name="pet" size={13} />
+                            <strong className="font-semibold text-[#1f1b16] shrink-0">陪学小福瑞：</strong>
+                            <span className="truncate" title={companionText}>
+                              {companionText}
+                            </span>
+                          </span>
+                        );
+                      })()}
                       <span className="shrink-0 hidden sm:inline-flex items-center gap-1 text-[11px] text-[#8c5a14] tabular-nums">
                         <span>答对 +4 · 3连 +6</span>
                         <PixelUiIcon name="honey" size={11} />

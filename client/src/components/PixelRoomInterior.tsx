@@ -728,18 +728,77 @@ export function PixelRoomInterior({
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const needsRoomCameraSnapRef = useRef<boolean>(true);
+  const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
 
-  useEffect(() => {
-    setMobileMenuOpen(false);
+  const syncCanPan = () => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const nextLeft = el.scrollLeft > 12;
+    const nextRight = el.scrollLeft < maxScroll - 12;
+    setCanPan((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    );
+  };
+
+  const centerCameraOnPlayer = () => {
     const el = stageScrollRef.current;
     if (!el) return;
-    const raf = window.requestAnimationFrame(() => {
-      if (el.scrollWidth > el.clientWidth) {
-        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) / 2);
+    if (el.scrollWidth > el.clientWidth) {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const targetLeft = Math.round(
+        (avatarRef.current.x / WORLD_W) * el.scrollWidth - el.clientWidth / 2
+      );
+      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    }
+    syncCanPan();
+  };
+
+  const panRoomBy = (dir: -1 | 1) => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    needsRoomCameraSnapRef.current = false;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const scrollEl = stageScrollRef.current;
+    const syncViewport = () => {
+      if (
+        needsRoomCameraSnapRef.current &&
+        scrollEl &&
+        scrollEl.scrollWidth > scrollEl.clientWidth
+      ) {
+        centerCameraOnPlayer();
+        needsRoomCameraSnapRef.current = false;
+        return;
       }
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [room]);
+      syncCanPan();
+    };
+    syncViewport();
+    let ro: ResizeObserver | null = null;
+    if (scrollEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncViewport);
+      ro.observe(scrollEl);
+    }
+    window.addEventListener('resize', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncViewport);
+    };
+  }, []);
   const [chestModalOpen, setChestModalOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [chestCode, setChestCode] = useState(['0', '0', '0']);
@@ -1119,6 +1178,7 @@ export function PixelRoomInterior({
   }, []);
 
   useEffect(() => {
+    setMobileMenuOpen(false);
     setResting(false);
     setDialogue(null);
     setObservatoryOpen(false);
@@ -1153,6 +1213,22 @@ export function PixelRoomInterior({
       petRef.current.facing = spawn.facing;
       petRef.current.state = 'idle';
     }
+    needsRoomCameraSnapRef.current = true;
+    centerCameraOnPlayer();
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        centerCameraOnPlayer();
+        const el = stageScrollRef.current;
+        if (el && el.scrollWidth > el.clientWidth) {
+          needsRoomCameraSnapRef.current = false;
+        }
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
   }, [room, spawnFromZone]);
 
   const setPlayerAction = (action: WorldPlayerActionState | null) => {
@@ -2360,6 +2436,23 @@ export function PixelRoomInterior({
             const arriveFn = pendingActionRef.current;
             pendingActionRef.current = null;
             arriveFn();
+          }
+        }
+      }
+
+      if (av.moving) {
+        needsRoomCameraSnapRef.current = false;
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+          const targetLeft = Math.max(
+            0,
+            Math.min(maxScroll, (av.x / WORLD_W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+          );
+          const diff = targetLeft - scrollEl.scrollLeft;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            scrollEl.scrollLeft += diff * alpha;
           }
         }
       }
@@ -4083,6 +4176,34 @@ export function PixelRoomInterior({
           )}
         </button>
       </div>
+
+      {/* Portrait-Mobile-Only Left/Right Edge Pan Chevrons */}
+      {!dialogue && !resting && !activeModal && canPan.left && (
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            panRoomBy(-1);
+          }}
+          aria-label="向左滑动查看房间"
+          className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ‹
+        </button>
+      )}
+      {!dialogue && !resting && !activeModal && canPan.right && (
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            panRoomBy(1);
+          }}
+          aria-label="向右滑动查看房间"
+          className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ›
+        </button>
+      )}
 
       {/* Mobile Bottom Room Switcher (< 768px) */}
       {!dialogue && !resting && (

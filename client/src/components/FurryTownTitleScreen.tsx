@@ -1341,12 +1341,18 @@ export function FurryTownTitleScreen({
     setCloudPulling(true);
     try {
       const res = await pullSteamCloudBackup();
+      if (res.ok) {
+        if (onSaveSlotChanged) {
+          onSaveSlotChanged();
+        } else if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('furrytown:save-slot-changed'));
+        }
+      }
       if (!mountedRef.current || enteringRef.current) return;
       setSteamStatus(getSteamBridgeStatus());
       if (res.ok) {
         soundEngine.playSecretUnlock();
         refreshSlots();
-        onSaveSlotChanged?.();
       }
       showToast(res.message);
     } finally {

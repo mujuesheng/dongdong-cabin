@@ -336,6 +336,26 @@ const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, StructuredSaveShape>> 
   dongdong_character_wardrobe_slots_v1: 'array',
   dongdong_cabin_explore_v1: 'array',
   furry_town_settings_v1: 'object',
+  // Cycle 44 structured save key coverage (Study Suite & Town/World/Outer Explore)
+  dongdong_gaokao_academy_v1: 'object',
+  dongdong_demidovich_progress_v1: 'object',
+  dongdong_lc100_save_v1: 'object',
+  dongdong_csquiz_best_v1: 'object',
+  dongdong_pomodoro_v1: 'object',
+  dongdong_pomodoro_stats_v1: 'object',
+  dongdong_daily_activity_rewards_v1: 'object',
+  dongdong_interior_npc_gift_v1: 'object',
+  dongdong_world_character_v1: 'object',
+  dongdong_world_pet_v1: 'object',
+  dongdong_aurora_town_v1: 'object',
+  dongdong_coral_island_v1: 'object',
+  dongdong_maple_town_v1: 'object',
+  dongdong_outer_explore_seaside_v1: 'object',
+  dongdong_outer_explore_coral_v1: 'object',
+  dongdong_outer_explore_maple_v1: 'object',
+  dongdong_outer_explore_aurora_v1: 'object',
+  dongdong_outer_explore_hub_v1: 'object',
+  dongdong_rf_magic_shop_v1: 'object',
 };
 
 /**

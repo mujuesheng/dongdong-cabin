@@ -788,9 +788,18 @@ function applyDailyLoopPillarOnState(
       typeof st.dailyLoopStreakDays === 'number' && Number.isFinite(st.dailyLoopStreakDays)
         ? Math.max(0, Math.floor(st.dailyLoopStreakDays))
         : 0;
-    st.dailyLoopStreakDays =
-      st.lastLoopStreakDate === yesterdayKey ? Math.max(1, prevStreak + 1) : 1;
-    st.lastLoopStreakDate = todayKey;
+    const isFutureStreakDate =
+      typeof st.lastLoopStreakDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(st.lastLoopStreakDate) &&
+      st.lastLoopStreakDate > todayKey;
+    if (isFutureStreakDate) {
+      // Westward timezone travel or backward clock skew: preserve multi-day streak & date
+      st.dailyLoopStreakDays = Math.max(1, prevStreak);
+    } else {
+      st.dailyLoopStreakDays =
+        st.lastLoopStreakDate === yesterdayKey ? Math.max(1, prevStreak + 1) : 1;
+      st.lastLoopStreakDate = todayKey;
+    }
   } else if (!st.dailyLoopStreakDays || st.dailyLoopStreakDays < 1) {
     st.dailyLoopStreakDays = 1;
   }
@@ -815,8 +824,14 @@ function computeDailyLoopSummaryFromState(
     typeof st.dailyLoopStreakDays === 'number' && Number.isFinite(st.dailyLoopStreakDays)
       ? Math.max(0, Math.floor(st.dailyLoopStreakDays))
       : 0;
+  const isFutureStreakDate =
+    typeof st.lastLoopStreakDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(st.lastLoopStreakDate) &&
+    st.lastLoopStreakDate > todayKey;
   const streakActive =
-    st.lastLoopStreakDate === todayKey || st.lastLoopStreakDate === yesterdayKey;
+    st.lastLoopStreakDate === todayKey ||
+    st.lastLoopStreakDate === yesterdayKey ||
+    isFutureStreakDate;
   const streakDays = streakActive ? rawStreak : 0;
 
   // Day 1 => 1.00x, Day 2 => 1.05x, ..., Day 6+ => 1.25x cap

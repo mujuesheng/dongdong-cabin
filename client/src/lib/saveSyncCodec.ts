@@ -88,6 +88,7 @@ const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
   ...DEVICE_CALIBRATED_PREF_KEYS,
   'furry_town_settings_v1',
   'furry_town_tracker_collapsed_v1',
+  'furry_town_outdoor_show_tags_v1',
   'lying_flat_bgm_muted',
   'lying_flat_bgm_volume',
 ]);

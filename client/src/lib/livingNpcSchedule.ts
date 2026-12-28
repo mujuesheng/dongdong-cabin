@@ -575,6 +575,11 @@ function ensureLivingCacheInvalidationListeners(): void {
   window.addEventListener('dongdong:season-changed', invalidate);
   window.addEventListener('dongdong:friend-bond-changed', invalidate);
   window.addEventListener('furrytown:gameplay-loop-changed', invalidate);
+  window.addEventListener('dongdong:lighthouse-mystery-changed', invalidate);
+  window.addEventListener('dongdong:ghost-ship-changed', invalidate);
+  window.addEventListener('dongdong:maple-parade-changed', invalidate);
+  window.addEventListener('dongdong:snowstorm-manor-changed', invalidate);
+  window.addEventListener('dongdong:midnight-zoo-changed', invalidate);
 }
 
 export function bumpLivingWorldMood(): void {

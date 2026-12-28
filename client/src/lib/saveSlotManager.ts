@@ -780,7 +780,9 @@ export function createNewSaveInSlot(
 
   const prevLiveData = collectLiveDongdongData();
 
-  setActiveSlotPointer(slotId);
+  if (!setActiveSlotPointer(slotId)) {
+    return { ...createEmptySlotSummary(slotId), persisted: false };
+  }
   clearLiveDongdongData();
 
   let character = loadOrCreateCharacter();
@@ -947,7 +949,10 @@ export function deleteSaveSlot(slotId: SaveSlotId): boolean {
         }
         return false;
       }
-      setActiveSlotPointer(candidateId);
+      if (!setActiveSlotPointer(candidateId)) {
+        clearLiveDongdongData();
+        return false;
+      }
       break;
     }
   }

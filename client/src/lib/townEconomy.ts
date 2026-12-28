@@ -855,6 +855,7 @@ function toSafeNonNegInt(value: unknown, fallback = 0): number {
 }
 
 const VALID_FISH_ID_SET = new Set<string>(FISH_SPECIES.map((f) => f.id));
+const VALID_GACHA_ID_SET = new Set<string>(GACHA_ITEMS.map((g) => g.id));
 const VALID_STAR_ID_SET = new Set<string>(STAR_CONSTELLATIONS.map((s) => s.id));
 
 function sanitizeCountMap(
@@ -864,7 +865,15 @@ function sanitizeCountMap(
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const result: Record<string, number> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof k !== 'string' || !k) continue;
+    if (
+      typeof k !== 'string' ||
+      !k ||
+      k === '__proto__' ||
+      k === 'constructor' ||
+      k === 'prototype'
+    ) {
+      continue;
+    }
     if (validKeySet && !validKeySet.has(k)) continue;
     const count = toSafeNonNegInt(v, 0);
     if (count > 0) result[k] = count;
@@ -879,7 +888,15 @@ function sanitizeSizeMap(
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const result: Record<string, number> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof k !== 'string' || !k) continue;
+    if (
+      typeof k !== 'string' ||
+      !k ||
+      k === '__proto__' ||
+      k === 'constructor' ||
+      k === 'prototype'
+    ) {
+      continue;
+    }
     if (validKeySet && !validKeySet.has(k)) continue;
     if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
     const rounded = Math.round(v * 10) / 10;
@@ -936,7 +953,7 @@ export function loadTownMeta(): TownMetaState {
       fishRecordSizes: sanitizeSizeMap(obj.fishRecordSizes, VALID_FISH_ID_SET),
       fishCrownCounts: sanitizeCountMap(obj.fishCrownCounts, VALID_FISH_ID_SET),
       claimedFishingMilestones: sanitizeStringList(obj.claimedFishingMilestones),
-      gachaOwned: sanitizeCountMap(obj.gachaOwned),
+      gachaOwned: sanitizeCountMap(obj.gachaOwned, VALID_GACHA_ID_SET),
       claimedGachaSets: sanitizeStringList(obj.claimedGachaSets),
       discoveredStars: sanitizeStringList(obj.discoveredStars).filter((id) =>
         VALID_STAR_ID_SET.has(id)
@@ -962,7 +979,7 @@ export function saveTownMeta(meta: TownMetaState): boolean {
       fishRecordSizes: sanitizeSizeMap(meta.fishRecordSizes, VALID_FISH_ID_SET),
       fishCrownCounts: sanitizeCountMap(meta.fishCrownCounts, VALID_FISH_ID_SET),
       claimedFishingMilestones: sanitizeStringList(meta.claimedFishingMilestones),
-      gachaOwned: sanitizeCountMap(meta.gachaOwned),
+      gachaOwned: sanitizeCountMap(meta.gachaOwned, VALID_GACHA_ID_SET),
       claimedGachaSets: sanitizeStringList(meta.claimedGachaSets),
       discoveredStars: sanitizeStringList(meta.discoveredStars).filter((id) =>
         VALID_STAR_ID_SET.has(id)

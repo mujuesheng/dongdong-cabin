@@ -38,7 +38,29 @@ function renderMixedMathToHtml(text: string): string {
   const n = text.length;
 
   while (i < n) {
-    if (text[i] === '$' && (i === 0 || text[i - 1] !== '\\')) {
+    // Handle backslash runs immediately preceding `$`:
+    // odd count (`\$`, `\\\$`) escapes the `$` as literal prose;
+    // even count (`\\$`) emits literal backslashes and lets `$` start math on the next iteration.
+    if (text[i] === '\\') {
+      let bsEnd = i;
+      while (bsEnd < n && text[bsEnd] === '\\') bsEnd++;
+      if (bsEnd < n && text[bsEnd] === '$') {
+        const bsCount = bsEnd - i;
+        const literalBs = Math.floor(bsCount / 2);
+        if (literalBs > 0) {
+          textBuf += '\\'.repeat(literalBs);
+        }
+        if (bsCount % 2 === 1) {
+          textBuf += '$';
+          i = bsEnd + 1;
+        } else {
+          i = bsEnd;
+        }
+        continue;
+      }
+    }
+
+    if (text[i] === '$') {
       const isDisplay = i + 1 < n && text[i + 1] === '$';
       const delimLen = isDisplay ? 2 : 1;
       let j = i + delimLen;

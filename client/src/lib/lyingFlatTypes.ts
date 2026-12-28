@@ -758,8 +758,8 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
     name: '猫耳电弧塔',
     emoji: '◆',
     category: 'offense',
-    shortDesc: '高频分支连锁雷弧',
-    description: '双猫耳铜制线圈释放超高频分支雷电，瞬间压制猛鬼血线并联动取款机狂刷金币。',
+    shortDesc: '高频高压单体雷弧',
+    description: '双猫耳铜制线圈释放超高频高压雷电，精准压制猛鬼血线并联动招财猫金库狂刷金币。',
     costGold: 512,
     costPower: 64,
     maxPerRoom: 3,
@@ -888,7 +888,6 @@ export interface DormBuilding {
   fireCdMs: number;
   aimAngle: number;
   recoil: number;
-  specialCdMs: number;
 }
 
 export interface DormRoomState {
@@ -943,7 +942,6 @@ export type DreamHunterAIState =
   | 'patrol'
   | 'chaseRoom'
   | 'attackDoor'
-  | 'breachKill'
   | 'retreatHeal';
 
 export interface DreamHunterState {
@@ -966,6 +964,8 @@ export interface DreamHunterState {
   shockAnimMs: number;
   slowMs: number;
   slowPct?: number;
+  iceSlowMs?: number;
+  honeySlowMs?: number;
   hurtFlashMs: number;
   swipeAnimMs: number;
   facing: -1 | 1;
@@ -990,7 +990,6 @@ export interface LyingFlatProjectile {
   slowMs?: number;
   slowPct?: number;
   knockbackPx?: number;
-  isChain?: boolean;
   lifeMs: number;
   maxLifeMs: number;
 }

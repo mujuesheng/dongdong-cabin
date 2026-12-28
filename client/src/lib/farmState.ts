@@ -1238,11 +1238,32 @@ export function waterAllFarmPlots(now: number = Date.now()): BatchWaterFarmResul
 }
 
 /**
+ * Checks whether the Pixel Farm save key (`dongdong_farm_v1`) already exists in `localStorage`.
+ * Used by passive background tickers so empty/deleted save slots are never ghost-resurrected.
+ */
+function hasPersistedFarmSave(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return false;
+    }
+    return window.localStorage.getItem(FARM_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Advances natural wall-clock growth (`4h` per stage = `8h` per full crop batch;
  * `~2h 40m` per stage with Auto-Sprinkler 1.5x) without auto-harvesting.
  */
-export function tickFarmGrowthOnly(nowMs: number = Date.now()): SprinklerTickResult {
+export function tickFarmGrowthOnly(
+  nowMs: number = Date.now(),
+  opts?: { allowInitialize?: boolean }
+): SprinklerTickResult {
   const current = loadFarmSave();
+  if (!opts?.allowInitialize && !hasPersistedFarmSave()) {
+    return { state: current, ticked: false };
+  }
   const safeNow = Number.isFinite(nowMs) ? Math.max(0, Math.floor(nowMs)) : Date.now();
 
   let changed = false;
@@ -1301,8 +1322,11 @@ export function tickFarmGrowthOnly(nowMs: number = Date.now()): SprinklerTickRes
 /**
  * Periodic growth/sprinkler ticker (8-hour real-time batch growth; 5h20m with sprinkler).
  */
-export function tickAutoSprinkler(nowMs: number = Date.now()): SprinklerTickResult {
-  return tickFarmGrowthOnly(nowMs);
+export function tickAutoSprinkler(
+  nowMs: number = Date.now(),
+  opts?: { allowInitialize?: boolean }
+): SprinklerTickResult {
+  return tickFarmGrowthOnly(nowMs, opts);
 }
 
 /**
@@ -1349,7 +1373,8 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
 
   const baseStageMs = getFarmStageDurationMs(current.hasSprinkler);
   const lastTick = current.lastAutoTickAt ?? 0;
-  const elapsedSinceLastAuto = lastTick > 0 ? Math.max(0, safeNow - lastTick) : 0;
+  const safeLastTick = lastTick > 0 ? Math.min(lastTick, safeNow) : 0;
+  const elapsedSinceLastAuto = safeLastTick > 0 ? Math.max(0, safeNow - safeLastTick) : 0;
   const offlineSettled = elapsedSinceLastAuto >= baseStageMs * 0.5;
 
   const plots: FarmPlotState[] = current.plots.map((p) => ({ ...p }));
@@ -1415,8 +1440,11 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     // 1) If already mature right now (e.g. just toggled ON or finished growing), harvest & replant!
     if (p.stage >= 2) {
       const matureAt =
-        lastTick > 0
-          ? Math.max(lastTick, Math.min(safeNow, p.wateredAt > 0 ? p.wateredAt : safeNow))
+        safeLastTick > 0
+          ? Math.min(
+              safeNow,
+              Math.max(safeLastTick, Math.min(safeNow, p.wateredAt > 0 ? p.wateredAt : safeNow))
+            )
           : safeNow;
       harvestAndReplantOne(i, matureAt);
     }
@@ -1466,7 +1494,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
 
   const ticked = growthRes.ticked || harvestedCount > 0 || wateredCount > 0;
   let nextState = current;
-  if (ticked || lastTick === 0) {
+  if (hasPersistedFarmSave() && (ticked || lastTick === 0 || lastTick > safeNow)) {
     const saveRes = trySaveFarmSave({
       ...current,
       plots,

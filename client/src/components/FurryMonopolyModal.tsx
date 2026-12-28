@@ -1052,6 +1052,9 @@ export function FurryMonopolyModal({
   const backdropDownRef = useRef(false);
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const [boardSide, setBoardSide] = useState<number | null>(null);
+  const [isCompactBoard, setIsCompactBoard] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth < 768
+  );
   const wasOpenRef = useRef(false);
   const characterRef = useRef(character);
   const selectedDifficultyRef = useRef(selectedDifficulty);
@@ -1309,6 +1312,8 @@ export function FurryMonopolyModal({
       const h = Math.floor(stage.clientHeight);
       if (w <= 0 && h <= 0) return;
       const vw = typeof window !== 'undefined' ? window.innerWidth : w;
+      const compact = vw < 768;
+      setIsCompactBoard((prev) => (prev === compact ? prev : compact));
       let clamped: number;
       if (vw < 640) {
         clamped = w > 0 ? Math.max(280, Math.min(w, 540)) : 280;
@@ -2700,6 +2705,390 @@ export function FurryMonopolyModal({
 
   if (!open) return null;
 
+  const courtyardControls =
+    game.phase === 'lobby' ? (
+      <div
+        className={`flex ${isCompactBoard ? 'h-auto' : 'min-h-full'} flex-col justify-between gap-1`}
+      >
+        <div className="shrink-0 text-center">
+          <div className="fmp-compact-badge px-badge inline-flex items-center gap-1 text-[10px]">
+            <Sparkles className="w-3 h-3" /> {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}大富翁巡回赛
+          </div>
+          <h3 className="mt-0.5 text-xs sm:text-sm font-extrabold leading-tight text-amber-100">
+            选择赛制 · 开启环游之旅
+          </h3>
+          <p className="fmp-compact-badge mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[10px] leading-tight text-slate-300">
+            <span>与</span>
+            <span className="inline-flex items-center gap-0.5 font-bold text-amber-200">
+              <StorySpeakerPortrait speakerId="adong" speakerName="赤狐阿东" size="xs" tone="amber" />
+              <span>赤狐阿东</span>
+            </span>
+            <span>&amp;</span>
+            <span className="inline-flex items-center gap-0.5 font-bold text-amber-200">
+              <StorySpeakerPortrait speakerId="wangcai" speakerName="柯基教官" size="xs" tone="amber" />
+              <span>柯基教官</span>
+            </span>
+            <span>竞逐首富领蜜罐币！</span>
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          {DIFFICULTIES.map((diff) => {
+            const active = selectedDifficulty === diff.id;
+            return (
+              <button
+                key={diff.id}
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  soundEngine.playClick();
+                  setSelectedDifficulty(diff.id);
+                }}
+                className={`flex items-center justify-between gap-1 border-2 px-1.5 py-1 text-left transition-all cursor-pointer ${
+                  active
+                    ? 'border-amber-300 bg-[#35220e] text-amber-50'
+                    : 'border-[var(--px-ink)] bg-[#19122e] text-slate-300 hover:border-amber-400/60'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-amber-400/40 bg-[#120d22]">
+                    <PixelUiIcon name={diff.icon} size={13} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold leading-tight truncate">
+                      {diff.label}
+                    </div>
+                    <div className="fmp-diff-desc text-[10px] leading-tight text-slate-300/85 truncate">
+                      {diff.desc}
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-0.5 border border-amber-300/60 bg-amber-950 px-1 py-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
+                  <span>{diff.rounds}回·+{diff.rewardHoney}</span>
+                  <PixelUiIcon name="honey" size={10} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => startNewGame(selectedDifficulty)}
+          className="w-full min-h-[32px] shrink-0 flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 px-2 py-1 text-xs font-black text-[#1e1008] whitespace-nowrap hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
+        >
+          <Dice5 className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            立即出发
+            <span className="hidden sm:inline"> · 开始环游！</span>
+            <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+          </span>
+        </button>
+      </div>
+    ) : game.phase === 'gameover' ? (
+      /* Game Over Podium Inside Courtyard */
+      <div
+        className={`flex ${isCompactBoard ? 'h-auto' : 'min-h-full'} flex-col justify-between gap-1`}
+      >
+        <div className="shrink-0 text-center">
+          <div className="flex items-center justify-center gap-1.5">
+            <div className="inline-flex h-7 w-7 shrink-0 items-center justify-center border-2 border-amber-300 bg-[#362208]">
+              <PixelUiIcon name={game.placement === 1 ? 'trophy' : 'star'} size={18} />
+            </div>
+            <h3 className="text-xs sm:text-sm font-black leading-tight text-amber-100">
+              {game.placement === 1
+                ? `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富诞生！`
+                : `环游商战结算 · 第 ${game.placement} 名`}
+            </h3>
+          </div>
+          <div
+            className={`mt-1 inline-flex items-center gap-1 border-2 px-2.5 py-0.5 text-[11px] font-extrabold ${
+              game.rewardStorageFailed
+                ? 'border-rose-400 bg-[#3a1218] text-rose-200'
+                : 'border-amber-300 bg-[#362208] text-amber-200'
+            }`}
+          >
+            <PixelUiIcon name="honey" size={12} />
+            <span>
+              {game.rewardStorageFailed
+                ? '本地存档写入失败，奖励未入账'
+                : `结算奖励 +${game.rewardEarned} 蜜罐币`}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          {rankings.map((p, idx) => {
+            const propVal = getPlayerPropertyValue(p.id, game.properties);
+            const netWorth = getPlayerNetWorth(p, game.properties);
+            return (
+              <div
+                key={p.id}
+                className={`flex items-center justify-between gap-1.5 border-2 px-2 py-0.5 ${
+                  idx === 0
+                    ? 'border-amber-300 bg-[#33200a]'
+                    : 'border-[var(--px-ink)] bg-[#19122e]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="inline-flex items-center justify-center text-xs font-black w-5 shrink-0 text-amber-200">
+                    {idx === 0 ? <PixelUiIcon name="crown" size={13} /> : `#${idx + 1}`}
+                  </span>
+                  <span
+                    style={{ backgroundColor: p.color }}
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white text-[10px] font-black text-[#1e1008]"
+                  >
+                    {p.shortTag}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold leading-tight text-amber-50 truncate">
+                      {p.name} {p.id === 'player' ? '(你)' : ''}
+                    </div>
+                    <div className="text-[10px] leading-tight text-amber-200/75 truncate">
+                      {p.bankrupt ? '已破产退场' : `现金 ¥${p.cash} · 地产 ¥${propVal}`}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-[11px] font-black text-amber-200">总资产 ¥{netWorth}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="grid shrink-0 grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => startNewGame(game.difficulty)}
+            className="flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-1.5 text-xs font-black text-[#1e1008] hover:brightness-110 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>
+              再来一局
+              <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+            </span>
+          </button>
+          <button type="button" onClick={returnToLobby} className="px-btn py-1.5 text-xs">
+            <span>切换赛制</span>
+          </button>
+        </div>
+      </div>
+    ) : (
+      /* Active Match Courtyard */
+      <div
+        className={`flex flex-col justify-between ${isCompactBoard ? 'h-auto' : 'h-full'} gap-1.5`}
+      >
+        {/* Top Turn Status + Round Bar */}
+        <div className="flex items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              style={{ backgroundColor: currentPlayer.color }}
+              className="flex h-6 w-6 items-center justify-center rounded-full px-keep-circle border border-white text-[11px] font-black text-[#0f172a] shrink-0"
+            >
+              {currentPlayer.shortTag}
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-amber-100 truncate">
+                {currentPlayer.isAI ? `${currentPlayer.name} 回合` : '你的回合'}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                第 {game.round} / {game.maxRounds} 回合
+              </div>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-[10px] text-slate-400">进度</div>
+            <div className="px-bar w-20 h-2 mt-0.5">
+              <div
+                className="px-bar-fill bg-gradient-to-r from-emerald-400 to-amber-400 transition-all"
+                style={{
+                  width: `${Math.min(100, Math.round((game.round / game.maxRounds) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Center Dynamic Stage: Decision Card OR Dice + Event Banner */}
+        {game.phase === 'decision' && game.pendingDecision ? (
+          (() => {
+            const dec = game.pendingDecision;
+            const tile = BOARD_TILES[dec.tileIndex];
+            return (
+              <div className="flex-1 flex flex-col justify-between border-2 border-emerald-400 bg-gradient-to-b from-[#0b2b22] to-[#0e1526] p-2.5">
+                <div className="flex items-start gap-2">
+                  <span className="flex h-9 w-9 items-center justify-center border-2 border-amber-300/70 bg-[#1b1224] shrink-0">
+                    <PixelUiIcon name={tile.icon} size={22} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-black text-amber-100">{tile.name}</span>
+                      <span className="bg-emerald-950 border border-emerald-300/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                        {dec.type === 'buy'
+                          ? '购地建摊'
+                          : `升至 ${LEVEL_LABELS[dec.nextLevel]}`}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-300 leading-snug">
+                      {tile.isLandmark
+                        ? '★ 地标建筑：拥有多处地标享联运租金加成！'
+                        : '集齐同色街区可享 +25% 垄断租金加成！'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Rent Tier Preview */}
+                {tile.rents && (
+                  <div className="grid grid-cols-3 gap-1 my-1.5 text-center">
+                    {([1, 2, 3] as const).map((lv) => {
+                      const highlight = lv === dec.nextLevel;
+                      return (
+                        <div
+                          key={lv}
+                          className={`border-2 px-1 py-1 ${
+                            highlight
+                              ? 'border-amber-300 bg-[#362208] text-amber-100'
+                              : 'border-[var(--px-ink)] bg-[#141026] text-slate-400'
+                          }`}
+                        >
+                          <div className="text-[10px] font-bold">
+                            {LEVEL_STARS[lv]} Lv.{lv}
+                          </div>
+                          <div className="text-xs font-black">租 ¥{tile.rents![lv - 1]}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleConfirmDecision}
+                    className="flex items-center justify-center gap-1 border-2 border-emerald-200 bg-gradient-to-r from-emerald-500 to-teal-500 py-2 text-xs font-black text-[#1e1008] hover:brightness-110 cursor-pointer"
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>
+                      {dec.type === 'buy' ? '买下' : '升级'} (-¥{dec.cost})
+                    </span>
+                  </button>
+                  <button type="button" onClick={handleSkipDecision} className="px-btn py-2 text-xs">
+                    暂不需要
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (S)</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-2 text-center">
+            {/* Event / Status Banner */}
+            {game.banner && (
+              <div
+                className={`w-full border-2 px-2.5 py-1.5 text-center ${
+                  game.banner.tone === 'gold'
+                    ? 'border-amber-300 bg-[#33200a] text-amber-100'
+                    : game.banner.tone === 'emerald'
+                      ? 'border-emerald-300 bg-[#0d2e24] text-emerald-100'
+                      : game.banner.tone === 'rose'
+                        ? 'border-rose-400 bg-[#361119] text-rose-100'
+                        : game.banner.tone === 'violet'
+                          ? 'border-violet-400 bg-[#26123d] text-violet-100'
+                          : 'border-sky-400 bg-[#0e2438] text-sky-100'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold leading-tight">
+                  <PixelUiIcon name={game.banner.icon} size={14} />
+                  <span>{game.banner.title}</span>
+                </div>
+                <div className="mt-0.5 text-[10px] sm:text-[11px] opacity-90 leading-snug">
+                  {game.banner.subtitle}
+                </div>
+              </div>
+            )}
+
+            {/* Pixel Dice + Roll CTA */}
+            <div className="flex items-center justify-center gap-3">
+              <PixelDice value={game.diceValue} rolling={game.phase === 'rolling'} fast={fastMode} />
+              <div className="flex flex-col items-start gap-1">
+                <button
+                  type="button"
+                  disabled={!isHumanRollReady}
+                  onClick={() => executeRoll(runIdRef.current)}
+                  className={`flex items-center gap-1.5 border-2 px-4 py-2 text-xs sm:text-sm font-black transition-all ${
+                    isHumanRollReady
+                      ? 'border-amber-200 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-[#1e1008] hover:brightness-110 active:scale-95 cursor-pointer shadow-[3px_3px_0_var(--px-ink)]'
+                      : 'border-[#3d293e] bg-[#1b1224] text-amber-200/55 cursor-not-allowed'
+                  }`}
+                >
+                  <Dice5 className="w-4 h-4" />
+                  <span>
+                    {isHumanRollReady
+                      ? '掷骰子！'
+                      : game.phase === 'rolling'
+                        ? '掷骰中...'
+                        : game.phase === 'moving'
+                          ? '前进中...'
+                          : '对手行动中'}
+                  </span>
+                </button>
+                {isHumanRollReady ? (
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden text-[10px] text-slate-400">
+                    快捷键 Space / Enter
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400">点击任意格子可查看地产详情</span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Bottom Courtyard Inspector / Tip Strip */}
+        {inspectedTileDef ? (
+          <div className="flex items-center justify-between gap-2 border-2 border-sky-400/70 bg-[#0e2438] px-2.5 py-1.5 text-[11px]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <PixelUiIcon name={inspectedTileDef.icon} size={16} />
+              <div className="min-w-0">
+                <div className="font-extrabold text-sky-100 truncate">
+                  #{inspectedTileDef.index} {inspectedTileDef.name}
+                  {inspectedProp
+                    ? ` · ${
+                        game.players.find((p) => p.id === inspectedProp.ownerId)?.shortTag ?? ''
+                      }${LEVEL_LABELS[inspectedProp.level]}`
+                    : ''}
+                </div>
+                <div className="text-[10px] text-sky-200/85 truncate">
+                  {inspectedTileDef.kind === 'property' && inspectedTileDef.rents
+                    ? `购¥${inspectedTileDef.price} · 租 ${inspectedTileDef.rents.join('/')}`
+                    : inspectedTileDef.subtitle ?? '小镇特色地块'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInspectedTile(null)}
+              className="text-sky-300 hover:text-white shrink-0 cursor-pointer"
+              aria-label="关闭地块信息"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-1.5 border-2 border-[var(--px-ink)] bg-[#140e26] px-2 py-1 text-[10px] text-slate-300">
+            <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+              <Info className="w-3 h-3 text-amber-300 shrink-0" />
+              <span className="truncate">起点+300 · 温泉+100 · 地标联运</span>
+            </span>
+            <span className="shrink-0 whitespace-nowrap text-amber-200 font-bold">
+              现金 ¥{game.players[0].cash}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+
   return (
     <div
       data-px-theme="arcade"
@@ -2935,7 +3324,7 @@ export function FurryMonopolyModal({
           {/* Left: 20-Tile Square Ring Board */}
           <div
             ref={boardStageRef}
-            className="flex flex-1 min-w-0 min-h-[300px] sm:min-h-[420px] lg:min-h-0 items-center justify-center overflow-visible lg:overflow-hidden"
+            className="shrink-0 lg:flex-1 min-w-0 lg:min-h-0 flex items-center justify-center overflow-hidden"
           >
             <div
               className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
@@ -3070,412 +3459,56 @@ export function FurryMonopolyModal({
                 style={{ gridRow: '2 / 6', gridColumn: '2 / 6' }}
                 className="fmp-courtyard relative flex flex-col justify-between overflow-x-hidden overflow-y-auto border-2 border-[var(--px-frame-hi)] bg-gradient-to-br from-[#2a1b2e] via-[#1b1224] to-[#261816] p-1.5 sm:p-2"
               >
-                {/* Lobby Mode: Difficulty Selector Right Inside Courtyard */}
-                {game.phase === 'lobby' ? (
-                  <div className="flex min-h-full flex-col justify-between gap-1">
-                    <div className="shrink-0 text-center">
-                      <div className="fmp-compact-badge px-badge inline-flex items-center gap-1 text-[10px]">
-                        <Sparkles className="w-3 h-3" /> {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}大富翁巡回赛
-                      </div>
-                      <h3 className="mt-0.5 text-xs sm:text-sm font-extrabold leading-tight text-amber-100">
-                        选择赛制 · 开启环游之旅
-                      </h3>
-                      <p className="fmp-compact-badge mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[10px] leading-tight text-slate-300">
-                        <span>与</span>
-                        <span className="inline-flex items-center gap-0.5 font-bold text-amber-200">
-                          <StorySpeakerPortrait speakerId="adong" speakerName="赤狐阿东" size="xs" tone="amber" />
-                          <span>赤狐阿东</span>
-                        </span>
-                        <span>&amp;</span>
-                        <span className="inline-flex items-center gap-0.5 font-bold text-amber-200">
-                          <StorySpeakerPortrait speakerId="wangcai" speakerName="柯基教官" size="xs" tone="amber" />
-                          <span>柯基教官</span>
-                        </span>
-                        <span>竞逐首富领蜜罐币！</span>
-                      </p>
+                {!isCompactBoard ? (
+                  courtyardControls
+                ) : game.phase === 'lobby' ? (
+                  <div className="pointer-events-none flex h-full select-none flex-col items-center justify-center gap-1 px-1 text-center">
+                    <div className="inline-flex h-7 w-7 items-center justify-center border-2 border-amber-300/70 bg-[#362208]">
+                      <PixelUiIcon name="crown" size={16} />
                     </div>
-
-                    <div className="flex flex-col gap-1">
-                      {DIFFICULTIES.map((diff) => {
-                        const active = selectedDifficulty === diff.id;
-                        return (
-                          <button
-                            key={diff.id}
-                            type="button"
-                            onClick={(e) => {
-                              if (e.detail > 0) e.currentTarget.blur();
-                              soundEngine.playClick();
-                              setSelectedDifficulty(diff.id);
-                            }}
-                            className={`flex items-center justify-between gap-1 border-2 px-1.5 py-1 text-left transition-all cursor-pointer ${
-                              active
-                                ? 'border-amber-300 bg-[#35220e] text-amber-50'
-                                : 'border-[var(--px-ink)] bg-[#19122e] text-slate-300 hover:border-amber-400/60'
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-amber-400/40 bg-[#120d22]">
-                                <PixelUiIcon
-                                  name={diff.icon}
-                                  size={13}
-                                />
-                              </span>
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-extrabold leading-tight truncate">
-                                  {diff.label}
-                                </div>
-                                <div className="fmp-diff-desc text-[10px] leading-tight text-slate-300/85 truncate">
-                                  {diff.desc}
-                                </div>
-                              </div>
-                            </div>
-                            <span className="shrink-0 inline-flex items-center gap-0.5 border border-amber-300/60 bg-amber-950 px-1 py-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
-                              <span>{diff.rounds}回·+{diff.rewardHoney}</span>
-                              <PixelUiIcon name="honey" size={10} />
-                            </span>
-                          </button>
-                        );
-                      })}
+                    <div className="text-[11px] font-black leading-tight text-amber-100">
+                      {EDITION.isPureGame ? '福瑞大富翁' : '东东大富翁'}
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => startNewGame(selectedDifficulty)}
-                      className="w-full min-h-[32px] shrink-0 flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 px-2 py-1 text-xs font-black text-[#1e1008] whitespace-nowrap hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
-                    >
-                      <Dice5 className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        立即出发
-                        <span className="hidden sm:inline"> · 开始环游！</span>
-                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
-                      </span>
-                    </button>
-                  </div>
-                ) : game.phase === 'gameover' ? (
-                  /* Game Over Podium Inside Courtyard */
-                  <div className="flex min-h-full flex-col justify-between gap-1">
-                    <div className="shrink-0 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <div className="inline-flex h-7 w-7 shrink-0 items-center justify-center border-2 border-amber-300 bg-[#362208]">
-                          <PixelUiIcon name={game.placement === 1 ? 'trophy' : 'star'} size={18} />
-                        </div>
-                        <h3 className="text-xs sm:text-sm font-black leading-tight text-amber-100">
-                          {game.placement === 1
-                            ? `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富诞生！`
-                            : `环游商战结算 · 第 ${game.placement} 名`}
-                        </h3>
-                      </div>
-                      <div
-                        className={`mt-1 inline-flex items-center gap-1 border-2 px-2.5 py-0.5 text-[11px] font-extrabold ${
-                          game.rewardStorageFailed
-                            ? 'border-rose-400 bg-[#3a1218] text-rose-200'
-                            : 'border-amber-300 bg-[#362208] text-amber-200'
-                        }`}
-                      >
-                        <PixelUiIcon name="honey" size={12} />
-                        <span>
-                          {game.rewardStorageFailed
-                            ? '本地存档写入失败，奖励未入账'
-                            : `结算奖励 +${game.rewardEarned} 蜜罐币`}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      {rankings.map((p, idx) => {
-                        const propVal = getPlayerPropertyValue(p.id, game.properties);
-                        const netWorth = getPlayerNetWorth(p, game.properties);
-                        return (
-                          <div
-                            key={p.id}
-                            className={`flex items-center justify-between gap-1.5 border-2 px-2 py-0.5 ${
-                              idx === 0
-                                ? 'border-amber-300 bg-[#33200a]'
-                                : 'border-[var(--px-ink)] bg-[#19122e]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="inline-flex items-center justify-center text-xs font-black w-5 shrink-0 text-amber-200">
-                                {idx === 0 ? <PixelUiIcon name="crown" size={13} /> : `#${idx + 1}`}
-                              </span>
-                              <span
-                                style={{ backgroundColor: p.color }}
-                                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white text-[10px] font-black text-[#1e1008]"
-                              >
-                                {p.shortTag}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-extrabold leading-tight text-amber-50 truncate">
-                                  {p.name} {p.id === 'player' ? '(你)' : ''}
-                                </div>
-                                <div className="text-[10px] leading-tight text-amber-200/75 truncate">
-                                  {p.bankrupt
-                                    ? '已破产退场'
-                                    : `现金 ¥${p.cash} · 地产 ¥${propVal}`}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <div className="text-[11px] font-black text-amber-200">
-                                总资产 ¥{netWorth}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="grid shrink-0 grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => startNewGame(game.difficulty)}
-                        className="flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-1.5 text-xs font-black text-[#1e1008] hover:brightness-110 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>
-                          再来一局
-                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={returnToLobby}
-                        className="px-btn py-1.5 text-xs"
-                      >
-                        <span>切换赛制</span>
-                      </button>
+                    <div className="text-[9.5px] font-bold leading-snug text-amber-200/80">
+                      在下方选赛制出发 ↓
                     </div>
                   </div>
                 ) : (
-                  /* Active Match Courtyard */
-                  <div className="flex flex-col justify-between h-full gap-1.5">
-                    {/* Top Turn Status + Round Bar */}
-                    <div className="flex items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-1.5">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          style={{ backgroundColor: currentPlayer.color }}
-                          className="flex h-6 w-6 items-center justify-center rounded-full px-keep-circle border border-white text-[11px] font-black text-[#0f172a] shrink-0"
-                        >
-                          {currentPlayer.shortTag}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-amber-100 truncate">
-                            {currentPlayer.isAI ? `${currentPlayer.name} 回合` : '你的回合'}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            第 {game.round} / {game.maxRounds} 回合
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-[10px] text-slate-400">进度</div>
-                        <div className="px-bar w-20 h-2 mt-0.5">
-                          <div
-                            className="px-bar-fill bg-gradient-to-r from-emerald-400 to-amber-400 transition-all"
-                            style={{
-                              width: `${Math.min(100, Math.round((game.round / game.maxRounds) * 100))}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
+                  <div className="pointer-events-none flex h-full select-none flex-col items-center justify-center gap-1.5 px-1 text-center">
+                    <div className="inline-flex items-center gap-1 border border-amber-300/60 bg-[#120d24]/90 px-1.5 py-0.5">
+                      <span
+                        style={{ backgroundColor: currentPlayer.color }}
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white text-[9px] font-black text-[#0f172a]"
+                      >
+                        {currentPlayer.shortTag}
+                      </span>
+                      <span className="max-w-[84px] truncate text-[10px] font-extrabold text-amber-100">
+                        {game.phase === 'gameover'
+                          ? `第 ${game.placement} 名`
+                          : currentPlayer.isAI
+                            ? currentPlayer.name
+                            : '你的回合'}
+                      </span>
                     </div>
-
-                    {/* Center Dynamic Stage: Decision Card OR Dice + Event Banner */}
-                    {game.phase === 'decision' && game.pendingDecision ? (
-                      (() => {
-                        const dec = game.pendingDecision;
-                        const tile = BOARD_TILES[dec.tileIndex];
-                        return (
-                          <div className="flex-1 flex flex-col justify-between border-2 border-emerald-400 bg-gradient-to-b from-[#0b2b22] to-[#0e1526] p-2.5">
-                            <div className="flex items-start gap-2">
-                              <span className="flex h-9 w-9 items-center justify-center border-2 border-amber-300/70 bg-[#1b1224] shrink-0">
-                                <PixelUiIcon name={tile.icon} size={22} />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-sm font-black text-amber-100">
-                                    {tile.name}
-                                  </span>
-                                  <span className="bg-emerald-950 border border-emerald-300/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
-                                    {dec.type === 'buy'
-                                      ? '购地建摊'
-                                      : `升至 ${LEVEL_LABELS[dec.nextLevel]}`}
-                                  </span>
-                                </div>
-                                <p className="mt-0.5 text-[11px] text-slate-300 leading-snug">
-                                  {tile.isLandmark
-                                    ? '★ 地标建筑：拥有多处地标享联运租金加成！'
-                                    : '集齐同色街区可享 +25% 垄断租金加成！'}
-                                </p>
-                              </div>
-                            </div>
-
-                            {/* Rent Tier Preview */}
-                            {tile.rents && (
-                              <div className="grid grid-cols-3 gap-1 my-1.5 text-center">
-                                {([1, 2, 3] as const).map((lv) => {
-                                  const highlight = lv === dec.nextLevel;
-                                  return (
-                                    <div
-                                      key={lv}
-                                      className={`border-2 px-1 py-1 ${
-                                        highlight
-                                          ? 'border-amber-300 bg-[#362208] text-amber-100'
-                                          : 'border-[var(--px-ink)] bg-[#141026] text-slate-400'
-                                      }`}
-                                    >
-                                      <div className="text-[10px] font-bold">
-                                        {LEVEL_STARS[lv]} Lv.{lv}
-                                      </div>
-                                      <div className="text-xs font-black">
-                                        租 ¥{tile.rents![lv - 1]}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            <div className="grid grid-cols-2 gap-1.5">
-                              <button
-                                type="button"
-                                onClick={handleConfirmDecision}
-                                className="flex items-center justify-center gap-1 border-2 border-emerald-200 bg-gradient-to-r from-emerald-500 to-teal-500 py-2 text-xs font-black text-[#1e1008] hover:brightness-110 cursor-pointer"
-                              >
-                                <Building2 className="w-3.5 h-3.5" />
-                                <span>
-                                  {dec.type === 'buy' ? '买下' : '升级'} (-¥{dec.cost})
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={handleSkipDecision}
-                                className="px-btn py-2 text-xs"
-                              >
-                                暂不需要
-                                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (S)</span>
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })()
-                    ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-2 text-center">
-                        {/* Event / Status Banner */}
-                        {game.banner && (
-                          <div
-                            className={`w-full border-2 px-2.5 py-1.5 text-center ${
-                              game.banner.tone === 'gold'
-                                ? 'border-amber-300 bg-[#33200a] text-amber-100'
-                                : game.banner.tone === 'emerald'
-                                  ? 'border-emerald-300 bg-[#0d2e24] text-emerald-100'
-                                  : game.banner.tone === 'rose'
-                                    ? 'border-rose-400 bg-[#361119] text-rose-100'
-                                    : game.banner.tone === 'violet'
-                                      ? 'border-violet-400 bg-[#26123d] text-violet-100'
-                                      : 'border-sky-400 bg-[#0e2438] text-sky-100'
-                            }`}
-                          >
-                            <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold leading-tight">
-                              <PixelUiIcon name={game.banner.icon} size={14} />
-                              <span>{game.banner.title}</span>
-                            </div>
-                            <div className="mt-0.5 text-[10px] sm:text-[11px] opacity-90 leading-snug">
-                              {game.banner.subtitle}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Pixel Dice + Roll CTA */}
-                        <div className="flex items-center justify-center gap-3">
-                          <PixelDice
-                            value={game.diceValue}
-                            rolling={game.phase === 'rolling'}
-                            fast={fastMode}
-                          />
-                          <div className="flex flex-col items-start gap-1">
-                            <button
-                              type="button"
-                              disabled={!isHumanRollReady}
-                              onClick={() => executeRoll(runIdRef.current)}
-                              className={`flex items-center gap-1.5 border-2 px-4 py-2 text-xs sm:text-sm font-black transition-all ${
-                                isHumanRollReady
-                                  ? 'border-amber-200 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-[#1e1008] hover:brightness-110 active:scale-95 cursor-pointer shadow-[3px_3px_0_var(--px-ink)]'
-                                  : 'border-[#3d293e] bg-[#1b1224] text-amber-200/55 cursor-not-allowed'
-                              }`}
-                            >
-                              <Dice5 className="w-4 h-4" />
-                              <span>
-                                {isHumanRollReady
-                                  ? '掷骰子！'
-                                  : game.phase === 'rolling'
-                                    ? '掷骰中...'
-                                    : game.phase === 'moving'
-                                      ? '前进中...'
-                                      : '对手行动中'}
-                              </span>
-                            </button>
-                            {isHumanRollReady ? (
-                              <span className="hidden md:inline [@media(pointer:coarse)]:hidden text-[10px] text-slate-400">
-                                快捷键 Space / Enter
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">
-                                点击任意格子可查看地产详情
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Bottom Courtyard Inspector / Tip Strip */}
-                    {inspectedTileDef ? (
-                      <div className="flex items-center justify-between gap-2 border-2 border-sky-400/70 bg-[#0e2438] px-2.5 py-1.5 text-[11px]">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <PixelUiIcon name={inspectedTileDef.icon} size={16} />
-                          <div className="min-w-0">
-                            <div className="font-extrabold text-sky-100 truncate">
-                              #{inspectedTileDef.index} {inspectedTileDef.name}
-                              {inspectedProp
-                                ? ` · ${
-                                    game.players.find((p) => p.id === inspectedProp.ownerId)
-                                      ?.shortTag ?? ''
-                                  }${LEVEL_LABELS[inspectedProp.level]}`
-                                : ''}
-                            </div>
-                            <div className="text-[10px] text-sky-200/85 truncate">
-                              {inspectedTileDef.kind === 'property' && inspectedTileDef.rents
-                                ? `购¥${inspectedTileDef.price} · 租 ${inspectedTileDef.rents.join('/')}`
-                                : inspectedTileDef.subtitle ?? '小镇特色地块'}
-                            </div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setInspectedTile(null)}
-                          className="text-sky-300 hover:text-white shrink-0 cursor-pointer"
-                          aria-label="关闭地块信息"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-1.5 border-2 border-[var(--px-ink)] bg-[#140e26] px-2 py-1 text-[10px] text-slate-300">
-                        <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
-                          <Info className="w-3 h-3 text-amber-300 shrink-0" />
-                          <span className="truncate">起点+300 · 温泉+100 · 地标联运</span>
-                        </span>
-                        <span className="shrink-0 whitespace-nowrap text-amber-200 font-bold">
-                          现金 ¥{game.players[0].cash}
-                        </span>
-                      </div>
-                    )}
+                    <div className="font-mono text-[10px] font-black text-slate-300 tabular-nums">
+                      R{game.round}/{game.maxRounds}
+                    </div>
+                    <div className="inline-flex items-center gap-1 border border-amber-400/70 bg-[#362208] px-2 py-0.5 text-[10px] font-black text-amber-200">
+                      <Dice5 className="h-3 w-3 shrink-0" />
+                      <span className="tabular-nums">{game.diceValue} 点</span>
+                    </div>
                   </div>
                 )}
               </div>
             </div>
           </div>
+
+          {/* Mobile Compact Courtyard Controls Card (full width, zero vertical clipping) */}
+          {isCompactBoard && (
+            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5">
+              {courtyardControls}
+            </div>
+          )}
 
           {/* Right Sidebar: Tycoon Standings + Live Town Event Log */}
           <div className="w-full lg:w-[276px] [[data-px-fullscreen=true]_&]:lg:w-[320px] shrink-0 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">

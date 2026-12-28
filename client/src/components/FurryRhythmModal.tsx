@@ -38,6 +38,8 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 // ---------------------------------------------------------------------------
 
 const CANVAS_W = 720;
+const COMPACT_CANVAS_W = 380;
+const COMPACT_OFFSET_X = (CANVAS_W - COMPACT_CANVAS_W) / 2;
 const CANVAS_H = 520;
 const BEST_SCORE_STORAGE_KEY = 'dongdong_rhythm_best_v1';
 const AUDIO_OFFSET_STORAGE_KEY = 'dongdong_rhythm_offset_ms_v1';
@@ -1642,12 +1644,20 @@ function renderRhythmCanvas(
   ctx: CanvasRenderingContext2D,
   rt: RuntimeEngineState,
   character: CharacterConfig,
-  nowMs: number
+  nowMs: number,
+  options?: { compactStage?: boolean; hideKeyHints?: boolean }
 ): void {
+  const compactStage = Boolean(options?.compactStage);
+  const hideKeyHints = Boolean(options?.hideKeyHints);
   const isFever = rt.combo >= FEVER_COMBO_THRESHOLD;
   const beatProgress =
     rt.beatMs > 0 ? (((rt.songTimeMs % rt.beatMs) + rt.beatMs) % rt.beatMs) / rt.beatMs : 0;
   const beatPulse = Math.pow(1 - beatProgress, 2.4);
+
+  ctx.save();
+  if (compactStage) {
+    ctx.translate(-COMPACT_OFFSET_X, 0);
+  }
 
   // 1. Background gradient sky
   const bgGrad = getCachedRhythmGrad(ctx, `bg:${rt.song.id}`, () => {
@@ -1682,14 +1692,18 @@ function renderRhythmCanvas(
     }
   }
 
-  // 2. Left Mascot Dance Stage (x: 12..182)
-  drawMascotPanel(ctx, rt, character, nowMs, beatPulse, isFever);
+  // 2. Left Mascot Dance Stage (x: 12..182) — skipped in compact mobile stage
+  if (!compactStage) {
+    drawMascotPanel(ctx, rt, character, nowMs, beatPulse, isFever);
+  }
 
   // 3. Center Perspective 4-Lane Neon Highway
-  drawNeonHighway(ctx, rt, nowMs, beatPulse, isFever);
+  drawNeonHighway(ctx, rt, nowMs, beatPulse, isFever, hideKeyHints);
 
-  // 4. Right Telemetry & Live Equalizer Panel (x: 538..708)
-  drawRightTelemetryPanel(ctx, rt, nowMs, beatPulse, isFever);
+  // 4. Right Telemetry & Live Equalizer Panel (x: 538..708) — skipped in compact mobile stage
+  if (!compactStage) {
+    drawRightTelemetryPanel(ctx, rt, nowMs, beatPulse, isFever, hideKeyHints);
+  }
 
   // 5. Pixelfx hit explosions & crisp starburst particles
   for (const fx of rt.pixelfxList) {
@@ -1778,6 +1792,8 @@ function renderRhythmCanvas(
     ctx.fillText(beatsLeft <= 1 ? 'GO!' : String(beatsLeft), CANVAS_W / 2, 258);
     ctx.restore();
   }
+
+  ctx.restore();
 }
 
 function drawMascotPanel(
@@ -1988,7 +2004,8 @@ function drawNeonHighway(
   rt: RuntimeEngineState,
   nowMs: number,
   beatPulse: number,
-  isFever: boolean
+  isFever: boolean,
+  hideKeyHints = false
 ): void {
   const topHw = highwayBoundsAtY(HW_TOP_Y);
   const botHw = highwayBoundsAtY(HW_BOTTOM_Y);
@@ -2107,7 +2124,7 @@ function drawNeonHighway(
     ctx.textAlign = 'center';
     ctx.font = '900 15px monospace';
     ctx.fillStyle = pressed ? '#090b16' : style.light;
-    ctx.fillText(style.keyLabel, Math.round(lb.cx + shakeX), keyBoxY + 18);
+    ctx.fillText(hideKeyHints ? String(lane + 1) : style.keyLabel, Math.round(lb.cx + shakeX), keyBoxY + 18);
   }
 
   // Draw twin-chord connector beams first so notes render cleanly on top
@@ -2216,7 +2233,15 @@ function drawNeonHighway(
   ctx.textAlign = 'center';
   ctx.font = 'bold 10px monospace';
   ctx.fillStyle = isFever ? '#fef08a' : '#cbd5e1';
-  ctx.fillText(isFever ? '★ FEVER MODE ×2 ACTIVE ★' : 'D  ·  F  ·  J  ·  K', CANVAS_W / 2, HW_TOP_Y - 1);
+  ctx.fillText(
+    isFever
+      ? '★ FEVER MODE ×2 ACTIVE ★'
+      : hideKeyHints
+        ? '✦ 轻触四轨打击节拍 ✦'
+        : 'D  ·  F  ·  J  ·  K',
+    CANVAS_W / 2,
+    HW_TOP_Y - 1
+  );
 }
 
 function drawRightTelemetryPanel(
@@ -2224,7 +2249,8 @@ function drawRightTelemetryPanel(
   rt: RuntimeEngineState,
   nowMs: number,
   beatPulse: number,
-  isFever: boolean
+  isFever: boolean,
+  hideKeyHints = false
 ): void {
   const px = 540;
   const py = 26;
@@ -2381,7 +2407,7 @@ function drawRightTelemetryPanel(
   ctx.textAlign = 'center';
   ctx.font = '10px monospace';
   ctx.fillStyle = '#64748b';
-  ctx.fillText('D F J K · [P] 暂停', cx, py + 448);
+  ctx.fillText(hideKeyHints ? '轻触轨道 · 点击暂停' : 'D F J K · [P] 暂停', cx, py + 448);
 }
 
 // ---------------------------------------------------------------------------
@@ -2448,10 +2474,24 @@ export function FurryRhythmModal({
   character: CharacterConfig;
   onClose: () => void;
 }) {
+  const detectCompactStage = () =>
+    typeof window !== 'undefined' && window.innerWidth < 640;
+  const detectHideKeyHints = () =>
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 ||
+      (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches));
+
   const [selectedSongId, setSelectedSongId] = useState<SongId>('sakura_stroll');
   const [muted, setMuted] = useState(false);
   const [audioOffsetMs, setAudioOffsetMs] = useState<number>(() => loadAudioOffsetMs());
-  const [showTouchPads, setShowTouchPads] = useState(false);
+  const [isCompactStage, setIsCompactStage] = useState<boolean>(detectCompactStage);
+  const [hideKeyHints, setHideKeyHints] = useState<boolean>(detectHideKeyHints);
+  const [showTouchPads, setShowTouchPads] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 640 ||
+        (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches))
+  );
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [bestRecords, setBestRecords] = useState<BestRecordsMap>(() => loadBestRecords());
   const [results, setResults] = useState<RunResults | null>(null);
@@ -2491,6 +2531,28 @@ export function FurryRhythmModal({
   audioOffsetMsRef.current = audioOffsetMs;
   const selectedSongIdRef = useRef(selectedSongId);
   selectedSongIdRef.current = selectedSongId;
+  const compactStageRef = useRef(isCompactStage);
+  compactStageRef.current = isCompactStage;
+  const hideKeyHintsRef = useRef(hideKeyHints);
+  hideKeyHintsRef.current = hideKeyHints;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncViewport = () => {
+      const compact = window.innerWidth < 640;
+      const hideHints =
+        window.innerWidth < 768 ||
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(pointer: coarse)').matches);
+      compactStageRef.current = compact;
+      hideKeyHintsRef.current = hideHints;
+      setIsCompactStage((prev) => (prev === compact ? prev : compact));
+      setHideKeyHints((prev) => (prev === hideHints ? prev : hideHints));
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
 
   const adjustAudioOffset = useCallback((deltaMs: number) => {
     setAudioOffsetMs((prev) => {
@@ -3029,7 +3091,9 @@ export function FurryRhythmModal({
       if (!canvas) return;
       const rectBounds = canvas.getBoundingClientRect();
       if (rectBounds.width <= 0 || rectBounds.height <= 0) return;
-      const cx = ((e.clientX - rectBounds.left) / rectBounds.width) * CANVAS_W;
+      const cx = compactStageRef.current
+        ? COMPACT_OFFSET_X + ((e.clientX - rectBounds.left) / rectBounds.width) * COMPACT_CANVAS_W
+        : ((e.clientX - rectBounds.left) / rectBounds.width) * CANVAS_W;
       const cy = ((e.clientY - rectBounds.top) / rectBounds.height) * CANVAS_H;
       if (cy < HW_TOP_Y || cy > HW_BOTTOM_Y) return;
       const hw = highwayBoundsAtY(Math.min(HW_JUDGE_Y, Math.max(HW_TOP_Y, cy)));
@@ -3295,7 +3359,10 @@ export function FurryRhythmModal({
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
-        renderRhythmCanvas(ctx, runtimeRef.current, character, pausedRenderNowRef.current || nowMs);
+        renderRhythmCanvas(ctx, runtimeRef.current, character, pausedRenderNowRef.current || nowMs, {
+          compactStage: compactStageRef.current,
+          hideKeyHints: hideKeyHintsRef.current,
+        });
       }
     };
 
@@ -3478,11 +3545,14 @@ export function FurryRhythmModal({
         }
       }
 
-      // Render 720x520 canvas
+      // Render rhythm stage canvas (full 720x520 on desktop/tablet, compact 380x520 highway on mobile)
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
-        renderRhythmCanvas(ctx, rt, character, nowMs);
+        renderRhythmCanvas(ctx, rt, character, nowMs, {
+          compactStage: compactStageRef.current,
+          hideKeyHints: hideKeyHintsRef.current,
+        });
       }
 
       hudAccum += dt;
@@ -3548,7 +3618,27 @@ export function FurryRhythmModal({
     };
   }, [open, hud.phase, character, finishSongAndAward, pauseOnVisibilityHide, spawnHitVfx, syncHudFromRuntime]);
 
+  useEffect(() => {
+    if (!open || runtimeRef.current.phase !== 'paused') return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (ctx) {
+      renderRhythmCanvas(
+        ctx,
+        runtimeRef.current,
+        character,
+        pausedRenderNowRef.current || performance.now(),
+        {
+          compactStage: isCompactStage,
+          hideKeyHints,
+        }
+      );
+    }
+  }, [open, isCompactStage, hideKeyHints, character]);
+
   if (!open) return null;
+
+  const stageCanvasW = isCompactStage ? COMPACT_CANVAS_W : CANVAS_W;
 
   const currentSongIdx = SONGS.findIndex((s) => s.id === selectedSongId);
   const nextSong = currentSongIdx >= 0 && currentSongIdx < SONGS.length - 1 ? SONGS[currentSongIdx + 1] : null;
@@ -3579,7 +3669,7 @@ export function FurryRhythmModal({
             <h2 className="truncate text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
               福瑞像素节奏大师
             </h2>
-            <span className="px-plate hidden shrink-0 text-[11px] text-sky-200 sm:inline-flex">
+            <span className="px-plate hidden shrink-0 text-[11px] text-sky-200 md:inline-flex [@media(pointer:coarse)]:hidden">
               4-Key · D F J K
             </span>
             {hud.fever && hud.phase === 'playing' && (
@@ -3604,7 +3694,7 @@ export function FurryRhythmModal({
                 if (!mutedRef.current) soundEngine.playClick();
               }}
               title="显示 / 隐藏底部触控轨"
-              className={`px-btn hidden shrink-0 px-2 py-1 text-[11px] sm:inline-flex ${showTouchPads ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex shrink-0 px-1.5 sm:px-2 py-1 text-[11px] ${showTouchPads ? 'px-btn-accent' : ''}`}
             >
               <span>触控轨</span>
             </button>
@@ -3625,7 +3715,10 @@ export function FurryRhythmModal({
               ) : (
                 <Pause className="h-3.5 w-3.5" />
               )}
-              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+              </span>
             </button>
 
             <button
@@ -3661,16 +3754,53 @@ export function FurryRhythmModal({
           </div>
         </div>
 
-        {/* Main 720x520 Canvas Stage */}
+        {/* Main Canvas Stage (720x520 desktop, 380x520 compact highway + mobile HUD on <sm) */}
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2">
+          {(hud.phase === 'playing' || hud.phase === 'paused') && (
+            <div className="flex w-full shrink-0 flex-col gap-1 border-2 border-[var(--px-ink)] bg-[#0f1328]/95 px-2.5 py-1.5 sm:hidden">
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-400">SCORE</span>
+                  <span className="font-black text-amber-300 tabular-nums">
+                    {hud.score.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {hud.fever ? (
+                    <span className="inline-flex items-center gap-0.5 border border-amber-300 bg-pink-600/80 px-1.5 py-px text-[10px] font-black text-yellow-200 tabular-nums">
+                      <Flame className="h-2.5 w-2.5" />
+                      ×2 · {hud.combo}
+                    </span>
+                  ) : (
+                    <span className="font-black text-sky-200 tabular-nums">
+                      {hud.combo} COMBO
+                    </span>
+                  )}
+                  <span className="font-bold text-emerald-300 tabular-nums">
+                    {hud.accuracy.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden border border-slate-700 bg-[#070a18]">
+                <div
+                  className="h-full transition-[width] duration-100"
+                  style={{
+                    width: `${Math.round(hud.progress * 100)}%`,
+                    backgroundColor: selectedSong.accentHex,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           <div className="px-arcade-stage min-h-[200px] w-full sm:min-h-0">
             <div
               className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]"
-              style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
+              style={{ '--px-aspect': String(stageCanvasW / CANVAS_H) } as CSSProperties}
             >
               <canvas
                 ref={canvasRef}
-                width={CANVAS_W}
+                width={stageCanvasW}
                 height={CANVAS_H}
                 onPointerDown={handleCanvasPointerDown}
                 className="block h-full w-full select-none touch-none"
@@ -3681,19 +3811,19 @@ export function FurryRhythmModal({
 
           {/* Song Selection Overlay */}
           {hud.phase === 'select' && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-5">
-              <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-2.5 sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2 sm:p-5">
+              <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-2 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3">
                     <div>
                       <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-fuchsia-200">
                         <Sparkles className="h-3 w-3" />
                         3 首渐进式合成曲目 · 15连击触发 FEVER ×2
                       </div>
-                      <h3 className="mt-1 text-lg sm:text-xl font-black text-white">
+                      <h3 className="mt-1 text-base sm:text-xl font-black text-white">
                         选择曲目，开启福瑞音游舞台！
                       </h3>
                     </div>
-                    <div className="hidden sm:block text-[11px] text-slate-300 bg-[var(--px-badge-bg)] border-2 border-[var(--px-ink)] px-2.5 py-1.5">
+                    <div className="hidden md:block [@media(pointer:coarse)]:hidden text-[11px] text-slate-300 bg-[var(--px-badge-bg)] border-2 border-[var(--px-ink)] px-2.5 py-1.5">
                       <div>
                         键位：<span className="font-mono font-bold text-sky-300">D</span>{' '}
                         <span className="font-mono font-bold text-emerald-300">F</span>{' '}
@@ -3705,7 +3835,7 @@ export function FurryRhythmModal({
                   </div>
 
                   {/* 3 Progressive Songs Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2.5">
                     {SONGS.map((song) => {
                       const isSel = song.id === selectedSongId;
                       const best = bestRecords[song.id];
@@ -3717,7 +3847,7 @@ export function FurryRhythmModal({
                             if (!mutedRef.current) soundEngine.playClick();
                             setSelectedSongId(song.id);
                           }}
-                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-2.5 sm:p-3 text-left transition-all cursor-pointer ${
+                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-2 sm:p-3 text-left transition-all cursor-pointer ${
                             isSel
                               ? 'border-yellow-300 shadow-[3px_3px_0_0_#070412] brightness-110'
                               : 'border-[var(--px-ink)] hover:border-slate-400'
@@ -3732,18 +3862,18 @@ export function FurryRhythmModal({
                                 {song.difficultyCn}
                               </span>
                             </div>
-                            <div className="mt-1.5 text-sm font-black text-white leading-snug">
+                            <div className="mt-1 sm:mt-1.5 text-sm font-black text-white leading-snug">
                               {song.title}
                             </div>
                             <div className="text-[10px] font-mono text-slate-400">
                               {song.bpm} BPM · 约 {song.durationSecLabel}
                             </div>
-                            <p className="mt-1.5 text-[11px] text-slate-300 leading-relaxed">
+                            <p className="hidden sm:block mt-1.5 text-[11px] text-slate-300 leading-relaxed">
                               {song.desc}
                             </p>
                           </div>
 
-                          <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
+                          <div className="mt-1.5 pt-1.5 sm:mt-2.5 sm:pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
                             <span className="inline-flex items-center gap-0.5 font-extrabold text-amber-300">
                               <span>+{song.clearBonus}</span>
                               <PixelUiIcon name="honey" size={12} />
@@ -3762,9 +3892,9 @@ export function FurryRhythmModal({
                     })}
                   </div>
 
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mt-2.5 sm:mt-3.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-col gap-1">
-                      <div className="text-[11px] text-slate-400">
+                      <div className="hidden sm:block text-[11px] text-slate-400">
                         判定：<span className="text-yellow-300 font-bold">PERFECT ±65ms</span> ·{' '}
                         <span className="text-emerald-300 font-bold">GREAT ±125ms</span> ·{' '}
                         <span className="text-sky-300 font-bold">GOOD ±180ms</span>
@@ -3827,7 +3957,7 @@ export function FurryRhythmModal({
                         if (e.detail > 0) e.currentTarget.blur();
                         startSong(selectedSong.id);
                       }}
-                      className="px-btn px-btn-accent px-6 py-2.5 text-sm"
+                      className="px-btn px-btn-accent w-full sm:w-auto justify-center px-6 py-2.5 text-sm"
                     >
                       <Play className="h-4 w-4 fill-current" />
                       开始演奏「{selectedSong.title}」
@@ -3845,7 +3975,11 @@ export function FurryRhythmModal({
                     <Pause className="h-5 w-5 text-amber-300" />
                   </div>
                   <div className="text-base font-black tracking-wide text-amber-200 sm:text-lg">
-                    游戏已暂停 · [P] 继续 · [R] 重开
+                    游戏已暂停
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      {' '}
+                      · [P] 继续 · [R] 重开
+                    </span>
                   </div>
                   <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-300">
                     <PixelUiIcon name={selectedSong.icon} size={13} />
@@ -3891,7 +4025,10 @@ export function FurryRhythmModal({
                       className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>继续演奏 [P]</span>
+                      <span>
+                        继续演奏
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3902,7 +4039,10 @@ export function FurryRhythmModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重新开始 [R]</span>
+                      <span>
+                        重新开始
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -4043,7 +4183,10 @@ export function FurryRhythmModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再挑战一次 [R]</span>
+                      <span>
+                        再挑战一次
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                     {nextSong && (
                       <button
@@ -4099,10 +4242,17 @@ export function FurryRhythmModal({
                     isDown ? 'translate-y-0.5 brightness-150 ring-2 ring-white/70' : 'hover:brightness-115'
                   }`}
                 >
-                  <span className={`font-mono text-lg sm:text-xl font-black leading-none ${lane.padText}`}>
+                  <span
+                    className={`hidden md:inline [@media(pointer:coarse)]:hidden font-mono text-lg sm:text-xl font-black leading-none ${lane.padText}`}
+                  >
                     {lane.keyLabel}
                   </span>
-                  <span className="mt-0.5 text-[10px] font-bold text-slate-300/80">
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden mt-0.5 text-[10px] font-bold text-slate-300/80">
+                    {lane.name}轨
+                  </span>
+                  <span
+                    className={`inline md:hidden [@media(pointer:coarse)]:inline text-sm font-black leading-none ${lane.padText}`}
+                  >
                     {lane.name}轨
                   </span>
                 </button>
