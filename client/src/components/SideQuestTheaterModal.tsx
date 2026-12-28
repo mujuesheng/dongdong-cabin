@@ -826,6 +826,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   if (!open) return null;
 
+  const narratorTopPx = toolbarBottom + 10;
+
   const categoryLabel =
     quest.category === 'epilogue'
       ? '终章后日谈'
@@ -948,7 +950,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       {!finished && puzzleOpen && quest.puzzle && (
         <div
           data-no-scrim="true"
-          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 !pt-[calc(max(0.5rem,var(--safe-top))+84px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+44px)]"
+          style={{ paddingTop: `${toolbarBottom + 10}px` }}
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45"
         >
           <MainStoryPuzzleStage
             puzzle={quest.puzzle}
@@ -963,7 +966,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       {finished && result && (
         <div
           data-no-scrim="true"
-          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 !pt-[calc(max(0.5rem,var(--safe-top))+84px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+44px)]"
+          style={{ paddingTop: `${toolbarBottom + 10}px` }}
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38"
         >
           <div
             ref={completionCardRef}
@@ -1036,7 +1040,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                   bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
                   width: 'min(410px, 92vw)',
-                  maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - 56px)`,
+                  maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
                 }
           }
         >
@@ -1142,6 +1146,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
+          style={{ maxHeight: `calc(100% - ${narratorTopPx + 12}px)` }}
           className="pointer-events-auto fixed inset-x-3 bottom-[max(0.75rem,var(--safe-bottom))] z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-3xl cursor-pointer flex-col"
         >
           {waitingForChoice && currentBeat.choices && (

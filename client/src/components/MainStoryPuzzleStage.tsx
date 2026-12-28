@@ -1541,7 +1541,8 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
             <PixelUiIcon name="sparkle" size={12} />
           </span>
           <h3 className="min-w-0 truncate text-xs font-black tracking-wide text-[#fef3c7] sm:text-sm">
-            机关互动 · {puzzle.title}
+            <span className="hidden sm:inline">机关互动 · </span>
+            {puzzle.title}
           </h3>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">

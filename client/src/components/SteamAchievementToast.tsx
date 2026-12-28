@@ -320,7 +320,7 @@ export function SteamAchievementToast() {
     <div
       role="status"
       aria-live="polite"
-      className="safe-pb pointer-events-none fixed inset-x-2 bottom-3 z-[120] flex justify-center sm:inset-x-auto sm:right-4 sm:bottom-4 sm:justify-end"
+      className="pointer-events-none fixed inset-x-2 top-[max(3.5rem,calc(var(--safe-top)+3rem))] z-[120] flex justify-center sm:inset-x-auto sm:top-[max(3.75rem,calc(var(--safe-top)+3.25rem))] sm:right-4 sm:justify-end"
     >
       <button
         key={active.id}

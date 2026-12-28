@@ -559,7 +559,11 @@ function computeHonorRank(snap: HonorCardSnapshot): { code: string; label: strin
   if (score >= 30) {
     return { code: 'B', label: '小镇星光旅人', color: '#34d399' };
   }
-  return { code: 'C', label: '小屋初行冒险家', color: '#e2e8f0' };
+  return {
+    code: 'C',
+    label: EDITION.isPureGame ? '小镇初行冒险家' : '小屋初行冒险家',
+    color: '#e2e8f0',
+  };
 }
 
 function formatTimestamp(d: Date): string {
@@ -839,7 +843,12 @@ function drawAvatarIdentityPanel(ctx: CanvasRenderingContext2D, snap: HonorCardS
 
   // Player Name
   const nameFont = '900 20px "Microsoft YaHei", "PingFang SC", monospace';
-  const displayName = truncateText(ctx, snap.character.nickname || '东东', pw - 32, nameFont);
+  const displayName = truncateText(
+    ctx,
+    snap.character.nickname || (EDITION.isPureGame ? '阿绒' : '东东'),
+    pw - 32,
+    nameFont
+  );
   drawPixelText(ctx, displayName, px + pw / 2, py + 182, '#fef3c7', nameFont, 'center');
 
   // Species & Outfit line

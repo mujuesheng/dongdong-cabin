@@ -405,7 +405,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         : `刚刚遇到了一点意外波动，别担心，你的${homeName}进度与存档完好无损。`;
 
     const containerClass = overlay
-      ? 'fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-[#140c07]/80 p-4 backdrop-blur-xs'
+      ? 'safe-modal-pad fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-[#140c07]/80 backdrop-blur-xs'
       : compact
         ? 'mx-auto flex w-full max-w-md items-center justify-center p-3'
         : 'mx-auto flex h-full min-h-[55vh] w-full items-center justify-center p-4 sm:p-6';

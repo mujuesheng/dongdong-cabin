@@ -1730,7 +1730,7 @@ export function HorrorDeathSequenceModal({
 
       {/* Subtle skip hint before epitaph card fades in */}
       {!showDeathCard && (
-        <div className="pointer-events-none absolute bottom-3 right-4 z-10 bg-black/65 px-2.5 py-1 text-[11px] font-mono tracking-wider text-slate-200/85 whitespace-nowrap">
+        <div className="pointer-events-none absolute bottom-[max(0.75rem,var(--safe-bottom))] right-[max(1rem,var(--safe-right))] z-10 bg-black/65 px-2.5 py-1 text-[11px] font-mono tracking-wider text-slate-200/85 whitespace-nowrap">
           <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             [Space / Enter] 跳过演出 · [R] 立即重试
           </span>
@@ -1740,7 +1740,7 @@ export function HorrorDeathSequenceModal({
 
       {/* Frameless bottom crimson epitaph overlay (sibling of shaking canvas so UI never jitters or clips at 1280×610) */}
       <div
-        className={`absolute inset-0 flex flex-col justify-between overflow-hidden px-4 py-2.5 sm:px-6 sm:py-3 transition-opacity ${
+        className={`absolute inset-0 flex flex-col justify-between overflow-hidden pt-[max(0.625rem,var(--safe-top))] pb-[max(0.75rem,var(--safe-bottom))] pl-[max(1rem,var(--safe-left))] pr-[max(1rem,var(--safe-right))] sm:pt-[max(0.75rem,var(--safe-top))] sm:pl-[max(1.5rem,var(--safe-left))] sm:pr-[max(1.5rem,var(--safe-right))] transition-opacity ${
           reducedMotion ? 'duration-200' : 'duration-700'
         } ${
           showDeathCard

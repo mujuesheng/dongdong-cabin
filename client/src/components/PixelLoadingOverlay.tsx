@@ -40,7 +40,7 @@ const DUNGEON_TIPS = [
  * 8-cell stepped honey-gold progress bar, and contextual world/dungeon tips.
  */
 export function PixelLoadingOverlay({
-  label = '正在进入福瑞小镇...',
+  label = `正在进入${EDITION.appTitle}...`,
   tone = 'cabin',
   fullscreen = true,
 }: PixelLoadingOverlayProps) {
@@ -279,7 +279,7 @@ export function PixelLoadingOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="safe-pt safe-pb fixed inset-0 z-[100] flex items-center justify-center bg-[#120c08]/88 p-4"
+      className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#120c08]/88"
     >
       {card}
     </div>

@@ -1242,18 +1242,37 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
       <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
         <button
           type="button"
-          onPointerDown={() => {
+          onPointerDown={(e) => {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // Synthetic pointer events may not support capture
+            }
             holdDirRef.current = -1;
             applyDelta(-14);
           }}
-          onPointerUp={() => {
-            holdDirRef.current = 0;
+          onPointerUp={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              } catch {
+                // Ignore if capture was already released
+              }
+            }
+            if (holdDirRef.current === -1) holdDirRef.current = 0;
           }}
-          onPointerLeave={() => {
-            holdDirRef.current = 0;
+          onPointerCancel={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              } catch {
+                // Ignore if capture was already released
+              }
+            }
+            if (holdDirRef.current === -1) holdDirRef.current = 0;
           }}
-          onPointerCancel={() => {
-            holdDirRef.current = 0;
+          onLostPointerCapture={() => {
+            if (holdDirRef.current === -1) holdDirRef.current = 0;
           }}
           onBlur={() => {
             if (holdDirRef.current === -1) holdDirRef.current = 0;
@@ -1281,18 +1300,37 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
         </div>
         <button
           type="button"
-          onPointerDown={() => {
+          onPointerDown={(e) => {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // Synthetic pointer events may not support capture
+            }
             holdDirRef.current = 1;
             applyDelta(14);
           }}
-          onPointerUp={() => {
-            holdDirRef.current = 0;
+          onPointerUp={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              } catch {
+                // Ignore if capture was already released
+              }
+            }
+            if (holdDirRef.current === 1) holdDirRef.current = 0;
           }}
-          onPointerLeave={() => {
-            holdDirRef.current = 0;
+          onPointerCancel={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              } catch {
+                // Ignore if capture was already released
+              }
+            }
+            if (holdDirRef.current === 1) holdDirRef.current = 0;
           }}
-          onPointerCancel={() => {
-            holdDirRef.current = 0;
+          onLostPointerCapture={() => {
+            if (holdDirRef.current === 1) holdDirRef.current = 0;
           }}
           onBlur={() => {
             if (holdDirRef.current === 1) holdDirRef.current = 0;
@@ -2014,15 +2052,34 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
 
   const handleHornDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (completedRef.current || hornStep >= HORN_PATTERN.length) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic pointer events may not support capture
+    }
     startHornPress();
   };
 
   const handleHornUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture was already released
+      }
     }
     endHornPress();
+  };
+
+  const handleHornCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture was already released
+      }
+    }
+    cancelHornHold();
   };
 
   return (
@@ -2175,7 +2232,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
             type="button"
             onPointerDown={handleHornDown}
             onPointerUp={handleHornUp}
-            onPointerCancel={handleHornUp}
+            onPointerCancel={handleHornCancel}
             onBlur={cancelHornHold}
             onKeyDown={(e) => {
               if (e.key === ' ' || e.key === 'Enter') {
@@ -4281,10 +4338,35 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
         {!isBroken && (
           <button
             type="button"
-            onPointerDown={startHoldRewind}
-            onPointerUp={stopHoldRewind}
-            onPointerLeave={stopHoldRewind}
-            onPointerCancel={stopHoldRewind}
+            onPointerDown={(e) => {
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // Synthetic pointer events may not support capture
+              }
+              startHoldRewind();
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                try {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                } catch {
+                  // Ignore if capture was already released
+                }
+              }
+              stopHoldRewind();
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                try {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                } catch {
+                  // Ignore if capture was already released
+                }
+              }
+              stopHoldRewind();
+            }}
+            onLostPointerCapture={stopHoldRewind}
             onBlur={stopHoldRewind}
             onKeyDown={(e) => {
               if (e.key === ' ' || e.key === 'Enter') {

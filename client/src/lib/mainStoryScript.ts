@@ -1126,7 +1126,7 @@ export interface StoryWorldSpotDef {
  */
 export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorldSpotDef>> = {
   // Region 1: 福瑞绒谷
-  q01_1: { x: 332, y: 286, shortLabel: '小屋庭院 · 东东' },
+  q01_1: { x: 332, y: 286, shortLabel: '找东东' },
   q01_2: { x: 224, y: 296, shortLabel: '像素农场 · 麦兜' },
   q01_3: { x: 438, y: 262, shortLabel: '绒溪鱼塘 · 老木' },
   q01_4: { x: 446, y: 312, shortLabel: '樱花温泉 · 凌巽' },

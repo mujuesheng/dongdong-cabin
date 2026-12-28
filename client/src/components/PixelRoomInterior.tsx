@@ -19,7 +19,7 @@ function measureRoomTextWidthCached(ctx: CanvasRenderingContext2D, text: string)
   roomTextWidthCache.set(key, width);
   return width;
 }
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Sparkles, Trophy, X } from 'lucide-react';
@@ -659,7 +659,7 @@ function getRoomDoorstepSpawn(
     }
   } else if (targetRoom === 'sunroom') {
     if (fromZone === 'living') {
-      return { x: 68, y: 240, facing: 'right', petX: 102, petY: 246, matchedDoorstep: true };
+      return { x: 112, y: 246, facing: 'right', petX: 146, petY: 252, matchedDoorstep: true };
     }
   }
   return { x: 300, y: 298, facing: 'right', petX: 356, petY: 292, matchedDoorstep: false };
@@ -739,7 +739,7 @@ export function PixelRoomInterior({
     clipped: false,
   });
 
-  const syncCanPan = () => {
+  const syncCanPan = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el || el.scrollWidth <= el.clientWidth + 2) {
       setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
@@ -766,20 +766,25 @@ export function PixelRoomInterior({
         ? prev
         : { min: nextMin, max: nextMax, clipped: true }
     );
-  };
+  }, []);
 
-  const centerCameraOnPlayer = () => {
+  const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth) {
+    if (el.scrollWidth > el.clientWidth + 2) {
       const maxScroll = el.scrollWidth - el.clientWidth;
       const targetLeft = Math.round(
         (avatarRef.current.x / WORLD_W) * el.scrollWidth - el.clientWidth / 2
       );
-      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      try {
+        el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        el.scrollLeft = clamped;
+      }
     }
     syncCanPan();
-  };
+  }, [syncCanPan]);
 
   const panRoomBy = (dir: -1 | 1) => {
     const el = stageScrollRef.current;
@@ -795,7 +800,7 @@ export function PixelRoomInterior({
       if (
         needsRoomCameraSnapRef.current &&
         scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth
+        scrollEl.scrollWidth > scrollEl.clientWidth + 2
       ) {
         centerCameraOnPlayer();
         needsRoomCameraSnapRef.current = false;
@@ -803,20 +808,30 @@ export function PixelRoomInterior({
       }
       syncCanPan();
     };
+    const cancelPendingSnap = () => {
+      needsRoomCameraSnapRef.current = false;
+    };
     syncViewport();
     let ro: ResizeObserver | null = null;
     if (scrollEl && typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncViewport);
       ro.observe(scrollEl);
+      if (scrollEl.firstElementChild) {
+        ro.observe(scrollEl.firstElementChild);
+      }
     }
     window.addEventListener('resize', syncViewport, { passive: true });
-    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncCanPan, { passive: true });
+    scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
+    scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', syncViewport);
-      scrollEl?.removeEventListener('scroll', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncCanPan);
+      scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
+      scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
     };
-  }, []);
+  }, [centerCameraOnPlayer, syncCanPan]);
   const [chestModalOpen, setChestModalOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [chestCode, setChestCode] = useState(['0', '0', '0']);
@@ -1234,22 +1249,34 @@ export function PixelRoomInterior({
       petRef.current.state = 'idle';
     }
     needsRoomCameraSnapRef.current = true;
-    centerCameraOnPlayer();
+    const trySnap = (allowClear: boolean) => {
+      if (!needsRoomCameraSnapRef.current) return;
+      const el = stageScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth + 2) {
+        centerCameraOnPlayer();
+        if (allowClear) {
+          needsRoomCameraSnapRef.current = false;
+        }
+      } else {
+        syncCanPan();
+      }
+    };
+    trySnap(false);
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        centerCameraOnPlayer();
-        const el = stageScrollRef.current;
-        if (el && el.scrollWidth > el.clientWidth) {
-          needsRoomCameraSnapRef.current = false;
-        }
+        trySnap(true);
       });
     });
+    const fallbackTimer = window.setTimeout(() => {
+      trySnap(true);
+    }, 120);
     return () => {
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
     };
-  }, [room, spawnFromZone]);
+  }, [room, spawnFromZone, centerCameraOnPlayer, syncCanPan]);
 
   const setPlayerAction = (action: WorldPlayerActionState | null) => {
     activeActionRef.current = action;
@@ -2457,6 +2484,14 @@ export function PixelRoomInterior({
             pendingActionRef.current = null;
             arriveFn();
           }
+        }
+      }
+
+      if (needsRoomCameraSnapRef.current) {
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+          centerCameraOnPlayer();
+          needsRoomCameraSnapRef.current = false;
         }
       }
 

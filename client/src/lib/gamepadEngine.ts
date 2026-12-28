@@ -5,6 +5,8 @@
  * plus a deterministic `window.__FURRY_VIRTUAL_GAMEPAD__` test override hook.
  */
 
+import { hasCachedVisibleDialog } from './externalDialogTracker';
+
 export const GAMEPAD_CONNECTION_EVENT = 'furrytown:gamepad-connection';
 
 export type GamepadLayout = 'xbox' | 'playstation' | 'switch' | 'generic';
@@ -111,31 +113,22 @@ function isEditableElementFocused(): boolean {
   );
 }
 
-function isOverlayElementVisible(el: HTMLElement): boolean {
-  if (!el.isConnected) return false;
-  if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
-  if (el.offsetWidth <= 0 || el.offsetHeight <= 0) return false;
-  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity || '1') <= 0.01
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
 function isUiOverlayActive(): boolean {
   if (typeof document === 'undefined') return false;
-  const overlays = document.querySelectorAll<HTMLElement>(
-    '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-gamepad-scope="modal"], [data-title-screen]',
+  if (hasCachedVisibleDialog({ includePxModal: true })) return true;
+  const extraOverlays = document.querySelectorAll<HTMLElement>(
+    '[data-gamepad-scope="modal"], [data-title-screen]',
   );
-  for (const el of overlays) {
-    if (isOverlayElementVisible(el)) return true;
+  for (const el of extraOverlays) {
+    if (
+      el.isConnected &&
+      !el.hidden &&
+      !el.closest('[aria-hidden="true"], [inert], [hidden]') &&
+      el.style.display !== 'none' &&
+      el.style.visibility !== 'hidden'
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -621,6 +614,12 @@ class GamepadEngine {
     }
   }
 
+  private isDocumentFocused(): boolean {
+    if (typeof document === 'undefined') return true;
+    if (typeof document.hasFocus !== 'function') return true;
+    return document.hasFocus();
+  }
+
   private handleWindowBlur = (): void => {
     this.releaseAllSynthKeys();
     const pad = readNativeGamepad();
@@ -638,6 +637,15 @@ class GamepadEngine {
     } else {
       this.clearPrevHeld();
       this.resetNavRepeats();
+    }
+    this.stopSynthLoop();
+    this.syncWatchers();
+  };
+
+  private handleWindowFocus = (): void => {
+    this.syncWatchers();
+    if (this.synthStarted) {
+      this.startSynthLoopIfNeeded();
     }
   };
 
@@ -682,6 +690,9 @@ class GamepadEngine {
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
       return;
     }
+    if (!this.isDocumentFocused()) {
+      return;
+    }
     if (!readNativeGamepad()) return;
     this.synthRafId = window.requestAnimationFrame(this.synthTick);
   }
@@ -718,13 +729,18 @@ class GamepadEngine {
       return;
     }
 
-    if (
-      (typeof document !== 'undefined' &&
-        typeof document.hasFocus === 'function' &&
-        !document.hasFocus()) ||
-      isEditableElementFocused() ||
-      isUiOverlayActive()
-    ) {
+    if (!this.isDocumentFocused()) {
+      for (let i = 0; i <= 15; i++) {
+        if (isRawButtonDown(pad, i)) {
+          this.suppressedUntilRelease.add(i);
+        }
+      }
+      this.suppressSynthEdgesOnNextResume = true;
+      this.releaseAllSynthKeys();
+      return;
+    }
+
+    if (isEditableElementFocused() || isUiOverlayActive()) {
       for (let i = 0; i <= 15; i++) {
         if (isRawButtonDown(pad, i)) {
           this.suppressedUntilRelease.add(i);
@@ -858,9 +874,7 @@ class GamepadEngine {
     const nativePad = readNativeGamepad();
     if (nativePad) {
       const name = nativePad.id?.trim() || 'Standard Gamepad';
-      this.lastConnected = true;
-      this.lastConnectedPadName = name;
-      this.lastConnectedPadIndex = nativePad.index;
+      this.checkConnectionTransition(true, name, nativePad.index);
       this.startSynthLoopIfNeeded();
     }
 
@@ -1054,19 +1068,7 @@ class GamepadEngine {
           }
         }
       }
-      const stillVisible =
-        typeof document === 'undefined' || document.visibilityState === 'visible';
-      if (
-        this.rafId === null &&
-        this.frameListeners.size > 0 &&
-        stillVisible &&
-        (this.lastConnected || hasActiveVirtualGamepad()) &&
-        typeof window !== 'undefined'
-      ) {
-        this.rafId = window.requestAnimationFrame(this.tick);
-      } else if (this.rafId === null) {
-        this.syncWatchers();
-      }
+      this.syncWatchers();
       return;
     }
 
@@ -1084,10 +1086,12 @@ class GamepadEngine {
 
     const stillVisible =
       typeof document === 'undefined' || document.visibilityState === 'visible';
+    const stillActive = this.isDocumentFocused() || hasActiveVirtualGamepad();
     if (
       this.rafId === null &&
       this.frameListeners.size > 0 &&
       stillVisible &&
+      stillActive &&
       (this.lastConnected || hasActiveVirtualGamepad()) &&
       typeof window !== 'undefined'
     ) {
@@ -1140,8 +1144,10 @@ class GamepadEngine {
     const hasConn = this.connectionListeners.size > 0;
     const isVisible =
       typeof document === 'undefined' || document.visibilityState === 'visible';
+    const isFocused = this.isDocumentFocused();
     const hasVirtual = hasActiveVirtualGamepad();
-    const shouldRunRaf = hasFrame && isVisible && (this.lastConnected || hasVirtual);
+    const shouldRunRaf =
+      hasFrame && isVisible && (isFocused || hasVirtual) && (this.lastConnected || hasVirtual);
     const needsNativeEvents = hasFrame || hasConn || this.synthStarted;
     const needsWindowSafety = hasFrame || hasConn || this.synthStarted;
 
@@ -1153,15 +1159,17 @@ class GamepadEngine {
       this.rafId = null;
     }
 
-    // Manage blur / visibilitychange safety listeners
+    // Manage blur / focus / visibilitychange safety listeners
     if (needsWindowSafety && !this.windowSafetyBound) {
       window.addEventListener('blur', this.handleWindowBlur);
+      window.addEventListener('focus', this.handleWindowFocus);
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', this.handleVisibilityChange);
       }
       this.windowSafetyBound = true;
     } else if (!needsWindowSafety && this.windowSafetyBound) {
       window.removeEventListener('blur', this.handleWindowBlur);
+      window.removeEventListener('focus', this.handleWindowFocus);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', this.handleVisibilityChange);
       }

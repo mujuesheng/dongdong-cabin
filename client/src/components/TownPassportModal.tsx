@@ -1012,7 +1012,9 @@ export function TownPassportModal({
           {/* Left Navigation Sidebar on wide screens; single-row scrollable tab bar on narrow screens */}
           <div className="flex w-full min-w-0 shrink-0 items-stretch border-b border-[#dfd6c5] bg-[#f1eadc] lg:w-auto lg:min-h-0 lg:border-b-0">
           {(canScrollLeft || canScrollRight) && (
-            <div className="flex shrink-0 items-center border-r border-[#dfd6c5]/80 bg-[#f1eadc] px-1 lg:hidden">
+            <div
+              className={`${canScrollLeft ? 'flex' : 'hidden sm:flex'} shrink-0 items-center border-r border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden`}
+            >
               <button
                 type="button"
                 aria-label="向左滚动目录"
@@ -1030,13 +1032,13 @@ export function TownPassportModal({
           {canScrollLeft && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-gradient-to-r from-[#f1eadc] via-[#f1eadc]/80 to-transparent lg:hidden"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-3 bg-gradient-to-r from-[#f1eadc] via-[#f1eadc]/80 to-transparent sm:w-5 lg:hidden"
             />
           )}
           {canScrollRight && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-gradient-to-l from-[#f1eadc] via-[#f1eadc]/80 to-transparent lg:hidden"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-3 bg-gradient-to-l from-[#f1eadc] via-[#f1eadc]/80 to-transparent sm:w-5 lg:hidden"
             />
           )}
           <aside
@@ -1081,9 +1083,9 @@ export function TownPassportModal({
                 target.click();
               }
             }}
-            className="no-scrollbar touch-pan-x-smooth flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-2 py-1.5 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="no-scrollbar touch-pan-x-smooth flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
+            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>
@@ -1158,7 +1160,7 @@ export function TownPassportModal({
                       setStorySubTab(item.sub);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
-                    className="px-tab shrink-0 !justify-between gap-1.5 !px-2.5 !py-1.5 text-left text-xs lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1216,7 +1218,7 @@ export function TownPassportModal({
                       setActiveTab(item.tab);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
-                    className="px-tab shrink-0 !justify-between gap-1.5 !px-2.5 !py-1.5 text-left text-xs lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1244,7 +1246,9 @@ export function TownPassportModal({
           </aside>
           </div>
           {(canScrollLeft || canScrollRight) && (
-            <div className="flex shrink-0 items-center border-l border-[#dfd6c5]/80 bg-[#f1eadc] px-1 lg:hidden">
+            <div
+              className={`${canScrollRight ? 'flex' : 'hidden sm:flex'} shrink-0 items-center border-l border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden`}
+            >
               <button
                 type="button"
                 aria-label="向右滚动目录"

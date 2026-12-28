@@ -2237,7 +2237,9 @@ export function PixelBuildingInterior({
                 cxMin <= cxMax
                   ? Math.max(cxMin, Math.min(cxMax, sp.tagX))
                   : (visWorldX.min + visWorldX.max) / 2;
-              const ty = Math.max(6, Math.min(INTERIOR_H - boxH - 6, sp.tagY));
+              const targetTagY =
+                sp.kind === 'exit' && visWorldX.clipped ? Math.min(296, sp.tagY) : sp.tagY;
+              const ty = Math.max(6, Math.min(INTERIOR_H - boxH - 6, targetTagY));
               const accentCol = isFocused ? sp.accent : meta.accentHex;
               const dotX = cx - boxW / 2 + 4.4;
               const dotY = ty + (useDetail ? 4.6 : boxH / 2);

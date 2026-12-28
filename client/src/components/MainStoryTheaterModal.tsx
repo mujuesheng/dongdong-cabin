@@ -1356,7 +1356,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {puzzleOpen && !finished && node.puzzle && (
         <div
           data-no-scrim="true"
-          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 !pt-[calc(max(0.5rem,var(--safe-top))+84px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+44px)]"
+          style={{ paddingTop: `${toolbarBottom + 10}px` }}
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45"
         >
           <MainStoryPuzzleStage
             puzzle={node.puzzle}
@@ -1370,7 +1371,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {finished && completionResult && (
         <div
           data-no-scrim="true"
-          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 !pt-[calc(max(0.5rem,var(--safe-top))+76px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+42px)]"
+          style={{ paddingTop: `${toolbarBottom + 10}px` }}
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38"
         >
           <div
             ref={completionCardRef}
@@ -1572,7 +1574,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
                   width: 'min(410px, 92vw)',
-                  maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - 96px)`,
+                  maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
                 }
           }
         >
@@ -1727,6 +1729,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
+          style={{ maxHeight: `calc(100% - ${narratorTopPx + 12}px)` }}
           className="pointer-events-auto fixed inset-x-3 bottom-[max(0.75rem,var(--safe-bottom))] z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-[min(42rem,calc(100%-1.5rem))] cursor-pointer flex-col md:max-w-[min(42rem,calc(100%-240px))]"
         >
           {waitingForChoice && currentBeat.choices && (

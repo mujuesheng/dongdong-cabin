@@ -2112,7 +2112,7 @@ export function getCuiCuiShaOutdoorRoamPlacement(
   if (snapshot.cuicuishaLocation !== zone) return null;
   switch (zone) {
     case 'yard':
-      return { homeX: 298, y: 296, minX: 140, maxX: 470, minY: 272, maxY: 334 };
+      return { homeX: 244, y: 286, minX: 170, maxX: 430, minY: 274, maxY: 306 };
     case 'pond':
       return { homeX: 356, y: 326, minX: 130, maxX: 470, minY: 316, maxY: 342 };
     case 'farm':

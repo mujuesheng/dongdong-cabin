@@ -1087,6 +1087,16 @@ export function DungeonCodexModal({
     return counts;
   }, [clearRecords]);
 
+  // Lifetime total clear count (clearRecords only retains the latest 30 entries)
+  const lifetimeClears = useMemo(
+    () =>
+      Math.max(
+        clearRecords.length,
+        clearRecords.reduce((m, r) => Math.max(m, r.runNumber || 0), 0)
+      ),
+    [clearRecords]
+  );
+
   // Fastest clear duration from saved dungeon clear records
   const fastestClearMs = useMemo(() => {
     let best: number | null = null;
@@ -1403,7 +1413,7 @@ export function DungeonCodexModal({
               <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
                 <PixelUiIcon name="trophy" size={11} />
                 <span className="text-[#6B6052]">通关</span>
-                <span className="font-mono font-semibold text-[#8C5A14]">{clearRecords.length}</span>
+                <span className="font-mono font-semibold text-[#8C5A14]">{lifetimeClears}</span>
                 {fastestClearMs !== null && (
                   <span className="hidden font-mono text-[11px] text-[#1E6B52] md:inline">
                     (最快 {formatRunDuration(fastestClearMs)})

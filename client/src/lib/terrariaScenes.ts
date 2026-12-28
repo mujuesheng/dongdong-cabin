@@ -13,7 +13,11 @@ import { drawHdSceneLiveMotion, drawSwayingIndependentTree, resolveCanonicalTrai
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
 import type { RoomDecorConfig } from './world';
-import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
+import {
+  drawModularSpriteBottom,
+  drawModularSpriteCentered,
+  getModularImage,
+} from './modularHdSprites';
 import { EDITION } from './editionConfig';
 export { drawModularSpriteBottom } from './modularHdSprites';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -78,6 +82,294 @@ const CLOUD_PUFFS: readonly (readonly [number, number, number, number])[] = [
 const FARM_BED_COLS = [244, 320, 396] as const;
 const FARM_BED_ROWS = [228, 258] as const;
 const MARKET_BUNTING_COLORS = ['#e11d48', '#f59e0b', '#7c3aed', '#0d9488'] as const;
+
+type FarmBlendedSpriteName = 'ext_farm_barn' | 'ext_farm_windmill';
+const farmSpriteBlendCache = new Map<string, HTMLCanvasElement>();
+const MAX_FARM_SPRITE_BLEND_CACHE = 8;
+
+export function clearFarmSpriteBlendCache(): void {
+  for (const canvas of farmSpriteBlendCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  farmSpriteBlendCache.clear();
+}
+
+function drawGroundBlendedFarmSprite(
+  ctx: CanvasRenderingContext2D,
+  name: FarmBlendedSpriteName,
+  cx: number,
+  bottomY: number,
+  maxW: number,
+  maxH: number,
+  season: TownSeason
+): boolean {
+  const img = getModularImage('buildings', name);
+  if (!img) return false;
+  const sw = img.naturalWidth;
+  const sh = img.naturalHeight;
+  if (sw <= 0 || sh <= 0) return false;
+
+  if (typeof document === 'undefined') {
+    return drawModularSpriteBottom(ctx, 'buildings', name, cx, bottomY, maxW, maxH);
+  }
+
+  const cacheKey = `${name}|${season}`;
+  let blended = farmSpriteBlendCache.get(cacheKey);
+  if (blended) {
+    farmSpriteBlendCache.delete(cacheKey);
+    farmSpriteBlendCache.set(cacheKey, blended);
+  } else {
+    const off = document.createElement('canvas');
+    off.width = sw;
+    off.height = sh;
+    const octx = off.getContext('2d');
+    if (!octx) {
+      off.width = 0;
+      off.height = 0;
+      return drawModularSpriteBottom(ctx, 'buildings', name, cx, bottomY, maxW, maxH);
+    }
+
+    octx.imageSmoothingEnabled = false;
+    octx.drawImage(img, 0, 0, sw, sh);
+
+    // 1. Soft stepped destination-out edge masks to erase rectangular flank crop artifacts
+    octx.save();
+    octx.globalCompositeOperation = 'destination-out';
+    if (name === 'ext_farm_barn') {
+      const sx = sw / 362;
+      const sy = sh / 353;
+      const cutY = Math.round(276 * sy);
+      // Left stray flank strip (x < 44, y < 276) with stepped vertical feather
+      const leftFull = Math.round(34 * sx);
+      const leftEdge = Math.round(44 * sx);
+      octx.fillStyle = 'rgba(0,0,0,1)';
+      octx.fillRect(0, 0, leftFull, Math.max(1, cutY - Math.round(8 * sy)));
+      const leftSteps: readonly [number, number, number][] = [
+        [leftFull, Math.max(1, Math.round(4 * sx)), 0.72],
+        [leftFull + Math.round(4 * sx), Math.max(1, Math.round(3 * sx)), 0.45],
+        [leftFull + Math.round(7 * sx), Math.max(1, leftEdge - (leftFull + Math.round(7 * sx))), 0.2],
+      ];
+      for (const [fx, fw, alpha] of leftSteps) {
+        octx.fillStyle = `rgba(0,0,0,${alpha})`;
+        octx.fillRect(fx, 0, fw, cutY);
+      }
+      // Soft horizontal transition into the lower left grass skirt (y = 266..276)
+      octx.fillStyle = 'rgba(0,0,0,0.65)';
+      octx.fillRect(0, Math.max(0, cutY - Math.round(8 * sy)), leftFull, Math.max(1, Math.round(4 * sy)));
+      octx.fillStyle = 'rgba(0,0,0,0.32)';
+      octx.fillRect(0, Math.max(0, cutY - Math.round(4 * sy)), leftFull, Math.max(1, Math.round(4 * sy)));
+
+      // Right stray green hedge cutout strip (scoped vertically to y = 216..292 so the right roof eave y < 216 and bottom-right wooden trough y >= 296 stay intact)
+      const rightStart = Math.round(330 * sx);
+      const rightFull = Math.round(339 * sx);
+      const hedgeTop = Math.round(216 * sy);
+      const hedgeBot = Math.round(292 * sy);
+      const hedgeH = Math.max(1, hedgeBot - hedgeTop);
+      const hedgeSoft = Math.max(1, Math.round(4 * sy));
+      octx.fillStyle = 'rgba(0,0,0,0.22)';
+      octx.fillRect(rightStart, hedgeTop, Math.max(1, Math.round(3 * sx)), hedgeH);
+      octx.fillStyle = 'rgba(0,0,0,0.5)';
+      octx.fillRect(rightStart + Math.round(3 * sx), hedgeTop, Math.max(1, Math.round(3 * sx)), hedgeH);
+      octx.fillStyle = 'rgba(0,0,0,0.78)';
+      octx.fillRect(rightStart + Math.round(6 * sx), hedgeTop, Math.max(1, rightFull - (rightStart + Math.round(6 * sx))), hedgeH);
+      octx.fillStyle = 'rgba(0,0,0,0.45)';
+      octx.fillRect(rightFull, Math.max(0, hedgeTop - hedgeSoft), Math.max(1, sw - rightFull), hedgeSoft);
+      octx.fillStyle = 'rgba(0,0,0,1)';
+      octx.fillRect(rightFull, hedgeTop, Math.max(1, sw - rightFull), hedgeH);
+      octx.fillStyle = 'rgba(0,0,0,0.45)';
+      octx.fillRect(rightFull, hedgeBot, Math.max(1, sw - rightFull), hedgeSoft);
+    } else {
+      const sx = sw / 182;
+      const sy = sh / 323;
+      const startY = Math.round(180 * sy);
+      const fullY = Math.round(188 * sy);
+      // Left stray flank strip (x < 20, y > 180)
+      const leftFull = Math.round(12 * sx);
+      const leftEdge = Math.round(20 * sx);
+      octx.fillStyle = 'rgba(0,0,0,0.45)';
+      octx.fillRect(0, startY, leftFull, Math.max(1, fullY - startY));
+      octx.fillStyle = 'rgba(0,0,0,1)';
+      octx.fillRect(0, fullY, leftFull, Math.max(1, sh - fullY));
+      octx.fillStyle = 'rgba(0,0,0,0.68)';
+      octx.fillRect(leftFull, startY, Math.max(1, Math.round(3 * sx)), Math.max(1, sh - startY));
+      octx.fillStyle = 'rgba(0,0,0,0.34)';
+      octx.fillRect(leftFull + Math.round(3 * sx), startY, Math.max(1, leftEdge - (leftFull + Math.round(3 * sx))), Math.max(1, sh - startY));
+
+      // Right stray flank strip (x > 164, y > 180)
+      const rightStart = Math.round(164 * sx);
+      const rightFull = Math.round(172 * sx);
+      octx.fillStyle = 'rgba(0,0,0,0.34)';
+      octx.fillRect(rightStart, startY, Math.max(1, Math.round(4 * sx)), Math.max(1, sh - startY));
+      octx.fillStyle = 'rgba(0,0,0,0.68)';
+      octx.fillRect(rightStart + Math.round(4 * sx), startY, Math.max(1, rightFull - (rightStart + Math.round(4 * sx))), Math.max(1, sh - startY));
+      octx.fillStyle = 'rgba(0,0,0,0.45)';
+      octx.fillRect(rightFull, startY, Math.max(1, sw - rightFull), Math.max(1, fullY - startY));
+      octx.fillStyle = 'rgba(0,0,0,1)';
+      octx.fillRect(rightFull, fullY, Math.max(1, sw - rightFull), Math.max(1, sh - fullY));
+    }
+
+    // Bottom 8px stepped pixel-feathered grass edge so ZERO hard horizontal cutoff remains
+    const featherBands: readonly [number, number, number][] = [
+      [8, 2, 0.14],
+      [6, 2, 0.30],
+      [4, 2, 0.56],
+      [2, 2, 0.86],
+    ];
+    for (const [offsetFromBottom, bandH, baseAlpha] of featherBands) {
+      const yPos = sh - offsetFromBottom;
+      if (yPos < 0) continue;
+      for (let x = 0; x < sw; x += 4) {
+        const jitter = hash2d(x, yPos + (name === 'ext_farm_barn' ? 17 : 53));
+        const a = Math.min(1, Math.max(0.08, baseAlpha + (jitter - 0.5) * 0.22));
+        octx.fillStyle = `rgba(0,0,0,${a.toFixed(2)})`;
+        octx.fillRect(x, yPos, Math.min(4, sw - x), bandH);
+      }
+    }
+    octx.restore();
+
+    // 2. Seasonal meadow skirt tint (~bottom 12% of sprite) for summer/autumn/winter
+    if (season !== 'spring') {
+      const skirtH = Math.max(10, Math.round(sh * 0.12));
+      const skirtY = sh - skirtH;
+      const band1 = Math.max(2, Math.round(skirtH * 0.34));
+      const band2 = Math.max(2, Math.round(skirtH * 0.33));
+      const band3 = Math.max(2, skirtH - band1 - band2);
+      const tintRgb =
+        season === 'summer'
+          ? '32, 134, 48'
+          : season === 'autumn'
+            ? '198, 128, 42'
+            : '226, 240, 252';
+      const tintAlphas: readonly [number, number, number] =
+        season === 'winter'
+          ? [0.22, 0.44, 0.64]
+          : season === 'autumn'
+            ? [0.16, 0.30, 0.44]
+            : [0.12, 0.24, 0.36];
+      octx.save();
+      octx.globalCompositeOperation = 'source-atop';
+      octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[0]})`;
+      octx.fillRect(0, skirtY, sw, band1);
+      octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[1]})`;
+      octx.fillRect(0, skirtY + band1, sw, band2);
+      octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[2]})`;
+      octx.fillRect(0, skirtY + band1 + band2, sw, band3);
+      octx.restore();
+    }
+
+    if (farmSpriteBlendCache.size >= MAX_FARM_SPRITE_BLEND_CACHE) {
+      const oldestKey = farmSpriteBlendCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        const evicted = farmSpriteBlendCache.get(oldestKey);
+        farmSpriteBlendCache.delete(oldestKey);
+        if (evicted) {
+          evicted.width = 0;
+          evicted.height = 0;
+        }
+      }
+    }
+    farmSpriteBlendCache.set(cacheKey, off);
+    blended = off;
+  }
+
+  const scale = Math.min(maxW / sw, maxH / sh);
+  const dw = Math.max(1, Math.round(sw * scale));
+  const dh = Math.max(1, Math.round(sh * scale));
+  const rx = Math.round(cx) - Math.round(dw / 2);
+  const ry = Math.round(bottomY) - dh;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(blended, 0, 0, sw, sh, rx, ry, dw, dh);
+  ctx.restore();
+  return true;
+}
+
+function drawFarmFoundationGroundTufts(
+  ctx: CanvasRenderingContext2D,
+  season: TownSeason
+): void {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // Crisp integer-pixel ground contact shadows grounding barn & windmill foundations
+  ctx.fillStyle = 'rgba(16, 36, 18, 0.24)';
+  ctx.fillRect(16, 249, 174, 3);
+  ctx.fillRect(22, 252, 162, 1);
+  ctx.fillRect(470, 252, 84, 3);
+  ctx.fillRect(476, 255, 72, 1);
+
+  const tuftDark =
+    season === 'winter'
+      ? '#cbd5e1'
+      : season === 'autumn'
+        ? '#9a5b1e'
+        : season === 'summer'
+          ? '#1e6b2a'
+          : '#2f8536';
+  const tuftMid =
+    season === 'winter'
+      ? '#e2eef8'
+      : season === 'autumn'
+        ? '#c78532'
+        : season === 'summer'
+          ? '#2e8b38'
+          : '#4eb246';
+  const tuftHi =
+    season === 'winter'
+      ? '#f8fbff'
+      : season === 'autumn'
+        ? '#eab348'
+        : season === 'summer'
+          ? '#57b847'
+          : '#7cd459';
+  const accentA =
+    season === 'winter'
+      ? '#ffffff'
+      : season === 'autumn'
+        ? '#d97706'
+        : season === 'summer'
+          ? '#fef08a'
+          : '#f9a8d4';
+  const accentB =
+    season === 'winter'
+      ? '#dbeafe'
+      : season === 'autumn'
+        ? '#dc2626'
+        : season === 'summer'
+          ? '#ffffff'
+          : '#fef08a';
+
+  const drawTuftSpan = (xMin: number, xMax: number, yMin: number, yMax: number, seed: number) => {
+    const spanH = Math.max(1, yMax - yMin);
+    for (let x = xMin; x <= xMax; x += 6) {
+      const h1 = hash2d(x, seed);
+      const h2 = hash2d(x + 19, seed + 7);
+      const tx = x + Math.floor(h1 * 3);
+      const ty = yMin + Math.floor(h2 * spanH);
+      const w = h1 > 0.55 ? 5 : 4;
+      ctx.fillStyle = tuftDark;
+      ctx.fillRect(tx, ty + 2, w, 2);
+      ctx.fillStyle = tuftMid;
+      ctx.fillRect(tx + 1, ty + 1, Math.max(2, w - 1), 2);
+      ctx.fillStyle = tuftHi;
+      ctx.fillRect(tx + 1, ty, 2, 1);
+      if (w >= 5) {
+        ctx.fillRect(tx + 3, ty, 1, 1);
+      }
+      if (h2 > 0.78) {
+        ctx.fillStyle = h1 > 0.5 ? accentA : accentB;
+        ctx.fillRect(tx + 2, ty - 1, 2, 1);
+      }
+    }
+  };
+
+  // Knit red barn foundation (x=14..192, y=246..253) & stone windmill base (x=468..556, y=250..256) into meadow
+  drawTuftSpan(14, 188, 246, 251, 311);
+  drawTuftSpan(468, 552, 250, 254, 523);
+  ctx.restore();
+}
 
 const INDOOR_WINDOW_SKY: Readonly<Record<SkyMode, { s1: string; s2: string }>> = {
   day: { s1: '#3b82f6', s2: '#bae6fd' },
@@ -578,10 +870,11 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         swayAmp: 0.032,
         flipX: true,
       });
-      // L2: Pixel-exact extracted Red Barn, Raised Planter Beds & Stone Windmill Tower
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_barn', 103, 251, 181, 176.5);
+      // L2: Ground-blended Red Barn, Raised Planter Beds & Stone Windmill Tower
+      drawGroundBlendedFarmSprite(ctx, 'ext_farm_barn', 103, 251, 181, 176.5, season);
       drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_planter', 322, 271.5, 259, 79);
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_windmill', 512, 254, 91, 161.5);
+      drawGroundBlendedFarmSprite(ctx, 'ext_farm_windmill', 512, 254, 91, 161.5, season);
+      drawFarmFoundationGroundTufts(ctx, season);
       // L2b: Live rotating HD windmill sails mounted on the exact bronze hub (510, 134)
       const bladeAngle = (fxTimeMs / 2600) % (Math.PI * 2);
       drawModularSpriteCentered(ctx, 'buildings', 'bld_windmill_blades', 510, 134, 108, 108, {
@@ -1029,6 +1322,7 @@ export function clearLivingMixPlateCache(): void {
     canvas.height = 0;
   }
   livingMixPlateCache.clear();
+  clearFarmSpriteBlendCache();
 }
 
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {

@@ -1359,6 +1359,8 @@ export function GhostShipMysteryGame({
     morseLampSolvedRef.current = nextMorse;
     setRecordedDeaths(loadHorrorDeaths());
     setEarnedFirstClearCoins(0);
+    backlog.clearEntries();
+    setClueFilter('all');
     setToast(null);
   };
 
@@ -2250,6 +2252,7 @@ export function GhostShipMysteryGame({
           }
           return;
         }
+        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
@@ -4154,7 +4157,7 @@ export function GhostShipMysteryGame({
       {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact Exit + Current Act/Deck Badge */}
-        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
+        <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
           <button
             type="button"
             onClick={handleExitShip}
@@ -4173,7 +4176,7 @@ export function GhostShipMysteryGame({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className={`px-float-pill fixed top-1.5 right-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95 ${
+          className={`px-float-pill fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.375rem,var(--safe-right))] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95 ${
             mobileMenuOpen ? 'z-[55]' : 'z-30'
           }`}
           aria-expanded={mobileMenuOpen}
@@ -4197,7 +4200,7 @@ export function GhostShipMysteryGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs"
             >
               {/* Current Narrative Cue & Death Codex Status */}
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">

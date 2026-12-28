@@ -1971,6 +1971,10 @@ export function PixelOutdoorWorld({
   const yardCharmTimerRef = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsZoneCameraSnapRef = useRef(true);
+  const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
   const [visWorldX, setVisWorldX] = useState<{ min: number; max: number; clipped: boolean }>({
     min: 0,
     max: 640,
@@ -1986,6 +1990,7 @@ export function PixelOutdoorWorld({
   const syncVisWorldX = (scrollEl?: HTMLDivElement | null) => {
     const el = scrollEl ?? stageScrollRef.current;
     if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
       setVisWorldX((prev) =>
         prev.clipped || prev.min !== 0 || prev.max !== 640
           ? { min: 0, max: 640, clipped: false }
@@ -1993,6 +1998,14 @@ export function PixelOutdoorWorld({
       );
       return;
     }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const nextLeft = el.scrollLeft > 12;
+    const nextRight = el.scrollLeft < maxScroll - 12;
+    setCanPan((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    );
     const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * 640) * 2) / 2;
     const nextMax =
       Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * 640) * 2) / 2;
@@ -2001,6 +2014,13 @@ export function PixelOutdoorWorld({
         ? prev
         : { min: nextMin, max: nextMax, clipped: true }
     );
+  };
+  const panOutdoorBy = (dir: -1 | 1) => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    needsZoneCameraSnapRef.current = false;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
   const refreshStageSvgRect = (svgEl?: SVGSVGElement | null) => {
     const target = svgEl ?? stageSvgRef.current;
@@ -4055,7 +4075,16 @@ export function PixelOutdoorWorld({
                 minBx <= maxBx
                   ? Math.max(minBx, Math.min(maxBx, Math.round(sx - tw / 2)))
                   : Math.max(4, Math.min(636 - tw, Math.round((minBx + maxBx) / 2)));
-              const by = Math.max(4, sy - 90);
+              let by = Math.max(4, sy - 90);
+              if (
+                s.zone === 'yard' &&
+                bx + tw > 286 &&
+                bx < 354 &&
+                by + 15 > 158 &&
+                by < 252
+              ) {
+                by = 146;
+              }
               ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
               ctx.fillRect(bx, by, tw, 15);
               ctx.fillStyle = gateReady ? '#facc15' : '#38bdf8';
@@ -7005,6 +7034,52 @@ export function PixelOutdoorWorld({
         </div>
       </div>
 
+      {/* Portrait-Mobile-Only Left/Right Edge Pan Chevrons */}
+      {!dialogue &&
+        !storyCutsceneActive &&
+        !activeCameo &&
+        !externalDialogOpen &&
+        !fishingModalOpen &&
+        !stationBoardOpen &&
+        !k404LoungeOpen &&
+        !mobileMenuOpen &&
+        !emotePickerOpen &&
+        canPan.left && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              panOutdoorBy(-1);
+            }}
+            aria-label="向左滑动查看场景"
+            className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+          >
+            ‹
+          </button>
+        )}
+      {!dialogue &&
+        !storyCutsceneActive &&
+        !activeCameo &&
+        !externalDialogOpen &&
+        !fishingModalOpen &&
+        !stationBoardOpen &&
+        !k404LoungeOpen &&
+        !mobileMenuOpen &&
+        !emotePickerOpen &&
+        canPan.right && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              panOutdoorBy(1);
+            }}
+            aria-label="向右滑动查看场景"
+            className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+          >
+            ›
+          </button>
+        )}
+
       {/* ========== VIEWPORT-SAFE WOODEN ROAD SIGNPOSTS (Tablets, Landscape & Desktop: fixed cleanly above bottom-left 系统设置 & bottom-right 动作 bars!) ========== */}
       {!dialogue && !storyCutsceneActive && leftZone && (
         <button
@@ -7141,7 +7216,7 @@ export function PixelOutdoorWorld({
           className={`group fixed left-[max(0.5rem,var(--safe-left))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
               ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
-              : 'bottom-[calc(6.75rem+var(--safe-bottom))]'
+              : 'bottom-[calc(3.85rem+var(--safe-bottom))]'
           }`}
         >
           <svg
@@ -7204,7 +7279,7 @@ export function PixelOutdoorWorld({
           className={`group fixed right-[max(0.5rem,var(--safe-right))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
               ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
-              : 'bottom-[calc(6.75rem+var(--safe-bottom))]'
+              : 'bottom-[calc(3.85rem+var(--safe-bottom))]'
           }`}
         >
           <svg

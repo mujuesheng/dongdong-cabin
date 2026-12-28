@@ -895,6 +895,7 @@ export function MidnightTrainGame({
     queuedPostMinigameClueRef.current = null;
     setEndingCoinsEarned(0);
     setEndingNewlyUnlocked(false);
+    backlog.clearEntries();
     setToast(null);
   };
 
@@ -1253,9 +1254,7 @@ export function MidnightTrainGame({
           setEndingNewlyUnlocked(newlyUnlocked);
         } else {
           runCoinRewardClaimedRef.current = prevRewardClaimed;
-          if (newlyUnlocked) {
-            runClearCountedRef.current = skipRunsClearedIncrement;
-          }
+          runClearCountedRef.current = skipRunsClearedIncrement;
           const rolledBack: AnomalyTrainSave = newlyUnlocked
             ? {
                 ...updated,
@@ -1265,10 +1264,11 @@ export function MidnightTrainGame({
                 bestSan: before.bestSan,
                 unlockedEndings: before.unlockedEndings,
               }
-            : updated;
-          if (newlyUnlocked) {
-            saveAnomalyTrainSave(rolledBack);
-          }
+            : {
+                ...updated,
+                runsCleared: before.runsCleared,
+              };
+          saveAnomalyTrainSave(rolledBack);
           setSave(rolledBack);
           setEndingCoinsEarned(0);
           setEndingNewlyUnlocked(false);
@@ -1923,6 +1923,7 @@ export function MidnightTrainGame({
           }
           return;
         }
+        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
@@ -4092,7 +4093,7 @@ export function MidnightTrainGame({
       {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact Exit + Carriage Badge */}
-        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
+        <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
           <button
             type="button"
             onClick={() => handleExitTrain(returnZone)}
@@ -4120,7 +4121,7 @@ export function MidnightTrainGame({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className={`px-float-pill fixed top-1.5 right-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95 ${
+          className={`px-float-pill fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.375rem,var(--safe-right))] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95 ${
             mobileMenuOpen ? 'z-[55]' : 'z-30'
           }`}
           aria-expanded={mobileMenuOpen}
@@ -4144,7 +4145,7 @@ export function MidnightTrainGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-9 right-2 z-50 max-h-[calc(100%-44px)] w-[min(340px,calc(100%-16px))] overflow-y-auto p-2 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-44px)] w-[min(340px,calc(100%-16px))] overflow-y-auto p-2 text-xs"
             >
               {/* Current Carriage Status & Objective Cue */}
               <div className="px-card mb-1.5 px-2 py-1 text-[10px] leading-snug">
@@ -4475,7 +4476,7 @@ export function MidnightTrainGame({
             </div>
 
             {/* Bottom-Right Compact Floating Investigate / Next Carriage Pills */}
-            <div className="fixed right-2 bottom-2 z-30 flex max-w-[56%] flex-wrap items-center justify-end gap-1">
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(56%,calc(100%-176px))] flex-wrap items-center justify-end gap-1">
               {nearbyClue && (
                 <button
                   type="button"

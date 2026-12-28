@@ -63,6 +63,19 @@ import {
 } from '../lib/gamepadEngine';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  'range',
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'image',
+  'file',
+  'color',
+  'hidden',
+]);
+
 export interface FurryTownTitleScreenProps {
   character: CharacterConfig;
   pet: PetConfig;
@@ -1079,7 +1092,8 @@ export function FurryTownTitleScreen({
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
-          (target.tagName === 'INPUT' ||
+          ((target.tagName === 'INPUT' &&
+            !NON_TEXT_INPUT_TYPES.has(((target as HTMLInputElement).type || 'text').toLowerCase())) ||
             target.tagName === 'TEXTAREA' ||
             target.tagName === 'SELECT' ||
             target.isContentEditable)
@@ -1400,7 +1414,7 @@ export function FurryTownTitleScreen({
       />
 
       {/* Top Controls Bar */}
-      <div className="relative z-10 flex w-full items-center justify-between px-4 pt-2.5 sm:px-6 sm:pt-3">
+      <div className="relative z-10 flex w-full items-center justify-between px-4 pt-[max(0.625rem,var(--safe-top))] sm:px-6 sm:pt-[max(0.75rem,var(--safe-top))]">
         <div className="px-hud-bar gap-1.5">
           <span className="px-plate !py-0.5 text-[10px]">
             {EDITION.isSteam
@@ -1426,7 +1440,7 @@ export function FurryTownTitleScreen({
               soundEngine.playClick();
               setSeason(cycleTownSeason());
             }}
-            className="px-btn !min-h-[26px] !px-2 text-[11px]"
+            className="px-btn !px-2 text-[11px]"
           >
             <PixelUiIcon name={season} size={13} />
             <span>四季</span>
@@ -1439,7 +1453,7 @@ export function FurryTownTitleScreen({
               soundEngine.playClick();
               onCycleSky();
             }}
-            className="px-btn !min-h-[26px] !px-2 text-[11px]"
+            className="px-btn !px-2 text-[11px]"
           >
             <PixelUiIcon
               name={skyMode === 'day' ? 'sun' : skyMode === 'sunset' ? 'sunset' : 'rain'}
@@ -1454,7 +1468,7 @@ export function FurryTownTitleScreen({
             onClick={toggleMute}
             aria-label="切换音乐静音"
             aria-pressed={muted}
-            className="px-btn px-btn-icon !h-[26px] !w-[26px]"
+            className="px-btn px-btn-icon"
           >
             <PixelUiIcon name={muted ? 'mute' : 'music'} size={14} />
           </button>
@@ -1617,7 +1631,7 @@ export function FurryTownTitleScreen({
       </div>
 
       {/* Bottom Version & Controls Strip */}
-      <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-2.5 text-[11px] font-black text-[#fef3d6] sm:px-6">
+      <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-[max(0.625rem,var(--safe-bottom))] text-[11px] font-black text-[#fef3d6] sm:px-6">
         <div className="flex items-center gap-1.5">
           <span className="px-plate">{EDITION.versionLabel}</span>
           {gamepadName && (
@@ -1641,7 +1655,7 @@ export function FurryTownTitleScreen({
       {/* 3-Slot Independent Save Picker Pixel Modal */}
       {saveSlotsOpen && (
         <div
-          className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-2.5 sm:p-4"
+          className="safe-modal-pad fixed inset-0 z-[48] flex items-center justify-center bg-black/65"
           onMouseDown={(e) => {
             saveSlotsBackdropDownRef.current =
               e.button === 0 &&
@@ -1986,7 +2000,7 @@ export function FurryTownTitleScreen({
       {/* Upgraded Audio / Video / Steam Settings Modal */}
       {settingsOpen && (
         <div
-          className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-4"
+          className="safe-modal-pad fixed inset-0 z-[48] flex items-center justify-center bg-black/65"
           onMouseDown={(e) => {
             settingsBackdropDownRef.current =
               e.button === 0 &&

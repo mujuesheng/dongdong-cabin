@@ -181,12 +181,19 @@ process.once('SIGTERM', () => {
   void handleSignal('SIGTERM');
 });
 
+const needsStaticStudyData =
+  target === 'mobile-study' || (target === 'web' && env.VITE_STATIC_MODE === 'true');
+
 try {
-  if (target === 'mobile-study') {
+  if (needsStaticStudyData) {
     let buildErr = null;
     needsSignalCleanup = true;
+    const staticBuildArgs = [staticDataScript, '--build'];
+    if (target === 'mobile-study' || process.argv.includes('--include-uploads')) {
+      staticBuildArgs.push('--include-uploads');
+    }
     try {
-      await run(process.execPath, [staticDataScript, '--build', '--include-uploads']);
+      await run(process.execPath, staticBuildArgs);
       await run(process.execPath, [tscBin, '-b']);
       await run(process.execPath, [viteBin, 'build']);
     } catch (err) {

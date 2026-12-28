@@ -206,6 +206,7 @@ export function HallOfGodsModal({
   );
   const [stageFilter, setStageFilter] = useState<StageFilter>('all');
   const [medalFilter, setMedalFilter] = useState<MedalFilter>('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedBiomeId, setSelectedBiomeId] = useState<string>(
     () => DUNGEON_BIOMES[0]?.id ?? ''
   );
@@ -521,6 +522,44 @@ export function HallOfGodsModal({
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F8F3E8] text-[#1F1B16]">
           {/* Single Scrollable Body: Progress + Class/Binding/Filter Controls + 24 Boss Cards Grid */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {/* Mobile-Only Compact Summary + Collapsible Filter Drawer Toggle */}
+            <div className="flex items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F1EADC] px-2.5 py-1.5 sm:hidden">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-[11px]">
+                <span className="inline-flex shrink-0 items-center gap-1 border border-[#1E6B52]/40 bg-[#EAF4EF] px-1.5 py-0.5 font-semibold text-[#1E6B52]">
+                  <PixelUiIcon name={CLASS_ICON_MAP[selectedClass]} size={11} />
+                  <span>{FURRY_CLASSES.find((c) => c.id === selectedClass)?.name ?? selectedClass}</span>
+                </span>
+                <span
+                  className={`inline-flex shrink-0 items-center gap-0.5 border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                    bindingRules.count > 0
+                      ? bindingRules.isRadiant
+                        ? 'border-[#B83B3B]/45 bg-[#FCEEEE] text-[#B83B3B]'
+                        : 'border-[#8C5A14]/45 bg-[#FBF3E2] text-[#8C5A14]'
+                      : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#5C5346]'
+                  }`}
+                >
+                  {bindingRules.count > 0
+                    ? `${bindingRules.count}束缚 ×${bindingRules.honeyMult.toFixed(2)}`
+                    : '无束缚'}
+                </span>
+                <span className="truncate font-mono text-[10px] font-semibold tabular-nums text-[#5C5346]">
+                  {filteredBiomes.length}王 · 勋章{totalMedals}/{totalMaxMedals}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-expanded={mobileFiltersOpen}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setMobileFiltersOpen((v) => !v);
+                }}
+                className="shrink-0 cursor-pointer border border-[#8C5A14] bg-[#FFFDF8] px-2 py-1 text-[11px] font-semibold text-[#5C3D12] transition hover:bg-[#FBF3E2]"
+              >
+                {mobileFiltersOpen ? '收起筛选' : '展开筛选'}
+              </button>
+            </div>
+
+            <div className={mobileFiltersOpen ? 'block' : 'hidden sm:block'}>
             {/* Conquest Progress Overview Strip */}
             <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-6">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -811,6 +850,7 @@ export function HallOfGodsModal({
               </div>
             </div>
           </div>
+            </div>
 
             {/* 24 Boss Statue Cards Grid */}
             <div className="p-2.5 sm:p-3.5 [[data-px-fullscreen=true]_&]:p-5">

@@ -962,6 +962,8 @@ export function MidnightZooGame({
     mirrorMazeSolvedRef.current = nextMirror;
     setZooDeathCount(countZooDeaths());
     setEarnedFirstClearCoins(0);
+    clearBacklogEntries();
+    setClueFilter('all');
     setToast(null);
   };
 
@@ -1962,6 +1964,7 @@ export function MidnightZooGame({
           });
           return;
         }
+        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
@@ -4305,7 +4308,7 @@ export function MidnightZooGame({
       {/* MOBILE / COMPACT LANDSCAPE FULLSCREEN FLOATING HUD + ≡ 更多 DROPDOWN MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left minimal floating pill: ← 返回 + active chapter/zone badge */}
-        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
+        <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
           <button
             type="button"
             onClick={handleExitZoo}
@@ -4324,7 +4327,7 @@ export function MidnightZooGame({
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
-          className={`px-float-pill fixed top-1.5 right-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black ${
+          className={`px-float-pill fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.375rem,var(--safe-right))] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black ${
             mobileMenuOpen ? 'z-[55]' : 'z-30'
           }`}
         >
@@ -4346,7 +4349,7 @@ export function MidnightZooGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
             >
               {/* Narrative Cue + Death Count + Otherworld Toggle */}
               <div className="px-card p-2">

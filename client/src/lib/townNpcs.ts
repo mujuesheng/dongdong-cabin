@@ -229,12 +229,12 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
     {
       id: 'calico_gardener',
       homeX: 152,
-      y: 312,
-      minX: 60,
-      maxX: 290,
-      minY: 278,
-      maxY: 338,
-      initialDir: 1,
+      y: 292,
+      minX: 96,
+      maxX: 186,
+      minY: 276,
+      maxY: 306,
+      initialDir: -1,
     },
   ],
   // 2. 绒溪鱼塘 (bounds x:10..630 y:214..348; pier override x:344..502 y:248..272; east shore x>=500; south bank y>=315)
@@ -840,8 +840,8 @@ export function createZoneNpcs(
       : [];
   const forceYardDongdong = yardStoryTargets.includes('dongdong');
   const forceYardCuiCuiSha = forceYardDongdong && yardStoryTargets.includes('cuicuisha');
-  const YARD_CUICUISHA_SPOT = { homeX: 286, y: 296, minX: 140, maxX: 470, minY: 272, maxY: 334 };
-  const YARD_DONGDONG_SPOT = { homeX: 324, y: 300, minX: 140, maxX: 470, minY: 272, maxY: 334 };
+  const YARD_CUICUISHA_SPOT = { homeX: 244, y: 286, minX: 170, maxX: 430, minY: 274, maxY: 306 };
+  const YARD_DONGDONG_SPOT = { homeX: 280, y: 290, minX: 170, maxX: 430, minY: 274, maxY: 306 };
 
   const scheduledCsSpot = getCuiCuiShaOutdoorRoamPlacement(zone, snapshot);
   const csSpot = scheduledCsSpot ?? (forceYardCuiCuiSha ? YARD_CUICUISHA_SPOT : null);

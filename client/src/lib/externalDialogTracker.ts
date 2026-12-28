@@ -29,6 +29,19 @@ interface StackingLayer {
   z: number;
 }
 
+function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
+  const opacity = Number.parseFloat(style.opacity || '1');
+  return (
+    (Boolean(style.transform) && style.transform !== 'none') ||
+    (Boolean(style.filter) && style.filter !== 'none') ||
+    (Boolean(style.backdropFilter) && style.backdropFilter !== 'none') ||
+    (Boolean(style.perspective) && style.perspective !== 'none') ||
+    style.isolation === 'isolate' ||
+    (Number.isFinite(opacity) && opacity < 1) ||
+    /\b(layout|paint|strict|content)\b/.test(style.contain || '')
+  );
+}
+
 function getDialogStackingChain(el: HTMLElement): StackingLayer[] {
   const chain: StackingLayer[] = [];
   let cur: HTMLElement | null = el;
@@ -44,6 +57,8 @@ function getDialogStackingChain(el: HTMLElement): StackingLayer[] {
       if (Number.isFinite(parsed)) {
         chain.push({ el: cur, z: parsed });
       }
+    } else if (createsNonZIndexStackingContext(style)) {
+      chain.push({ el: cur, z: 0 });
     }
     cur = cur.parentElement;
   }

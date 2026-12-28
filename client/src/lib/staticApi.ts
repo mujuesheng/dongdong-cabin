@@ -303,6 +303,10 @@ function readSafeCountMap(key: string): Record<string, number> {
   }
 }
 
+function sliceCodePoints(value: string, max: number): string {
+  return Array.from(value).slice(0, max).join('');
+}
+
 function readGuestbookEntriesFromKey(storageKey: string): GuestbookEntry[] {
   try {
     const raw = window.localStorage.getItem(storageKey);
@@ -315,23 +319,23 @@ function readGuestbookEntriesFromKey(storageKey: string): GuestbookEntry[] {
       const rec = item as Record<string, unknown>;
       if (typeof rec.id !== 'number' || !Number.isFinite(rec.id)) continue;
       if (typeof rec.message !== 'string') continue;
-      const message = rec.message.trim().slice(0, 240);
+      const message = sliceCodePoints(rec.message.trim(), 240);
       if (!message) continue;
       const nickname =
         typeof rec.nickname === 'string' && rec.nickname.trim()
-          ? rec.nickname.trim().slice(0, 24)
+          ? sliceCodePoints(rec.nickname.trim(), 24)
           : '路过小动物';
       const species_emoji =
         typeof rec.species_emoji === 'string' && rec.species_emoji
-          ? rec.species_emoji.slice(0, 8)
+          ? sliceCodePoints(rec.species_emoji, 8)
           : '◆';
       const title_badge =
-        typeof rec.title_badge === 'string' && rec.title_badge
-          ? rec.title_badge.slice(0, 24)
+        typeof rec.title_badge === 'string'
+          ? sliceCodePoints(rec.title_badge, 32)
           : '远道访客';
       const mood_sticker =
         typeof rec.mood_sticker === 'string' && rec.mood_sticker
-          ? rec.mood_sticker.slice(0, 8)
+          ? sliceCodePoints(rec.mood_sticker, 8)
           : '✦';
       const card_color: GuestbookCardColor =
         typeof rec.card_color === 'string' &&
@@ -343,7 +347,7 @@ function readGuestbookEntriesFromKey(storageKey: string): GuestbookEntry[] {
           ? Math.floor(rec.likes)
           : 0;
       const created_at =
-        typeof rec.created_at === 'string' ? rec.created_at.slice(0, 32) : '';
+        typeof rec.created_at === 'string' ? sliceCodePoints(rec.created_at, 32) : '';
       result.push({
         id: rec.id,
         nickname,

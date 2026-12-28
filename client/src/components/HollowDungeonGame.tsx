@@ -943,6 +943,7 @@ interface EndlessIntermissionState {
   affixName: string;
   relicChoices: DungeonRelicDef[];
   weaponOffer: FurryWeaponDef | null;
+  replaceSlotIdx: number;
   claimed: boolean;
   claimedSummary?: string;
 }
@@ -3804,6 +3805,7 @@ export function HollowDungeonGame({
   ) => {
     const sim = simRef.current;
     const isBossRush = bossRushRef.current.active;
+    const suppressFloorDrop = isBossRush || endlessTowerRef.current.active;
     if (getBindingRules().lockStarterWeapon) {
       if (isBossRush) {
         const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
@@ -3865,7 +3867,7 @@ export function HollowDungeonGame({
       replacedOldDef = getFurryWeaponDef(oldWeaponId);
       const oldForgeLv = upgradesRef.current[oldWeaponId] ?? 0;
 
-      if (!isBossRush) {
+      if (!suppressFloorDrop) {
         const list = sim.droppedWeaponsByRoom[sim.roomId] ?? [];
         list.push({
           id: `drop_${nextEntityUid++}`,
@@ -3892,7 +3894,7 @@ export function HollowDungeonGame({
     showLootBanner(
       `${sourceTitle} 获得【${rMeta.label}】${rolled.name}`,
       replacedOldDef
-        ? isBossRush
+        ? suppressFloorDrop
           ? `已替换槽位 [${newSlot + 1}] 的「${replacedOldDef.name}」`
           : `武器栏已满（6/6），已替换手持的「${replacedOldDef.name}」并掉落在地，按交互键可随时拾起换回！`
         : rolled.desc,
@@ -6280,6 +6282,8 @@ export function HollowDungeonGame({
     trainingModeRef.current = false;
     setTrainingPickerOpen(false);
     trainingPickerOpenRef.current = false;
+    dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
+    setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
     bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
@@ -9508,9 +9512,13 @@ export function HollowDungeonGame({
               }
             },
             desc:
-              bRules.noHeal || bRules.maxHpCap !== null
-                ? '风味醇厚！（神居束缚生效，跳过锁血/回血增幅）'
-                : '最大生命值 +1 并回复 2 格生命！',
+              bRules.noHeal && bRules.maxHpCap !== null
+                ? '风味醇厚！（神居束缚生效，跳过锁血与回血增幅）'
+                : bRules.maxHpCap !== null
+                  ? '回复 2 格生命！（脆壳之锁生效，跳过最大生命上限增幅）'
+                  : bRules.noHeal
+                    ? '最大生命值 +1！（断泉之锁生效，跳过生命回复）'
+                    : '最大生命值 +1 并回复 2 格生命！',
             color: '#fb7185',
           },
           {
@@ -13313,61 +13321,98 @@ export function HollowDungeonGame({
               } else {
               const pickedDef = getFurryWeaponDef(picked.weaponId);
               const owned = inventoryRef.current;
+              const dupIdx = owned.indexOf(picked.weaponId);
 
-              // Restore picked weapon's forge level
-              if (picked.forgeLv > 0) {
-                const nextUp = {
-                  ...upgradesRef.current,
-                  [picked.weaponId]: Math.max(upgradesRef.current[picked.weaponId] ?? 0, picked.forgeLv),
-                };
+              if (dupIdx !== -1) {
+                roomDrops.splice(bestIdx, 1);
+                const nextLv = Math.max(upgradesRef.current[picked.weaponId] ?? 0, picked.forgeLv) + 1;
+                const nextUp = { ...upgradesRef.current, [picked.weaponId]: nextLv };
                 setWeaponUpgrades(nextUp);
                 upgradesRef.current = nextUp;
-              }
-
-              if (owned.length < 6) {
-                roomDrops.splice(bestIdx, 1);
-                const nextInv = [...owned, picked.weaponId];
-                setInventory(nextInv);
-                inventoryRef.current = nextInv;
-                setActiveSlot(nextInv.length - 1);
-                activeSlotRef.current = nextInv.length - 1;
+                const forgedBaseDmg = Math.round(pickedDef.damage * (1 + nextLv * 0.2) * 10) / 10;
+                for (const m of sim.minions) {
+                  if (m.weaponId === picked.weaponId) {
+                    m.damage =
+                      m.kind === 'stardustDragon'
+                        ? Math.round((forgedBaseDmg + Math.max(0, m.slotCost - 1) * 0.9) * 10) / 10
+                        : forgedBaseDmg;
+                  }
+                }
+                setActiveSlot(dupIdx);
+                activeSlotRef.current = dupIdx;
+                soundEngine.playClick();
+                const rMeta = RARITY_META[pickedDef.rarity];
+                pixelFxRef.current.spawn('collect_burst', picked.x, picked.y - 10, {
+                  scale: 0.64,
+                  palette: resolveWeaponPixelFxPalette(pickedDef, rMeta.hex) ?? 'gold',
+                  speed: 1.15,
+                });
+                spawnRing(picked.x, picked.y - 6, 30, rMeta.hex, 220);
+                spawnInteractAnim('pickup', sim.px, sim.py - 18, rMeta.hex, 540);
+                spawnText(picked.x, picked.y - 28, `${pickedDef.name} +${nextLv} 强化!`, rMeta.hex);
+                showLootBanner(
+                  `拾取融合【${rMeta.label}】${pickedDef.name} +${nextLv}`,
+                  `已拥有该武器，自动锻造升级至 +${nextLv}（伤害永久 +20%）并切换至槽位 [${dupIdx + 1}]！`,
+                  pickedDef
+                );
+                persistRunFnRef.current(false);
+                didInteract = true;
               } else {
-                // Swap directly with currently held weapon!
-                const heldIdx = Math.max(0, Math.min(owned.length - 1, activeSlotRef.current));
-                const oldWeaponId = owned[heldIdx];
-                const oldForgeLv = upgradesRef.current[oldWeaponId] ?? 0;
-                // Replace the ground item in-place with our previously held weapon
-                roomDrops[bestIdx] = {
-                  id: `drop_${nextEntityUid++}`,
-                  weaponId: oldWeaponId,
-                  forgeLv: oldForgeLv,
-                  x: picked.x,
-                  y: picked.y - 6,
-                  vx: -sim.facing * 1.1,
-                  vy: -3.4,
-                };
-                const nextInv = owned.map((wid, idx) => (idx === heldIdx ? picked.weaponId : wid));
-                setInventory(nextInv);
-                inventoryRef.current = nextInv;
-              }
+                // Restore picked weapon's forge level
+                if (picked.forgeLv > 0) {
+                  const nextUp = {
+                    ...upgradesRef.current,
+                    [picked.weaponId]: Math.max(upgradesRef.current[picked.weaponId] ?? 0, picked.forgeLv),
+                  };
+                  setWeaponUpgrades(nextUp);
+                  upgradesRef.current = nextUp;
+                }
 
-              soundEngine.playClick();
-              const rMeta = RARITY_META[pickedDef.rarity];
-              pixelFxRef.current.spawn('collect_burst', picked.x, picked.y - 10, {
-                scale: 0.64,
-                palette: resolveWeaponPixelFxPalette(pickedDef, rMeta.hex) ?? 'gold',
-                speed: 1.15,
-              });
-              spawnRing(picked.x, picked.y - 6, 30, rMeta.hex, 220);
-              spawnInteractAnim('pickup', sim.px, sim.py - 18, rMeta.hex, 540);
-              spawnText(
-                picked.x,
-                picked.y - 28,
-                `装备 [${rMeta.label}] ${pickedDef.name}`,
-                rMeta.hex
-              );
-              persistRunFnRef.current(false);
-              didInteract = true;
+                if (owned.length < 6) {
+                  roomDrops.splice(bestIdx, 1);
+                  const nextInv = [...owned, picked.weaponId];
+                  setInventory(nextInv);
+                  inventoryRef.current = nextInv;
+                  setActiveSlot(nextInv.length - 1);
+                  activeSlotRef.current = nextInv.length - 1;
+                } else {
+                  // Swap directly with currently held weapon!
+                  const heldIdx = Math.max(0, Math.min(owned.length - 1, activeSlotRef.current));
+                  const oldWeaponId = owned[heldIdx];
+                  const oldForgeLv = upgradesRef.current[oldWeaponId] ?? 0;
+                  // Replace the ground item in-place with our previously held weapon
+                  roomDrops[bestIdx] = {
+                    id: `drop_${nextEntityUid++}`,
+                    weaponId: oldWeaponId,
+                    forgeLv: oldForgeLv,
+                    x: picked.x,
+                    y: picked.y - 6,
+                    vx: -sim.facing * 1.1,
+                    vy: -3.4,
+                  };
+                  const nextInv = owned.map((wid, idx) => (idx === heldIdx ? picked.weaponId : wid));
+                  setInventory(nextInv);
+                  inventoryRef.current = nextInv;
+                }
+
+                soundEngine.playClick();
+                const rMeta = RARITY_META[pickedDef.rarity];
+                pixelFxRef.current.spawn('collect_burst', picked.x, picked.y - 10, {
+                  scale: 0.64,
+                  palette: resolveWeaponPixelFxPalette(pickedDef, rMeta.hex) ?? 'gold',
+                  speed: 1.15,
+                });
+                spawnRing(picked.x, picked.y - 6, 30, rMeta.hex, 220);
+                spawnInteractAnim('pickup', sim.px, sim.py - 18, rMeta.hex, 540);
+                spawnText(
+                  picked.x,
+                  picked.y - 28,
+                  `装备 [${rMeta.label}] ${pickedDef.name}`,
+                  rMeta.hex
+                );
+                persistRunFnRef.current(false);
+                didInteract = true;
+              }
               }
             }
           }
@@ -15945,6 +15990,10 @@ export function HollowDungeonGame({
           const totalHoney = Math.round((baseHoney + bonusHoney) * bRules.honeyMult);
           const credit = tryAddTownHoneyCoins(totalHoney, { skipArcadeMultiplier: true });
           const appliedHoney = credit.ok ? credit.appliedDelta : 0;
+          const appliedBonusHoney =
+            credit.ok && appliedHoney > 0
+              ? Math.min(appliedHoney, Math.round(bonusHoney * bRules.honeyMult))
+              : 0;
           endlessTotalHoneyRef.current += appliedHoney;
 
           const prevBest = loadEndlessBestFloor();
@@ -16012,11 +16061,23 @@ export function HollowDungeonGame({
           }
 
           clearAllInputsRef.current();
+          const rarityScore: Record<WeaponRarity, number> = { common: 0, fine: 1, epic: 2, legendary: 3 };
+          let defaultReplaceIdx = activeSlotRef.current;
+          if (owned.length >= 6) {
+            let bestScore = Infinity;
+            for (let idx = 0; idx < owned.length; idx++) {
+              const sc = rarityScore[getFurryWeaponDef(owned[idx]).rarity];
+              if (sc < bestScore) {
+                bestScore = sc;
+                defaultReplaceIdx = idx;
+              }
+            }
+          }
           const intermission: EndlessIntermissionState = {
             clearedFloor: curFloor,
             nextFloor: curFloor + 1,
             honeyEarned: appliedHoney,
-            bonusHoney,
+            bonusHoney: appliedBonusHoney,
             healAmt: endlessHealAmt,
             isNewRecord,
             bestFloor: newBest,
@@ -16024,6 +16085,7 @@ export function HollowDungeonGame({
             affixName: curAffixName,
             relicChoices,
             weaponOffer,
+            replaceSlotIdx: defaultReplaceIdx,
             claimed: false,
           };
           endlessIntermissionRef.current = intermission;
@@ -19782,7 +19844,7 @@ export function HollowDungeonGame({
               const isTrialRelic = trialWeaponIds.includes(w.id);
               return (
                 <button
-                  key={w.id}
+                  key={`${w.id}_${idx}`}
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   title={`[${rMeta.label}] ${w.name}${lv > 0 ? ` +${lv}` : ''}${wRangeMult > 1 ? ` · 攻击范围 ×${wRangeMult}` : ''}${wQuirk.kind !== 'none' ? ` · ${wQuirk.label}：${wQuirk.desc}` : ''}${isChainChannel ? ' · 长按持续自动锁敌连锁放电（0.2秒高频判定）' : isChargeable ? ' · 支持长按蓄力（连点普通攻击，长按松开威力/体型/射程大幅提升）' : ''}${isTrialRelic ? ' · 绒锋试炼临时神器（仅本层有效，进入下一层后消散）' : ''}：${w.desc}`}
@@ -19995,7 +20057,7 @@ export function HollowDungeonGame({
 
       {/* ========== TRAINING RANGE LIVE DPS METER & 504-WEAPON SWITCHER ========== */}
       {selectedClass && trainingMode && (
-        <div className="px-hud-bar fixed z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[76px] xl:top-[52px] sm:right-2 sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-1rem)] xl:max-w-[calc(100%-33rem)] [@media(max-height:480px)]:!top-[102px] [@media(max-height:480px)]:!max-w-[calc(100%-1rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 max-sm:top-[calc(50dvh+28.125vw+6px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
+        <div className="px-hud-bar fixed z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[76px] xl:top-[52px] sm:right-2 sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-1rem)] xl:max-w-[calc(100%-33rem)] [@media(max-height:480px)]:!top-[102px] [@media(max-height:480px)]:!max-w-[calc(100%-1rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+48px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:w-max max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
           <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-[10px]">
             <div className="flex flex-col items-center rounded-[2px] border border-emerald-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5 [@media(max-height:480px)]:px-1.5">
               <span className="text-[11px] font-bold text-emerald-300/90 [@media(max-height:480px)]:text-[9.5px]">实时秒伤 DPS</span>
@@ -20004,7 +20066,7 @@ export function HollowDungeonGame({
               </span>
             </div>
             <div className="flex flex-col items-center rounded-[2px] border border-amber-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5 [@media(max-height:480px)]:px-1.5">
-              <span className="text-[11px] font-bold text-amber-300/90 [@media(max-height:480px)]:text-[9.5px]">最高单次暴击</span>
+              <span className="text-[11px] font-bold text-amber-300/90 [@media(max-height:480px)]:text-[9.5px]">最高单次伤害</span>
               <span className="font-mono text-xs font-black text-amber-200">
                 {dpsStats.maxHit.toFixed(1)}
               </span>
@@ -20031,7 +20093,7 @@ export function HollowDungeonGame({
                 soundEngine.playClick();
                 resetDpsStats();
               }}
-              title="清零实时 DPS、最高暴击、累计伤害与连击数"
+              title="清零实时 DPS、最高单伤、累计伤害与连击数"
               className="px-btn"
             >
               <RotateCcw className="h-3 w-3 text-emerald-300" />
@@ -21402,9 +21464,9 @@ export function HollowDungeonGame({
             className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-4xl"
           >
             {/* Header */}
-            <div className="px-modal-head flex-nowrap px-4 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <h3 className="flex min-w-0 items-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+            <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-4 sm:py-2.5">
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-black text-[var(--px-head-fg)] sm:text-base">
                   <PixelUiIcon name="sword" size={18} />
                   <span className="truncate">柯基教官武器库</span>
                 </h3>
@@ -21413,8 +21475,8 @@ export function HollowDungeonGame({
                   <span className="hidden sm:inline"> · {MAX_SUMMON_SLOTS}召唤位</span>
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <label className="px-plate cursor-pointer gap-1.5 text-[11px]">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <label className="px-plate hidden cursor-pointer gap-1.5 text-[11px] sm:inline-flex">
                   <input
                     type="checkbox"
                     checked={pickerAutoClose}
@@ -21425,16 +21487,18 @@ export function HollowDungeonGame({
                 </label>
                 <button
                   type="button"
+                  aria-label="清空召唤"
+                  title="清空召唤"
                   onClick={() => {
                     soundEngine.playClick();
                     simRef.current.minions = [];
                     setHud((prev) => ({ ...prev, summonSlotsUsed: 0 }));
                     spawnText(simRef.current.px, simRef.current.py - 42, '已清空当前召唤物', '#38bdf8');
                   }}
-                  className="px-btn"
+                  className="px-btn !px-2 sm:!px-2.5"
                 >
                   <PixelUiIcon name="trash" size={13} />
-                  <span>清空召唤</span>
+                  <span className="hidden sm:inline">清空召唤</span>
                 </button>
                 <button
                   type="button"
@@ -21448,25 +21512,36 @@ export function HollowDungeonGame({
             </div>
 
             {/* Search & Filters */}
-            <div className="flex flex-col gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
-                <input
-                  type="text"
-                  value={pickerSearch}
-                  onChange={(e) => setPickerSearch(e.target.value)}
-                  placeholder="搜索武器中文名、英文名或特性描述..."
-                  className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pr-8 pl-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] outline-none focus:border-[var(--px-accent)]"
-                />
-                {pickerSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setPickerSearch('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
+            <div className="flex flex-col gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-2 sm:px-4 sm:py-2.5">
+              <div className="flex items-center gap-1.5">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
+                  <input
+                    type="text"
+                    value={pickerSearch}
+                    onChange={(e) => setPickerSearch(e.target.value)}
+                    placeholder="搜索武器中文名、英文名或特性描述..."
+                    className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pr-8 pl-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] outline-none focus:border-[var(--px-accent)]"
+                  />
+                  {pickerSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setPickerSearch('')}
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <label className="px-plate inline-flex shrink-0 cursor-pointer items-center gap-1 text-[10px] sm:hidden">
+                  <input
+                    type="checkbox"
+                    checked={pickerAutoClose}
+                    onChange={(e) => setPickerAutoClose(e.target.checked)}
+                    className="accent-amber-400"
+                  />
+                  选完关闭
+                </label>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -21611,7 +21686,9 @@ export function HollowDungeonGame({
                   <PixelUiIcon name="honey" size={12} />
                   <span>
                     +{endlessIntermission.honeyEarned}
-                    {endlessIntermission.bonusHoney > 0 ? ` (+${endlessIntermission.bonusHoney})` : ''}
+                    {endlessIntermission.bonusHoney > 0
+                      ? ` (含词缀/香囊+${endlessIntermission.bonusHoney})`
+                      : ''}
                   </span>
                 </span>
                 <span className="px-plate hidden shrink-0 whitespace-nowrap items-center gap-1 text-[10px] text-emerald-200 sm:inline-flex">
@@ -21751,54 +21828,107 @@ export function HollowDungeonGame({
                   (() => {
                     const w = endlessIntermission.weaponOffer;
                     const rm = RARITY_META[w.rarity];
+                    const invFull = inventory.length >= 6;
+                    const alreadyOwned = inventory.includes(w.id);
+                    const needsReplace = invFull && !alreadyOwned;
                     return (
-                      <button
-                        type="button"
-                        disabled={endlessIntermission.claimed}
-                        onClick={() => {
-                          if (!endlessIntermissionRef.current || endlessIntermissionRef.current.claimed) return;
-                          endlessIntermissionRef.current = { ...endlessIntermissionRef.current, claimed: true };
-                          soundEngine.playSecretUnlock();
-                          const sim = simRef.current;
-                          equipOrDropWeapon(w, `无尽深渊 F${endlessIntermission.clearedFloor} 战利品`, sim.px, sim.py);
-                          const updated: EndlessIntermissionState = {
-                            ...endlessIntermission,
-                            claimed: true,
-                            claimedSummary: `${w.name} (${rm.label})`,
-                          };
-                          endlessIntermissionRef.current = updated;
-                          setEndlessIntermission(updated);
-                        }}
-                        style={{ borderColor: rm.hex }}
-                        className={`px-card flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition ${
-                          endlessIntermission.claimed
-                            ? 'cursor-not-allowed opacity-45'
-                            : 'hover:brightness-110'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <PixelUiIcon name={getWeaponPixelIcon(w)} size={28} />
-                          <div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
-                                高阶武器 · {rm.label}
-                              </span>
-                              {endlessIntermission.affixId === 'armored' && (
-                                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-sky-200">
-                                  <PixelUiIcon name="shield" size={11} />
-                                  <span>铁壁保底史诗+</span>
-                                </span>
-                              )}
-                              <span className="text-sm font-black text-[var(--px-head-fg)]">{w.name}</span>
-                            </div>
-                            <p className="mt-0.5 text-[11px] text-[var(--px-fg)]/80">{w.desc}</p>
+                      <div>
+                        {needsReplace && !endlessIntermission.claimed && (
+                          <div className="mb-2 flex flex-wrap items-center justify-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px]">
+                            <span className="mr-1 font-bold text-amber-200">
+                              武器栏已满 (6/6)，选择替换槽位（默认最弱槽）：
+                            </span>
+                            {inventory.map((wid, idx) => {
+                              const slotW = getFurryWeaponDef(wid);
+                              const slotRm = RARITY_META[slotW.rarity];
+                              const isTarget = endlessIntermission.replaceSlotIdx === idx;
+                              return (
+                                <button
+                                  key={`${wid}_${idx}`}
+                                  type="button"
+                                  onClick={() => {
+                                    const cur = endlessIntermissionRef.current;
+                                    if (!cur || cur.claimed) return;
+                                    endlessIntermissionRef.current = { ...cur, replaceSlotIdx: idx };
+                                    soundEngine.playClick();
+                                    setEndlessIntermission((prev) =>
+                                      prev ? { ...prev, replaceSlotIdx: idx } : prev
+                                    );
+                                  }}
+                                  style={{ borderColor: isTarget ? '#fde047' : slotRm.hex }}
+                                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 font-bold transition ${
+                                    isTarget
+                                      ? 'bg-amber-500/30 text-yellow-100 ring-1 ring-yellow-300'
+                                      : 'bg-[#141021] text-slate-300 opacity-85 hover:opacity-100'
+                                  }`}
+                                >
+                                  <span>[{idx + 1}]</span>
+                                  <PixelUiIcon name={getWeaponPixelIcon(slotW)} size={11} />
+                                  <span>{slotW.name}</span>
+                                </button>
+                              );
+                            })}
                           </div>
-                        </div>
-                        <div className="flex items-center gap-3 font-mono text-[11px]">
-                          <span className="text-amber-300">伤害 {w.damage}</span>
-                          <span className="px-btn px-btn-accent">领取武器 →</span>
-                        </div>
-                      </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={endlessIntermission.claimed}
+                          onClick={() => {
+                            const cur = endlessIntermissionRef.current;
+                            if (!cur || cur.claimed) return;
+                            endlessIntermissionRef.current = { ...cur, claimed: true };
+                            soundEngine.playSecretUnlock();
+                            if (inventoryRef.current.length >= 6 && !inventoryRef.current.includes(w.id)) {
+                              setActiveSlot(cur.replaceSlotIdx);
+                              activeSlotRef.current = cur.replaceSlotIdx;
+                            }
+                            const sim = simRef.current;
+                            equipOrDropWeapon(w, `无尽深渊 F${cur.clearedFloor} 战利品`, sim.px, sim.py);
+                            const updated: EndlessIntermissionState = {
+                              ...cur,
+                              claimed: true,
+                              claimedSummary: `${w.name} (${rm.label})`,
+                            };
+                            endlessIntermissionRef.current = updated;
+                            setEndlessIntermission(updated);
+                          }}
+                          style={{ borderColor: rm.hex }}
+                          className={`px-card flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                            endlessIntermission.claimed
+                              ? 'cursor-not-allowed opacity-45'
+                              : 'hover:brightness-110'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <PixelUiIcon name={getWeaponPixelIcon(w)} size={28} />
+                            <div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                                  高阶武器 · {rm.label}
+                                </span>
+                                {endlessIntermission.affixId === 'armored' && (
+                                  <span className="px-plate inline-flex items-center gap-1 text-[10px] text-sky-200">
+                                    <PixelUiIcon name="shield" size={11} />
+                                    <span>铁壁保底史诗+</span>
+                                  </span>
+                                )}
+                                <span className="text-sm font-black text-[var(--px-head-fg)]">{w.name}</span>
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-[var(--px-fg)]/80">{w.desc}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 font-mono text-[11px]">
+                            <span className="text-amber-300">伤害 {w.damage}</span>
+                            <span className="px-btn px-btn-accent">
+                              {alreadyOwned && !endlessIntermission.claimed
+                                ? '融合强化 +1 →'
+                                : needsReplace && !endlessIntermission.claimed
+                                  ? `替换[${endlessIntermission.replaceSlotIdx + 1}] →`
+                                  : '领取武器 →'}
+                            </span>
+                          </div>
+                        </button>
+                      </div>
                     );
                   })()
                 ) : (() => {

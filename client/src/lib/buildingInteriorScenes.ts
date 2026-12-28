@@ -21,7 +21,11 @@
 import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { drawHdSceneBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import {
+  drawHdSceneBackdrop,
+  getLoadedHdSceneImage,
+  type HdSceneId,
+} from './hdSceneBackdrop';
 import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
@@ -2797,10 +2801,19 @@ function drawProceduralBarnSheep(
   ctx: CanvasRenderingContext2D,
   sheepX: number,
   sheepY: number,
-  tSec: number
+  tSec: number,
+  shadowBaseY = sheepY
 ): void {
   const earTwitch = Math.sin(tSec * 2.1) > 0.85 ? -2 : 0;
   const sheepTail = Math.sin(tSec * 5.2) * 2;
+  // Grounded pixel contact shadow on the straw + two crisp dark-slate legs beneath wool body
+  fillPixelEllipse(ctx, sheepX, shadowBaseY + 3, 15, 4, 'rgba(42, 18, 6, 0.40)');
+  const legBottomY = Math.max(sheepY + 5, shadowBaseY + 3);
+  const legH = Math.max(5, Math.round(legBottomY - (sheepY - 1)));
+  rect(ctx, sheepX - 8, sheepY - 1, 3, legH, '#334155');
+  rect(ctx, sheepX + 5, sheepY - 1, 3, legH, '#334155');
+  rect(ctx, sheepX - 8, sheepY - 1 + legH - 1, 3, 1, '#1e293b');
+  rect(ctx, sheepX + 5, sheepY - 1 + legH - 1, 3, 1, '#1e293b');
   // Bouncy cloud-wool puffs
   fillPixelEllipse(ctx, sheepX - 14 + sheepTail * 0.4, sheepY - 6, 5, 4, '#fef9c3');
   fillPixelEllipse(ctx, sheepX, sheepY - 6, 16, 11, '#f8fafc');
@@ -6831,8 +6844,44 @@ export function renderBuildingInteriorScene(
       const cowBob = Math.round(Math.sin(fxTSec * 2.1) * 1);
       const sheepBounce = Math.abs(Math.round(Math.sin(fxTSec * 3.4) * 2));
       const henBob = Math.round(Math.sin(fxTSec * 5.0) * 1);
-      drawProceduralBarnCow(ctx, 206, 192 + cowBob, fxTSec);
-      drawProceduralBarnSheep(ctx, 304, 196 - sheepBounce, fxTSec);
+      const sheepBaseY = 203;
+      drawProceduralBarnCow(ctx, 224, 198 + cowBob, fxTSec);
+      drawProceduralBarnSheep(ctx, 326, sheepBaseY - sheepBounce, fxTSec, sheepBaseY);
+      // Re-stamp foreground HD wooden stall fence rails & 5 vertical posts so cow & sheep stand cleanly behind them
+      const barnImg = getLoadedHdSceneImage('building_barn');
+      if (barnImg) {
+        const sxScale = barnImg.naturalWidth / INTERIOR_W;
+        const syScale = barnImg.naturalHeight / INTERIOR_H;
+        const indoorGlaze =
+          skyMode === 'sunset'
+            ? 'rgba(251, 146, 60, 0.09)'
+            : skyMode === 'night'
+              ? 'rgba(15, 23, 62, 0.14)'
+              : null;
+        const stampFenceRect = (x: number, y: number, w: number, h: number) => {
+          ctx.drawImage(
+            barnImg,
+            Math.round(x * sxScale),
+            Math.round(y * syScale),
+            Math.round(w * sxScale),
+            Math.round(h * syScale),
+            x,
+            y,
+            w,
+            h
+          );
+          if (indoorGlaze) {
+            ctx.fillStyle = indoorGlaze;
+            ctx.fillRect(x, y, w, h);
+          }
+        };
+        stampFenceRect(148, 168, 208, 8);
+        stampFenceRect(148, 191, 208, 8);
+        const fencePostXs = [149, 199, 249, 299, 348] as const;
+        for (let i = 0; i < fencePostXs.length; i++) {
+          stampFenceRect(fencePostXs[i], 146, 7, 72);
+        }
+      }
       drawProceduralBarnHen(ctx, 472, 158 + henBob);
     }
     if (buildingId === 'school_interior' && chalkFoxDrawn) {

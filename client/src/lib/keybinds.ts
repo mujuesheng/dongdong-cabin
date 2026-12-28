@@ -309,7 +309,7 @@ export function normalizeKeyboardEvent(e: KeyboardEvent): InputCode | null {
   if (k === 'control') return 'control';
   if (k === 'shift') return 'shift';
   if (k === 'alt') return 'alt';
-  if (k === 'meta') return null;
+  if (k === 'meta' || k === 'os' || RESERVED_INPUT_CODES.has(k)) return null;
   return k;
 }
 

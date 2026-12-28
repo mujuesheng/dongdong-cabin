@@ -616,16 +616,15 @@ export function CabinPage() {
       if (next === 'dungeon') {
         clearCompositedBackdropCache();
       }
-      setZone((cur) => {
-        if (cur !== next) {
-          lastZoneRef.current = cur;
-          if (!FULLSCREEN_MINIGAME_ZONES.has(cur)) {
-            previousZoneRef.current = cur;
-          }
+      const prev = zoneRef.current;
+      if (prev !== next) {
+        lastZoneRef.current = prev;
+        if (!FULLSCREEN_MINIGAME_ZONES.has(prev)) {
+          previousZoneRef.current = prev;
         }
-        zoneRef.current = next;
-        return next;
-      });
+      }
+      zoneRef.current = next;
+      setZone(next);
 
       setSceneTransition((prev) => ({
         ...prev,
@@ -2252,42 +2251,46 @@ export function CabinPage() {
         active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
       />
 
-      {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
-        <div
-          className={`pointer-events-none fixed bottom-[calc(4.1rem+var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center md:bottom-[max(0.75rem,var(--safe-bottom))] md:left-[max(0.75rem,var(--safe-left))] ${
-            zone !== 'living' && zone !== 'loft' && zone !== 'sunroom'
-              ? '[@media(max-width:767px)_and_(orientation:landscape)]:bottom-[max(0.5rem,var(--safe-bottom))]'
-              : ''
-          }`}
-        >
-          <div className="relative inline-flex">
-            {autoSaveFlash && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-[calc(100%+6px)] -translate-y-1/2 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712] md:top-auto md:bottom-[calc(100%+4px)] md:left-0 md:translate-y-0"
-              >
-                <PixelUiIcon name="save" size={12} />
-                <span>已自动存档</span>
+      {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (() => {
+        const hasMobileBottomLeftDock =
+          zone === 'living' || zone === 'loft' || zone === 'sunroom' || zone === 'farm';
+        return (
+          <div
+            className={`pointer-events-none fixed left-[max(0.5rem,var(--safe-left))] z-20 flex items-center md:bottom-[max(0.75rem,var(--safe-bottom))] md:left-[max(0.75rem,var(--safe-left))] ${
+              hasMobileBottomLeftDock
+                ? 'bottom-[calc(4.1rem+var(--safe-bottom))]'
+                : 'bottom-[max(0.75rem,var(--safe-bottom))]'
+            }`}
+          >
+            <div className="relative inline-flex">
+              {autoSaveFlash && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-[calc(100%+4px)] left-0 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+                >
+                  <PixelUiIcon name="save" size={12} />
+                  <span>已自动存档</span>
+                </div>
+              )}
+              <div className="px-hud-bar pointer-events-auto inline-flex">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShowGameSettings(true);
+                  }}
+                  title="打开游戏系统设置中心 (F1 / F2)"
+                  aria-label="打开游戏系统设置中心"
+                  className="px-btn"
+                >
+                  <PixelUiIcon name="settings" size={14} />
+                  <span>系统设置</span>
+                </button>
               </div>
-            )}
-            <div className="px-hud-bar pointer-events-auto inline-flex">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setShowGameSettings(true);
-                }}
-                title="打开游戏系统设置中心 (F1 / F2)"
-                aria-label="打开游戏系统设置中心"
-                className="px-btn"
-              >
-                <PixelUiIcon name="settings" size={14} />
-                <span>系统设置</span>
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {storyTheaterState !== null && (
         <ErrorBoundary
