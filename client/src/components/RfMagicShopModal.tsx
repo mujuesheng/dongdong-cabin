@@ -651,45 +651,76 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
     const graph = getOrCreateBardMelodyAudioContext();
     if (!graph) return;
     const { ctx, master } = graph;
-    if (ctx.state !== 'running') return;
-    const now = ctx.currentTime + 0.03;
-    notes.forEach((freq, idx) => {
-      const t = now + idx * 0.145;
-      const osc = ctx.createOscillator();
-      const overtone = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t);
-      overtone.type = 'sine';
-      overtone.frequency.setValueAtTime(freq * 2, t);
 
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.62);
+    const scheduleNotes = () => {
+      if (
+        bardMelodyAudioCtx !== ctx ||
+        bardMelodyMasterGain !== master ||
+        ctx.state !== 'running'
+      ) {
+        return;
+      }
+      if (soundEngine.getEffectiveSfxVolume() <= 0.001) return;
+      try {
+        const now = ctx.currentTime + 0.03;
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.145;
+          const osc = ctx.createOscillator();
+          const overtone = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          overtone.type = 'sine';
+          overtone.frequency.setValueAtTime(freq * 2, t);
 
-      const overGain = ctx.createGain();
-      overGain.gain.setValueAtTime(0.035, t);
-      overGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.36);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.62);
 
-      osc.connect(gain);
-      overtone.connect(overGain);
-      overGain.connect(gain);
-      gain.connect(master);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          overtone.disconnect();
-          overGain.disconnect();
-          gain.disconnect();
-        } catch {
-          // ignore disconnect cleanup errors
-        }
-      };
-      osc.start(t);
-      overtone.start(t);
-      osc.stop(t + 0.68);
-      overtone.stop(t + 0.42);
-    });
+          const overGain = ctx.createGain();
+          overGain.gain.setValueAtTime(0.035, t);
+          overGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.36);
+
+          osc.connect(gain);
+          overtone.connect(overGain);
+          overGain.connect(gain);
+          gain.connect(master);
+          osc.onended = () => {
+            try {
+              osc.disconnect();
+              overtone.disconnect();
+              overGain.disconnect();
+              gain.disconnect();
+            } catch {
+              // ignore disconnect cleanup errors
+            }
+          };
+          osc.start(t);
+          overtone.start(t);
+          osc.stop(t + 0.68);
+          overtone.stop(t + 0.42);
+        });
+      } catch {
+        soundEngine.playHeal();
+      }
+    };
+
+    if (ctx.state === 'running') {
+      scheduleNotes();
+    } else if (
+      ctx.state === 'suspended' ||
+      (ctx.state as string) === 'interrupted'
+    ) {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void ctx
+        .resume()
+        .then(() => {
+          scheduleNotes();
+        })
+        .catch(() => {
+          // Autoplay still blocked
+        });
+    }
   } catch {
     soundEngine.playHeal();
   }

@@ -817,9 +817,19 @@ export function AdminPage() {
               {resources.map((r) => (
                 <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{r.title}</div>
-                    <div className="text-xs text-zinc-500">
-                      {r.original_name} · {formatBytes(r.file_size)} · {r.downloads} 次下载
+                    <div
+                      className="truncate break-words text-sm font-bold text-zinc-900 dark:text-zinc-100"
+                      title={r.title}
+                    >
+                      {r.title}
+                    </div>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-zinc-500">
+                      <span className="max-w-full truncate break-words" title={r.original_name}>
+                        {r.original_name}
+                      </span>
+                      <span className="shrink-0">
+                        · {formatBytes(r.file_size)} · {r.downloads} 次下载
+                      </span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

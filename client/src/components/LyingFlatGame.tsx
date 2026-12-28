@@ -6939,11 +6939,11 @@ export function LyingFlatGame({
     >
       {/* Top Slim Pixel Stage Header Bar */}
       <div
-        className={`px-stage-header flex items-center justify-between gap-1.5 px-2 py-1 sm:px-2.5 ${
+        className={`px-stage-header flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 px-2 py-1 sm:flex-nowrap sm:px-2.5 ${
           topMenuOpen ? 'z-[75]' : 'z-30'
         }`}
       >
-        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible lg:max-w-[calc(100%-170px)]">
+        <div className="order-1 flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar sm:order-none sm:flex-initial sm:flex-wrap sm:overflow-visible">
           <span
             className={`px-plate shrink-0 !px-2 !py-0.5 text-[11px] sm:text-xs ${
               hud.phase === 'playing' ? 'hidden sm:inline-flex' : 'inline-flex'
@@ -7084,82 +7084,93 @@ export function LyingFlatGame({
               )}
             </div>
           )}
-
-          {hud.phase === 'playing' && !isHunterMode && (
-            <>
-              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] tabular-nums text-amber-200 sm:text-xs">
-                <PixelUiIcon name="coin" size={13} />
-                <span>{hud.gold}</span>
-              </span>
-              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] tabular-nums text-sky-200 sm:text-xs">
-                <PixelUiIcon name="sparkle" size={13} />
-                <span>{hud.power}</span>
-              </span>
-              {hud.inBed && (
-                <span
-                  title={`${hud.playerRoomName} · 房门生命 ${hud.doorHp}/${hud.doorMaxHp}`}
-                  className="px-plate !max-w-none shrink-0 items-center gap-1 whitespace-nowrap !px-1.5 !py-0.5 text-[11px] tabular-nums text-emerald-200"
-                >
-                  <PixelUiIcon name="door" size={13} />
-                  <span className="max-w-[78px] truncate">{hud.playerRoomName}</span>
-                  <span className="shrink-0 whitespace-nowrap font-mono font-black text-emerald-100">
-                    · 门 {hud.doorHp}/{hud.doorMaxHp}
-                  </span>
-                </span>
-              )}
-              {hud.inBed && (
-                <span
-                  title={`实时净产率：金币 +${formatCompactRate(hud.goldPerSec)}/s（床铺 +${formatCompactRate(hud.bedGoldPerSec)}/s${
-                    hud.mineGoldPerSec > 0
-                      ? ` · 矿机×${hud.mineCount} +${formatCompactRate(hud.mineGoldPerSec)}/s`
-                      : ''
-                  }） · 电力 +${formatCompactRate(hud.powerPerSec)}/s${
-                    hud.consoleCount > 0
-                      ? `（游戏机×${hud.consoleCount}）`
-                      : '（建造游戏机产电）'
-                  }`}
-                  className="px-plate shrink-0 gap-1 border-emerald-500/45 !px-1.5 !py-0.5 text-[11px] tabular-nums"
-                >
-                  <span className="inline-flex items-center gap-0.5 font-black text-amber-300">
-                    <PixelUiIcon name="coin" size={11} />
-                    <span>+{formatCompactRate(hud.goldPerSec)}/s</span>
-                  </span>
-                  <span className="text-[var(--px-muted)]/70">/</span>
-                  <span
-                    className={`inline-flex items-center gap-0.5 font-black ${
-                      hud.powerPerSec > 0 ? 'text-sky-300' : 'text-[var(--px-muted)]'
-                    }`}
-                  >
-                    <PixelUiIcon name="sparkle" size={11} />
-                    <span>+{formatCompactRate(hud.powerPerSec)}/s</span>
-                  </span>
-                </span>
-              )}
-            </>
-          )}
-          {hud.phase === 'playing' && isHunterMode && (
-            <>
-              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-rose-200 sm:text-xs">
-                <PixelUiIcon name="skull" size={13} />
-                Lv.{hud.hunterLevel}
-                <span className="text-[11px] font-bold text-rose-300/85">
-                  XP {hud.hunterXp}/{hud.hunterXpToNext}
-                </span>
-              </span>
-              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-red-200 sm:text-xs">
-                <PixelUiIcon name="heart" size={13} />
-                {hud.hunterHp}/{hud.hunterMaxHp}
-              </span>
-              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-fuchsia-200">
-                <PixelUiIcon name="warning" size={13} />
-                {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
-              </span>
-            </>
-          )}
         </div>
 
+        {hud.phase === 'playing' && (
+          <div className="order-3 flex w-full flex-wrap items-center gap-1 border-t border-white/10 pt-1 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:border-t-0 sm:pt-0">
+            {!isHunterMode ? (
+              <>
+                <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] tabular-nums text-amber-200 sm:text-xs">
+                  <PixelUiIcon name="coin" size={13} />
+                  <span>{hud.gold}</span>
+                </span>
+                <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] tabular-nums text-sky-200 sm:text-xs">
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <span>{hud.power}</span>
+                </span>
+                {hud.inBed && (
+                  <span
+                    title={`${hud.playerRoomName} · 房门生命 ${hud.doorHp}/${hud.doorMaxHp}`}
+                    className="px-plate !max-w-none shrink-0 items-center gap-1 whitespace-nowrap !px-1.5 !py-0.5 text-[11px] tabular-nums text-emerald-200"
+                  >
+                    <PixelUiIcon name="door" size={13} />
+                    <span className="sm:hidden">
+                      {getRoomCodeLabel(hud.playerRoomName, hud.playerRoomName)}
+                    </span>
+                    <span className="hidden max-w-[78px] truncate sm:inline">
+                      {hud.playerRoomName}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap font-mono font-black text-emerald-100">
+                      · 门 {hud.doorHp}/{hud.doorMaxHp}
+                    </span>
+                  </span>
+                )}
+                {hud.inBed && (
+                  <span
+                    title={`实时净产率：金币 +${formatCompactRate(hud.goldPerSec)}/s（床铺 +${formatCompactRate(hud.bedGoldPerSec)}/s${
+                      hud.mineGoldPerSec > 0
+                        ? ` · 矿机×${hud.mineCount} +${formatCompactRate(hud.mineGoldPerSec)}/s`
+                        : ''
+                    }） · 电力 +${formatCompactRate(hud.powerPerSec)}/s${
+                      hud.consoleCount > 0
+                        ? `（游戏机×${hud.consoleCount}）`
+                        : '（建造游戏机产电）'
+                    }`}
+                    className="px-plate shrink-0 gap-1 border-emerald-500/45 !px-1.5 !py-0.5 text-[11px] tabular-nums"
+                  >
+                    <span className="inline-flex items-center gap-0.5 font-black text-amber-300">
+                      <PixelUiIcon name="coin" size={11} />
+                      <span>+{formatCompactRate(hud.goldPerSec)}/s</span>
+                    </span>
+                    <span className="text-[var(--px-muted)]/70">/</span>
+                    <span
+                      className={`inline-flex items-center gap-0.5 font-black ${
+                        hud.powerPerSec > 0 ? 'text-sky-300' : 'text-[var(--px-muted)]'
+                      }`}
+                    >
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>+{formatCompactRate(hud.powerPerSec)}/s</span>
+                    </span>
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-rose-200 sm:text-xs">
+                  <PixelUiIcon name="skull" size={13} />
+                  Lv.{hud.hunterLevel}
+                  <span className="text-[11px] font-bold text-rose-300/85">
+                    XP {hud.hunterXp}/{hud.hunterXpToNext}
+                  </span>
+                </span>
+                <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-red-200 sm:text-xs">
+                  <PixelUiIcon name="heart" size={13} />
+                  {hud.hunterHp}/{hud.hunterMaxHp}
+                </span>
+                <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-fuchsia-200">
+                  <PixelUiIcon name="warning" size={13} />
+                  {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Right Controls: Slim BGM Toggle + Click-to-Expand Menu Popover */}
-        <div ref={topMenuRef} className="relative flex shrink-0 items-center gap-1">
+        <div
+          ref={topMenuRef}
+          className="order-2 relative flex shrink-0 items-center gap-1 sm:order-none sm:ml-auto"
+        >
           <button
             type="button"
             onClick={() => {
@@ -8343,7 +8354,7 @@ export function LyingFlatGame({
                           ? `快捷键 [1]${hud.selectedKind === 'bed' ? ' / [U]' : ''}：升级床铺 Lv.${hud.bedLevel} → Lv.${nextBed.level}（${nextBed.name}），产金提升至 +${nextBed.goldPerSec}/s`
                           : `床铺已满级（Lv.${hud.bedLevel}）`
                       }
-                      className={`flex min-w-0 flex-col justify-between rounded-[2px] border-2 px-2 py-1 text-left shadow-[0_2px_0_0_var(--px-ink)] transition active:translate-y-[1px] md:min-w-[176px] md:px-2.5 md:py-1.5 ${
+                      className={`flex min-w-0 flex-col justify-between rounded-[2px] border-2 px-1.5 py-1 text-left shadow-[0_2px_0_0_var(--px-ink)] transition active:translate-y-[1px] md:min-w-[176px] md:px-2.5 md:py-1.5 ${
                         hud.selectedKind === 'bed' ? 'ring-2 ring-amber-300/90' : ''
                       } ${
                         !nextBed
@@ -8354,7 +8365,7 @@ export function LyingFlatGame({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 font-black tracking-tight">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap font-black tracking-tight">
                           <PixelUiIcon name="star" size={14} />
                           <span>升级床铺</span>
                         </span>
@@ -8368,13 +8379,13 @@ export function LyingFlatGame({
                           {hud.selectedKind === 'bed' ? '[1 / U]' : '[1]'}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-extrabold">
-                        <span>
+                      <div className="mt-0.5 flex flex-col items-start gap-0.5 text-[10px] font-extrabold md:flex-row md:items-center md:justify-between md:gap-2">
+                        <span className="whitespace-nowrap">
                           {nextBed ? `Lv.${hud.bedLevel} → Lv.${nextBed.level}` : `Lv.${hud.bedLevel} 满级`}
                         </span>
                         {nextBed ? (
                           <span
-                            className={`inline-flex items-center gap-0.5 ${
+                            className={`inline-flex items-center gap-0.5 whitespace-nowrap ${
                               canUpgradeBed
                                 ? 'text-slate-950/90'
                                 : 'text-amber-300'
@@ -8388,10 +8399,10 @@ export function LyingFlatGame({
                                 <PixelUiIcon name="sparkle" size={10} />
                               </>
                             )}
-                            <span>· +{nextBed.goldPerSec}/s</span>
+                            <span className="whitespace-nowrap">· +{nextBed.goldPerSec}/s</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-amber-300">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-amber-300">
                             <PixelUiIcon name="crown" size={12} />
                             MAX
                           </span>
@@ -8409,7 +8420,7 @@ export function LyingFlatGame({
                           ? `快捷键 [2]${hud.selectedKind === 'door' ? ' / [U]' : ''}：升级房门（当前 ${curDoorSpec.name} Lv.${hud.doorLevel} → Lv.${nextDoor.level} ${nextDoor.name}），升级立刻回满 HP！`
                           : `房门已满级（${curDoorSpec.name} Lv.${hud.doorLevel}）`
                       }
-                      className={`flex min-w-0 flex-col justify-between rounded-[2px] border-2 px-2 py-1 text-left shadow-[0_2px_0_0_var(--px-ink)] transition active:translate-y-[1px] md:min-w-[202px] md:px-2.5 md:py-1.5 ${
+                      className={`flex min-w-0 flex-col justify-between rounded-[2px] border-2 px-1.5 py-1 text-left shadow-[0_2px_0_0_var(--px-ink)] transition active:translate-y-[1px] md:min-w-[202px] md:px-2.5 md:py-1.5 ${
                         hud.selectedKind === 'door' ? 'ring-2 ring-sky-300/90' : ''
                       } ${
                         doorLowHp && canUpgradeDoor
@@ -8424,7 +8435,7 @@ export function LyingFlatGame({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 font-black tracking-tight">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap font-black tracking-tight">
                           <PixelUiIcon name="door" size={14} />
                           <span>升级铁门</span>
                           {doorLowHp && (
@@ -8452,13 +8463,13 @@ export function LyingFlatGame({
                         </span>
                       </div>
 
-                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-extrabold">
-                        <span>
+                      <div className="mt-0.5 flex flex-col items-start gap-0.5 text-[10px] font-extrabold md:flex-row md:items-center md:justify-between md:gap-2">
+                        <span className="whitespace-nowrap">
                           {nextDoor ? `Lv.${hud.doorLevel} → Lv.${nextDoor.level}` : `Lv.${hud.doorLevel} 满级`}
                         </span>
                         {nextDoor ? (
                           <span
-                            className={`inline-flex items-center gap-0.5 ${
+                            className={`inline-flex items-center gap-0.5 whitespace-nowrap ${
                               canUpgradeDoor
                                 ? 'text-slate-950/90'
                                 : doorLowHp
@@ -8474,10 +8485,10 @@ export function LyingFlatGame({
                                 <PixelUiIcon name="sparkle" size={10} />
                               </>
                             )}
-                            <span>· 满血</span>
+                            <span className="whitespace-nowrap">· 满血</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-sky-300">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-sky-300">
                             <PixelUiIcon name="crown" size={12} />
                             MAX
                           </span>

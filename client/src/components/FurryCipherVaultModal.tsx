@@ -1466,15 +1466,14 @@ function LaserPuzzleCanvas({
   };
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="relative border-2 border-[#6b3d1e] bg-[#2a170b] p-1.5 shadow-[4px_4px_0_rgba(42,23,11,0.45)]">
+    <div className="flex w-full flex-col items-center gap-2">
+      <div className="relative aspect-square w-full max-w-[min(396px,52dvh)] border-2 border-[#6b3d1e] bg-[#2a170b] p-1.5 shadow-[4px_4px_0_rgba(42,23,11,0.45)]">
         <canvas
           ref={canvasRef}
           onClick={handleClick}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
-          style={{ width: 'min(396px, 52dvh, 88vw)', height: 'min(396px, 52dvh, 88vw)' }}
-          className={`px-fs-expand block touch-manipulation ${hoveringMirror ? 'cursor-pointer' : 'cursor-default'}`}
+          className={`px-fs-expand block h-full w-full touch-manipulation ${hoveringMirror ? 'cursor-pointer' : 'cursor-default'}`}
         />
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs text-[#3b210e]">
@@ -2534,8 +2533,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
             {/* CHAMBER 4: 4x4 Pixel Aqueduct Pipe Rotation */}
             {activeChamber === 4 && (
-              <div className="flex flex-col items-center gap-2">
-                <div className="flex items-center gap-2.5 text-xs">
+              <div className="flex w-full flex-col items-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs">
                   <span className="inline-flex items-center gap-1 border-2 border-[#0369a1] bg-[#e0f2fe] px-2.5 py-0.5 font-bold text-[#0c4a6e]">
                     <PixelUiIcon name="rain" size={12} />
                     <span>起点：左上山泉</span>
@@ -2552,7 +2551,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                   </span>
                 </div>
 
-                <div className="grid grid-cols-4 gap-1.5 border-2 border-[#6b3d1e] bg-[#dfc596] p-2.5 shadow-[4px_4px_0_rgba(42,23,11,0.35)]">
+                <div className="grid w-full max-w-[332px] grid-cols-4 gap-1.5 border-2 border-[#6b3d1e] bg-[#dfc596] p-2.5 shadow-[4px_4px_0_rgba(42,23,11,0.35)]">
                   {CHAMBER4_PIPE_DEFS.map((cellDef, idx) => {
                     const isWet = c4WetSet.has(idx);
                     const isSpring = idx === 0;
@@ -2564,7 +2563,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                       return (
                         <div
                           key={idx}
-                          className="flex h-[72px] w-[72px] flex-col items-center justify-center border-2 border-[#8a6d4b] bg-[#d3be9a] text-[#4a321b] sm:h-[78px] sm:w-[78px]"
+                          className="flex aspect-square w-full flex-col items-center justify-center border-2 border-[#8a6d4b] bg-[#d3be9a] text-[#4a321b]"
                           title="青苔巨石（不可旋转）"
                         >
                           <svg viewBox="0 0 16 16" width="24" height="24" shapeRendering="crispEdges" aria-hidden="true">
@@ -2594,7 +2593,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                         type="button"
                         onClick={() => handleC4RotateTile(idx)}
                         aria-label={`旋转水渠管道格子 #${idx + 1}${isWet ? '（已通水）' : ''}`}
-                        className={`relative flex h-[72px] w-[72px] items-center justify-center border-2 transition-all active:scale-95 cursor-pointer sm:h-[78px] sm:w-[78px] ${
+                        className={`relative flex aspect-square w-full items-center justify-center border-2 transition-all active:scale-95 cursor-pointer ${
                           isWet
                             ? 'border-[#0369a1] bg-[#dceff6]'
                             : 'border-[#9c7a52] bg-[#f7ebd1] hover:border-[#6b3d1e]'

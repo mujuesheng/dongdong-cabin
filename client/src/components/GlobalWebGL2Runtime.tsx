@@ -375,14 +375,41 @@ function isOverlayElementVisible(el: HTMLElement): boolean {
   return el.getClientRects().length > 0;
 }
 
+function parseCssAlphaToken(token: string): number {
+  const trimmed = token.trim();
+  if (!trimmed) return 0;
+  const isPct = trimmed.endsWith('%');
+  const num = Number.parseFloat(isPct ? trimmed.slice(0, -1) : trimmed);
+  if (!Number.isFinite(num)) return 0;
+  const normalized = isPct ? num / 100 : num;
+  return Math.max(0, Math.min(1, normalized));
+}
+
 function getComputedBgAlpha(el: HTMLElement): number {
-  const bg = window.getComputedStyle(el).backgroundColor;
-  if (!bg || bg === 'transparent') return 0;
-  const rgba = bg.match(/^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*([\d.]+))?\s*\)$/i);
-  if (!rgba) return 0;
-  if (rgba[1] === undefined) return 1;
-  const parsed = Number.parseFloat(rgba[1]);
-  return Number.isFinite(parsed) ? parsed : 0;
+  const bg = window.getComputedStyle(el).backgroundColor.trim();
+  if (!bg || bg.toLowerCase() === 'transparent') return 0;
+
+  // Legacy comma syntax: rgb(r, g, b), rgba(r, g, b, a), hsl(h, s, l), hsla(h, s, l, a)
+  const legacy = bg.match(
+    /^(?:rgba?|hsla?)\(\s*[^,()]+\s*,\s*[^,()]+\s*,\s*[^,()]+(?:\s*,\s*([\d.]+%?))?\s*\)$/i
+  );
+  if (legacy) {
+    return legacy[1] === undefined ? 1 : parseCssAlphaToken(legacy[1]);
+  }
+
+  // Modern CSS Color 4 syntax: rgb/rgba/hsl/hsla/hwb/oklab/oklch/lab/lch/color(...)
+  if (/^(?:rgba?|hsla?|hwb|oklab|oklch|lab|lch|color)\([^()]+\)$/i.test(bg)) {
+    const slashAlpha = bg.match(/\/\s*([\d.]+%?)\s*\)$/);
+    if (slashAlpha) {
+      return parseCssAlphaToken(slashAlpha[1]);
+    }
+    if (/\/\s*none\s*\)$/i.test(bg)) {
+      return 0;
+    }
+    return 1;
+  }
+
+  return 0;
 }
 
 function isFullscreenBlockingDialog(el: HTMLElement): boolean {

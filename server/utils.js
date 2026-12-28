@@ -111,6 +111,22 @@ export function parseSafeSortOrder(raw) {
   return Number.isFinite(n) ? Math.trunc(n) : 0;
 }
 
+export function parseBooleanFlag(raw, fallback = false) {
+  if (typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number') {
+    if (raw === 1) return true;
+    if (raw === 0) return false;
+    return Boolean(fallback);
+  }
+  if (typeof raw === 'string') {
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+    return Boolean(fallback);
+  }
+  return Boolean(fallback);
+}
+
 export function escapeLikePattern(q) {
   return String(q ?? '').trim().replace(/[\\%_]/g, '\\$&');
 }

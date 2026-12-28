@@ -355,7 +355,8 @@ function drawCameoNamePill(
   accent: string,
   undiscovered: boolean,
   timeMs: number,
-  showFullPill: boolean
+  showFullPill: boolean,
+  visBounds?: { minX: number; maxX: number }
 ) {
   const cx = Math.round(x);
   const topY = Math.round(y - 52);
@@ -376,6 +377,12 @@ function drawCameoNamePill(
     return;
   }
 
+  const minBound = visBounds ? visBounds.minX : 4;
+  const maxBound = visBounds ? visBounds.maxX : 636;
+  if (visBounds && (cx < minBound - 16 || cx > maxBound + 16)) {
+    return;
+  }
+
   ctx.save();
   ctx.font = 'bold 7px "ArkPixel", monospace';
   const textW = Math.ceil(ctx.measureText(label).width);
@@ -384,7 +391,11 @@ function drawCameoNamePill(
   const padX = 5;
   const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
   const pillH = 13;
-  const bx = Math.round(cx - pillW / 2);
+  const rawBx = Math.round(cx - pillW / 2);
+  const bx =
+    minBound <= maxBound - pillW
+      ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
+      : Math.round((minBound + maxBound - pillW) / 2);
   const by = Math.round(y - 65);
 
   ctx.fillStyle = 'rgba(8, 12, 22, 0.72)';
@@ -400,8 +411,9 @@ function drawCameoNamePill(
   ctx.fillRect(bx, by, 1, pillH);
   ctx.fillRect(bx + pillW - 1, by, 1, pillH);
 
-  ctx.fillRect(cx - 1, by + pillH, 3, 1);
-  ctx.fillRect(cx, by + pillH + 1, 1, 1);
+  const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
+  ctx.fillRect(notchX - 1, by + pillH, 3, 1);
+  ctx.fillRect(notchX, by + pillH + 1, 1, 1);
 
   // Crisp 4x4 pixel diamond
   const dx = bx + padX;
@@ -2179,6 +2191,24 @@ export function PixelSeasideTown({
               },
             },
           ];
+          const cameoStageEl = stageScrollRef.current;
+          const cameoVisBounds =
+            cameoStageEl && cameoStageEl.scrollWidth > cameoStageEl.clientWidth + 2
+              ? {
+                  minX: Math.max(
+                    4,
+                    Math.ceil((cameoStageEl.scrollLeft / cameoStageEl.scrollWidth) * SEASIDE_W) + 4
+                  ),
+                  maxX: Math.min(
+                    SEASIDE_W - 4,
+                    Math.floor(
+                      ((cameoStageEl.scrollLeft + cameoStageEl.clientWidth) /
+                        cameoStageEl.scrollWidth) *
+                        SEASIDE_W
+                    ) - 4
+                  ),
+                }
+              : { minX: 4, maxX: SEASIDE_W - 4 };
           for (const cameo of SEASIDE_CAMEOS) {
             if (!isSeasideCameoVisible(cameo, characterRef.current.species)) continue;
             overlayDrawables.push({
@@ -2215,7 +2245,8 @@ export function PixelSeasideTown({
                       cameo.accent,
                       isUndiscovered,
                       now,
-                      highlighted
+                      highlighted,
+                      cameoVisBounds
                     )
                   );
                 }

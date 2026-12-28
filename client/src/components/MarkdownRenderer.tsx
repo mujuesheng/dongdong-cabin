@@ -212,7 +212,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
   };
 
   return (
-    <div className="prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:rounded-lg">
+    <div className="prose prose-zinc max-w-none break-words dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:rounded-lg">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
@@ -243,18 +243,35 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
             </div>
           ),
           pre: ({ children }) => <CodeBlockWrapper>{children}</CodeBlockWrapper>,
-          img: ({ src, alt, ...props }) => (
-            <img
-              src={src}
-              alt={alt || ''}
-              loading="lazy"
-              onClick={onImageClick ? () => src && onImageClick(src, alt) : undefined}
-              className={
-                onImageClick ? 'cursor-zoom-in transition-opacity hover:opacity-95' : undefined
-              }
-              {...props}
-            />
-          ),
+          img: ({ src, alt, onKeyDown, ...props }) => {
+            const clickable = Boolean(onImageClick && src);
+            return (
+              <img
+                src={src}
+                alt={alt || ''}
+                loading="lazy"
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                onClick={clickable ? () => onImageClick!(src!, alt) : undefined}
+                onKeyDown={
+                  clickable
+                    ? (e) => {
+                        onKeyDown?.(e);
+                        if (e.defaultPrevented) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onImageClick!(src!, alt);
+                        }
+                      }
+                    : onKeyDown
+                }
+                className={
+                  clickable ? 'cursor-zoom-in transition-opacity hover:opacity-95' : undefined
+                }
+                {...props}
+              />
+            );
+          },
           a: ({ href, children, onClick, ...props }) => {
             const isExternal = Boolean(href && /^(https?:)?\/\//i.test(href));
             const isHashAnchor = Boolean(href && href.startsWith('#'));

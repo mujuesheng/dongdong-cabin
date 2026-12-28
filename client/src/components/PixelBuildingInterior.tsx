@@ -21,6 +21,7 @@ import {
   INTERIOR_H,
   INTERIOR_W,
   claimInteriorNpcDailyGift,
+  disposeBuildingInteriorCaches,
   getInteriorPlayerCloneNpcId,
   renderBuildingInteriorScene,
   type BuildingInteriorId,
@@ -712,9 +713,11 @@ export function PixelBuildingInterior({
       sessionClaimedCommissions.clear();
       claimingCommissionIdsRef.current.clear();
       npcLineCursorRef.current = {};
+      chalkFoxDrawnRef.current = false;
       clearPendingDialogTimer();
       setClaimedCommissions(readClaimedCommissionsForDay(getLocalDateKey()));
       setCoins(getTownHoneyCoins());
+      setLivingSnapshot(getLivingWorldSnapshot(skyModeRef.current));
       setActiveNpcDialog(null);
       setActiveCameo(null);
       setTavernBoardOpen(false);
@@ -737,6 +740,12 @@ export function PixelBuildingInterior({
       if (pendingDialogTimerRef.current !== null) window.clearTimeout(pendingDialogTimerRef.current);
     };
   }, [clearPendingDialogTimer]);
+
+  useEffect(() => {
+    return () => {
+      disposeBuildingInteriorCaches();
+    };
+  }, []);
 
   // Trigger physical interaction or NPC dialogue when arriving at a hotspot
   const activateHotspot = useCallback(

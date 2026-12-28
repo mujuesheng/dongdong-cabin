@@ -662,24 +662,27 @@ export function DailyQuestsModal({
         className="px-modal max-h-[94dvh] w-full max-w-4xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* ==================== Warm Oak Header ==================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-4 py-2 sm:px-5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="notes" size={18} />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-              {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 每日悬赏
+              <span className="hidden sm:inline">
+                {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} ·{' '}
+              </span>
+              每日悬赏
             </h2>
             <span className="hidden shrink-0 items-center gap-1 text-[11px] font-bold text-[#f6e6c4]/85 tabular-nums md:inline-flex">
               <span>· {formattedDate}</span>
             </span>
             {totalReadyCount > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-[#fde6a8] tabular-nums">
+              <span className="hidden shrink-0 items-center gap-1 text-[11px] font-bold text-[#fde6a8] tabular-nums sm:inline-flex">
                 <span>· {totalReadyCount} 项可领</span>
               </span>
             )}
           </div>
 
           {/* Bonus Readout, Wallet & Close */}
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {bonusPct > 0 && (
               <span
                 title={bonusBreakdownTooltip}
@@ -688,7 +691,7 @@ export function DailyQuestsModal({
                 <span>赏金 +{bonusPct}%</span>
               </span>
             )}
-            <div className="px-plate inline-flex items-center gap-1 tabular-nums">
+            <div className="px-plate inline-flex items-center gap-1 !px-1.5 !py-0.5 text-[11px] tabular-nums sm:!px-2 sm:!py-1">
               <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins.toLocaleString()}</span>
             </div>
@@ -709,7 +712,7 @@ export function DailyQuestsModal({
 
         {/* ==================== Editorial Cream Paper Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden p-4 sm:p-5">
+          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden p-3 sm:p-5">
             {/* Calm Reward Confirmation Banner */}
             {toast && (
               <div
@@ -730,7 +733,7 @@ export function DailyQuestsModal({
             {/* ==================== 小镇日常连击条 (Daily Loop Streak & 2/3/5-Pillar Combo) ==================== */}
             <section
               aria-label="小镇日常连击条"
-              className="space-y-3 border border-[#dfd6c5] bg-[#fffdf8] p-3.5"
+              className="space-y-3 border border-[#dfd6c5] bg-[#fffdf8] p-2.5 sm:p-3.5"
             >
               {/* Row 1: Streak Readout + Combo Counter + 2/3/5-Pillar Reward Buttons */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -757,7 +760,7 @@ export function DailyQuestsModal({
                 </div>
 
                 {/* 2 / 3 / 5-Pillar Combo Tier Claim Chips */}
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <div className="grid w-full min-w-0 grid-cols-3 gap-1 sm:flex sm:w-auto sm:shrink-0 sm:flex-wrap sm:items-center sm:gap-1.5">
                   {DAILY_LOOP_COMBO_TIERS.map((tier) => {
                     const isClaimed = loopSummary.claimedTiers.includes(tier.requiredPillars);
                     const isClaimable =
@@ -772,7 +775,7 @@ export function DailyQuestsModal({
                         <span
                           key={tier.requiredPillars}
                           title={`${tier.title}：今日已领取`}
-                          className={`inline-flex items-center gap-1 border border-[#b7d8c9] bg-[#e6f2ec] px-2 py-1 text-[11px] font-semibold text-[#175440] ${
+                          className={`inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#b7d8c9] bg-[#e6f2ec] px-1 py-1 text-[10.5px] font-semibold text-[#175440] sm:px-2 sm:text-[11px] ${
                             isFlashing ? 'ring-1 ring-[#1e6b52]' : ''
                           }`}
                         >
@@ -789,7 +792,7 @@ export function DailyQuestsModal({
                           type="button"
                           onClick={() => handleClaimComboTier(tier.requiredPillars)}
                           title={tier.desc}
-                          className="inline-flex cursor-pointer items-center gap-1 bg-[#8c5a14] px-2.5 py-1 text-xs font-semibold text-[#faf6ee] tabular-nums transition-colors hover:bg-[#70470e]"
+                          className="inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap bg-[#8c5a14] px-1 py-1 text-[10.5px] font-semibold text-[#faf6ee] tabular-nums transition-colors hover:bg-[#70470e] sm:px-2.5 sm:text-xs"
                         >
                           <PixelUiIcon name="chest" size={11} />
                           <span>领{tier.requiredPillars}项 +{scaledBonus}</span>
@@ -802,7 +805,7 @@ export function DailyQuestsModal({
                       <span
                         key={tier.requiredPillars}
                         title={`${tier.title}（还差 ${Math.max(1, tier.requiredPillars - loopSummary.comboCount)} 项）：${tier.desc}`}
-                        className="inline-flex items-center gap-1 border border-[#dfd6c5] bg-[#f8f3e8] px-2 py-1 text-[11px] font-medium text-[#786c5c] tabular-nums"
+                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#dfd6c5] bg-[#f8f3e8] px-1 py-1 text-[10.5px] font-medium text-[#786c5c] tabular-nums sm:px-2 sm:text-[11px]"
                       >
                         <PixelUiIcon name="lock" size={11} />
                         <span>{tier.requiredPillars}项 +{scaledBonus}</span>
@@ -814,7 +817,7 @@ export function DailyQuestsModal({
               </div>
 
               {/* Row 2: 8 Daily Loop Pillars Live Tracker */}
-              <div className="grid grid-cols-4 gap-1.5 md:grid-cols-8">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 md:grid-cols-8">
                 {DAILY_LOOP_PILLARS.map((pillar) => {
                   const done = todayPillarSet.has(pillar.id);
                   const label = DAILY_LOOP_PILLAR_LABELS[pillar.id];
@@ -839,7 +842,7 @@ export function DailyQuestsModal({
             {/* ==================== 今日小镇收益加持一览 ==================== */}
             <section
               aria-label="今日小镇收益加持一览"
-              className="flex flex-wrap items-center gap-2 border border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 text-[#1f1b16]"
+              className="flex flex-col items-stretch gap-2 border border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-2 text-[#1f1b16] sm:flex-row sm:flex-wrap sm:items-center sm:px-3.5"
             >
               <div className="flex shrink-0 items-center gap-1.5 pr-1 text-xs font-semibold text-[#1f1b16]">
                 <PixelUiIcon name="sparkle" size={12} />
@@ -849,12 +852,12 @@ export function DailyQuestsModal({
                 </span>
               </div>
 
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-1">
                 {activeBonuses.map((bonus) => (
                   <span
                     key={bonus.id}
                     title={`[${BONUS_SOURCE_TAG[bonus.source]}] ${bonus.label}：${bonus.valueText}`}
-                    className={`inline-flex max-w-full items-center gap-1 border px-2 py-0.5 text-[11px] tabular-nums ${
+                    className={`inline-flex max-w-full min-w-0 items-center gap-1 border px-2 py-0.5 text-[11px] tabular-nums ${
                       bonus.active
                         ? 'border-[#b7d8c9] bg-[#e6f2ec] font-semibold text-[#175440]'
                         : 'border-[#dfd6c5] bg-[#fffdf8] font-medium text-[#786c5c]'
@@ -863,7 +866,7 @@ export function DailyQuestsModal({
                     <PixelUiIcon name={BONUS_SOURCE_ICON[bonus.source]} size={11} />
                     <span className="truncate">{bonus.label}</span>
                     <span
-                      className={`shrink-0 ${
+                      className={`min-w-0 truncate sm:shrink-0 ${
                         bonus.active ? 'text-[#1e6b52]' : 'opacity-80'
                       }`}
                     >

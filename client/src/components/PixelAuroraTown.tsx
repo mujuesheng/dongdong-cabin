@@ -333,7 +333,8 @@ function drawAuroraCameoNamePill(
   accent: string,
   undiscovered: boolean,
   timeMs: number,
-  showFullPill: boolean
+  showFullPill: boolean,
+  visBounds?: { minX: number; maxX: number }
 ) {
   const cx = Math.round(x);
   const topY = Math.round(y - 52);
@@ -354,6 +355,12 @@ function drawAuroraCameoNamePill(
     return;
   }
 
+  const minBound = visBounds ? visBounds.minX : 4;
+  const maxBound = visBounds ? visBounds.maxX : 636;
+  if (visBounds && (cx < minBound - 16 || cx > maxBound + 16)) {
+    return;
+  }
+
   ctx.save();
   ctx.font = 'bold 7px "ArkPixel", monospace';
   const textW = Math.ceil(ctx.measureText(label).width);
@@ -362,7 +369,11 @@ function drawAuroraCameoNamePill(
   const padX = 5;
   const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
   const pillH = 13;
-  const bx = Math.round(cx - pillW / 2);
+  const rawBx = Math.round(cx - pillW / 2);
+  const bx =
+    minBound <= maxBound - pillW
+      ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
+      : Math.round((minBound + maxBound - pillW) / 2);
   const by = Math.round(y - 65);
 
   ctx.fillStyle = 'rgba(6, 16, 32, 0.72)';
@@ -378,8 +389,9 @@ function drawAuroraCameoNamePill(
   ctx.fillRect(bx, by, 1, pillH);
   ctx.fillRect(bx + pillW - 1, by, 1, pillH);
 
-  ctx.fillRect(cx - 1, by + pillH, 3, 1);
-  ctx.fillRect(cx, by + pillH + 1, 1, 1);
+  const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
+  ctx.fillRect(notchX - 1, by + pillH, 3, 1);
+  ctx.fillRect(notchX, by + pillH + 1, 1, 1);
 
   // Crisp 4x4 pixel diamond
   const dx = bx + padX;
@@ -2157,6 +2169,25 @@ export function PixelAuroraTown({
             },
           ];
 
+          const cameoStageEl = stageScrollRef.current;
+          const cameoVisBounds =
+            cameoStageEl && cameoStageEl.scrollWidth > cameoStageEl.clientWidth + 2
+              ? {
+                  minX: Math.max(
+                    4,
+                    Math.ceil((cameoStageEl.scrollLeft / cameoStageEl.scrollWidth) * AURORA_W) + 4
+                  ),
+                  maxX: Math.min(
+                    AURORA_W - 4,
+                    Math.floor(
+                      ((cameoStageEl.scrollLeft + cameoStageEl.clientWidth) /
+                        cameoStageEl.scrollWidth) *
+                        AURORA_W
+                    ) - 4
+                  ),
+                }
+              : { minX: 4, maxX: AURORA_W - 4 };
+
           if (
             AURORA_RAMIAN_SPOT.keepWhenSameSpecies ||
             characterRef.current.species !== AURORA_RAMIAN_SPOT.species
@@ -2213,7 +2244,8 @@ export function PixelAuroraTown({
                       AURORA_RAMIAN_SPOT.accent,
                       isUndiscovered,
                       now,
-                      highlighted
+                      highlighted,
+                      cameoVisBounds
                     )
                   );
                 }
@@ -2257,7 +2289,8 @@ export function PixelAuroraTown({
                       AURORA_XIAOYU_CAMEO_SPOT.accent,
                       isUndiscovered,
                       now,
-                      highlighted
+                      highlighted,
+                      cameoVisBounds
                     )
                   );
                 }
@@ -2315,7 +2348,8 @@ export function PixelAuroraTown({
                     AURORA_STARGAZE_TRIO_SPOT.accent,
                     isUndiscovered,
                     now,
-                    highlighted
+                    highlighted,
+                    cameoVisBounds
                   )
                 );
               }
@@ -2533,7 +2567,7 @@ export function PixelAuroraTown({
             ref={stageSvgRef}
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
-            className="game-no-select absolute inset-0 h-full w-full"
+            className={`game-no-select absolute inset-0 h-full w-full ${hoveredId === 'cameo_aurora_xiaoyu' ? 'cursor-pointer' : ''}`}
             onMouseEnter={(e) => {
               refreshStageSvgRect(e.currentTarget);
             }}
@@ -2548,12 +2582,25 @@ export function PixelAuroraTown({
               hoverPtRef.current = { x: mx, y: my };
               const xy = xiaoyuRef.current;
               if (xy.active) {
-                const hit = my >= 248 && Math.hypot(mx - xy.x, my - (xy.y - 22)) < 24;
+                const hit = Math.hypot(mx - xy.x, my - (xy.y - 22)) < 28;
                 if (hit && hoveredIdRef.current !== 'cameo_aurora_xiaoyu') {
                   setHoveredId('cameo_aurora_xiaoyu');
                 } else if (!hit && hoveredIdRef.current === 'cameo_aurora_xiaoyu') {
                   setHoveredId(null);
                 }
+              }
+            }}
+            onClick={(e) => {
+              if (e.target !== e.currentTarget) return;
+              blurFocusedButtonElement();
+              if (isSceneClickBlocked()) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) return;
+              const mx = ((e.clientX - rect.left) / rect.width) * AURORA_W;
+              const my = ((e.clientY - rect.top) / rect.height) * AURORA_H;
+              const xy = xiaoyuRef.current;
+              if (xy.active && Math.hypot(mx - xy.x, my - (xy.y - 22)) < 28) {
+                interactWithXiaoYu();
               }
             }}
             onMouseLeave={() => {

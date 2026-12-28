@@ -271,6 +271,7 @@ class WorldBgmEngine {
   private syncingSubEngines = false;
   private ambienceSuspendedByVisibility = false;
   private ducked = false;
+  private duckedInstanceAmbient = false;
   private volume = DEFAULT_VOLUME;
   private isPlaying = false;
   private gestureHooked = false;
@@ -869,9 +870,15 @@ class WorldBgmEngine {
       // Guard HTML5 audio volume errors
     }
     try {
-      const activeAmbient = getActiveInstanceAmbient();
-      if (activeAmbient && activeAmbient.startsWith('town_')) {
-        setInstanceAmbientDucked(isNowDucked);
+      if (isNowDucked) {
+        const activeAmbient = getActiveInstanceAmbient();
+        if (activeAmbient && activeAmbient.startsWith('town_')) {
+          setInstanceAmbientDucked(true);
+          this.duckedInstanceAmbient = true;
+        }
+      } else if (this.duckedInstanceAmbient) {
+        this.duckedInstanceAmbient = false;
+        setInstanceAmbientDucked(false);
       }
     } catch {
       // Guard external ambient duck sync
@@ -1608,9 +1615,10 @@ class WorldBgmEngine {
     } catch {
       // Guard external ambient pause override reset
     }
-    const wasDucked = this.duckSources.size > 0 || this.ducked;
+    const wasDucked = this.duckSources.size > 0 || this.ducked || this.duckedInstanceAmbient;
     this.duckSources.clear();
     this.ducked = false;
+    this.duckedInstanceAmbient = false;
     if (wasDucked) {
       try {
         setInstanceAmbientDucked(false);
@@ -1637,9 +1645,10 @@ class WorldBgmEngine {
     this.clearPauseSuspendTimer();
     const hadExternalMute = this.externalMuteSources.size > 0;
     this.externalMuteSources.clear();
-    const wasDucked = this.duckSources.size > 0 || this.ducked;
+    const wasDucked = this.duckSources.size > 0 || this.ducked || this.duckedInstanceAmbient;
     this.duckSources.clear();
     this.ducked = false;
+    this.duckedInstanceAmbient = false;
     if (wasDucked) {
       try {
         setInstanceAmbientDucked(false);

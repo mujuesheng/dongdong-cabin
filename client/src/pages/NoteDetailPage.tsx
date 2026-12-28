@@ -328,16 +328,35 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
             </div>
           ),
           pre: ({ children }) => <StudyCodeBlock>{children}</StudyCodeBlock>,
-          img: ({ src, alt, ...props }) => (
-            <img
-              src={src}
-              alt={alt || ''}
-              loading="lazy"
-              onClick={() => src && onImageClick(src, alt)}
-              className="cursor-zoom-in transition-opacity hover:opacity-95"
-              {...props}
-            />
-          ),
+          img: ({ src, alt, onKeyDown, ...props }) => {
+            const clickable = Boolean(src);
+            return (
+              <img
+                src={src}
+                alt={alt || ''}
+                loading="lazy"
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                onClick={clickable ? () => onImageClick(src!, alt) : undefined}
+                onKeyDown={
+                  clickable
+                    ? (e) => {
+                        onKeyDown?.(e);
+                        if (e.defaultPrevented) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onImageClick(src!, alt);
+                        }
+                      }
+                    : onKeyDown
+                }
+                className={
+                  clickable ? 'cursor-zoom-in transition-opacity hover:opacity-95' : undefined
+                }
+                {...props}
+              />
+            );
+          },
           a: ({ href, children, onClick, ...props }) => {
             const isExternal = Boolean(href && /^(https?:)?\/\//i.test(href));
             const isHashAnchor = Boolean(href && href.startsWith('#'));

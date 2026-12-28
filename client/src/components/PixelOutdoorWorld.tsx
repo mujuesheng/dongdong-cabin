@@ -2308,6 +2308,54 @@ export function PixelOutdoorWorld({
     builtProjects,
   };
 
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      clearPendingOutdoorTimers();
+      setFarmState(loadFarmSave());
+      setHoneyCoins(getTownHoneyCoins());
+      setSeason(loadTownSeason());
+      setTrainSkin(getEquippedTrainSkin());
+      setZooCleared(isMidnightZooCleared());
+      setRailwayPurified(isRailwayUnlocked());
+      const nextBuiltProjects = loadGameplayLoopState().builtProjects;
+      setBuiltProjects(nextBuiltProjects);
+      setActiveBlessing(getActiveDailyFortuneBlessing());
+      try {
+        setControlHintDismissed(
+          window.localStorage.getItem('dongdong_courtyard_hint_dismissed_v1') === '1'
+        );
+      } catch {
+        setControlHintDismissed(false);
+      }
+      const s = stateRef.current;
+      npcsRef.current = clampZoneNpcsInBounds(
+        createZoneNpcs(s.zone, s.skyMode, {
+          hideDongdong: s.character.species === 'dongdong',
+          hideMingsu: s.character.species === 'mingsu',
+          playerSpecies: s.character.species,
+          builtProjects: nextBuiltProjects,
+          collisionMap: getOutdoorZoneCollision(s.zone, nextBuiltProjects),
+        }),
+        s.zone,
+        s.skyMode
+      );
+      hoveredNpcIdRef.current = null;
+      setDialogue(null);
+      setActiveCameo(null);
+      setStationBoardOpen(false);
+      setFishingModalOpen(false);
+      setK404LoungeOpen(false);
+      setEmotePickerOpen(false);
+      setMobileMenuOpen(false);
+      setYardCharmToast(null);
+      setLockHintToast(null);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, []);
+
   const triggerPlayerEmote = (id: PlayerEmoteId) => {
     const now = performance.now();
     activeEmoteRef.current = {
@@ -2759,6 +2807,21 @@ export function PixelOutdoorWorld({
         const safePet = isPositionWalkable(doorstep.petX, doorstep.petY, petColMap)
           ? { x: doorstep.petX, y: doorstep.petY }
           : findNearestWalkable(doorstep.petX, doorstep.petY, petColMap, 120) ??
+            findNearestWalkable(safeAv.x, safeAv.y, petColMap, 120) ?? {
+              x: safeAv.x,
+              y: safeAv.y,
+            };
+        avatarRef.current.x = safeAv.x;
+        avatarRef.current.y = safeAv.y;
+        petRef.current.x = safePet.x;
+        petRef.current.y = safePet.y;
+      } else if (zone === 'station') {
+        const safeAv = isPositionWalkable(312, 306, colMap)
+          ? { x: 312, y: 306 }
+          : findNearestWalkable(312, 306, colMap, 120) ?? { x: 312, y: 306 };
+        const safePet = isPositionWalkable(280, 310, petColMap)
+          ? { x: 280, y: 310 }
+          : findNearestWalkable(280, 310, petColMap, 120) ??
             findNearestWalkable(safeAv.x, safeAv.y, petColMap, 120) ?? {
               x: safeAv.x,
               y: safeAv.y,
@@ -6273,7 +6336,15 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('farmChicken')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handlePetFarmChicken}
+                onClick={(e) => {
+                  const svg = e.currentTarget.ownerSVGElement;
+                  const hitNpc = svg ? findHitNpcAtClient(svg, e.clientX, e.clientY) : null;
+                  if (hitNpc) {
+                    triggerNpcInteraction(hitNpc);
+                    return;
+                  }
+                  handlePetFarmChicken();
+                }}
               />
               {renderOutdoorTag({
                 id: 'farmChicken',
@@ -6818,7 +6889,15 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketFountain')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleTossFountainCoin}
+                onClick={(e) => {
+                  const svg = e.currentTarget.ownerSVGElement;
+                  const hitNpc = svg ? findHitNpcAtClient(svg, e.clientX, e.clientY) : null;
+                  if (hitNpc) {
+                    triggerNpcInteraction(hitNpc);
+                    return;
+                  }
+                  handleTossFountainCoin();
+                }}
               />
               {renderOutdoorTag({
                 id: 'marketFountain',
@@ -6840,7 +6919,15 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketDance')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleMarketLanternDance}
+                onClick={(e) => {
+                  const svg = e.currentTarget.ownerSVGElement;
+                  const hitNpc = svg ? findHitNpcAtClient(svg, e.clientX, e.clientY) : null;
+                  if (hitNpc) {
+                    triggerNpcInteraction(hitNpc);
+                    return;
+                  }
+                  handleMarketLanternDance();
+                }}
               />
               {renderOutdoorTag({
                 id: 'marketDance',
@@ -7043,7 +7130,7 @@ export function PixelOutdoorWorld({
       )}
 
       {/* ========== PORTRAIT-PHONE-ONLY FIXED ROAD SIGNPOSTS (Full-height panoramic scroll on narrow phones, hidden on tablets/landscape/desktop) ========== */}
-      {!dialogue && !storyCutsceneActive && leftZone && (
+      {!dialogue && !storyCutsceneActive && !activeAction && !(zone === 'hotspring' && soaking) && leftZone && (
         <button
           type="button"
           onClick={() => {
@@ -7106,7 +7193,7 @@ export function PixelOutdoorWorld({
           </svg>
         </button>
       )}
-      {!dialogue && !storyCutsceneActive && rightZone && (
+      {!dialogue && !storyCutsceneActive && !activeAction && !(zone === 'hotspring' && soaking) && rightZone && (
         <button
           type="button"
           onClick={() => {
@@ -7787,7 +7874,7 @@ export function PixelOutdoorWorld({
         <div
           role="status"
           aria-live="polite"
-          className="stardew-wood pointer-events-none fixed bottom-[calc(7.25rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 md:bottom-[max(3.5rem,calc(var(--safe-bottom)+3rem))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]"
+          className="stardew-wood pointer-events-none fixed bottom-[calc(7.25rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] md:bottom-[max(3.5rem,calc(var(--safe-bottom)+3rem))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]"
         >
           <PixelUiIcon name="sparkle" size={14} />
           <span className="truncate text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
@@ -8800,7 +8887,7 @@ export function PixelOutdoorWorld({
             role="status"
             aria-live="polite"
             data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
-            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))]"
+            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))]"
           >
             <div className="px-hud-bar w-full justify-center gap-1.5 border-amber-400/90 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] shadow-xl">
               <PixelUiIcon name="lock" size={13} className="shrink-0" />

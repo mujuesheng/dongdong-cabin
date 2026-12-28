@@ -287,12 +287,12 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
   station: [
     {
       id: 'corgi_instructor',
-      homeX: 296,
+      homeX: 162,
       y: 294,
-      minX: 180,
-      maxX: 380,
-      minY: 266,
-      maxY: 334,
+      minX: 112,
+      maxX: 220,
+      minY: 272,
+      maxY: 328,
       initialDir: 1,
     },
     {
@@ -706,18 +706,66 @@ export function createZoneNpcs(
     return npcId === playerSpecies;
   };
 
+  const MIN_NPC_SPAWN_SEP = 28;
+  const placedSpawns: Array<{ x: number; y: number }> = [];
+  const isClearOfPlaced = (cx: number, cy: number): boolean =>
+    placedSpawns.every((p) => Math.hypot(cx - p.x, cy - p.y) >= MIN_NPC_SPAWN_SEP);
+
   const resolveSafeSpawn = (
     homeX: number,
     homeY: number,
     minX: number,
     maxX: number
   ): { x: number; y: number } => {
-    if (isPositionWalkable(homeX, homeY, colMap)) {
-      return { x: homeX, y: homeY };
+    const base = isPositionWalkable(homeX, homeY, colMap)
+      ? { x: homeX, y: homeY }
+      : findNearestWalkable(homeX, homeY, colMap, 64) ?? {
+          x: Math.max(minX, Math.min(maxX, homeX)),
+          y: homeY,
+        };
+
+    if (isClearOfPlaced(base.x, base.y)) {
+      placedSpawns.push(base);
+      return base;
     }
-    const safe = findNearestWalkable(homeX, homeY, colMap, 64);
-    if (safe) return safe;
-    return { x: Math.max(minX, Math.min(maxX, homeX)), y: homeY };
+
+    let bestInBounds: { x: number; y: number } | null = null;
+    let bestAny: { x: number; y: number } | null = null;
+    let bestDist = -1;
+    let farthestFallback: { x: number; y: number } = base;
+
+    const offsets: readonly [number, number][] = [
+      [1, 0], [-1, 0], [0, 1], [0, -1],
+      [0.866, 0.5], [-0.866, 0.5], [0.866, -0.5], [-0.866, -0.5],
+      [0.5, 0.866], [-0.5, 0.866], [0.5, -0.866], [-0.5, -0.866],
+    ];
+    for (const radius of [16, 28, 36, 48, 60]) {
+      for (const [dx, dy] of offsets) {
+        const tx = Math.round(base.x + dx * radius);
+        const ty = Math.round(base.y + dy * radius);
+        if (!isPositionWalkable(tx, ty, colMap)) continue;
+        const minDist = placedSpawns.reduce(
+          (acc, p) => Math.min(acc, Math.hypot(tx - p.x, ty - p.y)),
+          Infinity
+        );
+        if (minDist > bestDist) {
+          bestDist = minDist;
+          farthestFallback = { x: tx, y: ty };
+        }
+        if (minDist >= MIN_NPC_SPAWN_SEP) {
+          if (tx >= minX && tx <= maxX) {
+            bestInBounds = { x: tx, y: ty };
+            break;
+          }
+          if (!bestAny) bestAny = { x: tx, y: ty };
+        }
+      }
+      if (bestInBounds) break;
+    }
+
+    const chosen = bestInBounds ?? bestAny ?? farthestFallback;
+    placedSpawns.push(chosen);
+    return chosen;
   };
 
   const placements = ZONE_PLACEMENTS[zone].filter(

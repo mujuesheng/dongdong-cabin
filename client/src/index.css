@@ -185,11 +185,15 @@
   .katex {
     font-size: 0.96em;
   }
-  .prose table {
+  .prose > table {
     display: block;
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+  .prose div > table {
+    display: table;
+    min-width: 100%;
   }
   .prose th,
   .prose td {

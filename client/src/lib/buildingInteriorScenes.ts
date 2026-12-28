@@ -1982,6 +1982,14 @@ const NPC_SPRITE_H = 96;
 const MAX_INTERIOR_NPC_CACHE = 64;
 const interiorNpcCache = new Map<string, HTMLCanvasElement>();
 
+export function disposeBuildingInteriorCaches(): void {
+  for (const canvas of interiorNpcCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  interiorNpcCache.clear();
+}
+
 function setCachedInteriorNpc(key: string, canvas: HTMLCanvasElement): void {
   if (interiorNpcCache.has(key)) {
     const prev = interiorNpcCache.get(key);

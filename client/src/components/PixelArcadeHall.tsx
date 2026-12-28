@@ -1,5 +1,5 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Compass,
@@ -304,6 +304,16 @@ export function PixelArcadeHall({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+  const [visWorldX, setVisWorldX] = useState<{ min: number; max: number; clipped: boolean }>({
+    min: 0,
+    max: ARCADE_W,
+    clipped: false,
+  });
+  const needsCameraSnapRef = useRef(true);
   const pickerBackdropDownRef = useRef(false);
   const moreMenuBackdropDownRef = useRef(false);
 
@@ -464,17 +474,99 @@ export function PixelArcadeHall({
     };
   }, []);
 
-  // Center horizontal panoramic viewport on mobile mount
-  useEffect(() => {
+  const syncArcadeViewport = useCallback(() => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      setVisWorldX((prev) =>
+        prev.clipped || prev.min !== 0 || prev.max !== ARCADE_W
+          ? { min: 0, max: ARCADE_W, clipped: false }
+          : prev
+      );
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const nextLeft = el.scrollLeft > 12;
+    const nextRight = el.scrollLeft < maxScroll - 12;
+    setCanPan((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    );
+    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * ARCADE_W) * 2) / 2;
+    const nextMax =
+      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * ARCADE_W) * 2) / 2;
+    setVisWorldX((prev) =>
+      prev.clipped && prev.min === nextMin && prev.max === nextMax
+        ? prev
+        : { min: nextMin, max: nextMax, clipped: true }
+    );
+  }, []);
+
+  const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    const raf = window.requestAnimationFrame(() => {
-      if (el.scrollWidth > el.clientWidth) {
-        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) / 2);
-      }
-    });
-    return () => window.cancelAnimationFrame(raf);
+    if (el.scrollWidth > el.clientWidth) {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const targetLeft = Math.round(
+        (avatarRef.current.x / ARCADE_W) * el.scrollWidth - el.clientWidth / 2
+      );
+      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    }
+    syncArcadeViewport();
+  }, [syncArcadeViewport]);
+
+  const panBy = useCallback((dir: -1 | 1) => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    needsCameraSnapRef.current = false;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
   }, []);
+
+  // Center horizontal panoramic viewport on player + keep canPan & visWorldX synced across resize/scroll
+  useEffect(() => {
+    const scrollEl = stageScrollRef.current;
+    const canvasEl = canvasRef.current;
+    needsCameraSnapRef.current = true;
+    const syncViewport = () => {
+      if (
+        needsCameraSnapRef.current &&
+        scrollEl &&
+        scrollEl.scrollWidth > scrollEl.clientWidth
+      ) {
+        centerCameraOnPlayer();
+        needsCameraSnapRef.current = false;
+        return;
+      }
+      syncArcadeViewport();
+    };
+    centerCameraOnPlayer();
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        centerCameraOnPlayer();
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          needsCameraSnapRef.current = false;
+        }
+      });
+    });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncViewport);
+      if (scrollEl) ro.observe(scrollEl);
+      if (canvasEl) ro.observe(canvasEl);
+    }
+    window.addEventListener('resize', syncViewport);
+    scrollEl?.addEventListener('scroll', syncArcadeViewport, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      ro?.disconnect();
+      window.removeEventListener('resize', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncArcadeViewport);
+    };
+  }, [centerCameraOnPlayer, syncArcadeViewport]);
 
   const executeStation = (station: ArcadeStationDef) => {
     setMoreMenuOpen(false);
@@ -945,6 +1037,23 @@ export function PixelArcadeHall({
         }
       }
 
+      if (av.moving) {
+        needsCameraSnapRef.current = false;
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+          const targetLeft = Math.max(
+            0,
+            Math.min(maxScroll, (av.x / ARCADE_W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+          );
+          const diff = targetLeft - scrollEl.scrollLeft;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            scrollEl.scrollLeft += diff * alpha;
+          }
+        }
+      }
+
       // Launch pending station only once the player arrives within reach (cancel if blocked far away)
       if (pendingStationRef.current) {
         const station = pendingStationRef.current;
@@ -1330,6 +1439,13 @@ export function PixelArcadeHall({
 
             {/* Crisp Compact Floating Nameplates & Hover/Proximity Badges (1280x610 legible, zero HUD overlap!) */}
             {visibleTags.map((st) => {
+              const rawCx = Math.round(st.x + st.w / 2);
+              if (
+                visWorldX.clipped &&
+                (rawCx < visWorldX.min + 8 || rawCx > visWorldX.max - 8)
+              ) {
+                return null;
+              }
               const isNear = nearbyId === st.id;
               const isHovered = hoveredId === st.id;
               const isFeatured = featuredStationId === st.id;
@@ -1367,10 +1483,15 @@ export function PixelArcadeHall({
                 )
               );
               const boxH = useDetail ? 38 : 22;
-              const rawCx = Math.round(st.x + st.w / 2);
               const edgePad = 44;
+              const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 8 : boxW / 2 + edgePad;
+              const cxMax = visWorldX.clipped
+                ? visWorldX.max - boxW / 2 - 8
+                : ARCADE_W - boxW / 2 - edgePad;
               const cx = Math.round(
-                Math.max(boxW / 2 + edgePad, Math.min(ARCADE_W - boxW / 2 - edgePad, rawCx))
+                cxMin <= cxMax
+                  ? Math.max(cxMin, Math.min(cxMax, rawCx))
+                  : (visWorldX.min + visWorldX.max) / 2
               );
 
               // Anchor tightly centered to each model; stagger alternating back-wall pills using canonical left-to-right order
@@ -1549,6 +1670,36 @@ export function PixelArcadeHall({
           )}
         </div>
       </div>
+
+      {/* ========== PORTRAIT-MOBILE EDGE PAN CHEVRONS ========== */}
+      {!pickerStation && !moreMenuOpen && !emotePickerOpen && canPan.left && (
+        <button
+          type="button"
+          onClick={(e) => {
+            if (e.detail > 0) e.currentTarget.blur();
+            soundEngine.playClick();
+            panBy(-1);
+          }}
+          aria-label="向左滑动查看游艺厅"
+          className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ‹
+        </button>
+      )}
+      {!pickerStation && !moreMenuOpen && !emotePickerOpen && canPan.right && (
+        <button
+          type="button"
+          onClick={(e) => {
+            if (e.detail > 0) e.currentTarget.blur();
+            soundEngine.playClick();
+            panBy(1);
+          }}
+          aria-label="向右滑动查看游艺厅"
+          className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ›
+        </button>
+      )}
 
       {/* Centered Touch-Friendly Picker Sheet for Portrait Phones (390x844) & Short Landscape (844x390) — Zero Off-Screen Clipping! */}
       {pickerStation &&

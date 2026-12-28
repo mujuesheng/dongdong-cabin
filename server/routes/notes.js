@@ -7,6 +7,7 @@ import {
   buildContentDisposition,
   sanitizeDownloadFilename,
   parsePositiveInt,
+  parseBooleanFlag,
   escapeLikePattern,
 } from '../utils.js';
 
@@ -166,7 +167,14 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
       'UPDATE resources SET note_id = ?, is_public = ? WHERE id = ? AND is_inline_asset = 1 AND note_id IS NULL AND NOT EXISTS (SELECT 1 FROM games g WHERE g.screenshot_resource_id = resources.id)'
     );
     for (const resId of referencedIds) {
-      bindStmt.run(noteId, isPublicFlag, resId);
+      let effectivePublic = isPublicFlag;
+      if (effectivePublic === 0) {
+        const otherRef = findReferencingNoteForAsset(resId, noteId);
+        if (otherRef && otherRef.is_published) {
+          effectivePublic = 1;
+        }
+      }
+      bindStmt.run(noteId, effectivePublic, resId);
     }
   }
   if (syncExisting) {
@@ -179,7 +187,14 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
 
     for (const asset of existingAssets) {
       if (referencedSet.has(asset.id)) {
-        syncPublicStmt.run(isPublicFlag, asset.id);
+        let effectivePublic = isPublicFlag;
+        if (effectivePublic === 0) {
+          const otherRef = findReferencingNoteForAsset(asset.id, noteId);
+          if (otherRef && otherRef.is_published) {
+            effectivePublic = 1;
+          }
+        }
+        syncPublicStmt.run(effectivePublic, asset.id);
         continue;
       }
 
@@ -191,9 +206,9 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
 }
 
 router.get('/tags', (req, res) => {
-  const isAdmin = isAdminRequest(req);
+  const showPrivate = isAdminRequest(req) && req.query.publicOnly !== '1';
   const rows = db
-    .prepare(isAdmin ? 'SELECT tags FROM notes' : 'SELECT tags FROM notes WHERE is_published = 1')
+    .prepare(showPrivate ? 'SELECT tags FROM notes' : 'SELECT tags FROM notes WHERE is_published = 1')
     .all();
 
   const counts = new Map();
@@ -381,8 +396,8 @@ router.post('/', requireAdmin, (req, res) => {
   const content = body.content ?? '';
   const category_id = body.category_id ?? null;
   const tags = body.tags ?? [];
-  const is_published = body.is_published ?? true;
-  const is_pinned = body.is_pinned ?? false;
+  const is_published = parseBooleanFlag(body.is_published, true);
+  const is_pinned = parseBooleanFlag(body.is_pinned, false);
 
   if (!title || typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '笔记标题不能为空' });
@@ -455,8 +470,8 @@ router.put('/:id', requireAdmin, (req, res) => {
   const content = body.content ?? existing.content ?? '';
   const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
   const tags = body.tags ?? parseTags(existing.tags);
-  const is_published = body.is_published ?? Boolean(existing.is_published);
-  const is_pinned = body.is_pinned ?? Boolean(existing.is_pinned);
+  const is_published = parseBooleanFlag(body.is_published, Boolean(existing.is_published));
+  const is_pinned = parseBooleanFlag(body.is_pinned, Boolean(existing.is_pinned));
 
   if (typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '笔记标题不能为空' });

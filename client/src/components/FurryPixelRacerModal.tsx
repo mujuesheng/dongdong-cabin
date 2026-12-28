@@ -2074,13 +2074,12 @@ export function FurryPixelRacerModal({
     syncHudFromEngine();
   }, [open, syncHudFromEngine]);
 
-  // Reload wallet & best records and reset active race cleanly on save-slot switch
+  // Reload wallet & best records and reset trackId/race unconditionally on save-slot switch (even when closed)
   useEffect(() => {
-    if (!open) return;
     const handleSaveSlotChanged = () => {
       setWalletCoins(getTownHoneyCoins());
       setBestRecords(loadRacerBest());
-      const fresh = createInitialEngine(engineRef.current.trackId);
+      const fresh = createInitialEngine('sunset');
       fresh.lastCallout = '已切换存档槽位，赛道纪录与账本已刷新！';
       engineRef.current = fresh;
       inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
@@ -2090,7 +2089,7 @@ export function FurryPixelRacerModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, syncHudFromEngine]);
+  }, [syncHudFromEngine]);
 
   // Keyboard Listeners (A/D, Arrows, W/S, Space/Shift Nitro, P pause, Esc close)
   useEffect(() => {
@@ -2997,15 +2996,20 @@ export function FurryPixelRacerModal({
   const bindHoldInput = (key: keyof InputState) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore pointer capture errors on synthetic/unsupported pointers
+      }
       inputRef.current[key] = true;
     },
     onPointerUp: () => {
       inputRef.current[key] = false;
     },
-    onPointerLeave: () => {
+    onPointerCancel: () => {
       inputRef.current[key] = false;
     },
-    onPointerCancel: () => {
+    onLostPointerCapture: () => {
       inputRef.current[key] = false;
     },
   });

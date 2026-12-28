@@ -1308,7 +1308,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
 
           {/* Scrollable Editorial Body */}
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 pb-4 sm:space-y-3.5 sm:p-5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
             {/* Restored Banner */}
             {restoreResult && (
               <div className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]">
@@ -1384,9 +1384,9 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 {/* Save Health Checkup Card */}
                 <section
                   aria-label="存档健康体检"
-                  className="border border-[#dfd6c5] bg-[#fffdf8] p-4"
+                  className="border border-[#dfd6c5] bg-[#fffdf8] p-3 sm:p-4"
                 >
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3">
                     <div className="flex min-w-0 items-center gap-2">
                       <PixelUiIcon name="shield" size={15} />
                       <h3 className="text-[13px] font-semibold text-[#1f1b16]">
@@ -1412,63 +1412,63 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
                       <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
                         <PixelUiIcon name="honey" size={11} />
                         <span className="truncate">蜜罐币</span>
                       </div>
-                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
                         {currentSummary.coins}
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
                       <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
                         <PixelUiIcon name="book" size={11} />
                         <span className="truncate">主线进度</span>
                       </div>
-                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
                         {currentSummary.storyActs} 幕
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
                       <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
                         <PixelUiIcon name="heart" size={11} />
                         <span className="truncate">亲友信物</span>
                       </div>
-                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
                         {currentSummary.keepsakes}/7
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
                       <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
                         <PixelUiIcon name="dungeon" size={11} />
                         <span className="truncate">地牢通关</span>
                       </div>
-                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
                         {currentSummary.dungeonClears} 次
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
                       <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
                         <PixelUiIcon name="crown" size={11} />
                         <span className="truncate">皇冠鱼获</span>
                       </div>
-                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
                         {currentSummary.fishCrowns} 尾
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
                       <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
                         <PixelUiIcon name="star" size={11} />
                         <span className="truncate">街机星数</span>
                       </div>
-                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
                         {currentSummary.arcadeStars} ★
                       </div>
                     </div>
@@ -1476,7 +1476,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 </section>
 
                 {/* Hero Summary & One-Click Export */}
-                <section className="space-y-3 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                <section className="space-y-2 border border-[#dfd6c5] bg-[#fffdf8] p-3 sm:space-y-3 sm:p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-semibold text-[#1f1b16]">
@@ -1494,11 +1494,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
                     <button
                       type="button"
                       onClick={handleExportDownload}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 bg-[#1e6b52] px-4 py-2.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] sm:text-[13px]"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 bg-[#1e6b52] px-4 py-2 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] sm:py-2.5 sm:text-[13px]"
                     >
                       <PixelUiIcon name="save" size={15} />
                       <span>导出 JSON 存档文件</span>
@@ -1507,7 +1507,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     <button
                       type="button"
                       onClick={handleCopyJson}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] sm:text-[13px]"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] sm:py-2.5 sm:text-[13px]"
                     >
                       {copiedBadge ? (
                         <>
@@ -1526,7 +1526,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
                 {/* Default-Collapsed Technical Inventory Drawer (Progressive Disclosure) */}
                 <section className="border border-[#dfd6c5] bg-[#fffdf8]">
-                  <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
                     <button
                       type="button"
                       aria-expanded={showInventory}
@@ -1595,8 +1595,8 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 </section>
 
                 {/* Safe Validated Import */}
-                <section className="border border-[#dfd6c5] bg-[#fffdf8] p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <section className="border border-[#dfd6c5] bg-[#fffdf8] p-3 sm:p-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3">
                     <div className="flex items-center gap-2">
                       <PixelUiIcon name="unlock" size={15} />
                       <h3 className="text-sm font-semibold text-[#1f1b16]">
@@ -1617,14 +1617,14 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     className="hidden"
                   />
 
-                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
                         fileInputRef.current?.click();
                       }}
-                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 bg-[#8c5a14] px-4 py-2.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#70470e] sm:text-[13px]"
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 bg-[#8c5a14] px-4 py-2 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#70470e] sm:py-2.5 sm:text-[13px]"
                     >
                       <PixelUiIcon name="backup" size={15} />
                       <span>选择 JSON 备份文件（先校验再确认）</span>
@@ -1638,7 +1638,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                         setShowPasteArea((prev) => !prev);
                         setImportError(null);
                       }}
-                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc]"
+                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] sm:py-2.5"
                     >
                       <PixelUiIcon name="notes" size={14} />
                       <span>{showPasteArea ? '收起粘贴框' : '粘贴 JSON 代码'}</span>
@@ -2125,7 +2125,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 text-[11px] text-[#6b6052] sm:px-5 sm:py-2.5 sm:text-xs">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 text-[11px] text-[#6b6052] shadow-[0_-2px_6px_rgba(31,27,22,0.06)] sm:px-5 sm:py-2.5 sm:text-xs">
             <span className="leading-snug">
               建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」载入全部进度
             </span>

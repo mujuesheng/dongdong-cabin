@@ -11,6 +11,7 @@ import {
   classifyFile,
   buildContentDisposition,
   parsePositiveInt,
+  parseBooleanFlag,
   escapeLikePattern,
 } from '../utils.js';
 
@@ -262,8 +263,8 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
 
   const parsedCategoryId = categoryParsed.value;
   const parsedNoteId = noteParsed.value;
-  const parsedPublic = is_public === 'false' || is_public === '0' ? 0 : 1;
-  const parsedInline = is_inline_asset === 'true' || is_inline_asset === '1' ? 1 : 0;
+  const parsedPublic = parseBooleanFlag(is_public, true) ? 1 : 0;
+  const parsedInline = parseBooleanFlag(is_inline_asset, false) ? 1 : 0;
 
   const insertStmt = db.prepare(`
     INSERT INTO resources (
@@ -350,7 +351,7 @@ router.put('/:id', requireAdmin, (req, res) => {
   const description = body.description ?? existing.description ?? '';
   const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
   const note_id = body.note_id !== undefined ? body.note_id : existing.note_id;
-  const is_public = body.is_public ?? Boolean(existing.is_public);
+  const is_public = parseBooleanFlag(body.is_public, Boolean(existing.is_public));
 
   if (typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '资源标题不能为空' });

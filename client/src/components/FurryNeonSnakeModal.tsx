@@ -1110,9 +1110,8 @@ export function FurryNeonSnakeModal({
     prepareArena('meadow', false);
   }, [prepareArena]);
 
-  // Reload wallet, best record & reset active run to ready when save slot changes
+  // Reload wallet, best record & reset active run to ready unconditionally when save slot changes (even when closed)
   useEffect(() => {
-    if (!open) return;
     const handleSaveSlotChanged = () => {
       setWalletCoins(getTownHoneyCoins());
       const freshBest = loadBestStore();
@@ -1124,7 +1123,7 @@ export function FurryNeonSnakeModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, prepareArena]);
+  }, [prepareArena]);
 
   const queueDirection = useCallback(
     (nextDir: GridPoint) => {
@@ -3340,15 +3339,20 @@ export function FurryNeonSnakeModal({
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore pointer capture errors on synthetic/unsupported pointers
+                    }
                     stateRef.current.boostInputTouch = true;
                   }}
                   onPointerUp={() => {
                     stateRef.current.boostInputTouch = false;
                   }}
-                  onPointerLeave={() => {
+                  onPointerCancel={() => {
                     stateRef.current.boostInputTouch = false;
                   }}
-                  onPointerCancel={() => {
+                  onLostPointerCapture={() => {
                     stateRef.current.boostInputTouch = false;
                   }}
                   className={`px-btn h-[84px] flex-1 flex-col touch-none select-none text-xs ${

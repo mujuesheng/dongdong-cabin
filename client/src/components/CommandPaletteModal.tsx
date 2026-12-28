@@ -120,7 +120,7 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   station: {
     badge: '户外',
-    keywords: 'station train railway vending soda chezhan huochezhan lieche zhantai senlinzhan 车站 火车 列车 森林 站台 贩卖机 汽水 户外',
+    keywords: 'station railway vending soda chezhan huochezhan zhantai senlinzhan 车站 森林 站台 贩卖机 汽水 户外',
   },
   hotspring: {
     badge: '户外',
@@ -262,6 +262,7 @@ const ZONE_PRIMARY_ALIASES: Partial<Record<WorldZone, readonly string[]>> = {
   hotspring: ['温泉', '泡汤', '汤泉', 'wenquan', 'paotang', 'tangquan'],
   magic_shop_interior: ['魔法铺', '魔法商店', '星弦魔法铺', 'mofapu'],
   tavern_interior: ['酒馆', '风语酒馆', '扭蛋', '扭蛋机', 'gacha', 'jiuguan', 'niudan', 'niudanji'],
+  train: ['k404', '404', 'train', '列车', '火车', '午夜列车', '怪谈列车', 'k404列车', 'lieche', 'huoche'],
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
@@ -274,7 +275,9 @@ const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
         ? EDITION.hasStudyFeatures
           ? '游戏机名片墙、像素街机、观星望远镜'
           : '复古像素街机、点唱机与观星望远镜'
-        : z.desc;
+        : z.id === 'station'
+          ? '森林木屋站台、猫头鹰售票窗与观光专列发车站'
+          : z.desc;
   return {
     id: `zone:${z.id}`,
     kind: 'zone',

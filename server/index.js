@@ -28,6 +28,23 @@ const PORT =
     : 3001;
 
 app.disable('x-powered-by');
+function parseTrustProxySetting(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'true') return true;
+  if (lower === 'false') return false;
+  if (/^\d+$/.test(trimmed)) {
+    const n = Number(trimmed);
+    if (Number.isSafeInteger(n)) return n;
+  }
+  return trimmed;
+}
+const trustProxySetting = parseTrustProxySetting(process.env.TRUST_PROXY);
+if (trustProxySetting !== undefined) {
+  app.set('trust proxy', trustProxySetting);
+}
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -65,9 +82,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve custom Suno / ACE-Step 1.5 BGM audio files directly from client/public/bgm (no rebuild needed!)
-if (fs.existsSync(CLIENT_PUBLIC_BGM)) {
-  app.use('/bgm', express.static(CLIENT_PUBLIC_BGM));
-}
+app.use('/bgm', express.static(CLIENT_PUBLIC_BGM));
 
 app.get('/api/bgm/list', (_req, res) => {
   const tracks = {};
@@ -103,9 +118,11 @@ app.use('/api/resources', resourcesRoutes);
 app.use('/api/games', gamesRoutes);
 
 // --- In-memory sliding-window rate limiter ---
+const RATE_LIMIT_MAX_KEYS = 10_000;
+const RATE_LIMIT_PRUNE_INTERVAL_MS = 60 * 1000;
+
 function createRateLimiter({ windowMs, max, message }) {
   const hits = new Map();
-  const cleanupIntervalMs = Math.max(windowMs, 60 * 1000);
   const timer = setInterval(() => {
     const now = Date.now();
     for (const [key, timestamps] of hits) {
@@ -116,9 +133,22 @@ function createRateLimiter({ windowMs, max, message }) {
         hits.set(key, fresh);
       }
     }
-  }, cleanupIntervalMs);
+  }, RATE_LIMIT_PRUNE_INTERVAL_MS);
   if (typeof timer.unref === 'function') {
     timer.unref();
+  }
+
+  function setHit(key, timestamps) {
+    if (hits.has(key)) {
+      hits.delete(key);
+    } else {
+      while (hits.size >= RATE_LIMIT_MAX_KEYS) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey === undefined) break;
+        hits.delete(oldestKey);
+      }
+    }
+    hits.set(key, timestamps);
   }
 
   return (req, res, next) => {
@@ -128,14 +158,14 @@ function createRateLimiter({ windowMs, max, message }) {
     const recent = existing ? existing.filter((ts) => now - ts < windowMs) : [];
 
     if (recent.length >= max) {
-      hits.set(key, recent);
+      setHit(key, recent);
       const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - recent[0])) / 1000));
       res.setHeader('Retry-After', String(retryAfterSec));
       return res.status(429).json({ error: message });
     }
 
     recent.push(now);
-    hits.set(key, recent);
+    setHit(key, recent);
     return next();
   };
 }

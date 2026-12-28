@@ -163,7 +163,8 @@ const serverApi = {
     request<{ ok: boolean }>(`/api/categories/${id}`, { method: 'DELETE' }),
 
   // Notes
-  getTags: () => request<TagItem[]>('/api/notes/tags'),
+  getTags: (options?: { publicOnly?: boolean }) =>
+    request<TagItem[]>(`/api/notes/tags${options?.publicOnly ? '?publicOnly=1' : ''}`),
   getNotes: (
     params: { q?: string; category?: string; tag?: string; status?: string; signal?: AbortSignal } = {},
     options?: AbortSignal | RequestSignalOptions

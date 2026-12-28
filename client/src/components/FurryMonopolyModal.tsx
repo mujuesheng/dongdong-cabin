@@ -1284,9 +1284,8 @@ export function FurryMonopolyModal({
     }
   }, [open, character, selectedDifficulty]);
 
-  // Reset active board & reload wallet/save cleanly when active save slot changes while modal is open
+  // Reset active board & reload wallet/save unconditionally when active save slot changes (even when closed)
   useEffect(() => {
-    if (!open) return;
     const handleSaveSlotChanged = () => {
       runIdRef.current += 1;
       clearAllTimers();
@@ -1303,7 +1302,7 @@ export function FurryMonopolyModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, clearAllTimers]);
+  }, [clearAllTimers]);
 
   useEffect(() => {
     return () => {

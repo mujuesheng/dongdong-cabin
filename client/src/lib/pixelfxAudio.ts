@@ -140,6 +140,7 @@ class PixelFxAudioEngine {
   private failCounts: Map<PixelFxSfxId, number> = new Map();
   private retryAfterMs: Map<PixelFxSfxId, number> = new Map();
   private lastPlayedAt: Map<PixelFxSfxId, number> = new Map();
+  private voiceReleaseTimers = new Set<number>();
   private activeVoices = 0;
   private preloadedCore = false;
   private readonly maxVoices = 8;
@@ -261,6 +262,15 @@ class PixelFxAudioEngine {
     return this.cachedSfxVolume;
   }
 
+  private clearVoiceReleaseTimers(): void {
+    if (typeof window !== 'undefined') {
+      for (const id of this.voiceReleaseTimers) {
+        window.clearTimeout(id);
+      }
+    }
+    this.voiceReleaseTimers.clear();
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     this.bindVisibilityListener();
@@ -271,6 +281,7 @@ class PixelFxAudioEngine {
       this.warmFilter = null;
       this.activeVoices = 0;
       this.hiddenSuspendedCtx = false;
+      this.clearVoiceReleaseTimers();
     }
     if (!this.ctx) {
       const AudioCtx =
@@ -470,16 +481,16 @@ class PixelFxAudioEngine {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       const detuneRange = mix.detune ?? 0.05;
-      if (detuneRange > 0) {
-        src.playbackRate.value = 1 + (Math.random() * 2 - 1) * detuneRange;
-      }
+      const rate = detuneRange > 0 ? 1 + (Math.random() * 2 - 1) * detuneRange : 1;
+      src.playbackRate.value = rate;
 
       const gainNode = ctx.createGain();
       // Balanced slightly below BGM so repeated combat effects remain warm, dark & non-fatiguing
       const targetGain = this.masterGain
         ? Math.min(0.36, Math.max(0.008, mix.gain * 0.44 * volumeMultiplier))
         : Math.min(0.36, Math.max(0.008, mix.gain * 0.44 * master * volumeMultiplier));
-      const trimOffset = this.trimOffsets.get(id) ?? 0;
+      const rawTrimOffset = this.trimOffsets.get(id) ?? 0;
+      const trimOffset = Math.max(0, Math.min(rawTrimOffset, Math.max(0, buf.duration - 0.005)));
       const now = ctx.currentTime;
       if (trimOffset > 0.002) {
         gainNode.gain.setValueAtTime(0.0008, now);
@@ -491,7 +502,18 @@ class PixelFxAudioEngine {
       src.connect(gainNode);
       gainNode.connect(this.warmFilter ?? this.masterGain ?? ctx.destination);
 
-      src.onended = () => {
+      let released = false;
+      let fallbackTimer: number | null = null;
+      const releaseVoice = () => {
+        if (released) return;
+        released = true;
+        if (fallbackTimer !== null) {
+          if (typeof window !== 'undefined') {
+            window.clearTimeout(fallbackTimer);
+          }
+          this.voiceReleaseTimers.delete(fallbackTimer);
+          fallbackTimer = null;
+        }
         this.activeVoices = Math.max(0, this.activeVoices - 1);
         try {
           src.disconnect();
@@ -501,8 +523,18 @@ class PixelFxAudioEngine {
         }
       };
 
+      src.onended = releaseVoice;
+
       src.start(now, trimOffset);
       this.activeVoices++;
+      if (typeof window !== 'undefined') {
+        const timeoutMs = Math.max(
+          150,
+          Math.ceil((buf.duration / Math.max(0.25, rate) + 0.25) * 1000)
+        );
+        fallbackTimer = window.setTimeout(releaseVoice, timeoutMs);
+        this.voiceReleaseTimers.add(fallbackTimer);
+      }
       this.lastPlayedAt.set(id, nowMs);
       return true;
     } catch {
@@ -525,6 +557,7 @@ class PixelFxAudioEngine {
       this.visibilityCleanup = null;
     }
     this.hiddenSuspendedCtx = false;
+    this.clearVoiceReleaseTimers();
     this.activeVoices = 0;
     this.preloadedCore = false;
     this.buffers.clear();

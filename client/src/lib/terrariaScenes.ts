@@ -14,6 +14,8 @@ import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
 import type { RoomDecorConfig } from './world';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
+import { EDITION } from './editionConfig';
+export { drawModularSpriteBottom } from './modularHdSprites';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import { getLivingWorldSnapshot } from './livingNpcSchedule';
 import {
@@ -663,6 +665,24 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         drawHdSceneBackdrop(ctx, stationFgId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true, deferTimeTint: true });
       }
 
+      // Layer 2b: Crisp carved wood-ink signboard lettering centered on the blank station plaque (world 266, 149)
+      ctx.save();
+      const stationSignTitle = EDITION.isPureGame ? '森林车站' : '东东森林站';
+      ctx.fillStyle = '#b47a32';
+      ctx.fillRect(223.5, 148.5, 1.5, 1.5);
+      ctx.fillRect(307.5, 148.5, 1.5, 1.5);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(223.5, 148.5, 0.5, 0.5);
+      ctx.fillRect(307.5, 148.5, 0.5, 0.5);
+      ctx.font = 'bold 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff7e0';
+      ctx.fillText(stationSignTitle, 266, 149.5);
+      ctx.fillStyle = '#4a2511';
+      ctx.fillText(stationSignTitle, 266, 149);
+      ctx.restore();
+
       // Layer 3: Stationmaster Owl Ticket Agent 阿得/阿彻 sitting visibly inside the wooden arched ticket window!
       const agentBob = Math.round(Math.sin(fxTimeMs * 0.0042) * 0.8);
       ctx.save();
@@ -976,6 +996,8 @@ export interface IndoorRenderState {
   flowerBloom: number;
   timeMs: number;
   reducedMotion?: boolean;
+  /** Skip drawing the unlocked living-room chest in the background pass so caller can Y-sort it with actors */
+  skipForegroundChest?: boolean;
   /** Optional callback to render the sleeping character on the pillow directly UNDER the themed quilt */
   onDrawSleeper?: (ctx: CanvasRenderingContext2D) => void;
 }
@@ -1147,8 +1169,8 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
         });
       }
 
-      // Show opened treasure chest overlay when unlocked
-      if (s.chestUnlocked) {
+      // Show opened treasure chest overlay when unlocked (unless caller Y-sorts it with actors)
+      if (s.chestUnlocked && !s.skipForegroundChest) {
         drawModularSpriteBottom(ctx, 'props', 'prop_chest_open', 465, 310, 52, 46);
       }
 

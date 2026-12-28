@@ -78,7 +78,7 @@ import {
   loadTownSeason,
   type TownSeason,
 } from '../lib/townSeason';
-import { renderIndoorScene, WORLD_H, WORLD_W } from '../lib/terrariaScenes';
+import { clearLivingMixPlateCache, drawModularSpriteBottom, renderIndoorScene, WORLD_H, WORLD_W } from '../lib/terrariaScenes';
 import {
   applyPixelcoreSceneLighting,
   isPixelcoreReducedMotion,
@@ -733,11 +733,21 @@ export function PixelRoomInterior({
     left: false,
     right: false,
   });
+  const [visWorldX, setVisWorldX] = useState<{ min: number; max: number; clipped: boolean }>({
+    min: 0,
+    max: WORLD_W,
+    clipped: false,
+  });
 
   const syncCanPan = () => {
     const el = stageScrollRef.current;
     if (!el || el.scrollWidth <= el.clientWidth + 2) {
       setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      setVisWorldX((prev) =>
+        prev.clipped || prev.min !== 0 || prev.max !== WORLD_W
+          ? { min: 0, max: WORLD_W, clipped: false }
+          : prev
+      );
       return;
     }
     const maxScroll = el.scrollWidth - el.clientWidth;
@@ -747,6 +757,14 @@ export function PixelRoomInterior({
       prev.left === nextLeft && prev.right === nextRight
         ? prev
         : { left: nextLeft, right: nextRight }
+    );
+    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * WORLD_W) * 2) / 2;
+    const nextMax =
+      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * WORLD_W) * 2) / 2;
+    setVisWorldX((prev) =>
+      prev.clipped && prev.min === nextMin && prev.max === nextMax
+        ? prev
+        : { min: nextMin, max: nextMax, clipped: true }
     );
   };
 
@@ -1141,6 +1159,7 @@ export function PixelRoomInterior({
     const syncSeason = () => setSeason(loadTownSeason());
     const syncBlessing = () => setActiveBlessing(getActiveDailyFortuneBlessing());
     const handleSaveSlotChanged = () => {
+      clearLivingMixPlateCache();
       setDiscoveredStars(loadTownMeta().discoveredStars);
       setWishClaimedToday(
         hasClaimedDailyActivityToday('observatory_wish' as DailyCozyActivityId, 1)
@@ -1174,6 +1193,7 @@ export function PixelRoomInterior({
       window.removeEventListener('storage', syncSeason);
       window.removeEventListener('storage', syncBlessing);
       window.removeEventListener('focus', syncBlessing);
+      clearLivingMixPlateCache();
     };
   }, []);
 
@@ -2694,6 +2714,7 @@ export function PixelRoomInterior({
           resting: s.resting,
           musicOn: s.musicOn,
           chestUnlocked: s.chestUnlocked,
+          skipForegroundChest: true,
           flowerBloom: s.flowerBloom,
           timeMs,
           onDrawSleeper:
@@ -2814,6 +2835,12 @@ export function PixelRoomInterior({
             draw: () => drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs),
           },
         ];
+        if (s.room === 'living' && s.chestUnlocked) {
+          drawEntities.push({
+            sortY: 310,
+            draw: () => drawModularSpriteBottom(ctx, 'props', 'prop_chest_open', 465, 310, 52, 46),
+          });
+        }
         if (!shot && !s.resting) {
           drawEntities.push({
             sortY: charSortY,
@@ -3350,10 +3377,21 @@ export function PixelRoomInterior({
                   : tag.label;
               const baseLabel = stripLeadingEmoji(rawBaseLabel);
               const text = isNear ? `${baseLabel} [E]` : baseLabel;
+              if (
+                visWorldX.clipped &&
+                (tag.tx < visWorldX.min + 4 || tag.tx > visWorldX.max - 4)
+              ) {
+                return null;
+              }
               const fs = isFocused ? 4.4 : 4.0;
               const boxH = isFocused ? 9.2 : 8.4;
               const boxW = measureSvgLabelWidth(text, fs) + 5.5;
-              const clampedX = Math.max(boxW / 2 + 24, Math.min(616 - boxW / 2, tag.tx));
+              const minCx = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 24;
+              const maxCx = visWorldX.clipped ? visWorldX.max - boxW / 2 - 6 : 616 - boxW / 2;
+              const clampedX =
+                minCx <= maxCx
+                  ? Math.max(minCx, Math.min(maxCx, tag.tx))
+                  : (visWorldX.min + visWorldX.max) / 2;
               const pillY = Math.max(46, Math.min(316, tag.ty + 6));
               const dotX = clampedX - boxW / 2 + 4.4;
               const dotY = pillY + boxH / 2;

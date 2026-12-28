@@ -523,6 +523,15 @@ export function CabinPage() {
     sceneTransitionTimersRef.current = [];
   };
 
+  const recoverToZone = (target: WorldZone) => {
+    clearSceneTransitionTimers();
+    pendingZoneRef.current = null;
+    setSceneTransition((prev) => (prev.phase === 'idle' ? prev : { ...prev, phase: 'idle' }));
+    closeAllTransientModals();
+    zoneRef.current = target;
+    setZone(target);
+  };
+
   const showZoneLockToast = (targetZone: WorldZone, lockReason: string) => {
     const label =
       ZONE_TRANSITION_LABELS[targetZone] ?? ZONE_PRESENCE_LABELS[targetZone] ?? '未解锁区域';
@@ -950,9 +959,7 @@ export function CabinPage() {
       // touch instanceAmbientAudio mute when town_* ambient is actually owned/active.
       const activeId = getActiveInstanceAmbient();
       if (townAmbientOwnedRef.current || (activeId && activeId.startsWith('town_'))) {
-        setInstanceAmbientMuted(
-          Boolean(status.muted || status.externalMuted || status.ambienceVolume <= 0.001)
-        );
+        setInstanceAmbientMuted(Boolean(status.muted));
         townAmbientOwnedRef.current = false;
         stopInstanceAmbient(0.3);
       }
@@ -1145,7 +1152,16 @@ export function CabinPage() {
       const hasExternalKeybindDialog =
         typeof document !== 'undefined' &&
         Boolean(document.querySelector('[aria-labelledby="keybind-settings-title"]'));
-      if (e.key === 'F2' && !isTyping && !ui.keybindsOpen && !hasExternalKeybindDialog) {
+      if (
+        e.key === 'F2' &&
+        !isTyping &&
+        !ui.keybindsOpen &&
+        !hasExternalKeybindDialog &&
+        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone)
+      ) {
+        if (!ui.showGameSettings && (ui.mapOpen || hasBlockingModalExcludingMap() || hasOpenDomDialog())) {
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         setShowGameSettings((v) => !v);
@@ -1159,6 +1175,9 @@ export function CabinPage() {
         !hasExternalKeybindDialog &&
         !FULLSCREEN_MINIGAME_ZONES.has(ui.zone)
       ) {
+        if (!ui.showGameSettings && (ui.mapOpen || hasBlockingModalExcludingMap() || hasOpenDomDialog())) {
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         setShowGameSettings((v) => !v);
@@ -1224,6 +1243,12 @@ export function CabinPage() {
         if (
           typeof document !== 'undefined' &&
           Boolean(document.querySelector('[data-keybind-capturing="true"]'))
+        ) {
+          return;
+        }
+        if (
+          !ui.paletteOpen &&
+          (ui.mapOpen || hasBlockingModalExcludingMap() || hasOpenDomDialog())
         ) {
           return;
         }
@@ -1719,7 +1744,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="福瑞地牢冒险"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => setZone('yard')}
+          onClose={() => recoverToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载福瑞地牢冒险中..." />}>
             <HollowDungeonGame
@@ -1780,7 +1805,7 @@ export function CabinPage() {
                 : '雾岭三层老宅堡垒'
           }
           resetKey={zone}
-          onClose={() => setZone('yard')}
+          onClose={() => recoverToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载剧情副本广场中..." />}>
             <PixelStoryLandmarkHub
@@ -2019,7 +2044,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="潮汐灯塔海滨镇"
           resetKey={zone}
-          onClose={() => setZone('station')}
+          onClose={() => recoverToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="观光专列正驶向潮汐灯塔海滨镇..." />}>
             <PixelSeasideTown
@@ -2048,7 +2073,7 @@ export function CabinPage() {
         <ErrorBoundary
           label={EDITION.isPureGame ? '福瑞像素游艺厅' : '东东像素游艺厅'}
           resetKey={zone}
-          onClose={() => setZone('loft')}
+          onClose={() => recoverToZone('loft')}
         >
           <Suspense fallback={<LazyModalFallback label={EDITION.isPureGame ? '加载福瑞像素游艺厅中...' : '加载东东像素游艺厅中...'} />}>
             <PixelArcadeHall
@@ -2077,8 +2102,9 @@ export function CabinPage() {
           resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => {
             if (zone !== 'yard') {
-              setZone('yard');
+              recoverToZone('yard');
             } else {
+              recoverToZone('yard');
               setSaveSlotEpoch((n) => n + 1);
             }
           }}
@@ -2129,7 +2155,7 @@ export function CabinPage() {
           label="小屋室内场景"
           overlay
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => setZone('yard')}
+          onClose={() => recoverToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载小屋室内场景中..." />}>
             <PixelRoomInterior

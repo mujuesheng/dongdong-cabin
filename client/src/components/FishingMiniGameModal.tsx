@@ -602,26 +602,6 @@ export function FishingMiniGameModal({
         setCoins(getTownHoneyCoins());
         setMeta(loadTownMeta());
       };
-      const handleSlotChanged = () => {
-        clearAllTimers();
-        stopLoop();
-        if (milestoneNoticeTimerRef.current !== null) {
-          window.clearTimeout(milestoneNoticeTimerRef.current);
-          milestoneNoticeTimerRef.current = null;
-        }
-        syncWalletAndCodex();
-        setPhase('idle');
-        setActiveFish(null);
-        setOutcome(null);
-        setSelectedCodexFish(null);
-        setProgressPct(30);
-        setIsOverlapping(true);
-        clearAllHoldStates();
-        setSessionCatches(0);
-        setStreak(0);
-        setMilestoneNotice(null);
-        koiParticlesRef.current = [];
-      };
       syncWalletAndCodex();
       setPhase('idle');
       setActiveFish(null);
@@ -633,11 +613,9 @@ export function FishingMiniGameModal({
       koiParticlesRef.current = [];
       window.addEventListener('dongdong:coins-changed', syncWalletAndCodex);
       window.addEventListener('storage', syncWalletAndCodex);
-      window.addEventListener('furrytown:save-slot-changed', handleSlotChanged);
       return () => {
         window.removeEventListener('dongdong:coins-changed', syncWalletAndCodex);
         window.removeEventListener('storage', syncWalletAndCodex);
-        window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
       };
     } else {
       clearAllTimers();
@@ -650,6 +628,36 @@ export function FishingMiniGameModal({
       koiParticlesRef.current = [];
     }
   }, [open, clearAllTimers, stopLoop, clearAllHoldStates]);
+
+  // Reset full fishing session, codex selection, tab, wallet & timers unconditionally on save-slot switch (even when closed)
+  useEffect(() => {
+    const handleSlotChanged = () => {
+      clearAllTimers();
+      stopLoop();
+      if (milestoneNoticeTimerRef.current !== null) {
+        window.clearTimeout(milestoneNoticeTimerRef.current);
+        milestoneNoticeTimerRef.current = null;
+      }
+      setCoins(getTownHoneyCoins());
+      setMeta(loadTownMeta());
+      setTab('play');
+      setPhase('idle');
+      setActiveFish(null);
+      setOutcome(null);
+      setSelectedCodexFish(null);
+      setProgressPct(30);
+      setIsOverlapping(true);
+      clearAllHoldStates();
+      setSessionCatches(0);
+      setStreak(0);
+      setMilestoneNotice(null);
+      koiParticlesRef.current = [];
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
+    };
+  }, [clearAllTimers, stopLoop, clearAllHoldStates]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -1214,9 +1222,11 @@ export function FishingMiniGameModal({
       ctx.restore();
     };
 
+    let pausedByBlur = false;
+
     const tick = (now: number) => {
       rafRef.current = null;
-      if (finished || document.hidden) return;
+      if (finished || document.hidden || pausedByBlur) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const t = now / 1000;
@@ -1568,31 +1578,51 @@ export function FishingMiniGameModal({
         return;
       }
 
-      if (!finished && !document.hidden) {
+      if (!finished && !document.hidden && !pausedByBlur) {
         rafRef.current = window.requestAnimationFrame(tick);
       }
     };
 
     const startReelLoop = () => {
-      if (finished || rafRef.current !== null || document.hidden) return;
+      if (finished || rafRef.current !== null || document.hidden || pausedByBlur) return;
       lastTime = performance.now();
       rafRef.current = window.requestAnimationFrame(tick);
     };
 
+    const pauseReelLoop = () => {
+      stopLoop();
+      clearAllHoldStates();
+    };
+
     const onVisibilityChange = () => {
       if (document.hidden) {
-        stopLoop();
-        clearAllHoldStates();
-      } else {
+        pauseReelLoop();
+      } else if (!pausedByBlur) {
+        startReelLoop();
+      }
+    };
+
+    const onWindowBlur = () => {
+      pausedByBlur = true;
+      pauseReelLoop();
+    };
+
+    const onWindowFocus = () => {
+      pausedByBlur = false;
+      if (!document.hidden) {
         startReelLoop();
       }
     };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('focus', onWindowFocus);
     startReelLoop();
     return () => {
       finished = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('focus', onWindowFocus);
       stopLoop();
     };
   }, [open, tab, phase, activeFish, stopLoop, clearAllHoldStates]);

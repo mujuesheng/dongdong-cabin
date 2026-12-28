@@ -830,6 +830,15 @@ function resolveActiveMapPinX(
             currentZone === 'tavern_interior'
           ? 'market'
           : currentZone;
+    if (
+      normalizedZone === 'living' ||
+      normalizedZone === 'loft' ||
+      normalizedZone === 'sunroom' ||
+      normalizedZone === 'arcade' ||
+      normalizedZone === 'yard'
+    ) {
+      return 445;
+    }
     const matchedPin =
       OUTDOOR_PINS.find((pin) => pin.id === normalizedZone) ??
       INDOOR_PINS.find((pin) => pin.id === normalizedZone);
@@ -852,7 +861,7 @@ function resolveActiveMapPinX(
     if (currentZone === 'zoo_plaza' || currentZone === 'midnight_zoo') return 744;
     if (currentZone === 'coral_island' || currentZone === 'ghost_ship') return 806;
     if (currentZone === 'maple_town' || currentZone === 'maple_parade') return 806;
-    return 262;
+    return 320;
   }
   if (mapLevel === 'city') {
     if (currentZone === 'aurora' || currentZone === 'snowstorm_manor') return 236;
@@ -4747,20 +4756,12 @@ export function WorldMapModal({
               className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[#1a1009]/85 to-transparent sm:hidden"
             />
           )}
-          {(panState.canPanLeft || panState.canPanRight) && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-1.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap border border-[#e5b979]/80 bg-[#1e120a]/88 px-2 py-0.5 text-[10px] font-black text-[#fef08a] shadow-[0_2px_0_rgba(0,0,0,0.65)] sm:hidden"
-            >
-              ← 左右滑动浏览全图 →
-            </div>
-          )}
           <div
             ref={mapScrollRef}
-            className="touch-pan-x-smooth flex h-full w-full items-center justify-center overflow-x-auto overflow-y-hidden max-sm:justify-start"
+            className="touch-pan-x-smooth flex h-full w-full items-center justify-start overflow-x-auto overflow-y-hidden sm:justify-center"
           >
             <div
-              className="px-fs-expand relative mx-auto max-h-full shrink-0 overflow-hidden bg-[#2d1c11] max-sm:mx-0 max-sm:min-w-[640px]"
+              className="px-fs-expand relative mx-0 max-h-full min-w-[640px] shrink-0 overflow-hidden bg-[#2d1c11] sm:mx-auto sm:min-w-0"
               style={{
                 aspectRatio: '900 / 470',
                 width: 'min(100%, calc((100dvh - 128px) * 900 / 470))',
@@ -4806,6 +4807,14 @@ export function WorldMapModal({
             </div>
           </div>
         </div>
+        {(panState.canPanLeft || panState.canPanRight) && (
+          <div
+            aria-hidden="true"
+            className="flex shrink-0 items-center justify-center border-t border-[#8c5a2b]/50 bg-[#1a1009] py-0.5 text-[10px] font-black text-[#fef08a] sm:hidden"
+          >
+            ← 左右滑动浏览全图 →
+          </div>
+        )}
 
         {/* ================= ULTRA-SLIM LOCATION FOOTER (SINGLE-LINE ON DESKTOP, COMPACT 2ND-LINE DESC ON MOBILE) ================= */}
         <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4">

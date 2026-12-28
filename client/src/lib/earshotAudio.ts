@@ -143,6 +143,7 @@ class EarshotAudioEngine {
   private retryAfterMs = new Map<EarshotSfxId, number>();
   private failCount = new Map<EarshotSfxId, number>();
   private lastPlayedAt = new Map<EarshotSfxId, number>();
+  private voiceReleaseTimers = new Set<number>();
   private activeVoices = 0;
   private preloaded = false;
   private readonly maxVoices = 8;
@@ -222,9 +223,19 @@ class EarshotAudioEngine {
     };
   }
 
+  private clearVoiceReleaseTimers(): void {
+    if (typeof window !== 'undefined') {
+      for (const id of this.voiceReleaseTimers) {
+        window.clearTimeout(id);
+      }
+    }
+    this.voiceReleaseTimers.clear();
+  }
+
   public dispose(): void {
     this.disposed = true;
     this.hiddenSuspended = false;
+    this.clearVoiceReleaseTimers();
     if (this.volumeListenerCleanup) {
       this.volumeListenerCleanup();
       this.volumeListenerCleanup = null;
@@ -286,6 +297,9 @@ class EarshotAudioEngine {
       this.ctx = null;
       this.masterGain = null;
       this.compressor = null;
+      this.activeVoices = 0;
+      this.hiddenSuspended = false;
+      this.clearVoiceReleaseTimers();
     }
     if (!this.ctx) {
       const AudioCtx =
@@ -427,16 +441,27 @@ class EarshotAudioEngine {
     try {
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      if (mix.detune && mix.detune > 0) {
-        src.playbackRate.value = 1 + (Math.random() * 2 - 1) * mix.detune;
-      }
+      const rate =
+        mix.detune && mix.detune > 0 ? 1 + (Math.random() * 2 - 1) * mix.detune : 1;
+      src.playbackRate.value = rate;
 
       const gainNode = ctx.createGain();
       gainNode.gain.setValueAtTime(finalGain, ctx.currentTime);
       src.connect(gainNode);
       gainNode.connect(this.masterGain ?? ctx.destination);
 
-      src.onended = () => {
+      let released = false;
+      let fallbackTimer: number | null = null;
+      const releaseVoice = () => {
+        if (released) return;
+        released = true;
+        if (fallbackTimer !== null) {
+          if (typeof window !== 'undefined') {
+            window.clearTimeout(fallbackTimer);
+          }
+          this.voiceReleaseTimers.delete(fallbackTimer);
+          fallbackTimer = null;
+        }
         this.activeVoices = Math.max(0, this.activeVoices - 1);
         try {
           src.disconnect();
@@ -446,8 +471,18 @@ class EarshotAudioEngine {
         }
       };
 
+      src.onended = releaseVoice;
+
       src.start(0);
       this.activeVoices++;
+      if (typeof window !== 'undefined') {
+        const timeoutMs = Math.max(
+          150,
+          Math.ceil((buffer.duration / Math.max(0.25, rate) + 0.25) * 1000)
+        );
+        fallbackTimer = window.setTimeout(releaseVoice, timeoutMs);
+        this.voiceReleaseTimers.add(fallbackTimer);
+      }
       this.lastPlayedAt.set(id, nowMs);
       return true;
     } catch {

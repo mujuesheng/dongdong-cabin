@@ -345,9 +345,10 @@ export function NoteEditorPage() {
     uploadingInlineImageRef.current = true;
     setUploadingInlineImage(true);
     try {
+      const targetNoteId = isEdit && id ? Number(id) : null;
       const [res] = await api.uploadResources([file], {
-        note_id: isEdit && id ? Number(id) : null,
-        is_public: isPublished,
+        note_id: targetNoteId,
+        is_public: targetNoteId ? isPublished : false,
         is_inline_asset: true,
       });
       if (!mountedRef.current || editorSessionRef.current !== session) return;

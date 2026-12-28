@@ -1613,22 +1613,28 @@ export function SpookyPacManModal({
     });
   }, []);
 
-  // Initialize fresh world when modal opens & reload cleanly on save slot switch; dispose AudioContext on close/unmount
+  // Initialize fresh world when modal opens; dispose AudioContext on close/unmount
   useEffect(() => {
     if (!open) {
       audioRef.current?.dispose();
       return;
     }
     initFreshGame(false);
+    return () => {
+      audioRef.current?.dispose();
+    };
+  }, [open, initFreshGame]);
+
+  // Reload cleanly on save slot switch unconditionally (even when closed)
+  useEffect(() => {
     const handleSaveSlotChanged = () => {
       initFreshGame(false);
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-      audioRef.current?.dispose();
     };
-  }, [open, initFreshGame]);
+  }, [initFreshGame]);
 
   // Keyboard bindings (WASD, Arrow Keys, P/Space Pause, R Restart, M Mute, Esc Fullscreen-First Close)
   useEffect(() => {
@@ -3018,41 +3024,41 @@ export function SpookyPacManModal({
         </div>
 
         {/* Compact Single-Row Live Telemetry Strip */}
-        <div className="grid shrink-0 grid-cols-5 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
-          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
-            <span className="text-[var(--px-muted)]">得分</span>
+        <div className="grid shrink-0 grid-cols-5 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5 text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs">
+          <div className="flex min-w-0 items-center justify-center border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 py-0.5 sm:justify-between sm:px-2">
+            <span className="hidden text-[var(--px-muted)] sm:inline">得分</span>
             <span className="font-mono font-extrabold text-amber-300">{hud.score}</span>
           </div>
-          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
-            <span className="flex items-center gap-1 text-[var(--px-muted)]">
-              <Trophy className="h-3 w-3 text-yellow-400" />
+          <div className="flex min-w-0 items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 py-0.5 sm:px-2">
+            <span className="flex shrink-0 items-center gap-1 text-[var(--px-muted)]">
+              <Trophy className="h-3 w-3 shrink-0 text-yellow-400" />
               <span className="hidden sm:inline">最高</span>
             </span>
             <span className="font-mono font-bold text-yellow-200">{hud.bestScore}</span>
           </div>
-          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
+          <div className="flex min-w-0 items-center justify-center border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 py-0.5 sm:justify-between sm:px-2">
             <span className="hidden text-[var(--px-muted)] sm:inline">生命</span>
             <span className="flex items-center gap-0.5">
               {[0, 1, 2].map((idx) => (
                 <Heart
                   key={idx}
-                  className={`h-3.5 w-3.5 ${
+                  className={`h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5 ${
                     idx < hud.lives ? 'fill-rose-500 text-rose-400' : 'text-slate-700'
                   }`}
                 />
               ))}
             </span>
           </div>
-          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
-            <span className="flex items-center gap-1 text-[var(--px-muted)]">
-              <Flashlight className="h-3 w-3 text-amber-300" />
+          <div className="flex min-w-0 items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 py-0.5 sm:px-2">
+            <span className="flex shrink-0 items-center gap-1 text-[var(--px-muted)]">
+              <Flashlight className="h-3 w-3 shrink-0 text-amber-300" />
               <span className="hidden sm:inline">光锥</span>
             </span>
             <span className="font-mono font-bold text-sky-300">
               {hud.beamDeg}°
             </span>
           </div>
-          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
+          <div className="flex min-w-0 items-center justify-center border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 py-0.5 sm:justify-between sm:px-2">
             <span className="hidden text-[var(--px-muted)] sm:inline">星豆</span>
             <span className="font-mono font-bold text-emerald-300">
               {pelletsCollected}/{hud.totalPellets}

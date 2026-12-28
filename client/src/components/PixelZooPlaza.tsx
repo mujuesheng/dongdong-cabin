@@ -1495,47 +1495,11 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   onChangeZoneRef.current = onChangeZone;
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
   const lastInteractAtRef = useRef(0);
-
-  // Center panoramic stage horizontally on portrait viewports (404 Zoo Gate centered at x=320)
-  useEffect(() => {
-    let rafId = 0;
-    const centerStage = () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        const el = stageScrollRef.current;
-        if (!el) return;
-        el.scrollLeft = Math.max(0, Math.round((el.scrollWidth - el.clientWidth) / 2));
-        refreshStageRect();
-      });
-    };
-    centerStage();
-    window.addEventListener('resize', centerStage);
-    return () => {
-      window.removeEventListener('resize', centerStage);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [refreshStageRect]);
-
-  // Keep cached stage rect fresh without per-mousemove layout reads
-  useEffect(() => {
-    const canvasEl = canvasRef.current;
-    const scrollEl = stageScrollRef.current;
-    refreshStageRect(canvasEl);
-    const onRefresh = () => refreshStageRect();
-    let ro: ResizeObserver | null = null;
-    if (canvasEl && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(onRefresh);
-      ro.observe(canvasEl);
-    }
-    window.addEventListener('resize', onRefresh);
-    scrollEl?.addEventListener('scroll', onRefresh, { passive: true });
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', onRefresh);
-      scrollEl?.removeEventListener('scroll', onRefresh);
-    };
-  }, [refreshStageRect]);
+  const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+  const needsCameraSnapRef = useRef(true);
 
   const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const liveRef = useRef({
@@ -1551,6 +1515,93 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     keys: new Set<string>(),
     pendingEnterZoo: false,
   });
+
+  const syncStagePan = useCallback(() => {
+    refreshStageRect();
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const nextLeft = el.scrollLeft > 12;
+    const nextRight = el.scrollLeft < maxScroll - 12;
+    setCanPan((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    );
+  }, [refreshStageRect]);
+
+  const panBy = useCallback((dir: -1 | 1) => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    needsCameraSnapRef.current = false;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  }, []);
+
+  // Center panoramic stage horizontally on the player on portrait viewports + keep rect & pan chevrons synced
+  useEffect(() => {
+    const canvasEl = canvasRef.current;
+    const scrollEl = stageScrollRef.current;
+    needsCameraSnapRef.current = true;
+    let rafId = 0;
+    let raf2 = 0;
+    const centerStage = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const el = stageScrollRef.current;
+        if (!el) return;
+        const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+        if (maxScroll > 0) {
+          const targetLeft = Math.round(
+            (liveRef.current.playerX / W) * el.scrollWidth - el.clientWidth / 2
+          );
+          el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+          needsCameraSnapRef.current = false;
+        }
+        syncStagePan();
+      });
+    };
+    const onResizeOrObserve = () => {
+      if (
+        needsCameraSnapRef.current &&
+        scrollEl &&
+        scrollEl.scrollWidth > scrollEl.clientWidth
+      ) {
+        centerStage();
+        return;
+      }
+      syncStagePan();
+    };
+    centerStage();
+    raf2 = window.requestAnimationFrame(() => {
+      raf2 = 0;
+      if (needsCameraSnapRef.current) {
+        centerStage();
+      } else {
+        syncStagePan();
+      }
+    });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onResizeOrObserve);
+      if (scrollEl) ro.observe(scrollEl);
+      if (canvasEl) ro.observe(canvasEl);
+    }
+    window.addEventListener('resize', onResizeOrObserve);
+    scrollEl?.addEventListener('scroll', syncStagePan, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onResizeOrObserve);
+      scrollEl?.removeEventListener('scroll', syncStagePan);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [syncStagePan]);
 
   useEffect(() => {
     const syncZooCleared = () => {
@@ -1976,6 +2027,23 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         s.walking = false;
       }
 
+      if (s.walking) {
+        needsCameraSnapRef.current = false;
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+          const targetLeft = Math.max(
+            0,
+            Math.min(maxScroll, (s.playerX / W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+          );
+          const diff = targetLeft - scrollEl.scrollLeft;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            scrollEl.scrollLeft += diff * alpha;
+          }
+        }
+      }
+
       // 2. Smooth 2D collision-safe companion pet follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
       petActor.x = s.petX;
       petActor.y = s.petY;
@@ -2175,6 +2243,36 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           />
         </div>
       </div>
+
+      {/* Portrait-Mobile Edge Pan Chevrons */}
+      {canPan.left && (
+        <button
+          type="button"
+          onClick={(e) => {
+            blurOnMouseClick(e);
+            soundEngine.playClick();
+            panBy(-1);
+          }}
+          aria-label="向左滑动查看场景"
+          className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ‹
+        </button>
+      )}
+      {canPan.right && (
+        <button
+          type="button"
+          onClick={(e) => {
+            blurOnMouseClick(e);
+            soundEngine.playClick();
+            panBy(1);
+          }}
+          aria-label="向右滑动查看场景"
+          className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ›
+        </button>
+      )}
 
       {/* Floating Crisp Pixel-Bevel Top HUD Bar */}
       <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center justify-between gap-1 sm:gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">

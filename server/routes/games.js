@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import { db, UPLOADS_DIR } from '../db.js';
 import { isAdminRequest, requireAdmin } from '../auth.js';
-import { parsePositiveInt, parseSafeSortOrder } from '../utils.js';
+import { parsePositiveInt, parseSafeSortOrder, parseBooleanFlag } from '../utils.js';
 
 const router = Router();
 
@@ -158,7 +158,7 @@ router.post('/', requireAdmin, (req, res) => {
   const description = body.description ?? '';
   const screenshot_resource_id = body.screenshot_resource_id ?? null;
   const sort_order = body.sort_order ?? 0;
-  const is_public = body.is_public ?? true;
+  const is_public = parseBooleanFlag(body.is_public, true);
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: '游戏名称不能为空' });
@@ -236,7 +236,7 @@ router.put('/:id', requireAdmin, (req, res) => {
       ? body.screenshot_resource_id
       : existing.screenshot_resource_id;
   const sort_order = body.sort_order ?? existing.sort_order;
-  const is_public = body.is_public ?? Boolean(existing.is_public);
+  const is_public = parseBooleanFlag(body.is_public, Boolean(existing.is_public));
 
   if (typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: '游戏名称不能为空' });

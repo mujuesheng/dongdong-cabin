@@ -112,7 +112,7 @@ export function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getCategories({ publicOnly: true }), api.getTags()])
+    Promise.all([api.getCategories({ publicOnly: true }), api.getTags({ publicOnly: true })])
       .then(([cats, tagList]) => {
         if (cancelled) return;
         setCategories(cats);

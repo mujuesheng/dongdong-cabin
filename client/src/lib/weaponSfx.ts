@@ -807,14 +807,23 @@ interface ActiveVoice {
 }
 
 function cancelAndHold(param: AudioParam, now: number): void {
-  const holdable = param as AudioParam & {
-    cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
-  };
-  if (typeof holdable.cancelAndHoldAtTime === 'function') {
-    holdable.cancelAndHoldAtTime(now);
-  } else {
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(param.value, now);
+  try {
+    const holdable = param as AudioParam & {
+      cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+    };
+    if (typeof holdable.cancelAndHoldAtTime === 'function') {
+      holdable.cancelAndHoldAtTime(now);
+    } else {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(param.value, now);
+    }
+  } catch {
+    try {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(param.value, now);
+    } catch {
+      // Ignore closed/locked AudioParam errors
+    }
   }
 }
 
@@ -941,26 +950,30 @@ class WeaponSfxEngine {
 
   private syncMasterGain(): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
-    const now = this.ctx.currentTime;
-    const volScale = this.getVolumeScale();
-    const shouldMute = this.isEffectiveMuted() || volScale <= 0;
-    cancelAndHold(this.masterGain.gain, now);
-    this.masterGain.gain.setTargetAtTime(
-      shouldMute ? 0 : this.BASE_MASTER_GAIN * volScale,
-      now,
-      0.015
-    );
-    if (shouldMute && this.activeVoices.length > 0) {
-      const voices = this.activeVoices.splice(0, this.activeVoices.length);
-      for (const v of voices) {
-        try {
-          cancelAndHold(v.gain.gain, now);
-          v.gain.gain.setTargetAtTime(0.0001, now, 0.008);
-          v.source.stop(now + 0.025);
-        } catch {
-          // Already stopped
+    try {
+      const now = this.ctx.currentTime;
+      const volScale = this.getVolumeScale();
+      const shouldMute = this.isEffectiveMuted() || volScale <= 0;
+      cancelAndHold(this.masterGain.gain, now);
+      this.masterGain.gain.setTargetAtTime(
+        shouldMute ? 0 : this.BASE_MASTER_GAIN * volScale,
+        now,
+        0.015
+      );
+      if (shouldMute && this.activeVoices.length > 0) {
+        const voices = this.activeVoices.splice(0, this.activeVoices.length);
+        for (const v of voices) {
+          try {
+            cancelAndHold(v.gain.gain, now);
+            v.gain.gain.setTargetAtTime(0.0001, now, 0.008);
+            v.source.stop(now + 0.025);
+          } catch {
+            // Already stopped
+          }
         }
       }
+    } catch {
+      // Ignore Web Audio teardown/state errors
     }
   }
 
@@ -1216,44 +1229,75 @@ class WeaponSfxEngine {
         ? Math.max(0.01, Math.min(2.0, durationSec))
         : 0.065;
 
-    if (!this.noiseBuffer) {
-      const len = Math.floor(ctx.sampleRate * 0.14);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+    let src: AudioBufferSourceNode | null = null;
+    let filter: BiquadFilterNode | null = null;
+    let g: GainNode | null = null;
+    try {
+      if (!this.noiseBuffer) {
+        const len = Math.floor(ctx.sampleRate * 0.14);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+        }
+        this.noiseBuffer = buf;
       }
-      this.noiseBuffer = buf;
+      const now = ctx.currentTime;
+      src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(safeCenterFreq, now);
+      filter.Q.setValueAtTime(1.4, now);
+
+      g = ctx.createGain();
+      g.gain.setValueAtTime(Math.max(0.0005, Math.min(1.2, safeGainLevel * 0.55)), now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + safeDurationSec);
+
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.masterGain);
+      const localSrc = src;
+      const localFilter = filter;
+      const localG = g;
+      this.activeSynthNodes.add(localSrc);
+      localSrc.onended = () => {
+        this.activeSynthNodes.delete(localSrc);
+        try {
+          localSrc.disconnect();
+          localFilter.disconnect();
+          localG.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+      localSrc.start(now);
+      localSrc.stop(now + safeDurationSec + 0.01);
+    } catch {
+      if (src) {
+        this.activeSynthNodes.delete(src);
+        try {
+          src.disconnect();
+        } catch {
+          // Ignore partial cleanup errors
+        }
+      }
+      if (filter) {
+        try {
+          filter.disconnect();
+        } catch {
+          // Ignore partial cleanup errors
+        }
+      }
+      if (g) {
+        try {
+          g.disconnect();
+        } catch {
+          // Ignore partial cleanup errors
+        }
+      }
     }
-    const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(safeCenterFreq, now);
-    filter.Q.setValueAtTime(1.4, now);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(Math.max(0.0005, Math.min(1.2, safeGainLevel * 0.55)), now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + safeDurationSec);
-
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(this.masterGain);
-    this.activeSynthNodes.add(src);
-    src.onended = () => {
-      this.activeSynthNodes.delete(src);
-      try {
-        src.disconnect();
-        filter.disconnect();
-        g.disconnect();
-      } catch {
-        // Already disconnected
-      }
-    };
-    src.start(now);
-    src.stop(now + safeDurationSec + 0.01);
   }
 
   private playBufferClip(
@@ -1315,48 +1359,81 @@ class WeaponSfxEngine {
     const finalRate = Math.max(0.5, Math.min(2.0, safeRate * randFactor));
     const finalGain = Math.max(0.001, Math.min(1.2, safeGain));
 
-    const now = ctx.currentTime + safeDelay;
-    const trimOffset = this.trimOffsets.get(clipId) ?? 0;
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    src.playbackRate.setValueAtTime(finalRate, now);
-
-    const gainNode = ctx.createGain();
-    if (trimOffset > 0.002) {
-      gainNode.gain.setValueAtTime(0.001, now);
-      gainNode.gain.linearRampToValueAtTime(finalGain, now + 0.0025);
-    } else {
-      gainNode.gain.setValueAtTime(finalGain, now);
-    }
-
+    let src: AudioBufferSourceNode | null = null;
+    let gainNode: GainNode | null = null;
     let filter: BiquadFilterNode | null = null;
-    if (opts.filterType && safeFilterFreq !== undefined) {
-      filter = ctx.createBiquadFilter();
-      filter.type = opts.filterType;
-      filter.frequency.setValueAtTime(safeFilterFreq, now);
-      src.connect(filter);
-      filter.connect(gainNode);
-    } else {
-      src.connect(gainNode);
-    }
+    let voice: ActiveVoice | null = null;
+    try {
+      const now = ctx.currentTime + safeDelay;
+      const rawTrimOffset = this.trimOffsets.get(clipId) ?? 0;
+      const trimOffset = Math.max(
+        0,
+        Math.min(rawTrimOffset, Math.max(0, buffer.duration - 0.005))
+      );
+      src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.playbackRate.setValueAtTime(finalRate, now);
 
-    gainNode.connect(this.masterGain);
-
-    const voice: ActiveVoice = { source: src, gain: gainNode, startedAt: now };
-    this.activeVoices.push(voice);
-    src.onended = () => {
-      const idx = this.activeVoices.indexOf(voice);
-      if (idx >= 0) this.activeVoices.splice(idx, 1);
-      try {
-        src.disconnect();
-        if (filter) filter.disconnect();
-        gainNode.disconnect();
-      } catch {
-        // Already disconnected
+      gainNode = ctx.createGain();
+      if (trimOffset > 0.002) {
+        gainNode.gain.setValueAtTime(0.001, now);
+        gainNode.gain.linearRampToValueAtTime(finalGain, now + 0.0025);
+      } else {
+        gainNode.gain.setValueAtTime(finalGain, now);
       }
-    };
 
-    src.start(now, trimOffset);
+      if (opts.filterType && safeFilterFreq !== undefined) {
+        filter = ctx.createBiquadFilter();
+        filter.type = opts.filterType;
+        filter.frequency.setValueAtTime(safeFilterFreq, now);
+        src.connect(filter);
+        filter.connect(gainNode);
+      } else {
+        src.connect(gainNode);
+      }
+
+      gainNode.connect(this.masterGain);
+
+      const localSrc = src;
+      const localGain = gainNode;
+      const localFilter = filter;
+      const localVoice: ActiveVoice = { source: localSrc, gain: localGain, startedAt: now };
+      voice = localVoice;
+      this.activeVoices.push(localVoice);
+      localSrc.onended = () => {
+        const idx = this.activeVoices.indexOf(localVoice);
+        if (idx >= 0) this.activeVoices.splice(idx, 1);
+        try {
+          localSrc.disconnect();
+          if (localFilter) localFilter.disconnect();
+          localGain.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+
+      localSrc.start(now, trimOffset);
+    } catch {
+      if (voice) {
+        const idx = this.activeVoices.indexOf(voice);
+        if (idx >= 0) this.activeVoices.splice(idx, 1);
+      }
+      try {
+        src?.disconnect();
+      } catch {
+        // Ignore partial cleanup errors
+      }
+      try {
+        filter?.disconnect();
+      } catch {
+        // Ignore partial cleanup errors
+      }
+      try {
+        gainNode?.disconnect();
+      } catch {
+        // Ignore partial cleanup errors
+      }
+    }
   }
 
   /**
@@ -2005,127 +2082,153 @@ class WeaponSfxEngine {
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
     if (!this.checkThrottle(`sfx:boss_phase:${phase}`, 260)) return;
 
-    const now = ctx.currentTime;
-    const isPhase3 = phase === 3;
+    const createdSynthNodes: AudioScheduledSourceNode[] = [];
+    const createdNodes: AudioNode[] = [];
+    try {
+      const now = ctx.currentTime;
+      const isPhase3 = phase === 3;
 
-    // 1. Warm low-brass / retro synth swell (dual detuned sawtooth + triangle sub through sweeping lowpass)
-    const rootFreq = isPhase3 ? 87.31 : 73.42; // F2 (tense) vs D2 (omen)
-    const fifthFreq = isPhase3 ? 130.81 : 110.0; // C3 vs A2
-    const swellFilter = ctx.createBiquadFilter();
-    swellFilter.type = 'lowpass';
-    swellFilter.Q.setValueAtTime(isPhase3 ? 2.6 : 1.9, now);
-    swellFilter.frequency.setValueAtTime(isPhase3 ? 240 : 200, now);
-    swellFilter.frequency.exponentialRampToValueAtTime(isPhase3 ? 1650 : 1220, now + 0.24);
-    swellFilter.frequency.exponentialRampToValueAtTime(isPhase3 ? 460 : 380, now + 0.7);
+      // 1. Warm low-brass / retro synth swell (dual detuned sawtooth + triangle sub through sweeping lowpass)
+      const rootFreq = isPhase3 ? 87.31 : 73.42; // F2 (tense) vs D2 (omen)
+      const fifthFreq = isPhase3 ? 130.81 : 110.0; // C3 vs A2
+      const swellFilter = ctx.createBiquadFilter();
+      createdNodes.push(swellFilter);
+      swellFilter.type = 'lowpass';
+      swellFilter.Q.setValueAtTime(isPhase3 ? 2.6 : 1.9, now);
+      swellFilter.frequency.setValueAtTime(isPhase3 ? 240 : 200, now);
+      swellFilter.frequency.exponentialRampToValueAtTime(isPhase3 ? 1650 : 1220, now + 0.24);
+      swellFilter.frequency.exponentialRampToValueAtTime(isPhase3 ? 460 : 380, now + 0.7);
 
-    const swellGain = ctx.createGain();
-    const swellPeak = Math.min(0.85, isPhase3 ? 0.46 : 0.42);
-    swellGain.gain.setValueAtTime(0.0001, now);
-    swellGain.gain.linearRampToValueAtTime(swellPeak, now + 0.095);
-    swellGain.gain.linearRampToValueAtTime(swellPeak * 0.84, now + 0.3);
-    swellGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+      const swellGain = ctx.createGain();
+      createdNodes.push(swellGain);
+      const swellPeak = Math.min(0.85, isPhase3 ? 0.46 : 0.42);
+      swellGain.gain.setValueAtTime(0.0001, now);
+      swellGain.gain.linearRampToValueAtTime(swellPeak, now + 0.095);
+      swellGain.gain.linearRampToValueAtTime(swellPeak * 0.84, now + 0.3);
+      swellGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
 
-    swellFilter.connect(swellGain);
-    swellGain.connect(this.masterGain);
+      swellFilter.connect(swellGain);
+      swellGain.connect(this.masterGain);
 
-    const brassVoices: Array<{ type: OscillatorType; freq: number; detune: number }> = [
-      { type: 'sawtooth', freq: rootFreq, detune: isPhase3 ? -9 : -6 },
-      { type: 'sawtooth', freq: rootFreq, detune: isPhase3 ? 9 : 6 },
-      { type: 'triangle', freq: fifthFreq, detune: isPhase3 ? 5 : 0 },
-    ];
+      const brassVoices: Array<{ type: OscillatorType; freq: number; detune: number }> = [
+        { type: 'sawtooth', freq: rootFreq, detune: isPhase3 ? -9 : -6 },
+        { type: 'sawtooth', freq: rootFreq, detune: isPhase3 ? 9 : 6 },
+        { type: 'triangle', freq: fifthFreq, detune: isPhase3 ? 5 : 0 },
+      ];
 
-    brassVoices.forEach((v, idx) => {
-      const osc = ctx.createOscillator();
-      osc.type = v.type;
-      osc.frequency.setValueAtTime(v.freq, now);
-      osc.detune.setValueAtTime(v.detune, now);
-      osc.connect(swellFilter);
-      this.activeSynthNodes.add(osc);
-      osc.onended = () => {
-        this.activeSynthNodes.delete(osc);
-        try {
-          osc.disconnect();
-          if (idx === 0) {
-            swellFilter.disconnect();
-            swellGain.disconnect();
+      brassVoices.forEach((v, idx) => {
+        const osc = ctx.createOscillator();
+        createdSynthNodes.push(osc);
+        createdNodes.push(osc);
+        osc.type = v.type;
+        osc.frequency.setValueAtTime(v.freq, now);
+        osc.detune.setValueAtTime(v.detune, now);
+        osc.connect(swellFilter);
+        this.activeSynthNodes.add(osc);
+        osc.onended = () => {
+          this.activeSynthNodes.delete(osc);
+          try {
+            osc.disconnect();
+            if (idx === 0) {
+              swellFilter.disconnect();
+              swellGain.disconnect();
+            }
+          } catch {
+            // Already disconnected
           }
-        } catch {
-          // Already disconnected
+        };
+        osc.start(now);
+        osc.stop(now + 0.74);
+      });
+
+      // 2. Crisp harmonic chime blooming over the swell peak
+      const chimeNotes = isPhase3
+        ? [
+            { offset: 0.13, freq: 698.46, endFreq: 698.46, dur: 0.34, gain: 0.34 }, // F5
+            { offset: 0.24, freq: 987.77, endFreq: 1046.5, dur: 0.42, gain: 0.38 }, // B5 -> C6 tense leading lift
+          ]
+        : [
+            { offset: 0.14, freq: 587.33, endFreq: 587.33, dur: 0.34, gain: 0.32 }, // D5
+            { offset: 0.26, freq: 880.0, endFreq: 880.0, dur: 0.4, gain: 0.35 }, // A5
+          ];
+
+      for (const note of chimeNotes) {
+        const t = now + note.offset;
+        const bodyOsc = ctx.createOscillator();
+        const shimmerOsc = ctx.createOscillator();
+        const bodyGain = ctx.createGain();
+        const shimmerGain = ctx.createGain();
+        createdSynthNodes.push(bodyOsc, shimmerOsc);
+        createdNodes.push(bodyOsc, shimmerOsc, bodyGain, shimmerGain);
+
+        bodyOsc.type = 'triangle';
+        bodyOsc.frequency.setValueAtTime(note.freq, t);
+        if (note.endFreq !== note.freq) {
+          bodyOsc.frequency.exponentialRampToValueAtTime(note.endFreq, t + 0.055);
         }
-      };
-      osc.start(now);
-      osc.stop(now + 0.74);
-    });
 
-    // 2. Crisp harmonic chime blooming over the swell peak
-    const chimeNotes = isPhase3
-      ? [
-          { offset: 0.13, freq: 698.46, endFreq: 698.46, dur: 0.34, gain: 0.34 }, // F5
-          { offset: 0.24, freq: 987.77, endFreq: 1046.5, dur: 0.42, gain: 0.38 }, // B5 -> C6 tense leading lift
-        ]
-      : [
-          { offset: 0.14, freq: 587.33, endFreq: 587.33, dur: 0.34, gain: 0.32 }, // D5
-          { offset: 0.26, freq: 880.0, endFreq: 880.0, dur: 0.4, gain: 0.35 }, // A5
-        ];
+        shimmerOsc.type = 'sine';
+        shimmerOsc.frequency.setValueAtTime(note.freq * 2, t);
+        if (note.endFreq !== note.freq) {
+          shimmerOsc.frequency.exponentialRampToValueAtTime(note.endFreq * 2, t + 0.055);
+        }
 
-    for (const note of chimeNotes) {
-      const t = now + note.offset;
-      const bodyOsc = ctx.createOscillator();
-      const shimmerOsc = ctx.createOscillator();
-      const bodyGain = ctx.createGain();
-      const shimmerGain = ctx.createGain();
+        const peak = Math.min(0.85, note.gain);
+        bodyGain.gain.setValueAtTime(0.0001, t);
+        bodyGain.gain.linearRampToValueAtTime(peak, t + 0.012);
+        bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
 
-      bodyOsc.type = 'triangle';
-      bodyOsc.frequency.setValueAtTime(note.freq, t);
-      if (note.endFreq !== note.freq) {
-        bodyOsc.frequency.exponentialRampToValueAtTime(note.endFreq, t + 0.055);
+        shimmerGain.gain.setValueAtTime(0.0001, t);
+        shimmerGain.gain.linearRampToValueAtTime(peak * 0.28, t + 0.01);
+        shimmerGain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur * 0.72);
+
+        bodyOsc.connect(bodyGain);
+        bodyGain.connect(this.masterGain);
+        shimmerOsc.connect(shimmerGain);
+        shimmerGain.connect(this.masterGain);
+
+        this.activeSynthNodes.add(bodyOsc);
+        this.activeSynthNodes.add(shimmerOsc);
+        bodyOsc.onended = () => {
+          this.activeSynthNodes.delete(bodyOsc);
+          try {
+            bodyOsc.disconnect();
+            bodyGain.disconnect();
+          } catch {
+            // Already disconnected
+          }
+        };
+        shimmerOsc.onended = () => {
+          this.activeSynthNodes.delete(shimmerOsc);
+          try {
+            shimmerOsc.disconnect();
+            shimmerGain.disconnect();
+          } catch {
+            // Already disconnected
+          }
+        };
+
+        bodyOsc.start(t);
+        bodyOsc.stop(t + note.dur + 0.02);
+        shimmerOsc.start(t);
+        shimmerOsc.stop(t + note.dur * 0.72 + 0.02);
       }
-
-      shimmerOsc.type = 'sine';
-      shimmerOsc.frequency.setValueAtTime(note.freq * 2, t);
-      if (note.endFreq !== note.freq) {
-        shimmerOsc.frequency.exponentialRampToValueAtTime(note.endFreq * 2, t + 0.055);
+    } catch {
+      for (const synth of createdSynthNodes) {
+        this.activeSynthNodes.delete(synth);
+        try {
+          synth.stop();
+        } catch {
+          // Not started or already stopped
+        }
       }
-
-      const peak = Math.min(0.85, note.gain);
-      bodyGain.gain.setValueAtTime(0.0001, t);
-      bodyGain.gain.linearRampToValueAtTime(peak, t + 0.012);
-      bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
-
-      shimmerGain.gain.setValueAtTime(0.0001, t);
-      shimmerGain.gain.linearRampToValueAtTime(peak * 0.28, t + 0.01);
-      shimmerGain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur * 0.72);
-
-      bodyOsc.connect(bodyGain);
-      bodyGain.connect(this.masterGain);
-      shimmerOsc.connect(shimmerGain);
-      shimmerGain.connect(this.masterGain);
-
-      this.activeSynthNodes.add(bodyOsc);
-      this.activeSynthNodes.add(shimmerOsc);
-      bodyOsc.onended = () => {
-        this.activeSynthNodes.delete(bodyOsc);
+      for (const node of createdNodes) {
         try {
-          bodyOsc.disconnect();
-          bodyGain.disconnect();
+          node.disconnect();
         } catch {
-          // Already disconnected
+          // Ignore partial disconnect errors
         }
-      };
-      shimmerOsc.onended = () => {
-        this.activeSynthNodes.delete(shimmerOsc);
-        try {
-          shimmerOsc.disconnect();
-          shimmerGain.disconnect();
-        } catch {
-          // Already disconnected
-        }
-      };
-
-      bodyOsc.start(t);
-      bodyOsc.stop(t + note.dur + 0.02);
-      shimmerOsc.start(t);
-      shimmerOsc.stop(t + note.dur * 0.72 + 0.02);
+      }
     }
   }
 
@@ -2141,60 +2244,86 @@ class WeaponSfxEngine {
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
     if (!this.checkThrottle('sfx:boss_telegraph_warn', 65)) return;
 
-    const now = ctx.currentTime;
-    const durationSec = 0.08;
+    const createdSynthNodes: AudioScheduledSourceNode[] = [];
+    const createdNodes: AudioNode[] = [];
+    try {
+      const now = ctx.currentTime;
+      const durationSec = 0.08;
 
-    const sineOsc = ctx.createOscillator();
-    sineOsc.type = 'sine';
-    sineOsc.frequency.setValueAtTime(1046, now);
-    sineOsc.frequency.exponentialRampToValueAtTime(1396, now + 0.032);
+      const sineOsc = ctx.createOscillator();
+      createdSynthNodes.push(sineOsc);
+      createdNodes.push(sineOsc);
+      sineOsc.type = 'sine';
+      sineOsc.frequency.setValueAtTime(1046, now);
+      sineOsc.frequency.exponentialRampToValueAtTime(1396, now + 0.032);
 
-    const triOsc = ctx.createOscillator();
-    triOsc.type = 'triangle';
-    triOsc.frequency.setValueAtTime(1046, now);
-    triOsc.frequency.exponentialRampToValueAtTime(1396, now + 0.032);
+      const triOsc = ctx.createOscillator();
+      createdSynthNodes.push(triOsc);
+      createdNodes.push(triOsc);
+      triOsc.type = 'triangle';
+      triOsc.frequency.setValueAtTime(1046, now);
+      triOsc.frequency.exponentialRampToValueAtTime(1396, now + 0.032);
 
-    const sineGain = ctx.createGain();
-    const primaryPeak = Math.min(0.6, 0.3);
-    sineGain.gain.setValueAtTime(0.0001, now);
-    sineGain.gain.linearRampToValueAtTime(primaryPeak, now + 0.008);
-    sineGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+      const sineGain = ctx.createGain();
+      createdNodes.push(sineGain);
+      const primaryPeak = Math.min(0.6, 0.3);
+      sineGain.gain.setValueAtTime(0.0001, now);
+      sineGain.gain.linearRampToValueAtTime(primaryPeak, now + 0.008);
+      sineGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
-    const triGain = ctx.createGain();
-    triGain.gain.setValueAtTime(0.0001, now);
-    triGain.gain.linearRampToValueAtTime(primaryPeak * 0.26, now + 0.007);
-    triGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec * 0.85);
+      const triGain = ctx.createGain();
+      createdNodes.push(triGain);
+      triGain.gain.setValueAtTime(0.0001, now);
+      triGain.gain.linearRampToValueAtTime(primaryPeak * 0.26, now + 0.007);
+      triGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec * 0.85);
 
-    sineOsc.connect(sineGain);
-    sineGain.connect(this.masterGain);
-    triOsc.connect(triGain);
-    triGain.connect(this.masterGain);
+      sineOsc.connect(sineGain);
+      sineGain.connect(this.masterGain);
+      triOsc.connect(triGain);
+      triGain.connect(this.masterGain);
 
-    this.activeSynthNodes.add(sineOsc);
-    this.activeSynthNodes.add(triOsc);
-    sineOsc.onended = () => {
-      this.activeSynthNodes.delete(sineOsc);
-      try {
-        sineOsc.disconnect();
-        sineGain.disconnect();
-      } catch {
-        // Already disconnected
+      this.activeSynthNodes.add(sineOsc);
+      this.activeSynthNodes.add(triOsc);
+      sineOsc.onended = () => {
+        this.activeSynthNodes.delete(sineOsc);
+        try {
+          sineOsc.disconnect();
+          sineGain.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+      triOsc.onended = () => {
+        this.activeSynthNodes.delete(triOsc);
+        try {
+          triOsc.disconnect();
+          triGain.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+
+      sineOsc.start(now);
+      sineOsc.stop(now + durationSec + 0.01);
+      triOsc.start(now);
+      triOsc.stop(now + durationSec * 0.85 + 0.01);
+    } catch {
+      for (const synth of createdSynthNodes) {
+        this.activeSynthNodes.delete(synth);
+        try {
+          synth.stop();
+        } catch {
+          // Not started or already stopped
+        }
       }
-    };
-    triOsc.onended = () => {
-      this.activeSynthNodes.delete(triOsc);
-      try {
-        triOsc.disconnect();
-        triGain.disconnect();
-      } catch {
-        // Already disconnected
+      for (const node of createdNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore partial disconnect errors
+        }
       }
-    };
-
-    sineOsc.start(now);
-    sineOsc.stop(now + durationSec + 0.01);
-    triOsc.start(now);
-    triOsc.stop(now + durationSec * 0.85 + 0.01);
+    }
   }
 
   /**
@@ -2208,8 +2337,6 @@ class WeaponSfxEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
     if (!this.checkThrottle(`sfx:synergy:${element}`, 95)) return;
-
-    const now = ctx.currentTime;
 
     const specs: Record<
       RelicSynergyElement,
@@ -2283,74 +2410,102 @@ class WeaponSfxEngine {
     const cfg = specs[element];
     if (!cfg) return;
 
-    cfg.notes.forEach((freq, idx) => {
-      const t = now + idx * cfg.spacing;
-      const peak = Math.min(0.75, cfg.gain * (idx === 1 ? 1.08 : 0.92));
+    const createdSynthNodes: AudioScheduledSourceNode[] = [];
+    const createdNodes: AudioNode[] = [];
+    try {
+      const now = ctx.currentTime;
+      cfg.notes.forEach((freq, idx) => {
+        const t = now + idx * cfg.spacing;
+        const peak = Math.min(0.75, cfg.gain * (idx === 1 ? 1.08 : 0.92));
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(cfg.filterFreq, t);
-      filter.Q.setValueAtTime(0.9, t);
+        const filter = ctx.createBiquadFilter();
+        createdNodes.push(filter);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(cfg.filterFreq, t);
+        filter.Q.setValueAtTime(0.9, t);
 
-      const primaryOsc = ctx.createOscillator();
-      primaryOsc.type = cfg.primaryType;
-      if (cfg.onsetBend !== 1.0) {
-        primaryOsc.frequency.setValueAtTime(freq * cfg.onsetBend, t);
-        primaryOsc.frequency.exponentialRampToValueAtTime(freq, t + 0.022);
-      } else {
-        primaryOsc.frequency.setValueAtTime(freq, t);
-      }
-
-      const accentOsc = ctx.createOscillator();
-      accentOsc.type = cfg.accentType;
-      accentOsc.frequency.setValueAtTime(freq * cfg.accentRatio, t);
-      if (cfg.accentDetune !== 0) {
-        accentOsc.detune.setValueAtTime(cfg.accentDetune, t);
-      }
-
-      const primaryGain = ctx.createGain();
-      primaryGain.gain.setValueAtTime(0.0001, t);
-      primaryGain.gain.linearRampToValueAtTime(peak, t + 0.01);
-      primaryGain.gain.exponentialRampToValueAtTime(0.0001, t + cfg.dur);
-
-      const accentGain = ctx.createGain();
-      accentGain.gain.setValueAtTime(0.0001, t);
-      accentGain.gain.linearRampToValueAtTime(peak * 0.28, t + 0.009);
-      accentGain.gain.exponentialRampToValueAtTime(0.0001, t + cfg.dur * 0.78);
-
-      primaryOsc.connect(primaryGain);
-      primaryGain.connect(filter);
-      accentOsc.connect(accentGain);
-      accentGain.connect(filter);
-      filter.connect(this.masterGain!);
-
-      this.activeSynthNodes.add(primaryOsc);
-      this.activeSynthNodes.add(accentOsc);
-      primaryOsc.onended = () => {
-        this.activeSynthNodes.delete(primaryOsc);
-        try {
-          primaryOsc.disconnect();
-          primaryGain.disconnect();
-          filter.disconnect();
-        } catch {
-          // Already disconnected
+        const primaryOsc = ctx.createOscillator();
+        createdSynthNodes.push(primaryOsc);
+        createdNodes.push(primaryOsc);
+        primaryOsc.type = cfg.primaryType;
+        if (cfg.onsetBend !== 1.0) {
+          primaryOsc.frequency.setValueAtTime(freq * cfg.onsetBend, t);
+          primaryOsc.frequency.exponentialRampToValueAtTime(freq, t + 0.022);
+        } else {
+          primaryOsc.frequency.setValueAtTime(freq, t);
         }
-      };
-      accentOsc.onended = () => {
-        this.activeSynthNodes.delete(accentOsc);
-        try {
-          accentOsc.disconnect();
-          accentGain.disconnect();
-        } catch {
-          // Already disconnected
-        }
-      };
 
-      primaryOsc.start(t);
-      primaryOsc.stop(t + cfg.dur + 0.015);
-      accentOsc.start(t);
-      accentOsc.stop(t + cfg.dur * 0.78 + 0.015);
-    });
+        const accentOsc = ctx.createOscillator();
+        createdSynthNodes.push(accentOsc);
+        createdNodes.push(accentOsc);
+        accentOsc.type = cfg.accentType;
+        accentOsc.frequency.setValueAtTime(freq * cfg.accentRatio, t);
+        if (cfg.accentDetune !== 0) {
+          accentOsc.detune.setValueAtTime(cfg.accentDetune, t);
+        }
+
+        const primaryGain = ctx.createGain();
+        createdNodes.push(primaryGain);
+        primaryGain.gain.setValueAtTime(0.0001, t);
+        primaryGain.gain.linearRampToValueAtTime(peak, t + 0.01);
+        primaryGain.gain.exponentialRampToValueAtTime(0.0001, t + cfg.dur);
+
+        const accentGain = ctx.createGain();
+        createdNodes.push(accentGain);
+        accentGain.gain.setValueAtTime(0.0001, t);
+        accentGain.gain.linearRampToValueAtTime(peak * 0.28, t + 0.009);
+        accentGain.gain.exponentialRampToValueAtTime(0.0001, t + cfg.dur * 0.78);
+
+        primaryOsc.connect(primaryGain);
+        primaryGain.connect(filter);
+        accentOsc.connect(accentGain);
+        accentGain.connect(filter);
+        filter.connect(this.masterGain!);
+
+        this.activeSynthNodes.add(primaryOsc);
+        this.activeSynthNodes.add(accentOsc);
+        primaryOsc.onended = () => {
+          this.activeSynthNodes.delete(primaryOsc);
+          try {
+            primaryOsc.disconnect();
+            primaryGain.disconnect();
+            filter.disconnect();
+          } catch {
+            // Already disconnected
+          }
+        };
+        accentOsc.onended = () => {
+          this.activeSynthNodes.delete(accentOsc);
+          try {
+            accentOsc.disconnect();
+            accentGain.disconnect();
+          } catch {
+            // Already disconnected
+          }
+        };
+
+        primaryOsc.start(t);
+        primaryOsc.stop(t + cfg.dur + 0.015);
+        accentOsc.start(t);
+        accentOsc.stop(t + cfg.dur * 0.78 + 0.015);
+      });
+    } catch {
+      for (const synth of createdSynthNodes) {
+        this.activeSynthNodes.delete(synth);
+        try {
+          synth.stop();
+        } catch {
+          // Not started or already stopped
+        }
+      }
+      for (const node of createdNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore partial disconnect errors
+        }
+      }
+    }
   }
 }
 

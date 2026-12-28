@@ -1645,9 +1645,11 @@ export function TownJukeboxModal({
                 <span className="px-badge">
                   {bgmStatus.ambience === 'off'
                     ? '关闭'
-                    : bgmStatus.muted || ambienceVolume <= 0.001
-                      ? '静音'
-                      : `${Math.round(ambienceVolume * 100)}%`}
+                    : bgmStatus.muted
+                      ? `静音 · ${Math.round(ambienceVolume * 100)}%`
+                      : ambienceVolume <= 0.001
+                        ? '静音'
+                        : `${Math.round(ambienceVolume * 100)}%`}
                 </span>
               </div>
 
@@ -1657,9 +1659,9 @@ export function TownJukeboxModal({
                   min={0}
                   max={100}
                   step={1}
-                  value={bgmStatus.muted ? 0 : Math.round(ambienceVolume * 100)}
+                  value={Math.round(ambienceVolume * 100)}
                   onChange={(e) => handleAmbienceVolumeChange(Number(e.target.value) / 100)}
-                  className="px-range flex-1 min-w-0"
+                  className={`px-range flex-1 min-w-0 ${bgmStatus.muted ? 'opacity-60' : ''}`}
                   aria-label="氛围白噪音音量滑块"
                 />
               </div>

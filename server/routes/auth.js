@@ -5,9 +5,11 @@ import { isAdminRequest, requireAdmin, setSessionCookie, clearSessionCookie } fr
 
 const router = Router();
 
+const RATE_LIMIT_MAX_KEYS = 10_000;
+const RATE_LIMIT_PRUNE_INTERVAL_MS = 60 * 1000;
+
 function createLoginRateLimiter({ windowMs, max, message }) {
   const hits = new Map();
-  const cleanupIntervalMs = Math.max(windowMs, 60 * 1000);
   const timer = setInterval(() => {
     const now = Date.now();
     for (const [key, timestamps] of hits) {
@@ -18,9 +20,22 @@ function createLoginRateLimiter({ windowMs, max, message }) {
         hits.set(key, fresh);
       }
     }
-  }, cleanupIntervalMs);
+  }, RATE_LIMIT_PRUNE_INTERVAL_MS);
   if (typeof timer.unref === 'function') {
     timer.unref();
+  }
+
+  function setHit(key, timestamps) {
+    if (hits.has(key)) {
+      hits.delete(key);
+    } else {
+      while (hits.size >= RATE_LIMIT_MAX_KEYS) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey === undefined) break;
+        hits.delete(oldestKey);
+      }
+    }
+    hits.set(key, timestamps);
   }
 
   return (req, res, next) => {
@@ -30,14 +45,14 @@ function createLoginRateLimiter({ windowMs, max, message }) {
     const recent = existing ? existing.filter((ts) => now - ts < windowMs) : [];
 
     if (recent.length >= max) {
-      hits.set(key, recent);
+      setHit(key, recent);
       const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - recent[0])) / 1000));
       res.setHeader('Retry-After', String(retryAfterSec));
       return res.status(429).json({ error: message });
     }
 
     recent.push(now);
-    hits.set(key, recent);
+    setHit(key, recent);
     return next();
   };
 }
