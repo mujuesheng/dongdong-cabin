@@ -3204,7 +3204,7 @@ export function FurrySkyRunner3DModal({
         className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-[920px] text-slate-100"
       >
         {/* Top Header HUD */}
-        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5">
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="skyrunner3d" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
@@ -3219,9 +3219,9 @@ export function FurrySkyRunner3DModal({
           </div>
 
           {/* Live Telemetry Stats */}
-          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap text-xs">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap text-xs sm:gap-1.5">
             {/* Hearts + Shield */}
-            <div className="px-plate shrink-0 py-0.5">
+            <div className="px-plate hidden shrink-0 py-0.5 sm:inline-flex">
               {Array.from({ length: MAX_HEARTS }).map((_, idx) => (
                 <Heart
                   key={idx}
@@ -3241,13 +3241,13 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Distance */}
-            <div className="px-plate shrink-0 py-0.5 text-xs">
+            <div className="px-plate hidden shrink-0 py-0.5 text-xs sm:inline-flex">
               <span className="text-[10px] text-indigo-300/85">距离</span>
               <span className="font-mono font-black text-white">{hud.distance}m</span>
             </div>
 
             {/* Score & Combo */}
-            <div className="px-plate shrink-0 py-0.5 text-xs">
+            <div className="px-plate hidden shrink-0 py-0.5 text-xs sm:inline-flex">
               <span className="text-[10px] text-amber-200/85">分</span>
               <span className="font-mono font-black text-amber-300">{hud.score}</span>
               {hud.combo >= 2 && (
@@ -3283,7 +3283,7 @@ export function FurrySkyRunner3DModal({
                 onClick={() => controlsRef.current.togglePause()}
                 disabled={Boolean(webglError) || (hud.phase !== 'playing' && hud.phase !== 'paused')}
                 title={hud.phase === 'paused' ? '继续滑翔 (P)' : '暂停游戏 (P)'}
-                className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
+                className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               >
                 {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
                 <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
@@ -3299,6 +3299,43 @@ export function FurrySkyRunner3DModal({
               >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Compact Mobile Telemetry Sub-Strip (<sm) */}
+        <div className="flex shrink-0 items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-xs sm:hidden">
+          <div className="px-plate shrink-0 py-0.5">
+            {Array.from({ length: MAX_HEARTS }).map((_, idx) => (
+              <Heart
+                key={idx}
+                className={`h-3.5 w-3.5 transition-transform ${
+                  idx < hud.hearts
+                    ? 'fill-rose-500 text-rose-400 scale-100'
+                    : 'text-slate-700 scale-90'
+                }`}
+              />
+            ))}
+            {hud.hasShield && (
+              <span className="ml-1 inline-flex items-center gap-0.5 border border-sky-400/70 bg-sky-500/25 px-1 py-0.5 text-[10px] font-bold text-sky-200">
+                <Shield className="h-3 w-3" />
+                护盾
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate shrink-0 py-0.5 text-[11px]">
+              <span className="text-[10px] text-indigo-300/85">距离</span>
+              <span className="font-mono font-black text-white">{hud.distance}m</span>
+            </div>
+            <div className="px-plate shrink-0 py-0.5 text-[11px]">
+              <span className="text-[10px] text-amber-200/85">分</span>
+              <span className="font-mono font-black text-amber-300">{hud.score}</span>
+              {hud.combo >= 2 && (
+                <span className="border border-amber-400/60 bg-amber-400/25 px-1 font-mono text-[10px] font-black text-amber-200">
+                  x{hud.combo}
+                </span>
+              )}
             </div>
           </div>
         </div>

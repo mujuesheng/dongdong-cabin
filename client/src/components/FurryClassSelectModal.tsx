@@ -438,7 +438,7 @@ export function FurryClassSelectModal({
         className="px-modal my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden outline-none max-md:my-0 max-md:max-h-[94dvh] [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
       >
         {/* Dungeon Tavern Stone Header */}
-        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-4 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
             <h1 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
               <PixelUiIcon name="paw" size={19} />
@@ -485,11 +485,12 @@ export function FurryClassSelectModal({
                   soundEngine.playClick();
                   onOpenClearRecords();
                 }}
+                aria-label="通关殿堂"
                 title="查看历次 3-6 通关证书（武器、用时、天赋、遗物）"
                 className="px-btn px-btn-accent"
               >
                 <PixelUiIcon name="trophy" size={15} />
-                <span>通关殿堂</span>
+                <span className="hidden sm:inline">通关殿堂</span>
                 <span className="rounded-[2px] bg-black/25 px-1 font-mono text-[10px]">
                   {clearRecordCount}
                 </span>
@@ -504,7 +505,10 @@ export function FurryClassSelectModal({
               className="px-btn"
             >
               <PixelUiIcon name="door" size={15} />
-              <span>{EDITION.isPureGame ? '返回福瑞小镇' : '返回小屋'}</span>
+              <span className="sm:hidden">返回</span>
+              <span className="hidden sm:inline">
+                {EDITION.isPureGame ? '返回福瑞小镇' : '返回小屋'}
+              </span>
               <span className="hidden rounded-[2px] bg-black/30 px-1 py-0.5 font-mono text-[10px] opacity-80 sm:inline [@media(max-height:540px)]:hidden">
                 ESC
               </span>

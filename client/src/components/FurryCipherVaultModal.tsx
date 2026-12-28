@@ -2210,7 +2210,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     >
       <div
         ref={modalRef}
-        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-[96vw] max-w-[980px] text-[var(--px-fg)]"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[980px] text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
@@ -2233,7 +2233,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap">
-            <div className="px-plate inline-flex items-center gap-1 text-xs text-[#fde59c]">
+            <div className="px-plate hidden items-center gap-1 text-xs text-[#fde59c] sm:inline-flex">
               <PixelUiIcon name="honey" size={12} />
               <span>{coins}</span>
             </div>

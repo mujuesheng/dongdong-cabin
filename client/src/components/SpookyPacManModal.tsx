@@ -3063,7 +3063,7 @@ export function SpookyPacManModal({
                   </p>
 
                   {/* 5-Stage Reward Curve Preview */}
-                  <div className="mt-3.5 grid grid-cols-5 gap-1.5 text-[10px] sm:text-[11px]">
+                  <div className="mt-3.5 flex flex-wrap justify-center gap-1.5 text-[10px] sm:grid sm:grid-cols-5 sm:text-[11px]">
                     {[
                       { s: 'S1', name: '微光走廊', cone: '135°', coin: '+25 币' },
                       { s: 'S2', name: '迷雾回廊', cone: '118°', coin: '+40 币' },
@@ -3073,7 +3073,7 @@ export function SpookyPacManModal({
                     ].map((item) => (
                       <div
                         key={item.s}
-                        className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5"
+                        className="min-w-[84px] flex-1 basis-[calc(33.33%-6px)] border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5 sm:min-w-0 sm:basis-auto"
                       >
                         <div className="font-black text-indigo-200">{item.s}</div>
                         <div className="truncate text-slate-300">{item.name}</div>

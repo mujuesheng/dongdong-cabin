@@ -5402,7 +5402,6 @@ export function PixelOutdoorWorld({
     const lockInfo = getWorldZoneLockInfo('zoo_plaza');
     if (!lockInfo.unlocked) {
       soundEngine.playClick();
-      showLockHintToast(`尚未解锁「404午夜动物园」：${lockInfo.lockReason}`);
       setDialogue({
         speaker: '404 午夜动物园 · 尚未解锁',
         emoji: '◆',
@@ -8640,6 +8639,8 @@ export function PixelOutdoorWorld({
 
       {/* Non-blocking Main Story Lock / Hint Toast Banner (floats cleanly above Station Board & HUD) */}
       {lockHintToast &&
+        !dialogue &&
+        !activeCameo &&
         typeof document !== 'undefined' &&
         createPortal(
           <div

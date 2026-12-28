@@ -1271,7 +1271,7 @@ export const ARC_05_AURORA: StoryRegionArcDef = {
       objectiveLine: '通关《暴风雪山庄》取回协议终止母带，接听来自福瑞夜市的紧急短波并全速返航',
       targetZone: 'aurora',
       targetNpcIds: ['manor', 'npc_xiaoyu', 'cocoa'],
-      targetNpcLabel: '极光雪松镇 · 雪霁极光与紧急急电',
+      targetNpcLabel: '极光雪松镇 · 雪霁极光与紧急短波',
       gate: {
         type: 'instance_cleared',
         instanceId: 'snowstorm_manor',
@@ -1393,7 +1393,7 @@ export const ARC_05_AURORA: StoryRegionArcDef = {
           speakerTitle: '暖雾拉面屋主理人',
           expression: 'surprised',
           backdropOverride: 'zoo_plaza_cursed.webp',
-          chapterBanner: '104.2MHz 紧急急电 · 福瑞夜市',
+          chapterBanner: '104.2MHz 紧急电报 · 福瑞夜市',
           mood: 'tension',
           text: '「滋滋——喂？！{player}？！老崔？！听得见吗？！东东留下字条，一个人进了夜市东边的 404 星海档案室（动物园），说要把协议彻底锁死在自己身上，放大家自由——快回来拦住他！」',
         },

@@ -1027,7 +1027,7 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'sunset') {
         greeting = '夕阳刚落山肚子就准时抗议了～趁夜市晚高峰前抢占吧台头号座位，招牌豚骨加双份叉烧安排上！';
       } else if (timePhase === 'dawn') {
-        greeting = `早呀！别笑我一大早就来拉面馆报道——早汤鲜得很，吃饱了才有力气绕${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}慢悠悠晃一天！`;
+        greeting = `早呀！别笑我一大早就来拉面馆报到——早汤鲜得很，吃饱了才有力气绕${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}慢悠悠晃一天！`;
       }
       if (ach.outerExploreCompletedCount > 0) {
         extra.push(

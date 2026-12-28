@@ -2160,10 +2160,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         s.ballSaveTimer = Math.max(0, s.ballSaveTimer - dt);
       }
 
-      const subDt = dt / SUB_STEPS;
+      const maxSubStepDist = BALL_R * 0.4;
+      const subSteps = Math.max(SUB_STEPS, Math.ceil((MAX_BALL_SPEED * dt) / maxSubStepDist));
+      const subDt = dt / subSteps;
       const tierEnergyBoost = 1 + (s.difficultyTier - 1) * 0.065;
 
-      for (let step = 0; step < SUB_STEPS; step++) {
+      for (let step = 0; step < subSteps; step++) {
         // 1. Advance Flipper Angles & compute angular velocities
         const prevLeft = s.leftFlipperAngle;
         const leftTarget = s.leftFlipperPressed ? LEFT_ACTIVE_ANGLE : LEFT_REST_ANGLE;
@@ -2537,6 +2539,93 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 b.vx += nx * jImp;
                 b.vy += ny * jImp;
               }
+            }
+          }
+        }
+
+        // 4. Hard Post-Collision Containment Guard (anti-tunneling fortress)
+        const archInnerRx = ARCH_RX - BALL_R;
+        const archInnerRy = ARCH_RY - BALL_R;
+        for (const ball of s.balls) {
+          if (ball.y < ARCH_CY) {
+            const ex = (ball.x - ARCH_CX) / archInnerRx;
+            const ey = (ARCH_CY - ball.y) / archInnerRy;
+            const eSq = ex * ex + ey * ey;
+            if (eSq > 1) {
+              const eLen = Math.sqrt(eSq);
+              const px = ex / eLen;
+              const py = ey / eLen;
+              ball.x = ARCH_CX + px * archInnerRx;
+              ball.y = ARCH_CY - py * archInnerRy;
+              // Unit outward normal of inner ellipse in canvas coordinates (+y down)
+              const onx = px / archInnerRx;
+              const ony = -py / archInnerRy;
+              const onLen = Math.hypot(onx, ony);
+              if (onLen > 1e-6) {
+                const nx = onx / onLen;
+                const ny = ony / onLen;
+                const vn = ball.vx * nx + ball.vy * ny;
+                if (vn > 0) {
+                  ball.vx -= 1.28 * vn * nx;
+                  ball.vy -= 1.28 * vn * ny;
+                }
+              }
+            }
+            if (ball.inPlayfield && ball.x > CHUTE_DIVIDER_X - BALL_R) {
+              ball.x = CHUTE_DIVIDER_X - BALL_R;
+              if (ball.vx > 0) ball.vx = -ball.vx * 0.55;
+            }
+          } else if (ball.inPlayfield) {
+            if (ball.x < PLAY_LEFT + BALL_R) {
+              ball.x = PLAY_LEFT + BALL_R;
+              if (ball.vx < 0) ball.vx = -ball.vx * 0.55;
+            } else if (ball.x > CHUTE_DIVIDER_X - BALL_R) {
+              ball.x = CHUTE_DIVIDER_X - BALL_R;
+              if (ball.vx > 0) ball.vx = -ball.vx * 0.55;
+            }
+          } else {
+            if (ball.x < CHUTE_DIVIDER_X + BALL_R) {
+              ball.x = CHUTE_DIVIDER_X + BALL_R;
+              if (ball.vx < 0) ball.vx = -ball.vx * 0.45;
+            } else if (ball.x > PLAY_RIGHT - BALL_R) {
+              ball.x = PLAY_RIGHT - BALL_R;
+              if (ball.vx > 0) ball.vx = -ball.vx * 0.45;
+            }
+          }
+
+          // Slingshot hollow-interior ejection guard
+          for (const sling of SLINGSHOTS) {
+            const [top, outerBot, innerBot] = sling.verts;
+            const d1 =
+              (ball.x - outerBot.x) * (top.y - outerBot.y) -
+              (top.x - outerBot.x) * (ball.y - outerBot.y);
+            const d2 =
+              (ball.x - innerBot.x) * (outerBot.y - innerBot.y) -
+              (outerBot.x - innerBot.x) * (ball.y - innerBot.y);
+            const d3 =
+              (ball.x - top.x) * (innerBot.y - top.y) -
+              (innerBot.x - top.x) * (ball.y - top.y);
+            const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+            const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+            if (!(hasNeg && hasPos)) {
+              const hx = innerBot.x - top.x;
+              const hy = innerBot.y - top.y;
+              const hLen = Math.hypot(hx, hy) || 1;
+              let nx = hy / hLen;
+              let ny = -hx / hLen;
+              if ((outerBot.x - top.x) * nx + (outerBot.y - top.y) * ny > 0) {
+                nx = -nx;
+                ny = -ny;
+              }
+              const projT = Math.max(
+                0,
+                Math.min(1, ((ball.x - top.x) * hx + (ball.y - top.y) * hy) / (hLen * hLen))
+              );
+              ball.x = top.x + hx * projT + nx * (BALL_R + 1.5);
+              ball.y = top.y + hy * projT + ny * (BALL_R + 1.5);
+              const ejectSpd = Math.max(380, Math.hypot(ball.vx, ball.vy));
+              ball.vx = nx * ejectSpd;
+              ball.vy = ny * ejectSpd;
             }
           }
         }
@@ -3419,10 +3508,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       >
         {/* Top Bar: Title, 3 Theme Switchers, Coins & Actions */}
         <div
-          className="px-modal-head flex-nowrap gap-2 px-3 py-2"
+          className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3"
         >
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="pinball" size={22} className="!h-8 !w-8 shrink-0" />
+            <PixelArcadeCartridgeIcon id="pinball" size={22} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               霓虹弹珠台
             </h2>
@@ -3432,7 +3521,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           </div>
 
           {/* 3 Table Theme Selector Pills */}
-          <div className="flex shrink-0 items-center gap-0.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-0.5">
+          <div className="hidden shrink-0 items-center gap-0.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-0.5 sm:flex">
             {THEME_LIST.map((t) => {
               const selected = t.id === themeId;
               return (
@@ -3458,8 +3547,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           </div>
 
           {/* Wallet + Controls */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="px-plate hidden shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={13} />
               <span>{walletCoins}</span>
             </div>
@@ -3467,7 +3556,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               type="button"
               onClick={togglePause}
               disabled={hud.phase === 'gameover'}
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
@@ -3484,7 +3573,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             <button
               type="button"
               onClick={restartGame}
-              className="px-btn px-btn-icon shrink-0"
+              className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重开一局 (暂停/结算时 R 重开)"
             >
               <RotateCcw className="h-3.5 w-3.5" />

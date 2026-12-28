@@ -509,7 +509,7 @@ export const ARC_04_MAPLE: StoryRegionArcDef = {
       locationLabel: '赤枫古镇 · 柿漆油纸伞坊',
       backdrop: 'inst_maple_umbrella_workshop.webp',
       synopsis:
-        '在柿漆幽香弥漫的老伞坊里，油纸君与绯樱打开了封存七年的九十九灯记念暗柜。亲手拨齐九宫竹芯灯匣的机械联动后，第三份卷宗重见天日——里面躺着一张未被刀片刮损的八年前全镇合影原片，以及 K404 的 43/44 号调度名册。',
+        '在柿漆幽香弥漫的老伞坊里，油纸君与绯樱打开了封存七年的九十九灯纪念暗柜。亲手拨齐九宫竹芯灯匣的机械联动后，第三份卷宗重见天日——里面躺着一张未被刀片刮损的八年前全镇合影原片，以及 K404 的 43/44 号调度名册。',
       objectiveLine: '前往赤枫古镇油纸伞坊，拨开九宫竹芯灯匣，取出第三份封存卷宗',
       targetZone: 'maple_town',
       targetNpcIds: ['npc_raccoon'],

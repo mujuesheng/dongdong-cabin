@@ -6386,7 +6386,7 @@ function getBaseNpcDialoguePool(
           actionKey: 'arcade',
         },
         {
-          text: '夜市霓虹亮起来就是我们的主场！左边是拉面店长的豚骨拉面馆（溟溯几乎天天来报道！），中间是风语酒馆和 RF 的星穹魔导屋，逛一整晚都不腻！',
+          text: '夜市霓虹亮起来就是我们的主场！左边是拉面店长的豚骨拉面馆（溟溯几乎天天来报到！），中间是风语酒馆和 RF 的星穹魔导屋，逛一整晚都不腻！',
           actionLabel: '打开像素电玩城',
           actionKey: 'arcade',
         },

@@ -295,7 +295,7 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
   },
   ramen_interior: {
     id: 'ramen_interior',
-    name: '福瑞夜市 · 拉面蓝熊猫拉面馆',
+    name: '福瑞夜市 · 蓝熊猫拉面馆',
     shortName: '拉面馆',
     returnZoneLabel: '返回福瑞夜市',
     emoji: '◆',

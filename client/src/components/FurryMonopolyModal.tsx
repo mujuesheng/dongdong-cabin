@@ -2752,12 +2752,15 @@ export function FurryMonopolyModal({
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Compact Single-Line Header Bar */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex items-center gap-2 min-w-0">
-            <PixelArcadeCartridgeIcon id="monopoly" size={24} className="!h-8 !w-8 shrink-0" />
+            <PixelArcadeCartridgeIcon id="monopoly" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
               <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
-                福瑞大富翁 · {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记
+                福瑞大富翁
+                <span className="hidden sm:inline">
+                  {' '}· {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记
+                </span>
               </h2>
               {game.phase !== 'lobby' && (
                 <span className="px-badge hidden md:inline-flex items-center gap-1 text-[11px] shrink-0 whitespace-nowrap">
@@ -2767,7 +2770,7 @@ export function FurryMonopolyModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 flex-nowrap">
             <button
               type="button"
               onClick={(e) => {
@@ -2775,15 +2778,18 @@ export function FurryMonopolyModal({
                 toggleFastMode();
               }}
               aria-pressed={fastMode}
-              className={`px-btn text-[11px] whitespace-nowrap ${fastMode ? 'px-btn-accent' : ''}`}
+              className={`px-btn text-[11px] whitespace-nowrap max-sm:!px-1.5 ${fastMode ? 'px-btn-accent' : ''}`}
               title="回合加速开关：切换 1× / 2× 对手与骰子速度 (快捷键 F)"
             >
               <FastForward className="w-3.5 h-3.5 shrink-0" />
-              <span>{fastMode ? '2× 极速' : '1× 标准'}</span>
+              <span>
+                {fastMode ? '2×' : '1×'}
+                <span className="hidden sm:inline"> {fastMode ? '极速' : '标准'}</span>
+              </span>
             </button>
 
             <div
-              className="px-plate inline-flex items-center gap-1 text-xs text-amber-200 whitespace-nowrap"
+              className="px-plate hidden sm:inline-flex items-center gap-1 text-xs text-amber-200 whitespace-nowrap"
               title="小镇统一蜜罐币余额"
             >
               <PixelUiIcon name="honey" size={13} />

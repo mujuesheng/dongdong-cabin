@@ -2682,7 +2682,8 @@ export function updateAndCheckBossHazards(
   px: number,
   py: number,
   dashInvulnMs: number,
-  roomWidth = 960
+  roomWidth = 960,
+  pogoGraceMs = 0
 ): {
   hit: boolean;
   sourceX: number;
@@ -2810,7 +2811,7 @@ export function updateAndCheckBossHazards(
         hitKind = 'floor_zone';
         sourceX = (h.x1 + h.x2) * 0.5;
       }
-    } else if (h.kind === 'sweeper_wheel') {
+    } else if (h.kind === 'sweeper_wheel' && pogoGraceMs <= 0) {
       if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + 6) {
         hit = true;
         hitKind = 'sweeper_wheel';

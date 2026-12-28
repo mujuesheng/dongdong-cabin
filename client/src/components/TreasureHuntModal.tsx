@@ -368,7 +368,7 @@ export function TreasureHuntModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Strict Single-Line Pixel RPG Header (zero subtitle) */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-2.5 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="map" size={18} />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -387,7 +387,7 @@ export function TreasureHuntModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <span className="px-plate inline-flex items-center gap-1 !py-0.5 text-xs">
+            <span className="px-plate hidden items-center gap-1 !py-0.5 text-xs sm:inline-flex">
               <PixelUiIcon name="trophy" size={12} />
               <span className="tabular-nums">
                 {huntState.solved

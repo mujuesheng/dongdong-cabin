@@ -1088,8 +1088,8 @@ export function GameSettingsModal({
                           <PixelUiIcon name="rain" size={14} />
                           <span>城镇自然环境音</span>
                         </label>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <div className="inline-flex flex-wrap items-center border border-[#d8cebc] bg-[#f8f3e8]">
+                        <div className="flex w-full flex-wrap items-center justify-end gap-1.5 sm:w-auto">
+                          <div className="grid w-full grid-cols-5 divide-x divide-[#d8cebc] border border-[#d8cebc] bg-[#f8f3e8] sm:inline-flex sm:w-auto">
                             {TOWN_AMBIENCE_OPTIONS.map((opt) => {
                               const meta = AMBIENCE_CHIP_META[opt.id];
                               const active = bgmStatus.ambience === opt.id;
@@ -1101,10 +1101,10 @@ export function GameSettingsModal({
                                   aria-pressed={active}
                                   title={opt.desc}
                                   onClick={() => handleSelectAmbience(opt.id)}
-                                  className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 text-xs transition-colors ${
+                                  className={`inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-1 py-1 text-xs transition-colors sm:px-2.5 ${
                                     active
                                       ? 'bg-[#1e6b52] font-semibold text-[#faf6ee]'
-                                      : 'font-medium text-[#5c5346] hover:bg-[#f1eadc] hover:text-[#1f1b16]'
+                                      : 'font-medium text-[#2b241c] hover:bg-[#f1eadc] hover:text-[#1f1b16]'
                                   }`}
                                 >
                                   <PixelUiIcon name={meta.icon} size={12} />
@@ -1584,147 +1584,214 @@ export function GameSettingsModal({
                     <div
                       data-effective-prompt-style={effectiveInputPromptStyle}
                       data-active-controls-column={activeControlsColumn}
-                      className="overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8]"
                     >
-                      <table className="w-full border-collapse text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-[#dfd6c5] bg-[#f1eadc] text-[#1f1b16]">
-                            <th className="px-3.5 py-2.5 font-semibold">操作功能</th>
-                            <th
-                              data-active-column={
-                                activeControlsColumn === 'keyboard' ? 'true' : undefined
-                              }
-                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
-                                activeControlsColumn === 'keyboard'
-                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
-                                  : ''
-                              }`}
-                            >
-                              <span>键鼠操作</span>
-                              {activeControlsColumn === 'keyboard' && (
-                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
-                                  当前
-                                </span>
-                              )}
-                            </th>
-                            <th
-                              data-active-column={
-                                activeControlsColumn === 'xbox' ? 'true' : undefined
-                              }
-                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
-                                activeControlsColumn === 'xbox'
-                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
-                                  : ''
-                              }`}
-                            >
-                              <span>Xbox</span>
-                              {activeControlsColumn === 'xbox' && (
-                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
-                                  当前
-                                </span>
-                              )}
-                            </th>
-                            <th
-                              data-active-column={
-                                activeControlsColumn === 'playstation' ? 'true' : undefined
-                              }
-                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
-                                activeControlsColumn === 'playstation'
-                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
-                                  : ''
-                              }`}
-                            >
-                              <span>PlayStation</span>
-                              {activeControlsColumn === 'playstation' && (
-                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
-                                  当前
-                                </span>
-                              )}
-                            </th>
-                            <th
-                              data-active-column={
-                                activeControlsColumn === 'switch' ? 'true' : undefined
-                              }
-                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
-                                activeControlsColumn === 'switch'
-                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
-                                  : ''
-                              }`}
-                            >
-                              <span>Switch</span>
-                              {activeControlsColumn === 'switch' && (
-                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
-                                  当前
-                                </span>
-                              )}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#ebe3d5]">
-                          {UNIFIED_CONTROLS_TABLE.map((row, idx) => {
-                            const isOdd = idx % 2 === 1;
-                            const activeCellBg = isOdd ? 'bg-[#e6f2ec]' : 'bg-[#eef6f1]';
-                            return (
-                              <tr
-                                key={row.action}
-                                className={isOdd ? 'bg-[#faf6ee]' : 'bg-[#fffdf8]'}
+                      <div className="hidden overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8] sm:block">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[#dfd6c5] bg-[#f1eadc] text-[#1f1b16]">
+                              <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">操作功能</th>
+                              <th
+                                data-active-column={
+                                  activeControlsColumn === 'keyboard' ? 'true' : undefined
+                                }
+                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                  activeControlsColumn === 'keyboard'
+                                    ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                    : ''
+                                }`}
                               >
-                                <td className="px-3.5 py-2 font-medium text-[#1f1b16]">
-                                  {row.action}
-                                </td>
-                                <td
-                                  data-active-column={
-                                    activeControlsColumn === 'keyboard' ? 'true' : undefined
-                                  }
-                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
-                                    activeControlsColumn === 'keyboard'
-                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
-                                      : 'text-[#4a4238]'
-                                  }`}
+                                <span>键鼠操作</span>
+                                {activeControlsColumn === 'keyboard' && (
+                                  <span className="ml-1.5 inline-block whitespace-nowrap bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                    当前
+                                  </span>
+                                )}
+                              </th>
+                              <th
+                                data-active-column={
+                                  activeControlsColumn === 'xbox' ? 'true' : undefined
+                                }
+                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                  activeControlsColumn === 'xbox'
+                                    ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                    : ''
+                                }`}
+                              >
+                                <span>Xbox</span>
+                                {activeControlsColumn === 'xbox' && (
+                                  <span className="ml-1.5 inline-block whitespace-nowrap bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                    当前
+                                  </span>
+                                )}
+                              </th>
+                              <th
+                                data-active-column={
+                                  activeControlsColumn === 'playstation' ? 'true' : undefined
+                                }
+                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                  activeControlsColumn === 'playstation'
+                                    ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                    : ''
+                                }`}
+                              >
+                                <span>PlayStation</span>
+                                {activeControlsColumn === 'playstation' && (
+                                  <span className="ml-1.5 inline-block whitespace-nowrap bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                    当前
+                                  </span>
+                                )}
+                              </th>
+                              <th
+                                data-active-column={
+                                  activeControlsColumn === 'switch' ? 'true' : undefined
+                                }
+                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                  activeControlsColumn === 'switch'
+                                    ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                    : ''
+                                }`}
+                              >
+                                <span>Switch</span>
+                                {activeControlsColumn === 'switch' && (
+                                  <span className="ml-1.5 inline-block whitespace-nowrap bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                    当前
+                                  </span>
+                                )}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#ebe3d5]">
+                            {UNIFIED_CONTROLS_TABLE.map((row, idx) => {
+                              const isOdd = idx % 2 === 1;
+                              const activeCellBg = isOdd ? 'bg-[#e6f2ec]' : 'bg-[#eef6f1]';
+                              return (
+                                <tr
+                                  key={row.action}
+                                  className={isOdd ? 'bg-[#faf6ee]' : 'bg-[#fffdf8]'}
                                 >
-                                  {row.keyboard}
-                                </td>
-                                <td
-                                  data-active-column={
-                                    activeControlsColumn === 'xbox' ? 'true' : undefined
-                                  }
-                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
-                                    activeControlsColumn === 'xbox'
-                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
-                                      : 'font-medium text-[#1e6b52]'
-                                  }`}
-                                >
-                                  {row.xbox}
-                                </td>
-                                <td
-                                  data-active-column={
-                                    activeControlsColumn === 'playstation' ? 'true' : undefined
-                                  }
-                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
-                                    activeControlsColumn === 'playstation'
-                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
-                                      : 'font-medium text-[#2f5d7c]'
-                                  }`}
-                                >
-                                  {row.playstation}
-                                </td>
-                                <td
-                                  data-active-column={
-                                    activeControlsColumn === 'switch' ? 'true' : undefined
-                                  }
-                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
-                                    activeControlsColumn === 'switch'
-                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
-                                      : 'font-medium text-[#a63434]'
-                                  }`}
-                                >
-                                  {row.switch}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
+                                  <td className="px-3.5 py-2 font-medium text-[#1f1b16]">
+                                    {row.action}
+                                  </td>
+                                  <td
+                                    data-active-column={
+                                      activeControlsColumn === 'keyboard' ? 'true' : undefined
+                                    }
+                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                      activeControlsColumn === 'keyboard'
+                                        ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                        : 'text-[#4a4238]'
+                                    }`}
+                                  >
+                                    {row.keyboard}
+                                  </td>
+                                  <td
+                                    data-active-column={
+                                      activeControlsColumn === 'xbox' ? 'true' : undefined
+                                    }
+                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                      activeControlsColumn === 'xbox'
+                                        ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                        : 'font-medium text-[#1e6b52]'
+                                    }`}
+                                  >
+                                    {row.xbox}
+                                  </td>
+                                  <td
+                                    data-active-column={
+                                      activeControlsColumn === 'playstation' ? 'true' : undefined
+                                    }
+                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                      activeControlsColumn === 'playstation'
+                                        ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                        : 'font-medium text-[#2f5d7c]'
+                                    }`}
+                                  >
+                                    {row.playstation}
+                                  </td>
+                                  <td
+                                    data-active-column={
+                                      activeControlsColumn === 'switch' ? 'true' : undefined
+                                    }
+                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                      activeControlsColumn === 'switch'
+                                        ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                        : 'font-medium text-[#a63434]'
+                                    }`}
+                                  >
+                                    {row.switch}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="space-y-2 sm:hidden">
+                        {UNIFIED_CONTROLS_TABLE.map((row) => {
+                          const platforms: ReadonlyArray<{
+                            id: 'keyboard' | 'xbox' | 'playstation' | 'switch';
+                            label: string;
+                            value: string;
+                            tone: string;
+                          }> = [
+                            { id: 'keyboard', label: '键鼠', value: row.keyboard, tone: 'text-[#4a4238]' },
+                            { id: 'xbox', label: 'Xbox', value: row.xbox, tone: 'text-[#1e6b52]' },
+                            { id: 'playstation', label: 'PS', value: row.playstation, tone: 'text-[#2f5d7c]' },
+                            { id: 'switch', label: 'Switch', value: row.switch, tone: 'text-[#a63434]' },
+                          ];
+                          return (
+                            <div
+                              key={row.action}
+                              className="border border-[#dfd6c5] bg-[#fffdf8] p-2.5"
+                            >
+                              <div className="mb-1.5 border-b border-[#ebe3d5] pb-1.5 text-xs font-semibold text-[#1f1b16]">
+                                {row.action}
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {platforms.map((p) => {
+                                  const isActive = activeControlsColumn === p.id;
+                                  return (
+                                    <div
+                                      key={p.id}
+                                      data-active-column={isActive ? 'true' : undefined}
+                                      className={`border px-2 py-1.5 ${
+                                        isActive
+                                          ? 'border-[#1e6b52] bg-[#e6f2ec]'
+                                          : 'border-[#ebe3d5] bg-[#faf6ee]'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-1 text-[10px]">
+                                        <span
+                                          className={`whitespace-nowrap font-semibold ${
+                                            isActive ? 'text-[#175440]' : 'text-[#5c5346]'
+                                          }`}
+                                        >
+                                          {p.label}
+                                        </span>
+                                        {isActive && (
+                                          <span className="inline-block whitespace-nowrap bg-[#1e6b52] px-1 py-0.5 text-[9px] leading-none font-semibold text-[#faf6ee]">
+                                            当前
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div
+                                        className={`mt-0.5 break-words font-mono text-[11px] leading-snug ${
+                                          isActive
+                                            ? 'font-semibold text-[#175440]'
+                                            : `font-medium ${p.tone}`
+                                        }`}
+                                      >
+                                        {p.value}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                     {!EDITION.isPureGame && (
                       <div className="flex items-center gap-2 border border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2.5 text-xs text-[#5c5346]">
@@ -1743,7 +1810,8 @@ export function GameSettingsModal({
           {/* ==================== Editorial Footer ==================== */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 sm:px-5">
             <span className="truncate text-xs text-[#6b6052]">
-              所有音画设置实时保存 · Alt + Enter 弹窗全屏 · Esc 优先退出全屏再关闭
+              所有音画设置实时保存
+              <span className="hidden sm:inline"> · Alt + Enter 弹窗全屏 · Esc 优先退出全屏再关闭</span>
             </span>
             <button
               type="button"

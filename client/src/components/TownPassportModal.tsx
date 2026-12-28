@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ARCADE_META_UPDATED_EVENT } from '../lib/arcadeMeta';
 import {
   SPECIES_OPTIONS,
@@ -1025,9 +1026,9 @@ export function TownPassportModal({
                 onClick={() => {
                   navTablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
                 }}
-                className="inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:opacity-35"
+                className="inline-flex h-7 w-6 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
               >
-                ‹
+                <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -1243,9 +1244,9 @@ export function TownPassportModal({
                 onClick={() => {
                   navTablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
                 }}
-                className="inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:opacity-35"
+                className="inline-flex h-7 w-6 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
               >
-                ›
+                <ChevronRight className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
               </button>
             </div>
           )}

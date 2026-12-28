@@ -2503,9 +2503,9 @@ export function FurryWhackMoleModal({
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
       >
         {/* Header Bar */}
-        <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-8 !w-8 shrink-0" />
+            <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-amber-200 sm:text-base">
               福瑞像素疾风打地鼠
             </h2>
@@ -2515,8 +2515,8 @@ export function FurryWhackMoleModal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap py-1 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={14} />
               <span className="font-mono">{walletCoins}</span>
             </div>
@@ -2524,7 +2524,7 @@ export function FurryWhackMoleModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
@@ -2549,7 +2549,7 @@ export function FurryWhackMoleModal({
             <button
               type="button"
               onClick={() => startRound()}
-              className="px-btn px-btn-icon shrink-0"
+              className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-4 w-4" />

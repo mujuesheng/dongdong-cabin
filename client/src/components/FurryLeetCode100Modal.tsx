@@ -1431,8 +1431,8 @@ export function FurryLeetCode100Modal({
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
         {/* ==================== HANDCRAFTED OAK HEADER (Game World Identity) ==================== */}
-        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setSidebarOpenMobile((v) => !v)}
@@ -1441,7 +1441,7 @@ export function FurryLeetCode100Modal({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <PixelUiIcon name="keyboard" size={17} />
+            <PixelUiIcon name="keyboard" size={17} className="hidden max-sm:hidden sm:inline-block" />
             <h2
               className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]"
               title="力扣热题 100 · 在线刷题与自动判题工坊"
@@ -1469,7 +1469,7 @@ export function FurryLeetCode100Modal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Session AC Accuracy */}
             <span
               className="hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#f6e6c4]/90 tabular-nums"
@@ -1483,7 +1483,7 @@ export function FurryLeetCode100Modal({
 
             {/* Geek Rank & AC Streak */}
             <div
-              className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold tabular-nums text-[#fde6a8] whitespace-nowrap"
+              className="hidden sm:inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold tabular-nums text-[#fde6a8] whitespace-nowrap"
               title={`极客段位：Lv.${geekRank.level} ${geekRank.title} · 历史最高 AC 连胜 ${save.bestAcStreak ?? 0} 题`}
             >
               <PixelUiIcon name={geekRank.icon} size={13} />

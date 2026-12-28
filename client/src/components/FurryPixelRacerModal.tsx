@@ -3023,7 +3023,7 @@ export function FurryPixelRacerModal({
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
       >
         {/* Header Bar */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="racer" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate text-sm font-black tracking-wide text-cyan-200 sm:text-base">
@@ -3037,8 +3037,8 @@ export function FurryPixelRacerModal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="px-plate hidden py-1 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={14} />
               <span className="font-mono">{walletCoins}</span>
             </div>
@@ -3049,7 +3049,7 @@ export function FurryPixelRacerModal({
                 toggleAutoCruise();
               }}
               data-active={autoCruise ? 'true' : undefined}
-              className={`px-btn shrink-0 px-2 py-1 text-[11px] ${autoCruise ? 'px-btn-accent' : ''}`}
+              className={`px-btn hidden shrink-0 px-2 py-1 text-[11px] sm:inline-flex ${autoCruise ? 'px-btn-accent' : ''}`}
               title="切换自动油门辅助（开启后自动加速，也可随时用 W/↑ 或 S/↓ 控制）"
             >
               巡航:{autoCruise ? '开' : '关'}
@@ -3061,7 +3061,7 @@ export function FurryPixelRacerModal({
                 togglePause();
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
+              className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               title="暂停 / 继续 (P)"
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -3084,7 +3084,7 @@ export function FurryPixelRacerModal({
                 e.currentTarget.blur();
                 startRace();
               }}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon hidden sm:inline-flex"
               title="重新发车"
             >
               <RotateCcw className="h-4 w-4" />

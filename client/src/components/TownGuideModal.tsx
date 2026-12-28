@@ -440,7 +440,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   ramen_interior: {
     badge: '可进建筑',
-    tagline: '福瑞夜市 · 拉面蓝熊猫拉面馆内部',
+    tagline: '福瑞夜市 · 蓝熊猫拉面馆内部',
     highlights: ['拜访蓝熊猫店长「拉面」与赤狐主厨「阿焰」领每日欢迎礼', '吧台嗦热腾腾豚骨拉面（每日赏金）+ 现摇波霸奶茶', '暖红灯笼角落伴随夜市轻音乐随节拍摇摆'],
     accentBorder: 'border-amber-700/50',
     accentBg: 'bg-amber-100/85',

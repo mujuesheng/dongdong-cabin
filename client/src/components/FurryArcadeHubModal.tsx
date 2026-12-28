@@ -1089,8 +1089,8 @@ export function FurryArcadeHubModal({
             className="px-modal max-h-[94dvh] w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
           >
             {/* Handcrafted Oak Header */}
-            <div className="px-modal-head flex-nowrap px-3.5 py-2 sm:px-5 sm:py-2 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-              <div className="flex min-w-0 items-center gap-2">
+            <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-5 sm:py-2 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                 <PixelUiIcon name="arcade" size={18} />
                 <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base [@media(max-height:540px)]:text-sm">
                   福瑞像素游艺厅
@@ -1109,7 +1109,7 @@ export function FurryArcadeHubModal({
                     结算 +{arcadeBonusPct}%
                   </span>
                 )}
-                <span className="px-plate inline-flex items-center gap-1 tabular-nums">
+                <span className="px-plate hidden sm:inline-flex items-center gap-1 tabular-nums">
                   <PixelUiIcon name="honey" size={13} />
                   <span>{coins}</span>
                 </span>

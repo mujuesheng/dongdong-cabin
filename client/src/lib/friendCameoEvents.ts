@@ -298,7 +298,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
     clueHint: '在极光雪松镇与漫步雪原的萧羽畅聊，感受雪镇与极光交织的静谧。',
     primaryFriendId: 'xiaoyu',
     icon: 'star',
-    summary: '萧羽在极光雪松镇仰望绿色极光帷幕，与你约定下一次冒险的下一站。',
+    summary: '萧羽在极光雪松镇仰望绿色极光帷幕，与你约定冒险的下一站。',
     defaultLines: [
       {
         speakerId: 'xiaoyu',

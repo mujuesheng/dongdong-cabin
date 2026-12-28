@@ -68,7 +68,7 @@ export const TREASURE_CLUES: readonly TreasureClueDef[] = [
     symbol: '◈',
     zoneName: '福瑞夜市',
     title: '拉面馆灯谜竹签',
-    hint: '逛逛福瑞夜市的拉面蓝熊猫拉面馆，蓝熊猫店长「拉面」与赤狐主厨「阿焰」在竹签里藏了秘密…',
+    hint: '逛逛福瑞夜市的蓝熊猫拉面馆，蓝熊猫店长「拉面」与赤狐主厨「阿焰」在竹签里藏了秘密…',
     clueText: '铭文③：在温暖的「◈ 夜市灯火」下歇脚集齐星辉（序列第 3 位）',
   },
   {

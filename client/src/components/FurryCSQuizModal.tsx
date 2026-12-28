@@ -2700,8 +2700,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Handcrafted Oak Header */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <PixelUiIcon name="arcade" size={18} />
             <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
               {EDITION.isPureGame ? '福瑞计科' : '东东计科'} · 福瑞刷题擂台
@@ -2711,7 +2711,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span
               className="hidden md:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#f6e6c4]/90 tabular-nums"
               title={`本次打开擂台累计作答 ${sessionAnswered} 题，答对 ${sessionCorrect} 题（正确率 ${sessionAccuracyPct}%）`}
@@ -2732,10 +2732,12 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   questionAnsweredRef.current = false;
                   setPhase('lobby');
                 }}
-                className="px-btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs"
+                aria-label="返回选科大厅"
+                title="返回选科大厅"
+                className="px-btn shrink-0 whitespace-nowrap max-sm:!px-1.5 sm:!px-2.5 !py-1 text-xs"
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                <span>选科大厅</span>
+                <span className="hidden sm:inline">选科大厅</span>
               </button>
             )}
 

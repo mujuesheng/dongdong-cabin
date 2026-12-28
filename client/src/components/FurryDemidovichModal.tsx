@@ -1112,8 +1112,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         />
 
         {/* ============================ HANDCRAFTED OAK HEADER ============================ */}
-        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1130,7 +1130,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <PanelLeftOpen className="h-4 w-4" />
               )}
             </button>
-            <PixelUiIcon name="book" size={17} />
+            <PixelUiIcon name="book" size={17} className="hidden max-sm:hidden sm:inline-block" />
             <h2
               className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]"
               title="吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅"
@@ -1154,7 +1154,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Session Grading Accuracy */}
             <span
               className="hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#f6e6c4]/90 tabular-nums"
@@ -1176,7 +1176,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
             {/* Honey Coins Plate */}
             <div
-              className="px-plate inline-flex shrink-0 items-center gap-1 text-[11px] tabular-nums whitespace-nowrap"
+              className="px-plate hidden sm:inline-flex shrink-0 items-center gap-1 text-[11px] tabular-nums whitespace-nowrap"
               title="首通 +15~35 蜜罐币 · S级 +10 · 连胜 +5~30 · 每日首通 +15 · 复习 +4"
             >
               <PixelUiIcon name="honey" size={13} />
@@ -1191,7 +1191,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   soundEngine.playClick();
                   setSettingsOpen((v) => !v);
                 }}
-                className={`px-btn shrink-0 text-xs whitespace-nowrap ${settingsOpen || aiConfig.mode === 'ai' ? 'px-btn-accent' : ''}`}
+                aria-label="AI 引擎设置"
+                title="AI 引擎设置"
+                className={`px-btn shrink-0 text-xs whitespace-nowrap max-sm:w-[28px] max-sm:!px-0 ${settingsOpen || aiConfig.mode === 'ai' ? 'px-btn-accent' : ''}`}
               >
                 <Settings2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">AI 引擎</span>

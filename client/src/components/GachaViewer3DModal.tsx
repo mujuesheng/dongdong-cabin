@@ -2953,29 +2953,10 @@ export function GachaViewer3DModal({
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] [@media(min-width:768px)_and_(min-height:540px)]:grid-rows-[minmax(0,1fr)] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
           <div className="flex min-h-0 flex-col [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
-            {/* WebGL Viewport */}
-            <div
-              className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1"
-              style={{ background: activeStudio.bgStyle }}
-            >
-              {/* Three.js Canvas Mount */}
-              <div
-                ref={stageRef}
-                className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
-              />
-
-              {/* WebGL Fallback Notice */}
-              {webglError && (
-                <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#15121d]/95 p-6 text-center">
-                  <PixelUiIcon name="sparkle" size={28} />
-                  <p className="mt-2 max-w-md text-xs font-semibold text-rose-300 sm:text-sm">
-                    {webglError}
-                  </p>
-                </div>
-              )}
-
-              {/* Top Stage Overlay Bar: Showroom Lighting Presets + Turntable Controls */}
-              <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-center justify-between gap-1.5">
+            {/* 3D Stage Container (controls docked outside viewport on <md, overlaid on md+) */}
+            <div className="relative flex flex-col md:min-h-0 md:flex-1">
+              {/* Top Stage Control Bar: Showroom Lighting Presets + Turntable Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#141020] px-2 py-1.5 md:pointer-events-none md:absolute md:inset-x-2.5 md:top-2.5 md:z-10 md:border-b-0 md:bg-transparent md:p-0">
                 <div
                   className="pointer-events-auto flex flex-wrap items-center gap-1.5"
                   role="group"
@@ -3058,44 +3039,69 @@ export function GachaViewer3DModal({
                 </div>
               </div>
 
-              {/* Unowned Lock Hint Banner */}
-              {isLocked && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-9 flex justify-center px-4">
-                  <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 border-2 border-amber-400/75 bg-[#120d21]/95 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[3px_3px_0_#090714]">
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <span>
-                      {onOpenGachaMachine
-                        ? '尚未拥有 · 抽盲盒解锁此手办'
-                        : '尚未拥有 · 路线：福瑞夜市 → 风语酒馆 → 幸运扭蛋机'}
-                    </span>
-                    {onOpenGachaMachine && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          onClose();
-                          onOpenGachaMachine();
-                        }}
-                        className="px-btn px-btn-accent !min-h-0 !px-2.5 !py-0.5 !text-[11px]"
-                      >
-                        <PixelUiIcon name="fortune" size={12} />
-                        <span>前往扭蛋机抽盲盒</span>
-                      </button>
-                    )}
+              {/* WebGL Viewport */}
+              <div
+                className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1"
+                style={{ background: activeStudio.bgStyle }}
+              >
+                {/* Three.js Canvas Mount */}
+                <div
+                  ref={stageRef}
+                  className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
+                />
+
+                {/* WebGL Fallback Notice */}
+                {webglError && (
+                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#15121d]/95 p-6 text-center">
+                    <PixelUiIcon name="sparkle" size={28} />
+                    <p className="mt-2 max-w-md text-xs font-semibold text-rose-300 sm:text-sm">
+                      {webglError}
+                    </p>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Claimed Set Bonus Floating Toast */}
-              {setBonusToast && (
-                <div className="pointer-events-none absolute right-2.5 bottom-2 z-20 border-2 border-amber-300 bg-[#2b1f47]/95 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_#090714]">
-                  {setBonusToast}
-                </div>
-              )}
+                {/* Unowned Lock Hint Banner */}
+                {isLocked && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center px-4 md:bottom-9">
+                    <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 border-2 border-amber-400/75 bg-[#120d21]/95 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[3px_3px_0_#090714]">
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                      <span>
+                        {onOpenGachaMachine
+                          ? '尚未拥有 · 抽盲盒解锁此手办'
+                          : '尚未拥有 · 路线：福瑞夜市 → 风语酒馆 → 幸运扭蛋机'}
+                      </span>
+                      {onOpenGachaMachine && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            onClose();
+                            onOpenGachaMachine();
+                          }}
+                          className="px-btn px-btn-accent !min-h-0 !px-2.5 !py-0.5 !text-[11px]"
+                        >
+                          <PixelUiIcon name="fortune" size={12} />
+                          <span>前往扭蛋机抽盲盒</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
-              {/* Bottom-left Interaction Hint */}
-              <div className="pointer-events-none absolute bottom-2 left-2.5 border-2 border-[var(--px-ink)] bg-[#120d21]/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">
-                拖拽 360° 旋转 · 上下俯仰 · 滚轮/双指缩放 · R 重置视角
+                {/* Claimed Set Bonus Floating Toast */}
+                {setBonusToast && (
+                  <div className="pointer-events-none absolute right-2.5 bottom-2 z-20 border-2 border-amber-300 bg-[#2b1f47]/95 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_#090714]">
+                    {setBonusToast}
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Interaction Hint (in-flow strip on <md, bottom-left overlay on md+) */}
+              <div className="border-t-2 border-[var(--px-ink)] bg-[#120d21] px-2.5 py-1 text-center text-[11px] font-bold text-stone-200 md:pointer-events-none md:absolute md:bottom-2 md:left-2.5 md:z-10 md:border-2 md:bg-[#120d21]/90 md:py-0.5 md:text-left">
+                <span className="md:hidden">拖拽旋转 · 双指缩放</span>
+                <span className="hidden md:inline">
+                  拖拽 360° 旋转 · 上下俯仰 · 滚轮/双指缩放 · R 重置视角
+                </span>
               </div>
             </div>
 

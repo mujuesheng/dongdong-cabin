@@ -422,13 +422,23 @@ function renderIconGlyph(name: PixelUiIconName): React.ReactNode {
     case 'winter':
       return (
         <>
-          <rect x="7" y="1" width="2" height="14" fill="#bae6fd" />
-          <rect x="1" y="7" width="14" height="2" fill="#bae6fd" />
-          <rect x="3" y="3" width="2" height="2" fill="#e0f2fe" />
-          <rect x="11" y="3" width="2" height="2" fill="#e0f2fe" />
-          <rect x="3" y="11" width="2" height="2" fill="#e0f2fe" />
-          <rect x="11" y="11" width="2" height="2" fill="#e0f2fe" />
-          <rect x="6" y="6" width="4" height="4" fill="#ffffff" />
+          <rect x="6" y="0" width="4" height="16" fill="#1e3a5f" />
+          <rect x="0" y="6" width="16" height="4" fill="#1e3a5f" />
+          <rect x="2" y="2" width="4" height="4" fill="#0c4a6e" />
+          <rect x="10" y="2" width="4" height="4" fill="#0c4a6e" />
+          <rect x="2" y="10" width="4" height="4" fill="#0c4a6e" />
+          <rect x="10" y="10" width="4" height="4" fill="#0c4a6e" />
+          <rect x="5" y="5" width="6" height="6" fill="#1e3a5f" />
+          <rect x="7" y="1" width="2" height="14" fill="#38bdf8" />
+          <rect x="1" y="7" width="14" height="2" fill="#38bdf8" />
+          <rect x="3" y="3" width="2" height="2" fill="#38bdf8" />
+          <rect x="11" y="3" width="2" height="2" fill="#38bdf8" />
+          <rect x="3" y="11" width="2" height="2" fill="#38bdf8" />
+          <rect x="11" y="11" width="2" height="2" fill="#38bdf8" />
+          <rect x="6" y="6" width="4" height="4" fill="#38bdf8" />
+          <rect x="7" y="7" width="2" height="2" fill="#e0f2fe" />
+          <rect x="7" y="2" width="1" height="2" fill="#e0f2fe" />
+          <rect x="2" y="7" width="2" height="1" fill="#e0f2fe" />
         </>
       );
 

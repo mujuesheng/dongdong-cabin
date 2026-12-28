@@ -8071,14 +8071,13 @@ export function HollowDungeonGame({
             spawnText(en.x, en.y - en.h - 14, '星核护盾', '#38bdf8');
           }
         }
-        // Phase-gate clamp: prevent single hit from skipping clean across P2 (55%) or P3 (25%)
-        const curRatio = en.hp / Math.max(1, en.maxHp);
-        const p2Floor = Math.ceil(en.maxHp * 0.545);
-        const p3Floor = Math.ceil(en.maxHp * 0.245);
-        if (en.bossRuntime.phase === 1 && curRatio > 0.55 && en.hp - dmg < p2Floor) {
-          dmg = Math.max(1, Math.round((en.hp - p2Floor) * 10) / 10);
-        } else if (en.bossRuntime.phase === 2 && curRatio > 0.25 && en.hp - dmg < p3Floor) {
-          dmg = Math.max(1, Math.round((en.hp - p3Floor) * 10) / 10);
+        // Phase-gate clamp: prevent single or same-frame multi-hit bursts from skipping clean across P2 (55%) or P3 (25%)
+        const p2Floor = Math.floor(en.maxHp * 0.545);
+        const p3Floor = Math.floor(en.maxHp * 0.245);
+        if (en.bossRuntime.phase === 1 && en.hp - dmg < p2Floor) {
+          dmg = Math.max(0, Math.round((en.hp - p2Floor) * 10) / 10);
+        } else if (en.bossRuntime.phase === 2 && en.hp - dmg < p3Floor) {
+          dmg = Math.max(0, Math.round((en.hp - p3Floor) * 10) / 10);
         }
       }
 
@@ -14958,6 +14957,8 @@ export function HollowDungeonGame({
         if (label && label.length <= 6) spawnText(sim.px, sim.py - 50, label, '#7dd3fc');
       };
 
+      let arenaResetDuringTick = false;
+
       const hurtPlayer = (
         sourceX: number,
         isParkourHazard = false,
@@ -15075,12 +15076,16 @@ export function HollowDungeonGame({
             // Instant zero-friction Hollow-Knight radiant practice retry with lethal cause + counterplay tip!
             const duel = hallOfGodsRef.current;
             startHallOfGodsDuel(classRef.current, duel.biomeId, activeBindingsRef.current, duel.setup);
+            sim.invulnMs = Math.max(sim.invulnMs, 600);
+            arenaResetDuringTick = true;
             if (deathCause) {
               showLootBanner(`致命一击：${deathCause.title}`, `破招提示：${deathCause.tip}`);
             }
           } else if (bossRushRef.current.active) {
             sim.soul = Math.min(getBindingRules().maxSoulCap, 100);
             loadBossRushRound(bossRushRef.current.round);
+            sim.invulnMs = Math.max(sim.invulnMs, 600);
+            arenaResetDuringTick = true;
             spawnRing(sim.px, sim.py - 16, 48, '#f59e0b', 320);
             spawnText(sim.px, sim.py - 46, '车轮战重聚 · 满血再战当前首领!', '#fde047', true);
             if (deathCause) {
@@ -15165,12 +15170,22 @@ export function HollowDungeonGame({
         const spHitH = sp.dir === 'down' ? Math.max(4, sp.h - 5) : sp.h - 3;
         if (aabbOverlap(sim.px - 5, sim.py - 23, 10, 21, sp.x + 3, spHitY, sp.w - 6, spHitH)) {
           hurtPlayer(sp.x + sp.w / 2, true, undefined, '尖刺陷阱');
+          if (arenaResetDuringTick) {
+            renderFrame(now);
+            scheduleNextFrame();
+            return;
+          }
         }
       }
       for (const saw of room.sawblades) {
         const spos = getSawbladePosition(saw, now);
         if (Math.hypot(sim.px - spos.x, sim.py - 16 - spos.y) < saw.radius + 4) {
           hurtPlayer(spos.x, true, undefined, '旋转锯轮');
+          if (arenaResetDuringTick) {
+            renderFrame(now);
+            scheduleNextFrame();
+            return;
+          }
         }
       }
       if (room.traps) {
@@ -15197,6 +15212,11 @@ export function HollowDungeonGame({
             if (aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, cr.x + 2, cr.y + 4, cr.w - 4, cr.h + 2)) {
               hurtPlayer(cr.x + cr.w / 2, true, undefined, '落石压机');
             }
+          }
+          if (arenaResetDuringTick) {
+            renderFrame(now);
+            scheduleNextFrame();
+            return;
           }
         }
       }
@@ -15431,6 +15451,11 @@ export function HollowDungeonGame({
               en.kind === 'boss' ? 'boss_body' : undefined,
               en.biomeBoss?.name ?? en.displayName
             );
+            if (arenaResetDuringTick) {
+              renderFrame(now);
+              scheduleNextFrame();
+              return;
+            }
           }
         } else if (
           !en.isTrainingDummy &&
@@ -15463,7 +15488,8 @@ export function HollowDungeonGame({
           sim.px,
           sim.py,
           sim.dashInvulnMs,
-          room.width
+          room.width,
+          sim.pogoGraceMs
         );
         // Apply Gravity Black Hole suction pull via velocity (capped strictly below player walk accel 0.88 & gravity 0.36 so player can always out-walk/fall out!)
         if ((hzHit.pullX !== 0 || hzHit.pullY !== 0) && sim.dashMs <= 0) {
@@ -15476,6 +15502,11 @@ export function HollowDungeonGame({
         }
         if (hzHit.hit) {
           hurtPlayer(hzHit.sourceX, false, hzHit.hitKind);
+          if (arenaResetDuringTick) {
+            renderFrame(now);
+            scheduleNextFrame();
+            return;
+          }
         }
       }
       // Relic: Dash Bomb fuse countdown & 78px golden star-bomb detonation!
@@ -16014,6 +16045,11 @@ export function HollowDungeonGame({
               soundEngine.playHit();
               if (Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) < 38) {
                 hurtPlayer(pr.x, false, 'projectile', '爆裂弹幕');
+                if (arenaResetDuringTick) {
+                  renderFrame(now);
+                  scheduleNextFrame();
+                  return;
+                }
               }
             } else {
               soundEngine.playHit();
@@ -16059,6 +16095,11 @@ export function HollowDungeonGame({
             triggerDashDodgeReward(pr.x, pr.y, '闪避');
           } else {
             hurtPlayer(pr.x, false, 'projectile', '敌方弹幕');
+            if (arenaResetDuringTick) {
+              renderFrame(now);
+              scheduleNextFrame();
+              return;
+            }
             if (pr.kind === 'bomb') {
               spawnRing(pr.x, pr.y, 34, '#fb923c', 240);
               spawnParticles(pr.x, pr.y, '#fb923c', 12, 3.2, 0.04);
@@ -16084,12 +16125,22 @@ export function HollowDungeonGame({
             soundEngine.playHit();
             if (Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) < 38) {
               hurtPlayer(pr.x, false, 'projectile', '爆裂弹幕');
+              if (arenaResetDuringTick) {
+                renderFrame(now);
+                scheduleNextFrame();
+                return;
+              }
             }
           } else {
             spawnParticles(pr.x, pr.y, pr.color, 6, 2.0, 0.04);
           }
           pr.life = 0;
         }
+      }
+      if (arenaResetDuringTick) {
+        renderFrame(now);
+        scheduleNextFrame();
+        return;
       }
       if (newlySplitEnemyProjs.length > 0 && sim.enemyProjectiles.length < 85) {
         sim.enemyProjectiles.push(...newlySplitEnemyProjs);
