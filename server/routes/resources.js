@@ -410,13 +410,19 @@ router.delete('/:id', requireAdmin, (req, res) => {
 
   db.prepare('DELETE FROM resources WHERE id = ?').run(id);
 
-  const safeStored = path.basename(existing.stored_name);
-  const filePath = path.join(UPLOADS_DIR, safeStored);
-  if (fs.existsSync(filePath)) {
-    try {
-      fs.unlinkSync(filePath);
-    } catch {
-      // Ignore unlink race
+  if (existing.stored_name) {
+    const sharedFileRef = db
+      .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
+      .get(existing.stored_name);
+    if (!sharedFileRef) {
+      const filePath = path.join(UPLOADS_DIR, path.basename(existing.stored_name));
+      try {
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch {
+        // Ignore unlink race
+      }
     }
   }
 

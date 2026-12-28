@@ -1396,12 +1396,14 @@ export function CommandPaletteModal({
               }}
               placeholder={
                 EDITION.hasStudyFeatures
-                  ? '搜索地点、小游戏、工坊或刷题（支持拼音）...'
-                  : '搜索地点、小游戏、工坊或功能（支持拼音）...'
+                  ? '搜地点、游戏、刷题（支持拼音）'
+                  : '搜地点、游戏、功能（支持拼音）'
               }
               autoComplete="off"
               spellCheck={false}
-              className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] py-2 pr-9 pl-9 text-sm font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)]/75 outline-none focus:bg-[#fffdf6]"
+              className={`w-full border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] py-2 ${
+                query ? 'pr-9' : 'pr-3'
+              } pl-9 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] outline-none focus:bg-[#fffdf6] sm:text-sm`}
             />
             {query && (
               <button

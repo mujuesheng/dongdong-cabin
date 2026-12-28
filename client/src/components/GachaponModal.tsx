@@ -572,6 +572,16 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     [meta]
   );
 
+  const [setsExpanded, setSetsExpanded] = useState<boolean>(
+    () => collectionSetStatus.claimableCount > 0
+  );
+
+  useEffect(() => {
+    if (collectionSetStatus.claimableCount > 0) {
+      setSetsExpanded(true);
+    }
+  }, [collectionSetStatus.claimableCount]);
+
   const handleClaimCollectionSet = useCallback(
     (setId: string, setTitle: string) => {
       const res = claimGachaCollectionSetBonus(setId);
@@ -620,7 +630,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/60"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onPointerDown={(e) => {
         backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -779,8 +789,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   <span className="px-badge text-[10px]">省 5</span>
                 </button>
 
-                <div className="pt-0.5 text-center text-[10px] font-semibold text-amber-200/85">
-                  概率：普通 52% · 稀有 30% · 史诗 14% · 传说 4%
+                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 pt-0.5 text-[10px] font-semibold text-amber-200/85">
+                  <span className="whitespace-nowrap">概率：</span>
+                  <span className="whitespace-nowrap">普通 52%</span>
+                  <span className="whitespace-nowrap">稀有 30%</span>
+                  <span className="whitespace-nowrap">史诗 14%</span>
+                  <span className="whitespace-nowrap">传说 4%</span>
                 </div>
                 <div className="border-2 border-[#593318] bg-[#241019] px-2 py-1 text-center text-[10px] font-black text-[#fde68a]">
                   {allEpicPlusOwned
@@ -791,8 +805,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     ? '传说已集齐'
                     : `传说保底 ${meta.gachaPityLegendary}/${GACHA_PITY_LEGENDARY_THRESHOLD}`}
                 </div>
-                <div className="text-center text-[10px] font-semibold text-amber-100/75">
-                  重复返币：普通 +3 · 稀有 +5 · 史诗 +8 · 传说 +12
+                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-amber-100/75">
+                  <span className="whitespace-nowrap">重复返币：</span>
+                  <span className="whitespace-nowrap">普通 +3</span>
+                  <span className="whitespace-nowrap">稀有 +5</span>
+                  <span className="whitespace-nowrap">史诗 +8</span>
+                  <span className="whitespace-nowrap">传说 +12</span>
                 </div>
               </div>
             </div>
@@ -1182,8 +1200,16 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             </div>
 
             {/* 4 Themed Gachapon Collection Sets Bonus Strip (+315 Coins Total) */}
-            <div className="mt-3 border-2 border-[var(--px-card-border)] bg-[#fff9ea] p-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-3 border-2 border-[var(--px-card-border)] bg-[#fff9ea]">
+              <button
+                type="button"
+                aria-expanded={setsExpanded}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSetsExpanded((prev) => !prev);
+                }}
+                className="flex min-h-[34px] w-full flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-[#fef3c7]/60"
+              >
                 <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="crown" size={14} />
                   <span>主题手办套装赏金</span>
@@ -1200,15 +1226,18 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   ) : (
                     <span>集齐 4 套最高共得 +315 蜜罐币</span>
                   )}
+                  <span className="inline-flex shrink-0 items-center border border-[var(--px-ink)] bg-[#f7e7c4] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
+                    {setsExpanded ? '收起' : '展开'}
+                  </span>
                 </div>
-              </div>
+              </button>
 
               {setBonusToast && (
                 <div
                   key={setBonusToast.id}
                   role="status"
                   aria-live="polite"
-                  className="mt-2 flex items-center justify-between gap-2 border-2 border-[#166534] bg-[#dcfce7] px-2.5 py-1.5 text-xs font-black text-[#14532d]"
+                  className="mx-2.5 mb-2 flex items-center justify-between gap-2 border-2 border-[#166534] bg-[#dcfce7] px-2.5 py-1.5 text-xs font-black text-[#14532d]"
                 >
                   <span className="flex items-center gap-1.5">
                     <PixelUiIcon name="check" size={13} />
@@ -1221,86 +1250,90 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 </div>
               )}
 
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {collectionSetStatus.sets.map((entry) => {
-                  const pct =
-                    entry.totalCount > 0
-                      ? Math.round((entry.ownedCount / entry.totalCount) * 100)
-                      : 0;
-                  return (
-                    <div
-                      key={entry.set.id}
-                      title={`${entry.set.title}：${entry.set.subtitle}`}
-                      className={`flex min-w-0 flex-col justify-between gap-1.5 border-2 p-2 transition-colors ${
-                        entry.claimable
-                          ? 'border-[#b45309] bg-[#fef3c7] shadow-[2px_2px_0_0_#78350f]'
-                          : entry.claimed
-                            ? 'border-[#166534] bg-[#ecfdf5]'
-                            : 'border-[var(--px-card-border)] bg-[#fffdf8]'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-1.5">
-                        <div className="min-w-0">
-                          <div className="truncate text-[11px] font-black text-[var(--px-fg)]">
-                            {entry.set.title}
+              {setsExpanded && (
+                <div className="border-t border-[var(--px-card-border)]/60 p-2.5 pt-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {collectionSetStatus.sets.map((entry) => {
+                      const pct =
+                        entry.totalCount > 0
+                          ? Math.round((entry.ownedCount / entry.totalCount) * 100)
+                          : 0;
+                      return (
+                        <div
+                          key={entry.set.id}
+                          title={`${entry.set.title}：${entry.set.subtitle}`}
+                          className={`flex min-w-0 flex-col justify-between gap-1.5 border-2 p-2 transition-colors ${
+                            entry.claimable
+                              ? 'border-[#b45309] bg-[#fef3c7] shadow-[2px_2px_0_0_#78350f]'
+                              : entry.claimed
+                                ? 'border-[#166534] bg-[#ecfdf5]'
+                                : 'border-[var(--px-card-border)] bg-[#fffdf8]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <div className="min-w-0">
+                              <div className="truncate text-[11px] font-black text-[var(--px-fg)]">
+                                {entry.set.title}
+                              </div>
+                              <div className="mt-0.5 text-[10px] leading-snug font-medium text-[var(--px-muted)]">
+                                {entry.set.subtitle}
+                              </div>
+                            </div>
+                            <span
+                              className="shrink-0 border border-[var(--px-ink)] px-1 py-0.5 font-mono text-[10px] font-black tabular-nums"
+                              style={{
+                                backgroundColor: entry.completed ? '#dcfce7' : '#f7e7c4',
+                                color: entry.completed ? '#14532d' : '#3b210e',
+                              }}
+                            >
+                              {entry.ownedCount}/{entry.totalCount}
+                            </span>
                           </div>
-                          <div className="mt-0.5 line-clamp-1 text-[10px] font-medium text-[var(--px-muted)]">
-                            {entry.set.subtitle}
+
+                          <div className="h-1.5 w-full overflow-hidden border border-[#2a170b]/40 bg-[#e7d6b5]">
+                            <div
+                              className="h-full transition-all duration-300"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: entry.claimed
+                                  ? '#16a34a'
+                                  : entry.set.accentColor,
+                              }}
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1">
+                            {entry.claimed ? (
+                              <span className="inline-flex w-full items-center justify-center gap-1 border border-[#166534] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d] tabular-nums">
+                                <PixelUiIcon name="check" size={11} />
+                                <span>已领 +{entry.set.rewardCoins}</span>
+                                <PixelUiIcon name="honey" size={10} />
+                              </span>
+                            ) : entry.claimable ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleClaimCollectionSet(entry.set.id, entry.set.title)
+                                }
+                                className="px-btn px-btn-accent w-full !py-1 text-[11px] tabular-nums"
+                              >
+                                <PixelUiIcon name="chest" size={12} />
+                                <span>领取 +{entry.set.rewardCoins}</span>
+                                <PixelUiIcon name="honey" size={11} />
+                              </button>
+                            ) : (
+                              <span className="inline-flex w-full items-center justify-center gap-1 border border-[#b89b6e] bg-[#f5e9ce] px-2 py-0.5 text-[10px] font-bold text-[#6b4a23] tabular-nums">
+                                <PixelUiIcon name="honey" size={10} />
+                                <span>集齐赏 +{entry.set.rewardCoins}</span>
+                              </span>
+                            )}
                           </div>
                         </div>
-                        <span
-                          className="shrink-0 border border-[var(--px-ink)] px-1 py-0.5 font-mono text-[10px] font-black tabular-nums"
-                          style={{
-                            backgroundColor: entry.completed ? '#dcfce7' : '#f7e7c4',
-                            color: entry.completed ? '#14532d' : '#3b210e',
-                          }}
-                        >
-                          {entry.ownedCount}/{entry.totalCount}
-                        </span>
-                      </div>
-
-                      <div className="h-1.5 w-full overflow-hidden border border-[#2a170b]/40 bg-[#e7d6b5]">
-                        <div
-                          className="h-full transition-all duration-300"
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: entry.claimed
-                              ? '#16a34a'
-                              : entry.set.accentColor,
-                          }}
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between gap-1">
-                        {entry.claimed ? (
-                          <span className="inline-flex w-full items-center justify-center gap-1 border border-[#166534] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d] tabular-nums">
-                            <PixelUiIcon name="check" size={11} />
-                            <span>已领 +{entry.set.rewardCoins}</span>
-                            <PixelUiIcon name="honey" size={10} />
-                          </span>
-                        ) : entry.claimable ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleClaimCollectionSet(entry.set.id, entry.set.title)
-                            }
-                            className="px-btn px-btn-accent w-full !py-1 text-[11px] tabular-nums"
-                          >
-                            <PixelUiIcon name="chest" size={12} />
-                            <span>领取 +{entry.set.rewardCoins}</span>
-                            <PixelUiIcon name="honey" size={11} />
-                          </button>
-                        ) : (
-                          <span className="inline-flex w-full items-center justify-center gap-1 border border-[#b89b6e] bg-[#f5e9ce] px-2 py-0.5 text-[10px] font-bold text-[#6b4a23] tabular-nums">
-                            <PixelUiIcon name="honey" size={10} />
-                            <span>集齐赏 +{entry.set.rewardCoins}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Selected Shelf Item Detail Banner */}

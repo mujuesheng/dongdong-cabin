@@ -1501,6 +1501,60 @@ function createInitialRuntime(
 // Canvas 2D Crisp Pixel Renderer (100% Zero-Blur!)
 // ---------------------------------------------------------------------------
 
+const RHYTHM_GRAD_CACHE_MAX = 128;
+const rhythmGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedRhythmGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  create: () => CanvasGradient
+): CanvasGradient {
+  let map = rhythmGradCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    rhythmGradCache.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= RHYTHM_GRAD_CACHE_MAX) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  const grad = create();
+  map.set(key, grad);
+  return grad;
+}
+
+function strokeRectFill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  lw: number,
+  color: string
+): void {
+  const t = Math.max(1, Math.round(lw));
+  const half = Math.floor(t / 2);
+  const ox = Math.round(x) - half;
+  const oy = Math.round(y) - half;
+  const ow = Math.round(w) + half * 2;
+  const oh = Math.round(h) + half * 2;
+  if (ow <= 0 || oh <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(ox, oy, ow, t);
+  if (oh > t) {
+    ctx.fillRect(ox, oy + oh - t, ow, t);
+  }
+  const sideH = oh - t * 2;
+  if (sideH > 0) {
+    ctx.fillRect(ox, oy + t, t, sideH);
+    if (ow > t) {
+      ctx.fillRect(ox + ow - t, oy + t, t, sideH);
+    }
+  }
+}
+
 function renderRhythmCanvas(
   ctx: CanvasRenderingContext2D,
   rt: RuntimeEngineState,
@@ -1513,10 +1567,13 @@ function renderRhythmCanvas(
   const beatPulse = Math.pow(1 - beatProgress, 2.4);
 
   // 1. Background gradient sky
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-  bgGrad.addColorStop(0, rt.song.themeBgTop);
-  bgGrad.addColorStop(0.55, rt.song.themeBgMid);
-  bgGrad.addColorStop(1, rt.song.themeBgBot);
+  const bgGrad = getCachedRhythmGrad(ctx, `bg:${rt.song.id}`, () => {
+    const g = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+    g.addColorStop(0, rt.song.themeBgTop);
+    g.addColorStop(0.55, rt.song.themeBgMid);
+    g.addColorStop(1, rt.song.themeBgBot);
+    return g;
+  });
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -1629,9 +1686,7 @@ function renderRhythmCanvas(
     ctx.save();
     ctx.textAlign = 'center';
     rect(ctx, CANVAS_W / 2 - 74, 210, 148, 58, 'rgba(9, 13, 28, 0.86)');
-    ctx.strokeStyle = rt.song.accentHex;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(CANVAS_W / 2 - 74, 210, 148, 58);
+    strokeRectFill(ctx, CANVAS_W / 2 - 74, 210, 148, 58, 2, rt.song.accentHex);
     ctx.font = 'bold 11px monospace';
     ctx.fillStyle = '#cbd5e1';
     ctx.fillText('READY · 准备演奏', CANVAS_W / 2, 230);
@@ -1660,9 +1715,7 @@ function drawMascotPanel(
   const borderColor = isFever
     ? FEVER_RAINBOW[Math.floor(nowMs / 120) % FEVER_RAINBOW.length]
     : 'rgba(148, 163, 184, 0.28)';
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(px, py, pw, ph);
+  strokeRectFill(ctx, px, py, pw, ph, 2, borderColor);
 
   // Header tag
   rect(ctx, px + 8, py + 8, pw - 16, 24, isFever ? 'rgba(236, 72, 153, 0.26)' : 'rgba(30, 41, 59, 0.8)');
@@ -1800,9 +1853,7 @@ function drawMascotPanel(
 
   // Character Nameplate
   rect(ctx, px + 10, py + 306, pw - 20, 26, 'rgba(15, 23, 42, 0.92)');
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(px + 10, py + 306, pw - 20, 26);
+  strokeRectFill(ctx, px + 10, py + 306, pw - 20, 26, 1, 'rgba(148, 163, 184, 0.25)');
   ctx.font = 'bold 12px monospace';
   ctx.fillStyle = '#f8fafc';
   ctx.textAlign = 'center';
@@ -1818,8 +1869,7 @@ function drawMascotPanel(
   ctx.fillText(isFever ? '★ FEVER ×2 激活中!' : `FEVER 充能 (${Math.min(rt.combo, FEVER_COMBO_THRESHOLD)}/${FEVER_COMBO_THRESHOLD})`, meterX, meterY);
 
   rect(ctx, meterX, meterY + 6, meterW, 14, '#0f172a');
-  ctx.strokeStyle = isFever ? '#f472b6' : '#334155';
-  ctx.strokeRect(meterX, meterY + 6, meterW, 14);
+  strokeRectFill(ctx, meterX, meterY + 6, meterW, 14, 1, isFever ? '#f472b6' : '#334155');
   const fillRatio = isFever ? 1 : Math.min(1, rt.combo / FEVER_COMBO_THRESHOLD);
   const fillW = Math.round((meterW - 4) * fillRatio);
   if (fillW > 0) {
@@ -1837,8 +1887,7 @@ function drawMascotPanel(
 
   // Song badge at bottom of left panel
   rect(ctx, px + 10, py + 382, pw - 20, 74, 'rgba(15, 23, 42, 0.85)');
-  ctx.strokeStyle = `${rt.song.accentHex}55`;
-  ctx.strokeRect(px + 10, py + 382, pw - 20, 74);
+  strokeRectFill(ctx, px + 10, py + 382, pw - 20, 74, 1, `${rt.song.accentHex}55`);
   ctx.textAlign = 'center';
   ctx.font = 'bold 12px monospace';
   ctx.fillStyle = '#f8fafc';
@@ -1892,9 +1941,12 @@ function drawNeonHighway(
     // Active key-press / hit beam flash
     const flashIntensity = Math.max(rt.laneFlash[lane], rt.laneDown[lane] ? 0.65 : 0);
     if (flashIntensity > 0.02) {
-      const grad = ctx.createLinearGradient(0, HW_JUDGE_Y, 0, HW_TOP_Y + 80);
-      grad.addColorStop(0, style.rgbaFlash);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      const grad = getCachedRhythmGrad(ctx, `lane:${lane}:${style.rgbaFlash}`, () => {
+        const g = ctx.createLinearGradient(0, HW_JUDGE_Y, 0, HW_TOP_Y + 80);
+        g.addColorStop(0, style.rgbaFlash);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        return g;
+      });
       ctx.globalAlpha = Math.min(1, flashIntensity);
       ctx.fillStyle = grad;
       ctx.fill();
@@ -1966,10 +2018,9 @@ function drawNeonHighway(
 
     // Key legend badge underneath receptor
     const keyBoxY = HW_JUDGE_Y + 19;
-    rect(ctx, Math.round(lb.cx - 18 + shakeX), keyBoxY, 36, 26, pressed ? style.primary : '#111827');
-    ctx.strokeStyle = pressed ? '#ffffff' : style.primary;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(Math.round(lb.cx - 18 + shakeX), keyBoxY, 36, 26);
+    const keyBoxX = Math.round(lb.cx - 18 + shakeX);
+    rect(ctx, keyBoxX, keyBoxY, 36, 26, pressed ? style.primary : '#111827');
+    strokeRectFill(ctx, keyBoxX, keyBoxY, 36, 26, 2, pressed ? '#ffffff' : style.primary);
     ctx.textAlign = 'center';
     ctx.font = '900 15px monospace';
     ctx.fillStyle = pressed ? '#090b16' : style.light;
@@ -2098,19 +2149,23 @@ function drawRightTelemetryPanel(
   const ph = 468;
 
   rect(ctx, px, py, pw, ph, 'rgba(10, 14, 30, 0.78)');
-  ctx.strokeStyle = isFever
-    ? FEVER_RAINBOW[(Math.floor(nowMs / 120) + 3) % FEVER_RAINBOW.length]
-    : 'rgba(148, 163, 184, 0.28)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(px, py, pw, ph);
+  strokeRectFill(
+    ctx,
+    px,
+    py,
+    pw,
+    ph,
+    2,
+    isFever
+      ? FEVER_RAINBOW[(Math.floor(nowMs / 120) + 3) % FEVER_RAINBOW.length]
+      : 'rgba(148, 163, 184, 0.28)'
+  );
 
   const cx = px + pw / 2;
 
   // Score Box
   rect(ctx, px + 10, py + 12, pw - 20, 62, 'rgba(15, 23, 42, 0.9)');
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(px + 10, py + 12, pw - 20, 62);
+  strokeRectFill(ctx, px + 10, py + 12, pw - 20, 62, 1, 'rgba(251, 191, 36, 0.35)');
   ctx.textAlign = 'center';
   ctx.font = 'bold 10px monospace';
   ctx.fillStyle = '#94a3b8';
@@ -2126,8 +2181,7 @@ function drawRightTelemetryPanel(
   const acc = computeAccuracy(rt.perfect, rt.great, rt.good, rt.miss);
   const rank = computeRank(acc);
   rect(ctx, px + 10, py + 84, pw - 20, 74, 'rgba(15, 23, 42, 0.9)');
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-  ctx.strokeRect(px + 10, py + 84, pw - 20, 74);
+  strokeRectFill(ctx, px + 10, py + 84, pw - 20, 74, 1, 'rgba(148, 163, 184, 0.25)');
 
   ctx.textAlign = 'left';
   ctx.font = 'bold 10px monospace';
@@ -2158,8 +2212,7 @@ function drawRightTelemetryPanel(
 
   // Judgment Counts Breakdown
   rect(ctx, px + 10, py + 168, pw - 20, 108, 'rgba(15, 23, 42, 0.9)');
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-  ctx.strokeRect(px + 10, py + 168, pw - 20, 108);
+  strokeRectFill(ctx, px + 10, py + 168, pw - 20, 108, 1, 'rgba(148, 163, 184, 0.25)');
 
   const rows: Array<{ label: string; count: number; color: string }> = [
     { label: 'PERFECT', count: rt.perfect, color: '#fde047' },
@@ -2185,8 +2238,7 @@ function drawRightTelemetryPanel(
   const eqW = pw - 24;
   const eqH = 92;
   rect(ctx, eqX, eqY, eqW, eqH, 'rgba(9, 13, 28, 0.92)');
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
-  ctx.strokeRect(eqX, eqY, eqW, eqH);
+  strokeRectFill(ctx, eqX, eqY, eqW, eqH, 1, 'rgba(56, 189, 248, 0.28)');
 
   ctx.textAlign = 'center';
   ctx.font = 'bold 9px monospace';
@@ -2235,8 +2287,7 @@ function drawRightTelemetryPanel(
   ctx.fillText(`${remainSec}s`, progX + progW, progY);
 
   rect(ctx, progX, progY + 8, progW, 10, '#0f172a');
-  ctx.strokeStyle = '#334155';
-  ctx.strokeRect(progX, progY + 8, progW, 10);
+  strokeRectFill(ctx, progX, progY + 8, progW, 10, 1, '#334155');
   const pFill = Math.round((progW - 2) * progress);
   if (pFill > 0) {
     rect(ctx, progX + 1, progY + 9, pFill, 8, rt.song.accentHex);

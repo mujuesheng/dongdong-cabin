@@ -670,6 +670,20 @@ function buildWaveEnemies(waveNumber: number, allocId: () => number): Enemy[] {
 // Pixel Art Canvas Renderers (ZERO blur shadows!)
 // ---------------------------------------------------------------------------
 
+const spaceInvadersBgGradCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+
+function getCachedSpaceInvadersBgGrad(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let grad = spaceInvadersBgGradCache.get(ctx);
+  if (!grad) {
+    grad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+    grad.addColorStop(0, '#050816');
+    grad.addColorStop(0.52, '#0a0f29');
+    grad.addColorStop(1, '#120b28');
+    spaceInvadersBgGradCache.set(ctx, grad);
+  }
+  return grad;
+}
+
 function drawNebulaAndStars(
   ctx: CanvasRenderingContext2D,
   stars: StarParticle[],
@@ -677,11 +691,7 @@ function drawNebulaAndStars(
   nowSec: number
 ): void {
   // Deep starlight space background gradient
-  const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-  bg.addColorStop(0, '#050816');
-  bg.addColorStop(0.52, '#0a0f29');
-  bg.addColorStop(1, '#120b28');
-  ctx.fillStyle = bg;
+  ctx.fillStyle = getCachedSpaceInvadersBgGrad(ctx);
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
   // Stepped pixel nebula bands (slowly scrolling vertically)

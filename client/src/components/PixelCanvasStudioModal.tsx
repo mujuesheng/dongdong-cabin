@@ -613,12 +613,16 @@ export function PixelCanvasStudioModal({
           ctx.fillRect(x + 2, y + 2, EDITOR_CELL_PX - 4, EDITOR_CELL_PX - 4);
           ctx.globalAlpha = 1;
         }
-        ctx.strokeStyle = primary ? '#3d2210' : '#e11d48';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + 1, y + 1, EDITOR_CELL_PX - 2, EDITOR_CELL_PX - 2);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x + 2.5, y + 2.5, EDITOR_CELL_PX - 5, EDITOR_CELL_PX - 5);
+        ctx.fillStyle = primary ? '#3d2210' : '#e11d48';
+        ctx.fillRect(x, y, EDITOR_CELL_PX, 2);
+        ctx.fillRect(x, y + EDITOR_CELL_PX - 2, EDITOR_CELL_PX, 2);
+        ctx.fillRect(x, y + 2, 2, EDITOR_CELL_PX - 4);
+        ctx.fillRect(x + EDITOR_CELL_PX - 2, y + 2, 2, EDITOR_CELL_PX - 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 2, y + 2, EDITOR_CELL_PX - 4, 1);
+        ctx.fillRect(x + 2, y + EDITOR_CELL_PX - 3, EDITOR_CELL_PX - 4, 1);
+        ctx.fillRect(x + 2, y + 3, 1, EDITOR_CELL_PX - 6);
+        ctx.fillRect(x + EDITOR_CELL_PX - 3, y + 3, 1, EDITOR_CELL_PX - 6);
       };
       drawCursor(hoverCell.col, hoverCell.row, true);
       if (mirrorMode && tool !== 'eyedropper') {
@@ -1298,7 +1302,7 @@ export function PixelCanvasStudioModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 safe-modal-pad"
       role="dialog"
       aria-modal="true"
       aria-label={

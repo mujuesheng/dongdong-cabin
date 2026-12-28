@@ -863,7 +863,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&

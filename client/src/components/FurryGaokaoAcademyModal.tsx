@@ -1688,7 +1688,7 @@ export function FurryGaokaoAcademyModal({
       data-px-theme="cabin"
       className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
-        backdropPointerDownRef.current = e.target === e.currentTarget;
+        backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget && backdropPointerDownRef.current) {

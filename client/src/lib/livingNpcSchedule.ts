@@ -595,7 +595,7 @@ const TAVERN_SEATS = [
   { x: 186, y: 248, facing: 'right' as const, pose: 'hold_item' as const, area: '吧台左座' },
   { x: 256, y: 248, facing: 'left' as const, pose: 'hold_item' as const, area: '吧台右座' },
   { x: 158, y: 298, facing: 'right' as const, pose: 'sit_a' as const, area: '壁炉圆桌' },
-  { x: 424, y: 298, facing: 'left' as const, pose: 'sit_a' as const, area: '中央橡木桌' },
+  { x: 432, y: 298, facing: 'left' as const, pose: 'sit_a' as const, area: '中央橡木桌' },
   { x: 468, y: 274, facing: 'left' as const, pose: 'hold_item' as const, area: '窗边小酌席' },
 ] as const;
 

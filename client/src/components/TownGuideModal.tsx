@@ -1014,7 +1014,7 @@ export function TownGuideModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&

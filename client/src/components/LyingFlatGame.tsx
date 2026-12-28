@@ -7314,15 +7314,15 @@ export function LyingFlatGame({
                 className="pointer-events-none"
               />
 
-              {/* Live 伥鬼 Minion Dots (Violet) */}
+              {/* Live 伥鬼 Minion Dots (Luminous Violet/Lavender) */}
               {hud.radarMinions.map((m) => (
                 <circle
                   key={m.id}
                   cx={m.tx}
                   cy={m.ty}
                   r={0.75}
-                  fill="#a855f7"
-                  stroke="#f5d0fe"
+                  fill="#e879f9"
+                  stroke="#fdf4ff"
                   strokeWidth={0.22}
                   className="pointer-events-none"
                 />
@@ -7348,13 +7348,13 @@ export function LyingFlatGame({
                 />
               </g>
             </svg>
-            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[11px] font-bold text-[var(--px-muted)]">
+            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[11px] font-bold text-slate-100">
               <span className="inline-flex items-center gap-0.5">
                 <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
                 猎梦者
               </span>
-              <span className="inline-flex items-center gap-0.5">
-                <i className="inline-block h-1.5 w-1.5 rounded-full bg-violet-400" />
+              <span className="inline-flex items-center gap-0.5 text-fuchsia-200">
+                <i className="inline-block h-1.5 w-1.5 rounded-full bg-[#e879f9] ring-1 ring-fuchsia-200/70" />
                 伥鬼
               </span>
               <span className="inline-flex items-center gap-0.5">
@@ -8350,7 +8350,7 @@ export function LyingFlatGame({
                       <PixelUiIcon name="map" size={13} />
                       <span>选择宿舍地图</span>
                     </span>
-                    <span className="text-[10.5px] font-semibold text-[var(--px-muted)]">实时预览</span>
+                    <span className="text-[10.5px] font-semibold text-violet-100">实时预览</span>
                   </div>
                   <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                     {DORM_MAPS.map((m) => {
@@ -8367,7 +8367,7 @@ export function LyingFlatGame({
                           className={`px-card flex flex-col justify-between gap-1 px-2 py-1.5 text-left transition ${
                             active
                               ? '!border-emerald-400 brightness-115'
-                              : 'opacity-85 hover:opacity-100 hover:brightness-108'
+                              : '!border-white/25 hover:!border-violet-300/70 hover:brightness-108'
                           }`}
                         >
                           <div className="space-y-0.5">
@@ -8398,7 +8398,7 @@ export function LyingFlatGame({
                               </span>
                               <span className="min-w-0 truncate">{m.name}</span>
                             </div>
-                            <div className="truncate text-[10.5px] leading-tight text-[var(--px-muted)]">
+                            <div className="text-[11px] leading-snug text-slate-200">
                               {m.subtitle}
                             </div>
                           </div>
@@ -8412,14 +8412,14 @@ export function LyingFlatGame({
                                   <span
                                     key={pip}
                                     className={
-                                      pip <= stars ? 'text-amber-300' : 'text-slate-600'
+                                      pip <= stars ? 'text-amber-300' : 'text-slate-400'
                                     }
                                   >
                                     ★
                                   </span>
                                 ))}
                               </span>
-                              <span className={wins > 0 ? 'text-emerald-200' : 'text-[var(--px-muted)]'}>
+                              <span className={wins > 0 ? 'text-emerald-200' : 'text-slate-200'}>
                                 {wins > 0 ? `胜 ${wins} 局` : '待首胜'}
                               </span>
                             </span>
@@ -8427,7 +8427,7 @@ export function LyingFlatGame({
                               className={`font-mono ${
                                 fastestWinSec !== null
                                   ? 'text-amber-200'
-                                  : 'text-[var(--px-muted)]/70'
+                                  : 'text-slate-300'
                               }`}
                             >
                               {fastestWinSec !== null

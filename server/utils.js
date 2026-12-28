@@ -68,8 +68,10 @@ export function classifyFile(ext, mimeType = '') {
 }
 
 export function buildContentDisposition(disposition, filename) {
-  const safeName =
+  const rawSafeName =
     path.basename(String(filename || 'download')).replace(/[\x00-\x1f\x7f"\\]/g, '_') || 'download';
+  const safeName =
+    typeof rawSafeName.toWellFormed === 'function' ? rawSafeName.toWellFormed() : rawSafeName;
   const asciiFallback = safeName.replace(/[^\x20-\x7e]/g, '_') || 'download';
   const encoded = encodeURIComponent(safeName).replace(
     /['()*]/g,
@@ -79,11 +81,11 @@ export function buildContentDisposition(disposition, filename) {
 }
 
 export function sanitizeDownloadFilename(title, ext = '.md') {
-  const cleaned = (title || 'note')
+  const normalized = String(title || 'note')
     .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80);
+    .trim();
+  const cleaned = Array.from(normalized).slice(0, 80).join('').trim();
   const base = cleaned || 'note';
   return base.endsWith(ext) ? base : `${base}${ext}`;
 }

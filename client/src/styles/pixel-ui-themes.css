@@ -851,7 +851,7 @@
   --px-head-bg: #241c42;
   --px-head-fg: #ede9fe;
   --px-fg: #ebe6ff;
-  --px-muted: #9c8fc7;
+  --px-muted: #c4b8ea;
   --px-accent: #22c55e;
   --px-accent-fg: #052611;
   --px-rivet: #f43f5e;
@@ -1375,12 +1375,12 @@
 }
 
 .px-tile-amber { --tile-bg: #f6c953; --tile-bg2: #df9e2c; --tile-hi: #fff2b2; --tile-lo: #9c6211; --tile-fg: #2b1506; }
-.px-tile-emerald { --tile-bg: #3bb873; --tile-bg2: #248f55; --tile-hi: #8cf0b2; --tile-lo: #145732; --tile-fg: #f3fff8; }
-.px-tile-sky { --tile-bg: #4596e8; --tile-bg2: #286ec2; --tile-hi: #9ad2ff; --tile-lo: #164482; --tile-fg: #f5fbff; }
-.px-tile-violet { --tile-bg: #9362e8; --tile-bg2: #6c3ec2; --tile-hi: #cbb0ff; --tile-lo: #422082; --tile-fg: #faf5ff; }
-.px-tile-rose { --tile-bg: #e8587a; --tile-bg2: #c23357; --tile-hi: #ffa6bc; --tile-lo: #7d1833; --tile-fg: #fff5f8; }
-.px-tile-coral { --tile-bg: #eb7e42; --tile-bg2: #c75622; --tile-hi: #ffc299; --tile-lo: #82320e; --tile-fg: #fff9f5; }
-.px-tile-teal { --tile-bg: #2fa8a0; --tile-bg2: #1c7d77; --tile-hi: #85ebe3; --tile-lo: #0f4f4b; --tile-fg: #f0fffd; }
+.px-tile-emerald { --tile-bg: #1b7a46; --tile-bg2: #125c33; --tile-hi: #5fd18e; --tile-lo: #0a3b20; --tile-fg: #f3fff8; }
+.px-tile-sky { --tile-bg: #1e66b8; --tile-bg2: #154b8f; --tile-hi: #73b7ff; --tile-lo: #0d2f5c; --tile-fg: #f5fbff; }
+.px-tile-violet { --tile-bg: #6d3fc4; --tile-bg2: #51289c; --tile-hi: #b594f5; --tile-lo: #311466; --tile-fg: #faf5ff; }
+.px-tile-rose { --tile-bg: #b8254c; --tile-bg2: #91193a; --tile-hi: #f582a0; --tile-lo: #5c0c23; --tile-fg: #fff5f8; }
+.px-tile-coral { --tile-bg: #b54916; --tile-bg2: #8f350d; --tile-hi: #f59c6b; --tile-lo: #5c1f06; --tile-fg: #fff9f5; }
+.px-tile-teal { --tile-bg: #16756f; --tile-bg2: #0f5752; --tile-hi: #66d4cc; --tile-lo: #083633; --tile-fg: #f0fffd; }
 
 .px-tile-emerald,
 .px-tile-sky,
@@ -1404,16 +1404,16 @@
   border: 2px solid #2a170b;
   border-radius: 0;
   color: var(--tk-fg, #fff9ee);
-  background-color: var(--tk-bg, #e85a4f);
+  background-color: var(--tk-bg, #b8322c);
   background-image: linear-gradient(
     180deg,
-    var(--tk-bg, #e85a4f) 0%,
-    var(--tk-bg2, #c23632) 100%
+    var(--tk-bg, #b8322c) 0%,
+    var(--tk-bg2, #91211d) 100%
   );
   box-shadow:
     inset 0 0 0 2px var(--tk-rim, #6b3d1e),
-    inset 0 4px 0 0 var(--tk-hi, #ffa899),
-    inset 0 -5px 0 0 var(--tk-lo, #7d1d1c),
+    inset 0 4px 0 0 var(--tk-hi, #f58982),
+    inset 0 -5px 0 0 var(--tk-lo, #5c1110),
     inset 2px 0 0 0 rgba(255, 255, 255, 0.18),
     inset -2px 0 0 0 rgba(0, 0, 0, 0.22),
     0 4px 0 0 #2a170b;
@@ -1491,29 +1491,29 @@
 
 /* Furry Town Retro Enamel Glazes for Touch Gamepad */
 .px-touch-carmine {
-  --tk-bg: #e6584f;
-  --tk-bg2: #bf3430;
-  --tk-hi: #ffa899;
-  --tk-lo: #751b1a;
-  --tk-rim: #5c2714;
+  --tk-bg: #b8322c;
+  --tk-bg2: #91211d;
+  --tk-hi: #f58982;
+  --tk-lo: #5c1110;
+  --tk-rim: #4a1f10;
   --tk-rivet: #fde047;
   --tk-fg: #fff9f2;
 }
 .px-touch-sky {
-  --tk-bg: #4596e8;
-  --tk-bg2: #286ec2;
-  --tk-hi: #9ad2ff;
-  --tk-lo: #164482;
-  --tk-rim: #1d3c66;
+  --tk-bg: #1e66b8;
+  --tk-bg2: #154b8f;
+  --tk-hi: #73b7ff;
+  --tk-lo: #0d2f5c;
+  --tk-rim: #163052;
   --tk-rivet: #fde68a;
   --tk-fg: #f5fbff;
 }
 .px-touch-berry {
-  --tk-bg: #9362e8;
-  --tk-bg2: #6c3ec2;
-  --tk-hi: #cbb0ff;
-  --tk-lo: #422082;
-  --tk-rim: #351d61;
+  --tk-bg: #6d3fc4;
+  --tk-bg2: #51289c;
+  --tk-hi: #b594f5;
+  --tk-lo: #311466;
+  --tk-rim: #2a1552;
   --tk-rivet: #fde68a;
   --tk-fg: #faf5ff;
 }
@@ -1528,10 +1528,10 @@
   text-shadow: 0 1px 0 rgba(255, 248, 214, 0.72);
 }
 .px-touch-herb {
-  --tk-bg: #3bb873;
-  --tk-bg2: #248f55;
-  --tk-hi: #8cf0b2;
-  --tk-lo: #145732;
+  --tk-bg: #1b7a46;
+  --tk-bg2: #125c33;
+  --tk-hi: #5fd18e;
+  --tk-lo: #0a3b20;
   --tk-fg: #f3fff8;
   text-shadow: 0 1px 0 rgba(14, 24, 16, 0.8);
 }
@@ -1637,6 +1637,11 @@
     inset 0 2px 0 0 var(--px-btn-hi),
     inset 0 -2px 0 0 var(--px-btn-lo),
     0 2px 0 0 var(--px-ink);
+}
+
+[data-px-theme='zhaosheng'] .px-tab:not([data-active='true']) {
+  background-color: #5c4518;
+  background-image: linear-gradient(180deg, #5c4518 0%, #38290d 100%);
 }
 
 /* Compact 16-Bit Pixel Badge / Pill (0px radius, tabular numbers) */
@@ -2688,17 +2693,15 @@
 }
 
 /* Coarse-pointer touch target floor (overrides compact landscape 26px shrink while allowing Tailwind compact overrides) */
-@media (pointer: coarse) {
-  .px-close,
-  .px-btn-icon,
-  .px-fullscreen-btn {
-    min-width: 36px;
-    min-height: 36px;
-  }
-}
-
 @layer components {
   @media (pointer: coarse) {
+    .px-close,
+    .px-btn-icon,
+    .px-fullscreen-btn {
+      min-width: 36px;
+      min-height: 36px;
+    }
+
     .px-btn,
     .px-tab {
       min-height: 36px;

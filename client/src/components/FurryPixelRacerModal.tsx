@@ -863,6 +863,30 @@ function drawPolygon(
   ctx.fill();
 }
 
+const racerSkyGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedRacerSkyGrad(
+  ctx: CanvasRenderingContext2D,
+  cfg: TrackConfig
+): CanvasGradient {
+  let map = racerSkyGradCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    racerSkyGradCache.set(ctx, map);
+  }
+  const key = `sky:${cfg.id}`;
+  let grad = map.get(key);
+  if (!grad) {
+    grad = ctx.createLinearGradient(0, 0, 0, 1);
+    grad.addColorStop(0, cfg.skyTop);
+    grad.addColorStop(0.45, cfg.skyMid);
+    grad.addColorStop(0.82, cfg.skyLow);
+    grad.addColorStop(1, cfg.skyHorizon);
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 function drawSkyAndParallax(
   ctx: CanvasRenderingContext2D,
   cfg: TrackConfig,
@@ -872,14 +896,12 @@ function drawSkyAndParallax(
 ): void {
   const hy = Math.round(clamp(horizonY, 130, 240));
 
-  // Stepped retro sky gradient
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, hy + 16);
-  skyGrad.addColorStop(0, cfg.skyTop);
-  skyGrad.addColorStop(0.45, cfg.skyMid);
-  skyGrad.addColorStop(0.82, cfg.skyLow);
-  skyGrad.addColorStop(1, cfg.skyHorizon);
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, CANVAS_W, hy + 20);
+  // Stepped retro sky gradient (cached unit-height gradient scaled to hy + 16)
+  ctx.save();
+  ctx.scale(1, hy + 16);
+  ctx.fillStyle = getCachedRacerSkyGrad(ctx, cfg);
+  ctx.fillRect(0, 0, CANVAS_W, (hy + 20) / (hy + 16));
+  ctx.restore();
 
   // Subtle retro pixel dither bands in upper sky
   ctx.fillStyle = 'rgba(255,255,255,0.04)';

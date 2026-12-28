@@ -1401,9 +1401,9 @@ export function FurryLeetCode100Modal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1"
+      className="safe-modal-pad fixed inset-0 z-[65] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current && e.target === e.currentTarget;

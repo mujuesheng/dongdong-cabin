@@ -120,7 +120,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
   return (
     <div
       ref={dialogRootRef}
-      className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
+      className="no-print safe-modal-pad fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={title}

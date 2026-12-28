@@ -569,6 +569,28 @@ export function GlobalModalFullscreenEnhancer() {
             } catch {
               // ignore focus errors on restricted elements
             }
+          } else if (remainingTop && remainingTop.isConnected && isModalOverlayVisible(remainingTop)) {
+            const focusables = getFocusableElements(remainingTop);
+            const fallback =
+              focusables.find((el) => !isModalChromeUtilityButton(el)) ??
+              focusables[0] ??
+              null;
+            if (fallback) {
+              try {
+                fallback.focus({ preventScroll: true });
+              } catch {
+                // ignore focus errors on restricted elements
+              }
+            } else {
+              if (!remainingTop.hasAttribute('tabindex')) {
+                remainingTop.tabIndex = -1;
+              }
+              try {
+                remainingTop.focus({ preventScroll: true });
+              } catch {
+                // ignore focus errors on restricted elements
+              }
+            }
           }
         }
       }
@@ -691,14 +713,17 @@ export function GlobalModalFullscreenEnhancer() {
 
       const topOverlay = getTopmostActiveOverlay();
       if (
-        !topOverlay ||
-        !topOverlay.classList.contains('px-modal') ||
-        topOverlay.getAttribute('data-no-fullscreen') === 'true' ||
-        topOverlay.getAttribute('data-keybind-capturing') === 'true' ||
-        Boolean(topOverlay.closest('[data-keybind-capturing="true"]'))
+        topOverlay &&
+        (topOverlay.getAttribute('data-keybind-capturing') === 'true' ||
+          Boolean(topOverlay.closest('[data-keybind-capturing="true"]')))
       ) {
         return;
       }
+
+      const modalOverlay =
+        topOverlay?.getAttribute('aria-modal') === 'false'
+          ? getTopmostActiveOverlay(true)
+          : topOverlay;
 
       if (
         e.altKey &&
@@ -708,25 +733,44 @@ export function GlobalModalFullscreenEnhancer() {
         !e.repeat &&
         e.key === 'Enter'
       ) {
+        if (
+          !modalOverlay ||
+          !modalOverlay.classList.contains('px-modal') ||
+          modalOverlay.getAttribute('data-no-fullscreen') === 'true' ||
+          modalOverlay.getAttribute('data-keybind-capturing') === 'true' ||
+          Boolean(modalOverlay.closest('[data-keybind-capturing="true"]'))
+        ) {
+          return;
+        }
         if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
           return;
         }
-        const isCurrentlyFs = topOverlay.getAttribute('data-px-fullscreen') === 'true';
+        const isCurrentlyFs = modalOverlay.getAttribute('data-px-fullscreen') === 'true';
         if (!isCurrentlyFs) {
-          const rect = topOverlay.getBoundingClientRect();
+          const rect = modalOverlay.getBoundingClientRect();
           if (rect.width < 340 && rect.height < 260) {
             return;
           }
         }
         e.preventDefault();
         e.stopImmediatePropagation();
-        toggleModalFullscreen(topOverlay);
+        toggleModalFullscreen(modalOverlay);
         return;
       }
 
       // Pressing Escape while in fullscreen restores windowed mode first instead of closing the modal,
-      // unless focus is inside an editable input (let input-blur handlers run first).
-      if (e.key === 'Escape' && topOverlay.getAttribute('data-px-fullscreen') === 'true') {
+      // unless focus is inside an editable input (let input-blur handlers run first) or a non-modal popover sits on top.
+      if (
+        e.key === 'Escape' &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        topOverlay &&
+        topOverlay.classList.contains('px-modal') &&
+        topOverlay.getAttribute('data-no-fullscreen') !== 'true' &&
+        topOverlay.getAttribute('data-px-fullscreen') === 'true'
+      ) {
         if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
           return;
         }

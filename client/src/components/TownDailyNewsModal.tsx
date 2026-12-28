@@ -1227,7 +1227,7 @@ export function TownDailyNewsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-1.5 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选'}

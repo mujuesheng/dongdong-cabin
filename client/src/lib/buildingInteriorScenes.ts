@@ -1665,10 +1665,10 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       subLabel: '听风铃声歇歇脚',
       x: 356,
       y: 264,
-      w: 72,
+      w: 58,
       h: 50,
-      tagX: 392,
-      tagY: 256,
+      tagX: 378,
+      tagY: 244,
       walkX: 344,
       walkY: 298,
       accent: '#fde047',
@@ -6323,7 +6323,8 @@ function drawTavernPatron(
   ctx: CanvasRenderingContext2D,
   patron: TavernDynamicPatron,
   timeMs: number,
-  hovered: boolean
+  hovered: boolean,
+  suppressNameplate = false
 ): void {
   // Ground contact shadow
   ctx.fillStyle = 'rgba(18, 12, 8, 0.34)';
@@ -6364,30 +6365,32 @@ function drawTavernPatron(
     rect(ctx, mx - 1, my - 3, 3, 2, '#fef9c3');
   }
 
-  // Compact floating wooden nameplate below feet
-  const label = patron.shortName;
-  ctx.save();
-  ctx.globalAlpha = hovered ? 0.96 : 0.78;
-  ctx.font = hovered
-    ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
-    : 'bold 5.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-  const tw = Math.ceil(ctx.measureText(label).width);
-  const pw = tw + 6;
-  const ph = 8.5;
-  const px0 = Math.round(patron.x - pw / 2);
-  const py0 = Math.round(patron.y + 3);
-  ctx.fillStyle = 'rgba(18, 13, 10, 0.78)';
-  ctx.fillRect(px0, py0, pw, ph);
-  const borderCol = hovered ? '#fde047' : patron.accent;
-  ctx.fillStyle = borderCol;
-  ctx.fillRect(px0, py0, pw, 0.8);
-  ctx.fillRect(px0, py0 + ph - 0.8, pw, 0.8);
-  ctx.fillRect(px0, py0, 0.8, ph);
-  ctx.fillRect(px0 + pw - 0.8, py0, 0.8, ph);
-  ctx.fillStyle = '#fef9c3';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, px0 + 3, py0 + ph / 2 + 0.4);
-  ctx.restore();
+  // Compact floating wooden nameplate below feet (suppressed when overhead interaction prompt is active)
+  if (!suppressNameplate) {
+    const label = patron.shortName;
+    ctx.save();
+    ctx.globalAlpha = hovered ? 0.96 : 0.78;
+    ctx.font = hovered
+      ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
+      : 'bold 5.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const pw = tw + 6;
+    const ph = 8.5;
+    const px0 = Math.round(patron.x - pw / 2);
+    const py0 = Math.round(patron.y + 3);
+    ctx.fillStyle = 'rgba(18, 13, 10, 0.78)';
+    ctx.fillRect(px0, py0, pw, ph);
+    const borderCol = hovered ? '#fde047' : patron.accent;
+    ctx.fillStyle = borderCol;
+    ctx.fillRect(px0, py0, pw, 0.8);
+    ctx.fillRect(px0, py0 + ph - 0.8, pw, 0.8);
+    ctx.fillRect(px0, py0, 0.8, ph);
+    ctx.fillRect(px0 + pw - 0.8, py0, 0.8, ph);
+    ctx.fillStyle = '#fef9c3';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, px0 + 3, py0 + ph / 2 + 0.4);
+    ctx.restore();
+  }
 }
 
 function drawTavernInteriorScene(
@@ -6984,7 +6987,14 @@ export function renderBuildingInteriorScene(
     for (const patron of tavernPatrons) {
       drawables.push({
         y: patron.y,
-        draw: () => drawTavernPatron(ctx, patron, timeMs, hoveredId === patron.id),
+        draw: () =>
+          drawTavernPatron(
+            ctx,
+            patron,
+            timeMs,
+            hoveredId === patron.id,
+            suppressNpcNameplateId === patron.id
+          ),
       });
     }
   }

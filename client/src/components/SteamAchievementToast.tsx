@@ -320,7 +320,7 @@ export function SteamAchievementToast() {
     <div
       role="status"
       aria-live="polite"
-      className="safe-pt pointer-events-none fixed top-2 left-1/2 z-[120] flex w-full max-w-[min(420px,calc(100vw-16px))] sm:max-w-[min(420px,calc(100vw-160px))] -translate-x-1/2 flex-col items-center"
+      className="safe-pb pointer-events-none fixed inset-x-2 bottom-3 z-[120] flex justify-center sm:inset-x-auto sm:right-4 sm:bottom-4 sm:justify-end"
     >
       <button
         key={active.id}
@@ -334,7 +334,7 @@ export function SteamAchievementToast() {
           boxShadow: 'inset 0 0 0 2px #B47A24, 4px 4px 0 #2B1C12',
           borderColor: '#2B1C12',
         }}
-        className="editorial-surface px-toast-rise pointer-events-auto relative w-[min(360px,100%)] overflow-hidden border-[3px] bg-[#FFF8EA] p-3 text-left text-[#2B1C12] transition hover:bg-[#FFFDF6]"
+        className="editorial-surface px-toast-rise pointer-events-auto relative w-[min(340px,100%)] overflow-hidden border-[3px] bg-[#FFF8EA] p-3 text-left text-[#2B1C12] transition hover:bg-[#FFFDF6]"
       >
         {/* Warm-brass corner rivets */}
         <span className="pointer-events-none absolute top-1.5 left-1.5 h-1 w-1 bg-[#B47A24]" />

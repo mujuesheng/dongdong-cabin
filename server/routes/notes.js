@@ -163,7 +163,7 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
   const referencedSet = new Set(referencedIds);
   if (referencedIds.length > 0) {
     const bindStmt = db.prepare(
-      'UPDATE resources SET note_id = ?, is_public = ? WHERE id = ? AND is_inline_asset = 1 AND note_id IS NULL'
+      'UPDATE resources SET note_id = ?, is_public = ? WHERE id = ? AND is_inline_asset = 1 AND note_id IS NULL AND NOT EXISTS (SELECT 1 FROM games g WHERE g.screenshot_resource_id = resources.id)'
     );
     for (const resId of referencedIds) {
       bindStmt.run(noteId, isPublicFlag, resId);

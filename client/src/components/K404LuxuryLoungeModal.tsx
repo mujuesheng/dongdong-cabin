@@ -1708,7 +1708,7 @@ export function K404LuxuryLoungeModal({
     <div
       ref={dialogRootRef}
       data-px-theme="lantern"
-      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/75 p-2 [@media(max-height:660px)]:p-1.5"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
       role="dialog"
       aria-modal="true"
       aria-label="K404 星穹豪华观景车厢"

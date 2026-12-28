@@ -2675,7 +2675,7 @@ export function FurryMonopolyModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&

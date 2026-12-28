@@ -949,6 +949,49 @@ function solveClockworkMod6(
 // HiDPI Laser Ray-Tracing Canvas Subcomponent (Chambers 3 & 6)
 // ---------------------------------------------------------------------------
 
+const DASH_4_14: number[] = [4, 14];
+
+const cipherVaultBgGradCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+const cipherVaultRadialGradCache = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
+
+function getCachedCipherBgGrad(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let grad = cipherVaultBgGradCache.get(ctx);
+  if (!grad) {
+    grad = ctx.createLinearGradient(0, 0, LASER_CANVAS_SIZE, LASER_CANVAS_SIZE);
+    grad.addColorStop(0, '#070918');
+    grad.addColorStop(0.5, '#0d1026');
+    grad.addColorStop(1, '#090b1d');
+    cipherVaultBgGradCache.set(ctx, grad);
+  }
+  return grad;
+}
+
+function getCachedCipherRadialGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  innerRatio: number,
+  stops: readonly (readonly [number, string])[]
+): CanvasGradient {
+  let map = cipherVaultRadialGradCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    cipherVaultRadialGradCache.set(ctx, map);
+  }
+  let grad = map.get(key);
+  if (!grad) {
+    if (map.size > 64) map.clear();
+    grad = ctx.createRadialGradient(0, 0, innerRatio, 0, 0, 1);
+    for (let i = 0; i < stops.length; i++) {
+      grad.addColorStop(stops[i][0], stops[i][1]);
+    }
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 interface LaserCanvasProps {
   level: LaserLevelDef;
   mirrors: Record<string, MirrorSlash>;
@@ -994,11 +1037,7 @@ function LaserPuzzleCanvas({
       const cell = LASER_CANVAS_SIZE / n;
 
       // 1. Midnight alchemy chamber backdrop
-      const bgGrad = ctx.createLinearGradient(0, 0, LASER_CANVAS_SIZE, LASER_CANVAS_SIZE);
-      bgGrad.addColorStop(0, '#070918');
-      bgGrad.addColorStop(0.5, '#0d1026');
-      bgGrad.addColorStop(1, '#090b1d');
-      ctx.fillStyle = bgGrad;
+      ctx.fillStyle = getCachedCipherBgGrad(ctx);
       ctx.fillRect(0, 0, LASER_CANVAS_SIZE, LASER_CANVAS_SIZE);
 
       // Subtle checkerboard stone tiles + brass grout lines
@@ -1057,14 +1096,20 @@ function LaserPuzzleCanvas({
           const cy = p.pos.r * cell + cell * 0.5;
           const rad = cell * 0.38;
 
-          const pGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad * 1.25);
-          pGrad.addColorStop(0, 'rgba(232, 121, 249, 0.72)');
-          pGrad.addColorStop(0.55, 'rgba(139, 92, 246, 0.35)');
-          pGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+          const pR = rad * 1.25;
+          const pGrad = getCachedCipherRadialGrad(ctx, 'portal:violet', 0.06, [
+            [0, 'rgba(232, 121, 249, 0.72)'],
+            [0.55, 'rgba(139, 92, 246, 0.35)'],
+            [1, 'rgba(139, 92, 246, 0)'],
+          ]);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(pR, pR);
           ctx.fillStyle = pGrad;
           ctx.beginPath();
-          ctx.arc(cx, cy, rad * 1.25, 0, Math.PI * 2);
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
 
           // Rotating arcane vortex arcs
           ctx.strokeStyle = '#c084fc';
@@ -1097,14 +1142,20 @@ function LaserPuzzleCanvas({
         const rad = cell * 0.33;
 
         if (isLit) {
-          const rGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, cell * 0.58 * pulse);
-          rGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-          rGrad.addColorStop(0.4, level.receiverGlow);
-          rGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          const rR = cell * 0.58 * pulse;
+          const rGrad = getCachedCipherRadialGrad(ctx, `rec:${level.receiverGlow}`, 0.05, [
+            [0, 'rgba(255, 255, 255, 0.85)'],
+            [0.4, level.receiverGlow],
+            [1, 'rgba(0, 0, 0, 0)'],
+          ]);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(rR, rR);
           ctx.fillStyle = rGrad;
           ctx.beginPath();
-          ctx.arc(cx, cy, cell * 0.58 * pulse, 0, Math.PI * 2);
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         }
 
         // Brass pedestal ring
@@ -1175,7 +1226,7 @@ function LaserPuzzleCanvas({
         ctx.save();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.lineWidth = 2.2;
-        ctx.setLineDash([4, 14]);
+        ctx.setLineDash(DASH_4_14);
         ctx.lineDashOffset = -(t * 58);
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);
@@ -1221,13 +1272,19 @@ function LaserPuzzleCanvas({
         const rBase = cell * 0.34;
 
         // Glow radial behind emitter
-        const eGrad = ctx.createRadialGradient(ex, ey, 2, ex, ey, rBase * 1.45);
-        eGrad.addColorStop(0, level.beamGlow);
-        eGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        const eR = rBase * 1.45;
+        const eGrad = getCachedCipherRadialGrad(ctx, `emit:${level.beamGlow}`, 0.06, [
+          [0, level.beamGlow],
+          [1, 'rgba(0,0,0,0)'],
+        ]);
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.scale(eR, eR);
         ctx.fillStyle = eGrad;
         ctx.beginPath();
-        ctx.arc(ex, ey, rBase * 1.45, 0, Math.PI * 2);
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
 
         // Brass housing
         ctx.fillStyle = '#3b2b16';

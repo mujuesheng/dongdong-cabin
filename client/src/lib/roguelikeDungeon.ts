@@ -18,6 +18,8 @@ import {
   verifyAndPatchVerticalReachability,
 } from './dungeonVerticalRoutes';
 
+const DASH_4_6: number[] = [4, 6];
+
 export type RoomKind =
   | 'start'
   | 'combat'
@@ -3135,7 +3137,7 @@ export function drawSawblade(
     const pulse = 0.4 + 0.35 * Math.sin(now * 0.008 + (saw.phase ?? 0));
     ctx.strokeStyle = `rgba(226, 232, 240, ${pulse.toFixed(2)})`;
     ctx.lineWidth = 1;
-    ctx.setLineDash([4, 6]);
+    ctx.setLineDash(DASH_4_6);
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.lineTo(ex, ey);

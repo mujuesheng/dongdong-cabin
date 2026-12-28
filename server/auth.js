@@ -23,7 +23,9 @@ export function verifySessionToken(token) {
   if (!token || typeof token !== 'string' || !token.includes('.')) {
     return false;
   }
-  const [payloadB64, sig] = token.split('.');
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payloadB64, sig] = parts;
   if (!payloadB64 || !sig) return false;
 
   const expectedSig = signPayload(payloadB64);

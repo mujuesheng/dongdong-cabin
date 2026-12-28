@@ -23,6 +23,10 @@ import {
   type BossRuntimeState,
 } from './dungeonBossEngine';
 
+const DASH_6_4: number[] = [6, 4];
+const DASH_5_4: number[] = [5, 4];
+const DASH_EMPTY: number[] = [];
+
 export type FurryEnemySpecies =
   | 'wolf'
   | 'fox'
@@ -3055,7 +3059,7 @@ export function drawEnemy(
       ctx.save();
       ctx.strokeStyle = en.aiTimer < 180 ? `rgba(255, 255, 255, ${pulse})` : `rgba(244, 63, 94, ${pulse})`;
       ctx.lineWidth = en.aiTimer < 180 ? 2 : 1.5;
-      ctx.setLineDash([6, 4]);
+      ctx.setLineDash(DASH_6_4);
       ctx.beginPath();
       ctx.moveTo(mx, my);
       ctx.lineTo(mx + Math.cos(aimAng) * 260, my + Math.sin(aimAng) * 260);
@@ -3485,7 +3489,7 @@ export function drawEnemyProjectile(
       ctx.globalAlpha = warnBright ? 0.65 : 0.3;
       ctx.strokeStyle = '#09080f';
       ctx.lineWidth = 3;
-      ctx.setLineDash([5, 4]);
+      ctx.setLineDash(DASH_5_4);
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(aimX, aimY);
@@ -3498,7 +3502,7 @@ export function drawEnemyProjectile(
       ctx.moveTo(x, y);
       ctx.lineTo(aimX, aimY);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_EMPTY);
     }
     ctx.globalAlpha = 1;
     ctx.translate(x, y);

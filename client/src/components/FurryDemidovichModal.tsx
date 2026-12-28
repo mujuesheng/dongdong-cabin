@@ -1065,9 +1065,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1"
+      className="safe-modal-pad fixed inset-0 z-[60] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
-        backdropPointerDownRef.current = e.target === e.currentTarget;
+        backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget && backdropPointerDownRef.current) {

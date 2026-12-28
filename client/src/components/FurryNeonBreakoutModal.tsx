@@ -101,6 +101,37 @@ function getCachedBreakoutLinearGrad(
   return grad;
 }
 
+const DASH_4_5: number[] = [4, 5];
+
+const breakoutRadialGradCache = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
+
+function getCachedBreakoutRadialGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  r0: number,
+  r1: number,
+  stops: readonly (readonly [number, string])[]
+): CanvasGradient {
+  let map = breakoutRadialGradCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    breakoutRadialGradCache.set(ctx, map);
+  }
+  let grad = map.get(key);
+  if (!grad) {
+    if (map.size > 128) map.clear();
+    grad = ctx.createRadialGradient(0, 0, r0, 0, 0, r1);
+    for (let i = 0; i < stops.length; i++) {
+      grad.addColorStop(stops[i][0], stops[i][1]);
+    }
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -2772,20 +2803,20 @@ export function FurryNeonBreakoutModal({
           // Shadow Mecha Boss Core with glowing visor eyes & reactor
           const cx = bx + bw / 2;
           const cy = by + bh / 2;
-          // Boss charging aura
+          // Boss charging aura (cached unit-radius radial gradient)
           if (s.bossChargeTime > 0) {
-            const cRad = ctx.createRadialGradient(
-              cx,
-              cy,
-              10,
-              cx,
-              cy,
-              64 + s.bossChargeTime * 22
-            );
-            cRad.addColorStop(0, `rgba(232, 121, 249, ${0.42 * s.bossChargeTime})`);
-            cRad.addColorStop(1, 'rgba(232, 121, 249, 0)');
+            const chargeR = 64 + s.bossChargeTime * 22;
+            const cRad = getCachedBreakoutRadialGrad(ctx, 'boss:charge', 0.14, 1, [
+              [0, 'rgba(232, 121, 249, 1)'],
+              [1, 'rgba(232, 121, 249, 0)'],
+            ]);
+            ctx.save();
+            ctx.globalAlpha *= Math.min(1, 0.42 * s.bossChargeTime);
+            ctx.translate(cx, cy);
+            ctx.scale(chargeR, chargeR);
             ctx.fillStyle = cRad;
-            ctx.fillRect(cx - 90, cy - 50, 180, 100);
+            ctx.fillRect(-90 / chargeR, -50 / chargeR, 180 / chargeR, 100 / chargeR);
+            ctx.restore();
           }
           // Mecha armor plates
           ctx.fillStyle = '#1e1b4b';
@@ -2840,12 +2871,16 @@ export function FurryNeonBreakoutModal({
         const px = drop.x - pw / 2;
         const py = drop.y - ph / 2;
 
-        // Radial glow aura
-        const aura = ctx.createRadialGradient(drop.x, drop.y, 4, drop.x, drop.y, 26);
-        aura.addColorStop(0, meta.glowRgba);
-        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        // Radial glow aura (cached origin-centered gradient)
+        const aura = getCachedBreakoutRadialGrad(ctx, `dropAura:${meta.glowRgba}`, 4, 26, [
+          [0, meta.glowRgba],
+          [1, 'rgba(0,0,0,0)'],
+        ]);
+        ctx.save();
+        ctx.translate(drop.x, drop.y);
         ctx.fillStyle = aura;
-        ctx.fillRect(drop.x - 26, drop.y - 26, 52, 52);
+        ctx.fillRect(-26, -26, 52, 52);
+        ctx.restore();
 
         // Capsule body (cached per context + powerup palette)
         const pGrad = getCachedBreakoutLinearGrad(
@@ -2924,19 +2959,23 @@ export function FurryNeonBreakoutModal({
         ctx.stroke();
       }
 
-      // Paddle underglow gradient
-      const padGlow = ctx.createRadialGradient(
-        px + pw / 2,
-        py + ph / 2,
-        10,
-        px + pw / 2,
-        py + ph / 2,
-        pw * 0.65
-      );
-      padGlow.addColorStop(0, coreGlow);
-      padGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      // Paddle underglow gradient (cached unit-radius radial gradient)
+      const padGlowR = Math.max(1, pw * 0.65);
+      const padGlow = getCachedBreakoutRadialGrad(ctx, `padGlow:${coreGlow}`, 0.14, 1, [
+        [0, coreGlow],
+        [1, 'rgba(0,0,0,0)'],
+      ]);
+      ctx.save();
+      ctx.translate(px + pw / 2, py + ph / 2);
+      ctx.scale(padGlowR, padGlowR);
       ctx.fillStyle = padGlow;
-      ctx.fillRect(px - 18, py - 14, pw + 36, ph + 28);
+      ctx.fillRect(
+        -(pw / 2 + 18) / padGlowR,
+        -(ph / 2 + 14) / padGlowR,
+        (pw + 36) / padGlowR,
+        (ph + 28) / padGlowR
+      );
+      ctx.restore();
 
       // Twin Laser Turrets mounted on paddle shoulders
       if (s.laserTimer > 0) {
@@ -3022,7 +3061,7 @@ export function FurryNeonBreakoutModal({
           ctx.save();
           ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
           ctx.lineWidth = 2;
-          ctx.setLineDash([4, 5]);
+          ctx.setLineDash(DASH_4_5);
           ctx.beginPath();
           ctx.moveTo(ball.x, ball.y);
           ctx.lineTo(

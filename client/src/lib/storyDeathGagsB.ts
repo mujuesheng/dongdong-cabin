@@ -14,6 +14,8 @@ export interface MoshiDeathGagContext {
 const STAGE_W = 640;
 const STAGE_H = 360;
 const OUTLINE = '#120b1e';
+const DASH_5_4: number[] = [5, 4];
+const DASH_EMPTY: number[] = [];
 
 // ============================================================================
 // Low-Level Koi-Density Pixel Helpers
@@ -1215,12 +1217,12 @@ function drawAlmostDone(
   // Dashed measurement line for "2m" breach
   ctx.strokeStyle = '#facc15';
   ctx.lineWidth = 2;
-  ctx.setLineDash([5, 4]);
+  ctx.setLineDash(DASH_5_4);
   ctx.beginPath();
   ctx.moveTo(bx - 66, by + 88);
   ctx.lineTo(bx + 42, by + 88);
   ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.setLineDash(DASH_EMPTY);
   rect(ctx, bx - 66, by + 82, 2, 12, '#facc15');
   rect(ctx, bx + 42, by + 82, 2, 12, '#facc15');
 

@@ -1634,7 +1634,7 @@ export function FishingMiniGameModal({
     <div
       ref={dialogRootRef}
       data-px-theme="seaside"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/60"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}

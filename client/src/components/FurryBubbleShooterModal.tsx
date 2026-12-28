@@ -67,6 +67,33 @@ const CASCADE_BONUS_PER_BUBBLE = 150;
 
 const BEST_STORAGE_KEY = 'dongdong_bubble_best_v1';
 
+const BUBBLE_GRAD_CACHE_MAX = 128;
+const bubbleGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedBubbleGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  create: () => CanvasGradient
+): CanvasGradient {
+  let map = bubbleGradCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    bubbleGradCache.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= BUBBLE_GRAD_CACHE_MAX) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  const grad = create();
+  map.set(key, grad);
+  return grad;
+}
+
+const DASH_4_4 = [4, 4];
+const DASH_EMPTY: number[] = [];
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -847,9 +874,16 @@ function drawBrassCannon(
   ctx.fillRect(nextX - 24, nextY - 22, 48, 44);
   ctx.fillStyle = '#1e1b4b';
   ctx.fillRect(nextX - 22, nextY - 20, 44, 40);
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(nextX - 22, nextY - 20, 44, 40);
+  const bx = Math.round(nextX - 23);
+  const by = Math.round(nextY - 21);
+  const bw = 46;
+  const bh = 42;
+  const bt = 2;
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(bx, by, bw, bt);
+  ctx.fillRect(bx, by + bh - bt, bw, bt);
+  ctx.fillRect(bx, by + bt, bt, bh - bt * 2);
+  ctx.fillRect(bx + bw - bt, by + bt, bt, bh - bt * 2);
 
   drawPixelBubble(ctx, nextX, nextY + 2, nextColor, 14, swapBounce);
 
@@ -2362,10 +2396,17 @@ export function FurryBubbleShooterModal({
       }
 
       // 1. Starlight Night Gradient Background
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      bgGrad.addColorStop(0, theme.bgTop);
-      bgGrad.addColorStop(0.55, theme.bgMid);
-      bgGrad.addColorStop(1, theme.bgBot);
+      const bgGrad = getCachedBubbleGrad(
+        ctx,
+        `${theme.bgTop}|${theme.bgMid}|${theme.bgBot}`,
+        () => {
+          const g = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+          g.addColorStop(0, theme.bgTop);
+          g.addColorStop(0.55, theme.bgMid);
+          g.addColorStop(1, theme.bgBot);
+          return g;
+        }
+      );
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -2489,11 +2530,11 @@ export function FurryBubbleShooterModal({
         // Crisp target reticle at landing end point
         ctx.strokeStyle = curMeta.light;
         ctx.lineWidth = 2;
-        ctx.setLineDash([4, 4]);
+        ctx.setLineDash(DASH_4_4);
         ctx.beginPath();
         ctx.arc(Math.round(preview.endX), Math.round(preview.endY), BUBBLE_R - 3, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.setLineDash(DASH_EMPTY);
       }
 
       // 6. Grid Bubbles

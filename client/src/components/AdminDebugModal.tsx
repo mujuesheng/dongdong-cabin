@@ -590,7 +590,7 @@ export function AdminDebugModal({
         aria-modal="true"
         aria-label="管理员验证"
         data-px-theme="cabin"
-        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#120d08]/72 p-3 pt-4 sm:items-center sm:p-4"
+        className="safe-modal-pad fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#120d08]/72 sm:items-center"
         onMouseDown={(e) => {
           e.stopPropagation();
           backdropDownRef.current =
@@ -716,7 +716,7 @@ export function AdminDebugModal({
       aria-modal="true"
       aria-label="管理员作弊台"
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#120d08]/72 p-2.5 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#120d08]/72"
       onMouseDown={(e) => {
         e.stopPropagation();
         backdropDownRef.current =

@@ -130,7 +130,7 @@
 }
 .hljs-comment,
 .hljs-quote {
-  color: #71717a;
+  color: #a1a1aa;
   font-style: italic;
 }
 .hljs-keyword,
@@ -230,7 +230,11 @@
   html.dark article header p,
   html.dark article header span {
     color: #111827 !important;
+    background: transparent !important;
     border-color: #d4d4d8 !important;
+  }
+  html.dark article header span[class*="bg-"] {
+    background: #f3f4f6 !important;
   }
   .dark .prose {
     background: #ffffff !important;
@@ -280,10 +284,17 @@
     border-color: #d4d4d8 !important;
     color: #111827 !important;
     box-shadow: none !important;
+    overflow: visible !important;
   }
   .hljs {
     color: #111827 !important;
     background: #f3f4f6 !important;
+    overflow: visible !important;
+  }
+  .prose pre,
+  .hljs {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
   }
   .hljs-comment,
   .hljs-quote {
@@ -451,44 +462,46 @@
   }
 }
 
-.pixel-panel {
-  border: 3px solid #2b2118;
-  box-shadow: 4px 4px 0 0 rgba(43, 33, 24, 0.85);
-}
+@layer components {
+  .pixel-panel {
+    border: 3px solid #2b2118;
+    box-shadow: 4px 4px 0 0 rgba(43, 33, 24, 0.85);
+  }
 
-.dark .pixel-panel {
-  border-color: #524336;
-  box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 0.75);
-}
+  .dark .pixel-panel {
+    border-color: #524336;
+    box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 0.75);
+  }
 
-.pixel-btn {
-  border: 2px solid #2b2118;
-  box-shadow: 3px 3px 0 0 #2b2118;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
-}
+  .pixel-btn {
+    border: 2px solid #2b2118;
+    box-shadow: 3px 3px 0 0 #2b2118;
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
 
-.pixel-btn:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 0 #2b2118;
-}
+  .pixel-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 0 #2b2118;
+  }
 
-.pixel-btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 0 #2b2118;
-}
+  .pixel-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 0 #2b2118;
+  }
 
-.dark .pixel-btn {
-  border-color: #6b5847;
-  box-shadow: 3px 3px 0 0 #09090b;
-}
+  .dark .pixel-btn {
+    border-color: #6b5847;
+    box-shadow: 3px 3px 0 0 #09090b;
+  }
 
-.pixel-hotspot {
-  cursor: pointer;
-  transition: filter 0.16s ease;
-}
+  .pixel-hotspot {
+    cursor: pointer;
+    transition: filter 0.16s ease;
+  }
 
-.pixel-hotspot:hover {
-  filter: drop-shadow(0 0 2.2px rgba(254, 240, 138, 0.95));
+  .pixel-hotspot:hover {
+    filter: drop-shadow(0 0 2.2px rgba(254, 240, 138, 0.95));
+  }
 }
 
 /* Stardew-Style Handcrafted 16-Bit Wooden Parchment UI */

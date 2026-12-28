@@ -2295,7 +2295,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   return (
     <div
       data-px-theme="manor-purified"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞骗子酒馆"

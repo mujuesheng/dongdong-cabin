@@ -820,7 +820,7 @@ export function InstructorUpgradeModal({
       aria-modal="true"
       aria-label="柯基教官 天赋特训营"
       data-px-theme="cabin"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#0c0806]/78"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0c0806]/78"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&

@@ -2155,7 +2155,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       role="dialog"
       aria-modal="true"
       aria-label={`${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'} · 每日像素签筒与幸运大转盘`}

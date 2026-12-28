@@ -1342,7 +1342,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${profile.shortName} Lv.5 羁绊回忆小剧场`}
-      className="pixel-ui-scope fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
         e.stopPropagation();
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;

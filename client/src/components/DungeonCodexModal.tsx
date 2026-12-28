@@ -1350,7 +1350,7 @@ export function DungeonCodexModal({
       role="dialog"
       aria-modal="true"
       aria-label="地牢图鉴"
-      className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72 p-2 sm:p-3"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72"
       onMouseDown={(e) => {
         e.stopPropagation();
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;

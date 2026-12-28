@@ -75,6 +75,59 @@ interface OpponentConfig {
 
 const BOARD_SIZE = 15;
 const CELL_COUNT = BOARD_SIZE * BOARD_SIZE;
+
+const GOMOKU_GRAD_CACHE_MAX = 128;
+const gomokuGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedGomokuGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  create: () => CanvasGradient
+): CanvasGradient {
+  let map = gomokuGradCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    gomokuGradCache.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= GOMOKU_GRAD_CACHE_MAX) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  const grad = create();
+  map.set(key, grad);
+  return grad;
+}
+
+function fillRectBorder(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  t: number,
+  color: string
+): void {
+  const ox = Math.round(x);
+  const oy = Math.round(y);
+  const ow = Math.round(w);
+  const oh = Math.round(h);
+  const bt = Math.max(1, Math.round(t));
+  if (ow <= 0 || oh <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(ox, oy, ow, bt);
+  if (oh > bt) {
+    ctx.fillRect(ox, oy + oh - bt, ow, bt);
+  }
+  const sideH = oh - bt * 2;
+  if (sideH > 0) {
+    ctx.fillRect(ox, oy + bt, bt, sideH);
+    if (ow > bt) {
+      ctx.fillRect(ox + ow - bt, oy + bt, bt, sideH);
+    }
+  }
+}
 const STATS_STORAGE_KEY = 'dongdong_gomoku_stats_v1';
 const AI_THINK_DELAY_MS = 240;
 const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'] as const;
@@ -1505,17 +1558,18 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       const stoneR = step * 0.435;
 
       // 1. Outer carved walnut hardwood frame
-      const frameGrad = ctx.createLinearGradient(0, 0, S, S);
-      frameGrad.addColorStop(0, '#5a3217');
-      frameGrad.addColorStop(0.5, '#3e200d');
-      frameGrad.addColorStop(1, '#2b1407');
+      const frameGrad = getCachedGomokuGrad(ctx, `frame:${Math.round(S)}`, () => {
+        const g = ctx.createLinearGradient(0, 0, S, S);
+        g.addColorStop(0, '#5a3217');
+        g.addColorStop(0.5, '#3e200d');
+        g.addColorStop(1, '#2b1407');
+        return g;
+      });
       ctx.fillStyle = frameGrad;
       ctx.fillRect(0, 0, S, S);
 
       // Subtle golden starlight bezel trim
-      ctx.strokeStyle = 'rgba(245, 194, 107, 0.52)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(2.5, 2.5, S - 5, S - 5);
+      fillRectBorder(ctx, 2, 2, S - 4, S - 4, 2, 'rgba(245, 194, 107, 0.52)');
 
       // Corner brass starlight diamond inlays
       const inlayCorners = [
@@ -1539,10 +1593,17 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       const innerX = frame;
       const innerY = frame;
       const innerW = S - frame * 2;
-      const woodGrad = ctx.createLinearGradient(innerX, innerY, innerX + innerW, innerY + innerW);
-      woodGrad.addColorStop(0, '#ecc581');
-      woodGrad.addColorStop(0.45, '#e2b164');
-      woodGrad.addColorStop(1, '#d39c4c');
+      const woodGrad = getCachedGomokuGrad(
+        ctx,
+        `wood:${Math.round(innerX)}:${Math.round(innerW)}`,
+        () => {
+          const g = ctx.createLinearGradient(innerX, innerY, innerX + innerW, innerY + innerW);
+          g.addColorStop(0, '#ecc581');
+          g.addColorStop(0.45, '#e2b164');
+          g.addColorStop(1, '#d39c4c');
+          return g;
+        }
+      );
       ctx.fillStyle = woodGrad;
       ctx.fillRect(innerX, innerY, innerW, innerW);
 
@@ -1565,17 +1626,29 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }
 
       // Soft warm starlight vignette glow near center
-      const centerGlow = ctx.createRadialGradient(S * 0.5, S * 0.48, step * 0.5, S * 0.5, S * 0.5, innerW * 0.62);
-      centerGlow.addColorStop(0, 'rgba(255, 248, 220, 0.16)');
-      centerGlow.addColorStop(1, 'rgba(92, 46, 12, 0.14)');
+      const centerGlow = getCachedGomokuGrad(
+        ctx,
+        `center:${Math.round(S)}:${Math.round(innerW)}`,
+        () => {
+          const g = ctx.createRadialGradient(
+            S * 0.5,
+            S * 0.48,
+            step * 0.5,
+            S * 0.5,
+            S * 0.5,
+            innerW * 0.62
+          );
+          g.addColorStop(0, 'rgba(255, 248, 220, 0.16)');
+          g.addColorStop(1, 'rgba(92, 46, 12, 0.14)');
+          return g;
+        }
+      );
       ctx.fillStyle = centerGlow;
       ctx.fillRect(innerX, innerY, innerW, innerW);
       ctx.restore();
 
       // Inner wood groove border
-      ctx.strokeStyle = 'rgba(66, 33, 8, 0.65)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(innerX + 0.5, innerY + 0.5, innerW - 1, innerW - 1);
+      fillRectBorder(ctx, innerX, innerY, innerW, innerW, 2, 'rgba(66, 33, 8, 0.65)');
 
       // 3. Coordinate Labels on the hardwood frame
       ctx.fillStyle = 'rgba(253, 230, 178, 0.78)';
@@ -1633,39 +1706,49 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         ctx.save();
         ctx.globalAlpha = alpha;
 
-        // Soft offset contact shadow via radial gradient
+        // Soft offset contact shadow via cached unit-radius radial gradient
         const shX = cx + radius * 0.14;
         const shY = cy + radius * 0.18;
-        const shGrad = ctx.createRadialGradient(shX, shY, radius * 0.2, shX, shY, radius * 1.12);
-        shGrad.addColorStop(0, 'rgba(34, 16, 4, 0.42)');
-        shGrad.addColorStop(0.75, 'rgba(34, 16, 4, 0.22)');
-        shGrad.addColorStop(1, 'rgba(34, 16, 4, 0)');
+        const shR = radius * 1.12;
+        const shGrad = getCachedGomokuGrad(ctx, 'stone:shadow', () => {
+          const g = ctx.createRadialGradient(0, 0, 0.2 / 1.12, 0, 0, 1);
+          g.addColorStop(0, 'rgba(34, 16, 4, 0.42)');
+          g.addColorStop(0.75, 'rgba(34, 16, 4, 0.22)');
+          g.addColorStop(1, 'rgba(34, 16, 4, 0)');
+          return g;
+        });
+        ctx.save();
+        ctx.translate(shX, shY);
+        ctx.scale(shR, shR);
         ctx.fillStyle = shGrad;
         ctx.beginPath();
-        ctx.arc(shX, shY, radius * 1.12, 0, Math.PI * 2);
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
 
         if (stone === 1) {
           // Starlight Obsidian Black Stone
-          const grad = ctx.createRadialGradient(
-            cx - radius * 0.32,
-            cy - radius * 0.32,
-            radius * 0.08,
-            cx,
-            cy,
-            radius
-          );
-          grad.addColorStop(0, '#64748b');
-          grad.addColorStop(0.28, '#263145');
-          grad.addColorStop(0.76, '#0d1320');
-          grad.addColorStop(1, '#1e1b4b');
+          const grad = getCachedGomokuGrad(ctx, 'stone:black', () => {
+            const g = ctx.createRadialGradient(-0.32, -0.32, 0.08, 0, 0, 1);
+            g.addColorStop(0, '#64748b');
+            g.addColorStop(0.28, '#263145');
+            g.addColorStop(0.76, '#0d1320');
+            g.addColorStop(1, '#1e1b4b');
+            return g;
+          });
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(radius, radius);
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
 
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
           ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
           ctx.stroke();
 
           // Crisp starlight specular glint
@@ -1683,25 +1766,27 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           ctx.fill();
         } else {
           // Pearl Moonstone White Stone
-          const grad = ctx.createRadialGradient(
-            cx - radius * 0.3,
-            cy - radius * 0.32,
-            radius * 0.06,
-            cx,
-            cy,
-            radius
-          );
-          grad.addColorStop(0, '#ffffff');
-          grad.addColorStop(0.5, '#f8fafc');
-          grad.addColorStop(0.84, '#e2e8f0');
-          grad.addColorStop(1, '#cbd5e1');
+          const grad = getCachedGomokuGrad(ctx, 'stone:white', () => {
+            const g = ctx.createRadialGradient(-0.3, -0.32, 0.06, 0, 0, 1);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.5, '#f8fafc');
+            g.addColorStop(0.84, '#e2e8f0');
+            g.addColorStop(1, '#cbd5e1');
+            return g;
+          });
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(radius, radius);
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
 
           ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
           ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
           ctx.stroke();
 
           // Warm pearl highlight
@@ -1729,15 +1814,23 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         const hy = pad + activeHint.row * step;
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.0065);
 
-        // Translucent golden-emerald aura circle
-        const hGrad = ctx.createRadialGradient(hx, hy, 2, hx, hy, stoneR * (1.2 + pulse * 0.25));
-        hGrad.addColorStop(0, 'rgba(52, 211, 153, 0.55)');
-        hGrad.addColorStop(0.6, 'rgba(251, 191, 36, 0.35)');
-        hGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        // Translucent golden-emerald aura circle (cached unit-radius gradient)
+        const hR = stoneR * (1.2 + pulse * 0.25);
+        const hGrad = getCachedGomokuGrad(ctx, 'hint:aura', () => {
+          const g = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+          g.addColorStop(0, 'rgba(52, 211, 153, 0.55)');
+          g.addColorStop(0.6, 'rgba(251, 191, 36, 0.35)');
+          g.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          return g;
+        });
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.scale(hR, hR);
         ctx.fillStyle = hGrad;
         ctx.beginPath();
-        ctx.arc(hx, hy, stoneR * (1.2 + pulse * 0.25), 0, Math.PI * 2);
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
 
         // Crisp pulsing ring
         ctx.strokeStyle = `rgba(16, 185, 129, ${0.72 + pulse * 0.28})`;
@@ -1958,7 +2051,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   return (
     <div
       data-px-theme="manor-purified"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星辰五子棋"

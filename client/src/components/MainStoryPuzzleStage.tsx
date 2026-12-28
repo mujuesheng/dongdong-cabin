@@ -38,6 +38,8 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
 
 const TOPMOST_DIALOG_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+const DASH_4_4: number[] = [4, 4];
+const DASH_EMPTY: number[] = [];
 
 function getDialogZChain(el: HTMLElement): number[] {
   const chain: number[] = [];
@@ -220,7 +222,7 @@ const OscilloscopePuzzle: React.FC<{
       // Target golden reference wave
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.58)';
       ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
+      ctx.setLineDash(DASH_4_4);
       ctx.beginPath();
       for (let x = 0; x < w; x += 2) {
         const nx = (x / w) * Math.PI * 2;
@@ -232,7 +234,7 @@ const OscilloscopePuzzle: React.FC<{
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_EMPTY);
 
       // Player live wave
       ctx.strokeStyle = isLocked ? '#4ade80' : '#38bdf8';

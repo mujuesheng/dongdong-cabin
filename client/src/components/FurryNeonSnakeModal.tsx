@@ -50,6 +50,63 @@ const GRID_ROWS = CANVAS_H / CELL; // 22
 const BEST_STORAGE_KEY = 'dongdong_neonsnake_best_v1';
 const MAX_RUN_HONEY_COINS = 60;
 
+const SNAKE_GRAD_CACHE_MAX = 128;
+const snakeGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedSnakeGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  create: () => CanvasGradient
+): CanvasGradient {
+  let map = snakeGradCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    snakeGradCache.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= SNAKE_GRAD_CACHE_MAX) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  const grad = create();
+  map.set(key, grad);
+  return grad;
+}
+
+function fillSnakeRectBorder(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  t: number,
+  color: string
+): void {
+  const ox = Math.round(x);
+  const oy = Math.round(y);
+  const ow = Math.round(w);
+  const oh = Math.round(h);
+  const bt = Math.max(1, Math.round(t));
+  if (ow <= 0 || oh <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(ox, oy, ow, bt);
+  if (oh > bt) {
+    ctx.fillRect(ox, oy + oh - bt, ow, bt);
+  }
+  const sideH = oh - bt * 2;
+  if (sideH > 0) {
+    ctx.fillRect(ox, oy + bt, bt, sideH);
+    if (ow > bt) {
+      ctx.fillRect(ox + ow - bt, oy + bt, bt, sideH);
+    }
+  }
+}
+
+const DASH_6_4 = [6, 4];
+const DASH_4_3 = [4, 3];
+const DASH_EMPTY: number[] = [];
+
 const FEVER_DURATION_SEC = 5.0;
 const COMBO_WINDOW_SEC = 4.6;
 const HONEY_LIFETIME_SEC = 10.5;
@@ -2321,9 +2378,12 @@ export function FurryNeonSnakeModal({
       }
 
       // 1. Deep neon gradient backdrop
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      bgGrad.addColorStop(0, arena.bgTop);
-      bgGrad.addColorStop(1, arena.bgBot);
+      const bgGrad = getCachedSnakeGrad(ctx, `${arena.bgTop}|${arena.bgBot}`, () => {
+        const g = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+        g.addColorStop(0, arena.bgTop);
+        g.addColorStop(1, arena.bgBot);
+        return g;
+      });
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -2358,31 +2418,50 @@ export function FurryNeonSnakeModal({
 
       // 4. Arena perimeter neon frame (dashed wrap-around indicator for Meadow, solid energy wall for others)
       if (arena.wrapWalls) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(52, 211, 153, 0.42)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 6]);
-        ctx.lineDashOffset = -(now * 0.018);
-        ctx.strokeRect(1.5, 1.5, CANVAS_W - 3, CANVAS_H - 3);
-        ctx.restore();
+        const ox = 1;
+        const oy = 1;
+        const ow = CANVAS_W - 2;
+        const oh = CANVAS_H - 2;
+        const t = 2;
+        const dash = 8;
+        const period = 14;
+        const phase = Math.floor(now * 0.018) % period;
+        const botPhase = (period - phase) % period;
+        const innerH = oh - t * 2;
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.42)';
+        for (let d = phase - period; d < ow; d += period) {
+          const sx = Math.max(0, d);
+          const ex = Math.min(ow, d + dash);
+          if (ex > sx) ctx.fillRect(ox + sx, oy, ex - sx, t);
+        }
+        for (let d = botPhase - period; d < ow; d += period) {
+          const sx = Math.max(0, d);
+          const ex = Math.min(ow, d + dash);
+          if (ex > sx) ctx.fillRect(ox + sx, oy + oh - t, ex - sx, t);
+        }
+        for (let d = phase - period; d < innerH; d += period) {
+          const sy = Math.max(0, d);
+          const ey = Math.min(innerH, d + dash);
+          if (ey > sy) ctx.fillRect(ox + ow - t, oy + t + sy, t, ey - sy);
+        }
+        for (let d = botPhase - period; d < innerH; d += period) {
+          const sy = Math.max(0, d);
+          const ey = Math.min(innerH, d + dash);
+          if (ey > sy) ctx.fillRect(ox, oy + t + sy, t, ey - sy);
+        }
       } else {
-        ctx.strokeStyle = arena.accentSoftRgba;
-        ctx.lineWidth = 6;
-        ctx.strokeRect(3, 3, CANVAS_W - 6, CANVAS_H - 6);
-        ctx.strokeStyle = arena.borderOuter;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(1.5, 1.5, CANVAS_W - 3, CANVAS_H - 3);
+        fillSnakeRectBorder(ctx, 0, 0, CANVAS_W, CANVAS_H, 6, arena.accentSoftRgba);
+        fillSnakeRectBorder(ctx, 1, 1, CANVAS_W - 2, CANVAS_H - 2, 2, arena.borderOuter);
       }
 
       // Fever / Turbo edge energy sheen
       if (s.feverTime > 0 || s.boosting) {
         const pulseA = 0.14 + 0.08 * Math.sin(now * 0.015);
-        ctx.strokeStyle =
+        const sheenColor =
           s.feverTime > 0
             ? `rgba(253, 224, 71, ${pulseA + 0.15})`
             : `rgba(34, 211, 238, ${pulseA + 0.12})`;
-        ctx.lineWidth = 8;
-        ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
+        fillSnakeRectBorder(ctx, 0, 0, CANVAS_W, CANVAS_H, 8, sheenColor);
       }
 
       // 5. Handcrafted Neon Obstacles (Cyber / Abyss)
@@ -2428,7 +2507,7 @@ export function FurryNeonSnakeModal({
           ctx.rotate(rot);
           ctx.strokeStyle = pair.outerColor;
           ctx.lineWidth = 2.6;
-          ctx.setLineDash([6, 4]);
+          ctx.setLineDash(DASH_6_4);
           ctx.beginPath();
           ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
           ctx.stroke();
@@ -2436,11 +2515,11 @@ export function FurryNeonSnakeModal({
           ctx.rotate(-rot * 2.1);
           ctx.strokeStyle = pair.coreColor;
           ctx.lineWidth = 2;
-          ctx.setLineDash([4, 3]);
+          ctx.setLineDash(DASH_4_3);
           ctx.beginPath();
           ctx.arc(0, 0, 5.8, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.setLineDash(DASH_EMPTY);
 
           ctx.fillStyle = '#090b1d';
           ctx.beginPath();

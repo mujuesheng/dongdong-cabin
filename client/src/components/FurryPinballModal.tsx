@@ -74,6 +74,34 @@ const MULTIPLIER_STEPS = [1, 2, 3, 5] as const;
 
 const BEST_STORAGE_KEY = 'dongdong_pinball_best';
 
+const PINBALL_GRAD_CACHE_MAX = 128;
+const pinballGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedPinballGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  create: () => CanvasGradient
+): CanvasGradient {
+  let map = pinballGradCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    pinballGradCache.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= PINBALL_GRAD_CACHE_MAX) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  const grad = create();
+  map.set(key, grad);
+  return grad;
+}
+
+const DASH_5_4 = [5, 4];
+const DASH_3_3 = [3, 3];
+const DASH_EMPTY: number[] = [];
+
 // ---------------------------------------------------------------------------
 // Theme Definitions
 // ---------------------------------------------------------------------------
@@ -1084,15 +1112,29 @@ function drawRadialHalo(
   innerR: number,
   outerR: number,
   rgbaInner: string,
-  rgbaOuter: string
+  rgbaOuter: string,
+  alpha = 1
 ) {
-  const grad = ctx.createRadialGradient(x, y, innerR, x, y, outerR);
-  grad.addColorStop(0, rgbaInner);
-  grad.addColorStop(1, rgbaOuter);
+  if (outerR <= 0 || alpha <= 0) return;
+  const ratio = Math.round(clamp(innerR / outerR, 0, 0.99) * 100) / 100;
+  const key = `halo:${ratio.toFixed(2)}|${rgbaInner}|${rgbaOuter}`;
+  const grad = getCachedPinballGrad(ctx, key, () => {
+    const g = ctx.createRadialGradient(0, 0, ratio, 0, 0, 1);
+    g.addColorStop(0, rgbaInner);
+    g.addColorStop(1, rgbaOuter);
+    return g;
+  });
+  ctx.save();
+  if (alpha < 1) {
+    ctx.globalAlpha *= alpha;
+  }
+  ctx.translate(x, y);
+  ctx.scale(outerR, outerR);
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(x, y, outerR, 0, Math.PI * 2);
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 }
 
 function drawNeonPolyline(
@@ -2602,10 +2644,17 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       }
 
       // 1. Background gradient
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      bgGrad.addColorStop(0, theme.bgTop);
-      bgGrad.addColorStop(0.52, theme.bgMid);
-      bgGrad.addColorStop(1, theme.bgBot);
+      const bgGrad = getCachedPinballGrad(
+        ctx,
+        `bg:${theme.bgTop}|${theme.bgMid}|${theme.bgBot}`,
+        () => {
+          const g = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+          g.addColorStop(0, theme.bgTop);
+          g.addColorStop(0.52, theme.bgMid);
+          g.addColorStop(1, theme.bgBot);
+          return g;
+        }
+      );
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -2811,12 +2860,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       ctx.save();
       ctx.strokeStyle = s.gateSwing > 0.1 ? '#facc15' : '#94a3b8';
       ctx.lineWidth = 2.5;
-      ctx.setLineDash([5, 4]);
+      ctx.setLineDash(DASH_5_4);
       ctx.beginPath();
       ctx.moveTo(CHUTE_DIVIDER_X, 150);
       ctx.lineTo(gx2, gy2);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_EMPTY);
       // Hinge dot
       ctx.fillStyle = '#facc15';
       ctx.beginPath();
@@ -2885,8 +2934,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             ring.y,
             2,
             ring.r + 16 + anim * 10,
-            `rgba(250, 204, 21, ${0.28 + anim * 0.35})`,
-            'rgba(0, 0, 0, 0)'
+            'rgba(250, 204, 21, 1)',
+            'rgba(0, 0, 0, 0)',
+            0.28 + anim * 0.35
           );
           ctx.strokeStyle = `rgba(253, 224, 71, ${0.55 + pulse * 0.45})`;
           ctx.lineWidth = 2.5 + anim * 2;
@@ -2902,11 +2952,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         } else {
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
           ctx.lineWidth = 1.2;
-          ctx.setLineDash([3, 3]);
+          ctx.setLineDash(DASH_3_3);
           ctx.beginPath();
           ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.setLineDash(DASH_EMPTY);
         }
       }
 
@@ -3203,22 +3253,22 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           'rgba(0, 0, 0, 0)'
         );
 
-        // Metallic neon sphere gradient
-        const bGrad = ctx.createRadialGradient(
-          ball.x - 3,
-          ball.y - 3,
-          1.2,
-          ball.x,
-          ball.y,
-          BALL_R
-        );
-        bGrad.addColorStop(0, '#ffffff');
-        bGrad.addColorStop(0.55, ball.isExtra ? '#fef08a' : theme.ballCore);
-        bGrad.addColorStop(1, edgeCol);
+        // Metallic neon sphere gradient (cached origin-centered)
+        const coreCol = ball.isExtra ? '#fef08a' : theme.ballCore;
+        const bGrad = getCachedPinballGrad(ctx, `ball:${coreCol}|${edgeCol}`, () => {
+          const g = ctx.createRadialGradient(-3, -3, 1.2, 0, 0, BALL_R);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.55, coreCol);
+          g.addColorStop(1, edgeCol);
+          return g;
+        });
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
         ctx.fillStyle = bGrad;
         ctx.beginPath();
-        ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+        ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
 
         // Crisp specular pixel glint
         ctx.fillStyle = '#ffffff';
@@ -3267,13 +3317,20 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         ctx.globalAlpha = alpha;
         const bw = 272;
         const bh = 24;
-        const bx = PLAY_CENTER_X - bw / 2;
+        const bx = Math.round(PLAY_CENTER_X - bw / 2);
         const by = 72;
         ctx.fillStyle = 'rgba(9, 10, 28, 0.86)';
         ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = s.bannerColor;
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(bx, by, bw, bh);
+        const ox = bx - 1;
+        const oy = by - 1;
+        const ow = bw + 2;
+        const oh = bh + 2;
+        const bt = 2;
+        ctx.fillStyle = s.bannerColor;
+        ctx.fillRect(ox, oy, ow, bt);
+        ctx.fillRect(ox, oy + oh - bt, ow, bt);
+        ctx.fillRect(ox, oy + bt, bt, oh - bt * 2);
+        ctx.fillRect(ox + ow - bt, oy + bt, bt, oh - bt * 2);
 
         ctx.fillStyle = s.bannerColor;
         ctx.font = '800 11px ui-sans-serif, system-ui, sans-serif';

@@ -8,6 +8,9 @@ import type { ActiveEnemy } from './dungeonEnemies';
 // ============================================================================
 
 const INK = '#0f172a';
+const DASH_7_4: number[] = [7, 4];
+const DASH_5_4: number[] = [5, 4];
+const DASH_EMPTY: number[] = [];
 const CANDY_CHARGE_COLS: readonly string[] = ['#f472b6', '#34d399', '#facc15', '#38bdf8'];
 const SPIRAL_ORB_COLS: readonly string[] = ['#c084fc', '#38bdf8', '#fde047', '#f472b6', '#38bdf8', '#c084fc'];
 
@@ -102,7 +105,7 @@ function drawLaserSight(
     ? `rgba(255, 255, 255, ${pulse.toFixed(3)})`
     : `rgba(${primaryRgb}, ${(0.85 * pulse).toFixed(3)})`;
   ctx.lineWidth = urgent ? 2.2 : 1.5;
-  ctx.setLineDash([7, 4]);
+  ctx.setLineDash(DASH_7_4);
   ctx.beginPath();
   ctx.moveTo(ox, oy);
   ctx.lineTo(ex, ey);
@@ -110,7 +113,7 @@ function drawLaserSight(
 
   // Thin crisp inner lock core when imminent
   if (urgent) {
-    ctx.setLineDash([]);
+    ctx.setLineDash(DASH_EMPTY);
     ctx.strokeStyle = `rgba(${primaryRgb}, 0.55)`;
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -714,7 +717,7 @@ function drawSawDrone(
     ctx.save();
     ctx.strokeStyle = isTel ? 'rgba(244, 63, 94, 0.72)' : 'rgba(248, 250, 252, 0.8)';
     ctx.lineWidth = 3.5;
-    ctx.setLineDash([5, 4]);
+    ctx.setLineDash(DASH_5_4);
     ctx.beginPath();
     ctx.arc(x, cy, 16, spin, spin + Math.PI * 2);
     ctx.stroke();

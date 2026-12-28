@@ -8,6 +8,8 @@ import type {
 } from './furryWeapons';
 
 const OUTLINE = '#0f172a';
+const DASH_4_4: number[] = [4, 4];
+const DASH_EMPTY: number[] = [];
 const THEME_RAINBOW = [
   '#ff4d6d',
   '#fb923c',
@@ -1894,11 +1896,11 @@ export function drawThemedBlackHole(
     ctx.strokeStyle = '#94a3b8';
     ctx.globalAlpha = 0.36 * fade;
     ctx.lineWidth = 2;
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash(DASH_4_4);
     ctx.beginPath();
     ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.setLineDash(DASH_EMPTY);
 
     // Soft pale-blue erasure haze
     ctx.fillStyle = '#e0f2fe';

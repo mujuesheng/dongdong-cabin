@@ -312,7 +312,7 @@ export function TreasureHuntModal({
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2.5"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -475,8 +475,8 @@ export function TreasureHuntModal({
           {/* Illustrated Treasure Trail Ribbon */}
           <div className="px-card relative overflow-hidden px-3 py-1.5">
             <svg
-              viewBox="0 0 680 62"
-              className="h-12 w-full"
+              viewBox="0 0 680 66"
+              className="h-14 w-full"
               role="img"
               aria-label="四地藏宝路线示意图"
             >
@@ -514,7 +514,7 @@ export function TreasureHuntModal({
                       cy="0"
                       r="13"
                       fill={found ? '#fef08a' : '#e7d2a8'}
-                      stroke={found ? '#b45309' : '#8b5a2b'}
+                      stroke={found ? '#b45309' : '#5e3519'}
                       strokeWidth="2"
                     />
                     <text
@@ -523,17 +523,17 @@ export function TreasureHuntModal({
                       textAnchor="middle"
                       fontSize="13"
                       fontWeight="800"
-                      fill={found ? '#9a3412' : '#7c5c3b'}
+                      fill={found ? '#9a3412' : '#3b210e'}
                     >
                       {found ? clue.symbol : '?'}
                     </text>
                     <text
                       x="0"
-                      y="26"
+                      y="27"
                       textAnchor="middle"
-                      fontSize="10"
-                      fontWeight="700"
-                      fill={found ? '#78350f' : '#7c5c3b'}
+                      fontSize="11.5"
+                      fontWeight="800"
+                      fill={found ? '#3b210e' : '#4a2c14'}
                     >
                       {clue.zoneName}
                     </text>
@@ -602,7 +602,7 @@ export function TreasureHuntModal({
                         </span>
                       </div>
                     ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#cbb181] text-[#6e4722] shadow-[inset_0_2px_0_rgba(0,0,0,0.2)]">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#cbb181] text-[#3b210e] shadow-[inset_0_2px_0_rgba(0,0,0,0.2)]">
                         <PixelUiIcon name="lock" size={16} />
                       </div>
                     )}
@@ -615,7 +615,21 @@ export function TreasureHuntModal({
                         <PixelUiIcon name="sparkle" size={13} />
                         <span>金漆火漆印 · 已破译铭文</span>
                       </div>
-                      <p className="font-bold">{clue.clueText}</p>
+                      <p className="font-bold">
+                        {(() => {
+                          const suffixMatch = clue.clueText.match(/（序列第\s*\d+\s*位）$/);
+                          if (!suffixMatch) return clue.clueText;
+                          const prefix = clue.clueText.slice(0, suffixMatch.index);
+                          return (
+                            <>
+                              {prefix}
+                              <span className="inline-block whitespace-nowrap">
+                                （序列第 {clue.orderIndex + 1} 位）
+                              </span>
+                            </>
+                          );
+                        })()}
+                      </p>
                     </div>
                   ) : (
                     <div className="relative mt-2.5 space-y-2.5">

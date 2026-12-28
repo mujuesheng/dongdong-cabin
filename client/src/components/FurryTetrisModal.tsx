@@ -50,6 +50,38 @@ const BOARD_PAD = 12;
 const CANVAS_W = COLS * CELL + BOARD_PAD * 2; // 284
 const CANVAS_H = ROWS * CELL + BOARD_PAD * 2; // 544
 
+const tetrisBgGradCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+const tetrisTrailGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedTetrisBgGrad(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let grad = tetrisBgGradCache.get(ctx);
+  if (!grad) {
+    grad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+    grad.addColorStop(0, '#090d1f');
+    grad.addColorStop(0.55, '#0c1129');
+    grad.addColorStop(1, '#120d26');
+    tetrisBgGradCache.set(ctx, grad);
+  }
+  return grad;
+}
+
+function getCachedTetrisTrailGrad(ctx: CanvasRenderingContext2D, color: string): CanvasGradient {
+  let map = tetrisTrailGradCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    tetrisTrailGradCache.set(ctx, map);
+  }
+  let grad = map.get(color);
+  if (!grad) {
+    if (map.size > 64) map.clear();
+    grad = ctx.createLinearGradient(0, 0, 0, 1);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(1, color);
+    map.set(color, grad);
+  }
+  return grad;
+}
+
 const MAX_LEVEL = 15;
 const LINES_PER_LEVEL = 10;
 const LOCK_DELAY_SEC = 0.45; // 450ms grace window when touching floor
@@ -619,13 +651,26 @@ function drawGhostBlock(
   ctx.fillStyle = style.ghostFill;
   ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
 
-  // Crisp translucent dashed outline
-  ctx.strokeStyle = style.ghostStroke;
+  // Crisp translucent dashed outline (4-edge integer fillRect, zero strokeRect/setLineDash)
+  ctx.fillStyle = style.ghostStroke;
   ctx.globalAlpha = 0.65 + 0.22 * pulse;
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([4, 3]);
-  ctx.strokeRect(x + 2.5, y + 2.5, s - 5, s - 5);
-  ctx.setLineDash([]);
+  const dash = 4;
+  const step = 7;
+  const t = 2;
+  const ox = x + 2;
+  const oy = y + 2;
+  const ow = s - 4;
+  const oh = s - 4;
+  for (let dx = 0; dx < ow; dx += step) {
+    const seg = Math.min(dash, ow - dx);
+    ctx.fillRect(ox + dx, oy, seg, t);
+    ctx.fillRect(ox + dx, oy + oh - t, seg, t);
+  }
+  for (let dy = t; dy < oh - t; dy += step) {
+    const seg = Math.min(dash, oh - t - dy);
+    ctx.fillRect(ox, oy + dy, t, seg);
+    ctx.fillRect(ox + ow - t, oy + dy, t, seg);
+  }
 
   // Crisp 2px pixel corner ticks
   ctx.fillStyle = style.light;
@@ -2091,11 +2136,7 @@ export function FurryTetrisModal({
       ctx.translate(shakeX, shakeY);
 
       // 1. Deep Neon Synthwave Cabinet Background
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      bgGrad.addColorStop(0, '#090d1f');
-      bgGrad.addColorStop(0.55, '#0c1129');
-      bgGrad.addColorStop(1, '#120d26');
-      ctx.fillStyle = bgGrad;
+      ctx.fillStyle = getCachedTetrisBgGrad(ctx);
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
       // Outer arcade bezel
@@ -2166,14 +2207,15 @@ export function FurryTetrisModal({
       // 4. Hard-drop Neon Trails
       for (let i = 0; i < st.trails.length; i++) {
         const tr = st.trails[i];
+        const th = tr.yBot - tr.yTop;
+        if (th <= 0) continue;
         const ratio = Math.max(0, tr.life / tr.maxLife);
-        const grad = ctx.createLinearGradient(0, tr.yTop, 0, tr.yBot);
-        grad.addColorStop(0, 'rgba(255,255,255,0)');
-        grad.addColorStop(1, tr.color);
         ctx.save();
         ctx.globalAlpha = ratio * 0.28;
-        ctx.fillStyle = grad;
-        ctx.fillRect(tr.x + 2, tr.yTop, tr.w - 4, Math.max(0, tr.yBot - tr.yTop));
+        ctx.translate(tr.x + 2, tr.yTop);
+        ctx.scale(1, th);
+        ctx.fillStyle = getCachedTetrisTrailGrad(ctx, tr.color);
+        ctx.fillRect(0, 0, tr.w - 4, 1);
         ctx.restore();
       }
 
@@ -2313,9 +2355,11 @@ export function FurryTetrisModal({
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         ctx.fillStyle = 'rgba(9, 13, 28, 0.92)';
         ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = bn.accent;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+        ctx.fillStyle = bn.accent;
+        ctx.fillRect(bx, by, bw, 2);
+        ctx.fillRect(bx, by + bh - 2, bw, 2);
+        ctx.fillRect(bx, by + 2, 2, bh - 4);
+        ctx.fillRect(bx + bw - 2, by + 2, 2, bh - 4);
 
         // Corner accent dots
         ctx.fillStyle = bn.color;
@@ -2334,10 +2378,16 @@ export function FurryTetrisModal({
         ctx.restore();
       }
 
-      // Crisp Inner Board Frame Outline
-      ctx.strokeStyle = st.backToBack ? 'rgba(253, 224, 71, 0.55)' : 'rgba(56, 189, 248, 0.4)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(BOARD_PAD - 0.75, BOARD_PAD - 0.75, COLS * CELL + 1.5, ROWS * CELL + 1.5);
+      // Crisp Inner Board Frame Outline (non-overlapping 4-edge integer fillRect, t = 2)
+      const fx = BOARD_PAD - 2;
+      const fy = BOARD_PAD - 2;
+      const fw = COLS * CELL + 4;
+      const fh = ROWS * CELL + 4;
+      ctx.fillStyle = st.backToBack ? 'rgba(253, 224, 71, 0.55)' : 'rgba(56, 189, 248, 0.4)';
+      ctx.fillRect(fx, fy, fw, 2);
+      ctx.fillRect(fx, fy + fh - 2, fw, 2);
+      ctx.fillRect(fx, fy + 2, 2, fh - 4);
+      ctx.fillRect(fx + fw - 2, fy + 2, 2, fh - 4);
 
       ctx.restore();
     };

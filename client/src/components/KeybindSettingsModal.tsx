@@ -462,7 +462,7 @@ export function KeybindSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="keybind-settings-title"
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/72 p-2.5 sm:p-3.5"
+      className="safe-modal-pad fixed inset-0 z-[85] flex items-center justify-center bg-black/72"
       onContextMenu={(e) => e.preventDefault()}
       onMouseDown={(e) => {
         backdropDownRef.current =

@@ -530,7 +530,7 @@ export function RoomDecoratorModal({
     <div
       data-px-theme="cabin"
       data-no-scrim={isPeekPreview ? 'true' : undefined}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-1 transition-colors duration-200 sm:p-1.5 ${
+      className={`safe-modal-pad fixed inset-0 z-50 flex items-center justify-center transition-colors duration-200 ${
         isPeekPreview ? '!bg-transparent' : 'bg-black/60'
       }`}
       onMouseDown={(e) => {
