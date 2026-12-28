@@ -237,6 +237,8 @@ class InstanceAmbientAudioEngine {
   private desiredId: InstanceAmbientId | null = null;
   private volumeScale = 1.0;
   private muted = false;
+  private externalMuted = false;
+  private townMutedOverride = false;
   private ducked = false;
   private userGestureSeen = false;
   private gestureListenersBound = false;
@@ -267,10 +269,21 @@ class InstanceAmbientAudioEngine {
     };
   }
 
+  private isEffectivelyMuted(): boolean {
+    const townBlocked =
+      this.townMutedOverride && Boolean(this.desiredId && this.desiredId.startsWith('town_'));
+    return this.muted || this.externalMuted || townBlocked;
+  }
+
   public reloadPersistence(): void {
     this.muted = readPersistedGlobalMuted();
     this.applyMasterGain(MUTE_RAMP_SEC);
-    if (!this.muted && this.desiredId && !this.activeGraph && this.canStartAudioContext()) {
+    if (
+      !this.isEffectivelyMuted() &&
+      this.desiredId &&
+      !this.activeGraph &&
+      this.canStartAudioContext()
+    ) {
       this.activateGraph(this.desiredId, DEFAULT_FADE_IN_SEC);
     }
   }
@@ -423,7 +436,7 @@ class InstanceAmbientAudioEngine {
   }
 
   private computeTargetMasterGain(): number {
-    if (this.muted || this.volumeScale <= 0.001) return 0.0001;
+    if (this.isEffectivelyMuted() || this.volumeScale <= 0.001) return 0.0001;
     const baseScaled = clamp(
       BASE_AMBIENT_GAIN * clamp(this.volumeScale, 0, 1.5),
       0.0001,
@@ -495,7 +508,7 @@ class InstanceAmbientAudioEngine {
   }
 
   public isMuted(): boolean {
-    return this.muted;
+    return this.isEffectivelyMuted();
   }
 
   public isDucked(): boolean {
@@ -522,7 +535,58 @@ class InstanceAmbientAudioEngine {
     }
     this.muted = next;
     this.applyMasterGain(MUTE_RAMP_SEC);
-    if (!this.muted && this.desiredId && !this.activeGraph && this.canStartAudioContext()) {
+    if (
+      !this.isEffectivelyMuted() &&
+      this.desiredId &&
+      !this.activeGraph &&
+      this.canStartAudioContext()
+    ) {
+      this.activateGraph(this.desiredId, DEFAULT_FADE_IN_SEC);
+    }
+  }
+
+  /**
+   * Transient external-mute override (e.g. Android background, Music Box, Story Theater,
+   * Pomodoro ambient) kept separate from persisted global mute so reloadPersistence()
+   * cannot clobber active overlay silences regardless of listener/call order.
+   */
+  public setExternalMuted(muted: boolean): void {
+    const next = Boolean(muted);
+    if (this.externalMuted === next) {
+      this.applyMasterGain(MUTE_RAMP_SEC);
+      return;
+    }
+    this.externalMuted = next;
+    this.applyMasterGain(MUTE_RAMP_SEC);
+    if (
+      !this.isEffectivelyMuted() &&
+      this.desiredId &&
+      !this.activeGraph &&
+      this.canStartAudioContext()
+    ) {
+      this.activateGraph(this.desiredId, DEFAULT_FADE_IN_SEC);
+    }
+  }
+
+  /**
+   * Transient town-only mute override (e.g. WorldBgmEngine paused or legacy chiptune active)
+   * scoped strictly to `town_*` beds so non-town instance beds are never affected and
+   * reloadPersistence() cannot unmute a paused town ambient bed.
+   */
+  public setTownMutedOverride(muted: boolean): void {
+    const next = Boolean(muted);
+    if (this.townMutedOverride === next) {
+      this.applyMasterGain(MUTE_RAMP_SEC);
+      return;
+    }
+    this.townMutedOverride = next;
+    this.applyMasterGain(MUTE_RAMP_SEC);
+    if (
+      !this.isEffectivelyMuted() &&
+      this.desiredId &&
+      !this.activeGraph &&
+      this.canStartAudioContext()
+    ) {
       this.activateGraph(this.desiredId, DEFAULT_FADE_IN_SEC);
     }
   }
@@ -575,6 +639,8 @@ class InstanceAmbientAudioEngine {
   public dispose(): void {
     this.desiredId = null;
     this.ducked = false;
+    this.externalMuted = false;
+    this.townMutedOverride = false;
     this.unbindGestureListeners();
     this.unbindVisibilityListener();
     if (this.reloadAudioPrefsCleanup) {
@@ -1656,6 +1722,14 @@ export function stopInstanceAmbient(fadeOutSec?: number): void {
 
 export function setInstanceAmbientMuted(muted: boolean): void {
   instanceAmbientAudio.setMuted(muted);
+}
+
+export function setInstanceAmbientExternalMuted(muted: boolean): void {
+  instanceAmbientAudio.setExternalMuted(muted);
+}
+
+export function setInstanceAmbientTownMutedOverride(muted: boolean): void {
+  instanceAmbientAudio.setTownMutedOverride(muted);
 }
 
 export function syncInstanceAmbientVolume(volumeScale?: number): void {

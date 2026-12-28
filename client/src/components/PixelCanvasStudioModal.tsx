@@ -1738,8 +1738,8 @@ export function PixelCanvasStudioModal({
                       style={{ imageRendering: 'pixelated' }}
                     />
                   </div>
-                  <p className="mt-1 text-[10px] leading-tight font-semibold text-[#6b4222]">
-                    保存后将自动装裱在金边橡木画框中，挂在一楼客厅大床上方墙面！
+                  <p className="mt-1 text-[10px] leading-tight font-semibold text-[#6b4222] [text-wrap:pretty]">
+                    保存后自动装裱进金边橡木画框，挂于一楼客厅床头墙面！
                   </p>
                 </div>
 

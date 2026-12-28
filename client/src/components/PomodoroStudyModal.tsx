@@ -453,16 +453,21 @@ class StudyAmbientSynth {
   private sfxVolumeCleanup: (() => void) | null = null;
 
   private isGloballyMuted(): boolean {
-    return worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient');
+    return (
+      worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient') ||
+      soundEngine.isSfxMuted() ||
+      soundEngine.getEffectiveSfxVolume() <= 0.001
+    );
   }
 
   private syncMasterGain(timeConstant = 0.05): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     try {
+      const sfxScale = Math.min(1, Math.max(0, soundEngine.getEffectiveSfxVolume()));
       const target =
         this.mode === 'off' || this.isGloballyMuted()
           ? 0
-          : this.volume * 0.36;
+          : this.volume * 0.36 * sfxScale;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
     } catch {
       // Ignore AudioContext / AudioParam state races
@@ -664,14 +669,16 @@ class StudyAmbientSynth {
         this.dispose();
         return;
       }
+      let ctx: AudioContext | null = null;
       try {
-        const ctx = new AudioCtx();
+        ctx = new AudioCtx();
         const masterGain = ctx.createGain();
         masterGain.gain.value = 0.0001;
         masterGain.connect(ctx.destination);
         this.ctx = ctx;
         this.masterGain = masterGain;
       } catch {
+        ctx?.close().catch(() => {});
         this.ctx = null;
         this.masterGain = null;
         this.dispose();

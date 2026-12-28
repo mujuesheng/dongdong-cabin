@@ -1490,15 +1490,21 @@ export function AquariumModal({
         bloopAudioCtxRef.current.state === 'closed' ||
         !bloopMasterGainRef.current
       ) {
-        const ctx = new AudioCtx();
-        const master = ctx.createGain();
-        master.gain.setValueAtTime(
-          sfxVol <= 0.001 ? 0.0001 : Math.min(1, sfxVol),
-          ctx.currentTime
-        );
-        master.connect(ctx.destination);
-        bloopAudioCtxRef.current = ctx;
-        bloopMasterGainRef.current = master;
+        let ctx: AudioContext | null = null;
+        try {
+          ctx = new AudioCtx();
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(
+            sfxVol <= 0.001 ? 0.0001 : Math.min(1, sfxVol),
+            ctx.currentTime
+          );
+          master.connect(ctx.destination);
+          bloopAudioCtxRef.current = ctx;
+          bloopMasterGainRef.current = master;
+        } catch (err) {
+          ctx?.close().catch(() => {});
+          throw err;
+        }
       }
       const audioCtx = bloopAudioCtxRef.current;
       const masterGain = bloopMasterGainRef.current;

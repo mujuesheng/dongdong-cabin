@@ -35,6 +35,7 @@ class PixelSoundEngine {
   private sfxMuted = false;
   private bgmVolume = DEFAULT_BGM_VOLUME;
   private bgmMuted = false;
+  private bgmExternalMuted = false;
   private bgmPrefsCleanup: (() => void) | null = null;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
@@ -182,13 +183,18 @@ class PixelSoundEngine {
   private bindBgmPrefsSync(): void {
     if (typeof window === 'undefined' || this.bgmPrefsCleanup) return;
     const onWorldBgmPrefs = (e: Event) => {
-      const detail = (e as CustomEvent<{ muted?: unknown; volume?: unknown }>).detail;
+      const detail = (
+        e as CustomEvent<{ muted?: unknown; volume?: unknown; externalMuted?: unknown }>
+      ).detail;
       if (!detail || typeof detail !== 'object') return;
       if (typeof detail.muted === 'boolean') {
         this.bgmMuted = detail.muted;
       }
       if (typeof detail.volume === 'number' && Number.isFinite(detail.volume)) {
         this.bgmVolume = clampUnit(detail.volume);
+      }
+      if (typeof detail.externalMuted === 'boolean') {
+        this.bgmExternalMuted = detail.externalMuted;
       }
       this.syncBgmBusGain(0.06);
     };
@@ -212,7 +218,7 @@ class PixelSoundEngine {
   }
 
   private isBgmAudible(): boolean {
-    return this.bgmPlaying && !this.bgmMuted && this.bgmVolume > 0.001;
+    return this.bgmPlaying && !this.bgmMuted && !this.bgmExternalMuted && this.bgmVolume > 0.001;
   }
 
   private syncBgmBusGain(rampSec = 0.03): void {
@@ -1364,6 +1370,7 @@ class PixelSoundEngine {
 
   public dispose(): void {
     this.stopBgm();
+    this.bgmExternalMuted = false;
     if (this.visibilityCleanup) {
       this.visibilityCleanup();
       this.visibilityCleanup = null;

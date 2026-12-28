@@ -22,7 +22,9 @@ import { EDITION } from './editionConfig';
 import {
   getActiveInstanceAmbient,
   setInstanceAmbientDucked,
+  setInstanceAmbientExternalMuted,
   setInstanceAmbientMuted,
+  setInstanceAmbientTownMutedOverride,
   syncInstanceAmbientVolume,
 } from './instanceAmbientAudio';
 import { dungeonBgmEngine } from './dungeonBgm';
@@ -328,12 +330,20 @@ class WorldBgmEngine {
       // Guard HTML5 audio errors
     }
     try {
+      setInstanceAmbientExternalMuted(this.externalMuteSources.size > 0);
+      setInstanceAmbientTownMutedOverride(this.paused || this.legacyBgmActive);
       const activeAmbient = getActiveInstanceAmbient();
-      if (activeAmbient && activeAmbient.startsWith('town_')) {
+      const isTownAmbient = Boolean(activeAmbient && activeAmbient.startsWith('town_'));
+      if (isTownAmbient) {
         syncInstanceAmbientVolume(Math.max(0, Math.min(1, this.ambienceVolume * 0.72)));
       }
+      if (!activeAmbient || isTownAmbient) {
+        setInstanceAmbientMuted(this.isEffectivelyMuted() || this.paused);
+      } else if (this.isEffectivelyMuted()) {
+        setInstanceAmbientMuted(true);
+      }
     } catch {
-      // Guard external ambient volume sync
+      // Guard external ambient volume/mute sync
     }
     this.applyNightGain(0.08);
     this.applyAmbienceGain(0.08);
@@ -341,6 +351,7 @@ class WorldBgmEngine {
       const desiredZone = this.lockedZone ?? this.mapZone;
       if (desiredZone && desiredZone !== this.currentZone) {
         this.playEffectiveZone(desiredZone);
+        this.dispatchBgmPrefsSync();
         return;
       }
     }
@@ -360,6 +371,7 @@ class WorldBgmEngine {
     this.syncNightAmbience(0.14);
     this.syncAmbienceLayer(0.14);
     this.syncAutoAdvanceTimer();
+    this.dispatchBgmPrefsSync();
     this.emit();
   }
 
@@ -519,9 +531,16 @@ class WorldBgmEngine {
     if (typeof window === 'undefined') return;
     try {
       window.dispatchEvent(
-        new CustomEvent<{ muted: boolean; volume: number }>(WORLD_BGM_PREFS_EVENT, {
-          detail: { muted: this.muted, volume: this.volume },
-        })
+        new CustomEvent<{ muted: boolean; volume: number; externalMuted: boolean }>(
+          WORLD_BGM_PREFS_EVENT,
+          {
+            detail: {
+              muted: this.muted,
+              volume: this.volume,
+              externalMuted: this.externalMuteSources.size > 0,
+            },
+          }
+        )
       );
     } catch {
       // Ignore environments without CustomEvent/dispatchEvent
@@ -998,6 +1017,10 @@ class WorldBgmEngine {
   }
 
   private safeResumeAmbienceContext(onRunning?: () => void): void {
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.ambienceSuspendedByVisibility = true;
+      return;
+    }
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
     if (ctx.state === 'running') {
@@ -1295,6 +1318,7 @@ class WorldBgmEngine {
       // Guard HTML5 audio pause errors
     }
     try {
+      setInstanceAmbientTownMutedOverride(true);
       const activeAmbient = getActiveInstanceAmbient();
       if (activeAmbient && activeAmbient.startsWith('town_')) {
         setInstanceAmbientMuted(true);
@@ -1330,6 +1354,7 @@ class WorldBgmEngine {
       // Guard HTML5 audio resume errors
     }
     try {
+      setInstanceAmbientTownMutedOverride(this.legacyBgmActive);
       const activeAmbient = getActiveInstanceAmbient();
       if (activeAmbient && activeAmbient.startsWith('town_')) {
         setInstanceAmbientMuted(this.isEffectivelyMuted());
@@ -1582,15 +1607,17 @@ class WorldBgmEngine {
     this.isPlaying = false;
     this.paused = false;
     this.clearPauseSuspendTimer();
+    try {
+      setInstanceAmbientTownMutedOverride(this.legacyBgmActive);
+    } catch {
+      // Guard external ambient pause override reset
+    }
     const wasDucked = this.duckSources.size > 0 || this.ducked;
     this.duckSources.clear();
     this.ducked = false;
     if (wasDucked) {
       try {
-        const activeAmbient = getActiveInstanceAmbient();
-        if (activeAmbient && activeAmbient.startsWith('town_')) {
-          setInstanceAmbientDucked(false);
-        }
+        setInstanceAmbientDucked(false);
       } catch {
         // Guard external ambient duck reset
       }
@@ -1619,13 +1646,15 @@ class WorldBgmEngine {
     this.ducked = false;
     if (wasDucked) {
       try {
-        const activeAmbient = getActiveInstanceAmbient();
-        if (activeAmbient && activeAmbient.startsWith('town_')) {
-          setInstanceAmbientDucked(false);
-        }
+        setInstanceAmbientDucked(false);
       } catch {
         // Guard external ambient duck reset
       }
+    }
+    try {
+      setInstanceAmbientTownMutedOverride(false);
+    } catch {
+      // Guard external ambient town override reset
     }
     if (hadExternalMute) {
       try {
@@ -1638,6 +1667,12 @@ class WorldBgmEngine {
       } catch {
         // Guard dorm BGM external mute reset
       }
+      try {
+        setInstanceAmbientExternalMuted(false);
+      } catch {
+        // Guard instance ambient external mute reset
+      }
+      this.dispatchBgmPrefsSync();
     }
     this.legacyBgmActive = false;
     if (this.legacyBgmCleanup) {
@@ -1691,6 +1726,7 @@ class WorldBgmEngine {
   private applyEffectiveMuteState(rampSec = 0.14, globalMuteChanged = false): void {
     const effectiveMuted = this.isEffectivelyMuted();
     const externalMuted = this.externalMuteSources.size > 0;
+    this.dispatchBgmPrefsSync();
     try {
       this.player.setMuted(effectiveMuted, rampSec);
     } catch {
@@ -1707,6 +1743,8 @@ class WorldBgmEngine {
       // Guard dorm BGM external mute sync
     }
     try {
+      setInstanceAmbientExternalMuted(externalMuted);
+      setInstanceAmbientTownMutedOverride(this.paused || this.legacyBgmActive);
       const activeAmbient = getActiveInstanceAmbient();
       const isTownAmbient = Boolean(activeAmbient && activeAmbient.startsWith('town_'));
       const globalMuted = this.muted || this.externalMuteSources.has('android_background');
@@ -1714,7 +1752,7 @@ class WorldBgmEngine {
         setInstanceAmbientMuted(effectiveMuted || this.paused);
       } else if (globalMuted) {
         setInstanceAmbientMuted(true);
-      } else if (globalMuteChanged && !globalMuted) {
+      } else if (globalMuteChanged && !effectiveMuted && this.volume > 0.001) {
         setInstanceAmbientMuted(false);
       }
     } catch {

@@ -1663,8 +1663,8 @@ export function PixelArcadeHall({
         )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
-      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
-        <div className="px-hud-bar pointer-events-auto min-w-0">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1 sm:gap-2 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
+        <div className="px-hud-bar pointer-events-auto min-w-0 gap-1 px-1.5 sm:gap-2 sm:px-3">
           <button
             type="button"
             onClick={(e) => {
@@ -1673,9 +1673,9 @@ export function PixelArcadeHall({
               onOpenMap();
             }}
             title="世界地图"
-            className="px-btn"
+            className="px-btn max-sm:gap-1 max-sm:px-1.5 max-sm:text-[10px]"
           >
-            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <MapIcon className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
             <span>地图</span>
           </button>
 
@@ -1687,15 +1687,15 @@ export function PixelArcadeHall({
               onChangeZone('loft');
             }}
             title="返回二楼阁楼"
-            className="px-btn"
+            className="px-btn max-sm:gap-1 max-sm:px-1.5 max-sm:text-[10px]"
           >
-            <Home className="h-3.5 w-3.5 shrink-0" />
+            <Home className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
             <span>回阁楼</span>
           </button>
 
           <span
             title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
-            className="px-plate min-w-0 inline-flex items-center gap-1 border-[#22d3ee]/65 bg-[#0f0721]/95 text-[#67e8f9]"
+            className="px-plate min-w-0 inline-flex items-center gap-1 max-sm:gap-0.5 max-sm:px-1.5 max-sm:text-[10px] border-[#22d3ee]/65 bg-[#0f0721]/95 text-[#67e8f9]"
           >
             <PixelUiIcon name="arcade" size={12} />
             <span className="truncate font-black text-[#f5ebff]">游艺厅</span>
@@ -1705,7 +1705,7 @@ export function PixelArcadeHall({
           </span>
         </div>
 
-        <div className="px-hud-bar pointer-events-auto shrink-0">
+        <div className="px-hud-bar pointer-events-auto shrink-0 gap-1 px-1.5 sm:gap-2 sm:px-3">
           <button
             type="button"
             onClick={(e) => {
@@ -1716,7 +1716,7 @@ export function PixelArcadeHall({
             data-active={showAllTags ? 'true' : undefined}
             title={showAllTags ? '隐藏机台标签' : '显示全部机台标签'}
             aria-label={showAllTags ? '隐藏机台标签' : '显示全部机台标签'}
-            className="px-btn px-btn-icon"
+            className="px-btn px-btn-icon hidden sm:inline-flex"
           >
             <Compass className="h-3.5 w-3.5" />
           </button>

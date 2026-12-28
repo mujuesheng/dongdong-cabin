@@ -371,8 +371,9 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   },
 ] as const;
 
-const TITLE_MAP: Readonly<Record<string, PassportTitleDef>> = Object.fromEntries(
-  PASSPORT_TITLES.map((t) => [t.id, t])
+const TITLE_MAP: Readonly<Record<string, PassportTitleDef>> = Object.assign(
+  Object.create(null) as Record<string, PassportTitleDef>,
+  Object.fromEntries(PASSPORT_TITLES.map((t) => [t.id, t]))
 );
 
 const DEFAULT_TITLE: PassportTitleDef = PASSPORT_TITLES[0];
@@ -389,7 +390,9 @@ export function loadEquippedTitleId(): PassportTitleId {
     const raw = window.localStorage.getItem(EQUIPPED_TITLE_STORAGE_KEY);
     if (!raw) return DEFAULT_TITLE.id;
     const trimmed = raw.trim();
-    const matched = TITLE_MAP[trimmed];
+    const matched = Object.prototype.hasOwnProperty.call(TITLE_MAP, trimmed)
+      ? TITLE_MAP[trimmed]
+      : undefined;
     if (matched) {
       return matched.id;
     }
@@ -400,7 +403,11 @@ export function loadEquippedTitleId(): PassportTitleId {
 }
 
 export function saveEquippedTitleId(titleId: string): PassportTitleId {
-  const matched = TITLE_MAP[titleId];
+  const matched =
+    typeof titleId === 'string' &&
+    Object.prototype.hasOwnProperty.call(TITLE_MAP, titleId)
+      ? TITLE_MAP[titleId]
+      : undefined;
   const resolvedId: PassportTitleId =
     matched && matched.isUnlocked() ? matched.id : DEFAULT_TITLE.id;
 
@@ -422,7 +429,9 @@ export function saveEquippedTitleId(titleId: string): PassportTitleId {
 
 export function getEquippedTitle(): PassportTitleDef {
   const savedId = loadEquippedTitleId();
-  const candidate = TITLE_MAP[savedId];
+  const candidate = Object.prototype.hasOwnProperty.call(TITLE_MAP, savedId)
+    ? TITLE_MAP[savedId]
+    : undefined;
   if (candidate && candidate.isUnlocked()) {
     return candidate;
   }

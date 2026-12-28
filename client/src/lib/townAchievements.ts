@@ -1193,10 +1193,13 @@ function readNpcGreetedCount(): number {
 }
 
 const ACHIEVEMENT_BY_ID: Readonly<Record<string, TownAchievementDef>> =
-  TOWN_ACHIEVEMENTS.reduce<Record<string, TownAchievementDef>>((acc, def) => {
-    acc[def.id] = def;
-    return acc;
-  }, {});
+  TOWN_ACHIEVEMENTS.reduce<Record<string, TownAchievementDef>>(
+    (acc, def) => {
+      acc[def.id] = def;
+      return acc;
+    },
+    Object.create(null) as Record<string, TownAchievementDef>
+  );
 
 const VALID_ACHIEVEMENT_IDS = new Set<string>(
   TOWN_ACHIEVEMENTS.map((def) => def.id)
@@ -1308,7 +1311,11 @@ export function getAllAchievementStatuses(): AchievementStatus[] {
  * and deposits `rewardCoins` into the unified wallet via `addTownHoneyCoins()`.
  */
 export function claimAchievementReward(id: string): ClaimAchievementResult {
-  const def = ACHIEVEMENT_BY_ID[id];
+  const def =
+    typeof id === 'string' &&
+    Object.prototype.hasOwnProperty.call(ACHIEVEMENT_BY_ID, id)
+      ? ACHIEVEMENT_BY_ID[id]
+      : undefined;
   const claimedIds = loadClaimedAchievements();
 
   if (!def) {

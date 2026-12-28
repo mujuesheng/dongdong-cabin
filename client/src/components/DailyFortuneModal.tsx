@@ -517,7 +517,7 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
     weight: 19,
     bgColor: '#c27849',
     rimColor: '#fed7aa',
-    textColor: '#3d1c0a',
+    textColor: '#2a1205',
   },
   {
     id: 'w_40',
@@ -535,7 +535,7 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
     fullLabel: '+20 樱花蜜糖',
     coins: 20,
     weight: 15,
-    bgColor: '#e11d48',
+    bgColor: '#be123c',
     rimColor: '#fecdd3',
     textColor: '#fff1f2',
   },
@@ -1195,49 +1195,66 @@ function renderLuckyWheelCanvas(
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Wedge prize label rotated neatly along radial midline
+    // Wedge prize label rotated neatly along radial midline (always upright)
+    const normMid = ((mid % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const flipLabel = normMid > Math.PI / 2 && normMid < (Math.PI * 3) / 2;
+    const labelX = flipLabel
+      ? -(WHEEL_INNER_RADIUS - 25)
+      : WHEEL_INNER_RADIUS - 25;
+    const isLightText =
+      wedge.textColor === '#eff6ff' ||
+      wedge.textColor === '#fff1f2' ||
+      wedge.textColor === '#faf5ff';
+
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(mid);
-    ctx.textAlign = 'right';
+    ctx.rotate(flipLabel ? mid + Math.PI : mid);
+    ctx.textAlign = flipLabel ? 'left' : 'right';
     ctx.textBaseline = 'middle';
     ctx.font = wedge.isJackpot
       ? '900 13px "Inter", "Microsoft YaHei", sans-serif'
       : '800 13px "Inter", "Microsoft YaHei", sans-serif';
 
-    // Crisp 1px dark outline behind text for high readability
-    ctx.fillStyle = wedge.isJackpot ? '#450a0a' : 'rgba(255,255,255,0.28)';
-    ctx.fillText(wedge.shortLabel, WHEEL_INNER_RADIUS - 25 + 1, 1);
+    // Crisp 1px offset shadow behind text for high readability (zero shadowBlur)
+    ctx.fillStyle = wedge.isJackpot
+      ? '#450a0a'
+      : isLightText
+      ? 'rgba(15,23,42,0.48)'
+      : 'rgba(255,255,255,0.28)';
+    ctx.fillText(wedge.shortLabel, labelX + 1, 1);
 
     ctx.fillStyle = wedge.textColor;
-    ctx.fillText(wedge.shortLabel, WHEEL_INNER_RADIUS - 25, 0);
+    ctx.fillText(wedge.shortLabel, labelX, 0);
 
-    // Crisp pixel icon (golden crown for jackpot, honey coin for regular wedges)
-    const ix = WHEEL_INNER_RADIUS - 22;
+    // Crisp pixel icon centered on (ix, 0) so flipped left-half wedges stay upright
+    const ix = flipLabel ? -(WHEEL_INNER_RADIUS - 18) : WHEEL_INNER_RADIUS - 18;
     const iy = -4;
     if (wedge.isJackpot) {
+      const cx0 = flipLabel ? ix - 5 : ix - 4;
       ctx.fillStyle = '#2a170b';
-      ctx.fillRect(ix, iy, 9, 8);
+      ctx.fillRect(cx0, iy, 9, 8);
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(ix + 1, iy + 3, 7, 4);
-      ctx.fillRect(ix + 1, iy + 1, 1, 2);
-      ctx.fillRect(ix + 4, iy + 1, 1, 2);
-      ctx.fillRect(ix + 7, iy + 1, 1, 2);
+      ctx.fillRect(cx0 + 1, iy + 3, 7, 4);
+      ctx.fillRect(cx0 + 1, iy + 1, 1, 2);
+      ctx.fillRect(cx0 + 4, iy + 1, 1, 2);
+      ctx.fillRect(cx0 + 7, iy + 1, 1, 2);
       ctx.fillStyle = '#dc2626';
-      ctx.fillRect(ix + 4, iy + 4, 1, 2);
+      ctx.fillRect(cx0 + 4, iy + 4, 1, 2);
     } else {
+      const cx0 = ix - 4;
       ctx.fillStyle = '#2a170b';
-      ctx.fillRect(ix + 1, iy, 6, 8);
-      ctx.fillRect(ix, iy + 1, 8, 6);
+      ctx.fillRect(cx0 + 1, iy, 6, 8);
+      ctx.fillRect(cx0, iy + 1, 8, 6);
       ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(ix + 1, iy + 1, 6, 6);
+      ctx.fillRect(cx0 + 1, iy + 1, 6, 6);
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(ix + 2, iy + 2, 3, 2);
+      ctx.fillRect(cx0 + 2, iy + 2, 3, 2);
     }
 
-    // Subtle pixel gem/dot closer to center hub
+    // Subtle pixel gem/dot closer to center hub (mirrored onto same radial band)
+    const pipX = flipLabel ? -39 : 34;
     ctx.fillStyle = wedge.rimColor;
-    ctx.fillRect(34, -2, 5, 4);
+    ctx.fillRect(pipX, -2, 5, 4);
     ctx.restore();
   }
 
@@ -2225,7 +2242,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
           <div className="flex shrink-0 items-center gap-1.5">
             {/* Streak Plaque */}
-            <div className="px-plate py-0.5 text-xs">
+            <div className="px-plate hidden py-0.5 text-xs sm:inline-flex">
               <PixelUiIcon name="firework" size={13} />
               <span>连签 {effectiveStreakPreview} 天</span>
             </div>
@@ -2277,7 +2294,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                 </div>
 
                 {/* 5-Day Streak Bonus Bar */}
-                <div className="mt-1.5 flex items-center justify-between gap-2 border-2 border-[#2a170b] bg-[#f6e6c4] px-2 py-1">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-2 py-1">
                   <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#593318]">
                     <span>签到奖励：+20</span>
                     <PixelUiIcon name="honey" size={12} />
@@ -2380,26 +2397,26 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
                       <div className="space-y-1 p-1.5 text-[11px]">
                         {/* 宜 */}
-                        <div className="flex items-center gap-1.5 border border-[#2a170b] bg-[#ecfdf5] px-1.5 py-0.5">
-                          <span className="flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#16a34a] text-[10px] font-black text-white">
+                        <div className="flex items-start gap-1.5 border border-[#2a170b] bg-[#ecfdf5] px-1.5 py-0.5">
+                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#16a34a] text-[10px] font-black text-white">
                             宜
                           </span>
                           <p
                             title={activeSlip.yi}
-                            className="truncate font-bold leading-snug text-[#14532d]"
+                            className="min-w-0 flex-1 break-words font-bold leading-snug text-[#14532d]"
                           >
                             {activeSlip.yi}
                           </p>
                         </div>
 
                         {/* 忌 */}
-                        <div className="flex items-center gap-1.5 border border-[#2a170b] bg-[#fff1f2] px-1.5 py-0.5">
-                          <span className="flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#dc2626] text-[10px] font-black text-white">
+                        <div className="flex items-start gap-1.5 border border-[#2a170b] bg-[#fff1f2] px-1.5 py-0.5">
+                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#dc2626] text-[10px] font-black text-white">
                             忌
                           </span>
                           <p
                             title={activeSlip.ji}
-                            className="truncate font-bold leading-snug text-[#881337]"
+                            className="min-w-0 flex-1 break-words font-bold leading-snug text-[#881337]"
                           >
                             {activeSlip.ji}
                           </p>
@@ -2433,7 +2450,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                           className="fortune-blessing-sheen pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-white/55 to-transparent"
                         />
 
-                        <div className="relative flex items-center justify-between gap-1.5">
+                        <div className="relative flex flex-wrap items-center justify-between gap-1.5">
                           <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-[#78350f]">
                             <PixelUiIcon name="sparkle" size={12} />
                             <span>✦ 今日运势实质加持 · 已生效</span>
@@ -2444,7 +2461,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                           </span>
                         </div>
 
-                        <div className="relative mt-1 flex items-center gap-2">
+                        <div className="relative mt-1 flex items-start gap-2">
                           <div
                             className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] shadow-[inset_0_2px_0_rgba(255,255,255,0.4)]"
                             style={{ backgroundColor: activeBlessing.accent }}
@@ -2466,7 +2483,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                                 ★ {activeBlessing.shortLabel}
                               </span>
                             </div>
-                            <p className="mt-0.5 truncate text-[10px] font-bold text-[#593318]" title={activeBlessing.effectDesc}>
+                            <p className="mt-0.5 break-words text-[10px] font-bold leading-snug text-[#593318]" title={activeBlessing.effectDesc}>
                               {activeBlessing.effectDesc}
                             </p>
                           </div>

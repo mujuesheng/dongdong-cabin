@@ -854,22 +854,33 @@ function toSafeNonNegInt(value: unknown, fallback = 0): number {
   return Math.max(0, Math.floor(value));
 }
 
-function sanitizeCountMap(value: unknown): Record<string, number> {
+const VALID_FISH_ID_SET = new Set<string>(FISH_SPECIES.map((f) => f.id));
+const VALID_STAR_ID_SET = new Set<string>(STAR_CONSTELLATIONS.map((s) => s.id));
+
+function sanitizeCountMap(
+  value: unknown,
+  validKeySet?: ReadonlySet<string>
+): Record<string, number> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const result: Record<string, number> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     if (typeof k !== 'string' || !k) continue;
+    if (validKeySet && !validKeySet.has(k)) continue;
     const count = toSafeNonNegInt(v, 0);
     if (count > 0) result[k] = count;
   }
   return result;
 }
 
-function sanitizeSizeMap(value: unknown): Record<string, number> {
+function sanitizeSizeMap(
+  value: unknown,
+  validKeySet?: ReadonlySet<string>
+): Record<string, number> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const result: Record<string, number> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     if (typeof k !== 'string' || !k) continue;
+    if (validKeySet && !validKeySet.has(k)) continue;
     if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
     const rounded = Math.round(v * 10) / 10;
     if (rounded > 0) result[k] = rounded;
@@ -921,13 +932,15 @@ export function loadTownMeta(): TownMetaState {
     }
     const obj = parsed as Record<string, unknown>;
     return {
-      caughtFish: sanitizeCountMap(obj.caughtFish),
-      fishRecordSizes: sanitizeSizeMap(obj.fishRecordSizes),
-      fishCrownCounts: sanitizeCountMap(obj.fishCrownCounts),
+      caughtFish: sanitizeCountMap(obj.caughtFish, VALID_FISH_ID_SET),
+      fishRecordSizes: sanitizeSizeMap(obj.fishRecordSizes, VALID_FISH_ID_SET),
+      fishCrownCounts: sanitizeCountMap(obj.fishCrownCounts, VALID_FISH_ID_SET),
       claimedFishingMilestones: sanitizeStringList(obj.claimedFishingMilestones),
       gachaOwned: sanitizeCountMap(obj.gachaOwned),
       claimedGachaSets: sanitizeStringList(obj.claimedGachaSets),
-      discoveredStars: sanitizeStringList(obj.discoveredStars),
+      discoveredStars: sanitizeStringList(obj.discoveredStars).filter((id) =>
+        VALID_STAR_ID_SET.has(id)
+      ),
       farmHarvests: toSafeNonNegInt(obj.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(obj.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(obj.gachaSpins, 0),
@@ -945,13 +958,15 @@ export function saveTownMeta(meta: TownMetaState): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const sanitized: TownMetaState = {
-      caughtFish: sanitizeCountMap(meta.caughtFish),
-      fishRecordSizes: sanitizeSizeMap(meta.fishRecordSizes),
-      fishCrownCounts: sanitizeCountMap(meta.fishCrownCounts),
+      caughtFish: sanitizeCountMap(meta.caughtFish, VALID_FISH_ID_SET),
+      fishRecordSizes: sanitizeSizeMap(meta.fishRecordSizes, VALID_FISH_ID_SET),
+      fishCrownCounts: sanitizeCountMap(meta.fishCrownCounts, VALID_FISH_ID_SET),
       claimedFishingMilestones: sanitizeStringList(meta.claimedFishingMilestones),
       gachaOwned: sanitizeCountMap(meta.gachaOwned),
       claimedGachaSets: sanitizeStringList(meta.claimedGachaSets),
-      discoveredStars: sanitizeStringList(meta.discoveredStars),
+      discoveredStars: sanitizeStringList(meta.discoveredStars).filter((id) =>
+        VALID_STAR_ID_SET.has(id)
+      ),
       farmHarvests: toSafeNonNegInt(meta.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(meta.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(meta.gachaSpins, 0),
@@ -1045,7 +1060,9 @@ const FRIEND_ALIAS_MAP_DIRECT: Readonly<Record<string, string>> = {
 
 function resolveFriendAliasDirect(rawId: string): string {
   const normalized = rawId.trim().toLowerCase();
-  return FRIEND_ALIAS_MAP_DIRECT[normalized] ?? normalized;
+  return Object.prototype.hasOwnProperty.call(FRIEND_ALIAS_MAP_DIRECT, normalized)
+    ? FRIEND_ALIAS_MAP_DIRECT[normalized]
+    : normalized;
 }
 
 function readFriendBondXpDirect(friendId: string): number {
@@ -1541,6 +1558,22 @@ export function recordFishCatch(
   const meta = loadTownMeta();
   const prevMeta = cloneTownMeta(meta);
   const species = getFishSpeciesById(speciesId);
+  if (!species) {
+    return {
+      ok: false,
+      meta: prevMeta,
+      species: undefined,
+      isNew: false,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      freshFishAdded: 0,
+      sizeCm: 0,
+      isCrownGiant: false,
+      isNewRecord: false,
+      bestSizeCm: 0,
+      crownBonusCoins: 0,
+    };
+  }
   const prevCount = meta.caughtFish[speciesId] ?? 0;
   const isNew = prevCount === 0;
 
@@ -1832,6 +1865,16 @@ export interface StarDiscoveryResult {
 export function recordStarDiscovery(starId: string): StarDiscoveryResult {
   const meta = loadTownMeta();
   const constellation = getStarConstellationById(starId);
+  if (!constellation) {
+    return {
+      ok: false,
+      meta,
+      constellation: undefined,
+      isNew: false,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
+  }
   const isNew = !meta.discoveredStars.includes(starId);
 
   if (!isNew) {

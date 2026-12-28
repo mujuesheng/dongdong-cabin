@@ -325,7 +325,9 @@ export const SPECIES_BESPOKE_OUTFITS: Readonly<Record<Exclude<CharacterSpecies, 
     hoodie: { emoji: '', name: '风旅冒险轻甲装', vibe: '原设白衣 · 银肩甲皮带' },
     overalls: { emoji: '', name: '赏金委托猎人工装', vibe: '深棕工装 · 委托卷轴袋' },
     cloak: { emoji: '', name: '巽风星纹魔导袍', vibe: '青蓝风纹 · 法师披风袍' },
-    plaid: { emoji: '', name: '计算机系格子衬衫', vibe: '蓝白格纹 · 本科日常风' },
+    plaid: EDITION.hasStudyFeatures
+      ? { emoji: '', name: '计算机系格子衬衫', vibe: '蓝白格纹 · 本科日常风' }
+      : { emoji: '', name: '苍蓝格纹休闲衬衣', vibe: '蓝白格纹 · 清风日常风' },
     sweater: { emoji: '', name: '美食探店休闲毛衣', vibe: '暖金苍蓝 · 逛吃听歌装' },
     cyber: { emoji: '', name: '0x 疾风赛博机甲', vibe: '玄蓝霓虹 · 0x 符文光翼' },
   },

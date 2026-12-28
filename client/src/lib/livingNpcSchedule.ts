@@ -677,7 +677,7 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
     dailyGiftCoins: 8,
     greeting: '刚好撞见～刚打完一局地牢速通，来风语酒馆点杯蓝莓气旋冰饮顺便找 0x 聊聊游戏攻略',
     lines: [
-      '凌巽打游戏手感超稳，偶尔还会自己写点奇思妙想的小工具，计算机系大佬就是不一样！',
+      `凌巽打游戏手感超稳，偶尔还会自己写点奇思妙想的小工具，${EDITION.hasStudyFeatures ? '计算机系' : '星穹工坊'}大佬就是不一样！`,
       '白天我多半在夜市外面溜达，天黑之后这间酒馆的暖光和壁炉才是我的快乐老家',
       '这杯蓝莓气旋加了薄荷碎冰，喝一口感觉连操作反应速度都能快 0.1 秒！',
     ],
@@ -871,7 +871,9 @@ export const LINGXUN_PROFILE = {
   name: '风系龙·凌巽 (0x)',
   shortName: '凌巽',
   emoji: '◆',
-  title: '风系魔导 & 全武器冒险者 · 计算机系探索家',
+  title: EDITION.hasStudyFeatures
+    ? '风系魔导 & 全武器冒险者 · 计算机系探索家'
+    : '风系魔导 & 全武器冒险者 · 极客探索家',
   accent: '#38bdf8',
   dailyGiftCoins: 10,
   barGreeting:

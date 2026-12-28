@@ -1041,11 +1041,34 @@ function buildSongChart(songId: SongId): BuiltSongChart {
 class RhythmAudioController {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
+  private sfxGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private sfxVolumeCleanup: (() => void) | null = null;
   private songStartAudioTime = 0;
   private needsClockSync = false;
   private paused = false;
   private muted = false;
+
+  private isCtxResumable(ctx: AudioContext): boolean {
+    return ctx.state === 'suspended' || (ctx.state as string) === 'interrupted';
+  }
+
+  private computeSfxGain(): number {
+    if (this.muted || soundEngine.isSfxMuted()) return 0;
+    const vol = soundEngine.getEffectiveSfxVolume();
+    if (!Number.isFinite(vol) || vol <= 0.001) return 0;
+    return Math.min(1, Math.max(0, vol));
+  }
+
+  private syncSfxGain(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
+    try {
+      this.sfxGain.gain.setValueAtTime(this.computeSfxGain(), this.ctx.currentTime);
+    } catch {
+      // Guard AudioContext teardown races (InvalidStateError)
+    }
+  }
 
   private isExternallyMuted(st: ReturnType<typeof worldBgmEngine.getStatus>): boolean {
     if (!worldBgmEngine.hasExternalMuteOtherThan('furry_rhythm')) return false;
@@ -1063,8 +1086,10 @@ class RhythmAudioController {
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
 
-    let ctx: AudioContext;
+    let ctx: AudioContext | null = null;
     let master: GainNode;
+    let compressor: DynamicsCompressorNode | null = null;
+    let sfxGain: GainNode;
     let buffer: AudioBuffer;
     try {
       ctx = new AudioCtx();
@@ -1072,7 +1097,24 @@ class RhythmAudioController {
       const st = worldBgmEngine.getStatus();
       const g = this.muted || st.muted || this.isExternallyMuted(st) ? 0 : 0.78 * st.volume;
       master.gain.setValueAtTime(g, ctx.currentTime);
-      master.connect(ctx.destination);
+
+      sfxGain = ctx.createGain();
+      sfxGain.gain.setValueAtTime(this.computeSfxGain(), ctx.currentTime);
+
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-14, ctx.currentTime);
+        compressor.knee.setValueAtTime(16, ctx.currentTime);
+        compressor.ratio.setValueAtTime(4, ctx.currentTime);
+        compressor.attack.setValueAtTime(0.005, ctx.currentTime);
+        compressor.release.setValueAtTime(0.12, ctx.currentTime);
+        master.connect(compressor);
+        sfxGain.connect(compressor);
+        compressor.connect(ctx.destination);
+      } else {
+        master.connect(ctx.destination);
+        sfxGain.connect(ctx.destination);
+      }
 
       // Pre-generate crisp white noise buffer for snare/hi-hat synthesis
       const bufferLen = Math.floor(ctx.sampleRate * 0.28);
@@ -1082,18 +1124,37 @@ class RhythmAudioController {
         data[i] = Math.random() * 2 - 1;
       }
     } catch {
+      ctx?.close().catch(() => {});
       this.ctx = null;
       this.masterGain = null;
+      this.compressor = null;
+      this.sfxGain = null;
       this.noiseBuffer = null;
       return null;
     }
 
     this.ctx = ctx;
     this.masterGain = master;
+    this.compressor = compressor;
+    this.sfxGain = sfxGain;
     this.noiseBuffer = buffer;
     this.paused = false;
     this.needsClockSync = ctx.state !== 'running';
-    if (ctx.state === 'suspended') {
+
+    if (!this.sfxVolumeCleanup) {
+      const onSfxVolumeChanged = () => {
+        this.syncSfxGain();
+      };
+      window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      this.sfxVolumeCleanup = () => {
+        window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+      };
+    }
+
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      this.isCtxResumable(ctx)
+    ) {
       ctx.resume().catch(() => {});
     }
     this.songStartAudioTime = ctx.currentTime + LEAD_IN_SEC;
@@ -1114,6 +1175,7 @@ class RhythmAudioController {
   public setMuted(m: boolean): void {
     this.muted = m;
     this.syncGlobalGain();
+    this.syncSfxGain();
   }
 
   public pause(): void {
@@ -1124,7 +1186,7 @@ class RhythmAudioController {
       ctx
         .suspend()
         .then(() => {
-          if (!this.paused && this.ctx === ctx && ctx.state === 'suspended') {
+          if (!this.paused && this.ctx === ctx && this.isCtxResumable(ctx)) {
             ctx.resume().catch(() => {});
           }
         })
@@ -1144,7 +1206,7 @@ class RhythmAudioController {
       this.songStartAudioTime = this.ctx.currentTime - currentSongTimeMs / 1000;
       this.needsClockSync = false;
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && this.isCtxResumable(this.ctx)) {
       this.ctx.resume().catch(() => {});
     }
   }
@@ -1156,7 +1218,7 @@ class RhythmAudioController {
     }
     if (this.ctx.state !== 'running') {
       this.needsClockSync = true;
-      if (!this.paused && this.ctx.state === 'suspended') {
+      if (!this.paused && this.isCtxResumable(this.ctx)) {
         this.ctx.resume().catch(() => {});
       }
       return null;
@@ -1219,8 +1281,9 @@ class RhythmAudioController {
   }
 
   public playHitSfx(judgment: JudgmentType, midi: number, fever: boolean): void {
+    if (soundEngine.isSfxMuted() || soundEngine.getEffectiveSfxVolume() <= 0.001) return;
     const ctx = this.ctx;
-    const dest = this.masterGain;
+    const dest = this.sfxGain;
     if (!ctx || !dest || this.muted || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
@@ -1245,8 +1308,9 @@ class RhythmAudioController {
   }
 
   public playEmptyTap(): void {
+    if (soundEngine.isSfxMuted() || soundEngine.getEffectiveSfxVolume() <= 0.001) return;
     const ctx = this.ctx;
-    const dest = this.masterGain;
+    const dest = this.sfxGain;
     if (!ctx || !dest || this.muted || ctx.state !== 'running') return;
     try {
       this.scheduleOsc(ctx, dest, 260, ctx.currentTime, 0.032, 'triangle', 0.04, 0);
@@ -1399,10 +1463,29 @@ class RhythmAudioController {
 
   public dispose(): void {
     this.paused = false;
+    if (this.sfxVolumeCleanup) {
+      this.sfxVolumeCleanup();
+      this.sfxVolumeCleanup = null;
+    }
     if (this.ctx) {
       const old = this.ctx;
+      const nodes: Array<AudioNode | null> = [
+        this.masterGain,
+        this.sfxGain,
+        this.compressor,
+      ];
+      for (const n of nodes) {
+        if (!n) continue;
+        try {
+          n.disconnect();
+        } catch {
+          // ignore
+        }
+      }
       this.ctx = null;
       this.masterGain = null;
+      this.compressor = null;
+      this.sfxGain = null;
       this.noiseBuffer = null;
       old.close().catch(() => {});
     }

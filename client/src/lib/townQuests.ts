@@ -403,8 +403,10 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
   },
 ] as const;
 
-const DAILY_QUEST_MAP: Readonly<Record<string, DailyQuestDef>> =
-  Object.fromEntries(DAILY_QUEST_POOL.map((q) => [q.id, q]));
+const DAILY_QUEST_MAP: Readonly<Record<string, DailyQuestDef>> = Object.assign(
+  Object.create(null) as Record<string, DailyQuestDef>,
+  Object.fromEntries(DAILY_QUEST_POOL.map((q) => [q.id, q]))
+);
 
 // ---------------------------------------------------------------------------
 // 3. Safe Counter Readers & Deterministic Daily Picker
@@ -862,7 +864,8 @@ function loadOrCreateTodayRecord(
           new Set(
             obj.questIds.filter(
               (id): id is string =>
-                typeof id === 'string' && Boolean(DAILY_QUEST_MAP[id])
+                typeof id === 'string' &&
+                Object.prototype.hasOwnProperty.call(DAILY_QUEST_MAP, id)
             )
           )
         )
@@ -1114,7 +1117,11 @@ function buildBoardState(
   const rewardMult = getDailyQuestBonusBreakdown(now).totalMult;
 
   const quests: DailyQuestStatus[] = record.questIds
-    .map((id) => DAILY_QUEST_MAP[id])
+    .map((id) =>
+      Object.prototype.hasOwnProperty.call(DAILY_QUEST_MAP, id)
+        ? DAILY_QUEST_MAP[id]
+        : undefined
+    )
     .filter((def): def is DailyQuestDef => Boolean(def))
     .map((baseDef) => {
       const claimed = claimedSet.has(baseDef.id);
@@ -1252,7 +1259,10 @@ export function claimDailyQuest(
       projectedLoopSummary.streakBonusMult
     ).toFixed(4)
   );
-  const baseReward = DAILY_QUEST_MAP[targetQuest.id]?.rewardCoins ?? targetQuest.def.rewardCoins;
+  const baseReward =
+    (Object.prototype.hasOwnProperty.call(DAILY_QUEST_MAP, targetQuest.id)
+      ? DAILY_QUEST_MAP[targetQuest.id]?.rewardCoins
+      : undefined) ?? targetQuest.def.rewardCoins;
   const coinsEarned = Math.round(baseReward * rewardMult);
 
   const nextRecord: StoredDailyQuestRecord = {

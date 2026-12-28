@@ -226,6 +226,46 @@ interface Dialogue {
 }
 
 const OUTDOOR_ORDER: OutdoorZone[] = ['pond', 'farm', 'yard', 'station', 'hotspring', 'market'];
+const POND_INTERACT_RADIUS = 64;
+const POND_PIER_NPC_OVERRIDE_RADIUS = 28;
+const POND_PIER_PROPS = [
+  { id: 'pondBench', x: 414, y: 265 },
+  { id: 'pondFish', x: 472, y: 260 },
+  { id: 'pondFish', x: 362, y: 260 },
+] as const;
+
+const isOnPondPier = (x: number, y: number): boolean =>
+  x >= 340 && x <= 504 && y >= 244 && y <= 274;
+
+function getNearestPondPierDist(px: number, py: number): number {
+  let nearestPierDist = Infinity;
+  for (const p of POND_PIER_PROPS) {
+    const d = Math.hypot(px - p.x, py - p.y);
+    if (d <= POND_INTERACT_RADIUS && d < nearestPierDist) {
+      nearestPierDist = d;
+    }
+  }
+  return nearestPierDist;
+}
+
+function shouldPondNpcBeatProps(
+  px: number,
+  py: number,
+  nearestNpcDist: number
+): boolean {
+  if (nearestNpcDist > POND_INTERACT_RADIUS) return false;
+  if (isOnPondPier(px, py)) {
+    const nearestPierDist = getNearestPondPierDist(px, py);
+    if (nearestPierDist <= POND_INTERACT_RADIUS) {
+      return (
+        nearestNpcDist <= POND_PIER_NPC_OVERRIDE_RADIUS &&
+        nearestNpcDist < nearestPierDist
+      );
+    }
+  }
+  return true;
+}
+
 const HOTSPRING_GAZEBO_CX = 550;
 const HOTSPRING_GAZEBO_BASE_Y = 276;
 const HOTSPRING_WITH_GAZEBO_COLLISION: ZoneCollisionMap = {
@@ -3118,7 +3158,7 @@ export function PixelOutdoorWorld({
           setNearbyId((prev) => (prev === null ? prev : null));
         } else {
         let near: string | null = null;
-        let best = 64;
+        let best = Infinity;
         const consider = (id: string, x: number, y: number, maxR = 64) => {
           const d = Math.hypot(av.x - x, av.y - y);
           if (d <= maxR && d < best) {
@@ -3143,13 +3183,13 @@ export function PixelOutdoorWorld({
             const dNpc = Math.hypot(av.x - npc.x, av.y - npc.y);
             if (dNpc < nearestPondNpcDist) nearestPondNpcDist = dNpc;
           }
-          // When standing near 团子 / 老木 / 凌巽, suppress dock fishing [E] badge so NPC dialogue priority stays crystal clear!
-          if (nearestPondNpcDist > 68) {
+          // Keep visual [E] badge 100% synced with the [E] interact handler's pier vs. NPC priority rule
+          if (!shouldPondNpcBeatProps(av.x, av.y, nearestPondNpcDist)) {
             consider('pondBench', 414, 265);
             consider('pondFish', 472, 260);
             consider('pondFish', 362, 260);
+            if (s.hasAquarium) consider('aquarium', 192, 288);
           }
-          if (s.hasAquarium) consider('aquarium', 192, 288);
         } else if (s.zone === 'farm') {
           consider('barnDoor', 112, 254);
           consider('windmillDoor', 510, 254);
@@ -3890,9 +3930,14 @@ export function PixelOutdoorWorld({
     let bestDist = Infinity;
     for (const n of npcsRef.current) {
       const dx = Math.abs(loc.x - n.x);
-      const inBox = dx <= 26 && loc.y >= n.y - 60 && loc.y <= n.y + 10;
+      // On the pond pier, prevent off-pier shoreline NPCs (e.g. 老木 on east shore or 团子 on south bank) from stealing pier clicks outside their tight sprite torso
+      const offPierShoreNpc =
+        zone === 'pond' && isOnPondPier(loc.x, loc.y) && !isOnPondPier(n.x, n.y);
+      const inBox = offPierShoreNpc
+        ? dx <= 14 && loc.y >= n.y - 44 && loc.y <= n.y + 8
+        : dx <= 26 && loc.y >= n.y - 60 && loc.y <= n.y + 10;
       const dist = Math.hypot(loc.x - n.x, loc.y - (n.y - 22));
-      if ((inBox || dist < 28) && dist < bestDist) {
+      if ((inBox || (!offPierShoreNpc && dist < 28)) && dist < bestDist) {
         best = n;
         bestDist = dist;
       }
@@ -4061,7 +4106,7 @@ export function PixelOutdoorWorld({
           },
           fireworks: () => {
             setDialogue(null);
-            launchFireworkShow(6, !bgmStatus.muted);
+            launchFireworkShow(6, !stateRef.current.bgmMuted);
           },
           guide: () => {
             setDialogue(null);
@@ -5063,7 +5108,7 @@ export function PixelOutdoorWorld({
           },
           () => {
             soundEngine.playSecretUnlock();
-            launchFireworkShow(6, !bgmStatus.muted);
+            launchFireworkShow(6, !stateRef.current.bgmMuted);
             interactionVfxRef.current.spawnSparkBurst(268, 274,'#fde047', 12,'夜市烟花秀绽放！');
           }
         );
@@ -5096,7 +5141,8 @@ export function PixelOutdoorWorld({
     setTrainSkin(curSkin);
 
     // If a train is already docked at the platform, ringing the bell dispatches it smoothly!
-    if (trainPhase === 'docked') {
+    const curTrainPhase = trainPhaseRef.current;
+    if (curTrainPhase === 'docked') {
       trainPhaseRef.current = 'departing';
       setTrainPhase('departing');
       setDialogue({
@@ -5106,7 +5152,7 @@ export function PixelOutdoorWorld({
       });
       return;
     }
-    if (trainPhase === 'arriving') {
+    if (curTrainPhase === 'arriving') {
       return;
     }
 
@@ -5115,7 +5161,7 @@ export function PixelOutdoorWorld({
     trainPhaseRef.current = 'arriving';
     setTrainPhase('arriving');
 
-    if (!cleared && skyMode === 'night') {
+    if (!cleared && stateRef.current.skyMode === 'night') {
       setDialogue({
         speaker:'午夜森林车站 · K404 次列车进站停靠！',
         emoji:'◆',
@@ -5257,13 +5303,14 @@ export function PixelOutdoorWorld({
       return;
     }
 
-    // Priority 2 (<=64px, or <=76px in pond so NPCs like 团子 always beat dock fishing): Nearby wandering/standing Town NPC —
-    // EXCEPT in Night Market when standing closer to a building doorway (e.g. 进拉面馆内) than to wandering 叮当!
+    // Priority 2 (<=64px): Nearby wandering/standing Town NPC —
+    // EXCEPT in Night Market when standing closer to a building doorway (e.g. 进拉面馆内) than to wandering 叮当,
+    // and on the Pond wooden pier where pier props win unless an NPC is within 28px and closer than the nearest pier prop!
     let nearestNpc: TownNpcRuntime | null = null;
-    let nearestNpcDist = zone === 'pond' ? 76 : 64;
+    let nearestNpcDist = Infinity;
     for (const npc of npcsRef.current) {
       const dist = Math.hypot(npc.x - av.x, npc.y - av.y);
-      if (dist <= nearestNpcDist) {
+      if (dist <= 64 && dist < nearestNpcDist) {
         nearestNpcDist = dist;
         nearestNpc = npc;
       }
@@ -5290,17 +5337,17 @@ export function PixelOutdoorWorld({
         return;
       }
     }
-    if (nearestNpc) {
+    if (nearestNpc && (zone !== 'pond' || shouldPondNpcBeatProps(av.x, av.y, nearestNpcDist))) {
       triggerNpcInteraction(nearestNpc);
       return;
     }
 
     // Priority 3 (<=64px): Nearest doorway / docked train / outdoor prop (never blindly teleport or dispatch!)
-    let bestDist = 64;
+    let bestDist = Infinity;
     let bestTrigger: (() => void) | null = null;
     const consider = (x: number, y: number, trigger: () => void, maxR = 64) => {
       const d = Math.hypot(av.x - x, av.y - y);
-      if (d <= maxR && d <= bestDist) {
+      if (d <= maxR && d < bestDist) {
         bestDist = d;
         bestTrigger = trigger;
       }

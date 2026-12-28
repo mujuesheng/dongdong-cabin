@@ -828,6 +828,8 @@ function sanitizeMasteryStars(value: unknown): DishMasteryStars {
   return 1;
 }
 
+const VALID_RECIPE_ID_SET = new Set<string>(COOKING_RECIPES.map((r) => r.id));
+
 function sanitizeKitchenMasteryMap(value: unknown): KitchenMasteryMap {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: KitchenMasteryMap = {};
@@ -842,7 +844,7 @@ function sanitizeKitchenMasteryMap(value: unknown): KitchenMasteryMap {
         : typeof key === 'string' && key.trim().length > 0
           ? key.trim()
           : '';
-    if (!dishId) continue;
+    if (!dishId || !VALID_RECIPE_ID_SET.has(dishId)) continue;
     const cookCount = toSafeNonNegInt(entry.cookCount, 0);
     if (cookCount <= 0) continue;
     const bestStars = sanitizeMasteryStars(entry.bestStars);
@@ -890,7 +892,7 @@ export function recordDishCooked(
 ): KitchenMasteryMap {
   const current = loadKitchenMastery();
   const safeId = typeof dishId === 'string' ? dishId.trim() : '';
-  if (!safeId) return current;
+  if (!safeId || !VALID_RECIPE_ID_SET.has(safeId)) return current;
 
   const safeStars = sanitizeMasteryStars(stars);
   const prev = current[safeId];
@@ -913,15 +915,30 @@ export function computeKitchenMasterySummary(
   mastery?: KitchenMasteryMap
 ): KitchenMasterySummary {
   const map = mastery ?? loadKitchenMastery();
+  const seenValidDishes = new Set<string>();
   let discoveredDishes = 0;
   let threeStarDishes = 0;
   let totalCooked = 0;
 
-  for (const rec of Object.values(map)) {
-    if (!rec || rec.cookCount <= 0) continue;
+  for (const [key, rec] of Object.entries(map)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const dishId =
+      typeof rec.dishId === 'string' && rec.dishId.trim().length > 0
+        ? rec.dishId.trim()
+        : key.trim();
+    if (!dishId || !VALID_RECIPE_ID_SET.has(dishId) || seenValidDishes.has(dishId)) {
+      continue;
+    }
+    const count = toSafeNonNegInt(rec.cookCount, 0);
+    if (count <= 0) continue;
+    seenValidDishes.add(dishId);
     discoveredDishes += 1;
-    totalCooked += rec.cookCount;
-    if (rec.bestStars >= 3) {
+    totalCooked += count;
+    if (
+      typeof rec.bestStars === 'number' &&
+      Number.isFinite(rec.bestStars) &&
+      rec.bestStars >= 3
+    ) {
       threeStarDishes += 1;
     }
   }

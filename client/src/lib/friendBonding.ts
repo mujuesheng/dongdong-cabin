@@ -532,7 +532,9 @@ export function resolveFriendBondId(npcIdOrSpecies: string): FriendBondId | null
   if (typeof npcIdOrSpecies !== 'string') return null;
   const normalized = npcIdOrSpecies.trim().toLowerCase();
   if (!normalized) return null;
-  return ALIAS_TO_FRIEND_ID[normalized] ?? null;
+  return Object.prototype.hasOwnProperty.call(ALIAS_TO_FRIEND_ID, normalized)
+    ? ALIAS_TO_FRIEND_ID[normalized]
+    : null;
 }
 
 export function isBondableFriend(npcId: string): boolean {
@@ -829,7 +831,11 @@ export function giveFriendGift(
   friendId: string,
   giftId: FriendGiftId
 ): GiveFriendGiftResult {
-  const gift = FRIEND_GIFT_MAP[giftId];
+  const gift =
+    typeof giftId === 'string' &&
+    Object.prototype.hasOwnProperty.call(FRIEND_GIFT_MAP, giftId)
+      ? FRIEND_GIFT_MAP[giftId]
+      : undefined;
   const canonical = resolveFriendBondId(friendId);
 
   if (!gift) {

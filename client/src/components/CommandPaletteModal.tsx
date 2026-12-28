@@ -1259,7 +1259,7 @@ export function CommandPaletteModal({
         onMouseEnter={() => setSelectedIndex(index)}
         onFocus={() => setSelectedIndex(index)}
         onClick={() => executeEntry(entry)}
-        className={`group flex w-full cursor-pointer items-center gap-3 border-2 px-3 py-1.5 text-left transition-colors ${
+        className={`group flex w-full cursor-pointer items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition-colors sm:gap-2.5 sm:px-3.5 ${
           isSelected
             ? 'border-[var(--px-ink)] bg-[#fae094] text-[#2a170b] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#d49b38,2px_2px_0_0_var(--px-ink)]'
             : 'border-transparent bg-transparent text-[var(--px-fg)] hover:border-[var(--px-card-border)] hover:bg-[var(--px-card-bg)]'
@@ -1276,17 +1276,17 @@ export function CommandPaletteModal({
         </span>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5">
             <span className="truncate text-sm font-black text-[var(--px-fg)]">
               {entry.title}
             </span>
             {isRecentRow && (
-              <span className="shrink-0 border border-[#b45309] bg-[#fef3c7] px-1 text-[10px] font-black text-[#92400e]">
+              <span className="hidden shrink-0 border border-[#b45309] bg-[#fef3c7] px-1 text-[10px] font-black text-[#92400e] sm:inline-flex">
                 最近
               </span>
             )}
             {entry.badge && (
-              <span className="px-badge shrink-0 font-mono text-[10px]">
+              <span className="px-badge shrink-0 font-mono text-[10px] max-sm:px-1 max-sm:py-0 max-sm:text-[9px]">
                 {entry.badge}
               </span>
             )}
@@ -1302,20 +1302,24 @@ export function CommandPaletteModal({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          className={`${
+            isLocked ? 'flex' : 'hidden sm:flex'
+          } shrink-0 items-center gap-1.5 sm:gap-2`}
+        >
           <span
             className={`hidden border-2 px-1.5 py-0.5 text-[10px] font-black sm:inline-flex ${catStyle.badge}`}
           >
             {entry.category}
           </span>
           {isLocked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#475569] bg-[#334155] px-1.5 py-0.5 text-[10px] font-black text-[#f1f5f9]">
+            <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#475569] bg-[#334155] px-1.5 py-0.5 text-[10px] font-black text-[#f1f5f9] max-sm:px-1 max-sm:text-[9px]">
               <PixelUiIcon name="lock" size={10} />
               <span>未解锁</span>
             </span>
           ) : (
             isSelected && (
-              <span className="px-plate text-[10px]">
+              <span className="px-plate hidden text-[10px] sm:inline-flex">
                 <PixelUiIcon name="play" size={10} />
                 <span>直达</span>
               </span>

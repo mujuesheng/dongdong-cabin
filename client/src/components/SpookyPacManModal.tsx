@@ -377,8 +377,9 @@ class SpookyAudioSynth {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return null;
+      let ctx: AudioContext | null = null;
       try {
-        const ctx = new Ctx();
+        ctx = new Ctx();
         const master = ctx.createGain();
         master.gain.setValueAtTime(this.getTargetMasterGain(), ctx.currentTime);
         master.connect(ctx.destination);
@@ -386,6 +387,7 @@ class SpookyAudioSynth {
         this.masterGain = master;
         this.bindListeners();
       } catch {
+        ctx?.close().catch(() => {});
         this.ctx = null;
         this.masterGain = null;
         return null;

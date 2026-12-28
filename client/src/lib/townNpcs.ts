@@ -237,16 +237,16 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       initialDir: 1,
     },
   ],
-  // 2. 绒溪鱼塘 (bounds x:10..630 y:214..348; pier override x:344..502 y:248..272; south bank y>=315)
+  // 2. 绒溪鱼塘 (bounds x:10..630 y:214..348; pier override x:344..502 y:248..272; east shore x>=500; south bank y>=315)
   pond: [
     {
       id: 'beaver_angler',
-      homeX: 462,
-      y: 262,
-      minX: 372,
-      maxX: 492,
-      minY: 252,
-      maxY: 269,
+      homeX: 514,
+      y: 268,
+      minX: 500,
+      maxX: 562,
+      minY: 254,
+      maxY: 294,
       initialDir: -1,
     },
     {

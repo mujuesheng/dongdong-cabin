@@ -546,15 +546,25 @@ class MusicBoxSynthEngine {
   private activeVoiceCleanups = new Set<() => void>();
   private pendingFadeCleanups = new Map<number, () => void>();
   private sfxVolumeListenerCleanup: (() => void) | null = null;
+  private bgmUnsub: (() => void) | null = null;
 
   constructor() {
     this.bindSfxVolumeListener();
+    this.bindBgmListener();
   }
 
   private computeMasterGain(): number {
+    if (worldBgmEngine.hasExternalMuteOtherThan('music_box')) return 0;
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(sfxVol) || sfxVol <= 0.001) return 0;
     return Math.max(0, Math.min(1, sfxVol)) * 0.78;
+  }
+
+  private bindBgmListener(): void {
+    if (this.bgmUnsub) return;
+    this.bgmUnsub = worldBgmEngine.subscribe(() => {
+      this.syncMasterGain();
+    });
   }
 
   private bindSfxVolumeListener(): void {
@@ -602,8 +612,9 @@ class MusicBoxSynthEngine {
           .webkitAudioContext;
       if (!AudioCtx) return null;
 
+      let ctx: AudioContext | null = null;
       try {
-        const ctx = new AudioCtx();
+        ctx = new AudioCtx();
         const master = ctx.createGain();
         master.gain.value = this.computeMasterGain();
 
@@ -653,6 +664,7 @@ class MusicBoxSynthEngine {
         this.echoSilenced = false;
         this.echoMutedUntil = 0;
       } catch {
+        ctx?.close().catch(() => {});
         this.ctx = null;
         this.masterGain = null;
         this.compressor = null;
@@ -666,7 +678,10 @@ class MusicBoxSynthEngine {
       }
     }
 
-    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -855,6 +870,14 @@ class MusicBoxSynthEngine {
   }
 
   public dispose(): void {
+    if (this.bgmUnsub) {
+      try {
+        this.bgmUnsub();
+      } catch {
+        // ignore
+      }
+      this.bgmUnsub = null;
+    }
     if (this.sfxVolumeListenerCleanup) {
       this.sfxVolumeListenerCleanup();
       this.sfxVolumeListenerCleanup = null;
@@ -1456,21 +1479,31 @@ export function PixelMusicBoxModal({
 
   // Pause lookahead scheduler & suspend WebAudio context while tab is hidden, then realign cleanly on return
   useEffect(() => {
-    if (!open || !isPlaying || typeof document === 'undefined') return;
+    if (!open || typeof document === 'undefined') return;
     let suspendedByVisibility = false;
     const onVisibilityChange = () => {
-      if (!isPlayingRef.current) return;
       const ctx = synthRef.current?.getContext() ?? null;
       if (document.hidden) {
-        if (schedulerTimerRef.current !== null) {
-          window.clearInterval(schedulerTimerRef.current);
-          schedulerTimerRef.current = null;
+        if (isPlayingRef.current) {
+          if (schedulerTimerRef.current !== null) {
+            window.clearInterval(schedulerTimerRef.current);
+            schedulerTimerRef.current = null;
+          }
+          clearVisualTimers();
         }
-        clearVisualTimers();
         synthRef.current?.stopAllNotes(true);
         if (ctx && ctx.state === 'running') {
           suspendedByVisibility = true;
           ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (!isPlayingRef.current) {
+        if (suspendedByVisibility) {
+          suspendedByVisibility = false;
+          if (ctx && (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')) {
+            ctx.resume().catch(() => {});
+          }
         }
         return;
       }
@@ -1497,7 +1530,7 @@ export function PixelMusicBoxModal({
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [open, isPlaying, clearVisualTimers]);
+  }, [open, clearVisualTimers]);
 
   const togglePlayback = useCallback(() => {
     if (isPlayingRef.current) {
@@ -2093,7 +2126,7 @@ export function PixelMusicBoxModal({
             {/* Beat Ruler & Glowing Playhead Strip */}
             <div className="mb-1.5 flex shrink-0 items-center [[data-px-fullscreen=true]_&]:lg:mb-2">
               <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [[data-px-fullscreen=true]_&]:lg:w-[88px]">
-                <span className="text-[10px] font-bold tracking-wider text-[#d6b383]/85">
+                <span className="text-[10px] font-bold tracking-wider text-[#e8cca3]">
                   音高 \ 步
                 </span>
               </div>
@@ -2116,8 +2149,8 @@ export function PixelMusicBoxModal({
                               : isBeatHead
                               ? 'border-[#2a170b] bg-[#6b3c1c] font-extrabold text-[#fde68a]'
                               : beatGroup % 2 === 0
-                              ? 'border-[#2a170b]/60 bg-[#462614]/85 font-semibold text-[#c9a476]'
-                              : 'border-[#2a170b]/60 bg-[#361c0e]/85 font-semibold text-[#a88459]'
+                              ? 'border-[#2a170b]/60 bg-[#462614]/85 font-semibold text-[#f5e1be]'
+                              : 'border-[#2a170b]/60 bg-[#361c0e]/85 font-semibold text-[#e8cca3]'
                           }`}
                         >
                           <span className="text-[10px] leading-none tabular-nums [[data-px-fullscreen=true]_&]:lg:text-xs">
@@ -2265,7 +2298,7 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* ==================== Cozy Studio Footer Tips ==================== */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-semibold text-[var(--px-muted)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-bold text-[#4e2c14]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               <span className="inline-flex items-center gap-1">
                 <PixelUiIcon name="sparkle" size={12} />

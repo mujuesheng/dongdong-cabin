@@ -1116,7 +1116,11 @@ class LyingFlatBgmEngine {
   public unlock(): void {
     this.studioPlayer.unlock();
     if (!this.ensureAudio()) return;
-    if (this.ctx && this.isResumableContext(this.ctx)) {
+    if (
+      (typeof document === 'undefined' || !document.hidden) &&
+      this.ctx &&
+      this.isResumableContext(this.ctx)
+    ) {
       this.ctx.resume().catch(() => {});
     }
     if (this.desiredMood && (!this.isRunning || this.currentMood !== this.desiredMood)) {

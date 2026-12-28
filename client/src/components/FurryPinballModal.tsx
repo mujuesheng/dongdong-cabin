@@ -578,23 +578,30 @@ class PinballSynth {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
+      let ctx: AudioContext | null = null;
       try {
-        const ctx = new AudioCtx();
+        ctx = new AudioCtx();
         const master = ctx.createGain();
         master.gain.setValueAtTime(this.getTargetMasterGain(), ctx.currentTime);
-        const comp = ctx.createDynamicsCompressor();
-        comp.threshold.setValueAtTime(-16, ctx.currentTime);
-        comp.knee.setValueAtTime(18, ctx.currentTime);
-        comp.ratio.setValueAtTime(6, ctx.currentTime);
-        comp.attack.setValueAtTime(0.004, ctx.currentTime);
-        comp.release.setValueAtTime(0.14, ctx.currentTime);
-        master.connect(comp);
-        comp.connect(ctx.destination);
+        let comp: DynamicsCompressorNode | null = null;
+        if (typeof ctx.createDynamicsCompressor === 'function') {
+          comp = ctx.createDynamicsCompressor();
+          comp.threshold.setValueAtTime(-16, ctx.currentTime);
+          comp.knee.setValueAtTime(18, ctx.currentTime);
+          comp.ratio.setValueAtTime(6, ctx.currentTime);
+          comp.attack.setValueAtTime(0.004, ctx.currentTime);
+          comp.release.setValueAtTime(0.14, ctx.currentTime);
+          master.connect(comp);
+          comp.connect(ctx.destination);
+        } else {
+          master.connect(ctx.destination);
+        }
         this.ctx = ctx;
         this.masterGain = master;
         this.compressor = comp;
         this.bindListeners();
       } catch {
+        ctx?.close().catch(() => {});
         this.ctx = null;
         this.masterGain = null;
         this.compressor = null;
