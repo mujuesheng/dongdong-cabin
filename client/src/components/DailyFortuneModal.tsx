@@ -2231,7 +2231,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       `}</style>
 
       {/* Handcrafted 16-Bit Warm-Oak Shrine & Carnival Window (Fullscreenable .px-modal) */}
-      <div ref={modalRef} className="px-modal max-h-[97dvh] w-full max-w-4xl">
+      <div ref={modalRef} className="px-modal max-h-full w-full max-w-4xl">
         {/* ==================== Single-Line Header ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
@@ -2273,7 +2273,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
         {/* ==================== Two-Column Cozy Content ==================== */}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5 [[data-px-fullscreen=true]_&]:p-4">
-          <div className="grid grid-cols-1 items-stretch gap-2 md:grid-cols-2 sm:gap-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:gap-4">
+          <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2 sm:gap-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:gap-4">
             {/* ---------- LEFT PANEL: Daily Pixel Fortune Slip ---------- */}
             <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
               <div>
@@ -2334,9 +2334,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     <p className="mt-2 text-center text-xs font-black text-[#3b210e] sm:text-sm">
                       {isShaking ? '竹签跳动中…' : '轻摇竹签筒，抽取今日灵签'}
                     </p>
-                    <div className="mt-1.5 inline-flex items-center gap-1 border border-[#ba8447] bg-[#fff8e1] px-2 py-0.5 text-[10px] font-bold text-[#78350f]">
-                      <PixelUiIcon name="sparkle" size={11} />
-                      <span>✦ 抽签即激活今日小镇实质运势加持（农场 / 垂钓 / 厨房 / 游艺）</span>
+                    <div className="mt-1.5 inline-flex items-start gap-1 border border-[#ba8447] bg-[#fff8e1] px-2 py-0.5 text-left text-[10px] font-bold text-[#78350f]">
+                      <PixelUiIcon name="sparkle" size={11} className="mt-0.5 shrink-0" />
+                      <span>
+                        抽签即激活今日小镇实质运势加持<span className="whitespace-nowrap">（农场·垂钓·厨房·游艺）</span>
+                      </span>
                     </div>
                   </div>
                 ) : (
@@ -2456,7 +2458,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                         <div className="relative flex flex-wrap items-center justify-between gap-1.5">
                           <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-[#78350f]">
                             <PixelUiIcon name="sparkle" size={12} />
-                            <span>✦ 今日运势实质加持 · 已生效</span>
+                            <span>今日运势实质加持 · 已生效</span>
                           </span>
                           <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#2a170b]/70 bg-[#462410] px-1.5 py-0.5 text-[10px] font-bold text-[#fde59c]">
                             <PixelUiIcon name="clock" size={10} />
@@ -2580,7 +2582,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       ref={canvasRef}
                       width={WHEEL_SIZE}
                       height={WHEEL_SIZE}
-                      className="pixel-art block aspect-square h-[210px] w-[210px] max-w-full sm:h-[228px] sm:w-[228px] [[data-px-fullscreen=true]_&]:!h-[296px] [[data-px-fullscreen=true]_&]:!w-[296px]"
+                      className="pixel-art block aspect-square h-[196px] w-[196px] max-w-full md:h-[228px] md:w-[228px] [[data-px-fullscreen=true]_&]:!h-[296px] [[data-px-fullscreen=true]_&]:!w-[296px]"
                     />
                   </div>
                 </div>

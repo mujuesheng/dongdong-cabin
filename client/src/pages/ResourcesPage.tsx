@@ -64,6 +64,7 @@ function parseTimestamp(dateStr?: string): number {
 export function ResourcesPage() {
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [unfilteredResources, setUnfilteredResources] = useState<ResourceItem[] | null>(null);
+  const [baselineTick, setBaselineTick] = useState(-1);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -96,15 +97,20 @@ export function ResourcesPage() {
     };
   }, [reloadTick]);
 
-  // Dedicated baseline effect independent of filter changes so initial unfiltered counts
-  // never drop uncategorized items if the user clicks a filter while initial load is in flight.
+  const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && selectedType === 'all';
+
+  // Dedicated baseline effect for unfiltered grade counts:
+  // Skips when the main filter effect is already fetching unfiltered data on this reloadTick,
+  // or when unfiltered baseline has already been populated for this reloadTick.
   useEffect(() => {
+    if (isUnfiltered || baselineTick === reloadTick) return;
     const controller = new AbortController();
     api
       .getResources({}, { signal: controller.signal })
       .then((list) => {
         if (controller.signal.aborted) return;
         setUnfilteredResources(list);
+        setBaselineTick(reloadTick);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || isAbortError(err)) return;
@@ -112,11 +118,10 @@ export function ResourcesPage() {
     return () => {
       controller.abort();
     };
-  }, [reloadTick]);
+  }, [reloadTick, isUnfiltered, baselineTick]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && selectedType === 'all';
     setLoading(true);
     setLoadError(null);
     api
@@ -133,6 +138,7 @@ export function ResourcesPage() {
         setResources(list);
         if (isUnfiltered) {
           setUnfilteredResources(list);
+          setBaselineTick(reloadTick);
         }
       })
       .catch((err: unknown) => {
@@ -147,7 +153,7 @@ export function ResourcesPage() {
     return () => {
       controller.abort();
     };
-  }, [debouncedQuery, selectedCategory, selectedType, reloadTick]);
+  }, [debouncedQuery, selectedCategory, selectedType, reloadTick, isUnfiltered]);
 
   const gradeCounts = useMemo(() => {
     const counts: Record<GradeFilter, number> = {

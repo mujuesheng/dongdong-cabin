@@ -130,6 +130,14 @@ export function applyEditionDocumentMeta(): void {
   document.title = EDITION.documentTitle;
   document.documentElement.dataset.appTarget = EDITION.target;
   document.documentElement.dataset.pureGame = EDITION.isPureGame ? 'true' : 'false';
+  if (EDITION.isPureGame) {
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute(
+        'content',
+        '福瑞小镇（Furry Town）——像素治愈小镇、动作肉鸽与规则怪谈单机冒险游戏。'
+      );
+  }
 }
 
 /** Graceful desktop quit helper (works in Electron preload bridge or closes window) */

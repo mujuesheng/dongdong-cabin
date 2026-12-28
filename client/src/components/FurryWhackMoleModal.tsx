@@ -120,6 +120,7 @@ interface ModeConfig {
   name: string;
   fullLabel: string;
   subtitle: string;
+  shortSubtitle: string;
   duration: number;
   minCoinBase: number;
   maxCoins: number;
@@ -282,6 +283,7 @@ const MODE_CONFIGS: Readonly<Record<WhackModeId, ModeConfig>> = {
     name: '悠闲草地',
     fullLabel: '悠闲草地 · 45秒 · 温和出洞 · +20 蜜罐币起',
     subtitle: '45秒 · 温和出洞 · +20 蜜罐币起',
+    shortSubtitle: '45秒 · +20币起',
     duration: 45,
     minCoinBase: 20,
     maxCoins: 55,
@@ -307,6 +309,7 @@ const MODE_CONFIGS: Readonly<Record<WhackModeId, ModeConfig>> = {
     name: '夜市嘉年华',
     fullLabel: '夜市嘉年华 · 60秒 · 渐进加速 · +35 蜜罐币起',
     subtitle: '60秒 · 渐进加速 · +35 蜜罐币起',
+    shortSubtitle: '60秒 · +35币起',
     duration: 60,
     minCoinBase: 35,
     maxCoins: 78,
@@ -332,6 +335,7 @@ const MODE_CONFIGS: Readonly<Record<WhackModeId, ModeConfig>> = {
     name: '极速狂潮',
     fullLabel: '极速狂潮 · 60秒 · 双洞齐出 & 炸弹陷阱 · +60 蜜罐币起',
     subtitle: '60秒 · 双洞齐出 & 炸弹陷阱 · +60 蜜罐币起',
+    shortSubtitle: '60秒 · +60币起',
     duration: 60,
     minCoinBase: 60,
     maxCoins: 95,
@@ -2590,10 +2594,13 @@ export function FurryWhackMoleModal({
                     <PixelUiIcon name={m.icon} size={13} />
                     <span className="truncate">{m.name}</span>
                   </div>
-                  <div className="truncate text-[9px] text-slate-300/90 sm:text-[10px]">{m.subtitle}</div>
+                  <div className="truncate text-[9px] text-slate-300/90 sm:text-[10px]">
+                    <span className="lg:hidden">{m.shortSubtitle}</span>
+                    <span className="hidden lg:inline">{m.subtitle}</span>
+                  </div>
                 </div>
                 {active && (
-                  <span className="ml-1.5 hidden shrink-0 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 sm:inline-block">
+                  <span className="ml-1.5 hidden shrink-0 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 md:inline-block">
                     已选
                   </span>
                 )}
@@ -2632,36 +2639,37 @@ export function FurryWhackMoleModal({
                   <h3 className="mt-0.5 text-lg font-black text-amber-200 sm:mt-1 sm:text-xl">
                     福瑞像素疾风打地鼠
                   </h3>
-                  <p className="mt-1 max-w-md text-[11px] leading-snug text-slate-200 sm:text-xs sm:leading-relaxed">
+                  <p className="mt-1 max-w-md text-pretty text-[11px] leading-snug text-slate-200 sm:text-xs sm:leading-relaxed">
                     当前模式：<strong className="text-amber-300">{currentModeCfg.fullLabel}</strong>
                     <br />
                     直接<strong className="text-emerald-300">点击地洞</strong>或敲击键盘{' '}
                     <strong className="text-sky-300">
                       Q/W/E · A/S/D · Z/X/C <span className="whitespace-nowrap">(或 1–9)</span>
                     </strong>{' '}
-                    极速出锤！
+                    <span className="whitespace-nowrap">极速出锤！</span>
                   </p>
-                  <div className="mt-2 grid w-full max-w-md grid-cols-1 gap-1 text-[10px] sm:mt-3 sm:grid-cols-3 sm:gap-2">
-                    <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1 sm:block sm:py-1.5">
-                      <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-amber-200 sm:whitespace-normal">
+                  <div className="mt-2 grid w-full max-w-md grid-cols-1 gap-1 text-[10px] sm:mt-3 lg:grid-cols-3 lg:gap-2">
+                    <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1 lg:block lg:py-1.5">
+                      <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-amber-200">
                         <PixelUiIcon name="paw" size={11} />
-                        <span>宝藏狐 /</span>
+                        <span className="whitespace-nowrap">宝藏狐</span>
+                        <span>/</span>
                         <PixelUiIcon name="crown" size={11} />
-                        <span>史莱姆王</span>
+                        <span className="whitespace-nowrap">史莱姆王</span>
                       </div>
                       <div className="inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap text-slate-300">
                         <span>直掉 +2 / +5</span>
                         <PixelUiIcon name="honey" size={11} />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-1 sm:block sm:py-1.5">
+                    <div className="flex items-center justify-between gap-2 border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-1 lg:block lg:py-1.5">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-sky-200">
                         <PixelUiIcon name="clock" size={11} />
                         <span>发条时钟兔</span>
                       </div>
                       <div className="whitespace-nowrap text-slate-300">延长 +4 秒时间</div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-1 sm:block sm:py-1.5">
+                    <div className="flex items-center justify-between gap-2 border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-1 lg:block lg:py-1.5">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-rose-200">
                         <PixelUiIcon name="warning" size={11} />
                         <span>避开炸弹哥布林</span>
@@ -2675,7 +2683,12 @@ export function FurryWhackMoleModal({
                     className="px-btn px-btn-accent mt-2.5 px-5 py-1.5 text-xs sm:mt-4 sm:px-6 sm:py-2 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    <span>挥锤开战！（空格 / Enter）</span>
+                    <span>
+                      挥锤开战！
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                        （空格 / Enter）
+                      </span>
+                    </span>
                   </button>
                   </div>
                 </div>
@@ -2962,11 +2975,13 @@ export function FurryWhackMoleModal({
         {/* Footer Hint Strip */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
           <span>
-            操作：<strong className="text-slate-200">鼠标直击 3×3 地洞</strong> ·{' '}
-            <strong className="text-amber-300">Q/W/E · A/S/D · Z/X/C</strong> 或{' '}
-            <strong className="text-amber-300">1–9</strong> 瞬敲 ·{' '}
-            <strong className="text-slate-200">P</strong> 暂停 ·{' '}
-            <strong className="text-slate-200">Esc</strong> 退出
+            操作：<strong className="text-slate-200">鼠标直击 3×3 地洞</strong>
+            <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+              {' '}· <strong className="text-amber-300">Q/W/E · A/S/D · Z/X/C</strong> 或{' '}
+              <strong className="text-amber-300">1–9</strong> 瞬敲 ·{' '}
+              <strong className="text-slate-200">P</strong> 暂停 ·{' '}
+              <strong className="text-slate-200">Esc</strong> 退出
+            </span>
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">
             <span>结算蜜罐币：+15 ~ +95</span>

@@ -297,7 +297,7 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   };
 
   return (
-    <div ref={proseRef} className="prose prose-sm prose-zinc max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
+    <div ref={proseRef} className="prose prose-sm prose-zinc max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-32 md:prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
@@ -343,7 +343,7 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
             const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (
               <a
-                href={href}
+                href={href || undefined}
                 target={isExternal ? '_blank' : undefined}
                 rel={isExternal ? 'noopener noreferrer' : undefined}
                 onClick={(e) => {
@@ -733,6 +733,7 @@ export function NoteDetailPage() {
             <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
               <button
                 type="button"
+                aria-expanded={mobileTocOpen}
                 onClick={() => setMobileTocOpen((v) => !v)}
                 className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-zinc-900 dark:text-zinc-100"
               >
@@ -814,12 +815,12 @@ export function NoteDetailPage() {
                 ))}
               </div>
 
-              <h1 className="mt-3.5 text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-50">
+              <h1 className="mt-3.5 break-words text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-50">
                 {note.title}
               </h1>
 
               {note.summary && (
-                <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <p className="mt-3 break-words text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                   {note.summary}
                 </p>
               )}

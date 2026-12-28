@@ -260,7 +260,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
             const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (
               <a
-                href={href}
+                href={href || undefined}
                 target={isExternal ? '_blank' : undefined}
                 rel={isExternal ? 'noopener noreferrer' : undefined}
                 onClick={(e) => {

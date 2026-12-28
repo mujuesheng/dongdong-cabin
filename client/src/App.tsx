@@ -49,6 +49,9 @@ function Footer() {
 
 function AppShell() {
   const location = useLocation();
+  if (EDITION.isPureGame && location.pathname !== '/') {
+    return <Navigate to="/" replace />;
+  }
   const isFullscreenWorld = EDITION.isPureGame || location.pathname === '/';
 
   if (isFullscreenWorld) {

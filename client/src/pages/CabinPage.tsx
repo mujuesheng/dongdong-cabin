@@ -962,295 +962,8 @@ export function CabinPage() {
     };
   }, [zone, showTitleScreen, arcadeOpen]);
 
-  // Global Ctrl+K / Cmd+K (or '/' outside inputs) Starlight Command Palette + Steam Esc/Start Pause Menu
-  useEffect(() => {
-    const hasBlockingModalExcludingMap = () =>
-      pauseOpen ||
-      studioOpen ||
-      decoratorOpen ||
-      arcadeOpen ||
-      trophyOpen ||
-      treasureOpen ||
-      viewer3DOpen ||
-      fortuneOpen ||
-      petCareOpen ||
-      aquariumOpen ||
-      musicBoxOpen ||
-      kitchenOpen ||
-      passportOpen ||
-      jukeboxOpen ||
-      guestbookOpen ||
-      guideOpen ||
-      questsOpen ||
-      csQuizOpen ||
-      gaokaoAcademyOpen ||
-      pomodoroOpen ||
-      paletteOpen ||
-      muralOpen ||
-      backupOpen ||
-      dailyNewsOpen ||
-      showGameSettings ||
-      keybindsOpen ||
-      photoModal.open ||
-      storyTheaterState !== null ||
-      sideQuestId !== null ||
-      lorePickup !== null;
-
-    const hasOpenDomDialog = () => getFreshVisibleDialogs(true).length > 0;
-
-    const canOpenPauseMenu = () => {
-      if (!EDITION.isPureGame || showTitleScreen || pauseOpen) return false;
-      if (FULLSCREEN_MINIGAME_ZONES.has(zone)) return false;
-      if (mapOpen || hasBlockingModalExcludingMap()) {
-        return false;
-      }
-      if (hasOpenDomDialog()) {
-        return false;
-      }
-      return true;
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (e.isComposing || e.keyCode === 229 || e.repeat) return;
-      if (pauseOpen) return;
-      const target = e.target as HTMLElement | null;
-      const isTyping =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-      const hasExternalKeybindDialog =
-        typeof document !== 'undefined' &&
-        Boolean(document.querySelector('[aria-labelledby="keybind-settings-title"]'));
-      if (e.key === 'F2' && !isTyping && !keybindsOpen && !hasExternalKeybindDialog) {
-        e.preventDefault();
-        soundEngine.playClick();
-        setShowGameSettings((v) => !v);
-        return;
-      }
-      if (showTitleScreen) return;
-      if (
-        e.key === 'F1' &&
-        !isTyping &&
-        !keybindsOpen &&
-        !hasExternalKeybindDialog &&
-        !FULLSCREEN_MINIGAME_ZONES.has(zone)
-      ) {
-        e.preventDefault();
-        soundEngine.playClick();
-        setShowGameSettings((v) => !v);
-        return;
-      }
-      if (
-        (e.key === 'j' || e.key === 'J') &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !isTyping &&
-        !FULLSCREEN_MINIGAME_ZONES.has(zone) &&
-        !mapOpen
-      ) {
-        const otherModalOpen =
-          pauseOpen ||
-          studioOpen ||
-          decoratorOpen ||
-          arcadeOpen ||
-          trophyOpen ||
-          treasureOpen ||
-          viewer3DOpen ||
-          fortuneOpen ||
-          petCareOpen ||
-          aquariumOpen ||
-          musicBoxOpen ||
-          kitchenOpen ||
-          jukeboxOpen ||
-          guestbookOpen ||
-          guideOpen ||
-          questsOpen ||
-          csQuizOpen ||
-          gaokaoAcademyOpen ||
-          pomodoroOpen ||
-          paletteOpen ||
-          muralOpen ||
-          backupOpen ||
-          dailyNewsOpen ||
-          showGameSettings ||
-          keybindsOpen ||
-          photoModal.open ||
-          storyTheaterState !== null ||
-          sideQuestId !== null ||
-          lorePickup !== null;
-        if (passportOpen) {
-          const visibleDialogs =
-            typeof document !== 'undefined'
-              ? Array.from(
-                  document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')
-                ).filter((el) => {
-                  if (
-                    !el.isConnected ||
-                    el.hidden ||
-                    el.closest('[aria-hidden="true"], [hidden], [inert]')
-                  ) {
-                    return false;
-                  }
-                  const style = window.getComputedStyle(el);
-                  return (
-                    style.display !== 'none' &&
-                    style.visibility !== 'hidden' &&
-                    el.getClientRects().length > 0
-                  );
-                })
-              : [];
-          if (otherModalOpen || visibleDialogs.length > 1) {
-            return;
-          }
-          e.preventDefault();
-          soundEngine.playClick();
-          setPassportOpen(false);
-          refreshAchievements();
-          return;
-        }
-        if (!otherModalOpen && !hasOpenDomDialog()) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setPassportOpen(true);
-          return;
-        }
-      }
-      if (
-        (e.key === 'm' || e.key === 'M') &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !isTyping &&
-        !FULLSCREEN_MINIGAME_ZONES.has(zone) &&
-        !hasBlockingModalExcludingMap()
-      ) {
-        if (mapOpen) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setMapOpen(false);
-          return;
-        }
-        if (!hasOpenDomDialog()) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setMapOpen(true);
-          return;
-        }
-      }
-      if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
-        e.preventDefault();
-        setPauseOpen(true);
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        if (FULLSCREEN_MINIGAME_ZONES.has(zone)) return;
-        if (keybindsOpen) return;
-        if (
-          typeof document !== 'undefined' &&
-          Boolean(document.querySelector('[data-keybind-capturing="true"]'))
-        ) {
-          return;
-        }
-        e.preventDefault();
-        const nextPaletteOpen = !paletteOpen;
-        setPaletteOpen(nextPaletteOpen);
-        if (nextPaletteOpen && showGameSettings) {
-          setShowGameSettings(false);
-        }
-      } else if (e.key === '/' && !isTyping && !FULLSCREEN_MINIGAME_ZONES.has(zone) && !hasOpenDomDialog()) {
-        e.preventDefault();
-        setPaletteOpen(true);
-      }
-    };
-    const onOpenSettingsEvent = () => {
-      setShowGameSettings(true);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('furrytown:open-settings', onOpenSettingsEvent);
-
-    const hasBlockingModalExcludingPassport = () =>
-      pauseOpen ||
-      studioOpen ||
-      decoratorOpen ||
-      mapOpen ||
-      arcadeOpen ||
-      trophyOpen ||
-      treasureOpen ||
-      viewer3DOpen ||
-      fortuneOpen ||
-      petCareOpen ||
-      aquariumOpen ||
-      musicBoxOpen ||
-      kitchenOpen ||
-      jukeboxOpen ||
-      guestbookOpen ||
-      guideOpen ||
-      questsOpen ||
-      csQuizOpen ||
-      gaokaoAcademyOpen ||
-      pomodoroOpen ||
-      paletteOpen ||
-      muralOpen ||
-      backupOpen ||
-      dailyNewsOpen ||
-      showGameSettings ||
-      keybindsOpen ||
-      photoModal.open ||
-      storyTheaterState !== null ||
-      sideQuestId !== null ||
-      lorePickup !== null;
-
-    const unsubscribeGamepad = subscribeGamepadFrame((snap) => {
-      if (!snap.connected) return;
-      if (snap.justPressed.start) {
-        if (canOpenPauseMenu()) {
-          setPauseOpen(true);
-        }
-        return;
-      }
-      if (showTitleScreen || FULLSCREEN_MINIGAME_ZONES.has(zone)) return;
-
-      if (snap.justPressed.select) {
-        if (!hasBlockingModalExcludingMap()) {
-          if (mapOpen) {
-            if (getFreshVisibleDialogs(false).length <= 1) {
-              soundEngine.playClick();
-              setMapOpen(false);
-            }
-          } else if (!hasOpenDomDialog()) {
-            soundEngine.playClick();
-            setMapOpen(true);
-          }
-        }
-        return;
-      }
-
-      if (snap.justPressed.attack) {
-        if (!hasBlockingModalExcludingPassport()) {
-          if (passportOpen) {
-            if (getFreshVisibleDialogs(false).length <= 1) {
-              soundEngine.playClick();
-              setPassportOpen(false);
-              refreshAchievements();
-            }
-          } else if (!hasOpenDomDialog()) {
-            soundEngine.playClick();
-            setPassportOpen(true);
-          }
-        }
-      }
-    });
-
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('furrytown:open-settings', onOpenSettingsEvent);
-      unsubscribeGamepad();
-    };
-  }, [
+  // Mirror modal/zone state into a render-updated ref so the global keydown + gamepad effect stays mounted with [] deps
+  const uiStateRef = useRef({
     zone,
     showTitleScreen,
     pauseOpen,
@@ -1280,11 +993,298 @@ export function CabinPage() {
     dailyNewsOpen,
     showGameSettings,
     keybindsOpen,
-    photoModal.open,
-    storyTheaterState,
-    sideQuestId,
-    lorePickup,
-  ]);
+    photoModalOpen: photoModal.open,
+    storyTheaterOpen: storyTheaterState !== null,
+    sideQuestOpen: sideQuestId !== null,
+    lorePickupOpen: lorePickup !== null,
+  });
+  uiStateRef.current = {
+    zone,
+    showTitleScreen,
+    pauseOpen,
+    studioOpen,
+    decoratorOpen,
+    mapOpen,
+    arcadeOpen,
+    trophyOpen,
+    treasureOpen,
+    viewer3DOpen,
+    fortuneOpen,
+    petCareOpen,
+    aquariumOpen,
+    musicBoxOpen,
+    kitchenOpen,
+    passportOpen,
+    jukeboxOpen,
+    guestbookOpen,
+    guideOpen,
+    questsOpen,
+    csQuizOpen,
+    gaokaoAcademyOpen,
+    pomodoroOpen,
+    paletteOpen,
+    muralOpen,
+    backupOpen,
+    dailyNewsOpen,
+    showGameSettings,
+    keybindsOpen,
+    photoModalOpen: photoModal.open,
+    storyTheaterOpen: storyTheaterState !== null,
+    sideQuestOpen: sideQuestId !== null,
+    lorePickupOpen: lorePickup !== null,
+  };
+
+  // Global Ctrl+K / Cmd+K (or '/' outside inputs) Starlight Command Palette + Steam Esc/Start Pause Menu
+  useEffect(() => {
+    const hasBlockingModalExcludingMap = () => {
+      const ui = uiStateRef.current;
+      return (
+        ui.pauseOpen ||
+        ui.studioOpen ||
+        ui.decoratorOpen ||
+        ui.arcadeOpen ||
+        ui.trophyOpen ||
+        ui.treasureOpen ||
+        ui.viewer3DOpen ||
+        ui.fortuneOpen ||
+        ui.petCareOpen ||
+        ui.aquariumOpen ||
+        ui.musicBoxOpen ||
+        ui.kitchenOpen ||
+        ui.passportOpen ||
+        ui.jukeboxOpen ||
+        ui.guestbookOpen ||
+        ui.guideOpen ||
+        ui.questsOpen ||
+        ui.csQuizOpen ||
+        ui.gaokaoAcademyOpen ||
+        ui.pomodoroOpen ||
+        ui.paletteOpen ||
+        ui.muralOpen ||
+        ui.backupOpen ||
+        ui.dailyNewsOpen ||
+        ui.showGameSettings ||
+        ui.keybindsOpen ||
+        ui.photoModalOpen ||
+        ui.storyTheaterOpen ||
+        ui.sideQuestOpen ||
+        ui.lorePickupOpen
+      );
+    };
+
+    const hasBlockingModalExcludingPassport = () => {
+      const ui = uiStateRef.current;
+      return (
+        ui.pauseOpen ||
+        ui.studioOpen ||
+        ui.decoratorOpen ||
+        ui.mapOpen ||
+        ui.arcadeOpen ||
+        ui.trophyOpen ||
+        ui.treasureOpen ||
+        ui.viewer3DOpen ||
+        ui.fortuneOpen ||
+        ui.petCareOpen ||
+        ui.aquariumOpen ||
+        ui.musicBoxOpen ||
+        ui.kitchenOpen ||
+        ui.jukeboxOpen ||
+        ui.guestbookOpen ||
+        ui.guideOpen ||
+        ui.questsOpen ||
+        ui.csQuizOpen ||
+        ui.gaokaoAcademyOpen ||
+        ui.pomodoroOpen ||
+        ui.paletteOpen ||
+        ui.muralOpen ||
+        ui.backupOpen ||
+        ui.dailyNewsOpen ||
+        ui.showGameSettings ||
+        ui.keybindsOpen ||
+        ui.photoModalOpen ||
+        ui.storyTheaterOpen ||
+        ui.sideQuestOpen ||
+        ui.lorePickupOpen
+      );
+    };
+
+    const hasOpenDomDialog = () => getFreshVisibleDialogs(true).length > 0;
+
+    const canOpenPauseMenu = () => {
+      const ui = uiStateRef.current;
+      if (!EDITION.isPureGame || ui.showTitleScreen || ui.pauseOpen) return false;
+      if (FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return false;
+      if (ui.mapOpen || hasBlockingModalExcludingMap()) {
+        return false;
+      }
+      if (hasOpenDomDialog()) {
+        return false;
+      }
+      return true;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const ui = uiStateRef.current;
+      if (e.defaultPrevented) return;
+      if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+      if (ui.pauseOpen) return;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      const hasExternalKeybindDialog =
+        typeof document !== 'undefined' &&
+        Boolean(document.querySelector('[aria-labelledby="keybind-settings-title"]'));
+      if (e.key === 'F2' && !isTyping && !ui.keybindsOpen && !hasExternalKeybindDialog) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setShowGameSettings((v) => !v);
+        return;
+      }
+      if (ui.showTitleScreen) return;
+      if (
+        e.key === 'F1' &&
+        !isTyping &&
+        !ui.keybindsOpen &&
+        !hasExternalKeybindDialog &&
+        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone)
+      ) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setShowGameSettings((v) => !v);
+        return;
+      }
+      if (
+        (e.key === 'j' || e.key === 'J') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTyping &&
+        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) &&
+        !ui.mapOpen
+      ) {
+        const otherModalOpen = hasBlockingModalExcludingPassport();
+        if (ui.passportOpen) {
+          if (otherModalOpen || getFreshVisibleDialogs(false).length > 1) {
+            return;
+          }
+          e.preventDefault();
+          soundEngine.playClick();
+          setPassportOpen(false);
+          refreshAchievements();
+          return;
+        }
+        if (!otherModalOpen && !hasOpenDomDialog()) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setPassportOpen(true);
+          return;
+        }
+      }
+      if (
+        (e.key === 'm' || e.key === 'M') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTyping &&
+        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) &&
+        !hasBlockingModalExcludingMap()
+      ) {
+        if (ui.mapOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setMapOpen(false);
+          return;
+        }
+        if (!hasOpenDomDialog()) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setMapOpen(true);
+          return;
+        }
+      }
+      if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
+        e.preventDefault();
+        setPauseOpen(true);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return;
+        if (ui.keybindsOpen) return;
+        if (
+          typeof document !== 'undefined' &&
+          Boolean(document.querySelector('[data-keybind-capturing="true"]'))
+        ) {
+          return;
+        }
+        e.preventDefault();
+        const nextPaletteOpen = !ui.paletteOpen;
+        setPaletteOpen(nextPaletteOpen);
+        if (nextPaletteOpen && ui.showGameSettings) {
+          setShowGameSettings(false);
+        }
+      } else if (e.key === '/' && !isTyping && !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) && !hasOpenDomDialog()) {
+        e.preventDefault();
+        setPaletteOpen(true);
+      }
+    };
+    const onOpenSettingsEvent = () => {
+      setShowGameSettings(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('furrytown:open-settings', onOpenSettingsEvent);
+
+    const unsubscribeGamepad = subscribeGamepadFrame((snap) => {
+      const ui = uiStateRef.current;
+      if (!snap.connected) return;
+      if (snap.justPressed.start) {
+        if (canOpenPauseMenu()) {
+          setPauseOpen(true);
+        }
+        return;
+      }
+      if (ui.showTitleScreen || FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return;
+
+      if (snap.justPressed.select) {
+        if (!hasBlockingModalExcludingMap()) {
+          if (ui.mapOpen) {
+            if (getFreshVisibleDialogs(false).length <= 1) {
+              soundEngine.playClick();
+              setMapOpen(false);
+            }
+          } else if (!hasOpenDomDialog()) {
+            soundEngine.playClick();
+            setMapOpen(true);
+          }
+        }
+        return;
+      }
+
+      if (snap.justPressed.attack) {
+        if (!hasBlockingModalExcludingPassport()) {
+          if (ui.passportOpen) {
+            if (getFreshVisibleDialogs(false).length <= 1) {
+              soundEngine.playClick();
+              setPassportOpen(false);
+              refreshAchievements();
+            }
+          } else if (!hasOpenDomDialog()) {
+            soundEngine.playClick();
+            setPassportOpen(true);
+          }
+        }
+      }
+    });
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('furrytown:open-settings', onOpenSettingsEvent);
+      unsubscribeGamepad();
+    };
+  }, []);
 
   const handleExecuteCommand = (actionId: CommandActionId) => {
     if (

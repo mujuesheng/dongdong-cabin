@@ -91,6 +91,7 @@ export function HomePage() {
   const { settings } = useApp();
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [unfilteredNotes, setUnfilteredNotes] = useState<NoteSummary[] | null>(null);
+  const [baselineTick, setBaselineTick] = useState(-1);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<TagItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,15 +124,20 @@ export function HomePage() {
     };
   }, [reloadTick]);
 
-  // Dedicated baseline effect independent of filter changes so initial unfiltered counts
-  // never drop uncategorized items if the user clicks a filter while initial load is in flight.
+  const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && !selectedTag;
+
+  // Dedicated baseline effect for unfiltered grade counts:
+  // Skips when the main filter effect is already fetching unfiltered data on this reloadTick,
+  // or when unfiltered baseline has already been populated for this reloadTick.
   useEffect(() => {
+    if (isUnfiltered || baselineTick === reloadTick) return;
     const controller = new AbortController();
     api
       .getNotes({ status: 'published' }, { signal: controller.signal })
       .then((list) => {
         if (controller.signal.aborted) return;
         setUnfilteredNotes(list);
+        setBaselineTick(reloadTick);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || isAbortError(err)) return;
@@ -139,11 +145,10 @@ export function HomePage() {
     return () => {
       controller.abort();
     };
-  }, [reloadTick]);
+  }, [reloadTick, isUnfiltered, baselineTick]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const isUnfiltered = !debouncedQuery && selectedCategory === 'all' && !selectedTag;
     setLoading(true);
     setLoadError(null);
     api
@@ -161,6 +166,7 @@ export function HomePage() {
         setNotes(list);
         if (isUnfiltered) {
           setUnfilteredNotes(list);
+          setBaselineTick(reloadTick);
         }
       })
       .catch((err: unknown) => {
@@ -175,7 +181,7 @@ export function HomePage() {
     return () => {
       controller.abort();
     };
-  }, [debouncedQuery, selectedCategory, selectedTag, reloadTick]);
+  }, [debouncedQuery, selectedCategory, selectedTag, reloadTick, isUnfiltered]);
 
   const gradeCounts = useMemo(() => {
     const counts: Record<GradeFilter, number> = {
@@ -509,7 +515,11 @@ export function HomePage() {
                 <span>当前标签：</span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                   #{selectedTag}
-                  <button type="button" onClick={() => setSelectedTag('')}>
+                  <button
+                    type="button"
+                    aria-label="移除标签筛选"
+                    onClick={() => setSelectedTag('')}
+                  >
                     <X className="h-3 w-3" />
                   </button>
                 </span>

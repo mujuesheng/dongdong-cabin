@@ -1970,6 +1970,21 @@ export function PixelOutdoorWorld({
   const [yardCharmToast, setYardCharmToast] = useState<{ text: string; coins: number } | null>(null);
   const yardCharmTimerRef = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const stageSvgRef = useRef<SVGSVGElement | null>(null);
+  const stageSvgRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
+  const refreshStageSvgRect = (svgEl?: SVGSVGElement | null) => {
+    const target = svgEl ?? stageSvgRef.current;
+    if (!target) return stageSvgRectRef.current;
+    const r = target.getBoundingClientRect();
+    const next = { left: r.left, top: r.top, width: r.width, height: r.height };
+    stageSvgRectRef.current = next;
+    return next;
+  };
   const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const activeActionRef = useRef<WorldPlayerActionState | null>(null);
   const pendingActionRef = useRef<{ trigger: () => void } | null>(null);
@@ -2019,9 +2034,32 @@ export function PixelOutdoorWorld({
       if (el.scrollWidth > el.clientWidth) {
         el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) / 2);
       }
+      refreshStageSvgRect();
     });
     return () => window.cancelAnimationFrame(raf);
   }, [zone]);
+
+  // Cache stage <svg> bounding rect via ResizeObserver + window resize + passive stage scroll to avoid getScreenCTM() layout thrash on mousemove
+  useEffect(() => {
+    const svgEl = stageSvgRef.current;
+    const scrollEl = stageScrollRef.current;
+    const syncRect = () => {
+      refreshStageSvgRect(svgEl);
+    };
+    syncRect();
+    let ro: ResizeObserver | null = null;
+    if (svgEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncRect);
+      ro.observe(svgEl);
+    }
+    window.addEventListener('resize', syncRect, { passive: true });
+    scrollEl?.addEventListener('scroll', syncRect, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncRect);
+      scrollEl?.removeEventListener('scroll', syncRect);
+    };
+  }, []);
 
   // Keep top-left wallet badge & purification flags synced in real time across every modal, game & zone transition!
   useEffect(() => {
@@ -3013,24 +3051,19 @@ export function PixelOutdoorWorld({
         return;
       }
 
-      if (snap.justPressed.cancel) {
-        if (s.hasDialogue) {
-          soundEngine.playClick();
-          setDialogue(null);
-          return;
-        }
-        if (s.emotePickerOpen) {
+      if (s.emotePickerOpen) {
+        if (snap.justPressed.spell) {
           setEmotePickerOpen(false);
+          clearGamepadDirs();
           return;
         }
-        if (s.mobileMenuOpen) {
-          setMobileMenuOpen(false);
-          return;
+        const pickerEl = document.querySelector('[data-outdoor-inline-dialog="emote-picker"]');
+        const pickerVisible = Boolean(pickerEl && pickerEl.getClientRects().length > 0);
+        if (!pickerVisible && snap.justPressed.cancel) {
+          setEmotePickerOpen(false);
         }
-        if (activeActionRef.current) {
-          clearActiveActionRef.current(true);
-          return;
-        }
+        clearGamepadDirs();
+        return;
       }
 
       if (s.mobileMenuOpen) {
@@ -3038,13 +3071,25 @@ export function PixelOutdoorWorld({
         return;
       }
 
+      if (snap.justPressed.cancel) {
+        if (!s.hasDialogue && activeActionRef.current) {
+          clearActiveActionRef.current(true);
+          return;
+        }
+      }
+
       if (snap.justPressed.confirm) {
         if (s.hasDialogue) {
           if (dialogueTypingRef.current) {
             setDialogueReveal((n) => n + 1);
           } else {
-            soundEngine.playClick();
-            setDialogue(null);
+            const focusedDialogueBtn = document.activeElement?.closest(
+              '[data-outdoor-inline-dialog="dialogue"] button, [data-outdoor-inline-dialog="dialogue"] [role="button"]'
+            );
+            if (!focusedDialogueBtn) {
+              soundEngine.playClick();
+              setDialogue(null);
+            }
           }
         } else {
           quickInteractRef.current();
@@ -3055,7 +3100,7 @@ export function PixelOutdoorWorld({
         setEmotePickerOpen((v) => !v);
       }
 
-      if (s.hasDialogue || s.emotePickerOpen) {
+      if (s.hasDialogue) {
         clearGamepadDirs();
         return;
       }
@@ -4082,6 +4127,26 @@ export function PixelOutdoorWorld({
     launchFirework(loc.x / 640, loc.y / 360, undefined, !bgmStatus.muted);
   };
 
+  const findHitNpcAtWorldPos = (locX: number, locY: number): TownNpcRuntime | null => {
+    let best: TownNpcRuntime | null = null;
+    let bestDist = Infinity;
+    for (const n of npcsRef.current) {
+      const dx = Math.abs(locX - n.x);
+      // On the pond pier, prevent off-pier shoreline NPCs (e.g. 老木 on east shore or 团子 on south bank) from stealing pier clicks outside their tight sprite torso
+      const offPierShoreNpc =
+        zone === 'pond' && isOnPondPier(locX, locY) && !isOnPondPier(n.x, n.y);
+      const inBox = offPierShoreNpc
+        ? dx <= 14 && locY >= n.y - 44 && locY <= n.y + 8
+        : dx <= 26 && locY >= n.y - 60 && locY <= n.y + 10;
+      const dist = Math.hypot(locX - n.x, locY - (n.y - 22));
+      if ((inBox || (!offPierShoreNpc && dist < 28)) && dist < bestDist) {
+        best = n;
+        bestDist = dist;
+      }
+    }
+    return best;
+  };
+
   const findHitNpcAtClient = (
     svg: SVGSVGElement,
     clientX: number,
@@ -4093,23 +4158,7 @@ export function PixelOutdoorWorld({
     const ctm = svg.getScreenCTM();
     if (!ctm) return null;
     const loc = pt.matrixTransform(ctm.inverse());
-    let best: TownNpcRuntime | null = null;
-    let bestDist = Infinity;
-    for (const n of npcsRef.current) {
-      const dx = Math.abs(loc.x - n.x);
-      // On the pond pier, prevent off-pier shoreline NPCs (e.g. 老木 on east shore or 团子 on south bank) from stealing pier clicks outside their tight sprite torso
-      const offPierShoreNpc =
-        zone === 'pond' && isOnPondPier(loc.x, loc.y) && !isOnPondPier(n.x, n.y);
-      const inBox = offPierShoreNpc
-        ? dx <= 14 && loc.y >= n.y - 44 && loc.y <= n.y + 8
-        : dx <= 26 && loc.y >= n.y - 60 && loc.y <= n.y + 10;
-      const dist = Math.hypot(loc.x - n.x, loc.y - (n.y - 22));
-      if ((inBox || (!offPierShoreNpc && dist < 28)) && dist < bestDist) {
-        best = n;
-        bestDist = dist;
-      }
-    }
-    return best;
+    return findHitNpcAtWorldPos(loc.x, loc.y);
   };
 
   const triggerNpcInteraction = (hitNpc: TownNpcRuntime) => {
@@ -4339,15 +4388,19 @@ export function PixelOutdoorWorld({
       hoverCanvasPosRef.current = null;
       return;
     }
-    const ctm = e.currentTarget.getScreenCTM();
-    if (ctm) {
-      const pt = e.currentTarget.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const loc = pt.matrixTransform(ctm.inverse());
-      hoverCanvasPosRef.current = { x: loc.x, y: loc.y };
+    let rect = stageSvgRectRef.current;
+    if (rect.width <= 0 || rect.height <= 0) {
+      rect = refreshStageSvgRect(e.currentTarget);
     }
-    const hitNpc = findHitNpcAtClient(e.currentTarget, e.clientX, e.clientY);
+    if (rect.width <= 0 || rect.height <= 0) {
+      hoveredNpcIdRef.current = null;
+      hoverCanvasPosRef.current = null;
+      return;
+    }
+    const locX = ((e.clientX - rect.left) / rect.width) * 640;
+    const locY = ((e.clientY - rect.top) / rect.height) * 360;
+    hoverCanvasPosRef.current = { x: locX, y: locY };
+    const hitNpc = findHitNpcAtWorldPos(locX, locY);
     hoveredNpcIdRef.current = hitNpc ? hitNpc.id : null;
     if (hitNpc) {
       setHovered((prev) => (prev !== null ? null : prev));
@@ -4419,13 +4472,6 @@ export function PixelOutdoorWorld({
       e.preventDefault();
       triggerNpcInteraction(hitNpc);
     }
-  };
-
-  const handleGroundMove = (e: React.MouseEvent<SVGRectElement>) => {
-    const svg = e.currentTarget.ownerSVGElement;
-    if (!svg) return;
-    const hitNpc = findHitNpcAtClient(svg, e.clientX, e.clientY);
-    hoveredNpcIdRef.current = hitNpc ? hitNpc.id : null;
   };
 
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
@@ -5771,10 +5817,14 @@ export function PixelOutdoorWorld({
 
         {/* Crisp interactive hitboxes & floating compact arcade-scale labels */}
         <svg
+          ref={stageSvgRef}
           viewBox="0 0 640 360"
           preserveAspectRatio="none"
           className="absolute inset-0 h-full w-full"
           onClickCapture={handleStageSvgClickCapture}
+          onMouseEnter={(e) => {
+            refreshStageSvgRect(e.currentTarget);
+          }}
           onMouseMove={handleStageSvgMove}
           onMouseLeave={() => {
             hoveredNpcIdRef.current = null;
@@ -5801,7 +5851,6 @@ export function PixelOutdoorWorld({
             height="160"
             fill="transparent"
             onClick={handleGroundClick}
-            onMouseMove={handleGroundMove}
             onMouseLeave={() => {
               hoveredNpcIdRef.current = null;
             }}

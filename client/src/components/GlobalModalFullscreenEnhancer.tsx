@@ -562,8 +562,11 @@ export function GlobalModalFullscreenEnhancer() {
           activeEl === document.body ||
           activeEl === document.documentElement ||
           !activeEl.isConnected;
+        const focusEscapedRemainingTop = Boolean(
+          remainingTop && (!activeEl || !remainingTop.contains(activeEl)),
+        );
 
-        if (noOtherElementTookFocus) {
+        if (noOtherElementTookFocus || focusEscapedRemainingTop) {
           // removedEntries is collected in reverse-pop order (topmost child B -> parent A):
           // walk it to find the first restorable opener allowed by the remaining stack.
           let target: FocusableDomElement | null = null;

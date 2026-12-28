@@ -128,23 +128,25 @@ interface ErrorBoundaryState {
 
 function collectEmergencyBackupJson(): { jsonText: string; keyCount: number } {
   const data: Record<string, string> = {};
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
       const storage = window.localStorage;
-      for (let i = 0; i < storage.length; i += 1) {
-        const key = storage.key(i);
-        if (
-          !key ||
-          !isManagedSaveKey(key) ||
-          key === 'dongdong_demidovich_ai_cfg_v1' ||
-          DEVICE_CALIBRATED_PREF_KEYS.has(key) ||
-          key.startsWith('furry_town_slot_')
-        ) {
-          continue;
-        }
-        const val = storage.getItem(key);
-        if (val !== null) {
-          data[key] = val;
+      if (storage) {
+        for (let i = 0; i < storage.length; i += 1) {
+          const key = storage.key(i);
+          if (
+            !key ||
+            !isManagedSaveKey(key) ||
+            key === 'dongdong_demidovich_ai_cfg_v1' ||
+            DEVICE_CALIBRATED_PREF_KEYS.has(key) ||
+            key.startsWith('furry_town_slot_')
+          ) {
+            continue;
+          }
+          const val = storage.getItem(key);
+          if (val !== null) {
+            data[key] = val;
+          }
         }
       }
     } catch {
@@ -380,9 +382,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return <Fragment key={this.state.retryCount}>{this.props.children}</Fragment>;
     }
 
-    const { label = '小屋场景', compact = false, overlay = false } = this.props;
+    const homeName = EDITION.isPureGame ? '小镇' : '小屋';
+    const { label = `${homeName}场景`, compact = false, overlay = false } = this.props;
     const { rescueBusy, rescueStatus } = this.state;
-    const rawMessage = this.state.error?.message?.trim() || '';
+    const errVal: unknown = this.state.error;
+    const rawMessage =
+      typeof errVal === 'string'
+        ? errVal.trim()
+        : errVal && typeof (errVal as { message?: unknown }).message === 'string'
+          ? (errVal as { message: string }).message.trim()
+          : '';
     const isChunkError =
       /loading chunk|failed to fetch dynamically imported module|importing a module script failed/i.test(
         rawMessage,
@@ -392,8 +401,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const hintText = isChunkError
       ? '模块资源加载被临时打断，点一下重新尝试即可恢复。'
       : isWebGLError
-        ? '3D 魔法渲染上下文刚刚打了个盹，重试或返回小屋即可恢复。'
-        : '刚刚遇到了一点意外波动，别担心，你的小屋进度与存档完好无损。';
+        ? `3D 魔法渲染上下文刚刚打了个盹，重试或返回${homeName}即可恢复。`
+        : `刚刚遇到了一点意外波动，别担心，你的${homeName}进度与存档完好无损。`;
 
     const containerClass = overlay
       ? 'fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-[#140c07]/80 p-4 backdrop-blur-xs'
@@ -470,7 +479,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 compact ? 'px-3.5 py-1.5 text-xs' : 'px-4 py-2 text-sm'
               }`}
             >
-              关闭/返回小屋
+              关闭/返回{homeName}
             </button>
             <button
               type="button"

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
@@ -1461,6 +1461,20 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   const sceneRootRef = useRef<HTMLDivElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageSvgRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
+  const refreshStageRect = useCallback((el?: HTMLCanvasElement | null) => {
+    const target = el ?? canvasRef.current;
+    if (!target) return stageSvgRectRef.current;
+    const r = target.getBoundingClientRect();
+    const next = { left: r.left, top: r.top, width: r.width, height: r.height };
+    stageSvgRectRef.current = next;
+    return next;
+  }, []);
   const [hovered, setHovered] = useState<string | null>(null);
   const hoveredRef = useRef<string | null>(null);
   hoveredRef.current = hovered;
@@ -1492,6 +1506,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         const el = stageScrollRef.current;
         if (!el) return;
         el.scrollLeft = Math.max(0, Math.round((el.scrollWidth - el.clientWidth) / 2));
+        refreshStageRect();
       });
     };
     centerStage();
@@ -1500,7 +1515,27 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       window.removeEventListener('resize', centerStage);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [refreshStageRect]);
+
+  // Keep cached stage rect fresh without per-mousemove layout reads
+  useEffect(() => {
+    const canvasEl = canvasRef.current;
+    const scrollEl = stageScrollRef.current;
+    refreshStageRect(canvasEl);
+    const onRefresh = () => refreshStageRect();
+    let ro: ResizeObserver | null = null;
+    if (canvasEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onRefresh);
+      ro.observe(canvasEl);
+    }
+    window.addEventListener('resize', onRefresh);
+    scrollEl?.addEventListener('scroll', onRefresh, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onRefresh);
+      scrollEl?.removeEventListener('scroll', onRefresh);
+    };
+  }, [refreshStageRect]);
 
   const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const liveRef = useRef({
@@ -2097,8 +2132,11 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    let rect = stageSvgRectRef.current;
+    if (rect.width <= 0 || rect.height <= 0) {
+      rect = refreshStageRect(e.currentTarget);
+      if (rect.width <= 0 || rect.height <= 0) return;
+    }
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
     hoverPtRef.current = { x, y };
@@ -2126,6 +2164,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             width={W * 2}
             height={H * 2}
             onClick={handleCanvasClick}
+            onMouseEnter={(e) => refreshStageRect(e.currentTarget)}
             onMouseMove={handleMouseMove}
             onMouseLeave={() => {
               hoverPtRef.current = null;

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -10,17 +12,64 @@ const isOfflineBundle =
   appTarget === 'mobile-game' ||
   appTarget === 'mobile-study';
 
+function buildPureGameManifestJson(rawJson: string): string {
+  const manifest = JSON.parse(rawJson) as Record<string, unknown>;
+  manifest.name = '福瑞小镇 · Furry Town';
+  manifest.short_name = '福瑞小镇';
+  manifest.description =
+    '治愈系全景像素小镇漫游、29款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
 function pureGameBrandingHtmlPlugin(): Plugin {
+  let rootDir = process.cwd();
+  let publicDir = 'public';
+  let outDir = 'dist';
+
   return {
     name: 'pure-game-branding-html',
+    configResolved(config) {
+      rootDir = config.root;
+      publicDir = config.publicDir;
+      outDir = config.build.outDir;
+    },
+    configureServer(server) {
+      if (!isPureGameTarget) return;
+      server.middlewares.use((req, res, next) => {
+        const pathname = (req.url || '').split('?')[0];
+        if (!publicDir || !pathname.endsWith('/manifest.webmanifest')) {
+          next();
+          return;
+        }
+        const manifestSrc = path.resolve(publicDir, 'manifest.webmanifest');
+        if (!existsSync(manifestSrc)) {
+          next();
+          return;
+        }
+        try {
+          const rewritten = buildPureGameManifestJson(readFileSync(manifestSrc, 'utf8'));
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          res.end(rewritten);
+        } catch {
+          next();
+        }
+      });
+    },
     transformIndexHtml(html) {
       if (!isPureGameTarget) return html;
       return html
         .replace(/<title>[\s\S]*?<\/title>/i, '<title>福瑞小镇 · Furry Town</title>')
         .replace(
           /(<meta\b[^>]*\bname=["']description["'][^>]*\bcontent=)["'][^"']*["']/i,
-          '$1"福瑞小镇 · Furry Town — 治愈系全景像素小镇漫游、28+ 福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。"'
+          '$1"福瑞小镇 · Furry Town — 治愈系全景像素小镇漫游、29款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。"'
         );
+    },
+    closeBundle() {
+      if (!isPureGameTarget) return;
+      const manifestOut = path.resolve(rootDir, outDir, 'manifest.webmanifest');
+      if (!existsSync(manifestOut)) return;
+      const rewritten = buildPureGameManifestJson(readFileSync(manifestOut, 'utf8'));
+      writeFileSync(manifestOut, rewritten, 'utf8');
     },
   };
 }

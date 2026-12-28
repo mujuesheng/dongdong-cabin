@@ -1921,6 +1921,41 @@ export function HollowDungeonGame({
   onBossDefeated,
 }: HollowDungeonGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
+  useEffect(() => {
+    const syncCanvasRect = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rectBox = canvas.getBoundingClientRect();
+      if (rectBox.width > 0 && rectBox.height > 0) {
+        canvasRectRef.current = {
+          left: rectBox.left,
+          top: rectBox.top,
+          width: rectBox.width,
+          height: rectBox.height,
+        };
+      }
+    };
+    syncCanvasRect();
+    let ro: ResizeObserver | null = null;
+    const canvas = canvasRef.current;
+    if (canvas && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncCanvasRect);
+      ro.observe(canvas);
+    }
+    window.addEventListener('resize', syncCanvasRect, { passive: true });
+    window.addEventListener('orientationchange', syncCanvasRect, { passive: true });
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', syncCanvasRect);
+      window.removeEventListener('orientationchange', syncCanvasRect);
+    };
+  }, []);
   const bossFriendlyVfxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const onBossDefeatedRef = useRef(onBossDefeated);
   onBossDefeatedRef.current = onBossDefeated;
@@ -2353,10 +2388,21 @@ export function HollowDungeonGame({
   const bossGhostBarRef = useRef<HTMLDivElement | null>(null);
   const bossGhostStateRef = useRef<{
     ghostPct: number;
+    targetPct: number;
     lastHpPct: number;
     holdUntilMs: number;
+    rafId: number;
+    lastFrameMs: number;
     bossKey: string;
-  }>({ ghostPct: 100, lastHpPct: 100, holdUntilMs: 0, bossKey: '' });
+  }>({
+    ghostPct: 100,
+    targetPct: 100,
+    lastHpPct: 100,
+    holdUntilMs: 0,
+    rafId: 0,
+    lastFrameMs: 0,
+    bossKey: '',
+  });
   const [bossShieldBreakFlash, setBossShieldBreakFlash] = useState(false);
   const prevBossShieldRef = useRef<{ bossKey: string; shieldHp: number }>({
     bossKey: '',
@@ -2417,7 +2463,7 @@ export function HollowDungeonGame({
     }>
   >([]);
 
-  // Delayed Ghost Damage Bar (260ms hold -> ~38%/sec smooth white-gold drain via direct DOM ref; zero 60Hz React re-renders!)
+  // Delayed Ghost Damage Bar (260ms hold -> ~38%/sec smooth white-gold drain via direct DOM ref; zero 60Hz React re-renders or rAF churn!)
   useEffect(() => {
     const applyGhostWidth = (pct: number) => {
       const clamped = Math.max(0, Math.min(100, pct));
@@ -2425,29 +2471,40 @@ export function HollowDungeonGame({
         bossGhostBarRef.current.style.width = `${clamped}%`;
       }
     };
+    const st = bossGhostStateRef.current;
+    const cancelGhostRaf = () => {
+      if (st.rafId) {
+        window.cancelAnimationFrame(st.rafId);
+        st.rafId = 0;
+      }
+    };
 
     if (!selectedClass || hud.bossMaxHp <= 0 || hud.bossHp <= 0) {
-      bossGhostStateRef.current.bossKey = '';
-      bossGhostStateRef.current.ghostPct = 100;
-      bossGhostStateRef.current.lastHpPct = 100;
-      bossGhostStateRef.current.holdUntilMs = 0;
+      cancelGhostRaf();
+      st.bossKey = '';
+      st.ghostPct = 100;
+      st.targetPct = 100;
+      st.lastHpPct = 100;
+      st.holdUntilMs = 0;
       applyGhostWidth(100);
       return;
     }
     const targetPct = Math.max(0, Math.min(100, (hud.bossHp / hud.bossMaxHp) * 100));
     const bossKey = `${hud.bossTitle}::${hud.bossMaxHp}::${roomId}::${bossRushInfo.round}`;
-    const st = bossGhostStateRef.current;
     const nowMs = performance.now();
 
     if (st.bossKey !== bossKey) {
+      cancelGhostRaf();
       st.bossKey = bossKey;
       st.ghostPct = targetPct;
+      st.targetPct = targetPct;
       st.lastHpPct = targetPct;
       st.holdUntilMs = 0;
       applyGhostWidth(targetPct);
       return;
     }
 
+    st.targetPct = targetPct;
     if (targetPct < st.lastHpPct - 0.01) {
       if (st.ghostPct < st.lastHpPct) st.ghostPct = st.lastHpPct;
       st.holdUntilMs = nowMs + 260;
@@ -2460,35 +2517,46 @@ export function HollowDungeonGame({
       }
     }
 
-    if (st.ghostPct <= targetPct + 0.02) {
-      st.ghostPct = targetPct;
-      applyGhostWidth(targetPct);
+    if (st.ghostPct <= st.targetPct + 0.02) {
+      cancelGhostRaf();
+      st.ghostPct = st.targetPct;
+      applyGhostWidth(st.targetPct);
       return;
     }
 
-    applyGhostWidth(Math.max(targetPct, st.ghostPct));
+    applyGhostWidth(Math.max(st.targetPct, st.ghostPct));
 
-    let rafId = 0;
-    let lastFrameMs = performance.now();
-    const tickGhost = (frameNow: number) => {
-      const dtSec = Math.min(0.06, Math.max(0, (frameNow - lastFrameMs) / 1000));
-      lastFrameMs = frameNow;
-      if (frameNow >= st.holdUntilMs) {
-        st.ghostPct = Math.max(targetPct, st.ghostPct - dtSec * 38);
-        applyGhostWidth(Math.max(targetPct, st.ghostPct));
-      }
-      if (st.ghostPct > targetPct + 0.02) {
-        rafId = window.requestAnimationFrame(tickGhost);
-      } else {
-        st.ghostPct = targetPct;
-        applyGhostWidth(targetPct);
-      }
-    };
-    rafId = window.requestAnimationFrame(tickGhost);
-    return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
+    if (st.rafId === 0) {
+      st.lastFrameMs = performance.now();
+      const tickGhost = (frameNow: number) => {
+        const dtSec = Math.min(0.06, Math.max(0, (frameNow - st.lastFrameMs) / 1000));
+        st.lastFrameMs = frameNow;
+        if (frameNow >= st.holdUntilMs) {
+          st.ghostPct = Math.max(st.targetPct, st.ghostPct - dtSec * 38);
+          applyGhostWidth(Math.max(st.targetPct, st.ghostPct));
+        }
+        if (st.ghostPct > st.targetPct + 0.02) {
+          st.rafId = window.requestAnimationFrame(tickGhost);
+        } else {
+          st.ghostPct = st.targetPct;
+          applyGhostWidth(st.targetPct);
+          st.rafId = 0;
+        }
+      };
+      st.rafId = window.requestAnimationFrame(tickGhost);
+    }
   }, [selectedClass, hud.bossHp, hud.bossMaxHp, hud.bossTitle, roomId, bossRushInfo.round]);
+
+  // Unmount-only cleanup for Boss Ghost Damage rAF
+  useEffect(() => {
+    return () => {
+      const st = bossGhostStateRef.current;
+      if (st.rafId) {
+        window.cancelAnimationFrame(st.rafId);
+        st.rafId = 0;
+      }
+    };
+  }, []);
 
   // Brief crisp cyan shield-shatter highlight when Boss Shield breaks to 0
   useEffect(() => {
@@ -3193,10 +3261,20 @@ export function HollowDungeonGame({
 
   const updateMouseCoords = (clientX: number, clientY: number) => {
     if (performance.now() - lastTouchPointerRef.current < 700) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rectBox = canvas.getBoundingClientRect();
-    if (rectBox.width <= 0 || rectBox.height <= 0) return;
+    let rectBox = canvasRectRef.current;
+    if (rectBox.width <= 0 || rectBox.height <= 0) {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const measured = canvas.getBoundingClientRect();
+      if (measured.width <= 0 || measured.height <= 0) return;
+      rectBox = {
+        left: measured.left,
+        top: measured.top,
+        width: measured.width,
+        height: measured.height,
+      };
+      canvasRectRef.current = rectBox;
+    }
     const mx = ((clientX - rectBox.left) / rectBox.width) * VIEW_W;
     const my = ((clientY - rectBox.top) / rectBox.height) * VIEW_H;
     simRef.current.mouseScreenX = Math.max(0, Math.min(VIEW_W, mx));
@@ -7219,7 +7297,7 @@ export function HollowDungeonGame({
         return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if ([' ', 'enter', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) {
+      if (!mapExpandedRef.current && [' ', 'enter', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) {
         e.preventDefault();
       }
       const isMBoundToDungeonAction = Object.values(keybindsRef.current).some(
@@ -7444,13 +7522,9 @@ export function HollowDungeonGame({
         }
       }
 
-      // Pause/menu open: B closes cleanly, gameplay actions stay paused
+      // Pause/menu open: GlobalGamepadFocusNavigator owns D-pad/Stick/A + B->Escape->handleEsc; Start toggles above
       if (menuOpenRef.current) {
         clearAllGamepadInputs();
-        if (snap.justPressed.cancel) {
-          setMenuOpen(false);
-          soundEngine.playClick();
-        }
         return;
       }
 
@@ -7460,7 +7534,6 @@ export function HollowDungeonGame({
         showKeybindsRef.current ||
         editingTouchLayoutRef.current ||
         victoryCertRef.current !== null ||
-        mapExpandedRef.current ||
         showInstructorRef.current ||
         showAdminRef.current ||
         showCodexRef.current ||
@@ -7476,11 +7549,16 @@ export function HollowDungeonGame({
         return;
       }
 
-      // Select button toggles full dungeon map cleanly
+      // Select button toggles full dungeon map open or closed cleanly
       if (snap.justPressed.select) {
         clearAllGamepadInputs();
         setMapExpanded((v) => !v);
         soundEngine.playClick();
+        return;
+      }
+
+      if (mapExpandedRef.current) {
+        clearAllGamepadInputs();
         return;
       }
 
@@ -19180,11 +19258,6 @@ export function HollowDungeonGame({
           data-webgl2-scene="action_combat"
           width={VIEW_W * 2}
           height={VIEW_H * 2}
-          onMouseMove={(e) => {
-            if (!showKeybindsRef.current && !editingTouchLayoutRef.current && !showClassSelectRef.current && !mapExpandedRef.current) {
-              updateMouseCoords(e.clientX, e.clientY);
-            }
-          }}
           onMouseEnter={(e) => {
             if (!showKeybindsRef.current && !editingTouchLayoutRef.current && !showClassSelectRef.current && !mapExpandedRef.current) {
               updateMouseCoords(e.clientX, e.clientY);
@@ -19932,7 +20005,11 @@ export function HollowDungeonGame({
                     className="fixed inset-0 z-[70] bg-[#06050c]/68"
                   />
                   <div
-                    role="menu"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="暂停菜单"
+                    data-gamepad-scope="modal"
+                    data-dungeon-internal-dialog="true"
                     className="px-float-drawer fixed top-10 right-2 z-[80] grid max-h-[calc(100%-48px)] w-[min(372px,calc(100%-16px))] grid-cols-2 gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:480px)]:top-2 [&>.px-btn]:!min-h-[26px] [&>.px-btn]:!py-1 [&>.px-btn]:text-[11px]"
                   >
                   <button
@@ -20757,7 +20834,13 @@ export function HollowDungeonGame({
           onClick={dismissPopup}
           className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#06050c]/78 p-4"
         >
-          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            data-gamepad-owned="true"
+            data-dungeon-internal-dialog="true"
+            className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center"
+          >
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="sparkle" size={16} />

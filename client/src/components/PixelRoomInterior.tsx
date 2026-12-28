@@ -2155,7 +2155,7 @@ export function PixelRoomInterior({
       const isTitleScreenOpen =
         document.documentElement.dataset.titleScreenOpen === 'true';
       const hasOtherDialog = hasCachedVisibleDialog({
-        excludeSelector: '[aria-label="小屋菜单"]',
+        excludeSelector: '[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"]',
       });
       if (isTitleScreenOpen || h.modalOpen || hasOtherDialog) {
         clearGamepadDirs();
@@ -2168,34 +2168,33 @@ export function PixelRoomInterior({
         return;
       }
 
-      if (snap.justPressed.cancel) {
-        if (h.hasDialogue) {
-          setDialogue(null);
-          return;
-        }
-        if (h.emotePickerOpen) {
-          setEmotePickerOpen(false);
-          return;
-        }
-        if (h.mobileMenuOpen) {
-          setMobileMenuOpen(false);
-          return;
-        }
-        if (h.resting || activeActionRef.current) {
-          soundEngine.playClick();
-          h.clearActionAndRest();
-          return;
-        }
-      }
-
       if (h.mobileMenuOpen) {
         clearGamepadDirs();
         return;
       }
 
+      if (snap.justPressed.cancel) {
+        if (!h.hasDialogue) {
+          if (h.emotePickerOpen) {
+            setEmotePickerOpen(false);
+            return;
+          }
+          if (h.resting || activeActionRef.current) {
+            soundEngine.playClick();
+            h.clearActionAndRest();
+            return;
+          }
+        }
+      }
+
       if (snap.justPressed.confirm) {
         if (h.hasDialogue) {
-          setDialogue(null);
+          const focusedDialogueBtn = document.activeElement?.closest(
+            '[data-room-inline-dialog="dialogue"] button, [data-room-inline-dialog="dialogue"] [role="button"]'
+          );
+          if (!focusedDialogueBtn) {
+            setDialogue(null);
+          }
         } else if (h.nearbyId) {
           h.triggerNearby();
         }

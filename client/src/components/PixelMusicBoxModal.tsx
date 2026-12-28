@@ -1839,10 +1839,10 @@ export function PixelMusicBoxModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,740px)] max-h-[96dvh] w-full max-w-5xl select-none"
+        className="px-modal h-[min(100%,720px)] max-h-full w-full max-w-5xl select-none"
       >
         {/* ==================== Wooden Studio Header (strictly single-line) ==================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             {/* Brass Music-Box Cylinder Icon */}
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
@@ -1924,9 +1924,38 @@ export function PixelMusicBoxModal({
         </div>
 
         {/* ==================== Viewport-Fit Studio Body ==================== */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-3 py-2 text-[var(--px-fg)] sm:px-4 lg:overflow-y-auto [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden px-3 py-1.5 text-[var(--px-fg)] sm:px-4 lg:overflow-y-auto [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+          {/* Mobile-only compact metadata strip */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 sm:hidden">
+            <span className="px-badge shrink-0 text-[10px]">
+              <PixelUiIcon name="sparkle" size={11} />
+              <span>16步 × 8音阶</span>
+            </span>
+            <span
+              className={`px-plate !py-0.5 text-[10px] ${
+                isPlaying ? '!border-[#14532d] !bg-[#14532d] !text-[#bbf7d0]' : ''
+              }`}
+              aria-live="polite"
+            >
+              <span
+                className={`inline-block h-2 w-2 shrink-0 border border-[#2a170b] ${
+                  isPlaying ? 'bg-[#4ade80]' : 'bg-[#a16207]'
+                }`}
+              />
+              {isPlaying ? (
+                <span className="tabular-nums">
+                  演奏中 · {String((activeStep >= 0 ? activeStep : 0) + 1).padStart(2, '0')}/16
+                </span>
+              ) : (
+                <span className="tabular-nums">
+                  {totalActiveNotes} 音符 · {saveNotice}
+                </span>
+              )}
+            </span>
+          </div>
+
           {/* Row 1: Play/Stop + 4 Instruments + BPM Control */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 p-2 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
             {/* Transport Button + Crisp Beat Indicator */}
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -1963,7 +1992,7 @@ export function PixelMusicBoxModal({
                   </>
                 )}
                 <span
-                  className={`border px-1 text-[10px] leading-tight ${
+                  className={`hidden border px-1 text-[10px] leading-tight md:inline [@media(pointer:coarse)]:hidden ${
                     isPlaying
                       ? 'border-[#fffbeb]/60 bg-[#6b1111]/60 text-[#fffbeb]'
                       : 'border-[var(--px-ink)] bg-[#381e0c]/15 text-[var(--px-accent-fg)]'
@@ -2065,7 +2094,7 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* Row 2: 5 Cozy Presets + Randomize + Clear */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1 [[data-px-fullscreen=true]_&]:lg:py-2">
             <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5">
               <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
                 <PixelUiIcon name="music" size={13} />
@@ -2114,15 +2143,18 @@ export function PixelMusicBoxModal({
           {/* ==================== 16-Step x 8-Pitch Visual Sequencer ==================== */}
           <div
             onContextMenu={(e) => e.preventDefault()}
-            className="flex min-h-[296px] flex-1 flex-col sm:touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="flex shrink-0 flex-col sm:touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 lg:flex-1 [[data-px-fullscreen=true]_&]:lg:p-3.5"
             style={{
               background:
                 'linear-gradient(180deg, #3c2112 0%, #2c170b 100%)',
               boxShadow: 'inset 0 2px 0 rgba(0,0,0,0.45), 3px 3px 0 0 rgba(10,6,4,0.35)',
             }}
           >
-            <div className="min-h-0 flex-1 overflow-x-auto touch-pan-x">
-              <div className="flex min-w-[540px] h-full flex-col">
+            <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-[#e8cca3]/90 sm:hidden">
+              <span>16 步音序 · 左右滑动编辑 →</span>
+            </div>
+            <div className="overflow-x-auto overflow-y-hidden pb-1.5 touch-pan-x lg:min-h-0 lg:flex-1 lg:pb-0">
+              <div className="flex min-w-[540px] flex-col lg:h-full">
             {/* Beat Ruler & Glowing Playhead Strip */}
             <div className="mb-1.5 flex shrink-0 items-center [[data-px-fullscreen=true]_&]:lg:mb-2">
               <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [[data-px-fullscreen=true]_&]:lg:w-[88px]">
@@ -2172,12 +2204,12 @@ export function PixelMusicBoxModal({
                   (isPlaying && activeStep >= 0 && grid[pitch.index][activeStep]);
 
                 return (
-                  <div key={pitch.label} className="flex min-h-[28px] flex-1 items-center">
+                  <div key={pitch.label} className="flex min-h-[26px] flex-1 items-center lg:min-h-[24px]">
                     {/* Left Pitch Audition Key */}
                     <button
                       type="button"
                       onClick={() => auditionPitch(pitch.index)}
-                      className={`mr-2 flex h-full min-h-[28px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:w-[74px] [[data-px-fullscreen=true]_&]:lg:w-[88px] [[data-px-fullscreen=true]_&]:lg:text-sm ${
+                      className={`mr-2 flex h-full min-h-[26px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:w-[74px] lg:min-h-[24px] [[data-px-fullscreen=true]_&]:lg:w-[88px] [[data-px-fullscreen=true]_&]:lg:text-sm ${
                         isRowTriggered ? 'scale-105 brightness-110' : 'hover:brightness-105'
                       }`}
                       style={{
@@ -2244,7 +2276,7 @@ export function PixelMusicBoxModal({
                                     active ? '已开启' : '未开启'
                                   }`}
                                   aria-pressed={active}
-                                  className={`relative flex h-full min-h-[28px] cursor-pointer items-center justify-center border-2 transition-transform duration-75 ${
+                                  className={`relative flex h-full min-h-[26px] cursor-pointer items-center justify-center border-2 transition-transform duration-75 lg:min-h-[24px] ${
                                     active && isPlayhead
                                       ? 'z-10 scale-105 ring-2 ring-[#fef08a]'
                                       : active
@@ -2308,7 +2340,7 @@ export function PixelMusicBoxModal({
                 <PixelUiIcon name="music" size={12} />
                 <span>点击左侧音名试听</span>
               </span>
-              <span className="inline-flex items-center gap-1">
+              <span className="hidden items-center gap-1 md:inline-flex [@media(pointer:coarse)]:hidden">
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>Space 播放/暂停 · ESC 退出</span>
               </span>

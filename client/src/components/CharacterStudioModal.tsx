@@ -1212,9 +1212,9 @@ export function CharacterStudioModal({
           {tab === 'character' ? (
             <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
-              <div className="min-w-0 space-y-1 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-60 [[data-px-fullscreen=true]_&_canvas]:!w-56">
-                  <div className="px-plate mb-1 max-w-full truncate text-xs [[data-px-fullscreen=true]_&]:mb-1.5">
+              <div className="min-w-0 space-y-1 pb-2 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [&_canvas]:h-24 [&_canvas]:w-[86px] lg:[&_canvas]:h-28 lg:[&_canvas]:w-24 [@media(max-height:660px)]:[&_canvas]:h-20 [@media(max-height:660px)]:[&_canvas]:w-[72px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-60 [[data-px-fullscreen=true]_&_canvas]:!w-56">
+                  <div className="px-plate mb-0.5 max-w-full truncate !py-0.5 text-xs [[data-px-fullscreen=true]_&]:mb-1.5">
                     {isSpeciesNicknameLocked(character.species)
                       ? resolveSpeciesNickname(character.species, character.speciesNicknames)
                       : character.nickname.trim() || DEFAULT_CHARACTER_NAMES[character.species]}
@@ -1242,7 +1242,7 @@ export function CharacterStudioModal({
                           <PixelUiIcon name="lock" size={13} />
                           <span>{resolveSpeciesNickname(character.species, character.speciesNicknames)}</span>
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#7c4a1d]">
+                        <span className="hidden items-center gap-1 text-[10px] font-bold text-[#7c4a1d] [[data-px-fullscreen=true]_&]:inline-flex">
                           <PixelUiIcon name="lock" size={11} />
                           <span>专属本名 · 不可修改</span>
                         </span>
@@ -1266,7 +1266,7 @@ export function CharacterStudioModal({
                           maxLength={18}
                           className="w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-1 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)] [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5"
                         />
-                        <span className="text-[10px] font-semibold text-[#6b3e1f]">
+                        <span className="hidden text-[10px] font-semibold text-[#6b3e1f] [[data-px-fullscreen=true]_&]:inline">
                           本角色独立名称 · 默认「{DEFAULT_CHARACTER_NAMES[character.species]}」
                         </span>
                       </div>
@@ -1278,7 +1278,7 @@ export function CharacterStudioModal({
                     <button
                       type="button"
                       onClick={handleRandomInspirationLook}
-                      className="px-btn px-btn-accent flex w-full py-1 text-xs [[data-px-fullscreen=true]_&]:py-2"
+                      className="px-btn px-btn-accent flex w-full !min-h-[26px] !py-0.5 text-xs [[data-px-fullscreen=true]_&]:!min-h-[34px] [[data-px-fullscreen=true]_&]:!py-2"
                     >
                       <PixelUiIcon name="sparkle" size={14} />
                       <span>随机灵感造型</span>
@@ -1294,7 +1294,7 @@ export function CharacterStudioModal({
                   </div>
 
                   {/* Inline 256x256 Crisp Pixel Avatar Exporter Strip */}
-                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+                  <div className="px-card p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
@@ -1304,12 +1304,12 @@ export function CharacterStudioModal({
                             256×256
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[10px] font-semibold text-[var(--px-muted)]">
+                        <p className="mt-0.5 hidden text-[10px] font-semibold text-[var(--px-muted)] [[data-px-fullscreen=true]_&]:block">
                           挑选背景一键保存 PNG
                         </p>
                       </div>
                       <div
-                        className={`h-10 w-10 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] [[data-px-fullscreen=true]_&]:h-12 [[data-px-fullscreen=true]_&]:w-12 ${
+                        className={`h-8 w-8 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] [[data-px-fullscreen=true]_&]:h-12 [[data-px-fullscreen=true]_&]:w-12 ${
                           avatarBackdrop === 'transparent'
                             ? 'bg-[repeating-conic-gradient(#e5e7eb_0%_25%,#ffffff_0%_50%)] bg-[length:8px_8px]'
                             : 'bg-[#1e1642]'
@@ -1340,7 +1340,7 @@ export function CharacterStudioModal({
                               soundEngine.playClick();
                               setAvatarBackdrop(bg.id);
                             }}
-                            className={`px-btn justify-start !px-1.5 !py-1 text-[11px] [[data-px-fullscreen=true]_&]:!px-2 [[data-px-fullscreen=true]_&]:!py-1.5 ${active ? 'px-btn-accent' : ''}`}
+                            className={`px-btn justify-start !min-h-[22px] !px-1.5 !py-0.5 text-[11px] [[data-px-fullscreen=true]_&]:!min-h-[30px] [[data-px-fullscreen=true]_&]:!px-2 [[data-px-fullscreen=true]_&]:!py-1.5 ${active ? 'px-btn-accent' : ''}`}
                           >
                             <PixelUiIcon name={bg.icon} size={12} />
                             <span className="truncate">{bg.label}</span>
@@ -1397,7 +1397,7 @@ export function CharacterStudioModal({
                 </div>
 
                 {/* Right: 3 Persistent Wardrobe Slots + Species Selection + 7 Bespoke Outfits */}
-                <div className="min-w-0 space-y-1.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
+                <div className="min-w-0 space-y-1.5 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
                   {/* 3 Persistent Saved Wardrobe Look Slots */}
                   <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -1516,7 +1516,7 @@ export function CharacterStudioModal({
                         {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
                       </span>
                     </div>
-                    <div className="mt-1.5 grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
+                    <div className="mt-1.5 grid max-h-[212px] grid-cols-2 gap-1.5 overflow-y-auto pb-1.5 pr-1 sm:grid-cols-3 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
                       {SPECIES_OPTIONS.map((sp) => {
                         const spProfile = SPECIES_PROFILES[sp.id];
                         const active = character.species === sp.id;
@@ -1834,7 +1834,10 @@ export function CharacterStudioModal({
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--px-muted)]">
             <PixelUiIcon name="sparkle" size={14} />
-            <span>形象自动保存 · ESC 关闭</span>
+            <span>
+              形象自动保存
+              <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> · ESC 关闭</span>
+            </span>
           </span>
           <button
             type="button"

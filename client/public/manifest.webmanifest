@@ -1,7 +1,7 @@
 {
   "name": "东东的小屋 · 像素小镇与刷题乐园",
   "short_name": "东东的小屋",
-  "description": "全景像素互动个人小世界、计算机与高考学习笔记、28款自研福瑞像素小游戏与 Three.js 3D 浮空岛。",
+  "description": "全景像素互动个人小世界、计算机与高考学习笔记、29款自研福瑞像素小游戏与 Three.js 3D 浮空岛。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

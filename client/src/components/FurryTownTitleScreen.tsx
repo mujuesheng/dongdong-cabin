@@ -301,9 +301,13 @@ const FOCUSABLE_SELECTOR =
 
 function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
   if (!container) return [];
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => el.offsetParent !== null && !el.hasAttribute('aria-hidden')
-  );
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (!el.isConnected || el.offsetParent === null) return false;
+    if (el.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
+    if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+    if (window.getComputedStyle(el).visibility === 'hidden') return false;
+    return true;
+  });
 }
 
 export function FurryTownTitleScreen({
@@ -1019,6 +1023,7 @@ export function FurryTownTitleScreen({
       prevModalOpenRef.current = true;
       const rafId = window.requestAnimationFrame(() => {
         if (suspendedRef.current) return;
+        if (document.activeElement && modalEl.contains(document.activeElement)) return;
         const focusables = getFocusableElements(modalEl);
         if (focusables.length > 0) {
           focusables[0]!.focus({ preventScroll: true });

@@ -795,29 +795,9 @@ export function PixelArcadeHall({
 
         const ui = stateRef.current;
 
-        if (snap.justPressed.cancel) {
-          if (ui.pickerStation) {
-            soundEngine.playClick();
-            setPickerStation(null);
-            clearGamepadDirs();
-            return;
-          }
-          if (ui.moreMenuOpen) {
-            soundEngine.playClick();
-            setMoreMenuOpen(false);
-            clearGamepadDirs();
-            return;
-          }
-          if (ui.emotePickerOpen) {
-            soundEngine.playClick();
-            setEmotePickerOpen(false);
-            clearGamepadDirs();
-            return;
-          }
-        }
-
         if (ui.moreMenuOpen || ui.pickerStation || ui.emotePickerOpen) {
           clearGamepadDirs();
+          // GlobalGamepadFocusNavigator owns B -> synthetic Escape -> onEscapeCapture for inline dialogs
           return;
         }
 

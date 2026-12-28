@@ -252,7 +252,7 @@ export function PixelLoadingOverlay({
         })}
       </div>
 
-      <p className="text-[10px] leading-snug font-bold opacity-80">{tip}</p>
+      <p className="text-balance text-[10px] leading-snug font-bold opacity-80">{tip}</p>
 
       {showSlowReload && (
         <button

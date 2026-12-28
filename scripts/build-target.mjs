@@ -120,7 +120,7 @@ const rewritePureGameManifest = (targetName) => {
   manifest.name = '福瑞小镇 · Furry Town';
   manifest.short_name = '福瑞小镇';
   manifest.description =
-    '治愈系全景像素小镇漫游、28+ 自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
+    '治愈系全景像素小镇漫游、29款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   console.log(`[build-target] Rewrote pure-game manifest: ${path.relative(clientDir, manifestPath)}`);
 };

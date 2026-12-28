@@ -24,17 +24,22 @@ function getEffectiveDialogZ(el: HTMLElement): number {
   return maxZ;
 }
 
-function sanitizePreviewUrl(raw: string | null | undefined): string {
-  if (!raw) return '';
-  const trimmed = raw.trim();
+export function sanitizeSafeResourceUrl(
+  rawUrl: string | undefined | null,
+  options?: { allowDataImage?: boolean }
+): string {
+  if (!rawUrl) return '';
+  const trimmed = rawUrl.trim();
   if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return '';
-  if (trimmed.startsWith('//') || trimmed.startsWith('\\')) return '';
+  if (/^[/\\]{2}/.test(trimmed) || trimmed.startsWith('\\')) return '';
   if (trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
     return trimmed;
   }
+  if (/^https?:\/\//i.test(trimmed) || /^blob:/i.test(trimmed)) {
+    return trimmed;
+  }
   if (
-    /^https?:\/\//i.test(trimmed) ||
-    /^blob:/i.test(trimmed) ||
+    options?.allowDataImage &&
     /^data:image\/(png|jpe?g|gif|webp|avif|bmp);base64,/i.test(trimmed)
   ) {
     return trimmed;
@@ -43,6 +48,10 @@ function sanitizePreviewUrl(raw: string | null | undefined): string {
     return trimmed;
   }
   return '';
+}
+
+export function sanitizePreviewUrl(raw: string | null | undefined): string {
+  return sanitizeSafeResourceUrl(raw, { allowDataImage: false });
 }
 
 interface PreviewModalProps {
@@ -58,12 +67,14 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
   const [imgError, setImgError] = useState(false);
   const [imgRetryKey, setImgRetryKey] = useState(0);
 
-  const viewUrl = sanitizePreviewUrl(resource?.view_url || imageUrl?.src);
+  const rawViewUrl = resource?.view_url || imageUrl?.src;
+  const viewUrl = sanitizeSafeResourceUrl(rawViewUrl);
+  const imageViewUrl = sanitizeSafeResourceUrl(rawViewUrl, { allowDataImage: true });
 
   useEffect(() => {
     setImgError(false);
     setImgRetryKey(0);
-  }, [viewUrl]);
+  }, [imageViewUrl]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -110,12 +121,12 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
 
   const effectiveType = resource ? inferEffectiveFileType(resource) : null;
   const title = resource?.title || imageUrl?.alt || '图片预览';
-  const downloadUrl = sanitizePreviewUrl(resource?.download_url || imageUrl?.src);
+  const downloadUrl = sanitizeSafeResourceUrl(resource?.download_url || imageUrl?.src);
   const hasViewUrl = Boolean(viewUrl);
   const hasDownloadUrl = Boolean(downloadUrl);
   const downloadFilename = resource?.original_name || imageUrl?.alt || true;
   const isPdf = effectiveType === 'pdf' && hasViewUrl;
-  const isImage = (effectiveType === 'image' || Boolean(imageUrl)) && hasViewUrl;
+  const isImage = (effectiveType === 'image' || Boolean(imageUrl)) && Boolean(imageViewUrl);
 
   return (
     <div
@@ -246,7 +257,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
               <div className="flex min-h-[50vh] items-center justify-center p-6">
                 <img
                   key={imgRetryKey}
-                  src={viewUrl}
+                  src={imageViewUrl}
                   alt={title}
                   onError={() => setImgError(true)}
                   className="max-h-[76dvh] max-w-full rounded-lg object-contain shadow-md"

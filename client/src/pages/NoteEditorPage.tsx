@@ -48,6 +48,7 @@ export function NoteEditorPage() {
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [loadingNote, setLoadingNote] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadRetryTick, setLoadRetryTick] = useState(0);
   const savingRef = useRef(false);
   const mountedRef = useRef(true);
   const editorSessionRef = useRef(0);
@@ -158,7 +159,7 @@ export function NoteEditorPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [id, isEdit, auth.authenticated, notify]);
+  }, [id, isEdit, auth.authenticated, notify, loadRetryTick]);
 
   const contentStats = useMemo(() => {
     const trimmed = content.trim();
@@ -187,6 +188,7 @@ export function NoteEditorPage() {
       notify('请输入笔记标题', 'error');
       return;
     }
+    const session = editorSessionRef.current;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -203,8 +205,9 @@ export function NoteEditorPage() {
         is_pinned: isPinned,
       };
       const saved = isEdit && id ? await api.updateNote(id, payload) : await api.createNote(payload);
+      if (!mountedRef.current || editorSessionRef.current !== session) return;
       await refreshSettings();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || editorSessionRef.current !== session) return;
       setSavedSnapshot({
         title,
         summary,
@@ -218,7 +221,7 @@ export function NoteEditorPage() {
       notify(isEdit ? '笔记已保存更新' : '新笔记已发布！');
       navigate(`/notes/${saved.id}`);
     } catch (err: unknown) {
-      if (mountedRef.current) {
+      if (mountedRef.current && editorSessionRef.current === session) {
         notify(err instanceof Error ? err.message : '保存失败', 'error');
       }
     } finally {
@@ -517,13 +520,25 @@ export function NoteEditorPage() {
 
         {(loadingNote || loadError) && (
           <div
-            className={`rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+            role={loadError ? 'alert' : 'status'}
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
               loadError
                 ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300'
                 : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200'
             }`}
           >
-            {loadError ? `加载笔记失败：${loadError}（已禁用保存以防止覆盖）` : '正在加载笔记内容...'}
+            <span>
+              {loadError ? `加载笔记失败：${loadError}（已禁用保存以防止覆盖）` : '正在加载笔记内容...'}
+            </span>
+            {loadError && (
+              <button
+                type="button"
+                onClick={() => setLoadRetryTick((t) => t + 1)}
+                className="inline-flex shrink-0 items-center rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200 dark:hover:bg-rose-900"
+              >
+                重新加载
+              </button>
+            )}
           </div>
         )}
 
@@ -536,6 +551,7 @@ export function NoteEditorPage() {
             className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-bold sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
           <select
+            aria-label="笔记分类"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
             className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
@@ -600,6 +616,7 @@ export function NoteEditorPage() {
             </div>
             <textarea
               ref={contentTextareaRef}
+              aria-label="Markdown 笔记正文编辑区"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               onPaste={(e) => {

@@ -436,7 +436,42 @@ export function PixelAuroraTown({
   void _onOpenArcade;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const stageSvgRef = useRef<SVGSVGElement | null>(null);
+  const stageSvgRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
+  const refreshStageSvgRect = useCallback((svgEl?: SVGSVGElement | null) => {
+    const target = svgEl ?? stageSvgRef.current;
+    if (!target) return stageSvgRectRef.current;
+    const r = target.getBoundingClientRect();
+    const next = { left: r.left, top: r.top, width: r.width, height: r.height };
+    stageSvgRectRef.current = next;
+    return next;
+  }, []);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
+
+  // Keep cached stage SVG rect fresh without per-mousemove layout reads
+  useEffect(() => {
+    const svgEl = stageSvgRef.current;
+    const scrollEl = stageScrollRef.current;
+    refreshStageSvgRect(svgEl);
+    const onRefresh = () => refreshStageSvgRect();
+    let ro: ResizeObserver | null = null;
+    if (svgEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onRefresh);
+      ro.observe(svgEl);
+    }
+    window.addEventListener('resize', onRefresh);
+    scrollEl?.addEventListener('scroll', onRefresh, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onRefresh);
+      scrollEl?.removeEventListener('scroll', onRefresh);
+    };
+  }, [refreshStageSvgRect]);
 
   // Core UI & HUD state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
@@ -1483,10 +1518,7 @@ export function PixelAuroraTown({
 
       if (cameoResultRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          soundEngine.playClick();
-          setCameoResult(null);
-        }
+        // GlobalGamepadFocusNavigator owns B -> synthetic Escape for FriendCameoDialogCard
         return;
       }
 
@@ -2340,19 +2372,35 @@ export function PixelAuroraTown({
 
           {/* Interactive 640x360 SVG Hitbox & Compact Floating Tag Layer */}
           <svg
+            ref={stageSvgRef}
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onMouseEnter={(e) => {
+              refreshStageSvgRect(e.currentTarget);
+            }}
             onMouseMove={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              if (rect.width <= 0 || rect.height <= 0) return;
-              hoverPtRef.current = {
-                x: ((e.clientX - rect.left) / rect.width) * AURORA_W,
-                y: ((e.clientY - rect.top) / rect.height) * AURORA_H,
-              };
+              let rect = stageSvgRectRef.current;
+              if (rect.width <= 0 || rect.height <= 0) {
+                rect = refreshStageSvgRect(e.currentTarget);
+                if (rect.width <= 0 || rect.height <= 0) return;
+              }
+              const mx = ((e.clientX - rect.left) / rect.width) * AURORA_W;
+              const my = ((e.clientY - rect.top) / rect.height) * AURORA_H;
+              hoverPtRef.current = { x: mx, y: my };
+              const xy = xiaoyuRef.current;
+              if (xy.active) {
+                const hit = my >= 248 && Math.hypot(mx - xy.x, my - (xy.y - 22)) < 24;
+                if (hit && hoveredIdRef.current !== 'cameo_aurora_xiaoyu') {
+                  setHoveredId('cameo_aurora_xiaoyu');
+                } else if (!hit && hoveredIdRef.current === 'cameo_aurora_xiaoyu') {
+                  setHoveredId(null);
+                }
+              }
             }}
             onMouseLeave={() => {
               hoverPtRef.current = null;
+              setHoveredId((prev) => (prev === 'cameo_aurora_xiaoyu' ? null : prev));
             }}
           >
             {/* Click the Aurora Sky to cycle Day / Sunset / Night */}
@@ -2379,22 +2427,6 @@ export function PixelAuroraTown({
               height="112"
               fill="transparent"
               onClick={handleGroundClick}
-              onMouseMove={(e) => {
-                const svg = e.currentTarget.ownerSVGElement;
-                const xy = xiaoyuRef.current;
-                if (!svg || !xy.active) return;
-                const rect = svg.getBoundingClientRect();
-                if (rect.width <= 0 || rect.height <= 0) return;
-                const mx = ((e.clientX - rect.left) / rect.width) * AURORA_W;
-                const my = ((e.clientY - rect.top) / rect.height) * AURORA_H;
-                const hit = Math.hypot(mx - xy.x, my - (xy.y - 22)) < 24;
-                setHoveredId((prev) =>
-                  hit ? 'cameo_aurora_xiaoyu' : prev === 'cameo_aurora_xiaoyu' ? null : prev
-                );
-              }}
-              onMouseLeave={() =>
-                setHoveredId((prev) => (prev === 'cameo_aurora_xiaoyu' ? null : prev))
-              }
               className="cursor-pointer"
             />
 

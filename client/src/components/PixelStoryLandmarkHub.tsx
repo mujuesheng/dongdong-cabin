@@ -1351,19 +1351,13 @@ export function PixelStoryLandmarkHub({
 
       if (emoteBarOpenRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          soundEngine.playClick();
-          setEmoteBarOpen(false);
-        }
+        // GlobalGamepadFocusNavigator owns B -> synthetic Escape -> onEscapeCapture
         return;
       }
 
       if (moreMenuOpenRef.current) {
         clearGamepadDirs();
-        if (snap.justPressed.cancel) {
-          soundEngine.playClick();
-          setMoreMenuOpen(false);
-        }
+        // GlobalGamepadFocusNavigator owns B -> synthetic Escape -> onEscapeCapture
         return;
       }
 

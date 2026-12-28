@@ -1370,11 +1370,11 @@ export function TownDailyNewsModal({
                             <span className="text-[11px] font-bold tracking-wide text-[#b83b3b]">
                               [{item.tag}]
                             </span>
-                            <h3 className="text-sm leading-snug font-bold text-[#1f1b16]">
+                            <h3 className="text-balance text-sm leading-snug font-bold text-[#1f1b16]">
                               {item.title}
                             </h3>
                           </div>
-                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#5c5346]">
+                          <p className="mt-1 text-pretty text-xs leading-relaxed text-[#5c5346]">
                             {item.body}
                           </p>
                         </div>

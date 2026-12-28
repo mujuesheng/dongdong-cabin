@@ -247,12 +247,15 @@ async function gzipDecompress(bytes: Uint8Array): Promise<Uint8Array> {
 
 function collectDongdongLocalStorage(): { data: Record<string, string>; keyCount: number } {
   const data: Record<string, string> = {};
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return { data, keyCount: 0 };
   }
   const keys: string[] = [];
   try {
     const storage = window.localStorage;
+    if (!storage) {
+      return { data, keyCount: 0 };
+    }
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (
@@ -462,7 +465,15 @@ export function applyCompactSyncData(
   data: Record<string, string>,
   options?: ApplyCompactSyncOptions
 ): number {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  let storage: Storage | null = null;
+  if (typeof window !== 'undefined') {
+    try {
+      storage = window.localStorage ?? null;
+    } catch {
+      storage = null;
+    }
+  }
+  if (!storage) {
     lastApplyCompactSyncStatus = {
       restoredCount: 0,
       slotPersisted: false,
@@ -470,37 +481,46 @@ export function applyCompactSyncData(
     };
     return 0;
   }
-  const storage = window.localStorage;
   const entriesToWrite: Array<[string, string]> = [];
-  for (const [key, value] of Object.entries(data)) {
-    if (isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key) && typeof value === 'string') {
-      // Never overwrite existing local device/audio/keybind/settings/guestbook preferences on import
-      if (PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null) {
-        continue;
+  const previousSnapshot = new Map<string, string>();
+  try {
+    for (const [key, value] of Object.entries(data)) {
+      if (isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key) && typeof value === 'string') {
+        // Never overwrite existing local device/audio/keybind/settings/guestbook preferences on import
+        if (PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null) {
+          continue;
+        }
+        entriesToWrite.push([key, value]);
       }
-      entriesToWrite.push([key, value]);
     }
-  }
-  if (entriesToWrite.length === 0) {
+    if (entriesToWrite.length === 0) {
+      lastApplyCompactSyncStatus = {
+        restoredCount: 0,
+        slotPersisted: true,
+        warning: null,
+      };
+      return 0;
+    }
+
+    for (let i = 0; i < storage.length; i += 1) {
+      const existingKey = storage.key(i);
+      if (existingKey && isManagedSaveKey(existingKey) && !EXCLUDED_SECRET_KEYS.has(existingKey)) {
+        const existingValue = storage.getItem(existingKey);
+        if (existingValue !== null) {
+          previousSnapshot.set(existingKey, existingValue);
+        }
+      }
+    }
+  } catch {
     lastApplyCompactSyncStatus = {
       restoredCount: 0,
-      slotPersisted: true,
-      warning: null,
+      slotPersisted: false,
+      warning: '本地存储不可用，未能恢复跨设备同步存档。',
     };
     return 0;
   }
 
   const incomingKeySet = new Set(entriesToWrite.map(([key]) => key));
-  const previousSnapshot = new Map<string, string>();
-  for (let i = 0; i < storage.length; i += 1) {
-    const existingKey = storage.key(i);
-    if (existingKey && isManagedSaveKey(existingKey) && !EXCLUDED_SECRET_KEYS.has(existingKey)) {
-      const existingValue = storage.getItem(existingKey);
-      if (existingValue !== null) {
-        previousSnapshot.set(existingKey, existingValue);
-      }
-    }
-  }
 
   const writtenKeys: string[] = [];
   try {

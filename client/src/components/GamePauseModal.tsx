@@ -75,9 +75,9 @@ const TOWN_CONTROL_ROWS: ReadonlyArray<{
 }> = [
   { action: '自由移动', keyboard: 'WASD / 方向键', gamepad: '左摇杆 / 十字键' },
   { action: '互动 / 对话 / 进门', keyboard: 'E / Space / Enter', gamepad: 'A / Cross' },
-  { action: '冲刺奔跑', keyboard: 'Shift', gamepad: 'B / LB' },
+  { action: '冲刺奔跑', keyboard: 'Shift', gamepad: 'RT / RB / LT' },
   { action: '暂停菜单 / 返回', keyboard: 'Esc', gamepad: 'Start / B' },
-  { action: '世界地图 / 快捷面板', keyboard: 'M / Tab', gamepad: 'Select / Y' },
+  { action: '世界地图 / 快捷面板 / 护照', keyboard: 'M / Ctrl+K / J', gamepad: 'Select / X (护照)' },
 ];
 
 function formatPauseInputCode(code: string | null): string {

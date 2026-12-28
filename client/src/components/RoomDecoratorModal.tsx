@@ -1051,7 +1051,7 @@ export function RoomDecoratorModal({
             <PixelUiIcon name="guide" size={12} />
             <span>
               变动实时保存 · <span className="hidden sm:inline">单件与预设变动均</span>支持撤销
-              <span className="hidden sm:inline">
+              <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                 （
                 <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
                   Ctrl+Z

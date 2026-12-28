@@ -3,6 +3,7 @@ import { Download, Eye, FileText } from 'lucide-react';
 import type { FileType, ResourceItem } from '../types';
 import { FILE_TYPE_META, formatBytes, formatDate } from '../lib/api';
 import { FileIcon } from './FileIcon';
+import { sanitizeSafeResourceUrl } from './PreviewModal';
 
 interface ResourceCardProps {
   resource: ResourceItem;
@@ -97,8 +98,12 @@ export function ResourceCard({
   const iconWrapClass =
     typeStyle?.iconWrapClass ||
     'border-zinc-200/70 bg-zinc-100/90 dark:border-zinc-700/70 dark:bg-zinc-800';
-  const hasViewUrl = Boolean(resource.view_url);
-  const hasDownloadUrl = Boolean(resource.download_url);
+  const safeImageViewUrl = sanitizeSafeResourceUrl(resource.view_url, { allowDataImage: true });
+  const safeViewUrl =
+    effectiveType === 'image' ? safeImageViewUrl : sanitizeSafeResourceUrl(resource.view_url);
+  const safeDownloadUrl = sanitizeSafeResourceUrl(resource.download_url);
+  const hasViewUrl = Boolean(safeViewUrl);
+  const hasDownloadUrl = Boolean(safeDownloadUrl);
   const canPreview =
     Boolean(onPreview) &&
     hasViewUrl &&
@@ -106,14 +111,14 @@ export function ResourceCard({
 
   return (
     <div className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 bg-white transition-all hover:border-indigo-300/80 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-indigo-700/70">
-      {!compact && effectiveType === 'image' && hasViewUrl && (
+      {!compact && effectiveType === 'image' && Boolean(safeImageViewUrl) && (
         <button
           type="button"
           onClick={() => onPreview?.(resource)}
           className="relative h-40 w-full overflow-hidden border-b border-zinc-100 bg-zinc-100 text-left dark:border-zinc-800 dark:bg-zinc-950"
         >
           <img
-            src={resource.view_url}
+            src={safeImageViewUrl}
             alt={resource.title}
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -201,7 +206,7 @@ export function ResourceCard({
         )}
         {hasDownloadUrl ? (
           <a
-            href={resource.download_url}
+            href={safeDownloadUrl}
             download={resource.original_name || true}
             onClick={() => onDownloaded?.()}
             className="inline-flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 active:scale-[0.99] sm:min-h-0"

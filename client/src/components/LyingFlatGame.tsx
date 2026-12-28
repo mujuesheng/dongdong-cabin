@@ -79,6 +79,7 @@ import {
   type HoneyPuddle,
 } from '../lib/lyingFlatFurryVfx';
 import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import {
   getBuildingUpgradePreview,
   getLyingFlatMasterySummary,
@@ -770,28 +771,31 @@ export function LyingFlatGame({
   const characterRef = useRef(character);
   characterRef.current = character;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const canvasRectRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+  const canvasRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
   useEffect(() => {
     const syncRect = () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        canvasRectRef.current = { width: rect.width, height: rect.height };
+        canvasRectRef.current = {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        };
       }
     };
     syncRect();
     let ro: ResizeObserver | null = null;
     const canvas = canvasRef.current;
     if (canvas && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        const { width, height } = entry.contentRect;
-        if (width > 0 && height > 0) {
-          canvasRectRef.current = { width, height };
-        }
-      });
+      ro = new ResizeObserver(syncRect);
       ro.observe(canvas);
     }
     window.addEventListener('resize', syncRect, { passive: true });
@@ -1119,7 +1123,7 @@ export function LyingFlatGame({
       width = rectBox.width;
       height = rectBox.height;
       if (width > 0 && height > 0) {
-        canvasRectRef.current = { width, height };
+        canvasRectRef.current = { left: rectBox.left, top: rectBox.top, width, height };
       }
     }
     if (width <= 0 || height <= 0) return { visW: VIEW_W, visH: VIEW_H };
@@ -1189,13 +1193,26 @@ export function LyingFlatGame({
   topMenuOpenRef.current = topMenuOpen;
   const topMenuRef = useRef<HTMLDivElement | null>(null);
   const touchDirKeysRef = useRef<Set<string>>(new Set());
+  const gamepadDirKeysRef = useRef<Set<string>>(new Set());
 
   const clearTouchMovementKeys = useCallback(() => {
     const sim = simRef.current;
     for (const code of touchDirKeysRef.current) {
-      sim.keys.delete(code);
+      if (!gamepadDirKeysRef.current.has(code)) {
+        sim.keys.delete(code);
+      }
     }
     touchDirKeysRef.current.clear();
+  }, []);
+
+  const clearGamepadMovementKeys = useCallback(() => {
+    const sim = simRef.current;
+    for (const code of gamepadDirKeysRef.current) {
+      if (!touchDirKeysRef.current.has(code)) {
+        sim.keys.delete(code);
+      }
+    }
+    gamepadDirKeysRef.current.clear();
   }, []);
 
   const handleTouchDirectionChange = useCallback((dirs: TouchDirectionState) => {
@@ -1212,7 +1229,9 @@ export function LyingFlatGame({
         sim.keys.add(code);
       } else if (touchDirKeysRef.current.has(code)) {
         touchDirKeysRef.current.delete(code);
-        sim.keys.delete(code);
+        if (!gamepadDirKeysRef.current.has(code)) {
+          sim.keys.delete(code);
+        }
       }
     }
   }, []);
@@ -1249,6 +1268,7 @@ export function LyingFlatGame({
     };
     const handleBlur = () => {
       clearTouchMovementKeys();
+      clearGamepadMovementKeys();
       simRef.current.keys.clear();
       const ds = dragStateRef.current;
       ds.activePointers.clear();
@@ -1265,8 +1285,9 @@ export function LyingFlatGame({
       window.removeEventListener('orientationchange', handleViewport);
       window.removeEventListener('blur', handleBlur);
       clearTouchMovementKeys();
+      clearGamepadMovementKeys();
     };
-  }, [clearTouchMovementKeys]);
+  }, [clearTouchMovementKeys, clearGamepadMovementKeys]);
 
   useEffect(() => {
     if (!topMenuOpen) return;
@@ -5743,6 +5764,7 @@ export function LyingFlatGame({
         }
         simRef.current.keys.clear();
         clearTouchMovementKeys();
+        clearGamepadMovementKeys();
       } else {
         lastTime = performance.now();
         scheduleNextFrame();
@@ -5880,7 +5902,9 @@ export function LyingFlatGame({
         }
       }
 
-      sim.keys.add(e.code);
+      if (!isEmptyTileModalOpen(sim)) {
+        sim.keys.add(e.code);
+      }
 
       // Camera recenter (C) & zoom (+ / - / 0) hotkeys work in ALL playing modes!
       const isPausedByOverlay =
@@ -6008,12 +6032,12 @@ export function LyingFlatGame({
         }
       }
 
-      if (e.code === 'Tab' && sim.phase === 'playing' && !e.repeat) {
+      if (e.code === 'Tab' && sim.phase === 'playing' && !e.repeat && !isEmptyTileModalOpen(sim)) {
         e.preventDefault();
         handleCycleSpectateTarget();
         return;
       }
-      if (e.code === 'KeyG' && sim.phase === 'playing' && !e.repeat) {
+      if (e.code === 'KeyG' && sim.phase === 'playing' && !e.repeat && !isEmptyTileModalOpen(sim)) {
         e.preventDefault();
         sim.cameraTarget = { kind: 'hunter' };
         showHotkeyToast('视角锁定： 猎梦者 (按 C 返回自己)', 'info', 1500);
@@ -6044,10 +6068,20 @@ export function LyingFlatGame({
 
   // Pixel-exact projection from client pointer coordinates into VIEW_W x VIEW_H (accounts for object-cover!)
   const clientToCanvasXY = (clientX: number, clientY: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rectBox = canvas.getBoundingClientRect();
-    if (rectBox.width <= 0 || rectBox.height <= 0) return null;
+    let rectBox = canvasRectRef.current;
+    if (rectBox.width <= 0 || rectBox.height <= 0) {
+      const canvas = canvasRef.current;
+      if (!canvas) return null;
+      const measured = canvas.getBoundingClientRect();
+      if (measured.width <= 0 || measured.height <= 0) return null;
+      rectBox = {
+        left: measured.left,
+        top: measured.top,
+        width: measured.width,
+        height: measured.height,
+      };
+      canvasRectRef.current = rectBox;
+    }
     const scale = Math.max(rectBox.width / VIEW_W, rectBox.height / VIEW_H);
     const drawW = VIEW_W * scale;
     const drawH = VIEW_H * scale;
@@ -6536,6 +6570,183 @@ export function LyingFlatGame({
     syncHudNow();
   };
 
+  const gamepadActionsRef = useRef({
+    handleCenterOnSelf,
+    triggerHunterLungeScratch,
+    handleHunterSkillQ,
+    handleHunterSkillE,
+    handleHunterSkillR,
+    handleQuickClaimNearestRoom,
+    handleUpgradeBed,
+    handleUpgradeDoor,
+    handleQuickRepairAction,
+    handleUpgradeSelectedTile,
+    showHotkeyToast,
+    syncHudNow,
+  });
+  gamepadActionsRef.current = {
+    handleCenterOnSelf,
+    triggerHunterLungeScratch,
+    handleHunterSkillQ,
+    handleHunterSkillE,
+    handleHunterSkillR,
+    handleQuickClaimNearestRoom,
+    handleUpgradeBed,
+    handleUpgradeDoor,
+    handleQuickRepairAction,
+    handleUpgradeSelectedTile,
+    showHotkeyToast,
+    syncHudNow,
+  };
+
+  // Direct Native Gamepad Controls (Left stick/D-pad move, Start pause, A interact/lunge, LB/RB/LT [1]/[2]/[3] or Hunter Q/E/R, X [U]/[R], Y [C] recenter)
+  useEffect(() => {
+    const isTypingInInput = (): boolean => {
+      if (typeof document === 'undefined') return false;
+      const el = document.activeElement as HTMLElement | null;
+      if (!el) return false;
+      const tag = el.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        el.isContentEditable
+      );
+    };
+
+    const unsub = subscribeGamepadFrame(
+      (snap) => {
+        const sim = simRef.current;
+        if (!snap.connected || isTypingInInput() || hasExternalDialog()) {
+          clearGamepadMovementKeys();
+          return;
+        }
+
+        if (snap.justPressed.start) {
+          if (editingTouchLayoutRef.current) {
+            clearGamepadMovementKeys();
+            setEditingTouchLayout(false);
+            return;
+          }
+          if (codexOpenRef.current) {
+            clearGamepadMovementKeys();
+            setCodexOpen(false);
+            return;
+          }
+          if (shopOpenRef.current) {
+            clearGamepadMovementKeys();
+            setShopOpen(false);
+            return;
+          }
+          if (topMenuOpenRef.current) {
+            clearGamepadMovementKeys();
+            setTopMenuOpen(false);
+            return;
+          }
+          if (isEmptyTileModalOpen(sim)) {
+            clearGamepadMovementKeys();
+            sim.selectedTile = null;
+            gamepadActionsRef.current.syncHudNow();
+            return;
+          }
+          if (sim.phase === 'playing') {
+            clearTouchMovementKeys();
+            clearGamepadMovementKeys();
+            sim.keys.clear();
+            setTopMenuOpen(true);
+            return;
+          }
+        }
+
+        if (
+          sim.phase !== 'playing' ||
+          topMenuOpenRef.current ||
+          shopOpenRef.current ||
+          codexOpenRef.current ||
+          editingTouchLayoutRef.current ||
+          isEmptyTileModalOpen(sim)
+        ) {
+          clearGamepadMovementKeys();
+          return;
+        }
+
+        const dirMapping: Array<[string, boolean]> = [
+          ['KeyW', snap.moveY < -0.3 || snap.held.dpadUp],
+          ['KeyS', snap.moveY > 0.3 || snap.held.dpadDown],
+          ['KeyA', snap.moveX < -0.3 || snap.held.dpadLeft],
+          ['KeyD', snap.moveX > 0.3 || snap.held.dpadRight],
+        ];
+        for (const [code, pressed] of dirMapping) {
+          if (pressed) {
+            gamepadDirKeysRef.current.add(code);
+            sim.keys.add(code);
+          } else if (gamepadDirKeysRef.current.has(code)) {
+            gamepadDirKeysRef.current.delete(code);
+            if (!touchDirKeysRef.current.has(code)) {
+              sim.keys.delete(code);
+            }
+          }
+        }
+
+        const actions = gamepadActionsRef.current;
+
+        if (snap.justPressed.spell) {
+          actions.handleCenterOnSelf();
+        }
+
+        if (sim.mode === 'hunter') {
+          if (snap.justPressed.confirm) {
+            actions.triggerHunterLungeScratch();
+          }
+          if (snap.justPressed.lb) {
+            actions.handleHunterSkillQ();
+          }
+          if (snap.justPressed.rb) {
+            actions.handleHunterSkillE();
+          }
+          if (snap.justPressed.lt || snap.justPressed.attack) {
+            actions.handleHunterSkillR();
+          }
+          return;
+        }
+
+        if (snap.justPressed.confirm && !sim.playerRoomId) {
+          actions.handleQuickClaimNearestRoom();
+        }
+
+        if (snap.justPressed.attack) {
+          actions.handleUpgradeSelectedTile();
+        }
+
+        const defenderTrigger = snap.justPressed.lb
+          ? 1
+          : snap.justPressed.rb
+            ? 2
+            : snap.justPressed.lt
+              ? 3
+              : 0;
+        if (defenderTrigger > 0) {
+          const player = sim.occupants.find((o) => o.isPlayer);
+          if (!sim.playerRoomId || !player?.inBed) {
+            actions.showHotkeyToast('请先进入宿舍躺下后再使用 [1][2][3] 升级', 'info', 1800);
+          } else if (defenderTrigger === 1) {
+            actions.handleUpgradeBed();
+          } else if (defenderTrigger === 2) {
+            actions.handleUpgradeDoor();
+          } else {
+            actions.handleQuickRepairAction();
+          }
+        }
+      },
+      { claimDirectInput: true }
+    );
+
+    return () => {
+      unsub();
+      clearGamepadMovementKeys();
+    };
+  }, [clearGamepadMovementKeys, clearTouchMovementKeys, hasExternalDialog]);
+
   const showDormTouchControls =
     (hud.phase === 'playing' &&
       !shopOpen &&
@@ -6880,7 +7091,10 @@ export function LyingFlatGame({
                 className="fixed inset-0 z-[70] bg-[#06050c]/65"
               />
               <div
-                role="menu"
+                role="dialog"
+                aria-modal="true"
+                aria-label="暂停菜单"
+                data-gamepad-scope="modal"
                 className="px-float-drawer fixed top-12 right-2 z-[80] flex max-h-[calc(100%-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100%-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
               >
               {hud.phase === 'playing' && (
