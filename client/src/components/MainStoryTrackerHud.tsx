@@ -463,7 +463,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
           data-px-theme="cabin"
           className={`pointer-events-none fixed left-[max(0.75rem,var(--safe-left))] z-20 select-none [@media(max-height:460px)]:left-[max(0.5rem,var(--safe-left))] ${
             currentZone === 'farm'
-              ? 'top-[calc(max(0.45rem,var(--safe-top))+128px)] md:top-[calc(max(0.5rem,var(--safe-top))+88px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+122px)]'
+              ? 'top-[calc(max(0.45rem,var(--safe-top))+142px)] max-md:[@media(pointer:coarse)]:top-[calc(max(0.45rem,var(--safe-top))+160px)] md:top-[calc(max(0.5rem,var(--safe-top))+88px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+122px)]'
               : 'top-[calc(max(0.5rem,var(--safe-top))+50px)] [@media(max-height:640px)]:top-[calc(max(0.5rem,var(--safe-top))+48px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+42px)]'
           }`}
         >

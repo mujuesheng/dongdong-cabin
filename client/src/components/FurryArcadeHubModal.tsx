@@ -1198,12 +1198,16 @@ export function FurryArcadeHubModal({
                   {/* Right: Calm Daily Recommendation */}
                   {featuredGame && (
                     <div className="flex shrink-0 items-center justify-between sm:justify-end gap-2.5 border border-[#d8cebc] bg-[#fffdf8] px-3 py-1.5 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <PixelArcadeCartridgeIcon id={featuredGame.id} size={18} />
-                        <span className="text-[11px] text-[#786c5c] shrink-0">今日推荐</span>
-                        <span className="font-semibold text-[#1f1b16] truncate max-w-[160px]">
-                          {featuredGame.title}
-                        </span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <PixelArcadeCartridgeIcon id={featuredGame.id} size={18} className="shrink-0" />
+                        <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+                          <span className="text-[10px] leading-tight text-[#786c5c] shrink-0 sm:text-[11px] sm:leading-normal">
+                            今日推荐
+                          </span>
+                          <span className="font-semibold leading-snug text-[#1f1b16] sm:truncate sm:max-w-[180px]">
+                            {featuredGame.title}
+                          </span>
+                        </div>
                       </div>
 
                       {!dailyState.played ? (
@@ -1440,14 +1444,14 @@ export function FurryArcadeHubModal({
                           }`}
                         >
                           <div>
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-start justify-between gap-2">
                               <div className="flex min-w-0 items-center gap-2">
-                                <PixelArcadeCartridgeIcon id={g.id} size={24} />
-                                <h3 className="truncate text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors">
+                                <PixelArcadeCartridgeIcon id={g.id} size={24} className="shrink-0" />
+                                <h3 className="line-clamp-2 text-[13.5px] leading-snug font-bold text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors">
                                   {g.title}
                                 </h3>
                               </div>
-                              <span className="shrink-0 text-[11px] font-medium text-[#786c5c]">
+                              <span className="shrink-0 pt-0.5 text-[11px] font-medium text-[#786c5c]">
                                 {isFeatured ? '今日推荐' : g.tag}
                               </span>
                             </div>

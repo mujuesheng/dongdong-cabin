@@ -3304,11 +3304,11 @@ export function SnowstormManorGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+              <div className="px-plate hidden !h-9 !w-9 shrink-0 justify-center !p-0 sm:inline-flex">
                 <PixelUiIcon name="winter" size={18} />
               </div>
               <div className="flex min-w-0 items-center gap-2">
-                <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
+                <h1 className="truncate text-[13px] font-black tracking-normal sm:text-lg sm:tracking-wide">
                   《{MANOR_LOBBY_META.title}》
                 </h1>
                 {save.cleared && (
@@ -3340,7 +3340,7 @@ export function SnowstormManorGame({
 
             {/* Concise Mystery Hook */}
             <div className="px-card p-3 text-[13px] leading-relaxed">
-              <p className="line-clamp-3">{MANOR_LOBBY_META.premise}</p>
+              <p>{MANOR_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}

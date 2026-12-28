@@ -1165,6 +1165,7 @@ export function CharacterStudioModal({
           <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              aria-pressed={tab === 'character'}
               data-active={tab === 'character' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
@@ -1179,6 +1180,7 @@ export function CharacterStudioModal({
             </button>
             <button
               type="button"
+              aria-pressed={tab === 'pet'}
               data-active={tab === 'pet' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
@@ -1332,6 +1334,7 @@ export function CharacterStudioModal({
                           <button
                             key={bg.id}
                             type="button"
+                            aria-pressed={active}
                             data-active={active ? 'true' : undefined}
                             onClick={() => {
                               soundEngine.playClick();
@@ -1521,6 +1524,7 @@ export function CharacterStudioModal({
                           <button
                             key={sp.id}
                             type="button"
+                            aria-pressed={active}
                             onClick={() => {
                               soundEngine.playClick();
                               setLastInspirationNote(null);
@@ -1593,6 +1597,7 @@ export function CharacterStudioModal({
                           <button
                             key={o.id}
                             type="button"
+                            aria-pressed={active}
                             data-active={active ? 'true' : undefined}
                             onPointerEnter={() => preloadPlayerOutfit(character.species, o.id)}
                             onFocus={() => preloadPlayerOutfit(character.species, o.id)}
@@ -1674,6 +1679,7 @@ export function CharacterStudioModal({
                       <button
                         key={sp.id}
                         type="button"
+                        aria-pressed={pet.species === sp.id}
                         onClick={() => {
                           soundEngine.playCatMeow();
                           preloadPetWardrobeNb3(sp.id);
@@ -1720,6 +1726,7 @@ export function CharacterStudioModal({
                         <button
                           key={o.id}
                           type="button"
+                          aria-pressed={pet.outfit === o.id}
                           data-active={pet.outfit === o.id ? 'true' : undefined}
                           onClick={() => {
                             soundEngine.playClick();

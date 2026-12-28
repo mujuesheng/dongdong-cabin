@@ -1632,6 +1632,7 @@ export function TownPassportModal({
                         key={axis.key}
                         type="button"
                         data-active={isSelected ? 'true' : undefined}
+                        aria-pressed={isSelected}
                         onClick={() => {
                           soundEngine.playClick();
                           setSelectedAxisKey(isSelected ? null : axis.key);
@@ -1768,6 +1769,8 @@ export function TownPassportModal({
                       <button
                         type="button"
                         data-active={equipped ? 'true' : undefined}
+                        aria-pressed={equipped}
+                        aria-label={equipped ? `已佩戴称号：${def.name}` : `佩戴称号：${def.name}`}
                         onClick={() => handleEquipTitle(def, unlocked)}
                         className={`inline-flex w-full cursor-pointer items-center justify-center gap-1 py-1 text-[11px] font-semibold transition-colors ${
                           equipped
@@ -1854,6 +1857,7 @@ export function TownPassportModal({
                   >
                     <button
                       type="button"
+                      aria-expanded={isSelected}
                       onClick={() => {
                         soundEngine.playClick();
                         setSelectedFriendId(isSelected ? null : fid);
@@ -2254,6 +2258,7 @@ export function TownPassportModal({
                           {st.collectedCaseClues.length > 6 && (
                             <button
                               type="button"
+                              aria-expanded={showAllClues}
                               onClick={() => {
                                 soundEngine.playClick();
                                 setShowAllClues((prev) => !prev);
@@ -2342,6 +2347,7 @@ export function TownPassportModal({
                         <button
                           key={arc.regionId}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => {
                             soundEngine.playClick();
                             setSelectedStoryRegion(arc.regionId);
@@ -2898,6 +2904,7 @@ export function TownPassportModal({
                           <button
                             key={reg.regionId}
                             type="button"
+                            aria-pressed={isRegionSelected}
                             onClick={() => {
                               soundEngine.playClick();
                               setCastRegionFilter(
@@ -2961,6 +2968,7 @@ export function TownPassportModal({
                       >
                         <button
                           type="button"
+                          aria-pressed={castRegionFilter === 'all'}
                           onClick={() => {
                             soundEngine.playClick();
                             setCastRegionFilter('all');
@@ -2985,6 +2993,7 @@ export function TownPassportModal({
                             <button
                               key={reg.regionId}
                               type="button"
+                              aria-pressed={active}
                               onClick={() => {
                                 soundEngine.playClick();
                                 setCastRegionFilter(reg.regionId);

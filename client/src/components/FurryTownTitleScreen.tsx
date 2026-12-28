@@ -1440,7 +1440,7 @@ export function FurryTownTitleScreen({
           and foreground protagonist showcase stay 100% unobstructed at 1280x610! */}
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto px-4 py-2 sm:px-8 sm:py-3">
         {/* Upper Sky Negative Space: Handcrafted Wooden Town Signboard */}
-        <div className="stardew-wood anim-bob mt-0.5 px-6 py-2.5 text-center sm:mt-1 sm:px-8 sm:py-3">
+        <div className="stardew-wood anim-bob mt-0.5 px-3.5 py-2 text-center sm:mt-1 sm:px-8 sm:py-3">
           <div className="flex items-center justify-center gap-2.5">
             <PixelUiIcon name="paw" size={24} />
             <h1
@@ -1453,10 +1453,10 @@ export function FurryTownTitleScreen({
             </h1>
             <PixelUiIcon name="paw" size={24} />
           </div>
-          <div className="mt-1.5 inline-flex items-center gap-2 border-2 border-[#2a170b] bg-[#462410] px-3 py-0.5 text-[10px] font-black tracking-[0.12em] text-[#fde59c] sm:text-[11px]">
-            <span>{EDITION.appEnTitle}</span>
-            <span>·</span>
-            <span>治愈小镇 × 动作肉鸽 × 怪谈物语</span>
+          <div className="mt-1.5 inline-flex flex-col items-center gap-0.5 border-2 border-[#2a170b] bg-[#462410] px-2.5 py-0.5 text-[10px] font-black tracking-[0.12em] text-[#fde59c] sm:flex-row sm:gap-2 sm:px-3 sm:text-[11px]">
+            <span className="whitespace-nowrap">{EDITION.appEnTitle}</span>
+            <span className="hidden sm:inline" aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">治愈小镇 × 动作肉鸽 × 怪谈物语</span>
           </div>
         </div>
 

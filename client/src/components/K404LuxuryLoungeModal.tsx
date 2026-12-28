@@ -2035,6 +2035,7 @@ export function K404LuxuryLoungeModal({
                       <button
                         key={drink.id}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => handleOrderDrink(drink)}
                         className={`group flex w-full cursor-pointer items-center justify-between gap-2 border-2 p-2 text-left transition [@media(max-height:660px)]:p-1.5 ${
                           selected

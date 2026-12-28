@@ -301,7 +301,7 @@
   --px-accent: #fbbf24;
   --px-accent-fg: #331906;
   --px-rivet: #fde08a;
-  --px-btn-bg: #8c5223;
+  --px-btn-bg: #7e481c;
   --px-btn-bg2: #623715;
   --px-btn-hi: #d89652;
   --px-btn-lo: #3d200a;
@@ -492,7 +492,7 @@
   --px-accent: #fb923c;
   --px-accent-fg: #2e1104;
   --px-rivet: #fef08a;
-  --px-btn-bg: #18727d;
+  --px-btn-bg: #13616b;
   --px-btn-bg2: #0f4e59;
   --px-btn-hi: #4fd4d4;
   --px-btn-lo: #083038;
@@ -895,7 +895,7 @@
   --px-head-fg: #fcecc4;
   --px-fg: #361d0b;
   --px-muted: #6e4522;
-  --px-accent: #c98626;
+  --px-accent: #d99732;
   --px-accent-fg: #2b1506;
   --px-rivet: #f2ca68;
   --px-btn-bg: #f5d890;
@@ -1856,8 +1856,8 @@
   flex-shrink: 0;
   cursor: pointer;
   color: #fff6f6;
-  background-color: #dc3b3b;
-  background-image: linear-gradient(180deg, #dc3b3b 0%, #b02121 100%);
+  background-color: #c92a2a;
+  background-image: linear-gradient(180deg, #c92a2a 0%, #b02121 100%);
   border: 2px solid var(--px-ink);
   border-radius: 0;
   box-shadow:
@@ -1912,7 +1912,8 @@
 .px-float-pill {
   background-color: var(--px-head-bg);
   background-image: linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-frame-lo) 100%);
-  color: var(--px-head-fg);
+  color: var(--px-head-fg, #fef0c7);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
   border: 2px solid var(--px-ink);
   border-radius: 0;
   box-shadow:
@@ -2088,31 +2089,43 @@
     6px 6px 0 0 rgba(8, 5, 3, 0.74);
 }
 
-/* 6. Crisp 16-bit Segmented Pixel Status Bar / Progress Bar tracks & fills */
-.px-bar {
-  position: relative;
-  overflow: hidden;
-  background: #0c0a14;
-  border: 2px solid var(--px-ink, #140c08);
-  box-shadow:
-    inset 0 2px 0 rgba(0, 0, 0, 0.65),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 0 rgba(0, 0, 0, 0.45);
-}
+/* 6. Crisp 16-bit Segmented Pixel Status Bar / Progress Bar tracks & fills
+ * Layered inside @layer components so Tailwind v4 bg-* / bg-gradient-to-* utilities override cleanly,
+ * while 8px segment ticks live on ::after so gradients are never clobbered. */
+@layer components {
+  .px-bar {
+    position: relative;
+    overflow: hidden;
+    background: #0c0a14;
+    border: 2px solid var(--px-ink, #140c08);
+    box-shadow:
+      inset 0 2px 0 rgba(0, 0, 0, 0.65),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+      0 2px 0 rgba(0, 0, 0, 0.45);
+  }
 
-.px-bar-fill {
-  position: relative;
-  height: 100%;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.38),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.34);
-  background-image: repeating-linear-gradient(
-    90deg,
-    transparent 0px,
-    transparent 7px,
-    rgba(0, 0, 0, 0.24) 7px,
-    rgba(0, 0, 0, 0.24) 8px
-  );
+  .px-bar-fill {
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 0.38),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.34);
+  }
+
+  .px-bar-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 7px,
+      rgba(0, 0, 0, 0.24) 7px,
+      rgba(0, 0, 0, 0.24) 8px
+    );
+  }
 }
 
 /* 7. Recessed pixel-slot styling for all text inputs, selects & textareas inside game modals
@@ -2411,74 +2424,119 @@
 /* ============================================================================
    10. Universal Windowed / Fullscreen Toggle & Zero-Scroll Stage Fit
    ============================================================================ */
-.px-win-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+@layer components {
+  .px-win-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .px-fullscreen-btn {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    flex-shrink: 0;
+    cursor: pointer;
+    color: var(--px-fs-fg, var(--px-btn-fg, #381e0c));
+    background-color: var(--px-fs-bg, var(--px-btn-bg, #fae094));
+    background-image: linear-gradient(
+      180deg,
+      var(--px-fs-bg, var(--px-btn-bg, #fae094)) 0%,
+      var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a)) 100%
+    );
+    border: 2px solid var(--px-ink, #2a170b);
+    border-radius: 0;
+    box-shadow:
+      inset 0 2px 0 0 var(--px-fs-hi, var(--px-btn-hi, #fff7d6)),
+      inset 0 -2px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
+      inset 1px 0 0 0 rgba(255, 255, 255, 0.16),
+      inset -1px 0 0 0 rgba(0, 0, 0, 0.2),
+      0 3px 0 0 var(--px-ink, #2a170b);
+    transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
+  }
+
+  .px-fullscreen-btn svg {
+    display: block;
+    pointer-events: none;
+  }
+
+  .px-fullscreen-btn:hover {
+    color: var(--px-fs-hover-fg, var(--px-fs-fg, var(--px-btn-fg, #2b1506)));
+    background-color: var(--px-fs-hover-bg, var(--px-fs-bg, var(--px-btn-bg, #fae094)));
+    background-image: linear-gradient(
+      180deg,
+      var(--px-fs-hover-bg, var(--px-fs-bg, var(--px-btn-bg, #fae094))) 0%,
+      var(--px-fs-hover-bg2, var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a))) 100%
+    );
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 3px 0 0 var(--px-fs-hover-hi, var(--px-fs-hi, var(--px-btn-hi, #fffbeb))),
+      inset 0 -3px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
+      inset 1px 0 0 0 rgba(255, 255, 255, 0.26),
+      inset -1px 0 0 0 rgba(0, 0, 0, 0.2),
+      0 4px 0 0 var(--px-ink, #2a170b);
+  }
+
+  .px-fullscreen-btn:active {
+    transform: translateY(2px);
+    filter: brightness(0.96);
+    box-shadow:
+      inset 0 2px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
+      inset 0 -1px 0 0 var(--px-fs-hi, var(--px-btn-hi, #fff7d6)),
+      0 1px 0 0 var(--px-ink, #2a170b);
+  }
+
+  .px-fs-auto-left {
+    margin-left: auto;
+  }
+
+  .px-fs-gap-right {
+    margin-right: 6px;
+  }
+
+  .px-fullscreen-btn[aria-pressed='true'] {
+    color: var(--px-fs-active-fg, var(--px-accent-fg, #261304));
+    background-color: var(--px-fs-active-bg, var(--px-accent, #f0b23a));
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.04) 50%,
+      rgba(0, 0, 0, 0.22) 100%
+    );
+    box-shadow:
+      inset 0 2px 0 0 var(--px-fs-active-hi, #fff7cc),
+      inset 0 -2px 0 0 var(--px-fs-active-lo, #78350f),
+      inset 1px 0 0 0 rgba(255, 255, 255, 0.24),
+      inset -1px 0 0 0 rgba(0, 0, 0, 0.22),
+      0 3px 0 0 var(--px-ink, #2a170b);
+  }
+
+  .px-fullscreen-btn[aria-pressed='true']:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 3px 0 0 var(--px-fs-active-hi, #ffffff),
+      inset 0 -3px 0 0 var(--px-fs-active-lo, #78350f),
+      0 4px 0 0 var(--px-ink, #2a170b);
+  }
+
+  .px-fullscreen-btn[aria-pressed='true']:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 2px 0 0 var(--px-fs-active-lo, #78350f),
+      inset 0 -1px 0 0 var(--px-fs-active-hi, #fff7cc),
+      0 1px 0 0 var(--px-ink, #2a170b);
+  }
 }
 
-.px-fullscreen-btn {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  flex-shrink: 0;
-  cursor: pointer;
-  color: var(--px-fs-fg, var(--px-btn-fg, #381e0c));
-  background-color: var(--px-fs-bg, var(--px-btn-bg, #fae094));
-  background-image: linear-gradient(
-    180deg,
-    var(--px-fs-bg, var(--px-btn-bg, #fae094)) 0%,
-    var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a)) 100%
-  );
-  border: 2px solid var(--px-ink, #2a170b);
-  border-radius: 0;
-  box-shadow:
-    inset 0 2px 0 0 var(--px-fs-hi, var(--px-btn-hi, #fff7d6)),
-    inset 0 -2px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
-    inset 1px 0 0 0 rgba(255, 255, 255, 0.16),
-    inset -1px 0 0 0 rgba(0, 0, 0, 0.2),
-    0 3px 0 0 var(--px-ink, #2a170b);
-  transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
-}
-
-.px-fullscreen-btn svg {
-  display: block;
-  pointer-events: none;
-}
-
-.px-fullscreen-btn:hover {
-  color: var(--px-fs-hover-fg, var(--px-fs-fg, var(--px-btn-fg, #2b1506)));
-  background-color: var(--px-fs-hover-bg, var(--px-fs-bg, var(--px-btn-bg, #fae094)));
-  background-image: linear-gradient(
-    180deg,
-    var(--px-fs-hover-bg, var(--px-fs-bg, var(--px-btn-bg, #fae094))) 0%,
-    var(--px-fs-hover-bg2, var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a))) 100%
-  );
-  filter: brightness(1.1);
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 3px 0 0 var(--px-fs-hover-hi, var(--px-fs-hi, var(--px-btn-hi, #fffbeb))),
-    inset 0 -3px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
-    inset 1px 0 0 0 rgba(255, 255, 255, 0.26),
-    inset -1px 0 0 0 rgba(0, 0, 0, 0.2),
-    0 4px 0 0 var(--px-ink, #2a170b);
-}
-
-.px-fullscreen-btn:active {
-  transform: translateY(2px);
-  filter: brightness(0.96);
-  box-shadow:
-    inset 0 2px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
-    inset 0 -1px 0 0 var(--px-fs-hi, var(--px-btn-hi, #fff7d6)),
-    0 1px 0 0 var(--px-ink, #2a170b);
-}
-
+/* Kept unlayered so the global unlayered :focus-visible rule does not strip bevel focus shadows */
 .px-fullscreen-btn:focus-visible {
   outline: 2px solid var(--px-focus-ring, var(--px-fs-focus, #fde047));
   outline-offset: 1px;
@@ -2486,48 +2544,6 @@
     inset 0 3px 0 0 var(--px-fs-hover-hi, var(--px-fs-hi, var(--px-btn-hi, #fffbeb))),
     inset 0 -3px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
     0 0 0 4px var(--px-focus-halo, var(--px-ink, #140c08));
-}
-
-.px-fs-auto-left {
-  margin-left: auto;
-}
-
-.px-fs-gap-right {
-  margin-right: 6px;
-}
-
-.px-fullscreen-btn[aria-pressed='true'] {
-  color: var(--px-fs-active-fg, var(--px-accent-fg, #261304));
-  background-color: var(--px-fs-active-bg, var(--px-accent, #f0b23a));
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.04) 50%,
-    rgba(0, 0, 0, 0.22) 100%
-  );
-  box-shadow:
-    inset 0 2px 0 0 var(--px-fs-active-hi, #fff7cc),
-    inset 0 -2px 0 0 var(--px-fs-active-lo, #78350f),
-    inset 1px 0 0 0 rgba(255, 255, 255, 0.24),
-    inset -1px 0 0 0 rgba(0, 0, 0, 0.22),
-    0 3px 0 0 var(--px-ink, #2a170b);
-}
-
-.px-fullscreen-btn[aria-pressed='true']:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 3px 0 0 var(--px-fs-active-hi, #ffffff),
-    inset 0 -3px 0 0 var(--px-fs-active-lo, #78350f),
-    0 4px 0 0 var(--px-ink, #2a170b);
-}
-
-.px-fullscreen-btn[aria-pressed='true']:active {
-  transform: translateY(2px);
-  box-shadow:
-    inset 0 2px 0 0 var(--px-fs-active-lo, #78350f),
-    inset 0 -1px 0 0 var(--px-fs-active-hi, #fff7cc),
-    0 1px 0 0 var(--px-ink, #2a170b);
 }
 
 .px-fullscreen-btn[aria-pressed='true']:focus-visible {

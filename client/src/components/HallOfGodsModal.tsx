@@ -882,7 +882,18 @@ export function HallOfGodsModal({
                       }`}
                     >
                       {/* Card Top: Biome Tag + Radiant Ribbon + 3-Tier Medal Slots */}
-                      <div className="space-y-2">
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (selectedBiomeId !== biome.id) {
+                            soundEngine.playClick();
+                            setSelectedBiomeId(biome.id);
+                          }
+                        }}
+                        className="block w-full cursor-pointer space-y-2 text-left focus-visible:outline-2 focus-visible:outline-amber-400 focus-visible:outline-offset-2"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -1039,7 +1050,7 @@ export function HallOfGodsModal({
                             <span className="truncate font-medium">{intel.recommendedCounter}</span>
                           </div>
                         </div>
-                      </div>
+                      </button>
 
                       {/* Challenge Action Button */}
                       <button

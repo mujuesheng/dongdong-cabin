@@ -830,42 +830,46 @@ export function isStoryRegionUnlocked(
   const st = state ?? loadMainStoryState();
   const done = new Set<string>(st.completedNodeIds);
 
-  if (regionId === 'seaside') {
-    return (
-      done.has('q01_6') ||
-      isRailwayUnlocked() ||
-      isLighthouseMysteryCleared()
-    );
+  // Transitive downward grandfathering (zoo_finale -> aurora -> maple -> coral -> seaside)
+  // so veteran saves with legacy progress in a later region never soft-lock returning to earlier regions.
+  const isZooUnlocked = (): boolean =>
+    done.has('q05_6') ||
+    isSnowstormManorCleared() ||
+    isMidnightZooCleared();
+
+  const isAuroraUnlocked = (): boolean =>
+    done.has('q04_6') ||
+    isMapleParadeCleared() ||
+    isZooUnlocked();
+
+  const isMapleUnlocked = (): boolean =>
+    done.has('q03_6') ||
+    isGhostShipCleared() ||
+    isAuroraUnlocked();
+
+  const isCoralUnlocked = (): boolean =>
+    done.has('q02_6') ||
+    isLighthouseMysteryCleared() ||
+    isMapleUnlocked();
+
+  switch (regionId) {
+    case 'zoo_finale':
+      return isZooUnlocked();
+    case 'aurora':
+      return isAuroraUnlocked();
+    case 'maple':
+      return isMapleUnlocked();
+    case 'coral':
+      return isCoralUnlocked();
+    case 'seaside':
+      return (
+        done.has('q01_6') ||
+        isRailwayUnlocked() ||
+        isCoralUnlocked()
+      );
+    default:
+      return true;
   }
-  if (regionId === 'coral') {
-    return (
-      done.has('q02_6') ||
-      isLighthouseMysteryCleared() ||
-      isGhostShipCleared()
-    );
-  }
-  if (regionId === 'maple') {
-    return (
-      done.has('q03_6') ||
-      isGhostShipCleared() ||
-      isMapleParadeCleared()
-    );
-  }
-  if (regionId === 'aurora') {
-    return (
-      done.has('q04_6') ||
-      isMapleParadeCleared() ||
-      isSnowstormManorCleared()
-    );
-  }
-  if (regionId === 'zoo_finale') {
-    return (
-      done.has('q05_6') ||
-      isSnowstormManorCleared() ||
-      isMidnightZooCleared()
-    );
-  }
-  return true;
 }
 
 export function getZoneRegionId(zone: WorldZone): StoryRegionId | null {

@@ -785,6 +785,7 @@ export function RoomDecoratorModal({
                   <button
                     key={preset.id}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => applyCozyPreset(preset)}
                     disabled={isFullyLocked}
                     title={
@@ -873,6 +874,7 @@ export function RoomDecoratorModal({
                     <button
                       key={theme.id}
                       type="button"
+                      aria-pressed={isFullMatch}
                       onClick={() => applyTheme(theme.id)}
                       disabled={!unlocked}
                       title={`${theme.name}：${theme.desc}`}
@@ -1015,6 +1017,8 @@ export function RoomDecoratorModal({
                               onClick={() => applySingle(item.key, t.id)}
                               disabled={!unlocked}
                               data-active={isSelected ? 'true' : undefined}
+                              aria-pressed={isSelected}
+                              aria-label={`${item.label}：${t.name}`}
                               className={`px-btn !min-h-[23px] !px-1.5 !py-0 text-[10px] [[data-px-fullscreen=true]_&]:!min-h-[28px] [[data-px-fullscreen=true]_&]:!px-2.5 [[data-px-fullscreen=true]_&]:text-[11px] ${
                                 !unlocked
                                   ? 'cursor-not-allowed opacity-50'

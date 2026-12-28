@@ -943,6 +943,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                         <button
                           key={`${prize.item.id}-${idx}-${meta.gachaSpins}`}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
                             soundEngine.playClick();
                             setFocusedPrizeIdx(idx);
@@ -1405,6 +1406,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   <button
                     key={item.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       if (owned) {
                         soundEngine.playClick();

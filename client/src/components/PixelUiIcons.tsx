@@ -142,12 +142,9 @@ function renderIconGlyph(name: PixelUiIconName): React.ReactNode {
     case 'menu':
       return (
         <>
-          <rect x="2" y="3" width="12" height="2" fill="#2a170b" />
-          <rect x="2" y="7" width="12" height="2" fill="#2a170b" />
-          <rect x="2" y="11" width="12" height="2" fill="#2a170b" />
-          <rect x="3" y="3" width="10" height="1" fill="#6b3d1e" />
-          <rect x="3" y="7" width="10" height="1" fill="#6b3d1e" />
-          <rect x="3" y="11" width="10" height="1" fill="#6b3d1e" />
+          <rect x="2" y="3" width="12" height="2" fill="currentColor" />
+          <rect x="2" y="7" width="12" height="2" fill="currentColor" />
+          <rect x="2" y="11" width="12" height="2" fill="currentColor" />
         </>
       );
 

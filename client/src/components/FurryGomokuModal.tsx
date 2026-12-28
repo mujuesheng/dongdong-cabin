@@ -2075,7 +2075,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     >
       <div
         ref={modalRef}
-        className="px-modal relative w-full max-w-[1060px] h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50"
+        className="px-modal relative w-full max-w-[1060px] h-[min(96dvh,760px)] sm:h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Strictly Single-Line Top Header */}
@@ -2120,9 +2120,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         </div>
 
         {/* Main Content Grid */}
-        <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+        <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-start sm:justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* Left: Dedicated Status Bar + Handcrafted 15x15 Wooden-Starlight Goban */}
-          <div className="flex-1 min-w-0 min-h-[340px] sm:min-h-0 shrink-0 sm:shrink flex flex-col gap-1.5">
+          <div className="flex-1 min-w-0 min-h-[330px] max-h-[330px] sm:min-h-0 sm:max-h-none shrink-0 sm:shrink flex flex-col gap-1.5">
             {/* Compact Status Bar Placed Strictly Outside Board Canvas (Never Occludes Rows 12-15) */}
             <div className="shrink-0 flex items-center justify-center">
               <div className="inline-flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-3 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
@@ -2158,7 +2158,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               </div>
             </div>
 
-            <div className="px-arcade-stage min-h-[300px] sm:min-h-0">
+            <div className="px-arcade-stage min-h-[296px] max-h-[296px] sm:min-h-0 sm:max-h-none">
               <div
                 className="px-arcade-frame p-1.5 [[data-px-fullscreen=true]_&]:p-2 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
                 style={{ ['--px-aspect' as string]: '1' }}
@@ -2425,7 +2425,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             )}
 
             {/* 5. Action Buttons Bar (悔棋 / 棋圣提示 / 重开) */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="order-first sm:order-none grid grid-cols-3 gap-2">
               <button
                 type="button"
                 disabled={!canUndo}

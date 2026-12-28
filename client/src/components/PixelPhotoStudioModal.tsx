@@ -2424,6 +2424,7 @@ export function PixelPhotoStudioModal({
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => {
                             soundEngine.playClick();
                             setFrame(opt.id);
@@ -2535,6 +2536,7 @@ export function PixelPhotoStudioModal({
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
                             soundEngine.playClick();
                             setStamp(opt.id);
@@ -2601,6 +2603,7 @@ export function PixelPhotoStudioModal({
                     {(studioPose !== 'none' || coStars.length > 0) && (
                       <button
                         type="button"
+                        aria-pressed={poseFrozen}
                         onClick={() => {
                           soundEngine.playClick();
                           setPoseFrozen((v) => !v);
@@ -2620,6 +2623,7 @@ export function PixelPhotoStudioModal({
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
                             soundEngine.playClick();
                             setStudioPose(opt.id);
@@ -2666,6 +2670,7 @@ export function PixelPhotoStudioModal({
                           <button
                             key={friend.species}
                             type="button"
+                            aria-pressed={picked}
                             onClick={() => {
                               soundEngine.playClick();
                               setCoStars((prev) => {
@@ -2838,6 +2843,9 @@ export function PixelPhotoStudioModal({
         {/* ==================== Inline Full-Size Photo Lightbox ==================== */}
         {lightboxPhoto && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="拍立得大图预览"
             className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80"
             onMouseDown={(e) => {
               lightboxBackdropDownRef.current = e.target === e.currentTarget;

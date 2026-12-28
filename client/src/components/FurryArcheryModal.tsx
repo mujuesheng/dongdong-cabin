@@ -3073,7 +3073,7 @@ export function FurryArcheryModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[240px] w-full sm:min-h-0">
+            <div className="px-arcade-stage relative min-h-[240px] w-full sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -3091,28 +3091,29 @@ export function FurryArcheryModal({
                   className="block h-full w-full cursor-crosshair touch-none select-none"
                   style={{ imageRendering: 'pixelated' }}
                 />
+              </div>
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="archery" size={32} className="mb-1" />
-                  <h3 className="mt-1.5 text-xl font-black text-amber-200">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
+                  <PixelArcadeCartridgeIcon id="archery" size={32} className="mb-0.5 sm:mb-1" />
+                  <h3 className="mt-0.5 text-lg font-black text-amber-200 sm:mt-1.5 sm:text-xl">
                     福瑞星穹箭术标靶大赛
                   </h3>
-                  <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-200">
+                  <p className="mt-1 max-w-md text-[11px] leading-snug text-slate-200 sm:text-xs sm:leading-relaxed">
                     移动鼠标瞄准方向，<strong className="text-amber-300">长按左键或空格</strong>蓄力拉弓、松开射出！
                     留意风向标与抛物线预览，挑战 5 轮风力靶场与十环连击！
                   </p>
-                  <div className="mt-3 grid max-w-md grid-cols-3 gap-2 text-[11px]">
-                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2.5 py-1.5">
+                  <div className="mt-2 grid w-full max-w-md grid-cols-3 gap-1 text-[10px] sm:mt-3 sm:gap-2 sm:text-[11px]">
+                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
                       <div className="inline-flex items-center justify-center gap-1 font-black text-amber-200">
                         <PixelUiIcon name="bow" size={12} />
                         <span>正中十环</span>
                       </div>
                       <div className="text-slate-300">+100 · 连中×2.0</div>
                     </div>
-                    <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2.5 py-1.5">
+                    <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
                       <div className="inline-flex items-center justify-center gap-1 font-black text-sky-200">
                         <PixelUiIcon name="firework" size={12} />
                         <span>穿刺彩蛋</span>
@@ -3122,7 +3123,7 @@ export function FurryArcheryModal({
                         <PixelUiIcon name="honey" size={11} />
                       </div>
                     </div>
-                    <div className="border-2 border-purple-400/60 bg-[var(--px-bg-2)] px-2.5 py-1.5">
+                    <div className="border-2 border-purple-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
                       <div className="inline-flex items-center justify-center gap-1 font-black text-purple-200">
                         <PixelUiIcon name="crown" size={12} />
                         <span>星穹王靶</span>
@@ -3133,7 +3134,7 @@ export function FurryArcheryModal({
                   <button
                     type="button"
                     onClick={startFreshMatch}
-                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm"
+                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>拉弓开赛！（5轮 × 6箭）</span>
@@ -3144,8 +3145,8 @@ export function FurryArcheryModal({
 
               {/* Round Clear Overlay */}
               {hud.phase === 'roundClear' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#16301a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon
                       name={currentRound.number >= TOTAL_ROUNDS ? 'crown' : 'sparkle'}
@@ -3188,8 +3189,8 @@ export function FurryArcheryModal({
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-4 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#09061a]/90 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full flex-col items-center">
                   <div className="px-card w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-5 text-center">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1a1342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-amber-200" />
@@ -3226,8 +3227,8 @@ export function FurryArcheryModal({
 
               {/* Finished Match Medal Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#120d26]/94 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#120d26]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name={hud.medalIcon} size={26} />
                   </div>
@@ -3303,7 +3304,6 @@ export function FurryArcheryModal({
                   </div>
                 </div>
               )}
-              </div>
             </div>
 
             {/* Live Callout Bar directly under canvas */}

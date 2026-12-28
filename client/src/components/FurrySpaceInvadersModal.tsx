@@ -3207,7 +3207,7 @@ export function FurrySpaceInvadersModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row">
           {/* Playfield Canvas */}
           <div className="flex min-h-[240px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 sm:min-h-0">
-            <div className="px-arcade-stage min-h-[220px] w-full sm:min-h-0">
+            <div className="px-arcade-stage relative min-h-[220px] w-full sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -3244,13 +3244,14 @@ export function FurrySpaceInvadersModal({
                   }}
                   className="block h-full w-full cursor-crosshair select-none touch-none"
                 />
+              </div>
 
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="galaga" size={32} className="mb-1.5" />
-                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-cyan-200">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
+                  <PixelArcadeCartridgeIcon id="galaga" size={32} className="mb-1 sm:mb-1.5" />
+                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-cyan-200 sm:px-3 sm:text-[11px]">
                     <Sparkles className="h-3.5 w-3.5" />
                     <StorySpeakerPortrait
                       speakerId={resolvePlayerPortraitSpeakerId(character.species)}
@@ -3260,15 +3261,15 @@ export function FurrySpaceInvadersModal({
                     />
                     <span>{character.nickname} · 王牌福瑞战机已就绪</span>
                   </div>
-                  <h3 className="text-2xl font-black tracking-wide text-white sm:text-3xl">
+                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl">
                     星穹像素弹幕防御战
                   </h3>
-                  <p className="mt-1.5 max-w-sm text-xs text-slate-300">
+                  <p className="mt-1 max-w-sm text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs">
                     5大波次渐进弹幕战 · 暗影巨舰母体 Boss · 4种强力星穹掉落道具与清屏星爆弹！
                   </p>
 
                   {/* Quick Wave Selector */}
-                  <div className="mt-3.5 flex flex-wrap justify-center gap-1.5">
+                  <div className="mt-2 flex flex-wrap justify-center gap-1 sm:mt-3.5 sm:gap-1.5">
                     {WAVES.map((w) => {
                       const unlocked = w.number <= maxUnlockedWave;
                       return (
@@ -3297,13 +3298,13 @@ export function FurrySpaceInvadersModal({
                       e.stopPropagation();
                       startFreshRun(1);
                     }}
-                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm"
+                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>起飞出击（Wave 1）</span>
                   </button>
 
-                  <p className="mt-2.5 text-[11px] text-slate-400">
+                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5 sm:text-[11px]">
                     鼠标跟随 / WASD 闪避 · 默认自动开火 · Space / 右键 释放清屏星爆弹
                   </p>
                   </div>
@@ -3312,8 +3313,8 @@ export function FurrySpaceInvadersModal({
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
-                  <div className="px-card my-auto w-full max-w-sm bg-[#0f1024]/96 px-5 py-5 text-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                  <div className="px-card m-auto w-full max-w-sm bg-[#0f1024]/96 px-4 py-4 text-center sm:px-5 sm:py-5">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#131d47] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
@@ -3356,8 +3357,8 @@ export function FurrySpaceInvadersModal({
 
               {/* Wave 5 Boss Victory Overlay */}
               {hud.phase === 'victory' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#140a26]/94 px-4 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#140a26]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1 flex items-center justify-center gap-2">
                     <PixelUiIcon name="sparkle" size={18} />
                     <div className="flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -3438,8 +3439,8 @@ export function FurrySpaceInvadersModal({
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#180a16]/94 px-4 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#180a16]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="skull" size={24} />
                   </div>
@@ -3506,7 +3507,6 @@ export function FurrySpaceInvadersModal({
                   </div>
                 </div>
               )}
-              </div>
             </div>
           </div>
 

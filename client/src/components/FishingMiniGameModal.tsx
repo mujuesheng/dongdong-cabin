@@ -2543,6 +2543,8 @@ export function FishingMiniGameModal({
                     <button
                       key={fish.id}
                       type="button"
+                      aria-pressed={isSelected}
+                      aria-label={!caught ? `未解锁鱼种（${rm.label}）` : undefined}
                       onClick={() => {
                         if (caught) {
                           soundEngine.playClick();

@@ -1275,7 +1275,11 @@ export function TownGuideModal({
               <div className="space-y-5">
                 {/* Quiet Segmented Zone Filter */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex flex-wrap items-center border border-[#d8cebc] bg-[#fffdf8]">
+                  <div
+                    className="inline-flex flex-wrap items-center border border-[#d8cebc] bg-[#fffdf8]"
+                    role="group"
+                    aria-label="按区域类型筛选"
+                  >
                     {(
                       [
                         { id: 'all', icon: 'map' as PixelUiIconName, label: `全部 ${WORLD_ZONES.length}` },
@@ -1290,6 +1294,7 @@ export function TownGuideModal({
                           key={item.id}
                           type="button"
                           data-active={selected ? 'true' : undefined}
+                          aria-pressed={selected}
                           onClick={() => {
                             soundEngine.playClick();
                             setZoneFilter(item.id);

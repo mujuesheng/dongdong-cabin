@@ -913,7 +913,7 @@ export function GamePauseModal({
             setView(nextTab.id);
             tabButtonRefs.current[nextIdx]?.focus({ preventScroll: true });
           }}
-          className="grid shrink-0 grid-cols-4 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-3 py-2"
+          className="grid shrink-0 grid-cols-4 gap-1 border-b-2 border-[#b88246] bg-[#ebd1a1] px-2 py-1.5 sm:gap-1.5 sm:px-3 sm:py-2"
         >
           {VIEW_TABS.map((tab, idx) => {
             const active = view === tab.id;
@@ -934,9 +934,11 @@ export function GamePauseModal({
                   setConfirmDeleteSlot(null);
                   setView(tab.id);
                 }}
-                className="px-tab justify-center !px-1.5 !py-1.5 text-[11px]"
+                className="px-tab justify-center !px-1 !py-1.5 text-[11px] sm:!px-1.5"
               >
-                <PixelUiIcon name={tab.icon} size={13} />
+                <span className="hidden shrink-0 sm:inline-flex">
+                  <PixelUiIcon name={tab.icon} size={13} />
+                </span>
                 <span className="truncate">{tab.label}</span>
               </button>
             );

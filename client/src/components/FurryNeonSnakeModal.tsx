@@ -2871,7 +2871,7 @@ export function FurryNeonSnakeModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[240px] w-full sm:min-h-0">
+            <div className="px-arcade-stage relative min-h-[240px] w-full sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -2882,26 +2882,27 @@ export function FurryNeonSnakeModal({
                   height={CANVAS_H}
                   className="block h-full w-full select-none"
                 />
+              </div>
 
               {/* Ready / Arena Select Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="neonsnake" size={32} className="mb-1.5" />
-                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-emerald-200">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-[490px] flex-col items-center">
+                  <PixelArcadeCartridgeIcon id="neonsnake" size={32} className="mb-1 sm:mb-1.5" />
+                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-emerald-200 sm:px-3 sm:text-[11px]">
                     <Sparkles className="h-3.5 w-3.5" />
                     <PixelUiIcon name="paw" size={12} />
                     <span>{character.nickname} 的星穹贪吃蛇</span>
                   </div>
-                  <h3 className="text-xl font-black tracking-wide text-white sm:text-2xl">
+                  <h3 className="text-lg font-black tracking-wide text-white sm:text-2xl">
                     霓虹星穹福瑞贪吃蛇
                   </h3>
-                  <p className="mt-1 max-w-md text-[11px] text-slate-300">
+                  <p className="mt-0.5 max-w-md text-[10px] text-slate-300 sm:mt-1 sm:text-[11px]">
                     {currentArena.subtitle}
                   </p>
 
                   {/* 4 Progressive Arena Cards */}
-                  <div className="mt-3 grid w-full max-w-[490px] grid-cols-2 gap-1.5 text-left">
+                  <div className="mt-2 grid w-full max-w-[490px] grid-cols-2 gap-1 text-left sm:mt-3 sm:gap-1.5">
                     {ARENAS.map((ar) => {
                       const selected = ar.id === hud.arenaId;
                       const rec = bestStore[ar.id];
@@ -2910,7 +2911,7 @@ export function FurryNeonSnakeModal({
                           key={ar.id}
                           type="button"
                           onClick={() => prepareArena(ar.id, false)}
-                          className={`border-2 px-2.5 py-2 transition ${
+                          className={`border-2 px-2 py-1 transition sm:px-2.5 sm:py-2 ${
                             selected
                               ? 'border-emerald-300 bg-emerald-950/75 text-white shadow-[3px_3px_0_0_#070412]'
                               : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:border-slate-400'
@@ -2937,7 +2938,7 @@ export function FurryNeonSnakeModal({
                   <button
                     type="button"
                     onClick={() => prepareArena(hud.arenaId, true)}
-                    className="px-btn px-btn-accent mt-3.5 px-6 py-2 text-sm"
+                    className="px-btn px-btn-accent mt-2.5 px-5 py-1.5 text-xs sm:mt-3.5 sm:px-6 sm:py-2 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span className="inline-flex items-center gap-1">
@@ -2947,7 +2948,7 @@ export function FurryNeonSnakeModal({
                     </span>
                   </button>
 
-                  <p className="mt-2 text-[10px] text-slate-400">
+                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2">
                     WASD / 方向键转向 · 按住 Shift / Space 极速冲刺（×2高风险积分！）
                   </p>
                   </div>
@@ -2956,8 +2957,8 @@ export function FurryNeonSnakeModal({
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-4 py-3 text-center">
-                  <div className="px-card my-auto w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#09061a]/90 p-2.5 text-center sm:p-4">
+                  <div className="px-card m-auto w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-4 text-center sm:py-5">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#0e302a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-emerald-200" />
                     </div>
@@ -3000,8 +3001,8 @@ export function FurryNeonSnakeModal({
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#160a1c]/94 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#160a1c]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div
                     className={`mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018] ${
                       hud.isNewBestScore || hud.isNewMaxLength ? 'bg-[#36200b]' : 'bg-[#3a1220]'
@@ -3093,7 +3094,6 @@ export function FurryNeonSnakeModal({
                   </div>
                 </div>
               )}
-              </div>
             </div>
           </div>
 

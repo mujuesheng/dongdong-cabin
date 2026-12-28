@@ -2798,18 +2798,19 @@ export function FurryTetrisModal({
                   className="block h-full w-full select-none"
                   style={{ imageRendering: 'pixelated' }}
                 />
+              </div>
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-1.5" />
-                  <div className="px-plate mb-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] text-cyan-200">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-[280px] flex-col items-center">
+                  <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-1 sm:mb-1.5" />
+                  <div className="px-plate mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] text-cyan-200 sm:mb-1.5">
                     <Sparkles className="h-3 w-3" />
                     <PixelUiIcon name="paw" size={12} />
                     <span>{character.nickname}</span>
                   </div>
-                  <h3 className="text-lg font-black tracking-wide text-white">
+                  <h3 className="whitespace-nowrap text-base font-black tracking-wide text-white sm:text-lg">
                     霓虹像素俄罗斯方块
                   </h3>
                   <p className="mt-0.5 text-[10px] font-semibold text-fuchsia-200">
@@ -2817,7 +2818,7 @@ export function FurryTetrisModal({
                   </p>
 
                   {/* Starting Speed Cards inside Ready Overlay */}
-                  <div className="mt-3 flex w-full flex-col gap-1.5 text-left">
+                  <div className="mt-2 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5">
                     {START_PRESETS.map((preset) => {
                       const active = hud.startLevel === preset.level;
                       return (
@@ -2828,7 +2829,7 @@ export function FurryTetrisModal({
                             if (e.detail > 0) e.currentTarget.blur();
                             selectStartLevel(preset.level);
                           }}
-                          className={`border-2 px-2.5 py-1.5 transition ${
+                          className={`border-2 px-2 py-1 transition sm:px-2.5 sm:py-1.5 ${
                             active
                               ? 'border-cyan-300 bg-cyan-950/75 text-white'
                               : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:border-slate-500'
@@ -2852,7 +2853,7 @@ export function FurryTetrisModal({
                   <button
                     type="button"
                     onClick={() => startGame()}
-                    className="px-btn px-btn-accent mt-3 px-4 py-2 text-xs sm:text-sm"
+                    className="px-btn px-btn-accent mt-2.5 px-4 py-1.5 text-xs sm:mt-3 sm:py-2 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>开始叠方块 (Space)</span>
@@ -2863,8 +2864,8 @@ export function FurryTetrisModal({
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-3 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#09061a]/90 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full flex-col items-center">
                   <div className="px-card w-full max-w-[248px] bg-[#0e0a24]/96 px-3.5 py-4 text-center">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#271342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-cyan-200" />
@@ -2901,8 +2902,8 @@ export function FurryTetrisModal({
 
               {/* Game Over Settlement Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/94 px-2.5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-[280px] flex-col items-center">
                   <div className="mb-1 flex h-10 w-10 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="trophy" size={24} />
                   </div>
@@ -2971,7 +2972,6 @@ export function FurryTetrisModal({
                   </div>
                 </div>
               )}
-              </div>
             </div>
           </div>
 

@@ -1623,6 +1623,7 @@ export function DungeonCodexModal({
                           <button
                             key={opt.id}
                             type="button"
+                            aria-pressed={active}
                             data-active={active ? 'true' : undefined}
                             onClick={() => setBossFilter(opt.id)}
                             className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
@@ -1668,6 +1669,7 @@ export function DungeonCodexModal({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
+                        aria-pressed={bossStageFilter === 'all'}
                         data-active={bossStageFilter === 'all' ? 'true' : undefined}
                         onClick={() => setBossStageFilter('all')}
                         className={`cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -1682,6 +1684,7 @@ export function DungeonCodexModal({
                         <button
                           key={stage}
                           type="button"
+                          aria-pressed={bossStageFilter === stage}
                           data-active={bossStageFilter === stage ? 'true' : undefined}
                           onClick={() => setBossStageFilter(stage)}
                           className={`cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -1770,6 +1773,7 @@ export function DungeonCodexModal({
                           <button
                             key={cls.id}
                             type="button"
+                            aria-pressed={active}
                             data-active={active ? 'true' : undefined}
                             onClick={() => setWeaponClass(cls.id)}
                             className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
@@ -1823,6 +1827,7 @@ export function DungeonCodexModal({
                           <button
                             key={rar.id}
                             type="button"
+                            aria-pressed={active}
                             data-active={active ? 'true' : undefined}
                             onClick={() => setWeaponRarity(rar.id)}
                             className={`inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -1854,6 +1859,7 @@ export function DungeonCodexModal({
                             <button
                               key={opt.id}
                               type="button"
+                              aria-pressed={active}
                               data-active={active ? 'true' : undefined}
                               onClick={() => setWeaponSort(opt.id)}
                               className={`cursor-pointer border px-2 py-1 text-[11px] font-semibold transition ${
@@ -1978,6 +1984,7 @@ export function DungeonCodexModal({
                             <button
                               key={biome.id}
                               type="button"
+                              aria-pressed={active}
                               data-active={active ? 'true' : undefined}
                               onClick={() => {
                                 setEnemyQuery('');
@@ -2232,6 +2239,7 @@ export function DungeonCodexModal({
                           <button
                             key={f.id}
                             type="button"
+                            aria-pressed={active}
                             data-active={active ? 'true' : undefined}
                             onClick={() => setRelicRarityFilter(f.id)}
                             className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
@@ -2280,6 +2288,7 @@ export function DungeonCodexModal({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
+                        aria-pressed={relicSynergyFilter === 'all'}
                         data-active={relicSynergyFilter === 'all' ? 'true' : undefined}
                         onClick={() => setRelicSynergyFilter('all')}
                         className={`cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -2296,6 +2305,7 @@ export function DungeonCodexModal({
                           <button
                             key={syn.id}
                             type="button"
+                            aria-pressed={active}
                             data-active={active ? 'true' : undefined}
                             onClick={() => setRelicSynergyFilter(syn.id)}
                             className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -2487,6 +2497,7 @@ export function DungeonCodexModal({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
+                        aria-pressed={synergyFilter === 'all'}
                         data-active={synergyFilter === 'all' ? 'true' : undefined}
                         onClick={() => setSynergyFilter('all')}
                         className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
@@ -2501,6 +2512,7 @@ export function DungeonCodexModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={synergyFilter === 'craftable'}
                         data-active={synergyFilter === 'craftable' ? 'true' : undefined}
                         onClick={() => setSynergyFilter('craftable')}
                         className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
@@ -2518,6 +2530,7 @@ export function DungeonCodexModal({
                       {ownedRelics.length > 0 && (
                         <button
                           type="button"
+                          aria-pressed={synergyFilter === 'active'}
                           data-active={synergyFilter === 'active' ? 'true' : undefined}
                           onClick={() => setSynergyFilter('active')}
                           className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${

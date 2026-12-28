@@ -1988,6 +1988,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   <button
                     key={recipe.id}
                     type="button"
+                    aria-pressed={isSelected}
                     data-recipe-selected={isSelected ? 'true' : undefined}
                     disabled={locked && !isSelected}
                     onClick={() => {
@@ -2202,6 +2203,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                             <button
                               type="button"
                               data-kitchen-control="true"
+                              aria-pressed={isGiftOpen}
+                              aria-expanded={isGiftOpen}
                               onClick={() => {
                                 soundEngine.playClick();
                                 setGiftingRecipeId((prev) =>
@@ -2293,7 +2296,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       ? '点击灶台或按 Space / Enter 立刻起锅'
                       : undefined
                   }
-                  className={`px-fs-expand mx-auto block w-full max-w-[260px] aspect-[360/226] border-2 border-[#b87c47] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
+                  className={`mx-auto block w-full max-w-[260px] aspect-[360/226] border-2 border-[#b87c47] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
                     phase === 'cooking' ? 'cursor-pointer' : ''
                   }`}
                   style={{ imageRendering: 'pixelated' }}

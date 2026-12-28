@@ -9,7 +9,7 @@
  *   5. `seaside_cafe`        海獭阿浪小馆 · 咖啡馆内部 (returns to 'seaside')
  *   6. `lighthouse_interior` 星穹古灯塔 · 螺旋守夜厅 (returns to 'seaside')
  *   7. `fortress_interior`   雾岭老宅 · 地下安全屋内部 (returns to 'fortress')
- *   8. `ramen_interior`      福瑞夜市 · 狐狸拉面奶茶馆内部 (returns to 'market')
+ *   8. `ramen_interior`      福瑞夜市 · 蓝熊猫拉面馆内部 (returns to 'market')
  *
  * Strict Rules:
  *   • ZERO canvas blur anywhere — crisp 1px outlines, multi-tone pixel shading,
@@ -1519,7 +1519,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
     {
       id: 'exitDoor',
       emoji: '◆',
-      label: '走出狐狸拉面馆',
+      label: '走出蓝熊猫拉面馆',
       shortLabel: '走出拉面馆',
       subLabel: '返回福瑞夜市',
       x: 274,

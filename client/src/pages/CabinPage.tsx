@@ -458,7 +458,7 @@ const ZONE_TRANSITION_LABELS: Record<WorldZone, string> = {
   coral_island: '珊瑚珍珠岛',
   ghost_ship: '星潮幽灵船',
   fortress_interior: '地下安全屋',
-  ramen_interior: '狐狸拉面奶茶馆',
+  ramen_interior: '蓝熊猫拉面馆',
   magic_shop_interior: '星弦魔法铺',
   tavern_interior: '风语酒馆',
 };
@@ -1802,7 +1802,9 @@ export function CabinPage() {
         <ErrorBoundary
           label="珊瑚珍珠岛"
           resetKey={zone}
-          onClose={() => navigateToZone('seaside')}
+          onClose={() =>
+            navigateToZone(getWorldZoneLockInfo('seaside').unlocked ? 'seaside' : 'station')
+          }
         >
           <Suspense fallback={<LazyModalFallback label="远洋帆船正驶入珊瑚珍珠岛..." />}>
             <PixelCoralIsland
@@ -1812,7 +1814,9 @@ export function CabinPage() {
               skyMode={skyMode}
               onCycleSky={handleCycleSky}
               onOpenMap={() => setMapOpen(true)}
-              onReturnSeaside={() => navigateToZone('seaside')}
+              onReturnSeaside={() =>
+                navigateToZone(getWorldZoneLockInfo('seaside').unlocked ? 'seaside' : 'station')
+              }
               onOpenGhostShip={() => navigateToZone('ghost_ship')}
               onOpenArcade={openArcadeHub}
               onOpenPhoto={() => openPhotoStudio(null, '珊瑚珍珠岛')}

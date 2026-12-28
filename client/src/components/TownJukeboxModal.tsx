@@ -1314,6 +1314,15 @@ export function TownJukeboxModal({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
+              aria-label={
+                isMutedOrSilent
+                  ? '取消静音'
+                  : isExternalMuted
+                    ? '外部场景音频接管中，点击静音背景音乐'
+                    : isPaused || !bgmStatus.playing
+                      ? '继续播放背景音乐'
+                      : '静音背景音乐'
+              }
               onClick={
                 !isMutedOrSilent && !isExternalMuted && (isPaused || !bgmStatus.playing)
                   ? handleTogglePlayPause
@@ -1426,7 +1435,8 @@ export function TownJukeboxModal({
                   onClick={handleTogglePlayPause}
                   className="px-btn px-btn-accent !min-h-[28px] !px-2.5 !py-0.5 text-xs"
                   title={isAudiblyPlaying ? '暂停播放 (Space)' : '继续播放 (Space)'}
-                  aria-label={isAudiblyPlaying ? '暂停播放' : '继续播放'}
+                  aria-label="播放背景音乐"
+                  aria-pressed={isAudiblyPlaying}
                 >
                   {isAudiblyPlaying ? (
                     <Pause className="h-3.5 w-3.5" />
@@ -1507,7 +1517,9 @@ export function TownJukeboxModal({
                   type="button"
                   onClick={handleToggleMute}
                   className="px-btn px-btn-icon shrink-0"
-                  aria-label={isMutedOrSilent ? '开启 BGM' : '静音 BGM'}
+                  title={isMutedOrSilent ? '开启 BGM' : '静音 BGM'}
+                  aria-label="静音背景音乐"
+                  aria-pressed={isMutedOrSilent}
                 >
                   {isMutedOrSilent ? (
                     <PixelUiIcon name="mute" size={15} />
@@ -1886,6 +1898,7 @@ export function TownJukeboxModal({
                     <button
                       key={track.id}
                       type="button"
+                      aria-pressed={isTrackLocked || isTrackPlaying}
                       onClick={() => handleSelectTrack(track)}
                       className={`px-card group text-left p-2.5 transition-transform duration-75 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between gap-1.5 min-w-0 ${
                         isTrackLocked

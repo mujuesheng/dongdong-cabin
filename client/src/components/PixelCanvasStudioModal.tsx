@@ -1420,6 +1420,8 @@ export function PixelCanvasStudioModal({
                     setTool('brush');
                     soundEngine.playClick();
                   }}
+                  aria-label="画笔工具"
+                  aria-pressed={tool === 'brush'}
                   data-active={tool === 'brush' ? 'true' : undefined}
                   className={`px-btn text-xs ${tool === 'brush' ? 'px-btn-accent' : ''}`}
                 >
@@ -1433,6 +1435,8 @@ export function PixelCanvasStudioModal({
                     setTool('fill');
                     soundEngine.playClick();
                   }}
+                  aria-label="填充工具"
+                  aria-pressed={tool === 'fill'}
                   data-active={tool === 'fill' ? 'true' : undefined}
                   className={`px-btn text-xs ${tool === 'fill' ? 'px-btn-accent' : ''}`}
                 >
@@ -1446,6 +1450,8 @@ export function PixelCanvasStudioModal({
                     setTool('eraser');
                     soundEngine.playClick();
                   }}
+                  aria-label="橡皮工具"
+                  aria-pressed={tool === 'eraser'}
                   data-active={tool === 'eraser' ? 'true' : undefined}
                   className={`px-btn text-xs ${tool === 'eraser' ? 'px-btn-accent' : ''}`}
                 >
@@ -1459,6 +1465,8 @@ export function PixelCanvasStudioModal({
                     setTool('eyedropper');
                     soundEngine.playClick();
                   }}
+                  aria-label="吸管工具"
+                  aria-pressed={tool === 'eyedropper'}
                   data-active={tool === 'eyedropper' ? 'true' : undefined}
                   className={`px-btn text-xs ${tool === 'eyedropper' ? 'px-btn-accent' : ''}`}
                 >

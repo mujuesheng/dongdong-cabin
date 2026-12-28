@@ -181,7 +181,7 @@
 }
 
 /* Prevent wide Markdown tables, equations, and code blocks from overflowing narrow viewports */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .katex {
     font-size: 0.96em;
   }
@@ -219,6 +219,7 @@
   article,
   html.dark article {
     max-width: 100% !important;
+    overflow: visible !important;
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;

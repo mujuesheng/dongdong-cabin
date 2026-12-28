@@ -3283,11 +3283,11 @@ export function MidnightZooGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+              <div className="px-plate hidden !h-9 !w-9 shrink-0 justify-center !p-0 sm:inline-flex">
                 <PixelUiIcon name="paw" size={18} />
               </div>
               <div className="flex min-w-0 items-center gap-2">
-                <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
+                <h1 className="truncate text-[13px] font-black tracking-normal sm:text-lg sm:tracking-wide">
                   《{ZOO_LOBBY_META.title}》
                 </h1>
                 {save.cleared && (
@@ -3319,7 +3319,7 @@ export function MidnightZooGame({
 
             {/* Concise Premise */}
             <div className="px-card p-3 text-[13px] leading-relaxed">
-              <p className="line-clamp-3">{ZOO_LOBBY_META.premise}</p>
+              <p>{ZOO_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}

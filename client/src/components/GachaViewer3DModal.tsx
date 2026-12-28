@@ -3028,6 +3028,7 @@ export function GachaViewer3DModal({
                     type="button"
                     onClick={handleResetView}
                     title="重置视角至正面展示角 (快捷键 R)"
+                    aria-label="重置视角 (快捷键 R)"
                     className="px-btn px-2 py-1 text-[11px]"
                   >
                     <RotateCcw className="h-3 w-3 shrink-0" />
@@ -3543,6 +3544,7 @@ export function GachaViewer3DModal({
                     <button
                       key={item.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         soundEngine.playClick();
                         setSelectedId(item.id);

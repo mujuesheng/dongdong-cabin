@@ -924,6 +924,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               }}
               disabled={loading}
               title="刷新明信片墙"
+              aria-label="刷新留言板"
               className="px-btn !min-h-[26px] !px-2.5 !py-1 text-[11px] disabled:opacity-60"
             >
               <PixelUiIcon

@@ -804,7 +804,7 @@ export function FarmSeedBar({
           key={batchToast.id}
           role="status"
           aria-live="polite"
-          className={`px-card fixed bottom-[calc(7.25rem+var(--safe-bottom))] left-1/2 z-30 flex max-w-[min(94vw,430px)] -translate-x-1/2 items-center gap-1.5 px-2.5 py-1 text-[11px] shadow-lg md:bottom-[max(1rem,var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))] ${
+          className={`px-card fixed bottom-[calc(7.25rem+var(--safe-bottom))] left-1/2 z-30 flex max-w-[min(94vw,430px)] -translate-x-1/2 items-start gap-1.5 px-2.5 py-1.5 text-[11px] shadow-lg sm:items-center sm:py-1 md:bottom-[max(1rem,var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))] ${
             batchToast.kind === 'harvest'
               ? '!bg-[#fef3c7] !text-[#451a03]'
               : batchToast.kind === 'plant'
@@ -825,12 +825,12 @@ export function FarmSeedBar({
                     : 'warning'
             }
             size={13}
-            className="shrink-0"
+            className="mt-0.5 shrink-0 sm:mt-0"
           />
-          <div className="min-w-0 truncate">
+          <div className="min-w-0 leading-snug whitespace-normal break-words">
             <strong className="font-black">{batchToast.title}</strong>
             {batchToast.detail && (
-              <span className="ml-1.5 font-bold opacity-90">{batchToast.detail}</span>
+              <span className="block font-bold opacity-90 sm:ml-1.5 sm:inline">{batchToast.detail}</span>
             )}
           </div>
           <button

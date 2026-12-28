@@ -2820,7 +2820,7 @@ export function FurryBubbleShooterModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[240px] w-full sm:min-h-0">
+            <div className="px-arcade-stage relative min-h-[240px] w-full sm:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#09071a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -2883,27 +2883,28 @@ export function FurryBubbleShooterModal({
                   }}
                   className="block h-full w-full cursor-crosshair select-none touch-none"
                 />
+              </div>
 
               {/* Ready / Stage Select Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="bubble" size={32} className="mb-1.5" />
-                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-pink-200">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
+                  <PixelArcadeCartridgeIcon id="bubble" size={32} className="mb-1 sm:mb-1.5" />
+                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-pink-200 sm:px-3 sm:text-[11px]">
                     <Sparkles className="h-3.5 w-3.5" />
                     <PixelUiIcon name="paw" size={12} />
                     <span>{character.nickname} · 星光泡泡炮已就位</span>
                   </div>
-                  <h3 className="text-2xl font-black tracking-wide text-white sm:text-3xl">
+                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl">
                     福瑞星光泡泡龙
                   </h3>
-                  <p className="mt-1.5 max-w-sm text-xs text-slate-300">
+                  <p className="mt-1 max-w-sm text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs">
                     经典六边形墙面反弹瞄准 · 同色三消引爆星芒 · 切断悬空泡泡触发{' '}
                     <strong className="text-amber-300">+150/球 连锁坠落!</strong>
                   </p>
 
                   {/* 4 Stage Quick Selector */}
-                  <div className="mt-3.5 grid w-full max-w-xs grid-cols-2 gap-1.5">
+                  <div className="mt-2 grid w-full max-w-xs grid-cols-2 gap-1 sm:mt-3.5 sm:gap-1.5">
                     {STAGES.map((st) => {
                       const unlocked = st.number <= unlockedMaxStage || st.number === 1;
                       return (
@@ -2917,7 +2918,7 @@ export function FurryBubbleShooterModal({
                             if (!unlocked) return;
                             startStageRun(st.index);
                           }}
-                          className={`border-2 border-[var(--px-ink)] px-2.5 py-1.5 text-left transition ${
+                          className={`border-2 border-[var(--px-ink)] px-2 py-1 text-left transition sm:px-2.5 sm:py-1.5 ${
                             unlocked
                               ? 'bg-[#2a1444] text-pink-100 hover:brightness-115'
                               : 'cursor-not-allowed bg-[#151030] text-slate-400 opacity-50'
@@ -2935,7 +2936,7 @@ export function FurryBubbleShooterModal({
                     })}
                   </div>
 
-                  <div className="mt-3.5 flex flex-wrap justify-center gap-2">
+                  <div className="mt-2.5 flex flex-wrap justify-center gap-1.5 sm:mt-3.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -2960,7 +2961,7 @@ export function FurryBubbleShooterModal({
                     </button>
                   </div>
 
-                  <p className="mt-2.5 text-[10px] text-slate-400">
+                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5">
                     鼠标瞄准点击 / A·D 微调 + W·Enter 发射 · Space / 右键 换球
                   </p>
                   </div>
@@ -2969,8 +2970,8 @@ export function FurryBubbleShooterModal({
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-4 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#09061a]/90 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full flex-col items-center">
                   <div className="px-card w-full max-w-[300px] bg-[#0e0a24]/96 px-4 py-5 text-center">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1c2044] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-pink-200" />
@@ -3014,8 +3015,8 @@ export function FurryBubbleShooterModal({
 
               {/* Stage Clear Overlay (Stages 1..3) */}
               {hud.phase === 'stageClear' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#140b2d]/94 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#140b2d]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#2a154d] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="sparkle" size={28} />
                   </div>
@@ -3055,8 +3056,8 @@ export function FurryBubbleShooterModal({
 
               {/* All 4 Stages Victory Overlay */}
               {hud.phase === 'victory' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#180a2e]/94 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#180a2e]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1 flex items-center justify-center gap-2">
                     <PixelUiIcon name="sparkle" size={20} />
                     <div className="flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -3127,8 +3128,8 @@ export function FurryBubbleShooterModal({
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#1c0918]/94 px-5 py-3 text-center">
-                  <div className="my-auto flex w-full flex-col items-center">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#1c0918]/94 p-2.5 text-center sm:p-4">
+                  <div className="m-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name={hud.isNewRecord ? 'trophy' : 'skull'} size={26} />
                   </div>
@@ -3190,7 +3191,6 @@ export function FurryBubbleShooterModal({
                   </div>
                 </div>
               )}
-              </div>
             </div>
           </div>
 

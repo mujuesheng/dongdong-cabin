@@ -3112,11 +3112,11 @@ export function MidnightTrainGame({
           {/* Header with unmistakable Return button */}
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+              <div className="px-plate hidden !h-9 !w-9 shrink-0 justify-center !p-0 sm:inline-flex">
                 <PixelUiIcon name="clock" size={18} />
               </div>
               <div className="flex min-w-0 items-center gap-2">
-                <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
+                <h1 className="truncate text-[13px] font-black tracking-normal sm:text-lg sm:tracking-wide">
                   《{K404_LOBBY_META.title}》
                 </h1>
                 {save.clearedTrueEnding && (
@@ -3132,9 +3132,10 @@ export function MidnightTrainGame({
                 type="button"
                 onClick={onOpenMap}
                 className="px-btn"
+                aria-label="世界地图"
               >
                 <MapIcon className="h-3.5 w-3.5" />
-                <span>地图</span>
+                <span className="hidden sm:inline">地图</span>
               </button>
               <button
                 type="button"
@@ -3166,7 +3167,7 @@ export function MidnightTrainGame({
 
             {/* Concise Premise */}
             <div className="px-card p-3.5 text-[13px] leading-relaxed [@media(max-height:660px)]:p-2.5">
-              <p className="line-clamp-3">{K404_LOBBY_META.premise}</p>
+              <p>{K404_LOBBY_META.premise}</p>
               {save.clearedTrueEnding && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)] pt-2.5 text-xs text-[var(--px-badge-fg)]">
                   <span className="inline-flex items-center gap-1.5 font-bold">

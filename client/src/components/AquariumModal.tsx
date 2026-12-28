@@ -2904,6 +2904,7 @@ export function AquariumModal({
                 type="button"
                 onClick={handleReleaseBubbleCurtain}
                 data-active={bubbleCurtainActive}
+                aria-pressed={bubbleCurtainActive}
                 className="px-btn w-full"
               >
                 <PixelUiIcon name="sparkle" size={14} />
@@ -3190,6 +3191,7 @@ export function AquariumModal({
                   <button
                     key={fish.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       soundEngine.playClick();
                       selectedUidRef.current = null;

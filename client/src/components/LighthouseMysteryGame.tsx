@@ -3331,11 +3331,11 @@ export function LighthouseMysteryGame({
                 <span>返回</span>
               </button>
               <div className="flex min-w-0 items-center gap-2">
-                <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <div className="px-plate hidden !h-9 !w-9 shrink-0 justify-center !p-0 sm:inline-flex">
                   <PixelUiIcon name="hall" size={18} />
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
+                  <h1 className="truncate text-[13px] font-black tracking-normal sm:text-lg sm:tracking-wide">
                     《{LIGHTHOUSE_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
@@ -3368,7 +3368,7 @@ export function LighthouseMysteryGame({
 
             {/* Concise 1998 Suspense Hook */}
             <div className="px-card p-3.5 text-[13px] leading-relaxed [@media(max-height:660px)]:p-2.5">
-              <p className="line-clamp-3">{LIGHTHOUSE_LOBBY_META.premise}</p>
+              <p>{LIGHTHOUSE_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}
