@@ -1767,7 +1767,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         {/* Main 2-Column Kitchen Body (independent scroll on lg so 1280x610 has zero overflow; expands in fullscreen) */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2 lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-2 lg:overflow-hidden sm:p-2 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* LEFT: 12-Recipe Illustrated Cookbook + Pinned Cooked Dish Pantry */}
-          <div className="flex shrink-0 flex-col gap-2 lg:col-span-7 lg:min-h-0 lg:shrink lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-1 lg:col-span-7 lg:min-h-0 lg:shrink lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3">
             {/* Cookbook Filter Row */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
@@ -1940,7 +1940,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Scrollable Recipe Grid */}
-            <div className="grid max-h-[230px] min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2 lg:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 pr-0.5 sm:grid-cols-2 lg:max-h-none lg:overflow-y-auto [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
               {filteredRecipes.length === 0 ? (
                 <div className="px-card col-span-full flex flex-col items-center justify-center gap-2 p-5 text-center">
                   <div className="text-xs font-black text-[#3b210e]">
@@ -2031,33 +2031,39 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
                     {isSeafood && (
                       <div
-                        className={`mt-1.5 mb-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
+                        title="鲜鱼免费下锅 · 完美火候 +25%"
+                        className={`mt-1.5 mb-1.5 flex flex-nowrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
                           freeSeafoodReady
                             ? 'border-[#0369a1] bg-[#e0f2fe] text-[#0c4a6e]'
                             : 'border-[#7dd3fc] bg-[#f0f9ff] text-[#0369a1]'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-0.5">
-                          <PixelUiIcon name="sparkle" size={10} />
-                          <span>鲜鱼免费下锅 · 完美火候 +25%</span>
+                        <span className="inline-flex min-w-0 items-center gap-0.5">
+                          <PixelUiIcon name="sparkle" size={10} className="shrink-0" />
+                          <span className="truncate">鲜鱼免费 · 火候+25%</span>
                         </span>
-                        <span className="tabular-nums">鲜鱼库存 ×{freshFishStock}</span>
+                        <span className="shrink-0 whitespace-nowrap tabular-nums">
+                          鲜鱼库存 ×{freshFishStock}
+                        </span>
                       </div>
                     )}
 
                     {isFarmProduce && (
                       <div
-                        className={`mt-1.5 mb-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
+                        title="鲜蔬免费下锅 · 完美火候 +25%"
+                        className={`mt-1.5 mb-1.5 flex flex-nowrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
                           freeCropReady
                             ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
                             : 'border-[#86efac] bg-[#f0fdf4] text-[#15803d]'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-0.5">
-                          <PixelUiIcon name="spring" size={10} />
-                          <span>鲜蔬免费下锅 · 完美火候 +25%</span>
+                        <span className="inline-flex min-w-0 items-center gap-0.5">
+                          <PixelUiIcon name="spring" size={10} className="shrink-0" />
+                          <span className="truncate">鲜蔬免费 · 火候+25%</span>
                         </span>
-                        <span className="tabular-nums">鲜蔬库存 ×{freshCropStock}</span>
+                        <span className="shrink-0 whitespace-nowrap tabular-nums">
+                          鲜蔬库存 ×{freshCropStock}
+                        </span>
                       </div>
                     )}
 
@@ -2167,7 +2173,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   </span>
                 </div>
               ) : (
-                <div className="mt-1.5 grid max-h-[112px] grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 [[data-px-fullscreen=true]_&]:max-h-[208px] [[data-px-fullscreen=true]_&]:grid-cols-2">
+                <div className="mt-1.5 grid grid-cols-1 gap-1.5 pr-0.5 lg:max-h-[112px] lg:overflow-y-auto [[data-px-fullscreen=true]_&]:lg:max-h-[208px] [[data-px-fullscreen=true]_&]:grid-cols-2">
                   {pantryDishes.map(({ recipe, count, buff }) => {
                     const isGiftOpen = giftingRecipeId === recipe.id;
                     return (
@@ -2262,7 +2268,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           </div>
 
           {/* RIGHT: 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
-          <div className="flex shrink-0 flex-col gap-1.5 pr-0.5 lg:col-span-5 lg:min-h-0 lg:shrink lg:overflow-y-auto [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="order-1 flex shrink-0 flex-col gap-1.5 pr-0.5 lg:order-2 lg:col-span-5 lg:min-h-0 lg:shrink lg:overflow-y-auto [[data-px-fullscreen=true]_&]:gap-3">
             <div ref={stoveSectionRef} className="px-card flex shrink-0 flex-col overflow-hidden">
               {/* Hearth Title Strip */}
               <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2.5 py-1 text-[#fff3d1] [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-1.5">

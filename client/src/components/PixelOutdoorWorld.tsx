@@ -52,7 +52,9 @@ import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { createCompanionFollowMemory, stepCompanionPetFollow } from '../lib/companionFollow';
-import { drawKoiWoodBench } from '../lib/hiResOutdoorProps';
+import { clearPondRimCache, drawKoiWoodBench } from '../lib/hiResOutdoorProps';
+import { disposeNewOutdoorSceneCaches } from '../lib/newOutdoorScenes';
+import { disposeFoliageCache } from '../lib/pixelFoliageEngine';
 import {
   buildEmotePhysicalAction,
   drawInteractiveWorldCharacter,
@@ -2001,6 +2003,9 @@ export function PixelOutdoorWorld({
     return () => {
       clearPendingOutdoorTimers();
       disposeFireworkAudio();
+      disposeNewOutdoorSceneCaches();
+      disposeFoliageCache();
+      clearPondRimCache();
     };
   }, []);
 
@@ -6588,9 +6593,9 @@ export function PixelOutdoorWorld({
           {zone === 'market' && (
             <>
               <rect
-                x="44"
+                x="114"
                 y="122"
-                width="170"
+                width="100"
                 height="124"
                 fill="transparent"
                 className="cursor-pointer"
@@ -6600,9 +6605,9 @@ export function PixelOutdoorWorld({
               />
               {renderOutdoorTag({
                 id: 'marketKitchen',
-                cx: 130,
+                cx: 162,
                 y: 106,
-                text:'嗦奶茶·厨房',
+                text: '拉面吧台·厨房',
                 onClick: handleSipMarketBoba,
               })}
               {/* Enterable Windwhisper Tavern ( 风语酒馆 — overlaps roof tag y=94 down to doorstep y=248!) */}

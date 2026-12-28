@@ -773,6 +773,9 @@ export function hasDailyFortuneAvailable(): boolean {
 function spendTownHoneyCoinsLocal(
   cost: number
 ): { ok: boolean; reason?: 'insufficient_coins' | 'save_failed'; coinsLeft: number } {
+  if (!Number.isFinite(cost) || cost < 0) {
+    return { ok: false, reason: 'insufficient_coins', coinsLeft: getTownHoneyCoins() };
+  }
   const safeCost = Math.max(0, Math.floor(cost));
   const current = getTownHoneyCoins();
   if (current < safeCost) {

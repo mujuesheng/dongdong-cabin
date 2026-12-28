@@ -3024,6 +3024,7 @@ export function FurryArcheryModal({
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? (
                 <Play className="h-3.5 w-3.5 fill-current" />
@@ -3044,6 +3045,7 @@ export function FurryArcheryModal({
               }}
               className="px-btn px-btn-icon shrink-0"
               title={sfxEnabled ? '静音音效' : '开启音效'}
+              aria-label={sfxEnabled ? '静音音效' : '开启音效'}
             >
               {sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
@@ -3055,6 +3057,7 @@ export function FurryArcheryModal({
               }}
               className="px-btn px-btn-icon shrink-0"
               title="重新开始（暂停/结算时按 R）"
+              aria-label="重新开始"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -3063,6 +3066,7 @@ export function FurryArcheryModal({
               onClick={onClose}
               className="px-close shrink-0"
               title="关闭 (ESC)"
+              aria-label="关闭窗口"
             >
               <X className="h-4 w-4" />
             </button>

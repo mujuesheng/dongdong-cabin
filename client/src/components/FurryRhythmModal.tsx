@@ -3286,25 +3286,36 @@ export function FurryRhythmModal({
   useEffect(() => {
     if (!open) return;
 
+    let cancelled = false;
     let rafId = 0;
     let lastFrameMs = performance.now();
     let hudAccum = 0;
 
+    const renderPausedFrame = (nowMs: number) => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (ctx) {
+        renderRhythmCanvas(ctx, runtimeRef.current, character, pausedRenderNowRef.current || nowMs);
+      }
+    };
+
     const tick = (nowMs: number) => {
-      const dt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
-      lastFrameMs = nowMs;
+      if (cancelled) return;
+      rafId = 0;
 
       const rt = runtimeRef.current;
 
       if (rt.phase === 'paused') {
-        const canvas = canvasRef.current;
-        const ctx = canvas?.getContext('2d');
-        if (ctx) {
-          renderRhythmCanvas(ctx, rt, character, pausedRenderNowRef.current || nowMs);
-        }
-        rafId = window.requestAnimationFrame(tick);
+        renderPausedFrame(nowMs);
         return;
       }
+
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
+      lastFrameMs = nowMs;
 
       // Update ambient stage petals
       for (const p of rt.stagePetals) {
@@ -3482,12 +3493,60 @@ export function FurryRhythmModal({
         }
       }
 
+      if (
+        !cancelled &&
+        runtimeRef.current.phase !== 'paused' &&
+        !(typeof document !== 'undefined' && document.hidden)
+      ) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoopIfActive = () => {
+      if (cancelled || rafId !== 0) return;
+      if (runtimeRef.current.phase === 'paused') {
+        renderPausedFrame(performance.now());
+        return;
+      }
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastFrameMs = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [open, character, finishSongAndAward, spawnHitVfx, syncHudFromRuntime]);
+    const onVisibilityChange = () => {
+      if (cancelled) return;
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        if (runtimeRef.current.phase === 'playing') {
+          pauseOnVisibilityHide();
+        } else {
+          audioRef.current?.pause();
+        }
+      } else {
+        startLoopIfActive();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    startLoopIfActive();
+
+    return () => {
+      cancelled = true;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+  }, [open, hud.phase, character, finishSongAndAward, pauseOnVisibilityHide, spawnHitVfx, syncHudFromRuntime]);
 
   if (!open) return null;
 
@@ -3558,6 +3617,7 @@ export function FurryRhythmModal({
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
               className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
             >
               {hud.phase === 'paused' ? (
@@ -3575,6 +3635,7 @@ export function FurryRhythmModal({
                 toggleMute();
               }}
               title={muted ? '开启音乐 (M)' : '静音 (M)'}
+              aria-label={muted ? '开启音乐 (M)' : '静音 (M)'}
               className="px-btn px-btn-icon"
             >
               {muted ? (
@@ -3592,6 +3653,7 @@ export function FurryRhythmModal({
                 onClose();
               }}
               title="关闭 (Esc)"
+              aria-label="关闭福瑞像素节奏大师"
               className="px-close"
             >
               <X className="h-4 w-4" />

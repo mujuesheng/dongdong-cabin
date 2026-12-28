@@ -981,9 +981,10 @@ export function computeDishRewards(
   );
   const netProfit = sellCoins - recipe.ingredientCost;
   const petXp = Math.round(recipe.petXp * meta.petXpMultiplier);
-  const tastingTipCoins =
-    Math.max(3, Math.round(recipe.ingredientCost * 0.25)) +
-    (grade === 'perfect' ? 3 : grade === 'good' ? 1 : 0);
+  const rawTip =
+    Math.max(2, Math.round(recipe.ingredientCost * 0.25)) +
+    (grade === 'perfect' ? 2 : grade === 'good' ? 1 : 0);
+  const tastingTipCoins = Math.min(Math.max(1, recipe.ingredientCost - 2), rawTip);
   const chefXp = RARITY_CHEF_XP_BASE[recipe.rarity] + meta.chefXpBonus;
 
   return {

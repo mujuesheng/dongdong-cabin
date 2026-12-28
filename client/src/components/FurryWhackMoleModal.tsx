@@ -2528,6 +2528,7 @@ export function FurryWhackMoleModal({
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? (
                 <Play className="h-3.5 w-3.5 fill-current" />
@@ -2543,6 +2544,7 @@ export function FurryWhackMoleModal({
               onClick={toggleSfx}
               className="px-btn px-btn-icon shrink-0"
               title={sfxEnabled ? '关闭音效' : '开启音效'}
+              aria-label={sfxEnabled ? '关闭音效' : '开启音效'}
             >
               {sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
@@ -2551,6 +2553,7 @@ export function FurryWhackMoleModal({
               onClick={() => startRound()}
               className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重新开始（暂停/结算时按 R）"
+              aria-label="重新开始"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -2559,6 +2562,7 @@ export function FurryWhackMoleModal({
               onClick={onClose}
               className="px-close shrink-0"
               title="关闭 (ESC)"
+              aria-label="关闭窗口"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2632,34 +2636,37 @@ export function FurryWhackMoleModal({
                     当前模式：<strong className="text-amber-300">{currentModeCfg.fullLabel}</strong>
                     <br />
                     直接<strong className="text-emerald-300">点击地洞</strong>或敲击键盘{' '}
-                    <strong className="text-sky-300">Q/W/E · A/S/D · Z/X/C (或 1–9)</strong> 极速出锤！
+                    <strong className="text-sky-300">
+                      Q/W/E · A/S/D · Z/X/C <span className="whitespace-nowrap">(或 1–9)</span>
+                    </strong>{' '}
+                    极速出锤！
                   </p>
-                  <div className="mt-2 grid w-full max-w-md grid-cols-3 gap-1 text-[9px] sm:mt-3 sm:gap-2 sm:text-[10px]">
-                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2 sm:py-1.5">
-                      <div className="inline-flex items-center justify-center gap-1 font-black text-amber-200">
+                  <div className="mt-2 grid w-full max-w-md grid-cols-1 gap-1 text-[10px] sm:mt-3 sm:grid-cols-3 sm:gap-2">
+                    <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1 sm:block sm:py-1.5">
+                      <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-amber-200 sm:whitespace-normal">
                         <PixelUiIcon name="paw" size={11} />
                         <span>宝藏狐 /</span>
                         <PixelUiIcon name="crown" size={11} />
                         <span>史莱姆王</span>
                       </div>
-                      <div className="inline-flex items-center justify-center gap-0.5 text-slate-300">
+                      <div className="inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap text-slate-300">
                         <span>直掉 +2 / +5</span>
                         <PixelUiIcon name="honey" size={11} />
                       </div>
                     </div>
-                    <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2 sm:py-1.5">
-                      <div className="inline-flex items-center justify-center gap-1 font-black text-sky-200">
+                    <div className="flex items-center justify-between gap-2 border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-1 sm:block sm:py-1.5">
+                      <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-sky-200">
                         <PixelUiIcon name="clock" size={11} />
                         <span>发条时钟兔</span>
                       </div>
-                      <div className="text-slate-300">延长 +4 秒时间</div>
+                      <div className="whitespace-nowrap text-slate-300">延长 +4 秒时间</div>
                     </div>
-                    <div className="border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2 sm:py-1.5">
-                      <div className="inline-flex items-center justify-center gap-1 font-black text-rose-200">
+                    <div className="flex items-center justify-between gap-2 border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-1 sm:block sm:py-1.5">
+                      <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-rose-200">
                         <PixelUiIcon name="warning" size={11} />
                         <span>避开炸弹哥布林</span>
                       </div>
-                      <div className="text-slate-300">12连击 FEVER ×2!</div>
+                      <div className="whitespace-nowrap text-slate-300">12连击 FEVER ×2!</div>
                     </div>
                   </div>
                   <button

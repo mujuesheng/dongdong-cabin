@@ -3274,6 +3274,7 @@ export function FurrySkyRunner3DModal({
                 type="button"
                 onClick={() => setMuted((m) => !m)}
                 title={muted ? '开启音效' : '静音'}
+                aria-label={muted ? '开启音效' : '静音'}
                 className="px-btn px-btn-icon shrink-0"
               >
                 {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -3283,6 +3284,7 @@ export function FurrySkyRunner3DModal({
                 onClick={() => controlsRef.current.togglePause()}
                 disabled={Boolean(webglError) || (hud.phase !== 'playing' && hud.phase !== 'paused')}
                 title={hud.phase === 'paused' ? '继续滑翔 (P)' : '暂停游戏 (P)'}
+                aria-label={hud.phase === 'paused' ? '继续滑翔 (P)' : '暂停游戏 (P)'}
                 className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               >
                 {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -3682,7 +3684,6 @@ export function FurrySkyRunner3DModal({
                 if (e.detail > 0) e.currentTarget.blur();
                 setShowTouchPad((prev) => !prev);
               }}
-              aria-pressed={showTouchPad}
               className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
               title="显示或隐藏屏幕触控按键"
             >

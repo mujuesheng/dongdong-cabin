@@ -972,7 +972,7 @@ export function TownGuideModal({
                       className={
                         isLocked
                           ? 'mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#786c5c]'
-                          : 'mt-0.5 line-clamp-1 text-xs leading-relaxed text-[#5c5346]'
+                          : 'mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#5c5346]'
                       }
                     >
                       {isLocked ? lockInfo.lockReason : meta.tagline}
@@ -1066,7 +1066,7 @@ export function TownGuideModal({
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Clean Pixel Navigation Tabs */}
           <nav
-            className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 sm:gap-2 sm:px-5"
+            className="grid shrink-0 grid-cols-4 gap-1 border-b border-[#dfd6c5] bg-[#f1eadc] px-2 py-1.5 sm:flex sm:items-center sm:gap-2 sm:px-5 sm:py-2"
             role="tablist"
             aria-label="百科指南栏目切换"
             onKeyDown={(e) => {
@@ -1111,9 +1111,11 @@ export function TownGuideModal({
                     setActiveTab(tab.id);
                     e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   }}
-                  className="px-tab shrink-0 !px-2.5 !py-1.5 text-xs sm:!px-3"
+                  className="px-tab justify-center !px-1 !py-1.5 text-[11px] sm:shrink-0 sm:!px-3 sm:text-xs"
                 >
-                  <PixelUiIcon name={tab.icon} size={13} />
+                  <span className="hidden shrink-0 sm:inline-flex">
+                    <PixelUiIcon name={tab.icon} size={13} />
+                  </span>
                   <span className="truncate md:hidden">{tab.shortLabel}</span>
                   <span className="hidden truncate md:inline">{tab.label}</span>
                 </button>
@@ -1178,7 +1180,7 @@ export function TownGuideModal({
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 truncate text-xs font-bold text-[#1f1b16]">
+                        <div className="mt-0.5 line-clamp-2 leading-snug text-xs font-bold text-[#1f1b16]">
                           {liveBuffSnapshot.fortuneBlessing
                             ? `${liveBuffSnapshot.fortuneBlessing.name} · ${liveBuffSnapshot.fortuneBlessing.shortLabel}`
                             : '每日签筒待抽取'}
@@ -1211,7 +1213,7 @@ export function TownGuideModal({
                             {TOWN_RARITY_META[liveBuffSnapshot.fishingForecast.featuredSpecies.rarity].label}UP
                           </span>
                         </div>
-                        <div className="mt-0.5 truncate text-xs font-bold text-[#1f1b16]">
+                        <div className="mt-0.5 line-clamp-2 leading-snug text-xs font-bold text-[#1f1b16]">
                           {liveBuffSnapshot.fishingForecast.title} · {liveBuffSnapshot.fishingForecast.featuredSpecies.name}
                         </div>
                       </div>
@@ -1257,7 +1259,7 @@ export function TownGuideModal({
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 truncate text-xs font-bold text-[#1f1b16]">
+                        <div className="mt-0.5 line-clamp-2 leading-snug text-xs font-bold text-[#1f1b16]">
                           {liveBuffSnapshot.featuredGameTitle}
                         </div>
                       </div>
@@ -1367,7 +1369,7 @@ export function TownGuideModal({
 
                         <p
                           title={card.desc}
-                          className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#5c5346]"
+                          className="mt-2 text-xs leading-relaxed text-[#5c5346]"
                         >
                           {card.desc}
                         </p>

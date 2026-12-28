@@ -69,6 +69,7 @@ import {
   ZOO_PROP_RECTS,
   ZOO_TABOO_TRAP_RECTS,
   ZOO_W,
+  disposeMidnightZooRendererCaches,
   getZooActorHitRect,
   getZooFloorY,
   renderMidnightZooZone,
@@ -739,6 +740,8 @@ export function MidnightZooGame({
       setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
     };
   }, [clearTimers]);
+
+  useEffect(() => () => disposeMidnightZooRendererCaches(), []);
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
@@ -3601,6 +3604,7 @@ export function MidnightZooGame({
                 closeHeaderDetails();
                 handleToggleOtherworldView();
               }}
+              aria-label="里世界视角"
               aria-pressed={otherworldActive}
               className={`px-btn shrink-0 ${otherworldActive ? 'px-btn-accent' : ''}`}
               title={otherworldActive ? '切回表世界' : '切入血藻深渊里世界'}
@@ -4213,10 +4217,16 @@ export function MidnightZooGame({
         {mobileMenuOpen && (
           <>
             <div
+              aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="快捷菜单"
+              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+            >
               {/* Narrative Cue + Death Count + Otherworld Toggle */}
               <div className="px-card p-2">
                 <div className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
@@ -4497,6 +4507,7 @@ export function MidnightZooGame({
               {leftExit && (
                 <button
                   type="button"
+                  aria-label={`前往${leftExit.label}`}
                   onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
                   className={`px-btn !h-8 !px-2 ${
                     showWayfinder && recommendedDoorSide === 'left'
@@ -4512,6 +4523,11 @@ export function MidnightZooGame({
               {rightExit && (
                 <button
                   type="button"
+                  aria-label={
+                    rightExit.requiresStaffUnlock && !staffRoomUnlocked
+                      ? `${rightExit.label}（未解锁）`
+                      : `前往${rightExit.label}`
+                  }
                   onClick={() => enterZone(rightExit.targetZone, { fromSide: 'right' })}
                   className={`px-btn !h-8 !px-2 ${
                     rightExit.requiresStaffUnlock && !staffRoomUnlocked

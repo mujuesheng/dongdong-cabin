@@ -2924,6 +2924,7 @@ export function SpookyPacManModal({
                 toggleMute();
               }}
               title={muted ? '开启音效 (M)' : '静音 (M)'}
+              aria-label={muted ? '开启音效 (M)' : '静音 (M)'}
               className="px-btn px-btn-icon shrink-0"
             >
               {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-emerald-300" />}
@@ -2937,6 +2938,7 @@ export function SpookyPacManModal({
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
               className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
@@ -2958,6 +2960,7 @@ export function SpookyPacManModal({
                 onClose();
               }}
               title="关闭 (Esc)"
+              aria-label="关闭窗口"
               className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
@@ -3297,7 +3300,6 @@ export function SpookyPacManModal({
               if (e.detail > 0) e.currentTarget.blur();
               setShowTouchPad((prev) => !prev);
             }}
-            aria-pressed={showTouchPad}
             className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
             title="显示或隐藏屏幕方向键"
           >

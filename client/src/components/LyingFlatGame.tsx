@@ -7105,6 +7105,7 @@ export function LyingFlatGame({
                       type="button"
                       onClick={() => handleStepZoom(-0.2)}
                       disabled={hud.zoom <= MIN_CAM_ZOOM + 0.005}
+                      aria-label="缩小视角"
                       title="缩小视角 (- 键 / 鼠标滚轮 / 双指捏合)"
                       className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-xs font-black disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
                     >
@@ -7122,6 +7123,7 @@ export function LyingFlatGame({
                       type="button"
                       onClick={() => handleStepZoom(0.2)}
                       disabled={hud.zoom >= MAX_CAM_ZOOM - 0.005}
+                      aria-label="放大视角"
                       title="放大视角 (+ 键 / 鼠标滚轮 / 双指张开)"
                       className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-xs font-black disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
                     >
@@ -7261,7 +7263,16 @@ export function LyingFlatGame({
                 return (
                   <g
                     key={rm.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`定位到${rm.name}`}
                     onClick={() => handleRadarRoomClick(rm)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleRadarRoomClick(rm);
+                      }
+                    }}
                     className="cursor-pointer"
                   >
                     <title>
@@ -8293,6 +8304,9 @@ export function LyingFlatGame({
         {hud.phase === 'lobby' && (
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 p-1.5 sm:p-2">
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="灵夜宿舍防线大厅"
               data-no-fullscreen="true"
               data-gamepad-scope="modal"
               className="px-modal flex max-h-full w-full max-w-4xl flex-col overflow-hidden"
@@ -8538,6 +8552,9 @@ export function LyingFlatGame({
         {(hud.phase === 'victory' || hud.phase === 'defeat') && (
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2 sm:p-3">
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={hud.phase === 'victory' ? '守夜胜利结算' : '守夜失败结算'}
               data-no-fullscreen="true"
               data-gamepad-scope="modal"
               className="px-modal my-auto max-h-[calc(100%-12px)] w-full max-w-md text-center"

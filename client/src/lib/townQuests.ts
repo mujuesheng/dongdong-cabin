@@ -950,7 +950,7 @@ export function getDailyQuestBonusBreakdown(
   now: Date = new Date()
 ): DailyQuestBonusBreakdown {
   const friendPerkMult = getActiveFriendPerks().dailyQuestRewardMult;
-  const loopSummary = getDailyLoopStreakSummary(now);
+  const loopSummary = getProjectedDailyLoopStreakSummary('daily_quest', now);
   const prosperityMult = loopSummary.prosperityDailyMult;
   const streakMult = loopSummary.streakBonusMult;
   const totalMult = Number((friendPerkMult * prosperityMult * streakMult).toFixed(4));

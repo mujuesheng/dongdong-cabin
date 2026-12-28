@@ -250,6 +250,16 @@ function releaseCachedSkyMap(): void {
   cachedSkyMap.clear();
 }
 
+/** Release cached offscreen lighting mask and Bayer sky canvases to reclaim VRAM on unmount. */
+export function disposeMapleParadeRendererCaches(): void {
+  if (cachedMapleMask) {
+    cachedMapleMask.width = 0;
+    cachedMapleMask.height = 0;
+    cachedMapleMask = null;
+  }
+  releaseCachedSkyMap();
+}
+
 const BAYER4: readonly (readonly number[])[] = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],

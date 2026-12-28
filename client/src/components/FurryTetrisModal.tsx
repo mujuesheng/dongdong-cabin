@@ -2589,6 +2589,7 @@ export function FurryTetrisModal({
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
@@ -2601,6 +2602,7 @@ export function FurryTetrisModal({
               }}
               className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重新开始（暂停/结算时按 R）"
+              aria-label="重新开始"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -2612,6 +2614,7 @@ export function FurryTetrisModal({
               }}
               className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
+              aria-label={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
@@ -2620,6 +2623,7 @@ export function FurryTetrisModal({
               onClick={onClose}
               className="px-close shrink-0"
               title="关闭 (Esc)"
+              aria-label="关闭窗口"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2650,6 +2654,7 @@ export function FurryTetrisModal({
                 disabled={hud.phase !== 'playing' || !hud.canHold}
                 className="flex h-[58px] w-full items-center justify-center border-2 border-[var(--px-ink)] bg-[#080c1c] transition hover:border-cyan-400 disabled:cursor-default"
                 title="点击或按 C / Shift 暂存当前方块"
+                aria-label="暂存当前方块 (C)"
               >
                 <MiniPiecePreview
                   piece={hud.holdPiece}
@@ -2803,7 +2808,7 @@ export function FurryTetrisModal({
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
                 <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
-                  <div className="m-auto flex w-full max-w-[280px] flex-col items-center">
+                  <div className="m-auto flex w-full max-w-[300px] flex-col items-center">
                   <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-1 sm:mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] text-cyan-200 sm:mb-1.5">
                     <Sparkles className="h-3 w-3" />
@@ -2813,7 +2818,7 @@ export function FurryTetrisModal({
                   <h3 className="whitespace-nowrap text-base font-black tracking-wide text-white sm:text-lg">
                     霓虹像素俄罗斯方块
                   </h3>
-                  <p className="mt-0.5 text-[10px] font-semibold text-fuchsia-200">
+                  <p className="mt-0.5 whitespace-nowrap text-[9.5px] font-semibold text-fuchsia-200 sm:text-[10px]">
                     Furry Neon Stack · 10×20 现代竞技版
                   </p>
 
@@ -3242,7 +3247,6 @@ export function FurryTetrisModal({
                 if (e.detail > 0) e.currentTarget.blur();
                 setShowTouchPad((prev) => !prev);
               }}
-              aria-pressed={showTouchPad}
               className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
               title="显示或隐藏屏幕触控按键"
             >

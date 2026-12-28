@@ -217,6 +217,15 @@ function getZooMaskCanvas(): HTMLCanvasElement | null {
   return cachedZooMask;
 }
 
+/** Release cached offscreen moonlight mask canvas to reclaim VRAM on unmount. */
+export function disposeMidnightZooRendererCaches(): void {
+  if (cachedZooMask) {
+    cachedZooMask.width = 0;
+    cachedZooMask.height = 0;
+    cachedZooMask = null;
+  }
+}
+
 // ============================================================================
 // 1. Native 1280×720 Koi-Density Pixel Primitives (Crisp Integer Pixel Art)
 // ============================================================================

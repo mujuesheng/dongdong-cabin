@@ -2964,6 +2964,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   <div className="flex flex-wrap items-center gap-1 border-b border-[#dfd6c5] pb-2 mb-3">
                     <button
                       type="button"
+                      aria-pressed={lobbyFilter === 'all'}
                       onClick={() => {
                         soundEngine.playClick();
                         setLobbyFilter('all');
@@ -2983,6 +2984,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                         <button
                           key={`pill-${sub.id}`}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
                             soundEngine.playClick();
                             setLobbyFilter((prev) => (prev === sub.id ? 'all' : sub.id));

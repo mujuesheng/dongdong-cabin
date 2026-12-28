@@ -2777,7 +2777,7 @@ export function FurryMonopolyModal({
                 if (e.detail > 0) e.currentTarget.blur();
                 toggleFastMode();
               }}
-              aria-pressed={fastMode}
+              aria-label={fastMode ? '当前 2× 极速，点击切换 1× 标准' : '当前 1× 标准，点击切换 2× 极速'}
               className={`px-btn text-[11px] whitespace-nowrap max-sm:!px-1.5 ${fastMode ? 'px-btn-accent' : ''}`}
               title="回合加速开关：切换 1× / 2× 对手与骰子速度 (快捷键 F)"
             >

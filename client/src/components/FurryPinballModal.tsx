@@ -3560,6 +3560,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? (
                 <Play className="h-3.5 w-3.5 fill-current" />
@@ -3575,6 +3576,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               onClick={restartGame}
               className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重开一局 (暂停/结算时 R 重开)"
+              aria-label="重开一局"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -3583,6 +3585,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               onClick={() => setMuted((m) => !m)}
               className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
+              aria-label={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
@@ -3591,6 +3594,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               onClick={onClose}
               className="px-close shrink-0"
               title="关闭 (Esc)"
+              aria-label="关闭窗口"
             >
               <X className="h-4 w-4" />
             </button>

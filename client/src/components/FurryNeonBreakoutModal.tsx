@@ -3291,6 +3291,7 @@ export function FurryNeonBreakoutModal({
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
@@ -3303,6 +3304,7 @@ export function FurryNeonBreakoutModal({
               }}
               className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重新开始（暂停/结算时按 R）"
+              aria-label="重新开始"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -3314,6 +3316,7 @@ export function FurryNeonBreakoutModal({
               }}
               className="px-btn px-btn-icon"
               title={muted ? '开启音效' : '静音'}
+              aria-label={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
@@ -3322,6 +3325,7 @@ export function FurryNeonBreakoutModal({
               onClick={onClose}
               className="px-close"
               title="关闭 (Esc)"
+              aria-label="关闭窗口"
             >
               <X className="h-4 w-4" />
             </button>

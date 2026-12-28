@@ -271,8 +271,7 @@ export function GlobalModalFullscreenEnhancer() {
     let enhanceRafId: number | null = null;
     let resizeRafId: number | null = null;
     const initialFocusRafIds = new Set<number>();
-    const abortController = new AbortController();
-    const injectedButtons = new Set<HTMLButtonElement>();
+    const injectedButtons = new Map<HTMLButtonElement, EventListener>();
     const focusStack: FocusStackEntry[] = [];
     const pendingReturnFocus = new WeakMap<HTMLElement, FocusableDomElement>();
     let lastFocusedEl: FocusableDomElement | null = null;
@@ -375,10 +374,13 @@ export function GlobalModalFullscreenEnhancer() {
 
     const enhanceModalsInDom = () => {
       if (!active) return;
-      // Prune detached buttons from tracking set
-      injectedButtons.forEach((btn) => {
-        if (!btn.isConnected) injectedButtons.delete(btn);
-      });
+      // Prune detached buttons from tracking map and detach click listeners
+      for (const [btn, onClick] of injectedButtons) {
+        if (!btn.isConnected) {
+          btn.removeEventListener('click', onClick);
+          injectedButtons.delete(btn);
+        }
+      }
       pruneStaleFullscreenBackdrops();
 
       const modals = document.querySelectorAll<HTMLElement>('.px-modal');
@@ -404,14 +406,12 @@ export function GlobalModalFullscreenEnhancer() {
         btn.type = 'button';
         btn.dataset.pxEnhancerInjected = 'true';
         syncButtonState(btn, isFs);
-        btn.addEventListener(
-          'click',
-          (e) => {
-            e.stopPropagation();
-            toggleModalFullscreen(modal, btn);
-          },
-          { signal: abortController.signal }
-        );
+        const onClick: EventListener = (e) => {
+          e.stopPropagation();
+          toggleModalFullscreen(modal, btn);
+        };
+        btn.addEventListener('click', onClick);
+        injectedButtons.set(btn, onClick);
 
         // Never reparent React-managed DOM nodes (avoids removeChild mismatch on unmount)
         // and guarantee clearance so `.px-fullscreen-btn` never overlaps `.px-close`.
@@ -441,8 +441,6 @@ export function GlobalModalFullscreenEnhancer() {
           btn.className = 'px-fullscreen-btn px-fs-auto-left';
           head.appendChild(btn);
         }
-
-        injectedButtons.add(btn);
       });
     };
 
@@ -891,7 +889,6 @@ export function GlobalModalFullscreenEnhancer() {
       active = false;
       suppressEscapeUntilKeyUp = false;
       observer.disconnect();
-      abortController.abort();
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', onFocusOut, true);
       window.removeEventListener('keydown', onKeyDown, true);
@@ -902,9 +899,10 @@ export function GlobalModalFullscreenEnhancer() {
       if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);
       initialFocusRafIds.forEach((id) => window.cancelAnimationFrame(id));
       initialFocusRafIds.clear();
-      injectedButtons.forEach((btn) => {
+      for (const [btn, onClick] of injectedButtons) {
+        btn.removeEventListener('click', onClick);
         if (btn.isConnected) btn.remove();
-      });
+      }
       injectedButtons.clear();
       document
         .querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')

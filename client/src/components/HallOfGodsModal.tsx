@@ -734,7 +734,7 @@ export function HallOfGodsModal({
               <div
                 role="tablist"
                 aria-label="生态大层筛选"
-                className="no-scrollbar flex items-center gap-1 overflow-x-auto"
+                className="flex flex-wrap items-center gap-1"
               >
                 {stageTabs.map((tab, idx) => {
                   const active = stageFilter === tab.id;
@@ -784,7 +784,7 @@ export function HallOfGodsModal({
               </div>
 
               {/* Compact Conquest / Medal Filter Pills */}
-              <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+              <div className="flex flex-wrap items-center gap-1">
                 <span className="text-[11px] font-semibold text-[#6B6052]">筛选:</span>
                 {medalPills.map((pill) => {
                   const active = medalFilter === pill.id;

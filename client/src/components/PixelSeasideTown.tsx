@@ -638,6 +638,7 @@ export function PixelSeasideTown({
 
   // Deep-sea Pier Fishing mini-game state
   const [fishPhase, setFishPhase] = useState<FishingPhase>('idle');
+  const fishPhaseRef = useRef<FishingPhase>('idle');
   const [fishTab, setFishTab] = useState<'play' | 'codex'>('play');
   const [hookedFish, setHookedFish] = useState<SeasideFishDef | null>(null);
   const [sweetZone, setSweetZone] = useState<{ start: number; width: number }>({ start: 38, width: 24 });
@@ -982,6 +983,7 @@ export function PixelSeasideTown({
       setTrainCutscene(null);
       setDiggingPool(null);
       setLastTreasure(null);
+      fishPhaseRef.current = 'idle';
       setFishPhase('idle');
       setHookedFish(null);
       setLastCatch(null);
@@ -1419,6 +1421,9 @@ export function PixelSeasideTown({
       if (biteTimerRef.current !== null) {
         window.clearTimeout(biteTimerRef.current);
         biteTimerRef.current = null;
+      }
+      if (fishPhaseRef.current === 'waiting' || fishPhaseRef.current === 'bite') {
+        fishPhaseRef.current = 'idle';
       }
       setFishPhase((prev) => (prev === 'waiting' || prev === 'bite' ? 'idle' : prev));
       setHookedFish(null);
@@ -2208,6 +2213,7 @@ export function PixelSeasideTown({
     }
     soundEngine.playJump();
     setLastCatch(null);
+    fishPhaseRef.current = 'waiting';
     setFishPhase('waiting');
     const fish = rollSeasideFish();
     setHookedFish(fish);
@@ -2218,6 +2224,7 @@ export function PixelSeasideTown({
       setSweetZone({ start, width });
       barCursorRef.current = Math.random() > 0.5 ? 6 : 94;
       barDirRef.current = barCursorRef.current < 50 ? 1 : -1;
+      fishPhaseRef.current = 'bite';
       setFishPhase('bite');
       soundEngine.playClick();
       biteTimerRef.current = null;
@@ -2225,7 +2232,8 @@ export function PixelSeasideTown({
   }, []);
 
   const handleReelIn = useCallback(() => {
-    if (fishPhase !== 'bite' || !hookedFish) return;
+    if (fishPhaseRef.current !== 'bite' || !hookedFish) return;
+    fishPhaseRef.current = 'idle';
     const pos = barCursorRef.current;
     const hit = pos >= sweetZone.start - 2.5 && pos <= sweetZone.start + sweetZone.width + 2.5;
     if (hit) {
@@ -2234,6 +2242,7 @@ export function PixelSeasideTown({
       const res = recordSeasideFishCatch(hookedFish.id, sizeCm);
       if (!res.saved) {
         setSeasideSave(res.save);
+        fishPhaseRef.current = 'idle';
         setFishPhase('idle');
         soundEngine.playHurt();
         showToast('本地存储空间不足，本次渔获未能写入存档，请先清理浏览器存储后重试。');
@@ -2244,6 +2253,7 @@ export function PixelSeasideTown({
         saveSeasideSave(prevSave);
         setSeasideSave(prevSave);
         setCoins(credit.coins);
+        fishPhaseRef.current = 'idle';
         setFishPhase('idle');
         soundEngine.playHurt();
         showToast('本地存储空间不足，蜜罐币入账失败，本次渔获已回滚，请先清理浏览器存储后重试。');
@@ -2260,6 +2270,7 @@ export function PixelSeasideTown({
       }
       setCoins(credit.coins);
       setLastCatch({ fish: hookedFish, sizeCm, isNew: res.isNew, isRecord: res.isRecord });
+      fishPhaseRef.current = 'caught';
       setFishPhase('caught');
       soundEngine.playSecretUnlock();
       koiRef.current?.splash(0.5, 0.55, '#38bdf8', 24);
@@ -2269,9 +2280,10 @@ export function PixelSeasideTown({
       }
     } else {
       soundEngine.playHurt();
+      fishPhaseRef.current = 'missed';
       setFishPhase('missed');
     }
-  }, [fishPhase, hookedFish, sweetZone, showToast]);
+  }, [hookedFish, sweetZone, showToast]);
 
   // Allow Space/Enter to cast or reel inside fishing modal (ignoring Alt+Enter fullscreen hotkey & focused controls)
   useEffect(() => {

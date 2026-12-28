@@ -3063,6 +3063,7 @@ export function FurryPixelRacerModal({
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               title="暂停 / 继续 (P)"
+              aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
@@ -3075,6 +3076,7 @@ export function FurryPixelRacerModal({
               }}
               className="px-btn px-btn-icon"
               title={sfxEnabled ? '关闭音效' : '开启音效'}
+              aria-label={sfxEnabled ? '关闭音效' : '开启音效'}
             >
               {sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
@@ -3086,6 +3088,7 @@ export function FurryPixelRacerModal({
               }}
               className="px-btn px-btn-icon hidden sm:inline-flex"
               title="重新发车"
+              aria-label="重新发车"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -3094,6 +3097,7 @@ export function FurryPixelRacerModal({
               onClick={onClose}
               className="px-close"
               title="关闭 (ESC)"
+              aria-label="关闭窗口"
             >
               <X className="h-4 w-4" />
             </button>
@@ -3378,7 +3382,6 @@ export function FurryPixelRacerModal({
                     e.currentTarget.blur();
                     setShowTouchPedals((prev) => !prev);
                   }}
-                  aria-pressed={showTouchPedals}
                   className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
                   title="显示或隐藏屏幕触控踏板"
                 >

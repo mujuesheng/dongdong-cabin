@@ -1249,6 +1249,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                             <div className="ml-auto flex shrink-0 items-center gap-1.5">
                               <button
                                 type="button"
+                                aria-label="收藏伏笔"
                                 aria-pressed={isBookmarked}
                                 onClick={() => toggleBookmark(bookmarkKey)}
                                 title={

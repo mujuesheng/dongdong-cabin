@@ -833,7 +833,7 @@ export function DungeonVictoryCertificateModal({
             {/* History Class Filter Pills & Filtered Record Switcher */}
             {records.length > 1 && (
               <div className="space-y-1">
-                <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+                <div className="flex flex-wrap items-center gap-1">
                   <span className="shrink-0 text-[10px] font-black text-[var(--px-muted)]">
                     职业筛选：
                   </span>

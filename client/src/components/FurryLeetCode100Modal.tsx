@@ -1276,6 +1276,7 @@ export function FurryLeetCode100Modal({
             <button
               type="button"
               onClick={() => setSearchText('')}
+              aria-label="清空搜索"
               className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8a7f6f] hover:text-[#1f1b16] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -1312,6 +1313,7 @@ export function FurryLeetCode100Modal({
               <button
                 key={d}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setDiffFilter(d)}
                 className={`border px-1.5 py-1 text-[11px] transition-colors cursor-pointer ${
                   active
@@ -1340,6 +1342,7 @@ export function FurryLeetCode100Modal({
               <button
                 key={s.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setStatusFilter(s.id)}
                 className={`border px-1.5 py-1 text-[11px] transition-colors cursor-pointer ${
                   active
@@ -1414,6 +1417,8 @@ export function FurryLeetCode100Modal({
                     e.stopPropagation();
                     toggleStar(p.id);
                   }}
+                  aria-label="收藏本题"
+                  aria-pressed={star}
                   title={star ? '取消收藏' : '收藏本题'}
                   className={`shrink-0 p-1 transition-colors cursor-pointer ${
                     star
@@ -1469,6 +1474,8 @@ export function FurryLeetCode100Modal({
             <button
               type="button"
               onClick={() => setSidebarOpenMobile((v) => !v)}
+              aria-label="切换题单侧栏"
+              aria-expanded={sidebarOpenMobile}
               className="px-btn px-btn-icon shrink-0 inline-flex lg:hidden"
               title="切换题单侧栏"
             >
@@ -1558,7 +1565,7 @@ export function FurryLeetCode100Modal({
               }}
               className="px-fullscreen-btn"
               data-px-fs-icon={isFullscreen ? 'min' : 'max'}
-              aria-label={isFullscreen ? '退出全屏模式' : '切换全屏模式'}
+              aria-label="全屏模式"
               aria-pressed={isFullscreen}
               title={
                 isFullscreen
@@ -1593,6 +1600,7 @@ export function FurryLeetCode100Modal({
             <div className="inline-flex border border-[#d8cebc] bg-[#fffdf8] text-xs">
               <button
                 type="button"
+                aria-pressed={mobilePane === 'problem'}
                 onClick={(e) => {
                   e.stopPropagation();
                   setMobilePane('problem');
@@ -1609,6 +1617,7 @@ export function FurryLeetCode100Modal({
               </button>
               <button
                 type="button"
+                aria-pressed={mobilePane === 'editor'}
                 onClick={(e) => {
                   e.stopPropagation();
                   setMobilePane('editor');
@@ -1646,7 +1655,12 @@ export function FurryLeetCode100Modal({
                   }
                 }}
               >
-                <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[#cfc4b0] bg-[#f4eee2] shadow-lg">
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="热题 100 题单"
+                  className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[#cfc4b0] bg-[#f4eee2] shadow-lg"
+                >
                   <div className="flex items-center justify-between border-b border-[#dfd6c5] bg-[#ede5d5] px-3 py-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
                       <PixelUiIcon name="books" size={14} />
@@ -1789,6 +1803,8 @@ export function FurryLeetCode100Modal({
                       <button
                         type="button"
                         onClick={() => toggleStar(currentProblem.id)}
+                        aria-label="收藏本题"
+                        aria-pressed={isStarred}
                         className={`border p-1.5 transition-colors cursor-pointer ${
                           isStarred
                             ? 'border-[#d9c193] bg-[#f6ebd4] text-[#8c5a14]'
@@ -1810,6 +1826,7 @@ export function FurryLeetCode100Modal({
                             }
                           }}
                           className="p-1.5 text-[#5c5346] hover:bg-[#f1eadc] hover:text-[#1f1b16] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                          aria-label="上一题"
                           title="上一题"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" />
@@ -1832,6 +1849,7 @@ export function FurryLeetCode100Modal({
                             }
                           }}
                           className="border-l border-[#d8cebc] p-1.5 text-[#5c5346] hover:bg-[#f1eadc] hover:text-[#1f1b16] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                          aria-label="下一题"
                           title="下一题"
                         >
                           <ChevronRight className="h-3.5 w-3.5" />

@@ -2388,6 +2388,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                 soundEngine.playClick();
                 setShowRules((v) => !v);
               }}
+              aria-label="查看牌桌规则"
+              aria-pressed={showRules}
               className={`px-btn px-btn-icon ${showRules ? 'px-btn-accent' : ''}`}
               title="查看牌桌规则"
             >

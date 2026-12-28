@@ -73,6 +73,7 @@ import {
   MANOR_H,
   MANOR_W,
   STUDY_FIREBOX_RECT,
+  disposeSnowstormManorRendererCaches,
   getManorDoorRect,
   getManorHotspotRect,
   getManorMechanismRects,
@@ -687,6 +688,8 @@ export function SnowstormManorGame({
       setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
     };
   }, [clearTimers]);
+
+  useEffect(() => () => disposeSnowstormManorRendererCaches(), []);
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
@@ -4229,10 +4232,16 @@ export function SnowstormManorGame({
         {mobileMenuOpen && (
           <>
             <div
+              aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="快捷菜单"
+              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+            >
               {/* Narrative Cue + Death Count Badge */}
               <div className="px-card p-2">
                 <div className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
@@ -4491,6 +4500,7 @@ export function SnowstormManorGame({
               {leftExit && (
                 <button
                   type="button"
+                  aria-label={`前往${leftExit.label}`}
                   onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
                   className={`px-btn !h-8 !px-2 ${
                     recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
@@ -4504,6 +4514,7 @@ export function SnowstormManorGame({
               {rightExit && (
                 <button
                   type="button"
+                  aria-label={`前往${rightExit.label}`}
                   onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
                   className={`px-btn !h-8 !px-2 ${
                     recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''

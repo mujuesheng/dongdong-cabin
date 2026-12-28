@@ -238,14 +238,18 @@ export function stopMagicShopBardBgm(): void {
     bardWorldBgmUnsub = null;
   }
   if (activeBardAudio) {
+    const prevAudio = activeBardAudio;
+    activeBardAudio = null;
     try {
-      activeBardAudio.pause();
-      activeBardAudio.currentTime = 0;
+      prevAudio.pause();
+      prevAudio.currentTime = 0;
+      prevAudio.removeAttribute('src');
+      prevAudio.load();
     } catch {
       // ignore
     }
-    activeBardAudio = null;
   }
+  disposeBardMelodyAudio();
   worldBgmEngine.setExternalMute(false, 'rf_bard');
   broadcastBardStatus();
 }
@@ -302,13 +306,16 @@ export function startMagicShopBardBgm(songIdx?: number): void {
     bardWorldBgmUnsub = null;
   }
   if (activeBardAudio) {
+    const prevAudio = activeBardAudio;
+    activeBardAudio = null;
     try {
-      activeBardAudio.pause();
-      activeBardAudio.currentTime = 0;
+      prevAudio.pause();
+      prevAudio.currentTime = 0;
+      prevAudio.removeAttribute('src');
+      prevAudio.load();
     } catch {
       // ignore
     }
-    activeBardAudio = null;
   }
 
   try {

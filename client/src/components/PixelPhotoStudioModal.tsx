@@ -2451,7 +2451,7 @@ export function PixelPhotoStudioModal({
                               ))}
                             </span>
                           </div>
-                          <p className="text-[10px] leading-tight text-[#754a26] line-clamp-1">
+                          <p className="mt-0.5 text-[10px] leading-snug text-[#754a26] line-clamp-2">
                             {opt.desc}
                           </p>
                         </button>
@@ -2865,18 +2865,20 @@ export function PixelPhotoStudioModal({
               className="px-modal max-h-[90dvh] w-full max-w-2xl lg:h-[min(90dvh,640px)]"
             >
               <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="px-plate !py-0.5 !text-[11px] shrink-0">
-                    <PixelUiIcon name="map" size={11} />
-                    <span>{stripEmojiChars(lightboxPhoto.zoneLabel)}</span>
-                  </span>
-                  {lightboxPhoto.season && (
+                <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <span className="px-plate !py-0.5 !text-[11px] shrink-0">
-                      <PixelUiIcon name={lightboxPhoto.season} size={12} />
-                      <span>{getTownSeasonMeta(lightboxPhoto.season).label}</span>
+                      <PixelUiIcon name="map" size={11} />
+                      <span>{stripEmojiChars(lightboxPhoto.zoneLabel)}</span>
                     </span>
-                  )}
-                  <span className="text-sm font-black truncate text-[#fff3d1]">
+                    {lightboxPhoto.season && (
+                      <span className="px-plate !py-0.5 !text-[11px] shrink-0">
+                        <PixelUiIcon name={lightboxPhoto.season} size={12} />
+                        <span>{getTownSeasonMeta(lightboxPhoto.season).label}</span>
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs sm:text-sm font-black leading-snug line-clamp-2 sm:truncate text-[#fff3d1]">
                     {stripEmojiChars(lightboxPhoto.caption)}
                   </span>
                 </div>
@@ -2886,7 +2888,7 @@ export function PixelPhotoStudioModal({
                     soundEngine.playClick();
                     setLightboxPhoto(null);
                   }}
-                  className="px-close"
+                  className="px-close self-start sm:self-center"
                   aria-label="关闭大图预览"
                 >
                   <X className="w-4 h-4 stroke-[3]" />
@@ -2894,23 +2896,12 @@ export function PixelPhotoStudioModal({
               </div>
 
               <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-2.5 overflow-hidden">
-                <div
-                  className="relative flex min-h-[200px] w-full flex-1 items-center justify-center lg:min-h-0"
-                  style={{ containerType: 'size' }}
-                >
-                  <div
-                    className="overflow-hidden bg-black border-2 border-[#2a170b]"
-                    style={{
-                      width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
-                      aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                    }}
-                  >
-                    <img
-                      src={lightboxPhoto.imageDataUrl}
-                      alt={lightboxPhoto.caption}
-                      className="w-full h-full object-contain pixel-art block"
-                    />
-                  </div>
+                <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+                  <img
+                    src={lightboxPhoto.imageDataUrl}
+                    alt={lightboxPhoto.caption}
+                    className="block h-auto max-h-[58dvh] w-full max-w-[760px] object-contain border-2 border-[#2a170b] bg-black pixel-art lg:max-h-full lg:w-auto lg:max-w-full"
+                  />
                 </div>
 
                 <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">

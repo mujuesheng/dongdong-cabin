@@ -1222,6 +1222,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             </button>
             <button
               type="button"
+              aria-label="自动播放"
               aria-pressed={autoPlay}
               onClick={(e) => {
                 e.stopPropagation();

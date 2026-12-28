@@ -1312,6 +1312,7 @@ function PlayingCardView({
   style,
   onPointerDown,
   onPointerEnter,
+  onKeyToggle,
 }: {
   card: Card;
   selected?: boolean;
@@ -1322,6 +1323,7 @@ function PlayingCardView({
   style?: React.CSSProperties;
   onPointerDown?: () => void;
   onPointerEnter?: () => void;
+  onKeyToggle?: () => void;
 }) {
   const isJoker = card.suit === 'joker';
   const colorClass = card.isRed ? 'text-rose-600' : 'text-slate-900';
@@ -1389,6 +1391,7 @@ function PlayingCardView({
   return (
     <button
       type="button"
+      aria-pressed={selected}
       onPointerDown={(e) => {
         if (!interactive) return;
         e.preventDefault();
@@ -1397,6 +1400,13 @@ function PlayingCardView({
       onPointerEnter={() => {
         if (!interactive) return;
         onPointerEnter?.();
+      }}
+      onKeyDown={(e) => {
+        if (!interactive || e.repeat) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onKeyToggle?.();
+        }
       }}
       style={style}
       className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] ${
@@ -1785,7 +1795,7 @@ export function FurryLandlordModal({
     const activeBid = Math.max(1, m.highestBid);
     const playerIsLandlord = activeLandlord === 0;
     const roleMultiplier = playerIsLandlord ? 2 : 1;
-    const bombMultiplier = Math.pow(2, m.bombCount);
+    const bombMultiplier = Math.min(16, Math.pow(2, m.bombCount));
 
     let playerWon = false;
     let springMultiplier = 1;
@@ -1811,10 +1821,8 @@ export function FurryLandlordModal({
       m.baseStake * activeBid * bombMultiplier * springMultiplier * roleMultiplier;
     const coinsBefore = getTownHoneyCoins();
     const effectiveEntryCoins = Math.min(m.entryCoins, coinsBefore);
-    const isLowBalanceCapped = playerWon && effectiveEntryCoins < m.baseStake;
-    const winAmount = isLowBalanceCapped
-      ? Math.min(rawAmount, Math.max(15, effectiveEntryCoins))
-      : rawAmount;
+    const bankrollCap = Math.max(15, effectiveEntryCoins);
+    const winAmount = playerWon ? Math.min(rawAmount, bankrollCap) : rawAmount;
     const coinDelta = playerWon ? winAmount : -rawAmount;
 
     const credit = tryAddTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
@@ -1933,14 +1941,20 @@ export function FurryLandlordModal({
     }
   }, [open, clearTimers, settleForfeitIfActive, arena.baseStake]);
 
-  // Global pointer-up listener to end drag-select cleanly
+  // Global pointer-up / cancel / blur listener to end drag-select cleanly
   useEffect(() => {
     if (!open) return;
-    const handlePointerUp = () => {
+    const handlePointerEnd = () => {
       dragModeRef.current = null;
     };
-    window.addEventListener('pointerup', handlePointerUp);
-    return () => window.removeEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointerup', handlePointerEnd);
+    window.addEventListener('pointercancel', handlePointerEnd);
+    window.addEventListener('blur', handlePointerEnd);
+    return () => {
+      window.removeEventListener('pointerup', handlePointerEnd);
+      window.removeEventListener('pointercancel', handlePointerEnd);
+      window.removeEventListener('blur', handlePointerEnd);
+    };
   }, [open]);
 
   // Settle active match & cleanup timers on unmount
@@ -2174,7 +2188,7 @@ export function FurryLandlordModal({
         springType = 'antiSpring';
       }
 
-      const bombMultiplier = Math.pow(2, finalBombCount);
+      const bombMultiplier = Math.min(16, Math.pow(2, finalBombCount));
       const springMultiplier = springType !== 'none' ? 2 : 1;
       const roleMultiplier = playerIsLandlord ? 2 : 1;
 
@@ -2182,12 +2196,10 @@ export function FurryLandlordModal({
         arena.baseStake * activeBid * bombMultiplier * springMultiplier * roleMultiplier;
       const coinsBefore = getTownHoneyCoins();
       const effectiveEntryCoins = Math.min(activeMatchRef.current.entryCoins, coinsBefore);
-      const lowBalanceEntry = playerWon && effectiveEntryCoins < arena.baseStake;
-      const winCapLimit = lowBalanceEntry ? Math.max(15, effectiveEntryCoins) : null;
-      const lowBalanceCapped =
-        lowBalanceEntry && winCapLimit !== null && rawAmount > winCapLimit;
-      const winAmount =
-        lowBalanceCapped && winCapLimit !== null ? winCapLimit : rawAmount;
+      const bankrollCap = Math.max(15, effectiveEntryCoins);
+      const lowBalanceCapped = playerWon && rawAmount > bankrollCap;
+      const winCapLimit = lowBalanceCapped ? bankrollCap : null;
+      const winAmount = playerWon ? Math.min(rawAmount, bankrollCap) : rawAmount;
       const coinDelta = playerWon ? winAmount : -rawAmount;
 
       const credit = tryAddTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
@@ -2506,6 +2518,21 @@ export function FurryLandlordModal({
     }
     return generateLeadingPlays(playerHand);
   }, [phase, currentTurn, lastPlay, playerHand]);
+
+  const handleCardKeyToggle = (cardId: string) => {
+    if (phase !== 'playing') return;
+    dragModeRef.current = null;
+    soundEngine.playClick();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cardId)) {
+        next.delete(cardId);
+      } else {
+        next.add(cardId);
+      }
+      return next;
+    });
+  };
 
   const handleCardPointerDown = (cardId: string) => {
     if (phase !== 'playing') return;
@@ -3616,6 +3643,7 @@ export function FurryLandlordModal({
                       }}
                       onPointerDown={() => handleCardPointerDown(card.id)}
                       onPointerEnter={() => handleCardPointerEnter(card.id)}
+                      onKeyToggle={() => handleCardKeyToggle(card.id)}
                     />
                   ))}
                 </div>
@@ -3627,7 +3655,12 @@ export function FurryLandlordModal({
             {/* =============================================================== */}
             {phase === 'settled' && settlement && (
               <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#090814]/88 p-3">
-                <div className="stardew-wood my-auto w-full max-w-lg p-4 text-[#3d2210]">
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="斗地主对局结算"
+                  className="stardew-wood my-auto w-full max-w-lg p-4 text-[#3d2210]"
+                >
                   {/* Victory / Defeat Header */}
                   <div className="flex flex-col items-center text-center">
                     <div
@@ -3712,7 +3745,7 @@ export function FurryLandlordModal({
                       </div>
                       {settlement.lowBalanceCapped && settlement.winCapLimit !== null && (
                         <div className="flex justify-between text-amber-700">
-                          <span>低余额入场封顶保护</span>
+                          <span>按入局本金封顶（封顶防破产）</span>
                           <span className="inline-flex items-center gap-0.5">
                             <span>上限 +{settlement.winCapLimit}</span>
                             <PixelUiIcon name="honey" size={11} />

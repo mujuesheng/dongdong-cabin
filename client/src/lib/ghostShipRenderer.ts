@@ -224,6 +224,22 @@ function getBayerPattern(
   return pat;
 }
 
+/** Release cached offscreen moonlight mask and Bayer dither tiles to reclaim VRAM on unmount. */
+export function disposeGhostShipRendererCaches(): void {
+  if (cachedShipMask) {
+    cachedShipMask.width = 0;
+    cachedShipMask.height = 0;
+    cachedShipMask = null;
+  }
+  if (bayerPatternCache.size > 0) {
+    for (const entry of bayerPatternCache.values()) {
+      entry.tile.width = 0;
+      entry.tile.height = 0;
+    }
+    bayerPatternCache.clear();
+  }
+}
+
 // ============================================================================
 // Native 1280×720 Koi-Density Pixel Primitives & 5-Tone Color Ramps
 // ============================================================================

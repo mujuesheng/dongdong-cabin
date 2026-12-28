@@ -4931,6 +4931,16 @@ interface StageBackdropCacheEntry {
 const stageBackdropCache = new Map<StoryStageTheme, StageBackdropCacheEntry>();
 let stageBackdropLruSeq = 0;
 
+/** Release cached offscreen stage backdrop canvases to reclaim VRAM on unmount. */
+export function disposeStoryTheaterRendererCaches(): void {
+  for (const entry of stageBackdropCache.values()) {
+    entry.canvas.width = 0;
+    entry.canvas.height = 0;
+  }
+  stageBackdropCache.clear();
+  stageBackdropLruSeq = 0;
+}
+
 /**
  * Per-stage backdrop re-bake cadence:
  *  - 0 = pure static architectural base baked ONCE per contentKey (60 FPS live overlay handles motion)

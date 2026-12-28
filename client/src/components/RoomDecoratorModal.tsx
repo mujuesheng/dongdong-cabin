@@ -1050,15 +1050,18 @@ export function RoomDecoratorModal({
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#593318] sm:text-[11px]">
             <PixelUiIcon name="guide" size={12} />
             <span>
-              变动实时保存 · 单件与预设变动均支持撤销（
-              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
-                Ctrl+Z
-              </kbd>
-              ），按{' '}
-              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
-                Esc
-              </kbd>{' '}
-              退出全屏/关闭
+              变动实时保存 · <span className="hidden sm:inline">单件与预设变动均</span>支持撤销
+              <span className="hidden sm:inline">
+                （
+                <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
+                  Ctrl+Z
+                </kbd>
+                ），按{' '}
+                <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
+                  Esc
+                </kbd>{' '}
+                退出全屏/关闭
+              </span>
             </span>
           </span>
           <button

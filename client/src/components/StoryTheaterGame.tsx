@@ -39,6 +39,7 @@ import {
 import {
   STAGE_H,
   STAGE_W,
+  disposeStoryTheaterRendererCaches,
   getStoryEffectiveWalkBounds,
   renderStoryActorPreview,
   renderStoryStage,
@@ -625,6 +626,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       audioRef.current = null;
     };
   }, []);
+
+  useEffect(() => () => disposeStoryTheaterRendererCaches(), []);
 
   useEffect(() => {
     const player = audioRef.current;
@@ -2308,6 +2311,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return (
       <div
         ref={rootRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`《${book.title}》剧情剧场`}
         data-fullscreen-minigame="true"
         data-px-theme={pxTheme}
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
@@ -2494,6 +2500,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return (
       <div
         ref={rootRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`《${book.title}》剧情剧场`}
         data-fullscreen-minigame="true"
         data-px-theme={pxTheme}
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
@@ -2689,6 +2698,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   return (
     <div
       ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`《${book.title}》剧情剧场`}
       data-fullscreen-minigame="true"
       data-px-theme={pxTheme}
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0714] text-[var(--px-fg)] select-none"
@@ -3469,6 +3481,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         {mobileMenuOpen && (
           <>
             <div
+              aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onMouseDown={(e) => {
                 if (e.target === e.currentTarget) {
@@ -3476,7 +3489,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 }
               }}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="快捷菜单"
+              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs"
+            >
               {/* Current Act Status & System Note / Walk Hint */}
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
@@ -3631,6 +3649,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
                   <button
                     type="button"
+                    aria-label="自动播放"
                     aria-pressed={autoPlay}
                     onClick={(e) => {
                       e.currentTarget.blur();
@@ -3783,6 +3802,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              aria-label="自动播放"
               aria-pressed={autoPlay}
               data-active={autoPlay}
               onClick={(e) => {
@@ -3877,6 +3897,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   </span>
                   <button
                     type="button"
+                    aria-label="自动播放"
                     aria-pressed={autoPlay}
                     data-active={autoPlay}
                     onClick={(e) => {

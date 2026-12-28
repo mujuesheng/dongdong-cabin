@@ -428,6 +428,7 @@ export function PetCareModal({
   const [pantryDishes, setPantryDishes] = useState(() => getPantryDishList());
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [homemadeCooldownUntil, setHomemadeCooldownUntil] = useState<number>(0);
+  const homemadeCooldownUntilRef = useRef<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [dialogue, setDialogue] = useState<string>(
     `${pet.name}凑到脚边蹭了蹭，快来摸摸或喂小零食吧！`
@@ -596,6 +597,7 @@ export function PetCareModal({
       setCookingState(loadCookingState());
       setPantryDishes(getPantryDishList());
       setCoins(getTownHoneyCoins());
+      homemadeCooldownUntilRef.current = 0;
       setHomemadeCooldownUntil(0);
       setNowMs(Date.now());
       setTrickRefreshTick((n) => n + 1);
@@ -1141,7 +1143,11 @@ export function PetCareModal({
 
   const handleFeedHomemadeDish = (dish: CookingRecipeDef) => {
     const nowEpoch = Date.now();
-    const remainingMs = homemadeCooldownUntil - nowEpoch;
+    const effectiveCooldownUntil = Math.max(
+      homemadeCooldownUntil,
+      homemadeCooldownUntilRef.current
+    );
+    const remainingMs = effectiveCooldownUntil - nowEpoch;
     if (remainingMs > 0) {
       const waitSec = Math.ceil(remainingMs / 1000);
       soundEngine.playClick();
@@ -1161,6 +1167,10 @@ export function PetCareModal({
       showToast('warn', '亲手料理库存不足', emptyLine);
       return;
     }
+
+    const prevCooldownUntil = homemadeCooldownUntilRef.current;
+    const nextCooldown = nowEpoch + HOMEMADE_FEED_COOLDOWN_MS;
+    homemadeCooldownUntilRef.current = nextCooldown;
 
     const perfectCount = consumed.state.perfectCounts[dish.id] ?? 0;
     const xpGained = getHomemadeDishXp(dish, perfectCount);
@@ -1191,6 +1201,7 @@ export function PetCareModal({
       mood: 'ecstatic',
     });
     if (!petSaveRes.ok) {
+      homemadeCooldownUntilRef.current = prevCooldownUntil;
       restoreCookedPantryDish(dish.id, 1, restoreOpts);
       setCookingState(loadCookingState());
       setPantryDishes(getPantryDishList());
@@ -1208,6 +1219,7 @@ export function PetCareModal({
         skipArcadeMultiplier: true,
       });
       if (!credit.ok) {
+        homemadeCooldownUntilRef.current = prevCooldownUntil;
         trySavePetBondState(current);
         restoreCookedPantryDish(dish.id, 1, restoreOpts);
         setBondState(loadPetBondState());
@@ -1227,7 +1239,7 @@ export function PetCareModal({
     setBondState(petSaveRes.state);
     setCoins(nextCoins);
     setNowMs(nowEpoch);
-    setHomemadeCooldownUntil(nowEpoch + HOMEMADE_FEED_COOLDOWN_MS);
+    setHomemadeCooldownUntil(nextCooldown);
     bumpSessionStreak();
 
     const animNow = performance.now();

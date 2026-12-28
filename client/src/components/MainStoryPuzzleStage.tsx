@@ -392,6 +392,7 @@ const OscilloscopePuzzle: React.FC<{
               <button
                 type="button"
                 disabled={solved || ctrl.val <= 1}
+                aria-label={`减少${ctrl.label}`}
                 onClick={() =>
                   updateParam(
                     ctrl.set,
@@ -434,6 +435,7 @@ const OscilloscopePuzzle: React.FC<{
               <button
                 type="button"
                 disabled={solved || ctrl.val >= 9}
+                aria-label={`增加${ctrl.label}`}
                 onClick={() =>
                   updateParam(
                     ctrl.set,

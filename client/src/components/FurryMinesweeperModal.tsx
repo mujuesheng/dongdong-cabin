@@ -555,6 +555,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const nudgeTimerRef = useRef<number | null>(null);
   const radarTimerRef = useRef<number | null>(null);
+  const radarHintBusyRef = useRef<boolean>(false);
   const tipTimerRef = useRef<number | null>(null);
   const lossHitTimerRef = useRef<number | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1137,19 +1138,26 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     ]
   );
 
+  useEffect(() => {
+    radarHintBusyRef.current = false;
+  }, [board, status, freeHintsLeft]);
+
   const handleRadarHint = useCallback(() => {
+    if (radarHintBusyRef.current) return;
     if (status === 'won' || status === 'lost') return;
     if (status === 'ready') {
       soundEngine.playClick();
       showToastTip('首击必定安全，先随意点开一格再启用雷达吧！');
       return;
     }
+    radarHintBusyRef.current = true;
 
     const isFree = freeHintsLeft > 0;
     const currentCoins = getTownHoneyCoins();
     setCoins(currentCoins);
 
     if (!isFree && currentCoins < RADAR_HINT_COST) {
+      radarHintBusyRef.current = false;
       soundEngine.playHurt();
       showToastTip(`蜜罐币不足！安全雷达需要 ${RADAR_HINT_COST} 蜜罐币`);
       return;
@@ -1185,6 +1193,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         if (!isFree) {
           const spend = tryAddTownHoneyCoins(-RADAR_HINT_COST);
           if (!spend.ok) {
+            radarHintBusyRef.current = false;
             setCoins(spend.coins);
             soundEngine.playHurt();
             showToastTip('账本写入失败，安全雷达扣费已取消，请稍后再试！');
@@ -1209,6 +1218,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         showToastTip('雷达发现了一枚误插的小旗，已帮你移除！');
         return;
       }
+      radarHintBusyRef.current = false;
       soundEngine.playClick();
       showToastTip('所有地雷都已经精准标记好啦，直接翻开剩余安全格吧！');
       return;
@@ -1217,6 +1227,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     if (!isFree) {
       const spend = tryAddTownHoneyCoins(-RADAR_HINT_COST);
       if (!spend.ok) {
+        radarHintBusyRef.current = false;
         setCoins(spend.coins);
         soundEngine.playHurt();
         showToastTip('账本写入失败，安全雷达扣费已取消，请稍后再试！');

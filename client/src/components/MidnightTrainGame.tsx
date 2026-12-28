@@ -58,6 +58,7 @@ import {
   TRAIN_H,
   TRAIN_SPECIAL_RECTS,
   TRAIN_W,
+  disposeAnomalyTrainRendererCaches,
   renderAnomalyTrainCarriage,
   type TrainRect,
   type TrainRenderState,
@@ -663,6 +664,8 @@ export function MidnightTrainGame({
       setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
     };
   }, [clearTimers]);
+
+  useEffect(() => () => disposeAnomalyTrainRendererCaches(), []);
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
@@ -3997,10 +4000,16 @@ export function MidnightTrainGame({
         {mobileMenuOpen && (
           <>
             <div
+              aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="px-float-drawer fixed top-9 right-2 z-50 max-h-[calc(100%-44px)] w-[min(340px,calc(100%-16px))] overflow-y-auto p-2 text-xs">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="快捷菜单"
+              className="px-float-drawer fixed top-9 right-2 z-50 max-h-[calc(100%-44px)] w-[min(340px,calc(100%-16px))] overflow-y-auto p-2 text-xs"
+            >
               {/* Current Carriage Status & Objective Cue */}
               <div className="px-card mb-1.5 px-2 py-1 text-[10px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">

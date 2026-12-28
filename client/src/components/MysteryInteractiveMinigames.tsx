@@ -2676,6 +2676,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                   <button
                     type="button"
                     onClick={() => spinDigit(idx, 1)}
+                    aria-label={`第 ${idx + 1} 位密码加 1`}
                     className="w-12 h-8 rounded-t-xl bg-amber-950/80 hover:bg-amber-900/80 border border-amber-500/40 text-amber-200 text-xs font-bold active:scale-95"
                   >
                     ▲
@@ -2717,6 +2718,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                   <button
                     type="button"
                     onClick={() => spinDigit(idx, -1)}
+                    aria-label={`第 ${idx + 1} 位密码减 1`}
                     className="w-12 h-8 rounded-b-xl bg-amber-950/80 hover:bg-amber-900/80 border border-amber-500/40 text-amber-200 text-xs font-bold active:scale-95"
                   >
                     ▼
@@ -6094,6 +6096,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                     <button
                       type="button"
                       onClick={() => updateFader(idx, val - 8)}
+                      aria-label={`降低第 ${idx + 1} 路推子数值`}
                       className="w-7 h-6 rounded bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-bold active:scale-95"
                     >
                       −
@@ -6101,6 +6104,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                     <button
                       type="button"
                       onClick={() => updateFader(idx, val + 8)}
+                      aria-label={`提高第 ${idx + 1} 路推子数值`}
                       className="w-7 h-6 rounded bg-[var(--px-badge-bg)] hover:brightness-115 border border-[var(--px-card-border)] text-[var(--px-fg)] text-xs font-bold active:scale-95"
                     >
                       +

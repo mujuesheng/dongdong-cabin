@@ -452,7 +452,9 @@ class PixelSoundEngine {
     if (typeof window !== 'undefined') {
       const safeMs = Math.max(80, Math.ceil(fallbackDelaySec * 1000));
       fallbackTimer = window.setTimeout(() => {
+        const id = fallbackTimer;
         fallbackTimer = null;
+        if (id !== null) this.synthVoiceTimers.delete(id);
         release();
       }, safeMs);
       this.synthVoiceTimers.add(fallbackTimer);

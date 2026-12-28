@@ -511,6 +511,7 @@ export function TownJukeboxModal({
     };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     const progressTimer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const latest = bgmStatusRef.current;
       if (Boolean((latest as { paused?: boolean }).paused)) return;
       setProgress(worldBgmEngine.getPlaybackProgress());
@@ -1085,19 +1086,55 @@ export function TownJukeboxModal({
   // Continuous 60fps animation loop only when reduced-motion is NOT active
   useEffect(() => {
     if (!open || reducedMotion) return;
+    let mounted = true;
     let rafId = 0;
     let lastTs = performance.now();
 
     const drawFrame = (now: number) => {
+      if (!mounted || (typeof document !== 'undefined' && document.hidden)) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       renderJukeboxFrame(now, dt, false);
-      rafId = window.requestAnimationFrame(drawFrame);
+      if (mounted && !(typeof document !== 'undefined' && document.hidden)) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      } else {
+        rafId = 0;
+      }
     };
 
-    rafId = window.requestAnimationFrame(drawFrame);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    if (!(typeof document !== 'undefined' && document.hidden)) {
+      rafId = window.requestAnimationFrame(drawFrame);
+    }
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      mounted = false;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
   }, [open, reducedMotion, renderJukeboxFrame]);
 

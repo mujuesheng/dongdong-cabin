@@ -2380,6 +2380,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                             <button
                               type="button"
                               onClick={() => handleC2ClearSlot(slotIdx)}
+                              aria-label={`第 ${slotIdx + 1} 号符文槽${val !== null ? '，点击清空' : '（空）'}`}
                               className={`flex h-11 w-11 sm:h-13 sm:w-13 items-center justify-center border-2 text-2xl transition cursor-pointer ${
                                 val !== null
                                   ? 'border-[#b45309] bg-[#fef3c7] hover:bg-[#fee2e2]'
@@ -2580,6 +2581,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                         key={idx}
                         type="button"
                         onClick={() => handleC4RotateTile(idx)}
+                        aria-label={`旋转水渠管道格子 #${idx + 1}${isWet ? '（已通水）' : ''}`}
                         className={`relative flex h-[72px] w-[72px] items-center justify-center border-2 transition-all active:scale-95 cursor-pointer sm:h-[78px] sm:w-[78px] ${
                           isWet
                             ? 'border-[#0369a1] bg-[#dceff6]'

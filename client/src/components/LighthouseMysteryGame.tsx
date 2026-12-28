@@ -4325,10 +4325,16 @@ export function LighthouseMysteryGame({
         {mobileMenuOpen && (
           <>
             <div
+              aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="快捷菜单"
+              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+            >
               {/* Group 1: Narrative Cue & Death Count */}
               <div className="px-card space-y-1.5 p-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">

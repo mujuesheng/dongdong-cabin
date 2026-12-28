@@ -1299,7 +1299,7 @@ export function FurryArcadeHubModal({
                 ref={toolbarRef}
                 className="no-scrollbar flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:overflow-x-auto [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1"
               >
-                <div className="flex items-center gap-1 overflow-x-auto [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:overflow-visible">
+                <div className="flex flex-wrap items-center gap-1 [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:flex-nowrap">
                   {ARCADE_CATEGORIES.map((cat) => {
                     const isActive = activeCat === cat.id;
                     const count =

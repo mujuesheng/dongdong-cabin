@@ -1807,7 +1807,7 @@ export function FurryGaokaoAcademyModal({
         {/* ==================== EDITORIAL SURFACE (WARM PAPER WORKSPACE) ==================== */}
         <div className="editorial-surface min-h-0 flex-1 flex flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ROW 2: Clean Underline Mode Tabs + Quiet View Switcher */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 sm:px-4">
             <div
               role="tablist"
               aria-label="高考学院模式切换"
@@ -1839,7 +1839,7 @@ export function FurryGaokaoAcademyModal({
                 if (nextId !== 'wrong') setWrongBattleActive(false);
                 modeTabRefs.current[nextIdx]?.focus({ preventScroll: true });
               }}
-              className="flex items-center gap-5 overflow-x-auto"
+              className="flex items-center gap-2.5 sm:gap-5 overflow-x-auto"
             >
               {(
                 [
@@ -1875,7 +1875,7 @@ export function FurryGaokaoAcademyModal({
                       setChapterDrawerOpen(false);
                       if (tab.id !== 'wrong') setWrongBattleActive(false);
                     }}
-                    className={`shrink-0 inline-flex items-center gap-1.5 border-b-2 py-2 text-[13px] transition-colors cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 border-b-2 py-2 text-xs sm:text-[13px] transition-colors cursor-pointer ${
                       active
                         ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
                         : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
@@ -1915,6 +1915,7 @@ export function FurryGaokaoAcademyModal({
                     <button
                       key={mode.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         soundEngine.playClick();
                         setViewMode(mode.id);
@@ -1941,7 +1942,7 @@ export function FurryGaokaoAcademyModal({
             <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
               {/* Subject Underline Strip + Collapsible Chapter Picker */}
               <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5">
-                <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+                <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2">
                   {SUBJECT_LIST.map((sub) => {
                     const active = sub.id === selectedSubjectId;
                     const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
@@ -1950,6 +1951,7 @@ export function FurryGaokaoAcademyModal({
                       <button
                         key={sub.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => handleSelectSubject(sub.id)}
                         className={`shrink-0 inline-flex items-baseline gap-1.5 px-2.5 py-1 text-[13px] transition-colors cursor-pointer ${
                           active
@@ -1970,6 +1972,7 @@ export function FurryGaokaoAcademyModal({
                 <div className="flex items-center gap-1.5 min-w-0">
                   <button
                     type="button"
+                    aria-expanded={chapterDrawerOpen}
                     onClick={() => {
                       soundEngine.playClick();
                       setChapterDrawerOpen((v) => !v);
@@ -2018,6 +2021,7 @@ export function FurryGaokaoAcademyModal({
                   <div className="inline-flex lg:hidden border border-[#d8cebc] bg-[#fffdf8] shrink-0 text-xs">
                     <button
                       type="button"
+                      aria-pressed={mobilePane === 'lesson'}
                       onClick={() => {
                         soundEngine.playClick();
                         setMobilePane('lesson');
@@ -2032,6 +2036,7 @@ export function FurryGaokaoAcademyModal({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={mobilePane === 'quiz'}
                       onClick={() => {
                         soundEngine.playClick();
                         setMobilePane('quiz');

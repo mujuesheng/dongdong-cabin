@@ -2252,6 +2252,7 @@ export function PomodoroStudyModal({
                     <button
                       key={preset.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => handleSelectPreset(preset.id)}
                       data-active={selected ? 'true' : undefined}
                       className={`px-btn min-h-0 w-full justify-between px-2 py-1 text-left text-[11px] ${
@@ -2433,6 +2434,7 @@ export function PomodoroStudyModal({
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => handleSelectAmbient(opt.id)}
                       data-active={active ? 'true' : undefined}
                       className={`flex cursor-pointer flex-col border-2 px-2 py-1 text-left transition-all ${

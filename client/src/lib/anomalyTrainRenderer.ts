@@ -182,6 +182,15 @@ function getLightMaskCanvas(): HTMLCanvasElement | null {
   return cachedLightMask;
 }
 
+/** Release cached offscreen light mask canvas to reclaim VRAM on unmount. */
+export function disposeAnomalyTrainRendererCaches(): void {
+  if (cachedLightMask) {
+    cachedLightMask.width = 0;
+    cachedLightMask.height = 0;
+    cachedLightMask = null;
+  }
+}
+
 // ============================================================================
 // Micro-Pixel Art Helpers (Layered Alpha Lighting)
 // ============================================================================

@@ -254,6 +254,15 @@ function getManorMaskCanvas(): HTMLCanvasElement | null {
   return cachedManorMask;
 }
 
+/** Release cached offscreen darkness mask canvas to reclaim VRAM on unmount. */
+export function disposeSnowstormManorRendererCaches(): void {
+  if (cachedManorMask) {
+    cachedManorMask.width = 0;
+    cachedManorMask.height = 0;
+    cachedManorMask = null;
+  }
+}
+
 // ============================================================================
 // Unified Town-Grade 72×96 NPC Sprite Mapping
 // ============================================================================

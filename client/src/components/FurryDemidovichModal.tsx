@@ -1437,6 +1437,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <div className="flex flex-wrap gap-1">
                   <button
                     type="button"
+                    aria-pressed={selectedChapter === 'all'}
                     onClick={() => {
                       soundEngine.playClick();
                       setSelectedChapter('all');
@@ -1456,6 +1457,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       <button
                         key={ch.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => {
                           soundEngine.playClick();
                           setSelectedChapter(ch.id);
@@ -1498,6 +1500,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       <button
                         key={id}
                         type="button"
+                        aria-pressed={statusFilter === id}
                         onClick={() => setStatusFilter(id)}
                         className={`px-1.5 py-0.5 text-[11px] transition-colors cursor-pointer ${
                           statusFilter === id

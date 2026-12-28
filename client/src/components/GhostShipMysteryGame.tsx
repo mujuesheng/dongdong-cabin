@@ -85,6 +85,7 @@ import {
   getShipFloorY,
   SHIP_H,
   SHIP_W,
+  disposeGhostShipRendererCaches,
   renderGhostShipDeck,
   type GhostShipHatchIndicator,
   type GhostShipRenderActor,
@@ -946,6 +947,8 @@ export function GhostShipMysteryGame({
       setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
     };
   }, [clearTimers]);
+
+  useEffect(() => () => disposeGhostShipRendererCaches(), []);
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
@@ -4089,10 +4092,16 @@ export function GhostShipMysteryGame({
         {mobileMenuOpen && (
           <>
             <div
+              aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="快捷菜单"
+              className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs"
+            >
               {/* Current Narrative Cue & Death Codex Status */}
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
@@ -4426,6 +4435,7 @@ export function GhostShipMysteryGame({
               {leftExit && (
                 <button
                   type="button"
+                  aria-label={`前往${leftExit.label}`}
                   onClick={() => enterDeck(leftExit.targetDeck, { fromSide: 'left' })}
                   className={`px-btn !h-8 !px-2 !text-[10px] ${
                     showWayfinder && wayfinderInfo.doorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
@@ -4438,6 +4448,11 @@ export function GhostShipMysteryGame({
               {rightExit && (
                 <button
                   type="button"
+                  aria-label={
+                    rightExit.requiresVaultUnlock && !vaultUnlocked
+                      ? `${rightExit.label}（未解锁）`
+                      : `前往${rightExit.label}`
+                  }
                   onClick={() => enterDeck(rightExit.targetDeck, { fromSide: 'right' })}
                   className={`px-btn !h-8 !px-2 !text-[10px] ${
                     rightExit.requiresVaultUnlock && !vaultUnlocked

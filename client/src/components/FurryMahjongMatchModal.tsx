@@ -2498,6 +2498,12 @@ export function FurryMahjongMatchModal({
                   key={tile.tileId}
                   type="button"
                   onClick={() => handleTileClick(tile)}
+                  aria-label={
+                    isFree
+                      ? `${kind.label}（可选择）`
+                      : `${kind.label}（被上方或左右压住）`
+                  }
+                  aria-pressed={isSelected}
                   title={
                     isFree
                       ? `${kind.label}（可选择）`
@@ -2600,7 +2606,12 @@ export function FurryMahjongMatchModal({
           {/* Deadlock Overlay (when 0 shuffles left) */}
           {status === 'deadlock' && (
             <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
-              <div className="px-modal w-full max-w-sm p-5 text-center">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="牌局死局提示"
+                className="px-modal w-full max-w-sm p-5 text-center"
+              >
                 <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-rose-400/70 bg-rose-950">
                   <PixelUiIcon name="warning" size={24} />
                 </div>
@@ -2626,7 +2637,12 @@ export function FurryMahjongMatchModal({
           {/* Victory Celebration Overlay */}
           {status === 'won' && victory && (
             <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
-              <div className="px-modal w-full max-w-md p-5 text-center">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="牌阵清空胜利结算"
+                className="px-modal w-full max-w-md p-5 text-center"
+              >
                 <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-3xl text-slate-950">
                   <Crown className="h-8 w-8" />
                 </div>
