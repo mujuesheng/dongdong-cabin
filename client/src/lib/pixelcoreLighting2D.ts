@@ -273,23 +273,38 @@ export function drawPixelcoreLightPool(
   pool: PixelcoreLightPool,
   timeSec: number
 ): void {
+  if (
+    !Number.isFinite(pool.x) ||
+    !Number.isFinite(pool.y) ||
+    !Number.isFinite(pool.radius) ||
+    !Number.isFinite(pool.intensity) ||
+    pool.intensity <= 0
+  ) {
+    return;
+  }
   const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
-  const aspect = pool.aspect ?? 0.68;
-  const seed = pool.seed ?? pool.x * 0.13 + pool.y * 0.29;
+  const rawAspect = pool.aspect ?? 0.68;
+  const aspect = Math.min(4.0, Math.max(0.1, Number.isFinite(rawAspect) ? rawAspect : 0.68));
+  const rawSeed = pool.seed ?? pool.x * 0.13 + pool.y * 0.29;
+  const seed = Number.isFinite(rawSeed) ? rawSeed : 0;
+  const flickerAmp =
+    typeof pool.flicker === 'number' && Number.isFinite(pool.flicker) && pool.flicker > 0
+      ? pool.flicker
+      : 0;
   const reducedMotion = isPixelcoreReducedMotion();
   let flick = 1;
-  if (!reducedMotion && pool.flicker && pool.flicker > 0) {
+  if (!reducedMotion && flickerAmp > 0) {
     const wave =
       Math.sin(safeTimeSec * 6.7 + seed * 3.1) * 0.55 +
       Math.sin(safeTimeSec * 14.3 + seed * 7.7) * 0.3 +
       Math.cos(safeTimeSec * 2.3 + seed) * 0.15;
-    flick = Math.max(0.45, 1 + wave * pool.flicker);
+    flick = Math.max(0.45, 1 + wave * flickerAmp);
   }
 
   const baseAlpha = Math.min(0.65, Math.max(0.01, pool.intensity * flick));
   const cx = Math.round(pool.x);
   const cy = Math.round(pool.y);
-  const r = Math.max(8, Math.round(pool.radius));
+  const r = Math.min(512, Math.max(8, Math.round(pool.radius)));
 
   const sprite = getOrBuildLightPoolSprite(
     r,
@@ -332,8 +347,20 @@ export function drawPixelcoreVolumetricShaft(
   shaft: PixelcoreVolumetricShaft,
   timeSec: number
 ): void {
+  if (
+    !Number.isFinite(shaft.x) ||
+    !Number.isFinite(shaft.y) ||
+    !Number.isFinite(shaft.width) ||
+    !Number.isFinite(shaft.height) ||
+    !Number.isFinite(shaft.slantX) ||
+    !Number.isFinite(shaft.alpha) ||
+    shaft.alpha <= 0
+  ) {
+    return;
+  }
   const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
-  const seed = shaft.seed ?? shaft.x * 0.37 + shaft.y * 0.19;
+  const rawSeed = shaft.seed ?? shaft.x * 0.37 + shaft.y * 0.19;
+  const seed = Number.isFinite(rawSeed) ? rawSeed : 0;
   const reducedMotion = isPixelcoreReducedMotion();
   const effectiveTime = reducedMotion ? 0 : safeTimeSec;
   const pulse = reducedMotion ? 0.96 : 0.92 + 0.08 * Math.sin(effectiveTime * 0.9 + seed);
@@ -385,7 +412,10 @@ export function drawPixelcoreVolumetricShaft(
   }
 
   // Drifting 2px emissive light motes strictly inside the volumetric beam
-  const moteCount = shaft.motes ?? 6;
+  const rawMotes = shaft.motes ?? 6;
+  const moteCount = Number.isFinite(rawMotes)
+    ? Math.min(64, Math.max(0, Math.round(rawMotes)))
+    : 6;
   for (let i = 0; i < moteCount; i++) {
     const u = (hash01(seed + i * 17.3) + effectiveTime * (0.04 + (i % 3) * 0.015)) % 1;
     const v = 0.1 + hash01(seed + i * 31.7) * 0.8;
@@ -512,97 +542,126 @@ export function applyPixelcoreSceneLighting(
   timeSec: number,
   preset: PixelcoreLightingPreset
 ): void {
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
   const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 1. Post-process full-width crevice seams intentionally omitted:
-  //    `applyPixelcoreSceneLighting` runs on top of characters, pets, and furniture,
-  //    so drawing horizontal dark bands here sliced visibly across foreground sprites
-  //    at y ≈ 197..258 across indoor rooms, story theaters, landmarks, and mystery scenes.
-  //    Scene background renderers already draw wall-floor baseboards beneath actors.
+    // 1. Post-process full-width crevice seams intentionally omitted:
+    //    `applyPixelcoreSceneLighting` runs on top of characters, pets, and furniture,
+    //    so drawing horizontal dark bands here sliced visibly across foreground sprites
+    //    at y ≈ 197..258 across indoor rooms, story theaters, landmarks, and mystery scenes.
+    //    Scene background renderers already draw wall-floor baseboards beneath actors.
 
-  // 2. Unified Cool-Indigo / Plum Atmospheric Shade ("darkness with pools, not murk")
-  if (preset.ambientAlpha && preset.ambientAlpha > 0.005) {
-    const rgb = preset.ambientRgb ?? '14, 16, 38';
-    ctx.fillStyle = `rgba(${rgb}, ${preset.ambientAlpha.toFixed(3)})`;
-    ctx.fillRect(0, 0, w, h);
-  }
-
-  // 3. Stepped Edge Depth Vignette (crisp 3-band pixel border framing, zero muddy smooth gradients)
-  if (preset.edgeVignetteAlpha && preset.edgeVignetteAlpha > 0.005) {
-    const vRgb = preset.edgeVignetteRgb ?? '10, 9, 22';
-    const va = preset.edgeVignetteAlpha;
-    const bandH1 = Math.max(8, Math.round(h * 0.06));
-    const bandH2 = Math.max(16, Math.round(h * 0.13));
-    const bandW1 = Math.max(8, Math.round(w * 0.035));
-    // Top & bottom stepped shadow bands
-    ctx.fillStyle = `rgba(${vRgb}, ${(va * 0.62).toFixed(3)})`;
-    ctx.fillRect(0, 0, w, bandH1);
-    ctx.fillRect(0, h - bandH1, w, bandH1);
-    ctx.fillStyle = `rgba(${vRgb}, ${(va * 0.3).toFixed(3)})`;
-    ctx.fillRect(0, bandH1, w, bandH2 - bandH1);
-    ctx.fillRect(0, h - bandH2, w, bandH2 - bandH1);
-    // Left & right slim framing bands
-    ctx.fillStyle = `rgba(${vRgb}, ${(va * 0.42).toFixed(3)})`;
-    ctx.fillRect(0, 0, bandW1, h);
-    ctx.fillRect(w - bandW1, 0, bandW1, h);
-  }
-
-  // 4. Additive Practical Light Pools, Volumetric Shafts & Specular Floor Bounce
-  const hasAdditive =
-    (preset.pools && preset.pools.length > 0) ||
-    (preset.shafts && preset.shafts.length > 0) ||
-    (preset.speculars && preset.speculars.length > 0);
-
-  if (hasAdditive) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-
-    if (preset.shafts) {
-      for (const shaft of preset.shafts) {
-        drawPixelcoreVolumetricShaft(ctx, shaft, safeTimeSec);
-      }
+    // 2. Unified Cool-Indigo / Plum Atmospheric Shade ("darkness with pools, not murk")
+    if (
+      typeof preset.ambientAlpha === 'number' &&
+      Number.isFinite(preset.ambientAlpha) &&
+      preset.ambientAlpha > 0.005
+    ) {
+      const rgb = preset.ambientRgb ?? '14, 16, 38';
+      ctx.fillStyle = `rgba(${rgb}, ${preset.ambientAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
     }
 
-    if (preset.pools) {
-      for (const pool of preset.pools) {
-        drawPixelcoreLightPool(ctx, pool, safeTimeSec);
-      }
+    // 3. Stepped Edge Depth Vignette (crisp 3-band pixel border framing, zero muddy smooth gradients)
+    if (
+      typeof preset.edgeVignetteAlpha === 'number' &&
+      Number.isFinite(preset.edgeVignetteAlpha) &&
+      preset.edgeVignetteAlpha > 0.005
+    ) {
+      const vRgb = preset.edgeVignetteRgb ?? '10, 9, 22';
+      const va = preset.edgeVignetteAlpha;
+      const bandH1 = Math.max(8, Math.round(h * 0.06));
+      const bandH2 = Math.max(16, Math.round(h * 0.13));
+      const bandW1 = Math.max(8, Math.round(w * 0.035));
+      // Top & bottom stepped shadow bands
+      ctx.fillStyle = `rgba(${vRgb}, ${(va * 0.62).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, bandH1);
+      ctx.fillRect(0, h - bandH1, w, bandH1);
+      ctx.fillStyle = `rgba(${vRgb}, ${(va * 0.3).toFixed(3)})`;
+      ctx.fillRect(0, bandH1, w, bandH2 - bandH1);
+      ctx.fillRect(0, h - bandH2, w, bandH2 - bandH1);
+      // Left & right slim framing bands
+      ctx.fillStyle = `rgba(${vRgb}, ${(va * 0.42).toFixed(3)})`;
+      ctx.fillRect(0, 0, bandW1, h);
+      ctx.fillRect(w - bandW1, 0, bandW1, h);
     }
 
-    if (preset.speculars) {
-      const reducedMotion = isPixelcoreReducedMotion();
-      for (const sp of preset.speculars) {
-        const seed = sp.seed ?? sp.x * 0.17;
-        const shimmer = reducedMotion ? 0.88 : 0.8 + 0.2 * Math.sin(safeTimeSec * 2.6 + seed);
-        const rows = Math.max(2, Math.min(5, Math.floor(sp.height / 4)));
-        for (let r = 0; r < rows; r++) {
-          const frac = r / Math.max(1, rows - 1);
-          const rw = Math.round(sp.width * (1 - frac * 0.42));
-          const jitterX = reducedMotion ? 0 : Math.sin(safeTimeSec * 1.8 + r * 2.1 + seed) * 2;
-          const rx = Math.round(sp.x - rw * 0.5 + jitterX);
-          const ry = Math.round(sp.y + frac * sp.height);
-          const ra = sp.alpha * (1 - frac * 0.45) * shimmer;
-          ctx.fillStyle = `rgba(${sp.rgb}, ${ra.toFixed(3)})`;
-          ctx.fillRect(rx, ry, rw, 2);
+    // 4. Additive Practical Light Pools, Volumetric Shafts & Specular Floor Bounce
+    const hasAdditive =
+      (preset.pools && preset.pools.length > 0) ||
+      (preset.shafts && preset.shafts.length > 0) ||
+      (preset.speculars && preset.speculars.length > 0);
+
+    if (hasAdditive) {
+      ctx.save();
+      try {
+        ctx.globalCompositeOperation = 'lighter';
+
+        if (preset.shafts) {
+          for (const shaft of preset.shafts) {
+            drawPixelcoreVolumetricShaft(ctx, shaft, safeTimeSec);
+          }
         }
+
+        if (preset.pools) {
+          for (const pool of preset.pools) {
+            drawPixelcoreLightPool(ctx, pool, safeTimeSec);
+          }
+        }
+
+        if (preset.speculars) {
+          const reducedMotion = isPixelcoreReducedMotion();
+          for (const sp of preset.speculars) {
+            if (
+              !Number.isFinite(sp.x) ||
+              !Number.isFinite(sp.y) ||
+              !Number.isFinite(sp.width) ||
+              !Number.isFinite(sp.height) ||
+              !Number.isFinite(sp.alpha) ||
+              sp.alpha <= 0
+            ) {
+              continue;
+            }
+            const rawSeed = sp.seed ?? sp.x * 0.17;
+            const seed = Number.isFinite(rawSeed) ? rawSeed : 0;
+            const shimmer = reducedMotion ? 0.88 : 0.8 + 0.2 * Math.sin(safeTimeSec * 2.6 + seed);
+            const rows = Math.max(2, Math.min(5, Math.floor(sp.height / 4)));
+            for (let r = 0; r < rows; r++) {
+              const frac = r / Math.max(1, rows - 1);
+              const rw = Math.round(sp.width * (1 - frac * 0.42));
+              const jitterX = reducedMotion ? 0 : Math.sin(safeTimeSec * 1.8 + r * 2.1 + seed) * 2;
+              const rx = Math.round(sp.x - rw * 0.5 + jitterX);
+              const ry = Math.round(sp.y + frac * sp.height);
+              const ra = sp.alpha * (1 - frac * 0.45) * shimmer;
+              ctx.fillStyle = `rgba(${sp.rgb}, ${ra.toFixed(3)})`;
+              ctx.fillRect(rx, ry, rw, 2);
+            }
+          }
+        }
+      } finally {
+        ctx.restore();
       }
     }
 
+    // 5. Optional Unified Warm/Cool Palette Glaze
+    if (
+      preset.gradeRgb &&
+      typeof preset.gradeAlpha === 'number' &&
+      Number.isFinite(preset.gradeAlpha) &&
+      preset.gradeAlpha > 0.003
+    ) {
+      ctx.fillStyle = `rgba(${preset.gradeRgb}, ${preset.gradeAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 6. Subtle Asymmetric Broken Foreground Corner Silhouettes
+    if (preset.framing && preset.framing !== 'none') {
+      drawCornerFraming(ctx, w, h, preset.framing, preset.framingColor ?? '#0d0b18');
+    }
+  } finally {
     ctx.restore();
   }
-
-  // 5. Optional Unified Warm/Cool Palette Glaze
-  if (preset.gradeRgb && preset.gradeAlpha && preset.gradeAlpha > 0.003) {
-    ctx.fillStyle = `rgba(${preset.gradeRgb}, ${preset.gradeAlpha.toFixed(3)})`;
-    ctx.fillRect(0, 0, w, h);
-  }
-
-  // 6. Subtle Asymmetric Broken Foreground Corner Silhouettes
-  if (preset.framing && preset.framing !== 'none') {
-    drawCornerFraming(ctx, w, h, preset.framing, preset.framingColor ?? '#0d0b18');
-  }
-
-  ctx.restore();
 }

@@ -1001,6 +1001,14 @@ const LIVING_MIX_SLOT_RECTS: readonly (readonly [keyof RoomDecorConfig, number, 
 const livingMixPlateCache = new Map<string, HTMLCanvasElement>();
 const MAX_LIVING_MIX_PLATES = 4;
 
+export function clearLivingMixPlateCache(): void {
+  for (const canvas of livingMixPlateCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  livingMixPlateCache.clear();
+}
+
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
   ctx.imageSmoothingEnabled = false;
   const indoorFxTimeMs = (s.reducedMotion ?? isPixelcoreReducedMotion()) ? 0 : s.timeMs;

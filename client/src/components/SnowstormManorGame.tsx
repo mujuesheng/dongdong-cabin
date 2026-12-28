@@ -365,7 +365,9 @@ export function SnowstormManorGame({
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
   const [showHints, setShowHints] = useState(false);
   const [showWayfinder, setShowWayfinder] = useState(true);
-  const [rhymeCipherSolved, setRhymeCipherSolved] = useState(false);
+  const [rhymeCipherSolved, setRhymeCipherSolved] = useState(
+    () => loadSnowstormManorSave().completedMinigames.includes('manor_rhyme_cipher')
+  );
   const [bookshelfPulled, setBookshelfPulled] = useState(false);
   const [caskPulled, setCaskPulled] = useState(
     () => loadSnowstormManorSave().discoveredClues.includes('clue_hollow_cask')
@@ -1017,7 +1019,7 @@ export function SnowstormManorGame({
           initialMinigames.includes('manor_radio_tuner') ||
           initialMinigames.includes('manor_clock_deduction'));
       const isCaskOpen = initialClues.includes('clue_hollow_cask');
-      const isRhymeSolved = initialMinigames.includes('manor_rhyme_cipher');
+      const isRhymeSolved = loaded.completedMinigames.includes('manor_rhyme_cipher');
       rhymeCipherSolvedRef.current = isRhymeSolved;
       setRhymeCipherSolved(isRhymeSolved);
       hintPulseUntilRef.current = 0;
@@ -1834,6 +1836,15 @@ export function SnowstormManorGame({
     sessionTestimoniesRef.current = freshSave.collectedTestimonies;
     setCompletedMinigames(freshSave.completedMinigames);
     completedMinigamesRef.current = freshSave.completedMinigames;
+    const nextRhymeSolved = freshSave.completedMinigames.includes('manor_rhyme_cipher');
+    setRhymeCipherSolved(nextRhymeSolved);
+    rhymeCipherSolvedRef.current = nextRhymeSolved;
+    const nextBookshelfPulled =
+      freshSave.discoveredClues.includes('clue_study_draft') ||
+      freshSave.completedMinigames.includes('manor_radio_tuner') ||
+      freshSave.completedMinigames.includes('manor_clock_deduction');
+    setBookshelfPulled(nextBookshelfPulled);
+    bookshelfPulledRef.current = nextBookshelfPulled;
     const nextCaskPulled = freshSave.discoveredClues.includes('clue_hollow_cask');
     setCaskPulled(nextCaskPulled);
     caskPulledRef.current = nextCaskPulled;

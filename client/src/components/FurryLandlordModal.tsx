@@ -3134,16 +3134,25 @@ export function FurryLandlordModal({
                 <span>
                   进入 {arena.name} · 立即发牌！
                 </span>
-                <kbd className="border border-[#3d2210]/40 bg-[#3d2210]/15 px-1.5 py-0.5 font-mono text-[11px]">
+                <kbd className="hidden border border-[#3d2210]/40 bg-[#3d2210]/15 px-1.5 py-0.5 font-mono text-[11px] md:inline [@media(pointer:coarse)]:hidden">
                   Space
                 </kbd>
               </button>
               <p className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/75">
                 <PixelUiIcon name="sparkle" size={12} />
                 <span>
-                  {coins < arena.baseStake
-                    ? `提示：当前蜜罐币低于底分也可无负债畅玩，获胜封顶奖励 ${Math.max(15, coins)} 蜜罐币（低余额保护上限）！`
-                    : '提示：支持点击或拖动连选，快捷键 [Space]出牌 · [H]提示 · [P]不出 · [0-3]叫分！'}
+                  {coins < arena.baseStake ? (
+                    `提示：当前蜜罐币低于底分也可无负债畅玩，获胜封顶奖励 ${Math.max(15, coins)} 蜜罐币（低余额保护上限）！`
+                  ) : (
+                    <>
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                        提示：支持点击或拖动连选，快捷键 [Space]出牌 · [H]提示 · [P]不出 · [0-3]叫分！
+                      </span>
+                      <span className="md:hidden [@media(pointer:coarse)]:inline">
+                        提示：支持轻触或滑动连选牌面，点击按钮叫分、提示与出牌！
+                      </span>
+                    </>
+                  )}
                 </span>
               </p>
             </div>
@@ -3434,7 +3443,7 @@ export function FurryLandlordModal({
                       className="px-btn px-4 py-1.5 text-sm"
                     >
                       <span>不叫</span>
-                      <kbd className="ml-0.5 border border-black/30 bg-black/20 px-1 font-mono text-[10px]">
+                      <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
                         0
                       </kbd>
                     </button>
@@ -3462,7 +3471,7 @@ export function FurryLandlordModal({
                           ) : (
                             <span>叫 {score} 分</span>
                           )}
-                          <kbd className="ml-0.5 border border-black/30 bg-black/20 px-1 font-mono text-[10px]">
+                          <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
                             {score}
                           </kbd>
                         </button>
@@ -3485,7 +3494,7 @@ export function FurryLandlordModal({
                       }`}
                     >
                       <span>跳过不出</span>
-                      <kbd className="ml-0.5 border border-black/30 bg-black/20 px-1 font-mono text-[10px]">
+                      <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
                         P
                       </kbd>
                     </button>
@@ -3500,7 +3509,7 @@ export function FurryLandlordModal({
                     >
                       <Lightbulb className="h-4 w-4" />
                       <span>{arena.hintHighlight ? '智能提示' : '提示'}</span>
-                      <kbd className="border border-black/30 bg-black/20 px-1 font-mono text-[10px]">
+                      <kbd className="hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
                         H
                       </kbd>
                       {playerHintOptions.length > 0 && (
@@ -3520,7 +3529,8 @@ export function FurryLandlordModal({
                         }}
                         className="px-btn px-3 py-1.5 text-xs"
                       >
-                        重选 [C]
+                        重选
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [C]</span>
                       </button>
                     )}
 
@@ -3545,7 +3555,7 @@ export function FurryLandlordModal({
                       <span>
                         {selectedEval ? `出牌 · ${selectedEval.label}` : '出牌'}
                       </span>
-                      <kbd className="border border-black/30 bg-black/20 px-1 font-mono text-[10px]">
+                      <kbd className="hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
                         Space
                       </kbd>
                     </button>
@@ -3619,7 +3629,16 @@ export function FurryLandlordModal({
                         : lastPlay
                           ? `已选 ${selectedIds.size} 张 (${selectedHandEvals[0].label}) · 点数不足以压过【${lastPlay.label}】`
                           : `已选 ${selectedIds.size} 张 · 牌型不合法，请调整组合`
-                    : '点击/拖动连选 · 右键清选 · [Space]出牌 · [H]提示 · [P]不出'}
+                    : (
+                      <>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                          点击/拖动连选 · 右键清选 · [Space]出牌 · [H]提示 · [P]不出
+                        </span>
+                        <span className="md:hidden [@media(pointer:coarse)]:inline">
+                          轻触/滑动连选牌面 · 点击按钮出牌或提示
+                        </span>
+                      </>
+                    )}
                 </div>
               </div>
 
@@ -3840,7 +3859,7 @@ export function FurryLandlordModal({
                       >
                         <PixelUiIcon name="play" size={13} />
                         <span>再来一局</span>
-                        <kbd className="border border-[#3d2210]/40 bg-[#3d2210]/15 px-1 font-mono text-[10px]">
+                        <kbd className="hidden border border-[#3d2210]/40 bg-[#3d2210]/15 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
                           Space
                         </kbd>
                       </button>

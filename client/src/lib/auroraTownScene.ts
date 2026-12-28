@@ -4512,3 +4512,14 @@ export function renderAuroraTownScene(
     renderAuroraLightingPass(ctx, params);
   }
 }
+
+export function disposeAuroraTownSceneCaches(): void {
+  releaseFallbackBackdropCaches();
+  if (auroraNpcSpriteCache.size > 0) {
+    for (const canvas of auroraNpcSpriteCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    auroraNpcSpriteCache.clear();
+  }
+}

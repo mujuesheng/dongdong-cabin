@@ -124,10 +124,14 @@ export function triggerWebGL2Reveal(
   }
 ): void {
   if (!canvas || opts.style === 'none') return;
+  const rawDurationMs =
+    typeof opts.durationMs === 'number' && Number.isFinite(opts.durationMs)
+      ? opts.durationMs
+      : 290;
   revealAnims.set(canvas, {
     style: opts.style,
     startMs: performance.now(),
-    durationMs: Math.max(140, opts.durationMs ?? 290),
+    durationMs: Math.max(140, rawDurationMs),
     origin: opts.originUv ?? [0.5, 0.5],
     fillColor: hexToRgb01(opts.fillHex ?? '#050814', [0.02, 0.03, 0.08]),
     edgeColor: hexToRgb01(opts.accentHex ?? '#facc15', [0.98, 0.8, 0.25]),
@@ -149,7 +153,12 @@ export function setWebGL2ManualTransition(
   } | null
 ): void {
   if (!canvas) return;
-  if (!opts || opts.style === 'none' || opts.progress <= 0.001) {
+  if (
+    !opts ||
+    opts.style === 'none' ||
+    !Number.isFinite(opts.progress) ||
+    opts.progress <= 0.001
+  ) {
     manualTransitions.delete(canvas);
     return;
   }
@@ -170,7 +179,7 @@ export function setWebGL2LutOverride(
   lut: WebGL2LutRamp | null
 ): void {
   if (!canvas) return;
-  if (!lut || lut.strength <= 0.001) {
+  if (!lut || !Number.isFinite(lut.strength) || lut.strength <= 0.001) {
     lutOverrides.delete(canvas);
     return;
   }

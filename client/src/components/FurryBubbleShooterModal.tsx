@@ -2780,7 +2780,8 @@ export function FurryBubbleShooterModal({
                 <Pause className="h-3.5 w-3.5" />
               )}
               <span className="hidden sm:inline">
-                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
               </span>
             </button>
             <button
@@ -2966,7 +2967,12 @@ export function FurryBubbleShooterModal({
                   </div>
 
                   <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5">
-                    鼠标瞄准点击 / A·D 微调 + W·Enter 发射 · Space / 右键 换球
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      鼠标瞄准点击 / A·D 微调 + W·Enter 发射 · Space / 右键 换球
+                    </span>
+                    <span className="md:hidden [@media(pointer:coarse)]:inline">
+                      按住拖动瞄准 · 松手发射 · 点击换球按钮切换
+                    </span>
                   </p>
                   </div>
                 </div>
@@ -2981,7 +2987,7 @@ export function FurryBubbleShooterModal({
                       <Pause className="h-5 w-5 text-pink-200" />
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
-                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                    <p className="mt-1 hidden font-mono text-[10px] font-bold text-slate-300 md:block [@media(pointer:coarse)]:hidden">
                       [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400">
@@ -2997,7 +3003,10 @@ export function FurryBubbleShooterModal({
                         className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续游戏 [P]</span>
+                        <span>
+                          继续游戏
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -3009,7 +3018,10 @@ export function FurryBubbleShooterModal({
                         className="px-btn px-3.5 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重开 [R]</span>
+                        <span>
+                          重开
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -3123,7 +3135,10 @@ export function FurryBubbleShooterModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重玩 Stage 1 [R]</span>
+                      <span>
+                        重玩 Stage 1
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                   </div>
                   </div>
@@ -3179,7 +3194,10 @@ export function FurryBubbleShooterModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局 [R]</span>
+                      <span>
+                        再来一局
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3249,7 +3267,10 @@ export function FurryBubbleShooterModal({
                   className="px-btn min-h-[20px] px-1.5 py-0.5 text-[10px] disabled:opacity-40"
                 >
                   <RefreshCw className="h-3 w-3" />
-                  <span>换球 (Space)</span>
+                  <span>
+                    换球
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+                  </span>
                 </button>
               </div>
 
@@ -3411,12 +3432,15 @@ export function FurryBubbleShooterModal({
 
         {/* Footer Controls Strip */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
-          <span>
+          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">鼠标瞄准点击</strong> /{' '}
             <strong className="text-slate-200">A·D·←·→ 微调 + W·Enter 发射</strong> ·{' '}
             <strong className="text-cyan-300">Space / 右键</strong> 换球 ·{' '}
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 关闭
+          </span>
+          <span className="md:hidden [@media(pointer:coarse)]:inline">
+            按住拖动瞄准 · 松手发射 · 点击换球按钮切换
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">
             <span>本局收益：+{hud.sessionCoins}</span>

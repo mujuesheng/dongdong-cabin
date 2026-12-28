@@ -902,7 +902,8 @@ export function FishingMiniGameModal({
     let celebrationSparkAccum = 0;
 
     const drawAmbient = (now: number) => {
-      if (cancelled) return;
+      frameId = 0;
+      if (cancelled || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastAmbientTs) / 1000));
       lastAmbientTs = now;
       const t = (now - startTs) / 1000;
@@ -1020,13 +1021,38 @@ export function FishingMiniGameModal({
       // Koi-density micro-pixel splashes, bubbles & catch celebration particles
       renderKoiParticles(ctx, koiParticlesRef.current, now);
 
+      if (!cancelled && !document.hidden) {
+        frameId = window.requestAnimationFrame(drawAmbient);
+      }
+    };
+
+    const startAmbient = () => {
+      if (cancelled || frameId || document.hidden) return;
+      lastAmbientTs = performance.now();
       frameId = window.requestAnimationFrame(drawAmbient);
     };
 
-    frameId = window.requestAnimationFrame(drawAmbient);
+    const stopAmbient = () => {
+      if (frameId) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopAmbient();
+      } else {
+        startAmbient();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startAmbient();
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(frameId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopAmbient();
     };
   }, [open, tab, phase, activeFish]);
 
@@ -1189,7 +1215,8 @@ export function FishingMiniGameModal({
     };
 
     const tick = (now: number) => {
-      if (finished) return;
+      rafRef.current = null;
+      if (finished || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const t = now / 1000;
@@ -1541,12 +1568,31 @@ export function FishingMiniGameModal({
         return;
       }
 
+      if (!finished && !document.hidden) {
+        rafRef.current = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startReelLoop = () => {
+      if (finished || rafRef.current !== null || document.hidden) return;
+      lastTime = performance.now();
       rafRef.current = window.requestAnimationFrame(tick);
     };
 
-    rafRef.current = window.requestAnimationFrame(tick);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+        clearAllHoldStates();
+      } else {
+        startReelLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startReelLoop();
     return () => {
       finished = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       stopLoop();
     };
   }, [open, tab, phase, activeFish, stopLoop, clearAllHoldStates]);

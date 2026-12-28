@@ -4891,3 +4891,13 @@ export function renderMapleTownScene(
     renderMapleLightingPass(ctx, params);
   }
 }
+
+export function disposeMapleTownSceneCaches(): void {
+  if (mapleNpcSpriteCache.size > 0) {
+    for (const canvas of mapleNpcSpriteCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    mapleNpcSpriteCache.clear();
+  }
+}

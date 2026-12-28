@@ -1242,6 +1242,7 @@ export function drawCanvasStorySpot(
   label: string,
   gateReady = true,
   hovered = false,
+  visClamp?: { minX: number; maxX: number },
 ): void {
   if (isStoryCutsceneActive()) return;
   const x = Math.round(cx);
@@ -1275,11 +1276,23 @@ export function drawCanvasStorySpot(
   // Bobbing golden [!] diamond beacon floating cleanly above a standing NPC's head
   drawCanvasQuestBeacon(ctx, x, y - 50, tSec, gateReady);
 
-  // Crisp 1-line floating label pill above the beacon (clamped within 640px canvas)
+  // Crisp 1-line floating label pill above the beacon (clamped within 640px canvas or visible viewport)
   ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
   const tagText = gateReady ? `主线 · ${label}` : `主线前置 · ${label}`;
   const tw = Math.ceil(measureStorySpotTextWidth(ctx, tagText)) + 12;
-  const bx = Math.max(4, Math.min(636 - tw, Math.round(x - tw / 2)));
+  const anchorVisible = Boolean(
+    visClamp && x >= visClamp.minX - 18 && x <= visClamp.maxX + 18,
+  );
+  const minBx =
+    anchorVisible && visClamp ? Math.max(4, Math.ceil(visClamp.minX + 4)) : 4;
+  const maxBx =
+    anchorVisible && visClamp
+      ? Math.min(636 - tw, Math.floor(visClamp.maxX - tw - 4))
+      : 636 - tw;
+  const bx =
+    minBx <= maxBx
+      ? Math.max(minBx, Math.min(maxBx, Math.round(x - tw / 2)))
+      : Math.max(4, Math.min(636 - tw, Math.round((minBx + maxBx) / 2)));
   const by = Math.max(4, y - 72);
   const bh = 15;
   ctx.fillStyle = hovered ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 14, 7, 0.86)';

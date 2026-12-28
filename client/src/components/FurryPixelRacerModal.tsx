@@ -1890,7 +1890,12 @@ export function FurryPixelRacerModal({
     if (eng.phase === 'playing' || eng.phase === 'countdown') {
       eng.phase = 'paused';
       inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
-      eng.lastCallout = '游戏已暂停 · [P] 继续 · [R] 重开';
+      const isTouchOrNarrow =
+        typeof window !== 'undefined' &&
+        (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+      eng.lastCallout = isTouchOrNarrow
+        ? '游戏已暂停 · 点击按钮继续或重新发车'
+        : '游戏已暂停 · [P] 继续 · [R] 重开';
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     } else if (eng.phase === 'paused') {
@@ -1910,7 +1915,10 @@ export function FurryPixelRacerModal({
     if (eng.phase !== 'playing' && eng.phase !== 'countdown') return;
     eng.phase = 'paused';
     inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
-    eng.lastCallout = '已暂停比赛，按 P 或点击继续';
+    const isTouchOrNarrow =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+    eng.lastCallout = isTouchOrNarrow ? '已暂停比赛，点击按钮继续' : '已暂停比赛，按 P 或点击继续';
     syncHudFromEngine();
   }, [syncHudFromEngine]);
 
@@ -2270,7 +2278,12 @@ export function FurryPixelRacerModal({
         if (eng.countdownTimer <= 0) {
           eng.phase = 'playing';
           eng.speed = cfg.maxSpeed * 0.25;
-          eng.lastCallout = 'GO!! 冲刺出发！按 Space/Shift 氮气加速！';
+          const isTouchOrNarrow =
+            typeof window !== 'undefined' &&
+            (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+          eng.lastCallout = isTouchOrNarrow
+            ? 'GO!! 冲刺出发！按住氮气踏板加速！'
+            : 'GO!! 冲刺出发！按 Space/Shift 氮气加速！';
           spawnPopup(CANVAS_W / 2, CANVAS_H * 0.42, 'GO!!', '#4ade80', '全速冲刺！');
           if (sfxRef.current) soundEngine.playDash();
           syncHudFromEngine();
@@ -3066,7 +3079,10 @@ export function FurryPixelRacerModal({
               aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+              </span>
             </button>
             <button
               type="button"
@@ -3194,8 +3210,14 @@ export function FurryPixelRacerModal({
                       <span>{cfg.fullLabel}</span>
                     </strong>
                     <br />
-                    使用 <strong className="text-sky-300">A/D 或 ←/→</strong> 过弯漂移，
-                    <strong className="text-orange-300">Space / Shift</strong> 启动氮气冲刺！
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      使用 <strong className="text-sky-300">A/D 或 ←/→</strong> 过弯漂移，
+                      <strong className="text-orange-300">Space / Shift</strong> 启动氮气冲刺！
+                    </span>
+                    <span className="md:hidden [@media(pointer:coarse)]:inline">
+                      使用下方 <strong className="text-sky-300">左 / 右踏板</strong> 过弯漂移，
+                      <strong className="text-orange-300">长按氮气</strong> 启动冲刺！
+                    </span>
                   </p>
                   <div className="mt-1.5 hidden w-full max-w-md grid-cols-3 gap-1.5 text-[10px] sm:grid">
                     <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1">
@@ -3231,7 +3253,7 @@ export function FurryPixelRacerModal({
                     <Play className="h-4 w-4 fill-current" />
                     <span>
                       引擎点火出发！
-                      <span className="hidden sm:inline">（空格 / Enter）</span>
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden">（空格 / Enter）</span>
                     </span>
                   </button>
                   </div>
@@ -3246,7 +3268,8 @@ export function FurryPixelRacerModal({
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
                     <h3 className="mt-0.5 text-base font-black tracking-wide text-cyan-200 sm:text-lg">
-                      游戏已暂停 · [P] 继续 · [R] 重开
+                      游戏已暂停
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> · [P] 继续 · [R] 重开</span>
                     </h3>
                     <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
                       <PixelUiIcon name={cfg.icon} size={13} />
@@ -3261,7 +3284,10 @@ export function FurryPixelRacerModal({
                         className="px-btn px-btn-accent px-5 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续冲刺 [P]</span>
+                        <span>
+                          继续冲刺
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -3269,7 +3295,10 @@ export function FurryPixelRacerModal({
                         className="px-btn px-4 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重新发车 [R]</span>
+                        <span>
+                          重新发车
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -3355,7 +3384,10 @@ export function FurryPixelRacerModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再飙一局 [Space / R]</span>
+                      <span>
+                        再飙一局
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [Space / R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3571,7 +3603,7 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Compact Key Hints */}
-            <div className="px-card px-2 py-1.5 text-[10px] leading-snug text-slate-300">
+            <div className="px-card hidden px-2 py-1.5 text-[10px] leading-snug text-slate-300 md:block [@media(pointer:coarse)]:hidden">
               <div className="flex items-center gap-1 font-bold text-cyan-200">
                 <PixelUiIcon name="gamepad" size={11} />
                 <span>赛车操控指南</span>
@@ -3598,8 +3630,8 @@ export function FurryPixelRacerModal({
         {/* Footer Strip */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-0.5 text-[10px] text-[var(--px-muted)]">
           <span className="min-w-0 truncate">
-            <span className="sm:hidden">方向键/触控过弯 · 氮气冲刺</span>
-            <span className="hidden sm:inline">
+            <span className="md:hidden [@media(pointer:coarse)]:inline">触控左/右过弯 · 刹车控速 · 长按氮气冲刺</span>
+            <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
               操作：<strong className="text-slate-200">A/D · ←/→</strong> 过弯 ·{' '}
               <strong className="text-slate-200">W/S · ↑/↓</strong> 速度 ·{' '}
               <strong className="text-amber-300">Space/Shift</strong> 氮气 ·{' '}

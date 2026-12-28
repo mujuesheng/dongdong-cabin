@@ -3116,10 +3116,10 @@ export function FurrySpaceInvadersModal({
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
-            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2 py-2 sm:gap-2 sm:px-3.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-5 !w-5 shrink-0 sm:!h-8 sm:!w-8" />
+            <h2 className="truncate whitespace-nowrap text-[13px] font-black tracking-normal text-[var(--px-head-fg)] sm:text-base sm:tracking-wide">
               星穹像素弹幕防御战
             </h2>
             <span className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap text-[10px] sm:inline-flex">
@@ -3130,7 +3130,7 @@ export function FurrySpaceInvadersModal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
             <div className="px-plate hidden shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={13} />
               <span>{walletCoins}</span>
@@ -3145,7 +3145,7 @@ export function FurrySpaceInvadersModal({
               data-active={autoFire ? 'true' : undefined}
               aria-pressed={autoFire}
               aria-label="自动连发"
-              className={`px-btn shrink-0 whitespace-nowrap text-[11px] max-sm:w-[28px] max-sm:px-0 ${autoFire ? 'px-btn-accent' : ''}`}
+              className={`px-btn shrink-0 whitespace-nowrap text-[11px] max-sm:!h-[26px] max-sm:!w-[26px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0 ${autoFire ? 'px-btn-accent' : ''}`}
               title="切换自动开火"
             >
               <Crosshair className="h-3.5 w-3.5" />
@@ -3158,7 +3158,7 @@ export function FurrySpaceInvadersModal({
                 togglePause();
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:!h-[26px] max-sm:!w-[26px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
@@ -3170,7 +3170,8 @@ export function FurrySpaceInvadersModal({
                 <Pause className="h-3.5 w-3.5" />
               )}
               <span className="hidden sm:inline">
-                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
               </span>
             </button>
             <button
@@ -3191,7 +3192,7 @@ export function FurrySpaceInvadersModal({
                 e.currentTarget.blur();
                 setMuted((m) => !m);
               }}
-              className="px-btn px-btn-icon shrink-0"
+              className="px-btn px-btn-icon shrink-0 max-sm:!h-[26px] max-sm:!w-[26px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0"
               title={muted ? '开启音效' : '静音'}
               aria-label={muted ? '开启音效' : '静音'}
             >
@@ -3311,7 +3312,12 @@ export function FurrySpaceInvadersModal({
                   </button>
 
                   <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5 sm:text-[11px]">
-                    鼠标跟随 / WASD 闪避 · 默认自动开火 · Space / 右键 释放清屏星爆弹
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      鼠标跟随 / WASD 闪避 · 默认自动开火 · Space / 右键 释放清屏星爆弹
+                    </span>
+                    <span className="md:hidden [@media(pointer:coarse)]:inline">
+                      指尖拖动闪避 · 默认自动开火 · 点击星爆弹按钮清屏
+                    </span>
                   </p>
                   </div>
                 </div>
@@ -3325,7 +3331,7 @@ export function FurrySpaceInvadersModal({
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
-                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                    <p className="mt-1 hidden font-mono text-[10px] font-bold text-slate-300 md:block [@media(pointer:coarse)]:hidden">
                       [P / Space] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-[11px] text-slate-400">
@@ -3343,7 +3349,10 @@ export function FurrySpaceInvadersModal({
                         className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续战斗 [P / Space]</span>
+                        <span>
+                          继续战斗
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P / Space]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -3354,7 +3363,10 @@ export function FurrySpaceInvadersModal({
                         className="px-btn px-3.5 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重开 [R]</span>
+                        <span>
+                          重开
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -3497,7 +3509,10 @@ export function FurrySpaceInvadersModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再次出击 [Space / R]</span>
+                      <span>
+                        再次出击
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [Space / R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3713,13 +3728,16 @@ export function FurrySpaceInvadersModal({
 
         {/* Footer Controls Strip */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
-          <span>
+          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">鼠标跟随</strong> /{' '}
             <strong className="text-slate-200">WASD·方向键</strong> ·{' '}
             <strong className="text-amber-300">Space / 右键</strong> 清屏星爆弹 ·{' '}
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">R</strong> 重开 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
+          </span>
+          <span className="md:hidden [@media(pointer:coarse)]:inline">
+            指尖拖动战机 · 点击星爆弹清屏
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">
             <span>本局收益：+{hud.sessionCoins}</span>

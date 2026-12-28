@@ -522,6 +522,7 @@ const otherworldGradientCache = new WeakMap<
   CanvasRenderingContext2D,
   Map<string, CanvasGradient>
 >();
+const MAX_OTHERWORLD_GRADIENTS_PER_CTX = 24;
 
 function getCachedOtherworldGradient(
   ctx: CanvasRenderingContext2D,
@@ -533,11 +534,20 @@ function getCachedOtherworldGradient(
     map = new Map<string, CanvasGradient>();
     otherworldGradientCache.set(ctx, map);
   }
-  let grad = map.get(key);
-  if (!grad) {
-    grad = build(ctx);
-    map.set(key, grad);
+  const existing = map.get(key);
+  if (existing) {
+    map.delete(key);
+    map.set(key, existing);
+    return existing;
   }
+  if (map.size >= MAX_OTHERWORLD_GRADIENTS_PER_CTX) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) {
+      map.delete(oldest);
+    }
+  }
+  const grad = build(ctx);
+  map.set(key, grad);
   return grad;
 }
 
@@ -565,7 +575,7 @@ export function renderOtherworldOverlay(
   const animT = reducedMotion ? 0 : safeT;
 
   ctx.save();
-
+  try {
   // ── LAYER 1: Instant Sky Darkening + Blood-Eclipse Sky Vault ──────────────
   if (lv > 0.01) {
     // Oppressive crimson-charcoal sky & upper ceiling darkening (cached unit-alpha gradient)
@@ -715,14 +725,15 @@ export function renderOtherworldOverlay(
       if (!open) continue;
       ctx.fillStyle = `rgba(8, 2, 6, ${(0.8 * lv).toFixed(3)})`;
       ctx.fillRect(ex - 2, ey - 2, 15, 7);
+      const prevEyeAlpha = ctx.globalAlpha;
       ctx.fillStyle = col;
-      ctx.globalAlpha = 0.85 * lv;
+      ctx.globalAlpha = prevEyeAlpha * 0.85 * lv;
       ctx.fillRect(ex, ey, 4, 3);
       ctx.fillRect(ex + 7, ey, 4, 3);
       ctx.fillStyle = '#09030a';
       ctx.fillRect(ex + 1, ey + 1, 2, 1);
       ctx.fillRect(ex + 8, ey + 1, 2, 1);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = prevEyeAlpha;
     }
 
     // ── LAYER 4: Anti-Gravity Blood-Ash & Reality Embers (drifting UPWARD) ─
@@ -824,7 +835,8 @@ export function renderOtherworldOverlay(
       const bh = 38;
       const bx = Math.round((w - bw) / 2);
       const by = 12;
-      ctx.globalAlpha = alpha;
+      const prevBannerAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = prevBannerAlpha * alpha;
       ctx.fillStyle = ow.active ? 'rgba(24, 5, 12, 0.92)' : 'rgba(12, 26, 46, 0.92)';
       ctx.fillRect(bx, by, bw, bh);
       drawPixelBorderRect(
@@ -844,9 +856,10 @@ export function renderOtherworldOverlay(
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '10px "Microsoft YaHei", sans-serif';
       ctx.fillText(ow.bannerSub, w / 2, by + 22);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = prevBannerAlpha;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

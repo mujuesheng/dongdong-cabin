@@ -1840,7 +1840,7 @@ export function CabinPage() {
               }
               onOpenGhostShip={() => navigateToZone('ghost_ship')}
               onOpenArcade={openArcadeHub}
-              onOpenPhoto={() => openPhotoStudio(null, '珊瑚珍珠岛')}
+              onTakePhoto={openPhotoStudio}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1914,7 +1914,7 @@ export function CabinPage() {
               onReturnStation={() => navigateToZone('station')}
               onOpenMapleParade={() => navigateToZone('maple_parade')}
               onOpenArcade={openArcadeHub}
-              onOpenPhoto={() => openPhotoStudio(null, '赤枫古镇')}
+              onTakePhoto={openPhotoStudio}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1971,7 +1971,7 @@ export function CabinPage() {
               onReturnStation={() => navigateToZone('station')}
               onOpenSnowstormManor={() => navigateToZone('snowstorm_manor')}
               onOpenArcade={openArcadeHub}
-              onOpenPhoto={() => openPhotoStudio(null, '极光雪松镇')}
+              onTakePhoto={openPhotoStudio}
             />
           </Suspense>
         </ErrorBoundary>
@@ -2238,7 +2238,7 @@ export function CabinPage() {
             {autoSaveFlash && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-[calc(100%+4px)] left-0 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+                className="pointer-events-none absolute top-1/2 left-[calc(100%+6px)] -translate-y-1/2 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712] md:top-auto md:bottom-[calc(100%+4px)] md:left-0 md:translate-y-0"
               >
                 <PixelUiIcon name="save" size={12} />
                 <span>已自动存档</span>

@@ -433,7 +433,7 @@ export class PixelFxManager {
           : 0;
       const safeSpeed =
         typeof opts.speed === 'number' && Number.isFinite(opts.speed)
-          ? Math.max(0.35, opts.speed)
+          ? Math.min(4.0, Math.max(0.35, opts.speed))
           : 1.15;
       const safeAlpha =
         typeof opts.alpha === 'number' && Number.isFinite(opts.alpha)
@@ -469,8 +469,11 @@ export class PixelFxManager {
     const safeDt = Number.isFinite(dt) ? Math.min(0.05, Math.max(0, dt)) : 0;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const item = this.active[i];
-      const itemSpeed = Number.isFinite(item.speed) ? Math.max(0.35, item.speed) : 1.15;
+      const itemSpeed = Number.isFinite(item.speed)
+        ? Math.min(4.0, Math.max(0.35, item.speed))
+        : 1.15;
       const step = safeDt * itemSpeed;
+      if (step <= 0) continue;
       item.age += step;
       if (!Number.isFinite(item.age)) {
         this.active.splice(i, 1);
@@ -512,49 +515,122 @@ export class PixelFxManager {
     const safeCamY = Number.isFinite(camY) ? camY : 0;
     const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    try {
+      ctx.imageSmoothingEnabled = false;
+      const canvasW = ctx.canvas?.width ?? 0;
+      const canvasH = ctx.canvas?.height ?? 0;
+      const xform =
+        canvasW > 0 && canvasH > 0 && typeof ctx.getTransform === 'function'
+          ? ctx.getTransform()
+          : null;
+      const canCull =
+        Boolean(xform) &&
+        Number.isFinite(xform!.a) &&
+        Number.isFinite(xform!.b) &&
+        Number.isFinite(xform!.c) &&
+        Number.isFinite(xform!.d) &&
+        Number.isFinite(xform!.e) &&
+        Number.isFinite(xform!.f);
 
-    for (const item of this.active) {
-      if (!Number.isFinite(item.x) || !Number.isFinite(item.y)) continue;
-      const buf = this.getBuffer(item.w, item.h);
-      if (!buf) continue;
+      for (const item of this.active) {
+        if (!Number.isFinite(item.x) || !Number.isFinite(item.y)) continue;
 
-      clearFrame(buf.frame);
-      try {
-        item.instance.draw(buf.frame);
-      } catch {
-        continue;
+        const sx = (item.x - safeCamX) * safeZoom;
+        const sy = (item.y - safeCamY) * safeZoom;
+        const effScale = item.scale * safeZoom;
+        const drawW = item.w * effScale;
+        const drawH = item.h * effScale;
+        const pivotX = item.originX;
+        const pivotY = item.originY;
+
+        if (canCull && xform) {
+          const lx0 = -pivotX * effScale;
+          const ly0 = -pivotY * effScale;
+          const lx1 = lx0 + drawW;
+          const ly1 = ly0 + drawH;
+          const tx = Math.round(sx);
+          const ty = Math.round(sy);
+          let c0x: number;
+          let c0y: number;
+          let c1x: number;
+          let c1y: number;
+          let c2x: number;
+          let c2y: number;
+          let c3x: number;
+          let c3y: number;
+          if (item.rotateRad !== 0) {
+            const cos = Math.cos(item.rotateRad);
+            const sin = Math.sin(item.rotateRad);
+            c0x = tx + lx0 * cos - ly0 * sin;
+            c0y = ty + lx0 * sin + ly0 * cos;
+            c1x = tx + lx1 * cos - ly0 * sin;
+            c1y = ty + lx1 * sin + ly0 * cos;
+            c2x = tx + lx1 * cos - ly1 * sin;
+            c2y = ty + lx1 * sin + ly1 * cos;
+            c3x = tx + lx0 * cos - ly1 * sin;
+            c3y = ty + lx0 * sin + ly1 * cos;
+          } else {
+            c0x = tx + lx0;
+            c0y = ty + ly0;
+            c1x = tx + lx1;
+            c1y = ty + ly0;
+            c2x = tx + lx1;
+            c2y = ty + ly1;
+            c3x = tx + lx0;
+            c3y = ty + ly1;
+          }
+          const s0x = xform.a * c0x + xform.c * c0y + xform.e;
+          const s0y = xform.b * c0x + xform.d * c0y + xform.f;
+          const s1x = xform.a * c1x + xform.c * c1y + xform.e;
+          const s1y = xform.b * c1x + xform.d * c1y + xform.f;
+          const s2x = xform.a * c2x + xform.c * c2y + xform.e;
+          const s2y = xform.b * c2x + xform.d * c2y + xform.f;
+          const s3x = xform.a * c3x + xform.c * c3y + xform.e;
+          const s3y = xform.b * c3x + xform.d * c3y + xform.f;
+          const minX = Math.min(s0x, s1x, s2x, s3x);
+          const maxX = Math.max(s0x, s1x, s2x, s3x);
+          const minY = Math.min(s0y, s1y, s2y, s3y);
+          const maxY = Math.max(s0y, s1y, s2y, s3y);
+          if (maxX < 0 || minX > canvasW || maxY < 0 || minY > canvasH) {
+            continue;
+          }
+        }
+
+        const buf = this.getBuffer(item.w, item.h);
+        if (!buf) continue;
+
+        clearFrame(buf.frame);
+        try {
+          item.instance.draw(buf.frame);
+        } catch {
+          continue;
+        }
+        composite(buf.frame, buf.imgData.data, null, 1);
+        buf.ctx.putImageData(buf.imgData, 0, 0);
+
+        ctx.save();
+        try {
+          if (item.alpha < 0.999) {
+            ctx.globalAlpha *= item.alpha;
+          }
+          ctx.translate(Math.round(sx), Math.round(sy));
+          if (item.rotateRad !== 0) {
+            ctx.rotate(item.rotateRad);
+          }
+          ctx.drawImage(
+            buf.canvas,
+            Math.round(-pivotX * effScale),
+            Math.round(-pivotY * effScale),
+            Math.round(drawW),
+            Math.round(drawH)
+          );
+        } finally {
+          ctx.restore();
+        }
       }
-      composite(buf.frame, buf.imgData.data, null, 1);
-      buf.ctx.putImageData(buf.imgData, 0, 0);
-
-      const sx = (item.x - safeCamX) * safeZoom;
-      const sy = (item.y - safeCamY) * safeZoom;
-      const effScale = item.scale * safeZoom;
-      const drawW = item.w * effScale;
-      const drawH = item.h * effScale;
-      const pivotX = item.originX;
-      const pivotY = item.originY;
-
-      ctx.save();
-      if (item.alpha < 0.999) {
-        ctx.globalAlpha *= item.alpha;
-      }
-      ctx.translate(Math.round(sx), Math.round(sy));
-      if (item.rotateRad !== 0) {
-        ctx.rotate(item.rotateRad);
-      }
-      ctx.drawImage(
-        buf.canvas,
-        Math.round(-pivotX * effScale),
-        Math.round(-pivotY * effScale),
-        Math.round(drawW),
-        Math.round(drawH)
-      );
+    } finally {
       ctx.restore();
     }
-
-    ctx.restore();
   }
 
   get count(): number {

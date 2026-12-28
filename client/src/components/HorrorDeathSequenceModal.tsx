@@ -1504,6 +1504,7 @@ export function HorrorDeathSequenceModal({
     if (!ctx) return;
 
     let rafId = 0;
+    let disposed = false;
     const startMs = performance.now();
     let lastMs = startMs;
     const EXEC_T = 0.65;
@@ -1517,6 +1518,8 @@ export function HorrorDeathSequenceModal({
 
     const SETTLED_T = EXEC_T + 0.72;
     const renderFrame = (nowMs: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const skipped = skippedRef.current;
       const rawT = (nowMs - startMs) / 1000;
       const t = skipped ? Math.max(rawT, SETTLED_T) : rawT;
@@ -1569,12 +1572,38 @@ export function HorrorDeathSequenceModal({
         characterRef.current,
         reducedMotionRef.current
       );
+      if (!disposed && !document.hidden) {
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || rafId || document.hidden) return;
+      lastMs = performance.now();
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopLoop();
       fxMgr.dispose();
     };
   }, [deathId]);

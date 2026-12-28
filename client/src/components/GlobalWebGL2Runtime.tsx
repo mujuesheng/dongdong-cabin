@@ -29,6 +29,7 @@ import {
 } from '../lib/webgl2/webgl2Config';
 import {
   EMPTY_TRANSITION,
+  isWebGL2SurfaceActive,
   resolveWebGL2Lut,
   resolveWebGL2Transition,
   setWebGL2SurfaceActive,
@@ -62,6 +63,7 @@ interface SurfaceGeometryCache {
   srcH: number;
   br: string;
   z: string;
+  vis: string;
   tf: string;
   tfo: string;
   objectFit: string;
@@ -80,6 +82,8 @@ interface AttachedSurface {
   geom: SurfaceGeometryCache;
   resizeObserver: ResizeObserver | null;
   styleObserver: MutationObserver | null;
+  intersectionObserver: IntersectionObserver | null;
+  inViewport: boolean;
   geomDirty: boolean;
   contextLost: boolean;
   contextLostFallback: boolean;
@@ -121,7 +125,8 @@ function inferSceneProfile(canvas: HTMLCanvasElement): WebGL2SceneProfileId {
 
 function isEligibleSceneCanvas(
   canvas: HTMLCanvasElement,
-  failedSources?: WeakSet<HTMLCanvasElement>
+  failedSources?: WeakSet<HTMLCanvasElement>,
+  isAttached = false
 ): boolean {
   if (!canvas.isConnected) return false;
   if (failedSources?.has(canvas)) return false;
@@ -143,6 +148,7 @@ function isEligibleSceneCanvas(
 
   const style = window.getComputedStyle(canvas);
   if (style.display === 'none' || style.visibility === 'hidden') return false;
+  if (!isAttached && Number.parseFloat(style.opacity || '1') <= 0.01) return false;
   // Exclude non-interactive transparent overlay canvases (fixed, absolute, etc.) unless explicitly opted in
   if (!explicitScene && style.pointerEvents === 'none') {
     return false;
@@ -276,6 +282,7 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
     const br = cs.borderRadius;
     // Preserve 'auto' instead of coercing to '0' so we never create a spurious stacking context
     const z = cs.zIndex || 'auto';
+    const vis = cs.visibility || 'visible';
     const tf = cs.transform === 'none' ? '' : cs.transform;
     const insetX = cliL + padL;
     const insetY = cliT + padT;
@@ -292,6 +299,10 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
     if (geom.z !== z) {
       output.style.zIndex = z;
       geom.z = z;
+    }
+    if (geom.vis !== vis) {
+      output.style.visibility = vis;
+      geom.vis = vis;
     }
     if (geom.tf !== tf) {
       output.style.transform = tf;
@@ -393,7 +404,8 @@ function isFullscreenBlockingDialog(el: HTMLElement): boolean {
   if (getComputedBgAlpha(el) >= 0.95) return true;
   const canvases = el.querySelectorAll('canvas');
   for (let i = 0; i < canvases.length; i++) {
-    if (isEligibleSceneCanvas(canvases[i])) return true;
+    const c = canvases[i];
+    if (isEligibleSceneCanvas(c, undefined, isWebGL2SurfaceActive(c))) return true;
   }
   return false;
 }
@@ -610,7 +622,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         return false;
       }
       for (const s of surfaces.values()) {
-        if (!s.contextLost && s.engine.isReady && !isSurfaceOccluded(s)) return true;
+        if (!s.contextLost && s.engine.isReady && s.inViewport && !isSurfaceOccluded(s)) return true;
       }
       return false;
     };
@@ -631,6 +643,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       s.output.removeEventListener('webglcontextrestored', s.onContextRestored, false);
       s.resizeObserver?.disconnect();
       s.styleObserver?.disconnect();
+      s.intersectionObserver?.disconnect();
       try {
         // Releases WebGL2 programs, textures, framebuffers, VAOs, and GPU context slot
         s.engine.dispose();
@@ -752,6 +765,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           srcH: 0,
           br: '',
           z: '',
+          vis: '',
           tf: '',
           tfo: '',
           objectFit: 'fill',
@@ -760,6 +774,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         },
         resizeObserver: null,
         styleObserver: null,
+        intersectionObserver: null,
+        inViewport: true,
         geomDirty: true,
         contextLost: false,
         contextLostFallback: false,
@@ -833,6 +849,24 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         });
         surface.styleObserver = styleMo;
       }
+      if (typeof IntersectionObserver !== 'undefined') {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.target === source) {
+                const nextInViewport = entry.isIntersecting;
+                if (surface.inViewport !== nextInViewport) {
+                  surface.inViewport = nextInViewport;
+                  ensureRenderLoop();
+                }
+              }
+            }
+          },
+          { threshold: 0 }
+        );
+        io.observe(source);
+        surface.intersectionObserver = io;
+      }
       surfaces.set(source, surface);
       setWebGL2SurfaceActive(source, true);
       if (engine.rendererName) {
@@ -875,6 +909,14 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           : rawCrtStrength;
         for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
+          if (!s.output.isConnected || s.output.parentElement !== s.source.parentElement) {
+            s.source.style.opacity = s.prevOpacity;
+            s.output.style.display = 'none';
+            s.contextLostFallback = true;
+            setWebGL2SurfaceActive(s.source, false);
+            continue;
+          }
+          if (!s.inViewport) continue;
           if (isSurfaceOccluded(s)) continue;
           if (
             s.geomDirty ||
@@ -887,9 +929,18 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           ) {
             syncOutputGeometry(s);
           }
+          if (s.geom.vis !== 'visible') continue;
           const w = s.geom.w;
           const h = s.geom.h;
-          if (w <= 0 || h <= 0) continue;
+          if (w <= 0 || h <= 0 || s.source.width < 16 || s.source.height < 16) {
+            if (!s.contextLostFallback) {
+              s.source.style.opacity = s.prevOpacity;
+              s.output.style.display = 'none';
+              s.contextLostFallback = true;
+              setWebGL2SurfaceActive(s.source, false);
+            }
+            continue;
+          }
 
           if (s.contextLost || !s.engine.isReady) {
             if (!s.contextLostFallback) {
@@ -937,6 +988,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
               s.output.style.display = 'block';
               s.contextLostFallback = false;
               setWebGL2SurfaceActive(s.source, true);
+            } else if (s.source.style.opacity !== '0') {
+              s.source.style.opacity = '0';
             }
           }
         }
@@ -969,8 +1022,10 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
       for (const [src, s] of Array.from(surfaces.entries())) {
         if (
+          !s.output.isConnected ||
+          s.output.parentElement !== src.parentElement ||
           (activeOverlayScope && !activeOverlayScope.contains(src)) ||
-          !isEligibleSceneCanvas(src, failedSources)
+          !isEligibleSceneCanvas(src, failedSources, true)
         ) {
           detachSurface(src);
         } else {
@@ -987,7 +1042,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }[] = [];
       for (let i = 0; i < allCanvases.length; i++) {
         const c = allCanvases[i];
-        if (!isEligibleSceneCanvas(c, failedSources)) continue;
+        if (!isEligibleSceneCanvas(c, failedSources, surfaces.has(c))) continue;
         const r = c.getBoundingClientRect();
         scoredCandidates.push({
           canvas: c,
@@ -1015,10 +1070,22 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     // Debounced MutationObserver (avoids synchronous 60fps layout scans on every UI tick!)
     let scanTimeout: number | null = null;
+    let scanTimer: number | null = null;
+    const startScanTimer = () => {
+      if (scanTimer !== null || unmounted || document.hidden) return;
+      scanTimer = window.setInterval(scanDom, 900);
+    };
+    const stopScanTimer = () => {
+      if (scanTimer !== null) {
+        window.clearInterval(scanTimer);
+        scanTimer = null;
+      }
+    };
     const scheduleScan = () => {
-      if (scanTimeout !== null) return;
+      if (document.hidden || scanTimeout !== null) return;
       scanTimeout = window.setTimeout(() => {
         scanTimeout = null;
+        if (document.hidden || unmounted) return;
         syncOverlayVisibility();
         scanDom();
       }, 80);
@@ -1080,9 +1147,15 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     const onVisibilityChange = () => {
       if (document.hidden) {
         stopRenderLoop();
+        stopScanTimer();
+        if (scanTimeout !== null) {
+          window.clearTimeout(scanTimeout);
+          scanTimeout = null;
+        }
       } else {
         markAllGeomDirty();
         scanDom();
+        startScanTimer();
         ensureRenderLoop();
       }
     };
@@ -1160,7 +1233,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       scheduleScan();
     });
 
-    const scanTimer = window.setInterval(scanDom, 900);
+    startScanTimer();
     window.addEventListener('resize', onWindowResize);
     window.addEventListener(WEBGL2_PREFS_EVENT, onPrefsChanged);
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1169,7 +1242,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     return () => {
       unmounted = true;
       stopRenderLoop();
-      window.clearInterval(scanTimer);
+      stopScanTimer();
       if (scanTimeout !== null) {
         window.clearTimeout(scanTimeout);
         scanTimeout = null;

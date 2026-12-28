@@ -28,6 +28,7 @@ import {
   SEASIDE_TREASURES,
   SEASIDE_W,
   SEASIDE_WISH_FORTUNES,
+  disposeSeasideSceneCaches,
   getSeasideTodayKey,
   loadSeasideSave,
   recordBeachcombFind,
@@ -254,8 +255,8 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
 }
 
 const SEASIDE_DIRECT_DOORS = [
-  { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 268 },
-  { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 578, walkY: 274 },
+  { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 268, radius: 34 },
+  { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 578, walkY: 262, radius: 18 },
 ] as const;
 
 interface SeasideCameoSpot {
@@ -597,6 +598,16 @@ export function PixelSeasideTown({
   const photo = usePhotoCapture();
   const trainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const needsCameraSnapRef = useRef<boolean>(true);
+  const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+  const [visWorldX, setVisWorldX] = useState<{ min: number; max: number; clipped: boolean }>({
+    min: 0,
+    max: SEASIDE_W,
+    clipped: false,
+  });
   const stageSvgRef = useRef<SVGSVGElement | null>(null);
   const stageSvgRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
     left: 0,
@@ -681,7 +692,7 @@ export function PixelSeasideTown({
     spawnFromZone === 'seaside_cafe'
       ? { x: 526, y: 268, facing: 'left' as const }
       : spawnFromZone === 'lighthouse_interior' || spawnFromZone === 'lighthouse_mystery'
-        ? { x: 578, y: 276, facing: 'left' as const }
+        ? { x: 584, y: 282, facing: 'left' as const }
         : spawnFromZone === 'coral_island'
           ? { x: 408, y: 244, facing: 'right' as const }
           : { x: 102, y: 282, facing: 'right' as const };
@@ -1035,41 +1046,104 @@ export function PixelSeasideTown({
         window.clearTimeout(poolDigTimerRef.current);
         poolDigTimerRef.current = null;
       }
+      disposeSeasideSceneCaches();
     };
   }, []);
 
-  // Center horizontal panoramic viewport on mobile mount
-  useEffect(() => {
+  const syncSeasideViewport = useCallback(() => {
+    refreshStageSvgRect();
     const el = stageScrollRef.current;
-    if (!el) return;
-    const raf = window.requestAnimationFrame(() => {
-      if (el.scrollWidth > el.clientWidth) {
-        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) * 0.25);
-      }
-      refreshStageSvgRect();
-    });
-    return () => window.cancelAnimationFrame(raf);
+    if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      setVisWorldX((prev) =>
+        prev.clipped || prev.min !== 0 || prev.max !== SEASIDE_W
+          ? { min: 0, max: SEASIDE_W, clipped: false }
+          : prev
+      );
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const nextLeft = el.scrollLeft > 12;
+    const nextRight = el.scrollLeft < maxScroll - 12;
+    setCanPan((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    );
+    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * SEASIDE_W) * 2) / 2;
+    const nextMax =
+      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * SEASIDE_W) * 2) / 2;
+    setVisWorldX((prev) =>
+      prev.clipped && prev.min === nextMin && prev.max === nextMax
+        ? prev
+        : { min: nextMin, max: nextMax, clipped: true }
+    );
   }, [refreshStageSvgRect]);
 
-  // Keep cached stage SVG rect fresh without per-mousemove layout reads
+  const centerCameraOnPlayer = useCallback(() => {
+    const el = stageScrollRef.current;
+    if (!el) return;
+    if (el.scrollWidth > el.clientWidth) {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const targetLeft = Math.round(
+        (avatarRef.current.x / SEASIDE_W) * el.scrollWidth - el.clientWidth / 2
+      );
+      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    }
+    syncSeasideViewport();
+  }, [syncSeasideViewport]);
+
+  const panBy = useCallback((dir: -1 | 1) => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    needsCameraSnapRef.current = false;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  }, []);
+
+  // Center horizontal panoramic viewport on player + keep SVG rect & visWorldX synced across resize/scroll
   useEffect(() => {
     const svgEl = stageSvgRef.current;
     const scrollEl = stageScrollRef.current;
-    refreshStageSvgRect(svgEl);
-    const onRefresh = () => refreshStageSvgRect();
-    let ro: ResizeObserver | null = null;
-    if (svgEl && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(onRefresh);
-      ro.observe(svgEl);
-    }
-    window.addEventListener('resize', onRefresh);
-    scrollEl?.addEventListener('scroll', onRefresh, { passive: true });
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', onRefresh);
-      scrollEl?.removeEventListener('scroll', onRefresh);
+    needsCameraSnapRef.current = true;
+    const syncViewport = () => {
+      if (
+        needsCameraSnapRef.current &&
+        scrollEl &&
+        scrollEl.scrollWidth > scrollEl.clientWidth
+      ) {
+        centerCameraOnPlayer();
+        needsCameraSnapRef.current = false;
+        return;
+      }
+      syncSeasideViewport();
     };
-  }, [refreshStageSvgRect]);
+    centerCameraOnPlayer();
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        centerCameraOnPlayer();
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          needsCameraSnapRef.current = false;
+        }
+      });
+    });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncViewport);
+      if (scrollEl) ro.observe(scrollEl);
+      if (svgEl) ro.observe(svgEl);
+    }
+    window.addEventListener('resize', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      ro?.disconnect();
+      window.removeEventListener('resize', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncViewport);
+    };
+  }, [centerCameraOnPlayer, syncSeasideViewport]);
 
   // Scenic Express Train Window Cutscene loop (2.4s arrival / 2.0s departure)
   useEffect(() => {
@@ -1327,6 +1401,9 @@ export function PixelSeasideTown({
     }
   }, [startPlayerAction]);
 
+  const handleSecondaryActionRef = useRef(handleSecondaryAction);
+  handleSecondaryActionRef.current = handleSecondaryAction;
+
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
@@ -1383,6 +1460,19 @@ export function PixelSeasideTown({
   const interactNearest = useCallback((): boolean => {
     const now = performance.now();
     if (now - lastInteractAtRef.current < 120) return false;
+    const activeAct = playerActionRef.current;
+    if (activeAct) {
+      if (activeAct.durationMs !== undefined) return false;
+      lastInteractAtRef.current = now;
+      if (activeAct.propId === 'fishing_pier') {
+        soundEngine.playClick();
+        setFishTab('play');
+        setActivePanel('fishing');
+      } else {
+        handleSecondaryActionRef.current();
+      }
+      return true;
+    }
     const av = avatarRef.current;
     if (tryInteractZoneStoryOrLore('seaside', av.x, av.y, 2.0)) {
       lastInteractAtRef.current = now;
@@ -1401,10 +1491,10 @@ export function PixelSeasideTown({
       }
     }
     let closestDoor: (typeof SEASIDE_DIRECT_DOORS)[number] | null = null;
-    let bestDoor = 34;
+    let bestDoor = Infinity;
     for (const door of SEASIDE_DIRECT_DOORS) {
       const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
-      if (d < bestDoor) {
+      if (d < door.radius && d < bestDoor) {
         bestDoor = d;
         closestDoor = door;
       }
@@ -1425,9 +1515,14 @@ export function PixelSeasideTown({
     }
     if (closestDoor && (!closest || bestDoor <= best)) {
       lastInteractAtRef.current = now;
-      markSeasideSpotDiscoveredRef.current(
-        closestDoor.id === 'door_cafe' ? 'cafe' : 'lighthouse'
-      );
+      const doorStoryTarget = closestDoor.id === 'door_cafe' ? 'cafe' : 'lighthouse';
+      markSeasideSpotDiscoveredRef.current(doorStoryTarget);
+      const storyHit = matchActiveMainStoryNpc('seaside', doorStoryTarget);
+      if (storyHit && storyHit.gateSatisfied) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(storyHit.node.id);
+        return true;
+      }
       soundEngine.playDoorOpen();
       onChangeZoneRef.current(closestDoor.zone);
       return true;
@@ -1463,6 +1558,20 @@ export function PixelSeasideTown({
       }
       setFishPhase((prev) => (prev === 'waiting' || prev === 'bite' ? 'idle' : prev));
       setHookedFish(null);
+    }
+    if (
+      trainCutscene ||
+      k404LoungeOpen ||
+      moreMenuOpen ||
+      emoteBarOpen ||
+      cameoResult ||
+      (activePanel !== 'beachcomb' && playerActionRef.current?.propId !== 'tide_cove')
+    ) {
+      if (poolDigTimerRef.current !== null) {
+        window.clearTimeout(poolDigTimerRef.current);
+        poolDigTimerRef.current = null;
+      }
+      setDiggingPool(null);
     }
   }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen, clearPendingPanelTimer]);
 
@@ -1565,7 +1674,8 @@ export function PixelSeasideTown({
         emoteBarOpenRef.current ||
         moreMenuOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog()
+        hasVisibleDialog() ||
+        getActiveStoryCutscene().active
       ) {
         keysRef.current.clear();
         return;
@@ -1936,6 +2046,20 @@ export function PixelSeasideTown({
       }
 
       if (av.moving) {
+        needsCameraSnapRef.current = false;
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+          const targetLeft = Math.max(
+            0,
+            Math.min(maxScroll, (av.x / SEASIDE_W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+          );
+          const diff = targetLeft - scrollEl.scrollLeft;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            scrollEl.scrollLeft += diff * alpha;
+          }
+        }
         const footSurface =
           (av.x >= 340 && av.x <= 468 && av.y <= 296) || av.x <= 146 || av.x >= 480
             ? 'wood'
@@ -1976,7 +2100,7 @@ export function PixelSeasideTown({
         }
         for (const door of SEASIDE_DIRECT_DOORS) {
           const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
-          if (d < 34 && d <= best) {
+          if (d < door.radius && d <= best) {
             best = d;
             near = door.id;
           }
@@ -2672,6 +2796,12 @@ export function PixelSeasideTown({
 
             {/* Compact Arcade-Hall-Style Floating Tags */}
             {visibleTags.map((sp) => {
+              if (
+                visWorldX.clipped &&
+                (sp.tagX < visWorldX.min + 4 || sp.tagX > visWorldX.max - 4)
+              ) {
+                return null;
+              }
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
@@ -2715,7 +2845,14 @@ export function PixelSeasideTown({
                 )
               );
               const boxH = useDetail ? 17.5 : 11.2;
-              const cx = Math.max(boxW / 2 + 5, Math.min(SEASIDE_W - boxW / 2 - 5, sp.tagX));
+              const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 5;
+              const cxMax = visWorldX.clipped
+                ? visWorldX.max - boxW / 2 - 6
+                : SEASIDE_W - boxW / 2 - 5;
+              const cx =
+                cxMin <= cxMax
+                  ? Math.max(cxMin, Math.min(cxMax, sp.tagX))
+                  : (visWorldX.min + visWorldX.max) / 2;
               const ty = Math.max(6, Math.min(SEASIDE_H - boxH - 6, sp.tagY));
 
               return (
@@ -2808,35 +2945,48 @@ export function PixelSeasideTown({
                 <title>进入浪花海鲜小馆内（可按 E）</title>
               </rect>
               {!playerAction &&
+                (!visWorldX.clipped || (537 >= visWorldX.min + 4 && 537 <= visWorldX.max - 4)) &&
                 (showAllTags ||
                   hoveredId === 'door_cafe' ||
                   nearbyId === 'door_cafe' ||
-                  nearbyId === 'cafe') && (
-                <>
-                  <rect
-                    x="511"
-                    y="211"
-                    width="52"
-                    height="11"
-                    rx="3"
-                    fill="#451a03"
-                    fillOpacity="0.92"
-                    stroke={hoveredId === 'door_cafe' || nearbyId === 'door_cafe' ? '#fef08a' : '#f59e0b'}
-                    strokeWidth={hoveredId === 'door_cafe' || nearbyId === 'door_cafe' ? '1.0' : '0.75'}
-                  />
-                  <text
-                    x="537"
-                    y="218.4"
-                    textAnchor="middle"
-                    fontSize="5.2"
-                    fontWeight="800"
-                    fill="#fef3c7"
-                    style={{ userSelect: 'none' }}
-                  >
-                    {nearbyId === 'door_cafe' ? '[E] 进小馆内' : '进小馆内'}
-                  </text>
-                </>
-              )}
+                  nearbyId === 'cafe') &&
+                (() => {
+                  const boxW = 52;
+                  const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 5;
+                  const cxMax = visWorldX.clipped
+                    ? visWorldX.max - boxW / 2 - 6
+                    : SEASIDE_W - boxW / 2 - 5;
+                  const cx =
+                    cxMin <= cxMax
+                      ? Math.max(cxMin, Math.min(cxMax, 537))
+                      : (visWorldX.min + visWorldX.max) / 2;
+                  return (
+                    <>
+                      <rect
+                        x={cx - boxW / 2}
+                        y="211"
+                        width={boxW}
+                        height="11"
+                        rx="3"
+                        fill="#451a03"
+                        fillOpacity="0.92"
+                        stroke={hoveredId === 'door_cafe' || nearbyId === 'door_cafe' ? '#fef08a' : '#f59e0b'}
+                        strokeWidth={hoveredId === 'door_cafe' || nearbyId === 'door_cafe' ? '1.0' : '0.75'}
+                      />
+                      <text
+                        x={cx}
+                        y="218.4"
+                        textAnchor="middle"
+                        fontSize="5.2"
+                        fontWeight="800"
+                        fill="#fef3c7"
+                        style={{ userSelect: 'none' }}
+                      >
+                        {nearbyId === 'door_cafe' ? '[E] 进小馆内' : '进小馆内'}
+                      </text>
+                    </>
+                  );
+                })()}
             </g>
             <g
               className="cursor-pointer"
@@ -2855,47 +3005,60 @@ export function PixelSeasideTown({
                 <title>{lighthouseCleared ?'进入星光灯塔内（可按 E）':'进入雾海灯塔内（可按 E）'}</title>
               </rect>
               {!playerAction &&
+                (!visWorldX.clipped || (584 >= visWorldX.min + 4 && 584 <= visWorldX.max - 4)) &&
                 (showAllTags ||
                   hoveredId === 'door_lighthouse' ||
                   nearbyId === 'door_lighthouse' ||
-                  nearbyId === 'lighthouse') && (
-                <>
-                  <rect
-                    x="553"
-                    y="151"
-                    width="62"
-                    height="11"
-                    rx="3"
-                    fill={lighthouseCleared ? '#1e1b4b' : '#0b222a'}
-                    fillOpacity="0.92"
-                    stroke={
-                      hoveredId === 'door_lighthouse' || nearbyId === 'door_lighthouse'
-                        ? '#ffffff'
-                        : lighthouseCleared
-                          ? '#fde047'
-                          : '#5eead4'
-                    }
-                    strokeWidth={hoveredId === 'door_lighthouse' || nearbyId === 'door_lighthouse' ? '1.0' : '0.75'}
-                  />
-                  <text
-                    x="584"
-                    y="158.4"
-                    textAnchor="middle"
-                    fontSize="5.2"
-                    fontWeight="800"
-                    fill={lighthouseCleared ? '#fef08a' : '#ccfbf1'}
-                    style={{ userSelect: 'none' }}
-                  >
-                    {nearbyId === 'door_lighthouse'
-                      ? lighthouseCleared
-                        ? '[E] 进星光灯塔'
-                        : '[E] 进雾海灯塔'
-                      : lighthouseCleared
-                        ? '进星光灯塔'
-                        : '进雾海灯塔'}
-                  </text>
-                </>
-              )}
+                  nearbyId === 'lighthouse') &&
+                (() => {
+                  const boxW = 62;
+                  const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 5;
+                  const cxMax = visWorldX.clipped
+                    ? visWorldX.max - boxW / 2 - 6
+                    : SEASIDE_W - boxW / 2 - 5;
+                  const cx =
+                    cxMin <= cxMax
+                      ? Math.max(cxMin, Math.min(cxMax, 584))
+                      : (visWorldX.min + visWorldX.max) / 2;
+                  return (
+                    <>
+                      <rect
+                        x={cx - boxW / 2}
+                        y="151"
+                        width={boxW}
+                        height="11"
+                        rx="3"
+                        fill={lighthouseCleared ? '#1e1b4b' : '#0b222a'}
+                        fillOpacity="0.92"
+                        stroke={
+                          hoveredId === 'door_lighthouse' || nearbyId === 'door_lighthouse'
+                            ? '#ffffff'
+                            : lighthouseCleared
+                              ? '#fde047'
+                              : '#5eead4'
+                        }
+                        strokeWidth={hoveredId === 'door_lighthouse' || nearbyId === 'door_lighthouse' ? '1.0' : '0.75'}
+                      />
+                      <text
+                        x={cx}
+                        y="158.4"
+                        textAnchor="middle"
+                        fontSize="5.2"
+                        fontWeight="800"
+                        fill={lighthouseCleared ? '#fef08a' : '#ccfbf1'}
+                        style={{ userSelect: 'none' }}
+                      >
+                        {nearbyId === 'door_lighthouse'
+                          ? lighthouseCleared
+                            ? '[E] 进星光灯塔'
+                            : '[E] 进雾海灯塔'
+                          : lighthouseCleared
+                            ? '进星光灯塔'
+                            : '进雾海灯塔'}
+                      </text>
+                    </>
+                  );
+                })()}
             </g>
 
             {/* Cross-Scene Friend Cameo Hitboxes (tight sprite bounds on pier so fishing clicks never get swallowed) */}
@@ -2934,6 +3097,70 @@ export function PixelSeasideTown({
           <KoiParticleOverlay ref={koiRef} zIndexClass="z-10" />
         </div>
       </div>
+
+      {/* ========== PORTRAIT-MOBILE EDGE PAN CHEVRONS ========== */}
+      {!trainCutscene && !activePanel && !k404LoungeOpen && !cameoResult && canPan.left && (
+        <button
+          type="button"
+          onClick={(e) => {
+            blurOnMouseClick(e);
+            soundEngine.playClick();
+            panBy(-1);
+          }}
+          aria-label="向左滑动查看场景"
+          className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ‹
+        </button>
+      )}
+      {!trainCutscene && !activePanel && !k404LoungeOpen && !cameoResult && canPan.right && (
+        <button
+          type="button"
+          onClick={(e) => {
+            blurOnMouseClick(e);
+            soundEngine.playClick();
+            panBy(1);
+          }}
+          aria-label="向右滑动查看场景"
+          className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ›
+        </button>
+      )}
+
+      {/* ========== BOTTOM-RIGHT ACTION / INTERACT CONTROL BAR ========== */}
+      {!trainCutscene && !activePanel && !k404LoungeOpen && !cameoResult && (
+        <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
+          <button
+            type="button"
+            onClick={(e) => {
+              blurOnMouseClick(e);
+              soundEngine.playClick();
+              setMoreMenuOpen(false);
+              setEmoteBarOpen((v) => !v);
+            }}
+            data-active={emoteBarOpen ? 'true' : undefined}
+            title="角色动作 & 表情"
+            aria-label="角色动作与表情"
+            aria-expanded={emoteBarOpen}
+            className="px-btn gap-1 px-2 max-md:!min-h-[34px]"
+          >
+            <PixelUiIcon name="emote" size={14} />
+            <span className="text-[11px] font-black">动作</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              blurOnMouseClick(e);
+              soundEngine.playClick();
+              interactNearestRef.current();
+            }}
+            className="px-btn !min-h-[34px] px-3 md:!hidden"
+          >
+            <span>互动</span>
+          </button>
+        </div>
+      )}
 
       {/* ========== SCENIC COASTAL EXPRESS TRAIN WINDOW CUTSCENE ========== */}
       {trainCutscene && (

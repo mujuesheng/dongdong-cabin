@@ -7467,9 +7467,7 @@ export function LyingFlatGame({
         {/* Floating Top Event Banner (sits cleanly below corner docks on compact portrait, anchored in corner-dock gap on sm+, centered on lg+) */}
         {hud.phase === 'playing' && hud.bannerText && (
           <div
-            className={`px-hud-bar pointer-events-none absolute left-1/2 z-20 inline-flex max-w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:top-2 sm:right-[142px] sm:left-[232px] sm:max-w-none sm:translate-x-0 sm:px-3.5 sm:text-xs lg:top-3 lg:right-auto lg:left-1/2 lg:max-w-[min(460px,calc(100%-468px))] lg:-translate-x-1/2 ${
-              cameraDockCollapsed ? 'top-[142px]' : 'top-[146px]'
-            }`}
+            className="px-hud-bar pointer-events-none absolute top-[158px] left-1/2 z-20 inline-flex max-w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:top-2 sm:right-[142px] sm:left-[232px] sm:max-w-none sm:translate-x-0 sm:px-3.5 sm:text-xs lg:top-3 lg:right-auto lg:left-1/2 lg:max-w-[min(460px,calc(100%-468px))] lg:-translate-x-1/2"
             style={{ color: hud.bannerColor }}
           >
             <PixelUiIcon name={isHunterMode ? 'skull' : 'sparkle'} size={14} />
@@ -7483,12 +7481,8 @@ export function LyingFlatGame({
             key={hotkeyToast.seq}
             className={`px-hud-bar pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-4 py-1.5 text-center text-xs font-black tracking-wide transition-all duration-150 sm:right-[142px] sm:left-[232px] sm:max-w-none sm:translate-x-0 lg:right-auto lg:left-1/2 lg:max-w-[min(440px,calc(100%-468px))] lg:-translate-x-1/2 ${
               hud.bannerText
-                ? cameraDockCollapsed
-                  ? 'top-[182px] sm:top-12 lg:top-14'
-                  : 'top-[186px] sm:top-12 lg:top-14'
-                : cameraDockCollapsed
-                  ? 'top-[142px] sm:top-2 lg:top-3'
-                  : 'top-[146px] sm:top-2 lg:top-3'
+                ? 'top-[202px] sm:top-12 lg:top-14'
+                : 'top-[158px] sm:top-2 lg:top-3'
             } ${
               hotkeyToast.tone === 'success'
                 ? '!text-emerald-200'
@@ -7673,7 +7667,7 @@ export function LyingFlatGame({
                 />
               </g>
             </svg>
-            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[11px] font-bold text-slate-100">
+            <div className="mt-1 flex items-center justify-between gap-1 whitespace-nowrap px-0.5 text-[10px] font-bold text-slate-100 sm:text-[11px]">
               <span className="inline-flex items-center gap-0.5">
                 <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
                 猎梦者
@@ -7920,50 +7914,72 @@ export function LyingFlatGame({
                         : SPECIAL_BUILDINGS[previewKind].name;
                   const buildPreview = getBuildingUpgradePreview(previewKind, 0);
                   return (
-                    <div className="mb-1.5 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
-                      <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-                        <PixelUiIcon name="decor" size={14} className="shrink-0" />
-                        <span className="shrink-0 whitespace-nowrap">选择建筑建造于当前空地</span>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-cyan-300/75 bg-cyan-950/90 px-1.5 py-0.5 text-[10px] leading-none font-black whitespace-nowrap text-cyan-200">
-                          <PixelUiIcon name="clock" size={11} />
-                          <span>选购中已暂停</span>
-                        </span>
-                        <span className="hidden shrink-0 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] leading-none font-black whitespace-nowrap text-amber-300 md:inline [@media(pointer:coarse)]:hidden">
-                          [Q][E][R][F] 速建 · [Esc] 取消
-                        </span>
-                        {buildPreview && (
-                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
-                            <span className="whitespace-nowrap text-[var(--px-fg)]">{previewName}</span>
-                            <span className="whitespace-nowrap text-emerald-300">
-                              {buildPreview.deltaLabel}
-                            </span>
-                            {buildPreview.dpsPer100Gold !== null && (
-                              <span className="whitespace-nowrap text-amber-200">
-                                {buildPreview.dpsPer100Gold} DPS/100金
-                              </span>
-                            )}
-                            <span
-                              className={`rounded-[2px] border px-1 py-0.5 text-[11px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
-                                buildPreview.efficiencyBadge
-                              )}`}
-                            >
-                              {buildPreview.efficiencyBadge}
-                            </span>
+                    <div className="mb-1.5 flex shrink-0 flex-col gap-1 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
+                      <div className="flex flex-nowrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+                          <PixelUiIcon name="decor" size={14} className="shrink-0" />
+                          <span className="shrink-0 whitespace-nowrap">选择建筑建造于当前空地</span>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-cyan-300/75 bg-cyan-950/90 px-1.5 py-0.5 text-[10px] leading-none font-black whitespace-nowrap text-cyan-200">
+                            <PixelUiIcon name="clock" size={11} />
+                            <span>选购中已暂停</span>
                           </span>
-                        )}
+                          <span className="hidden shrink-0 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] leading-none font-black whitespace-nowrap text-amber-300 md:inline [@media(pointer:coarse)]:hidden">
+                            [Q][E][R][F] 速建 · [Esc] 取消
+                          </span>
+                          {buildPreview && (
+                            <span className="hidden shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums sm:inline-flex">
+                              <span className="whitespace-nowrap text-[var(--px-fg)]">{previewName}</span>
+                              <span className="whitespace-nowrap text-emerald-300">
+                                {buildPreview.deltaLabel}
+                              </span>
+                              {buildPreview.dpsPer100Gold !== null && (
+                                <span className="whitespace-nowrap text-amber-200">
+                                  {buildPreview.dpsPer100Gold} DPS/100金
+                                </span>
+                              )}
+                              <span
+                                className={`rounded-[2px] border px-1 py-0.5 text-[11px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                                  buildPreview.efficiencyBadge
+                                )}`}
+                              >
+                                {buildPreview.efficiencyBadge}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            simRef.current.selectedTile = null;
+                            setHoveredBuildKind(null);
+                            syncHudNow();
+                          }}
+                          className="px-btn shrink-0 whitespace-nowrap !min-h-[24px] !px-2 !py-0.5 text-[10px]"
+                        >
+                          <span>关闭</span>
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [Esc]</span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          simRef.current.selectedTile = null;
-                          setHoveredBuildKind(null);
-                          syncHudNow();
-                        }}
-                        className="px-btn shrink-0 whitespace-nowrap !min-h-[24px] !px-2 !py-0.5 text-[10px]"
-                      >
-                        <span>关闭</span>
-                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [Esc]</span>
-                      </button>
+                      {buildPreview && (
+                        <div className="flex w-full flex-wrap items-center gap-1.5 rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-0.5 text-[10px] leading-none font-bold tabular-nums sm:hidden">
+                          <span className="whitespace-nowrap text-[var(--px-fg)]">{previewName}</span>
+                          <span className="whitespace-nowrap text-emerald-300">
+                            {buildPreview.deltaLabel}
+                          </span>
+                          {buildPreview.dpsPer100Gold !== null && (
+                            <span className="whitespace-nowrap text-amber-200">
+                              {buildPreview.dpsPer100Gold} DPS/100金
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-[2px] border px-1 py-0.5 text-[10px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                              buildPreview.efficiencyBadge
+                            )}`}
+                          >
+                            {buildPreview.efficiencyBadge}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}

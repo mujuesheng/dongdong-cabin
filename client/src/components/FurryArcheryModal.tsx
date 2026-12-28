@@ -773,7 +773,11 @@ function createInitialEngine(): EngineState {
     popups: [],
     motes: createAmbientMotes('morning'),
     balloonWaveCleared: false,
-    lastCallout: '长按左键或空格蓄力拉弓，松开即射！',
+    lastCallout:
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+        ? '按住画面拖动瞄准蓄力，松手即射！'
+        : '长按左键或空格蓄力拉弓，松开即射！',
   };
   spawnRoundEntities(st, 0);
   return st;
@@ -1624,7 +1628,11 @@ export function FurryArcheryModal({
     instantCoins: 0,
     matchCoins: 0,
     walletCoins: getTownHoneyCoins(),
-    lastCallout: '长按左键或空格蓄力拉弓，松开即射！',
+    lastCallout:
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+        ? '按住画面拖动瞄准蓄力，松手即射！'
+        : '长按左键或空格蓄力拉弓，松开即射！',
     medalTitle: '青铜新星',
     medalIcon: 'bow',
     medalColor: '#fb923c',
@@ -3032,7 +3040,8 @@ export function FurryArcheryModal({
                 <Pause className="h-3.5 w-3.5" />
               )}
               <span className="hidden sm:inline">
-                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
               </span>
             </button>
             <button
@@ -3106,7 +3115,12 @@ export function FurryArcheryModal({
                     福瑞星穹箭术标靶大赛
                   </h3>
                   <p className="mt-1 max-w-md text-[11px] leading-snug text-slate-200 sm:text-xs sm:leading-relaxed">
-                    移动鼠标瞄准方向，<strong className="text-amber-300">长按左键或空格</strong>蓄力拉弓、松开射出！
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      移动鼠标瞄准方向，<strong className="text-amber-300">长按左键或空格</strong>蓄力拉弓、松开射出！
+                    </span>
+                    <span className="md:hidden [@media(pointer:coarse)]:inline">
+                      <strong className="text-amber-300">按住画面拖动瞄准并蓄力</strong>，松手射出！
+                    </span>
                     留意风向标与抛物线预览，挑战 5 轮风力靶场与十环连击！
                   </p>
                   <div className="mt-2 grid w-full max-w-md grid-cols-3 gap-1 text-[10px] sm:mt-3 sm:gap-2 sm:text-[11px]">
@@ -3185,7 +3199,10 @@ export function FurryArcheryModal({
                     className="px-btn px-btn-accent mt-4 px-5 py-2 text-xs"
                   >
                     <Sparkles className="h-4 w-4" />
-                    <span>进入第 {hud.roundIndex + 2} 轮 (空格 / Enter)</span>
+                    <span>
+                      进入第 {hud.roundIndex + 2} 轮
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (空格 / Enter)</span>
+                    </span>
                   </button>
                   </div>
                 </div>
@@ -3200,7 +3217,7 @@ export function FurryArcheryModal({
                       <Pause className="h-5 w-5 text-amber-200" />
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
-                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                    <p className="mt-1 hidden font-mono text-[10px] font-bold text-slate-300 md:block [@media(pointer:coarse)]:hidden">
                       [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400">
@@ -3213,7 +3230,10 @@ export function FurryArcheryModal({
                         className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续游戏 [P]</span>
+                        <span>
+                          继续游戏
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -3221,7 +3241,10 @@ export function FurryArcheryModal({
                         className="px-btn px-3.5 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重开 [R]</span>
+                        <span>
+                          重开
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -3295,7 +3318,10 @@ export function FurryArcheryModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局 [R]</span>
+                      <span>
+                        再来一局
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3316,8 +3342,11 @@ export function FurryArcheryModal({
                 <PixelUiIcon name="bow" size={12} className="shrink-0" />
                 <span className="truncate">{hud.lastCallout}</span>
               </span>
-              <span className="shrink-0 pl-2 text-[10px] text-[var(--px-muted)]">
+              <span className="hidden shrink-0 pl-2 text-[10px] text-[var(--px-muted)] md:inline [@media(pointer:coarse)]:hidden">
                 右键取消蓄力 · ↑↓ 微调角度
+              </span>
+              <span className="shrink-0 pl-2 text-[10px] text-[var(--px-muted)] md:hidden [@media(pointer:coarse)]:inline">
+                拖动调角 · 松手放箭
               </span>
             </div>
           </div>
@@ -3467,12 +3496,15 @@ export function FurryArcheryModal({
 
         {/* Footer Hint Strip */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
-          <span>
+          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             操作：<strong className="text-slate-200">鼠标瞄准</strong> ·{' '}
             <strong className="text-amber-300">按住左键 / Space</strong> 蓄力拉弓松手即射 ·{' '}
             <strong className="text-slate-200">↑↓ / W·S</strong> 细调仰角 ·{' '}
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
+          </span>
+          <span className="md:hidden [@media(pointer:coarse)]:inline">
+            操作：按住画面拖动瞄准蓄力 · 松手射出 · 留意风向标
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">
             <span>结算奖牌奖励：+20 ~ +95</span>

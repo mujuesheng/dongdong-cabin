@@ -5261,3 +5261,14 @@ export function renderCoralIslandScene(
 
   ctx.restore();
 }
+
+export function disposeCoralIslandSceneCaches(): void {
+  releaseFallbackBackdropCaches();
+  if (coralNpcCache.size > 0) {
+    for (const canvas of coralNpcCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    coralNpcCache.clear();
+  }
+}

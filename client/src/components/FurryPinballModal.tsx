@@ -1073,7 +1073,11 @@ function createInitialState(bestScore: number): PinballGameState {
     bonusRingAnims: [0, 0],
     gateSwing: 0,
 
-    bannerText: '按住 SPACE / 蓄力钮发射弹珠!',
+    bannerText:
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+        ? '按住蓄力发射钮，松开发射弹珠!'
+        : '按住 SPACE / 蓄力钮发射弹珠!',
     bannerColor: '#22d3ee',
     bannerTimer: 3.4,
 
@@ -2688,7 +2692,13 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               s.ballSaveTimer = BALL_SAVE_DURATION;
               s.ballSaveArmed = false;
               s.balls.push(createPlungerBall(s.nextBallId++));
-              s.bannerText = `球 #${INITIAL_BALLS - s.ballsLeft + 1} 已就位 · 按住 SPACE 发射!`;
+              const isTouchOrNarrow =
+                typeof window !== 'undefined' &&
+                (window.innerWidth < 768 ||
+                  Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+              s.bannerText = `球 #${INITIAL_BALLS - s.ballsLeft + 1} 已就位 · ${
+                isTouchOrNarrow ? '按住蓄力钮发射!' : '按住 SPACE 发射!'
+              }`;
               s.bannerColor = '#38bdf8';
               s.bannerTimer = 3.0;
             } else {
@@ -3568,7 +3578,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 <Pause className="h-3.5 w-3.5" />
               )}
               <span className="hidden sm:inline">
-                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
               </span>
             </button>
             <button
@@ -3634,7 +3645,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     <h3 className="text-lg font-black tracking-wide text-white">
                       游戏已暂停
                     </h3>
-                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                    <p className="mt-1 hidden font-mono text-[10px] font-bold text-slate-300 md:block [@media(pointer:coarse)]:hidden">
                       [P / Space] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400">
@@ -3647,7 +3658,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                         className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续游戏 [P / Space]</span>
+                        <span>
+                          继续游戏
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P / Space]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -3655,7 +3669,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                         className="px-btn px-3.5 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重开 [R]</span>
+                        <span>
+                          重开
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -3747,7 +3764,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                       className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局 [R]</span>
+                      <span>
+                        再来一局
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3953,9 +3973,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                       : 'cursor-not-allowed border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-slate-500'
                   }`}
                 >
-                  {hud.waitingLaunch
-                    ? '按住蓄力 · 松开发射 (Space)'
-                    : '弹珠运行中 · 准备接球!'}
+                  {hud.waitingLaunch ? (
+                    <>
+                      按住蓄力 · 松开发射
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+                    </>
+                  ) : (
+                    '弹珠运行中 · 准备接球!'
+                  )}
                 </button>
               </div>
 
@@ -3983,7 +4008,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }`}
                 >
                   ◄ 左挡板
-                  <div className="font-mono text-[10px] font-bold opacity-75">
+                  <div className="hidden font-mono text-[10px] font-bold opacity-75 md:block [@media(pointer:coarse)]:hidden">
                     A / Z / ←
                   </div>
                 </button>
@@ -4010,7 +4035,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }`}
                 >
                   右挡板 ►
-                  <div className="font-mono text-[10px] font-bold opacity-75">
+                  <div className="hidden font-mono text-[10px] font-bold opacity-75 md:block [@media(pointer:coarse)]:hidden">
                     D / / / →
                   </div>
                 </button>
@@ -4030,14 +4055,19 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               >
                 <Zap className="h-3.5 w-3.5" />
                 <span className={hud.nudgeCooldown > 0 ? 'font-mono tabular-nums' : 'tabular-nums'}>
-                  {hud.nudgeCooldown > 0
-                    ? `轻推冷却中 (${hud.nudgeCooldown.toFixed(1)}s)`
-                    : '轻推台面救球 (W / ↑)'}
+                  {hud.nudgeCooldown > 0 ? (
+                    `轻推冷却中 (${hud.nudgeCooldown.toFixed(1)}s)`
+                  ) : (
+                    <>
+                      轻推台面救球
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (W / ↑)</span>
+                    </>
+                  )}
                 </span>
               </button>
 
               {/* Accurate Shortcut Footer Hint */}
-              <div className="mt-1 text-center font-mono text-[10px] text-slate-400">
+              <div className="mt-1 hidden text-center font-mono text-[10px] text-slate-400 md:block [@media(pointer:coarse)]:hidden">
                 P 暂停 · 暂停/结算时 R 重开
               </div>
             </div>

@@ -3288,7 +3288,10 @@ export function FurrySkyRunner3DModal({
                 className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               >
                 {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
+                <span className="hidden sm:inline">
+                  {hud.phase === 'paused' ? '继续' : '暂停'}
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                </span>
               </button>
               <button
                 type="button"
@@ -3378,11 +3381,20 @@ export function FurrySkyRunner3DModal({
                   <div className="flex items-center justify-between gap-3 text-[11px] font-bold">
                     <span className="flex items-center gap-1 text-cyan-200">
                       <Zap className="h-3.5 w-3.5 text-amber-300" />
-                      {hud.boostActive
-                        ? '涡轮无敌冲刺中！'
-                        : boostReady
-                          ? '按 Shift 激活涡轮冲刺！'
-                          : '涡轮能量'}
+                      {hud.boostActive ? (
+                        '涡轮无敌冲刺中！'
+                      ) : boostReady ? (
+                        <>
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                            按 Shift 激活涡轮冲刺！
+                          </span>
+                          <span className="md:hidden [@media(pointer:coarse)]:inline">
+                            点击涡轮按钮冲刺！
+                          </span>
+                        </>
+                      ) : (
+                        '涡轮能量'
+                      )}
                     </span>
                     <span className="font-mono text-amber-200">{hud.boostCharge}%</span>
                   </div>
@@ -3462,7 +3474,7 @@ export function FurrySkyRunner3DModal({
                   </div>
 
                   {/* Quick Legend */}
-                  <div className="mt-2 hidden flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 sm:flex">
+                  <div className="mt-2 hidden flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-cyan-300">A/D 或 ←/→</b> 切换三轨
                     </span>
@@ -3471,6 +3483,11 @@ export function FurrySkyRunner3DModal({
                     </span>
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-pink-300">Shift</b> 满能涡轮 · <b className="text-emerald-300">P</b> 暂停
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 md:hidden [@media(pointer:coarse)]:flex">
+                    <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
+                      <b className="text-cyan-300">左右键</b> 切三轨 · <b className="text-amber-300">跳跃</b> 二段跳 · <b className="text-pink-300">涡轮</b> 满能冲刺
                     </span>
                   </div>
 
@@ -3488,7 +3505,10 @@ export function FurrySkyRunner3DModal({
                       className="px-btn px-btn-accent px-7 py-1.5 text-sm"
                     >
                       <Flame className="h-4 w-4" />
-                      启动滑板出发！(Space)
+                      <span>
+                        启动滑板出发！
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden">(Space)</span>
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -3503,7 +3523,8 @@ export function FurrySkyRunner3DModal({
                     <Pause className="h-5 w-5 text-cyan-200" />
                   </div>
                   <h3 className="mt-0.5 text-base font-black tracking-wide text-cyan-200 sm:text-lg">
-                    游戏已暂停 · [P] 继续 · [R] 重开
+                    游戏已暂停
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> · [P] 继续 · [R] 重开</span>
                   </h3>
                   <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
                     <PixelUiIcon name={currentZone.icon} size={13} />
@@ -3518,7 +3539,10 @@ export function FurrySkyRunner3DModal({
                       className="px-btn px-btn-accent px-5 py-1.5 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>继续滑翔 [P]</span>
+                      <span>
+                        继续滑翔
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3526,7 +3550,10 @@ export function FurrySkyRunner3DModal({
                       className="px-btn px-4 py-1.5 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重新开始 [R]</span>
+                      <span>
+                        重新开始
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -3611,7 +3638,10 @@ export function FurrySkyRunner3DModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
                     >
                       <RotateCcw className="h-4 w-4" />
-                      再来一局 [Space / R]
+                      <span>
+                        再来一局
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [Space / R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3631,7 +3661,10 @@ export function FurrySkyRunner3DModal({
 
         {/* Bottom Controls + Mobile Touch Interactive Buttons */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--px-muted)]">
+          <div className="flex items-center gap-1.5 text-[11px] text-[var(--px-muted)] md:hidden [@media(pointer:coarse)]:flex">
+            <span>触控左右切道 · 跳跃二段跳 · 满能涡轮</span>
+          </div>
+          <div className="hidden flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--px-muted)] md:flex [@media(pointer:coarse)]:hidden">
             <span className="inline-flex items-center gap-1">
               <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
                 A/D · ←/→

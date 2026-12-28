@@ -881,6 +881,15 @@ export function MidnightTrainGame({
     const freshMinigames = loadPersistedTrainMinigames();
     setSolvedMinigames(freshMinigames);
     solvedMinigamesRef.current = freshMinigames;
+    setCollectedNotes([]);
+    setClearedCarriages([]);
+    clearedCarriagesRef.current = [];
+    setHighestUnlockedCarriage(0);
+    highestUnlockedCarriageRef.current = 0;
+    setInspectedClues([]);
+    inspectedCluesRef.current = [];
+    inspectedByCarriageRef.current = {};
+    visitedCarriagesRef.current = new Set();
     runCoinRewardClaimedRef.current = false;
     runClearCountedRef.current = false;
     queuedPostMinigameClueRef.current = null;
@@ -1233,8 +1242,10 @@ export function MidnightTrainGame({
         chapter: `${ch.code} · ${ch.name}`,
         tag: 'system',
       });
+      let creditOk = true;
       if (reward > 0) {
         const credit = tryAddTownHoneyCoins(reward, { skipArcadeMultiplier: true });
+        creditOk = credit.ok;
         if (credit.ok) {
           runCoinRewardClaimedRef.current = true;
           setSave(updated);
@@ -1242,9 +1253,16 @@ export function MidnightTrainGame({
           setEndingNewlyUnlocked(newlyUnlocked);
         } else {
           runCoinRewardClaimedRef.current = prevRewardClaimed;
+          if (newlyUnlocked) {
+            runClearCountedRef.current = skipRunsClearedIncrement;
+          }
           const rolledBack: AnomalyTrainSave = newlyUnlocked
             ? {
                 ...updated,
+                clearedTrueEnding: before.clearedTrueEnding,
+                equippedTrainSkin: before.equippedTrainSkin,
+                runsCleared: before.runsCleared,
+                bestSan: before.bestSan,
                 unlockedEndings: before.unlockedEndings,
               }
             : updated;
@@ -1266,7 +1284,7 @@ export function MidnightTrainGame({
         setEndingCoinsEarned(0);
         setEndingNewlyUnlocked(newlyUnlocked);
       }
-      if (endingCfg.unlocksRailway && onRailwayUnlocked) {
+      if (endingCfg.unlocksRailway && (creditOk || !newlyUnlocked) && onRailwayUnlocked) {
         onRailwayUnlocked();
       }
 

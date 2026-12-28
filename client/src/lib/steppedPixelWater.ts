@@ -81,6 +81,14 @@ interface WaterCacheEntry {
 const waterCache = new Map<string, WaterCacheEntry>();
 const MAX_WATER_CACHE = 12;
 
+export function disposeSteppedWaterCache(): void {
+  for (const entry of waterCache.values()) {
+    entry.canvas.width = 0;
+    entry.canvas.height = 0;
+  }
+  waterCache.clear();
+}
+
 function getOrCreateWaterCache(key: string, cw: number, ch: number): WaterCacheEntry | null {
   if (typeof document === 'undefined') return null;
   const existing = waterCache.get(key);
@@ -134,19 +142,31 @@ export function drawSteppedPixelWaterSurface(
   timeSec: number
 ): void {
   const { x, y, w, h, archetype, swashHeight = 0, flowDir = 1 } = rect;
-  if (w <= 4 || h <= 4) return;
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(timeSec) ||
+    w <= 4 ||
+    h <= 4
+  ) {
+    return;
+  }
 
   const rx = Math.floor(x);
   const ry = Math.floor(y);
   const rw = Math.ceil(w);
   const rh = Math.ceil(h);
-  const p = Math.max(2, Math.round(rect.pxSize ?? 2));
+  const rawPx = rect.pxSize ?? 2;
+  const p = Math.max(2, Math.round(Number.isFinite(rawPx) ? rawPx : 2));
+  const safeSwashHeight = Number.isFinite(swashHeight) ? Math.max(0, swashHeight) : 0;
   const pal = WATER_PALETTES[archetype];
   const calmFps = archetype === 'onsen' || archetype === 'pond' ? 4 : 7;
   const stepIdx = Math.floor(timeSec * calmFps);
   const tStep = stepIdx / calmFps;
 
-  const cacheKey = `${archetype}|${rw}x${rh}|${p}|${swashHeight}|${flowDir}`;
+  const cacheKey = `${archetype}|${rw}x${rh}|${p}|${safeSwashHeight}|${flowDir}`;
   const entry = getOrCreateWaterCache(cacheKey, rw, rh);
 
   if (entry) {
@@ -210,9 +230,9 @@ export function drawSteppedPixelWaterSurface(
       }
 
       // 2. Shore swash / rolling whitewater crest along edge
-      if (swashHeight > 0) {
-        const swashYBase = Math.floor(rh - swashHeight);
-        const swashWave = Math.sin(tStep * 3.1) * (swashHeight * 0.28);
+      if (safeSwashHeight > 0) {
+        const swashYBase = Math.floor(rh - safeSwashHeight);
+        const swashWave = Math.sin(tStep * 3.1) * (safeSwashHeight * 0.28);
         const swashHiPts: number[] = [];
         const step7 = Math.floor(tStep * 7);
         for (let c = 0; c < cols; c++) {

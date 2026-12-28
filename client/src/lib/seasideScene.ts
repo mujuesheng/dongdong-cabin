@@ -873,7 +873,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
     y: 204,
     w: 136,
     h: 82,
-    walkX: 418,
+    walkX: 396,
     walkY: 242,
     tagX: 408,
     tagY: 190,
@@ -5111,4 +5111,19 @@ export function renderScenicTrainWindow(
   }
 
   ctx.restore();
+}
+
+export function disposeSeasideSceneCaches(): void {
+  if (cachedSurfboardSprite) {
+    cachedSurfboardSprite.width = 0;
+    cachedSurfboardSprite.height = 0;
+    cachedSurfboardSprite = null;
+  }
+  if (babySealSpriteCache.size > 0) {
+    for (const canvas of babySealSpriteCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    babySealSpriteCache.clear();
+  }
 }

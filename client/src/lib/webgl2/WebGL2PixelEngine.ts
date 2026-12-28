@@ -129,8 +129,8 @@ out vec4 fragColor;
 
 // 4x4 Ordered Bayer Dither Matrix (Pixelcore exact signature!)
 float bayer4(vec2 px) {
-  int x = int(mod(px.x, 4.0));
-  int y = int(mod(px.y, 4.0));
+  int x = int(floor(px.x)) & 3;
+  int y = int(floor(px.y)) & 3;
   int idx = y * 4 + x;
   const float m[16] = float[16](
      0.0,  8.0,  2.0, 10.0,
@@ -211,7 +211,7 @@ void main() {
 
   // 4. Pixelcore Cool-Shadow / Warm-Highlight Color Grade
   float luma = lumaOf(baseCol);
-  float shadowMask = pow(1.0 - clamp(luma, 0.0, 1.0), 1.6);
+  float shadowMask = pow(max(1e-5, 1.0 - clamp(luma, 0.0, 1.0)), 1.6);
   float hiMask = smoothstep(0.45, 0.95, luma);
   vec3 graded = baseCol;
   // Cool indigo/plum shadow lift (prevents muddy grey darks!)
@@ -259,7 +259,7 @@ void main() {
     float diag = uv.x * 5.2 - uv.y * 2.4;
     float rayA = 0.5 + 0.5 * sin(diag * 3.14159 + uTime * 0.22);
     float rayB = 0.5 + 0.5 * sin(diag * 7.4 - uTime * 0.14 + 1.3);
-    float shaft = pow(rayA * 0.65 + rayB * 0.35, 3.2);
+    float shaft = pow(max(1e-5, rayA * 0.65 + rayB * 0.35), 3.2);
     float topFade = (1.0 - smoothstep(0.1, 0.95, uv.y)) * smoothstep(0.0, 0.18, uv.x);
     float steppedShaft = floor(shaft * topFade * 5.0 + bDith * 0.5 + 0.5) / 5.0;
     graded = clamp(graded + uGodRayColor * steppedShaft * uGodRayStrength * srcAlpha, 0.0, 1.0);
@@ -503,6 +503,7 @@ export class WebGL2PixelEngine {
 
   private contextLost = false;
   private disposed = false;
+  private maxTexSize = 2048;
   public rendererName = 'WebGL2 GPU';
 
   constructor(outputCanvas: HTMLCanvasElement) {
@@ -556,6 +557,11 @@ export class WebGL2PixelEngine {
 
     try {
       this.gl = gl;
+      const rawMaxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      this.maxTexSize =
+        typeof rawMaxTex === 'number' && Number.isFinite(rawMaxTex) && rawMaxTex >= 256
+          ? Math.floor(rawMaxTex)
+          : 2048;
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       if (dbg) {
         const rawName = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
@@ -708,15 +714,17 @@ export class WebGL2PixelEngine {
     }
     const sw = sourceCanvas.width;
     const sh = sourceCanvas.height;
-    if (sw < 16 || sh < 16) return false;
+    if (sw < 16 || sh < 16 || sw > this.maxTexSize || sh > this.maxTexSize) return false;
 
     try {
       // Resize output WebGL2 canvas cleanly to match DPR-aware display size (avoid per-frame forced layout reflow!)
       const cssW = displayWidth && displayWidth > 0 ? displayWidth : this.canvas.offsetWidth || sw;
       const cssH = displayHeight && displayHeight > 0 ? displayHeight : this.canvas.offsetHeight || sh;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const targetW = Math.max(sw, Math.min(2560, Math.round(cssW * dpr)));
-      const targetH = Math.max(sh, Math.min(1440, Math.round(cssH * dpr)));
+      const maxW = Math.min(2560, this.maxTexSize);
+      const maxH = Math.min(1440, this.maxTexSize);
+      const targetW = Math.min(maxW, Math.max(Math.min(sw, maxW), Math.round(cssW * dpr)));
+      const targetH = Math.min(maxH, Math.max(Math.min(sh, maxH), Math.round(cssH * dpr)));
       if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
         this.canvas.width = targetW;
         this.canvas.height = targetH;
@@ -845,31 +853,34 @@ export class WebGL2PixelEngine {
     const gl = this.gl;
     if (!gl) return;
     this.destroyBloomTargets(gl);
+    const contextAlive = !gl.isContextLost();
     if (this.sceneTex) {
-      gl.deleteTexture(this.sceneTex);
+      if (contextAlive) gl.deleteTexture(this.sceneTex);
       this.sceneTex = null;
     }
     if (this.vao) {
-      gl.deleteVertexArray(this.vao);
+      if (contextAlive) gl.deleteVertexArray(this.vao);
       this.vao = null;
     }
     if (this.extractProg) {
-      gl.deleteProgram(this.extractProg);
+      if (contextAlive) gl.deleteProgram(this.extractProg);
       this.extractProg = null;
     }
     if (this.blurProg) {
-      gl.deleteProgram(this.blurProg);
+      if (contextAlive) gl.deleteProgram(this.blurProg);
       this.blurProg = null;
     }
     if (this.compositeProg) {
-      gl.deleteProgram(this.compositeProg);
+      if (contextAlive) gl.deleteProgram(this.compositeProg);
       this.compositeProg = null;
     }
     // Eagerly release GPU WebGL2 context slot so rapid scene switching never hits browser/WebView context limits
-    try {
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch {
-      // Ignore unsupported extension
+    if (contextAlive) {
+      try {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      } catch {
+        // Ignore unsupported extension
+      }
     }
     this.gl = null;
   }
@@ -877,8 +888,8 @@ export class WebGL2PixelEngine {
 
 export function isWebGL2Supported(): boolean {
   if (typeof document === 'undefined') return false;
+  const c = document.createElement('canvas');
   try {
-    const c = document.createElement('canvas');
     const gl = c.getContext('webgl2');
     if (!gl) return false;
     try {
@@ -889,5 +900,8 @@ export function isWebGL2Supported(): boolean {
     return true;
   } catch {
     return false;
+  } finally {
+    c.width = 0;
+    c.height = 0;
   }
 }

@@ -1085,7 +1085,10 @@ export function FurryTetrisModal({
       const availW = Math.floor(rect.width);
       const availH = Math.floor(rect.height);
       if (availW <= 0 && availH <= 0) return;
-      const targetH = Math.max(360, availH > 0 ? availH : 544);
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth < 640;
+      const targetH = isNarrow
+        ? Math.max(290, Math.min(availH > 0 ? availH : 340, 352))
+        : Math.max(360, availH > 0 ? availH : 544);
       const maxW = availW > 0 ? availW : Math.round(targetH * aspect);
       let h = targetH;
       let w = Math.floor(h * aspect);
@@ -2592,7 +2595,10 @@ export function FurryTetrisModal({
               aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+              </span>
             </button>
             <button
               type="button"
@@ -2641,7 +2647,7 @@ export function FurryTetrisModal({
                   <Repeat className="h-3.5 w-3.5" />
                   HOLD 暂存
                 </span>
-                <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                <span className="hidden border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[10px] text-slate-300 md:inline [@media(pointer:coarse)]:hidden">
                   C / Shift
                 </span>
               </div>
@@ -2652,7 +2658,7 @@ export function FurryTetrisModal({
                   performHold();
                 }}
                 disabled={hud.phase !== 'playing' || !hud.canHold}
-                className="flex h-[58px] w-full items-center justify-center border-2 border-[var(--px-ink)] bg-[#080c1c] transition hover:border-cyan-400 disabled:cursor-default"
+                className="flex h-[46px] w-full items-center justify-center border-2 border-[var(--px-ink)] bg-[#080c1c] transition hover:border-cyan-400 disabled:cursor-default sm:h-[58px]"
                 title="点击或按 C / Shift 暂存当前方块"
                 aria-label="暂存当前方块 (C)"
               >
@@ -2660,7 +2666,7 @@ export function FurryTetrisModal({
                   piece={hud.holdPiece}
                   cellPx={14}
                   dimmed={!hud.canHold}
-                  emptyLabel="按 C 暂存"
+                  emptyLabel="点击暂存"
                 />
               </button>
             </div>
@@ -2783,13 +2789,13 @@ export function FurryTetrisModal({
           </div>
 
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
-          <div className="order-first flex min-h-[380px] min-w-0 flex-1 flex-col items-center justify-center sm:order-none sm:min-h-0">
+          <div className="order-first flex min-h-[310px] min-w-0 flex-1 flex-col items-center justify-center sm:order-none sm:min-h-0">
             <div
               ref={stageRef}
-              className="relative flex h-full min-h-[380px] w-full flex-1 items-center justify-center sm:min-h-0"
+              className="relative flex h-full min-h-[310px] w-full flex-1 items-center justify-center sm:min-h-0"
             >
               <div
-                className="relative aspect-[284/544] h-[min(560px,calc(100dvh-160px))] min-h-[360px] w-auto shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
+                className="relative aspect-[284/544] max-sm:h-[min(352px,46dvh)] max-sm:min-h-[290px] sm:h-[min(560px,calc(100dvh-160px))] sm:min-h-[360px] w-auto shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
                 style={
                   frameSize
                     ? ({ width: `${frameSize.w}px`, height: `${frameSize.h}px` } as CSSProperties)
@@ -2861,7 +2867,10 @@ export function FurryTetrisModal({
                     className="px-btn px-btn-accent mt-2.5 px-4 py-1.5 text-xs sm:mt-3 sm:py-2 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    <span>开始叠方块 (Space)</span>
+                    <span>
+                      开始叠方块
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+                    </span>
                   </button>
                   </div>
                 </div>
@@ -2876,7 +2885,7 @@ export function FurryTetrisModal({
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
                     <h3 className="text-base font-black tracking-wide text-white">游戏已暂停</h3>
-                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                    <p className="mt-1 hidden font-mono text-[10px] font-bold text-slate-300 md:block [@media(pointer:coarse)]:hidden">
                       [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[10px] text-slate-400">
@@ -2889,7 +2898,10 @@ export function FurryTetrisModal({
                         className="px-btn px-btn-accent px-3.5 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续 [P]</span>
+                        <span>
+                          继续
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -2897,7 +2909,10 @@ export function FurryTetrisModal({
                         className="px-btn px-3 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重开 [R]</span>
+                        <span>
+                          重开
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -2972,7 +2987,10 @@ export function FurryTetrisModal({
                     className="px-btn px-btn-accent mt-2.5 px-4 py-1.5 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    再来一局 [Space / R]
+                    <span>
+                      再来一局
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [Space / R]</span>
+                    </span>
                   </button>
                   </div>
                 </div>
@@ -3054,7 +3072,7 @@ export function FurryTetrisModal({
             </div>
 
             {/* Desktop Clean 1-Line Keyboard Hint */}
-            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex">
+            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
               <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>AD移 · W转 · C存</span>
@@ -3220,7 +3238,10 @@ export function FurryTetrisModal({
                   title="瞬间落底硬降 (Space)"
                 >
                   <ArrowDownToLine className="h-4 w-4" />
-                  <span>瞬间硬降 (Space)</span>
+                  <span>
+                    瞬间硬降
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -3229,7 +3250,7 @@ export function FurryTetrisModal({
 
         {/* Footer Controls Legend */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
-          <span>
+          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">A/D/←/→</strong> 移动 ·{' '}
             <strong className="text-cyan-300">W/↑/X</strong> 顺转 ·{' '}
             <strong className="text-fuchsia-300">Z</strong> 逆转 ·{' '}
@@ -3239,6 +3260,9 @@ export function FurryTetrisModal({
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">R</strong> 暂停/结算重开 ·{' '}
             <strong className="text-slate-200">Esc</strong> 关闭
+          </span>
+          <span className="md:hidden [@media(pointer:coarse)]:inline">
+            触控：点击下方按键操控 · 轻触暂存槽换块
           </span>
           <div className="flex shrink-0 items-center gap-2">
             <button

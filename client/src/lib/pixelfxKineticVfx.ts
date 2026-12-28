@@ -1266,11 +1266,22 @@ export function drawPixelfxEffect(
   fx: PixelfxEffectEntity,
   now: number
 ): void {
-  if (fx.life <= 0 || fx.maxLife <= 0) return;
+  if (
+    !Number.isFinite(fx.life) ||
+    !Number.isFinite(fx.maxLife) ||
+    !Number.isFinite(fx.x) ||
+    !Number.isFinite(fx.y) ||
+    !Number.isFinite(fx.angle) ||
+    !Number.isFinite(now) ||
+    fx.life <= 0 ||
+    fx.maxLife <= 0
+  ) {
+    return;
+  }
   const progress = clamp01(1 - fx.life / fx.maxLife);
   if (progress >= 1) return;
 
-  const s = clamp(fx.scale || 1, 0.7, 1.8);
+  const s = clamp(Number.isFinite(fx.scale) && fx.scale > 0 ? fx.scale : 1, 0.7, 1.8);
   const tick = Math.floor(now / 70);
 
   ctx.save();

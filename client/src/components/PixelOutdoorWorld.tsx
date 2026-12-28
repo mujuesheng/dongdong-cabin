@@ -1971,6 +1971,11 @@ export function PixelOutdoorWorld({
   const yardCharmTimerRef = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsZoneCameraSnapRef = useRef(true);
+  const [visWorldX, setVisWorldX] = useState<{ min: number; max: number; clipped: boolean }>({
+    min: 0,
+    max: 640,
+    clipped: false,
+  });
   const stageSvgRef = useRef<SVGSVGElement | null>(null);
   const stageSvgRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
     left: 0,
@@ -1978,6 +1983,25 @@ export function PixelOutdoorWorld({
     width: 0,
     height: 0,
   });
+  const syncVisWorldX = (scrollEl?: HTMLDivElement | null) => {
+    const el = scrollEl ?? stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setVisWorldX((prev) =>
+        prev.clipped || prev.min !== 0 || prev.max !== 640
+          ? { min: 0, max: 640, clipped: false }
+          : prev
+      );
+      return;
+    }
+    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * 640) * 2) / 2;
+    const nextMax =
+      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * 640) * 2) / 2;
+    setVisWorldX((prev) =>
+      prev.clipped && prev.min === nextMin && prev.max === nextMax
+        ? prev
+        : { min: nextMin, max: nextMax, clipped: true }
+    );
+  };
   const refreshStageSvgRect = (svgEl?: SVGSVGElement | null) => {
     const target = svgEl ?? stageSvgRef.current;
     if (!target) return stageSvgRectRef.current;
@@ -1997,6 +2021,7 @@ export function PixelOutdoorWorld({
       el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
     }
     refreshStageSvgRect();
+    syncVisWorldX(el);
   };
   const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const activeActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -2048,6 +2073,7 @@ export function PixelOutdoorWorld({
         return;
       }
       refreshStageSvgRect(svgEl);
+      syncVisWorldX(scrollEl);
     };
     syncRect();
     let ro: ResizeObserver | null = null;
@@ -3915,6 +3941,18 @@ export function PixelOutdoorWorld({
           if (resolvedBeacon) {
             const { spot: activeSpot, x: beaconX, y: beaconY, shortLabel: beaconLabel, npcNear: npcNearStorySpot } =
               resolvedBeacon;
+            const stageEl = stageScrollRef.current;
+            const hasViewportClip = Boolean(
+              stageEl && stageEl.scrollWidth > stageEl.clientWidth + 2
+            );
+            const visMinX =
+              hasViewportClip && stageEl
+                ? (stageEl.scrollLeft / stageEl.scrollWidth) * 640
+                : 0;
+            const visMaxX =
+              hasViewportClip && stageEl
+                ? ((stageEl.scrollLeft + stageEl.clientWidth) / stageEl.scrollWidth) * 640
+                : 640;
             if (npcNearStorySpot) {
               const sx = Math.round(beaconX);
               const sy = Math.round(beaconY);
@@ -3944,7 +3982,16 @@ export function PixelOutdoorWorld({
               ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
               const tagText = gateReady ? `主线 · ${beaconLabel}` : `主线前置 · ${beaconLabel}`;
               const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, tagText)) + 12;
-              const bx = Math.max(4, Math.min(636 - tw, Math.round(sx - tw / 2)));
+              const anchorVisible =
+                hasViewportClip && sx >= visMinX - 18 && sx <= visMaxX + 18;
+              const minBx = anchorVisible ? Math.max(4, Math.ceil(visMinX + 4)) : 4;
+              const maxBx = anchorVisible
+                ? Math.min(636 - tw, Math.floor(visMaxX - tw - 4))
+                : 636 - tw;
+              const bx =
+                minBx <= maxBx
+                  ? Math.max(minBx, Math.min(maxBx, Math.round(sx - tw / 2)))
+                  : Math.max(4, Math.min(636 - tw, Math.round((minBx + maxBx) / 2)));
               const by = Math.max(4, sy - 90);
               ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
               ctx.fillRect(bx, by, tw, 15);
@@ -3959,6 +4006,8 @@ export function PixelOutdoorWorld({
               ctx.fillText(tagText, bx + tw / 2, by + 7.5);
               ctx.restore();
             } else {
+              const anchorVisible =
+                hasViewportClip && beaconX >= visMinX - 18 && beaconX <= visMaxX + 18;
               drawCanvasStorySpot(
                 ctx,
                 beaconX,
@@ -3966,7 +4015,8 @@ export function PixelOutdoorWorld({
                 tSec,
                 beaconLabel,
                 activeSpot.gateSatisfied,
-                false
+                false,
+                anchorVisible ? { minX: visMinX, maxX: visMaxX } : undefined
               );
             }
           }
@@ -5705,6 +5755,12 @@ export function PixelOutdoorWorld({
     const isHovered = hovered === opts.id;
     const isNearby = nearbyId === opts.id;
     if (!showAllTags && !isHovered && !isNearby) return null;
+    if (
+      visWorldX.clipped &&
+      (opts.cx < visWorldX.min + 4 || opts.cx > visWorldX.max - 4)
+    ) {
+      return null;
+    }
     const rawClean = stripLeadingEmoji(opts.text)
       .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '')
       .replace(/\s{2,}/g, ' ')
@@ -5714,9 +5770,16 @@ export function PixelOutdoorWorld({
     const fs = emphasized ? 4.4 : 4.0;
     const boxH = emphasized ? 9.2 : 8.4;
     const boxW = measureCompactOutdoorTagWidth(cleanText, fs) + 5.5;
-    const minCx = Math.max(80, boxW / 2 + 16);
-    const maxCx = 640 - Math.max(24, boxW / 2 + 16);
-    const clampedX = Math.max(minCx, Math.min(maxCx, opts.cx));
+    const minCx = visWorldX.clipped
+      ? visWorldX.min + boxW / 2 + 6
+      : Math.max(80, boxW / 2 + 16);
+    const maxCx = visWorldX.clipped
+      ? visWorldX.max - boxW / 2 - 6
+      : 640 - Math.max(24, boxW / 2 + 16);
+    const clampedX =
+      minCx <= maxCx
+        ? Math.max(minCx, Math.min(maxCx, opts.cx))
+        : (visWorldX.min + visWorldX.max) / 2;
     let clampedY = Math.max(4, Math.min(344, opts.y));
     // Ensure floating interaction pills never obscure a nearby NPC's nameplate (e.g. 叮当 in Night Market or 阿橘 in Yard)
     for (const npc of npcsRef.current) {

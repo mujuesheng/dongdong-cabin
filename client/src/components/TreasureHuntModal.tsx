@@ -473,10 +473,50 @@ export function TreasureHuntModal({
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-2.5 sm:px-4 sm:py-3">
           <div className="mx-auto w-full max-w-5xl space-y-2.5">
           {/* Illustrated Treasure Trail Ribbon */}
-          <div className="px-card relative overflow-hidden px-3 py-1.5">
+          <div className="px-card relative overflow-hidden px-2.5 py-2 sm:px-3 sm:py-1.5">
+            {/* Mobile Crisp HTML/CSS 4-Node Horizontal Stepper */}
+            <div
+              className="relative grid grid-cols-4 gap-1 sm:hidden"
+              role="list"
+              aria-label="四地藏宝路线进度"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-3.5 border-t-2 border-dashed border-[#8b5a2b]/70"
+              />
+              {TREASURE_CLUES.map((clue) => {
+                const found = foundSet.has(clue.id);
+                return (
+                  <div
+                    key={clue.id}
+                    role="listitem"
+                    className="relative z-10 flex flex-col items-center gap-1 text-center"
+                  >
+                    <span
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-black ${
+                        found
+                          ? 'border-[#b45309] bg-[#fef08a] text-[#9a3412] shadow-[0_0_0_2px_rgba(251,191,36,0.3)]'
+                          : 'border-[#5e3519] bg-[#e7d2a8] text-[#3b210e]'
+                      }`}
+                    >
+                      {found ? clue.symbol : '?'}
+                    </span>
+                    <span
+                      className={`text-[11px] font-black leading-tight ${
+                        found ? 'text-[#3b210e]' : 'text-[#4a2c14]'
+                      }`}
+                    >
+                      {clue.zoneName}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tablet / Desktop Illustrated Compass SVG */}
             <svg
               viewBox="0 0 680 66"
-              className="h-14 w-full"
+              className="hidden h-14 w-full sm:block"
               role="img"
               aria-label="四地藏宝路线示意图"
             >
@@ -531,7 +571,7 @@ export function TreasureHuntModal({
                       x="0"
                       y="27"
                       textAnchor="middle"
-                      fontSize="11.5"
+                      fontSize="12.5"
                       fontWeight="800"
                       fill={found ? '#3b210e' : '#4a2c14'}
                     >
@@ -686,7 +726,18 @@ export function TreasureHuntModal({
 
               {!huntState.solved && (
                 <span className="px-plate !text-[10px]">
-                  {allCluesFound ? '左键正向切换 · 右键反向' : `线索未齐 · 已锁定 (${foundCount}/${totalClues})`}
+                  {allCluesFound ? (
+                    <>
+                      <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                        左键正向切换 · 右键反向
+                      </span>
+                      <span className="md:hidden [@media(pointer:coarse)]:inline">
+                        轻触转轮切换符文
+                      </span>
+                    </>
+                  ) : (
+                    `线索未齐 · 已锁定 (${foundCount}/${totalClues})`
+                  )}
                 </span>
               )}
             </div>

@@ -60,6 +60,7 @@ export function spawnKoiParticle(
   },
   maxCount = DEFAULT_MAX_PARTICLES
 ): void {
+  if (!Number.isFinite(partial.x) || !Number.isFinite(partial.y)) return;
   const maxLife =
     Number.isFinite(partial.maxLife) && (partial.maxLife as number) > 0
       ? (partial.maxLife as number)
@@ -68,22 +69,46 @@ export function spawnKoiParticle(
     Number.isFinite(partial.life) && (partial.life as number) > 0
       ? (partial.life as number)
       : maxLife;
+  const vx = typeof partial.vx === 'number' && Number.isFinite(partial.vx) ? partial.vx : 0;
+  const vy = typeof partial.vy === 'number' && Number.isFinite(partial.vy) ? partial.vy : 0;
+  const size =
+    typeof partial.size === 'number' && Number.isFinite(partial.size)
+      ? Math.min(64, Math.max(0.5, partial.size))
+      : 5;
+  const gravity =
+    typeof partial.gravity === 'number' && Number.isFinite(partial.gravity) ? partial.gravity : 0;
+  const drag =
+    typeof partial.drag === 'number' && Number.isFinite(partial.drag)
+      ? Math.min(1, Math.max(0, partial.drag))
+      : 0.96;
+  const rot =
+    typeof partial.rot === 'number' && Number.isFinite(partial.rot)
+      ? partial.rot
+      : Math.random() * Math.PI * 2;
+  const vRot =
+    typeof partial.vRot === 'number' && Number.isFinite(partial.vRot)
+      ? partial.vRot
+      : (Math.random() - 0.5) * 9;
+  const seed =
+    typeof partial.seed === 'number' && Number.isFinite(partial.seed)
+      ? partial.seed
+      : Math.random() * 1000;
   pool.push({
     kind: partial.kind,
     x: partial.x,
     y: partial.y,
-    vx: partial.vx ?? 0,
-    vy: partial.vy ?? 0,
+    vx,
+    vy,
     color: partial.color,
     coreColor: partial.coreColor ?? '#ffffff',
-    size: partial.size ?? 5,
+    size,
     life,
     maxLife,
-    gravity: partial.gravity ?? 0,
-    drag: partial.drag ?? 0.96,
-    rot: partial.rot ?? Math.random() * Math.PI * 2,
-    vRot: partial.vRot ?? (Math.random() - 0.5) * 9,
-    seed: partial.seed ?? Math.random() * 1000,
+    gravity,
+    drag,
+    rot,
+    vRot,
+    seed,
   });
   trimPool(pool, maxCount);
 }
@@ -174,19 +199,21 @@ export function emitKoiExplosion(
   color = '#f97316',
   scale = 1
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeScale = Number.isFinite(scale) ? Math.min(4, Math.max(0.2, scale)) : 1;
   spawnKoiParticle(pool, {
     kind: 'shockRing',
     x,
     y,
     color,
     coreColor: '#fef08a',
-    size: 28 * scale,
+    size: 28 * safeScale,
     maxLife: 0.38,
   });
-  const total = Math.round(18 * scale);
+  const total = Math.min(72, Math.max(1, Math.round(18 * safeScale)));
   for (let i = 0; i < total; i++) {
     const ang = Math.random() * Math.PI * 2;
-    const spd = (55 + Math.random() * 165) * scale;
+    const spd = (55 + Math.random() * 165) * safeScale;
     const kind: KoiParticleKind =
       i % 5 === 0 ? 'starGlint' : i % 3 === 0 ? 'slashSpark' : 'ember';
     spawnKoiParticle(pool, {
@@ -194,10 +221,10 @@ export function emitKoiExplosion(
       x,
       y,
       vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 20 * scale,
+      vy: Math.sin(ang) * spd - 20 * safeScale,
       color,
       coreColor: '#fef9c3',
-      size: (3.5 + Math.random() * 3.5) * scale,
+      size: (3.5 + Math.random() * 3.5) * safeScale,
       maxLife: 0.4 + Math.random() * 0.45,
       gravity: kind === 'ember' ? -38 : 110,
       drag: 0.93,
@@ -374,11 +401,20 @@ export function renderKoiParticles(
   nowMs = performance.now()
 ): void {
   if (pool.length === 0) return;
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : 0;
 
   ctx.save();
+  try {
   for (let i = 0; i < pool.length; i++) {
     const p = pool[i];
-    if (!(p.maxLife > 0) || !Number.isFinite(p.maxLife) || !Number.isFinite(p.life) || p.life <= 0) {
+    if (
+      !Number.isFinite(p.x) ||
+      !Number.isFinite(p.y) ||
+      !(p.maxLife > 0) ||
+      !Number.isFinite(p.maxLife) ||
+      !Number.isFinite(p.life) ||
+      p.life <= 0
+    ) {
       continue;
     }
     const t = Math.max(0, Math.min(1, p.life / p.maxLife)); // 1 -> 0
@@ -555,7 +591,7 @@ export function renderKoiParticles(
     }
 
     if (p.kind === 'starGlint') {
-      const pulse = 0.75 + 0.25 * Math.sin(nowMs * 0.02 + p.seed);
+      const pulse = 0.75 + 0.25 * Math.sin(safeNowMs * 0.02 + p.seed);
       const r = Math.max(2.5, p.size * pulse * (0.45 + 0.55 * t));
       ctx.save();
       ctx.translate(x, y);
@@ -644,7 +680,7 @@ export function renderKoiParticles(
     }
 
     if (p.kind === 'confettiRibbon') {
-      const twist = Math.cos(nowMs * 0.015 + p.seed);
+      const twist = Math.cos(safeNowMs * 0.015 + p.seed);
       const w = Math.max(3, p.size * 1.35);
       const h = Math.max(1.5, p.size * 0.55 * (0.3 + 0.7 * Math.abs(twist)));
       ctx.save();
@@ -660,7 +696,7 @@ export function renderKoiParticles(
     }
 
     if (p.kind === 'goldCoin') {
-      const spinX = Math.max(0.25, Math.abs(Math.cos(nowMs * 0.014 + p.seed)));
+      const spinX = Math.max(0.25, Math.abs(Math.cos(safeNowMs * 0.014 + p.seed)));
       const r = Math.max(3, p.size * 0.75);
       ctx.save();
       ctx.translate(x, y);
@@ -683,7 +719,7 @@ export function renderKoiParticles(
 
     if (p.kind === 'electricArc') {
       const len = Math.max(6, p.size * 1.9);
-      const zig = Math.sin(nowMs * 0.06 + p.seed) * 4.5;
+      const zig = Math.sin(safeNowMs * 0.06 + p.seed) * 4.5;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot);
@@ -703,5 +739,7 @@ export function renderKoiParticles(
       continue;
     }
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

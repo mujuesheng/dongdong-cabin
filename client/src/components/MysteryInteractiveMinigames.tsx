@@ -793,8 +793,7 @@ function normalizeDeg(deg: number): number {
 
 /** Shortest signed angle delta in [-180, 180] from `fromDeg` to `toDeg` (clockwise positive). */
 function shortestSignedAngle(fromDeg: number, toDeg: number): number {
-  const diff = ((toDeg - fromDeg + 540) % 360) - 180;
-  return diff;
+  return ((((toDeg - fromDeg + 540) % 360) + 360) % 360) - 180;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -1240,7 +1239,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
       </div>
 
       {/* Accessibility & quick-turn brass controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
         <button
           type="button"
           onPointerDown={() => {
@@ -1272,12 +1271,12 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
               if (holdDirRef.current === -1) holdDirRef.current = 0;
             }
           }}
-          className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
+          className="px-2.5 sm:px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           逆时针拨动
         </button>
-        <div className="px-3 py-1.5 rounded-lg bg-[#140f24]/80 border border-slate-700/70 font-mono text-xs text-cyan-200 min-w-[74px] text-center tabular-nums">
+        <div className="px-3 py-1.5 rounded-lg bg-[#140f24]/80 border border-slate-700/70 font-mono text-xs text-cyan-200 min-w-[64px] sm:min-w-[74px] text-center tabular-nums">
           {String(displayDeg).padStart(3, '0')}°
         </div>
         <button
@@ -1311,7 +1310,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
               if (holdDirRef.current === 1) holdDirRef.current = 0;
             }
           }}
-          className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
+          className="px-2.5 sm:px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
         >
           顺时针拨动
           <RotateCw className="w-3.5 h-3.5" />
@@ -1708,11 +1707,11 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
       </div>
 
       {stage === 1 ? (
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 w-full">
           <svg
             ref={railRef}
             viewBox="0 0 180 230"
-            className="w-[min(170px,28vh)] h-[min(220px,36vh)] touch-none select-none cursor-ns-resize"
+            className="w-[min(148px,26vh)] sm:w-[min(170px,28vh)] h-[min(220px,36vh)] touch-none select-none cursor-ns-resize"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingWeight(true);
@@ -1783,7 +1782,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
             })()}
           </svg>
 
-          <div className="flex flex-col gap-2.5 w-36">
+          <div className="flex flex-col gap-2.5 w-32 sm:w-36">
             <div className="rounded-none bg-[#140f24]/70 border border-amber-500/30 p-3 text-center">
               <div className="text-[11px] text-slate-400">当前张力</div>
               <div

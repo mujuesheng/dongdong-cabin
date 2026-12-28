@@ -295,6 +295,9 @@ export function saveAnomalyTrainSave(save: AnomalyTrainSave): void {
     window.localStorage.setItem(ANOMALY_TRAIN_STORAGE_KEY, serialized);
     cachedAnomalyTrainRaw = serialized;
     cachedAnomalyTrainSave = normalized;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('dongdong:anomaly-train-changed'));
+    }
   } catch {
     // Ignore quota or storage restriction errors silently; keep cache invalidated so next read re-syncs
     cachedAnomalyTrainRaw = undefined;

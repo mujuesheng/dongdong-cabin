@@ -2833,7 +2833,10 @@ export function FurryNeonSnakeModal({
               aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+              </span>
             </button>
             <button
               type="button"
@@ -2953,7 +2956,12 @@ export function FurryNeonSnakeModal({
                   </button>
 
                   <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2">
-                    WASD / 方向键转向 · 按住 Shift / Space 极速冲刺（×2高风险积分！）
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      WASD / 方向键转向 · 按住 Shift / Space 极速冲刺（×2高风险积分！）
+                    </span>
+                    <span className="md:hidden [@media(pointer:coarse)]:inline">
+                      触控方向键转向 · 长按冲刺键极速冲刺（×2高风险积分！）
+                    </span>
                   </p>
                   </div>
                 </div>
@@ -2967,7 +2975,7 @@ export function FurryNeonSnakeModal({
                       <Pause className="h-5 w-5 text-emerald-200" />
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
-                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                    <p className="mt-1 hidden font-mono text-[10px] font-bold text-slate-300 md:block [@media(pointer:coarse)]:hidden">
                       [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] text-slate-400">
@@ -2981,7 +2989,10 @@ export function FurryNeonSnakeModal({
                         className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续游戏 [P]</span>
+                        <span>
+                          继续游戏
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -2989,7 +3000,10 @@ export function FurryNeonSnakeModal({
                         className="px-btn px-3.5 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重开 [R]</span>
+                        <span>
+                          重开
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -3078,7 +3092,10 @@ export function FurryNeonSnakeModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局 [R]</span>
+                      <span>
+                        再来一局
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3245,7 +3262,7 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* Desktop Clean 1-Line Keyboard Hint */}
-            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex">
+            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
               <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>WASD / 方向键转向</span>
@@ -3337,7 +3354,9 @@ export function FurryNeonSnakeModal({
                 >
                   <Zap className="h-5 w-5" />
                   <span className="mt-0.5">按住冲刺</span>
-                  <span className="text-[10px] font-semibold opacity-80">Shift/Space</span>
+                  <span className="hidden text-[10px] font-semibold opacity-80 md:inline [@media(pointer:coarse)]:hidden">
+                    Shift/Space
+                  </span>
                 </button>
               </div>
             </div>
@@ -3346,11 +3365,14 @@ export function FurryNeonSnakeModal({
 
         {/* Footer Hint Strip */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
-          <span>
+          <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">WASD / 方向键</strong> 转向 ·{' '}
             <strong className="text-cyan-300">按住 Shift / Space</strong> 极速冲刺(×2分) ·{' '}
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
+          </span>
+          <span className="md:hidden [@media(pointer:coarse)]:inline">
+            触控：方向键转向 · 长按冲刺键加速（×2分）
           </span>
           <div className="flex shrink-0 items-center gap-2">
             <button

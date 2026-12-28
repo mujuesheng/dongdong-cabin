@@ -1,3 +1,4 @@
+import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
   MAPLE_TAIYAKI_MENU,
   MAPLE_UMBRELLA_WORKS,
   MAPLE_W,
+  disposeMapleTownSceneCaches,
   drawMapleBridgeFrontRail,
   drawMapleTaiyakiStool,
   drawMapleViewingBench,
@@ -50,6 +52,14 @@ import {
 } from '../lib/worldInteractions';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
+import {
+  PLAYER_EMOTES,
+  getPlayerEmoteIconName,
+  PLAYER_EMOTE_DURATION_MS,
+  drawPlayerEmote,
+  type ActivePlayerEmote,
+  type PlayerEmoteId,
+} from '../lib/playerEmotes';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { GAME_SETTINGS_CHANGED_EVENT, loadGameSettings } from '../lib/gameSettings';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -90,6 +100,7 @@ export interface PixelMapleTownProps {
   onOpenMapleParade: () => void;
   onOpenArcade?: () => void;
   onOpenPhoto?: () => void;
+  onTakePhoto?: TakePhoto;
 }
 
 type ActiveMaplePanel =
@@ -410,11 +421,23 @@ export function PixelMapleTown({
   onOpenMapleParade,
   onOpenArcade: _onOpenArcade,
   onOpenPhoto,
+  onTakePhoto,
 }: PixelMapleTownProps) {
   // Reserved for future hub-level arcade shortcut; Photo studio is wired in the top-right HUD.
   void _onOpenArcade;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const needsCameraSnapRef = useRef<boolean>(true);
+  const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+  const [visWorldX, setVisWorldX] = useState<{ min: number; max: number; clipped: boolean }>({
+    min: 0,
+    max: MAPLE_W,
+    clipped: false,
+  });
   const stageSvgRef = useRef<SVGSVGElement | null>(null);
   const stageSvgRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
     left: 0,
@@ -432,32 +455,13 @@ export function PixelMapleTown({
   }, []);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
-  // Keep cached stage SVG rect fresh without per-mousemove layout reads
-  useEffect(() => {
-    const svgEl = stageSvgRef.current;
-    const scrollEl = stageScrollRef.current;
-    refreshStageSvgRect(svgEl);
-    const onRefresh = () => refreshStageSvgRect();
-    let ro: ResizeObserver | null = null;
-    if (svgEl && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(onRefresh);
-      ro.observe(svgEl);
-    }
-    window.addEventListener('resize', onRefresh);
-    scrollEl?.addEventListener('scroll', onRefresh, { passive: true });
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', onRefresh);
-      scrollEl?.removeEventListener('scroll', onRefresh);
-    };
-  }, [refreshStageSvgRect]);
-
   // Core UI & HUD state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [exploreState, setExploreState] = useState<MapleExploreState>(() => loadMapleExploreState());
   const [mapleParadeCleared, setMapleParadeCleared] = useState<boolean>(() => isMapleParadeCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
-  const [showAllTags, setShowAllTags] = useState(true);
+  const [showAllTags, setShowAllTags] = useState(false);
+  const [emoteBarOpen, setEmoteBarOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [nearbyId, setNearbyId] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<ActiveMaplePanel>(null);
@@ -486,6 +490,8 @@ export function PixelMapleTown({
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
   const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
+  const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
+  const emoteBarOpenRef = useRef<boolean>(false);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
   const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
   const emaWishAtRef = useRef<number | null>(null);
@@ -512,6 +518,7 @@ export function PixelMapleTown({
   hoveredIdRef.current = hoveredId;
   exploreStateRef.current = exploreState;
   activePanelRef.current = activePanel;
+  emoteBarOpenRef.current = emoteBarOpen;
   cameoResultRef.current = cameoResult;
   skyModeRef.current = skyMode;
   characterRef.current = character;
@@ -719,11 +726,14 @@ export function PixelMapleTown({
       pendingCameoRef.current = null;
       keysRef.current.clear();
       petBubbleRef.current = null;
+      activeEmoteRef.current = null;
       emaWishAtRef.current = null;
+      burstLeavesRef.current = [];
       vfxRef.current.clear();
       clearPlayerActionRef.current();
       setToastMsg(null);
       setActivePanel(null);
+      setEmoteBarOpen(false);
       setSelectedTaiyaki(null);
       setSelectedUmbrella(MAPLE_UMBRELLA_WORKS[0]);
       setNpcQuoteIdx(0);
@@ -750,24 +760,119 @@ export function PixelMapleTown({
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
       }
+      disposeMapleTownSceneCaches();
     };
   }, []);
 
-  // Center panoramic viewport gently on portrait phones
-  useEffect(() => {
+  const syncMapleViewport = useCallback(() => {
+    refreshStageSvgRect();
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      setVisWorldX((prev) =>
+        prev.clipped || prev.min !== 0 || prev.max !== MAPLE_W
+          ? { min: 0, max: MAPLE_W, clipped: false }
+          : prev
+      );
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const nextLeft = el.scrollLeft > 12;
+    const nextRight = el.scrollLeft < maxScroll - 12;
+    setCanPan((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    );
+    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * MAPLE_W) * 2) / 2;
+    const nextMax =
+      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * MAPLE_W) * 2) / 2;
+    setVisWorldX((prev) =>
+      prev.clipped && prev.min === nextMin && prev.max === nextMax
+        ? prev
+        : { min: nextMin, max: nextMax, clipped: true }
+    );
+  }, [refreshStageSvgRect]);
+
+  const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    const raf = window.requestAnimationFrame(() => {
-      if (el.scrollWidth > el.clientWidth) {
-        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) * 0.34);
+    if (el.scrollWidth > el.clientWidth) {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const targetLeft = Math.round(
+        (avatarRef.current.x / MAPLE_W) * el.scrollWidth - el.clientWidth / 2
+      );
+      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    }
+    syncMapleViewport();
+  }, [syncMapleViewport]);
+
+  const panBy = useCallback((dir: -1 | 1) => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    needsCameraSnapRef.current = false;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  }, []);
+
+  // Center panoramic viewport on player + keep SVG rect & visWorldX synced across resize/scroll
+  useEffect(() => {
+    const svgEl = stageSvgRef.current;
+    const scrollEl = stageScrollRef.current;
+    needsCameraSnapRef.current = true;
+    const syncViewport = () => {
+      if (
+        needsCameraSnapRef.current &&
+        scrollEl &&
+        scrollEl.scrollWidth > scrollEl.clientWidth
+      ) {
+        centerCameraOnPlayer();
+        needsCameraSnapRef.current = false;
+        return;
       }
+      syncMapleViewport();
+    };
+    centerCameraOnPlayer();
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        centerCameraOnPlayer();
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          needsCameraSnapRef.current = false;
+        }
+      });
     });
-    return () => window.cancelAnimationFrame(raf);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncViewport);
+      if (scrollEl) ro.observe(scrollEl);
+      if (svgEl) ro.observe(svgEl);
+    }
+    window.addEventListener('resize', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      ro?.disconnect();
+      window.removeEventListener('resize', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncViewport);
+    };
+  }, [centerCameraOnPlayer, syncMapleViewport]);
+
+  const triggerEmote = useCallback((emoteId: PlayerEmoteId) => {
+    soundEngine.playClick();
+    activeEmoteRef.current = {
+      id: emoteId,
+      startedAt: performance.now(),
+      expiresAt: performance.now() + PLAYER_EMOTE_DURATION_MS,
+    };
+    setEmoteBarOpen(false);
   }, []);
 
   // Execute hotspot interaction with authentic physical poses & rewards
   const activateHotspot = useCallback(
     (spot: MapleHotspotDef) => {
+      setEmoteBarOpen(false);
       const now = performance.now();
 
       if (spot.id === 'mapleStation') {
@@ -799,6 +904,11 @@ export function PixelMapleTown({
           koiRef.current?.burst(0.33, 0.72, '#f97316', { count: 22, withPaw: true });
           showToast(
             `团子丸递来刚烤好的红豆鲷鱼烧与热抹茶！获得 +${reward.coinsEarned} 蜜罐币（今日秋日补贴 ${reward.usedToday}/${reward.dailyLimit}）`
+          );
+        } else if (reward.remainingToday > 0) {
+          soundEngine.playHurt();
+          showToast(
+            '本地存储空间不足，今日秋日鲷鱼烧补贴 +10 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。'
           );
         } else {
           soundEngine.playHeal();
@@ -927,6 +1037,9 @@ export function PixelMapleTown({
     }
   }, [showToast, spawnMapleLeafShower]);
 
+  const handleSecondaryActionRef = useRef(handleSecondaryAction);
+  handleSecondaryActionRef.current = handleSecondaryAction;
+
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
@@ -1040,6 +1153,13 @@ export function PixelMapleTown({
   const interactNearest = useCallback((): boolean => {
     const now = performance.now();
     if (now - lastInteractAtRef.current < 120) return false;
+    const activeAct = playerActionRef.current;
+    if (activeAct) {
+      if (activeAct.durationMs !== undefined) return false;
+      lastInteractAtRef.current = now;
+      handleSecondaryActionRef.current();
+      return true;
+    }
     const av = avatarRef.current;
 
     if (tryInteractZoneStoryOrLore('maple_town', av.x, av.y, 2.0)) {
@@ -1115,7 +1235,7 @@ export function PixelMapleTown({
 
   // Clear held movement keys, stale paths & pending actions whenever an inline modal or cameo card opens
   useEffect(() => {
-    if (activePanel || cameoResult) {
+    if (activePanel || cameoResult || emoteBarOpen) {
       keysRef.current.clear();
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
@@ -1123,7 +1243,7 @@ export function PixelMapleTown({
       pendingCameoRef.current = null;
       avatarRef.current.moving = false;
     }
-  }, [activePanel, cameoResult]);
+  }, [activePanel, cameoResult, emoteBarOpen]);
 
   // Keyboard movement + unified E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
@@ -1172,6 +1292,12 @@ export function PixelMapleTown({
         e.stopImmediatePropagation();
         soundEngine.playClick();
         setActivePanel(null);
+      } else if (emoteBarOpenRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        soundEngine.playClick();
+        setEmoteBarOpen(false);
       } else if (playerActionRef.current) {
         e.preventDefault();
         e.stopPropagation();
@@ -1201,8 +1327,10 @@ export function PixelMapleTown({
       if (
         activePanelRef.current ||
         cameoResultRef.current ||
+        emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog()
+        hasVisibleDialog() ||
+        getActiveStoryCutscene().active
       ) {
         keysRef.current.clear();
         return;
@@ -1335,7 +1463,7 @@ export function PixelMapleTown({
         return;
       }
 
-      if (activePanelRef.current) {
+      if (activePanelRef.current || emoteBarOpenRef.current) {
         clearGamepadDirs();
         // GlobalGamepadFocusNavigator owns fullscreen-first B exit + synthetic Escape -> onEscapeCapture
         return;
@@ -1423,6 +1551,7 @@ export function PixelMapleTown({
       const overlayLocked =
         Boolean(activePanelRef.current) ||
         Boolean(cameoResultRef.current) ||
+        emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         hasCachedVisibleDialog({ includePxModal: true });
       if (overlayLocked || activeCutscene.active) {
@@ -1553,6 +1682,20 @@ export function PixelMapleTown({
       }
 
       if (av.moving) {
+        needsCameraSnapRef.current = false;
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+          const targetLeft = Math.max(
+            0,
+            Math.min(maxScroll, (av.x / MAPLE_W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+          );
+          const diff = targetLeft - scrollEl.scrollLeft;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            scrollEl.scrollLeft += diff * alpha;
+          }
+        }
         soundEngine.playFootstep('stone');
       }
 
@@ -1609,6 +1752,9 @@ export function PixelMapleTown({
         setNearbyId((prev) => (prev === near ? prev : near));
       }
 
+      if (activeEmoteRef.current && now >= activeEmoteRef.current.expiresAt) {
+        activeEmoteRef.current = null;
+      }
       const bubbleText =
         petBubbleRef.current && now < petBubbleRef.current.until ? petBubbleRef.current.text : null;
 
@@ -1616,7 +1762,8 @@ export function PixelMapleTown({
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext('2d');
+        const shot = photo.begin(canvas);
+        const ctx = shot?.ctx ?? canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
           ctx.imageSmoothingEnabled = false;
@@ -1693,6 +1840,7 @@ export function PixelMapleTown({
             {
               y: playerSortY,
               draw: () => {
+                if (shot) return;
                 drawInteractiveWorldCharacter(
                   ctx,
                   av.x,
@@ -1703,6 +1851,12 @@ export function PixelMapleTown({
                   now,
                   activeAction
                 );
+                if (activeEmoteRef.current) {
+                  const emote = activeEmoteRef.current;
+                  const ex = activeAction ? activeAction.x : av.x;
+                  const ey = activeAction ? activeAction.y : av.y;
+                  postActorOverlays.push(() => drawPlayerEmote(ctx, ex, ey, emote, now));
+                }
               },
             },
           ];
@@ -1803,9 +1957,12 @@ export function PixelMapleTown({
           for (const drawOverlay of postActorOverlays) {
             drawOverlay();
           }
-          drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec, hoverPtRef.current);
+          if (!shot) {
+            drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec, hoverPtRef.current);
+          }
           vfxRef.current.render(ctx, tSec);
         }
+        shot?.finish();
       }
 
       if (mounted && !document.hidden) {
@@ -2024,37 +2181,57 @@ export function PixelMapleTown({
               <title>赤狐巫女 · 绯樱</title>
             </rect>
 
-            {(hoveredId === 'fox_miko' || nearbyId === 'fox_miko') && !playerAction && (
-              <g className="pointer-events-none">
-                <rect x="493.1" y="207.2" width="54" height="14.5" rx="0" fill="#18080a" opacity="0.68" />
-                <rect
-                  x="492"
-                  y="206"
-                  width="54"
-                  height="14.5"
-                  rx="0"
-                  fill="#2b1014"
-                  fillOpacity="0.98"
-                  stroke="#fb923c"
-                  strokeWidth="1.05"
-                />
-                <polygon points="517.7,220.5 522.3,220.5 520,223.2" fill="#fb923c" />
-                <text
-                  x="520"
-                  y="215.2"
-                  textAnchor="middle"
-                  fontSize="5.4"
-                  fontWeight="800"
-                  fill="#fff7ed"
-                  style={{ userSelect: 'none' }}
-                >
-                  绯樱 · 对话
-                </text>
-              </g>
-            )}
+            {(hoveredId === 'fox_miko' || nearbyId === 'fox_miko') &&
+              !playerAction &&
+              (!visWorldX.clipped || (520 >= visWorldX.min + 4 && 520 <= visWorldX.max - 4)) &&
+              (() => {
+                const boxW = 54;
+                const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 5;
+                const cxMax = visWorldX.clipped
+                  ? visWorldX.max - boxW / 2 - 6
+                  : MAPLE_W - boxW / 2 - 5;
+                const cx =
+                  cxMin <= cxMax
+                    ? Math.max(cxMin, Math.min(cxMax, 520))
+                    : (visWorldX.min + visWorldX.max) / 2;
+                return (
+                  <g className="pointer-events-none">
+                    <rect x={cx - boxW / 2 + 1.1} y="207.2" width={boxW} height="14.5" rx="0" fill="#18080a" opacity="0.68" />
+                    <rect
+                      x={cx - boxW / 2}
+                      y="206"
+                      width={boxW}
+                      height="14.5"
+                      rx="0"
+                      fill="#2b1014"
+                      fillOpacity="0.98"
+                      stroke="#fb923c"
+                      strokeWidth="1.05"
+                    />
+                    <polygon points={`${cx - 2.3},220.5 ${cx + 2.3},220.5 ${cx},223.2`} fill="#fb923c" />
+                    <text
+                      x={cx}
+                      y="215.2"
+                      textAnchor="middle"
+                      fontSize="5.4"
+                      fontWeight="800"
+                      fill="#fff7ed"
+                      style={{ userSelect: 'none' }}
+                    >
+                      绯樱 · 对话
+                    </text>
+                  </g>
+                );
+              })()}
 
             {/* Compact Floating Tags (Hidden automatically while seated/sipping/acting!) */}
             {visibleTags.map((sp) => {
+              if (
+                visWorldX.clipped &&
+                (sp.tagX < visWorldX.min + 4 || sp.tagX > visWorldX.max - 4)
+              ) {
+                return null;
+              }
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
@@ -2093,7 +2270,14 @@ export function PixelMapleTown({
                 )
               );
               const boxH = useDetail ? 17.5 : 11.2;
-              const cx = Math.max(boxW / 2 + 5, Math.min(MAPLE_W - boxW / 2 - 5, sp.tagX));
+              const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 5;
+              const cxMax = visWorldX.clipped
+                ? visWorldX.max - boxW / 2 - 6
+                : MAPLE_W - boxW / 2 - 5;
+              const cx =
+                cxMin <= cxMax
+                  ? Math.max(cxMin, Math.min(cxMax, sp.tagX))
+                  : (visWorldX.min + visWorldX.max) / 2;
               const ty = Math.max(6, Math.min(MAPLE_H - boxH - 6, sp.tagY));
 
               return (
@@ -2197,6 +2381,117 @@ export function PixelMapleTown({
           <KoiParticleOverlay ref={koiRef} zIndexClass="z-10" />
         </div>
       </div>
+
+      {/* ========== PORTRAIT-MOBILE EDGE PAN CHEVRONS ========== */}
+      {!activePanel && !cameoResult && canPan.left && (
+        <button
+          type="button"
+          onClick={(e) => {
+            if (e.detail > 0) e.currentTarget.blur();
+            soundEngine.playClick();
+            panBy(-1);
+          }}
+          aria-label="向左滑动查看场景"
+          className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ‹
+        </button>
+      )}
+      {!activePanel && !cameoResult && canPan.right && (
+        <button
+          type="button"
+          onClick={(e) => {
+            if (e.detail > 0) e.currentTarget.blur();
+            soundEngine.playClick();
+            panBy(1);
+          }}
+          aria-label="向右滑动查看场景"
+          className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+        >
+          ›
+        </button>
+      )}
+
+      {/* ========== BOTTOM-RIGHT ACTION / INTERACT CONTROL BAR ========== */}
+      {!activePanel && !cameoResult && (
+        <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
+          <button
+            type="button"
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
+              soundEngine.playClick();
+              setEmoteBarOpen((v) => !v);
+            }}
+            data-active={emoteBarOpen ? 'true' : undefined}
+            title="角色动作 & 表情"
+            aria-label="角色动作与表情"
+            aria-expanded={emoteBarOpen}
+            className="px-btn gap-1 px-2 max-md:!min-h-[34px]"
+          >
+            <PixelUiIcon name="emote" size={14} />
+            <span className="text-[11px] font-black">动作</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
+              soundEngine.playClick();
+              interactNearestRef.current();
+            }}
+            className="px-btn !min-h-[34px] px-3 md:!hidden"
+          >
+            <span>互动</span>
+          </button>
+        </div>
+      )}
+
+      {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
+      {emoteBarOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="角色气泡表情"
+          data-maple-inline-dialog="true"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEmoteBarOpen(false);
+          }}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
+                <PixelUiIcon name="emote" size={14} className="shrink-0" />
+                <span className="truncate">角色气泡表情</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setEmoteBarOpen(false)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
+              {PLAYER_EMOTES.map((em) => (
+                <button
+                  key={em.id}
+                  type="button"
+                  onClick={() => triggerEmote(em.id)}
+                  className="px-btn gap-1"
+                >
+                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
+                  <span>{em.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
@@ -2312,13 +2607,17 @@ export function PixelMapleTown({
         </div>
 
         <div className="px-hud-bar pointer-events-auto shrink-0 max-sm:gap-1 max-sm:px-1">
-          {onOpenPhoto && (
+          {(onTakePhoto || onOpenPhoto) && (
             <button
               type="button"
               onClick={(e) => {
                 if (e.detail > 0) e.currentTarget.blur();
                 soundEngine.playClick();
-                onOpenPhoto();
+                if (onTakePhoto) {
+                  photo.request(canvasRef.current, '赤枫镇', onTakePhoto);
+                } else {
+                  onOpenPhoto?.();
+                }
               }}
               title="小镇拍立得"
               aria-label="小镇拍立得"

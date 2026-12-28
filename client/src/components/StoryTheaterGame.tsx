@@ -1620,10 +1620,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     if (phase !== 'playing' && phase !== 'death_gag') return;
 
     let rafId = 0;
+    let disposed = false;
     let lastTs = performance.now();
     let prevNear = false;
 
     const tick = (ts: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
       lastTs = ts;
       const live = liveRef.current;
@@ -1947,17 +1950,46 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         }
       }
 
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || rafId || document.hidden) return;
+      lastTs = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopLoop();
+    };
   }, [phase, actStep, currentAct, completeWalkObjective, book.id, climaxSpec]);
 
   // ---- Lobby Protagonist Animated Preview Loop ----
   useEffect(() => {
     if (phase !== 'lobby') return;
     let rafId = 0;
+    let disposed = false;
     const start = performance.now();
     const mq =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -1980,13 +2012,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     };
 
     const tick = (ts: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       if (reducedMotion) {
-        rafId = 0;
         drawPreview(0);
         return;
       }
       drawPreview((ts - start) / 1000);
-      rafId = requestAnimationFrame(tick);
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
     };
 
     const syncMotion = (nextReduced: boolean) => {
@@ -1997,11 +2032,23 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       }
       if (reducedMotion) {
         drawPreview(0);
-      } else {
+      } else if (!disposed && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        syncMotion(reducedMotion);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
     syncMotion(reducedMotion);
     const onMotionChange = (ev: MediaQueryListEvent) => syncMotion(ev.matches);
     if (mq) {
@@ -2013,6 +2060,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     }
 
     return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId) cancelAnimationFrame(rafId);
       if (mq) {
         if (typeof mq.removeEventListener === 'function') {

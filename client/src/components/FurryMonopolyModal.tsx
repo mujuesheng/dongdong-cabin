@@ -1022,6 +1022,14 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
   });
 }
 
+function isCoarseOrCompactViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.innerWidth < 768 ||
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  );
+}
+
 let suspendedMonopolyState: MonopolyGameState | null = null;
 if (typeof window !== 'undefined') {
   window.addEventListener('furrytown:save-slot-changed', () => {
@@ -1050,6 +1058,7 @@ export function FurryMonopolyModal({
   // Authoritative refs for race-free async turn orchestration
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const [boardSide, setBoardSide] = useState<number | null>(null);
   const [isCompactBoard, setIsCompactBoard] = useState<boolean>(
@@ -1234,7 +1243,9 @@ export function FurryMonopolyModal({
               : makeBanner(
                   activePlayer.icon,
                   '欢迎回到棋盘！轮到你掷骰',
-                  `第 ${prev.round}/${prev.maxRounds} 回合 · 点击掷骰子（或按空格键）`,
+                  `第 ${prev.round}/${prev.maxRounds} 回合 · ${
+                    isCoarseOrCompactViewport() ? '点击下方按钮掷骰子' : '点击掷骰子（或按空格键）'
+                  }`,
                   'emerald'
                 ),
           }));
@@ -1302,41 +1313,64 @@ export function FurryMonopolyModal({
   }, [clearAllTimers]);
 
   // Keep square board explicitly sized from stage dimensions (both normal modal & fullscreen)
+  const measureBoardSize = useCallback(() => {
+    const stage = boardStageRef.current;
+    if (!stage) return;
+    const w = Math.floor(stage.clientWidth);
+    const h = Math.floor(stage.clientHeight);
+    if (w <= 0 && h <= 0) return;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : w;
+    const compact = vw < 768;
+    if (!compact && splitContainerRef.current && splitContainerRef.current.scrollTop !== 0) {
+      splitContainerRef.current.scrollTop = 0;
+    }
+    setIsCompactBoard((prev) => (prev === compact ? prev : compact));
+    let clamped: number;
+    if (vw < 640) {
+      clamped = w > 0 ? Math.max(280, Math.min(w, 540)) : 280;
+    } else if (vw >= 1024) {
+      const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
+      clamped = avail > 0 ? Math.max(280, Math.min(w > 0 ? w : avail, avail)) : 448;
+    } else {
+      const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
+      const minFloor = w >= 480 ? 448 : 340;
+      clamped = w > 0 ? Math.min(w, Math.max(minFloor, avail)) : Math.max(minFloor, avail);
+    }
+    setBoardSide((prev) => (prev === clamped ? prev : clamped));
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const stage = boardStageRef.current;
     if (!stage) return;
 
-    const updateSize = () => {
-      const w = Math.floor(stage.clientWidth);
-      const h = Math.floor(stage.clientHeight);
-      if (w <= 0 && h <= 0) return;
-      const vw = typeof window !== 'undefined' ? window.innerWidth : w;
-      const compact = vw < 768;
-      setIsCompactBoard((prev) => (prev === compact ? prev : compact));
-      let clamped: number;
-      if (vw < 640) {
-        clamped = w > 0 ? Math.max(280, Math.min(w, 540)) : 280;
-      } else if (vw >= 1024) {
-        const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
-        clamped = Math.max(448, avail);
-      } else {
-        const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
-        const minFloor = w >= 480 ? 448 : 340;
-        clamped = w > 0 ? Math.min(w, Math.max(minFloor, avail)) : Math.max(minFloor, avail);
-      }
-      setBoardSide((prev) => (prev === clamped ? prev : clamped));
-    };
-
-    updateSize();
-    const ro = new ResizeObserver(() => updateSize());
+    measureBoardSize();
+    const ro = new ResizeObserver(() => measureBoardSize());
     ro.observe(stage);
-    window.addEventListener('resize', updateSize);
+    if (splitContainerRef.current) {
+      ro.observe(splitContainerRef.current);
+    }
+    window.addEventListener('resize', measureBoardSize);
     return () => {
       ro.disconnect();
-      window.removeEventListener('resize', updateSize);
+      window.removeEventListener('resize', measureBoardSize);
     };
-  }, [open]);
+  }, [open, measureBoardSize]);
+
+  useEffect(() => {
+    if (!open) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        measureBoardSize();
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [open, isCompactBoard, measureBoardSize]);
 
   // Fullscreen-first ESC handler
   useEffect(() => {
@@ -1629,7 +1663,9 @@ export function FurryMonopolyModal({
           : makeBanner(
               nextPlayer.icon,
               '轮到你的回合啦！',
-              `第 ${nextRound}/${prev.maxRounds} 回合 · 点击掷骰子（或按空格键）`,
+              `第 ${nextRound}/${prev.maxRounds} 回合 · ${
+                isCoarseOrCompactViewport() ? '点击下方按钮掷骰子' : '点击掷骰子（或按空格键）'
+              }`,
               'emerald'
             ),
       }));
@@ -2573,7 +2609,9 @@ export function FurryMonopolyModal({
         banner: makeBanner(
           players[0].icon,
           '比赛开始！轮到你先手掷骰',
-          `${meta.label}（${meta.rounds} 回合）· 点击掷骰子或按空格键`,
+          `${meta.label}（${meta.rounds} 回合）· ${
+            isCoarseOrCompactViewport() ? '点击下方按钮掷骰子' : '点击掷骰子或按空格键'
+          }`,
           'emerald'
         ),
         logs: [
@@ -3003,7 +3041,9 @@ export function FurryMonopolyModal({
                   <span>{game.banner.title}</span>
                 </div>
                 <div className="mt-0.5 text-[10px] sm:text-[11px] opacity-90 leading-snug">
-                  {game.banner.subtitle}
+                  {isCompactBoard
+                    ? game.banner.subtitle.replace(/（或按空格键）|或按空格键/g, '')
+                    : game.banner.subtitle}
                 </div>
               </div>
             )}
@@ -3320,11 +3360,14 @@ export function FurryMonopolyModal({
         </div>
 
         {/* Main Content Split: Square 6x6 Perimeter Board + Right Info Sidebar */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
+        <div
+          ref={splitContainerRef}
+          className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3"
+        >
           {/* Left: 20-Tile Square Ring Board */}
           <div
             ref={boardStageRef}
-            className="shrink-0 lg:flex-1 min-w-0 lg:min-h-0 flex items-center justify-center overflow-hidden"
+            className="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:min-h-0 flex items-center justify-center overflow-hidden"
           >
             <div
               className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
@@ -3505,7 +3548,7 @@ export function FurryMonopolyModal({
 
           {/* Mobile Compact Courtyard Controls Card (full width, zero vertical clipping) */}
           {isCompactBoard && (
-            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5">
+            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5 md:hidden">
               {courtyardControls}
             </div>
           )}

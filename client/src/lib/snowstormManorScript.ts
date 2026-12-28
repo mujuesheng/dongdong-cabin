@@ -170,6 +170,7 @@ export const DEFAULT_SNOWSTORM_MANOR_SAVE: SnowstormManorSave = {
 const VALID_MANOR_MINIGAME_IDS: ReadonlySet<string> = new Set([
   'manor_radio_tuner',
   'manor_clock_deduction',
+  'manor_rhyme_cipher',
 ]);
 
 function sanitizeManorClues(raw: unknown): string[] {

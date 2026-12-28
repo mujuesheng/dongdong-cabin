@@ -570,7 +570,11 @@ function createInitialEngine(mode: WhackModeId): EngineState {
     previousBest: 0,
     isNewBestScore: false,
     isNewBestCombo: false,
-    lastCallout: `准备就绪！点击地洞或按 QWE/ASD/ZXC (1-9) 开敲！`,
+    lastCallout:
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+        ? '准备就绪！直接轻触地洞极速开敲！'
+        : '准备就绪！点击地洞或按 QWE/ASD/ZXC (1-9) 开敲！',
     spawnTimer: 0.35,
     burrows: createInitialBurrows(),
     swings: [],
@@ -2540,7 +2544,8 @@ export function FurryWhackMoleModal({
                 <Pause className="h-3.5 w-3.5" />
               )}
               <span className="hidden sm:inline">
-                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+                {hud.phase === 'paused' ? '继续' : '暂停'}
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
               </span>
             </button>
             <button
@@ -2642,10 +2647,13 @@ export function FurryWhackMoleModal({
                   <p className="mt-1 max-w-md text-pretty text-[11px] leading-snug text-slate-200 sm:text-xs sm:leading-relaxed">
                     当前模式：<strong className="text-amber-300">{currentModeCfg.fullLabel}</strong>
                     <br />
-                    直接<strong className="text-emerald-300">点击地洞</strong>或敲击键盘{' '}
-                    <strong className="text-sky-300">
-                      Q/W/E · A/S/D · Z/X/C <span className="whitespace-nowrap">(或 1–9)</span>
-                    </strong>{' '}
+                    直接<strong className="text-emerald-300">点击地洞</strong>
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                      或敲击键盘{' '}
+                      <strong className="text-sky-300">
+                        Q/W/E · A/S/D · Z/X/C <span className="whitespace-nowrap">(或 1–9)</span>
+                      </strong>{' '}
+                    </span>
                     <span className="whitespace-nowrap">极速出锤！</span>
                   </p>
                   <div className="mt-2 grid w-full max-w-md grid-cols-1 gap-1 text-[10px] sm:mt-3 lg:grid-cols-3 lg:gap-2">
@@ -2702,7 +2710,7 @@ export function FurryWhackMoleModal({
                       <Pause className="h-5 w-5 text-amber-200" />
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
-                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                    <p className="mt-1 hidden font-mono text-[10px] font-bold text-slate-300 md:block [@media(pointer:coarse)]:hidden">
                       [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
@@ -2715,7 +2723,10 @@ export function FurryWhackMoleModal({
                         className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>继续游戏 [P]</span>
+                        <span>
+                          继续游戏
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [P]</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -2723,7 +2734,10 @@ export function FurryWhackMoleModal({
                         className="px-btn px-3.5 py-1.5 text-xs"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>重开 [R]</span>
+                        <span>
+                          重开
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -2801,7 +2815,10 @@ export function FurryWhackMoleModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局 [R]</span>
+                      <span>
+                        再来一局
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [R]</span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -2953,7 +2970,7 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Keyboard Quick Map */}
-            <div className="px-card p-2 text-[10px] text-slate-300">
+            <div className="px-card hidden p-2 text-[10px] text-slate-300 md:block [@media(pointer:coarse)]:hidden">
               <div className="inline-flex items-center gap-1 font-bold text-sky-200">
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>键盘九宫格直敲</span>
@@ -2975,7 +2992,13 @@ export function FurryWhackMoleModal({
         {/* Footer Hint Strip */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
           <span>
-            操作：<strong className="text-slate-200">鼠标直击 3×3 地洞</strong>
+            操作：
+            <strong className="hidden text-slate-200 md:inline [@media(pointer:coarse)]:hidden">
+              鼠标直击 3×3 地洞
+            </strong>
+            <strong className="text-slate-200 md:hidden [@media(pointer:coarse)]:inline">
+              轻触 3×3 地洞极速出锤
+            </strong>
             <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
               {' '}· <strong className="text-amber-300">Q/W/E · A/S/D · Z/X/C</strong> 或{' '}
               <strong className="text-amber-300">1–9</strong> 瞬敲 ·{' '}

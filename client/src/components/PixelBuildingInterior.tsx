@@ -108,6 +108,12 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
+function blurOnMouseClick(e: React.MouseEvent<HTMLButtonElement>): void {
+  if (e.detail > 0) {
+    e.currentTarget.blur();
+  }
+}
+
 function getLocalDateKey(now = new Date()): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -231,6 +237,16 @@ export function PixelBuildingInterior({
 }: PixelBuildingInteriorProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const needsInteriorCameraSnapRef = useRef<boolean>(true);
+  const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+  const [visWorldX, setVisWorldX] = useState<{ min: number; max: number; clipped: boolean }>({
+    min: 0,
+    max: INTERIOR_W,
+    clipped: false,
+  });
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   const meta = BUILDING_INTERIOR_META[buildingId];
@@ -510,6 +526,85 @@ export function PixelBuildingInterior({
   const onExitRef = useRef(onExit);
   onExitRef.current = onExit;
 
+  const syncInteriorViewport = useCallback(() => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      setVisWorldX((prev) =>
+        prev.clipped || prev.min !== 0 || prev.max !== INTERIOR_W
+          ? { min: 0, max: INTERIOR_W, clipped: false }
+          : prev
+      );
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const nextLeft = el.scrollLeft > 12;
+    const nextRight = el.scrollLeft < maxScroll - 12;
+    setCanPan((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight }
+    );
+    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * INTERIOR_W) * 2) / 2;
+    const nextMax =
+      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * INTERIOR_W) * 2) / 2;
+    setVisWorldX((prev) =>
+      prev.clipped && prev.min === nextMin && prev.max === nextMax
+        ? prev
+        : { min: nextMin, max: nextMax, clipped: true }
+    );
+  }, []);
+
+  const centerCameraOnPlayer = useCallback(() => {
+    const el = stageScrollRef.current;
+    if (!el) return;
+    if (el.scrollWidth > el.clientWidth) {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const targetLeft = Math.round(
+        (avatarRef.current.x / INTERIOR_W) * el.scrollWidth - el.clientWidth / 2
+      );
+      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    }
+    syncInteriorViewport();
+  }, [syncInteriorViewport]);
+
+  const panInteriorBy = useCallback((dir: -1 | 1) => {
+    const el = stageScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    needsInteriorCameraSnapRef.current = false;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const scrollEl = stageScrollRef.current;
+    const syncViewport = () => {
+      if (
+        needsInteriorCameraSnapRef.current &&
+        scrollEl &&
+        scrollEl.scrollWidth > scrollEl.clientWidth
+      ) {
+        centerCameraOnPlayer();
+        needsInteriorCameraSnapRef.current = false;
+        return;
+      }
+      syncInteriorViewport();
+    };
+    syncViewport();
+    let ro: ResizeObserver | null = null;
+    if (scrollEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncViewport);
+      ro.observe(scrollEl);
+    }
+    window.addEventListener('resize', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncViewport);
+    };
+  }, [centerCameraOnPlayer, syncInteriorViewport]);
+
   // Reset spawn & atmosphere when entering a building
   useEffect(() => {
     const nextMeta = BUILDING_INTERIOR_META[buildingId];
@@ -585,24 +680,28 @@ export function PixelBuildingInterior({
     window.addEventListener('furrytown:title-screen-changed', syncBardForTitleScreen);
     window.addEventListener('furrytown:title-screen', syncBardForTitleScreen);
 
-    const el = stageScrollRef.current;
-    let raf: number | null = null;
-    if (el) {
-      raf = window.requestAnimationFrame(() => {
-        if (el.scrollWidth > el.clientWidth) {
-          el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) * 0.5);
+    needsInteriorCameraSnapRef.current = true;
+    centerCameraOnPlayer();
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        centerCameraOnPlayer();
+        const el = stageScrollRef.current;
+        if (el && el.scrollWidth > el.clientWidth) {
+          needsInteriorCameraSnapRef.current = false;
         }
       });
-    }
+    });
     return () => {
-      if (raf !== null) window.cancelAnimationFrame(raf);
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
       window.removeEventListener('furrytown:title-screen-changed', syncBardForTitleScreen);
       window.removeEventListener('furrytown:title-screen', syncBardForTitleScreen);
       if (buildingId === 'magic_shop_interior') {
         stopMagicShopBardBgm();
       }
     };
-  }, [buildingId, showToast, clearPendingDialogTimer]);
+  }, [buildingId, showToast, clearPendingDialogTimer, centerCameraOnPlayer]);
 
   // Sync unified Honey Coins, save-slot changes & BGM state
   useEffect(() => {
@@ -1271,6 +1370,37 @@ export function PixelBuildingInterior({
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
+  const interactNearest = useCallback((): boolean => {
+    if (
+      modalOpenRef.current ||
+      emoteBarOpenRef.current ||
+      document.documentElement.dataset.titleScreenOpen === 'true' ||
+      getFreshVisibleDialogs(true).length > 0 ||
+      getActiveStoryCutscene().active
+    ) {
+      return false;
+    }
+    const av = avatarRef.current;
+    const spots = effectiveHotspotsRef.current;
+    let closest: InteriorHotspotDef | null = null;
+    let best = INTERIOR_INTERACT_RADIUS;
+    for (const sp of spots) {
+      const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+      if (d < best) {
+        best = d;
+        closest = sp;
+      }
+    }
+    if (closest) {
+      activateHotspotRef.current(closest);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const interactNearestRef = useRef(interactNearest);
+  interactNearestRef.current = interactNearest;
+
   const handleSecondaryAction = useCallback(() => {
     const act = playerActionRef.current;
     if (!act || !onTriggerSpecial) return;
@@ -1477,20 +1607,8 @@ export function PixelBuildingInterior({
         ) {
           return;
         }
-        const av = avatarRef.current;
-        const spots = effectiveHotspotsRef.current;
-        let closest: InteriorHotspotDef | null = null;
-        let best = INTERIOR_INTERACT_RADIUS;
-        for (const sp of spots) {
-          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
-          if (d < best) {
-            best = d;
-            closest = sp;
-          }
-        }
-        if (closest) {
+        if (interactNearestRef.current()) {
           e.preventDefault();
-          activateHotspotRef.current(closest);
         }
       }
     };
@@ -1577,20 +1695,7 @@ export function PixelBuildingInterior({
       }
 
       if (snap.justPressed.confirm) {
-        const av = avatarRef.current;
-        const spots = effectiveHotspotsRef.current;
-        let closest: InteriorHotspotDef | null = null;
-        let best = INTERIOR_INTERACT_RADIUS;
-        for (const sp of spots) {
-          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
-          if (d < best) {
-            best = d;
-            closest = sp;
-          }
-        }
-        if (closest) {
-          activateHotspotRef.current(closest);
-        }
+        interactNearestRef.current();
       }
 
       if (snap.justPressed.spell) {
@@ -1747,6 +1852,20 @@ export function PixelBuildingInterior({
       }
 
       if (av.moving) {
+        needsInteriorCameraSnapRef.current = false;
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+          const targetLeft = Math.max(
+            0,
+            Math.min(maxScroll, (av.x / INTERIOR_W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+          );
+          const diff = targetLeft - scrollEl.scrollLeft;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            scrollEl.scrollLeft += diff * alpha;
+          }
+        }
         soundEngine.playFootstep('wood');
       }
 
@@ -2078,6 +2197,12 @@ export function PixelBuildingInterior({
 
             {/* Floating Compact SVG Tags (auto-hidden when seated/sipping on that prop!) */}
             {visibleTags.map((sp) => {
+              if (
+                visWorldX.clipped &&
+                (sp.tagX < visWorldX.min + 4 || sp.tagX > visWorldX.max - 4)
+              ) {
+                return null;
+              }
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
@@ -2095,7 +2220,14 @@ export function PixelBuildingInterior({
                 )
               );
               const boxH = useDetail ? 14.2 : 9.0;
-              const cx = Math.max(boxW / 2 + 5, Math.min(INTERIOR_W - boxW / 2 - 5, sp.tagX));
+              const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 5;
+              const cxMax = visWorldX.clipped
+                ? visWorldX.max - boxW / 2 - 6
+                : INTERIOR_W - boxW / 2 - 5;
+              const cx =
+                cxMin <= cxMax
+                  ? Math.max(cxMin, Math.min(cxMax, sp.tagX))
+                  : (visWorldX.min + visWorldX.max) / 2;
               const ty = Math.max(6, Math.min(INTERIOR_H - boxH - 6, sp.tagY));
               const accentCol = isFocused ? sp.accent : meta.accentHex;
               const dotX = cx - boxW / 2 + 4.4;
@@ -2183,6 +2315,86 @@ export function PixelBuildingInterior({
 
       {/* ========== KOI-DENSITY PARTICLE BURST OVERLAY ========== */}
       <KoiParticleOverlay ref={koiRef} zIndexClass="z-40" />
+
+      {/* ========== PORTRAIT-MOBILE EDGE PAN CHEVRONS ========== */}
+      {!activeNpcDialog &&
+        !activeCameo &&
+        !logbookModalOpen &&
+        !tavernBoardOpen &&
+        !tavernGachaOpen &&
+        !magicShopModalTab &&
+        canPan.left && (
+          <button
+            type="button"
+            onClick={(e) => {
+              blurOnMouseClick(e);
+              soundEngine.playClick();
+              panInteriorBy(-1);
+            }}
+            aria-label="向左滑动查看场景"
+            className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+          >
+            ‹
+          </button>
+        )}
+      {!activeNpcDialog &&
+        !activeCameo &&
+        !logbookModalOpen &&
+        !tavernBoardOpen &&
+        !tavernGachaOpen &&
+        !magicShopModalTab &&
+        canPan.right && (
+          <button
+            type="button"
+            onClick={(e) => {
+              blurOnMouseClick(e);
+              soundEngine.playClick();
+              panInteriorBy(1);
+            }}
+            aria-label="向右滑动查看场景"
+            className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+          >
+            ›
+          </button>
+        )}
+
+      {/* ========== BOTTOM-RIGHT ACTION / INTERACT CONTROL BAR ========== */}
+      {!activeNpcDialog &&
+        !activeCameo &&
+        !logbookModalOpen &&
+        !tavernBoardOpen &&
+        !tavernGachaOpen &&
+        !magicShopModalTab && (
+          <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
+            <button
+              type="button"
+              onClick={(e) => {
+                blurOnMouseClick(e);
+                soundEngine.playClick();
+                setEmoteBarOpen((v) => !v);
+              }}
+              data-active={emoteBarOpen ? 'true' : undefined}
+              title="角色动作 & 表情"
+              aria-label="角色动作与表情"
+              aria-expanded={emoteBarOpen}
+              className="px-btn gap-1 px-2 max-md:!min-h-[34px]"
+            >
+              <PixelUiIcon name="emote" size={14} />
+              <span className="text-[11px] font-black">动作</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                blurOnMouseClick(e);
+                soundEngine.playClick();
+                interactNearestRef.current();
+              }}
+              className="px-btn !min-h-[34px] px-3 md:!hidden"
+            >
+              <span>互动</span>
+            </button>
+          </div>
+        )}
 
       {/* ========== BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!activeNpcDialog && !activeCameo && !logbookModalOpen && playerAction && (

@@ -2382,8 +2382,8 @@ export function PixelStoryLandmarkHub({
         <div
           className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
-              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
-              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
+              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:top-[calc(max(0.5rem,var(--safe-top))+3.5rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-auto [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
+              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:top-[calc(max(0.5rem,var(--safe-top))+3.5rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-auto [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center gap-1.5 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">

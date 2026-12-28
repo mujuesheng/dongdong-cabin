@@ -28,6 +28,8 @@ const REF_H = 720;
 const MAX_SPARKS = 640;
 const MAX_ROCKETS = 24;
 const MAX_PENDING_LAUNCHES = 24;
+const MAX_RINGS = 48;
+const MAX_FLASHES = 32;
 const MAX_CONCURRENT_VOICES = 6;
 const MIN_AUDIO_INTERVAL_MS = 32;
 
@@ -516,7 +518,17 @@ function pushSpark(spark: PixelSpark): void {
 
 function pushBurstFlash(flash: BurstFlash): void {
   if (isPixelcoreReducedMotion()) return;
+  if (flashes.length >= MAX_FLASHES) {
+    flashes.shift();
+  }
   flashes.push(flash);
+}
+
+function pushRing(ring: ShockwaveRing): void {
+  if (rings.length >= MAX_RINGS) {
+    rings.shift();
+  }
+  rings.push(ring);
 }
 
 function explodeRocket(rocket: PixelRocket): void {
@@ -528,7 +540,7 @@ function explodeRocket(rocket: PixelRocket): void {
     const innerPalette = ['#fed7aa', '#ffedd5', '#fff7ed', '#fecdd3'] as const;
 
     pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.18, color: '#fff1f2', radius: 22 });
-    rings.push({
+    pushRing({
       x: cx,
       y: cy,
       age: 0,
@@ -600,7 +612,7 @@ function explodeRocket(rocket: PixelRocket): void {
     const rayColors = ['#67e8f9', '#fde047', '#c4b5fd', '#ffffff'] as const;
 
     pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.2, color: '#fef9c3', radius: 26 });
-    rings.push({
+    pushRing({
       x: cx,
       y: cy,
       age: 0,
@@ -677,7 +689,7 @@ function explodeRocket(rocket: PixelRocket): void {
     const goldPalette = ['#fef08a', '#fde047', '#facc15', '#f59e0b', '#fb923c'] as const;
 
     pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.22, color: '#fef9c3', radius: 24 });
-    rings.push({
+    pushRing({
       x: cx,
       y: cy,
       age: 0,
@@ -723,7 +735,7 @@ function explodeRocket(rocket: PixelRocket): void {
     const heartPalette = ['#fb7185', '#f43f5e', '#fda4af', '#ff6b6b', '#fb923c'] as const;
 
     pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.2, color: '#ffe4e6', radius: 24 });
-    rings.push({
+    pushRing({
       x: cx,
       y: cy,
       age: 0,
@@ -810,7 +822,7 @@ function explodeRocket(rocket: PixelRocket): void {
 
   // 'cyber_neon': concentric geometric diamond + ring in cyan / magenta / lime
   pushBurstFlash({ x: cx, y: cy, age: 0, maxAge: 0.16, color: '#ecfeff', radius: 24 });
-  rings.push({
+  pushRing({
     x: cx,
     y: cy,
     age: 0,
@@ -821,7 +833,7 @@ function explodeRocket(rocket: PixelRocket): void {
     segments: 20,
     diamond: true,
   });
-  rings.push({
+  pushRing({
     x: cx,
     y: cy,
     age: 0,
@@ -1015,7 +1027,7 @@ export function clearFireworks(): void {
 /**
  * Steps and renders all active rockets, shockwave rings, flashes, and pixel sparks.
  * Safe at any canvas size (`1280×720` native 1:1), uses zero `shadowBlur`, and
- * restores `ctx.globalAlpha = 1` on exit.
+ * preserves/restores caller canvas state cleanly via `save()`/`restore()`.
  */
 export function updateAndRenderFireworks(
   ctx: CanvasRenderingContext2D,
@@ -1049,6 +1061,9 @@ export function updateAndRenderFireworks(
     }
   }
 
+  const baseAlpha = ctx.globalAlpha;
+  ctx.save();
+  try {
   // 2. Update & draw rising rockets
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i]!;
@@ -1097,7 +1112,7 @@ export function updateAndRenderFireworks(
       const pt = r.trail[k]!;
       const frac = (k + 1) / r.trail.length;
       const pxSize = Math.max(2, Math.round((1.5 + frac * 1.6) * unit));
-      ctx.globalAlpha = frac * 0.78;
+      ctx.globalAlpha = baseAlpha * frac * 0.78;
       ctx.fillStyle = k > r.trail.length - 3 ? r.coreColor : r.trailColor;
       ctx.fillRect(
         Math.round(pt.x * sx - pxSize * 0.5),
@@ -1110,7 +1125,7 @@ export function updateAndRenderFireworks(
     // Render crisp rocket head (3x5 pixel capsule + bright core)
     const rx = Math.round(r.x * sx);
     const ry = Math.round(r.y * sy);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = baseAlpha;
     ctx.fillStyle = r.trailColor;
     ctx.fillRect(rx - 2 * unit, ry - 2 * unit, 4 * unit, 5 * unit);
     ctx.fillStyle = r.coreColor;
@@ -1140,7 +1155,7 @@ export function updateAndRenderFireworks(
     const fx = Math.round(f.x * sx);
     const fy = Math.round(f.y * sy);
 
-    ctx.globalAlpha = inv * 0.85;
+    ctx.globalAlpha = baseAlpha * inv * 0.85;
     ctx.fillStyle = f.color;
     // Crisp pixel cross flash
     ctx.fillRect(fx - arm, fy - unit, arm * 2, 2 * unit);
@@ -1163,7 +1178,7 @@ export function updateAndRenderFireworks(
     const alpha = (1 - p) * 0.62;
     if (alpha <= 0.02) continue;
 
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = baseAlpha * alpha;
     ctx.fillStyle = ring.color;
     const dotSize = p < 0.45 ? 3 * unit : 2 * unit;
 
@@ -1224,7 +1239,7 @@ export function updateAndRenderFireworks(
     sp.y += sp.vy * dt;
 
     const life = sp.age / sp.maxAge;
-    const baseAlpha = life < 0.7 ? 1 : clamp((1 - life) / 0.3, 0, 1);
+    const sparkAlpha = life < 0.7 ? 1 : clamp((1 - life) / 0.3, 0, 1);
 
     // Late-stage pixel ember flicker (disabled under prefers-reduced-motion)
     let flicker = 1;
@@ -1234,7 +1249,7 @@ export function updateAndRenderFireworks(
         flicker = 0.28;
       }
     }
-    const finalAlpha = baseAlpha * flicker;
+    const finalAlpha = sparkAlpha * flicker;
     if (finalAlpha <= 0.03) continue;
 
     // Draw crisp 2-3px pixel trail
@@ -1243,7 +1258,7 @@ export function updateAndRenderFireworks(
         const pt = sp.trail[t]!;
         const tf = (t + 1) / (sp.trail.length + 1);
         const tSize = Math.max(2, Math.round((tf > 0.55 ? 3 : 2) * unit));
-        ctx.globalAlpha = finalAlpha * tf * 0.55;
+        ctx.globalAlpha = baseAlpha * finalAlpha * tf * 0.55;
         ctx.fillStyle = sp.color;
         ctx.fillRect(
           Math.round(pt.x * sx - tSize * 0.5),
@@ -1259,7 +1274,7 @@ export function updateAndRenderFireworks(
     const pxY = Math.round(sp.y * sy);
     const sz = Math.max(2, Math.round(sp.size * unit));
 
-    ctx.globalAlpha = finalAlpha;
+    ctx.globalAlpha = baseAlpha * finalAlpha;
     if (sp.shape === 'cross') {
       const arm = Math.max(2, Math.round((sz + 1) * (life < 0.45 ? 1 : 0.75)));
       ctx.fillStyle = sp.color;
@@ -1288,6 +1303,7 @@ export function updateAndRenderFireworks(
       }
     }
   }
-
-  ctx.globalAlpha = 1;
+  } finally {
+    ctx.restore();
+  }
 }
