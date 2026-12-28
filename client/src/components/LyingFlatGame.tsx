@@ -8666,7 +8666,7 @@ export function LyingFlatGame({
 
         {/* Lobby Overlay (compact-adaptive on 16:9 stages & mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 p-1.5 sm:p-2">
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 p-1.5 sm:p-2 [@media(max-height:460px)]:p-1">
             <div
               role="dialog"
               aria-modal="true"
@@ -8675,7 +8675,7 @@ export function LyingFlatGame({
               data-gamepad-scope="modal"
               className="px-modal flex max-h-full w-full max-w-4xl flex-col overflow-hidden"
             >
-              <div className="px-modal-head shrink-0 flex-nowrap px-3 py-1.5 sm:px-4">
+              <div className="px-modal-head shrink-0 flex-nowrap px-3 py-1.5 sm:px-4 [@media(max-height:460px)]:py-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="star" size={16} />
                   <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -8702,8 +8702,8 @@ export function LyingFlatGame({
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1.5 text-center sm:px-3.5 sm:py-2">
-                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1.5 text-center sm:px-3.5 sm:py-2 [@media(max-height:460px)]:py-1">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:text-[10px]">
                   <span className="px-plate !py-0.5 text-amber-200">
                     <PixelUiIcon name="honey" size={13} />
                     {shop.honeyCoins}
@@ -8723,15 +8723,15 @@ export function LyingFlatGame({
                 </div>
 
                 {/* Map Selector */}
-                <div className="mt-1.5 text-left">
-                  <div className="mb-0.5 flex items-center justify-between px-0.5 text-[10.5px] font-black text-violet-200">
+                <div className="mt-1.5 text-left [@media(max-height:460px)]:mt-1">
+                  <div className="mb-0.5 flex items-center justify-between px-0.5 text-[10.5px] font-black text-violet-200 [@media(max-height:460px)]:mb-0">
                     <span className="inline-flex items-center gap-1">
                       <PixelUiIcon name="map" size={13} />
                       <span>选择宿舍地图</span>
                     </span>
                     <span className="text-[10.5px] font-semibold text-violet-100">实时预览</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 [@media(max-height:460px)]:gap-1">
                     {DORM_MAPS.map((m) => {
                       const active = selectedMapId === m.id;
                       const mastery = mapMastery[m.id];
@@ -8743,7 +8743,7 @@ export function LyingFlatGame({
                           key={m.id}
                           type="button"
                           onClick={() => handleSelectMap(m.id)}
-                          className={`px-card flex flex-col justify-between gap-1 px-2 py-1.5 text-left transition ${
+                          className={`px-card flex flex-col justify-between gap-1 px-2 py-1.5 text-left transition [@media(max-height:460px)]:gap-0.5 [@media(max-height:460px)]:py-1 ${
                             active
                               ? '!border-emerald-400 brightness-115'
                               : '!border-white/25 hover:!border-violet-300/70 hover:brightness-108'
@@ -8777,7 +8777,7 @@ export function LyingFlatGame({
                               </span>
                               <span className="min-w-0 truncate">{m.name}</span>
                             </div>
-                            <div className="text-[11px] leading-snug text-slate-200">
+                            <div className="text-[11px] leading-snug text-slate-200 [@media(max-height:460px)]:truncate [@media(max-height:460px)]:text-[10px]">
                               {m.subtitle}
                             </div>
                           </div>
@@ -8820,11 +8820,11 @@ export function LyingFlatGame({
                   </div>
                 </div>
 
-                <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
                   <button
                     type="button"
                     onClick={() => startGame('classic')}
-                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:py-1"
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-200 sm:text-[13px]">
@@ -8835,40 +8835,40 @@ export function LyingFlatGame({
                         推荐开局
                       </span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[10px]">
                       坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('endless')}
-                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:py-1"
                   >
                     <div className="inline-flex items-center gap-1.5 text-xs font-black text-fuchsia-200 sm:text-[13px]">
                       <PixelUiIcon name="sword" size={14} />
                       <span>无尽狂潮</span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-fuchsia-100/85">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-fuchsia-100/85 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[10px]">
                       逐波迎战狂潮猛鬼，极限塔防爽刷蜜罐币
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('hunter')}
-                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:py-1"
                   >
                     <div className="inline-flex items-center gap-1.5 text-xs font-black text-rose-200 sm:text-[13px]">
                       <PixelUiIcon name="skull" size={14} />
                       <span>猎梦者模式</span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-rose-100/85">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-rose-100/85 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[10px]">
                       扮演猛鬼释放 Q/E/R 技能，天亮前攻破全部 7 间宿舍
                     </div>
                   </button>
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-white/10 bg-black/25 px-3 py-1.5 sm:gap-2">
+              <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-white/10 bg-black/25 px-3 py-1.5 sm:gap-2 [@media(max-height:460px)]:py-1">
                 <button
                   type="button"
                   onClick={() => {

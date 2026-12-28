@@ -638,6 +638,8 @@ export function FurryGaokaoAcademyModal({
         victoryTimerRef.current = null;
       }
       setToastMsg(null);
+      setChapterDrawerOpen(false);
+      setQuizCheatCardOpen(false);
       return;
     }
     const loaded = loadSave();
@@ -664,6 +666,8 @@ export function FurryGaokaoAcademyModal({
         toastTimerRef.current = null;
       }
       setToastMsg(null);
+      setChapterDrawerOpen(false);
+      setQuizCheatCardOpen(false);
       // Clear pending settlement BEFORE reloading so previous slot's victory is never written into the new slot
       pendingBossKillRef.current = null;
       battleSettledRef.current = false;
@@ -1620,6 +1624,8 @@ export function FurryGaokaoAcademyModal({
       const inInput = isEditable(target) || isEditable(active);
 
       if (e.key === 'Escape') {
+        if (e.repeat) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (inInput) {
           e.preventDefault();
           e.stopPropagation();
@@ -1750,16 +1756,23 @@ export function FurryGaokaoAcademyModal({
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-[76] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
-        backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropPointerDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && backdropPointerDownRef.current) {
+        const shouldClose =
+          e.target === e.currentTarget &&
+          backdropPointerDownRef.current &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropPointerDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           handleRequestClose();
         }
-        backdropPointerDownRef.current = false;
       }}
     >
       <style>{`
@@ -1778,6 +1791,7 @@ export function FurryGaokaoAcademyModal({
         role="dialog"
         aria-modal="true"
         aria-label="高考六科通关学院"
+        data-esc-substate={quizCheatCardOpen ? 'true' : undefined}
         className="px-modal relative h-[min(96dvh,800px)] max-h-[96dvh] w-full max-w-[1220px] !bg-[#f8f3e8] !text-[#1f1b16]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1967,8 +1981,8 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'study' && (
             <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
               {/* Subject Underline Strip + Collapsible Chapter Picker */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5">
-                <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:py-1">
+                <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2 [@media(max-height:480px)]:flex [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:shrink-0">
                   {SUBJECT_LIST.map((sub) => {
                     const active = sub.id === selectedSubjectId;
                     const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
@@ -1995,7 +2009,7 @@ export function FurryGaokaoAcademyModal({
                 </div>
 
                 {/* Chapter Drawer Trigger + Prev/Next + Mobile Toggle */}
-                <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial [@media(max-height:480px)]:shrink-0">
                   <button
                     type="button"
                     aria-expanded={chapterDrawerOpen}

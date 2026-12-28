@@ -314,6 +314,7 @@ export function PixelArcadeHall({
     clipped: false,
   });
   const needsCameraSnapRef = useRef(true);
+  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
   const pickerBackdropDownRef = useRef(false);
   const moreMenuBackdropDownRef = useRef(false);
 
@@ -455,6 +456,22 @@ export function PixelArcadeHall({
       setPickerStation(null);
       setMoreMenuOpen(false);
       setEmotePickerOpen(false);
+      pathQueueRef.current = [];
+      pendingStationRef.current = null;
+      keysRef.current.clear();
+      clearGamepadDirs();
+      activeEmoteRef.current = null;
+      petHeartUntilRef.current = 0;
+      const nextHasTrophyKiosk = loadGameplayLoopState().builtProjects.includes('arcade_neon_arch');
+      const colMap = getArcadeHallCollision(nextHasTrophyKiosk);
+      const av = avatarRef.current;
+      if (!isPositionWalkable(av.x, av.y, colMap)) {
+        const safe = findNearestWalkable(av.x, av.y, colMap, 160);
+        if (safe) {
+          av.x = safe.x;
+          av.y = safe.y;
+        }
+      }
     };
     const id = window.setInterval(refresh, 2500);
     window.addEventListener('focus', refresh);
@@ -506,15 +523,25 @@ export function PixelArcadeHall({
   const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth) {
+    if (el.scrollWidth > el.clientWidth + 2) {
       const maxScroll = el.scrollWidth - el.clientWidth;
       const targetLeft = Math.round(
         (avatarRef.current.x / ARCADE_W) * el.scrollWidth - el.clientWidth / 2
       );
-      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      try {
+        el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        el.scrollLeft = clamped;
+      }
     }
     syncArcadeViewport();
   }, [syncArcadeViewport]);
+
+  const syncArcadeViewportRef = useRef(syncArcadeViewport);
+  syncArcadeViewportRef.current = syncArcadeViewport;
+  const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
+  centerCameraOnPlayerRef.current = centerCameraOnPlayer;
 
   const panBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
@@ -529,11 +556,23 @@ export function PixelArcadeHall({
     const scrollEl = stageScrollRef.current;
     const canvasEl = canvasRef.current;
     needsCameraSnapRef.current = true;
+    const trySnap = (allowClear: boolean) => {
+      if (!needsCameraSnapRef.current) return;
+      const el = stageScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth + 2) {
+        centerCameraOnPlayer();
+        if (allowClear) {
+          needsCameraSnapRef.current = false;
+        }
+      } else {
+        syncArcadeViewport();
+      }
+    };
     const syncViewport = () => {
       if (
         needsCameraSnapRef.current &&
         scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth
+        scrollEl.scrollWidth > scrollEl.clientWidth + 2
       ) {
         centerCameraOnPlayer();
         needsCameraSnapRef.current = false;
@@ -541,30 +580,43 @@ export function PixelArcadeHall({
       }
       syncArcadeViewport();
     };
-    centerCameraOnPlayer();
+    const cancelPendingSnap = () => {
+      needsCameraSnapRef.current = false;
+    };
+    trySnap(false);
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        centerCameraOnPlayer();
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
-          needsCameraSnapRef.current = false;
-        }
+        trySnap(true);
       });
     });
+    const fallbackTimer = window.setTimeout(() => {
+      trySnap(true);
+    }, 120);
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncViewport);
-      if (scrollEl) ro.observe(scrollEl);
+      if (scrollEl) {
+        ro.observe(scrollEl);
+        if (scrollEl.firstElementChild) {
+          ro.observe(scrollEl.firstElementChild);
+        }
+      }
       if (canvasEl) ro.observe(canvasEl);
     }
-    window.addEventListener('resize', syncViewport);
+    window.addEventListener('resize', syncViewport, { passive: true });
     scrollEl?.addEventListener('scroll', syncArcadeViewport, { passive: true });
+    scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
+    scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
       ro?.disconnect();
       window.removeEventListener('resize', syncViewport);
       scrollEl?.removeEventListener('scroll', syncArcadeViewport);
+      scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
+      scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
     };
   }, [centerCameraOnPlayer, syncArcadeViewport]);
 
@@ -979,6 +1031,13 @@ export function PixelArcadeHall({
         av.moving = false;
       } else {
         const colMap = getArcadeHallCollision(s.hasTrophyKiosk);
+        if (!isPositionWalkable(av.x, av.y, colMap)) {
+          const safe = findNearestWalkable(av.x, av.y, colMap, 160);
+          if (safe) {
+            av.x = safe.x;
+            av.y = safe.y;
+          }
+        }
         let vx = 0;
         let vy = 0;
         if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
@@ -1040,7 +1099,7 @@ export function PixelArcadeHall({
       if (av.moving) {
         needsCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -1051,6 +1110,30 @@ export function PixelArcadeHall({
             const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
             scrollEl.scrollLeft += diff * alpha;
           }
+        }
+      }
+
+      const stageEl = stageScrollRef.current;
+      if (stageEl) {
+        const m = lastScrollMetricsRef.current;
+        const curScrollW = stageEl.scrollWidth;
+        const curClientW = stageEl.clientWidth;
+        const curScrollL = stageEl.scrollLeft;
+        if (needsCameraSnapRef.current && curScrollW > curClientW + 2) {
+          centerCameraOnPlayerRef.current();
+          needsCameraSnapRef.current = false;
+          m.scrollW = stageEl.scrollWidth;
+          m.clientW = stageEl.clientWidth;
+          m.scrollL = stageEl.scrollLeft;
+        } else if (
+          Math.abs(curScrollW - m.scrollW) > 2 ||
+          Math.abs(curClientW - m.clientW) > 2 ||
+          Math.abs(curScrollL - m.scrollL) > 2
+        ) {
+          m.scrollW = curScrollW;
+          m.clientW = curClientW;
+          m.scrollL = curScrollL;
+          syncArcadeViewportRef.current();
         }
       }
 
@@ -1379,7 +1462,7 @@ export function PixelArcadeHall({
       className="relative h-full w-full overflow-hidden bg-[#120c1a]"
     >
       {kioskToast && (
-        <div className="pointer-events-none fixed left-1/2 top-[max(3.5rem,calc(var(--safe-top)+2.95rem))] z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
+        <div className="pointer-events-none fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
           <PixelUiIcon name="crown" size={14} />
           <span>{kioskToast}</span>
         </div>
@@ -1390,10 +1473,11 @@ export function PixelArcadeHall({
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
         <div
-          className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-indigo-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]"
+          className="world-stage-fullbleed relative aspect-video h-full w-[calc(100dvh*16/9)] shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-indigo-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]"
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="cozy_indoor"
             width={ARCADE_W}
             height={ARCADE_H}
             className="pixel-art block h-full w-full"
@@ -2065,7 +2149,7 @@ export function PixelArcadeHall({
 
       {/* Desktop Bottom-Left Control Hint (cleared past bottom-left 系统设置 button) */}
       <div className="px-plate pointer-events-none fixed bottom-[max(0.35rem,var(--safe-bottom))] left-[max(8.25rem,calc(var(--safe-left)+7.75rem))] z-20 hidden items-center gap-1.5 border-[#22d3ee]/70 bg-[#140b29]/95 px-2 py-1 text-[10px] font-bold text-[#67e8f9] shadow-[0_3px_0_#0a0518] xl:inline-flex">
-        WASD / 点击散步 · [E] 互动 · [1-5] 表情 · [Ctrl+K] 传送
+        WASD / 点击散步 · [E] 互动 · [1-{PLAYER_EMOTES.length}] 表情 · [Ctrl+K] 传送
       </div>
 
       {/* Desktop Bottom-Right Compact Emotes + 4-Room Switcher (ultra-compact at bottom-1 right-2 so bottom study desks stay 100% unobstructed) */}
@@ -2080,16 +2164,16 @@ export function PixelArcadeHall({
               aria-label="角色表情"
               data-arcade-inline-dialog="emote"
               data-no-fullscreen="true"
-              className="px-modal absolute right-0 bottom-full mb-2 w-44"
+              className="px-modal absolute right-0 bottom-full mb-2 max-h-[calc(100dvh-112px)] w-44 overflow-y-auto [@media(max-height:460px)]:w-72"
             >
               <div className="px-modal-head flex-nowrap py-1.5 text-[10px]">
                 <span className="inline-flex min-w-0 items-center gap-1 font-black">
                   <PixelUiIcon name="sparkle" size={11} />
                   <span className="truncate">角色表情</span>
                 </span>
-                <span className="shrink-0 font-mono tabular-nums opacity-75">1-5</span>
+                <span className="shrink-0 font-mono tabular-nums opacity-75">1-{PLAYER_EMOTES.length}</span>
               </div>
-              <div className="flex flex-col gap-1 p-1.5">
+              <div className="flex flex-col gap-1 p-1.5 [@media(max-height:460px)]:grid [@media(max-height:460px)]:grid-cols-2">
                 {PLAYER_EMOTES.map((em) => (
                   <button
                     key={em.id}
@@ -2120,7 +2204,7 @@ export function PixelArcadeHall({
               setEmotePickerOpen((v) => !v);
             }}
             data-active={emotePickerOpen ? 'true' : undefined}
-            title="角色像素表情动作（快捷键 1–5）"
+            title={`角色像素表情动作（快捷键 1–${PLAYER_EMOTES.length}）`}
             className="px-btn px-btn-icon [@media(pointer:fine)]:!min-h-[24px] [@media(pointer:fine)]:!min-w-[24px]"
           >
             <PixelUiIcon name="emote" size={13} />
@@ -2159,16 +2243,16 @@ export function PixelArcadeHall({
                 aria-label="角色表情"
                 data-arcade-inline-dialog="emote"
                 data-no-fullscreen="true"
-                className="px-modal absolute bottom-full left-0 mb-2 max-h-[calc(100dvh-120px)] w-44 overflow-y-auto"
+                className="px-modal absolute bottom-full left-0 mb-2 max-h-[calc(100dvh-112px)] w-44 overflow-y-auto [@media(max-height:460px)]:w-72"
               >
                 <div className="px-modal-head flex-nowrap py-1.5 text-[10px]">
                   <span className="inline-flex min-w-0 items-center gap-1 font-black">
                     <PixelUiIcon name="sparkle" size={11} />
                     <span className="truncate">角色表情</span>
                   </span>
-                  <span className="shrink-0 font-mono tabular-nums opacity-75">1-5</span>
+                  <span className="shrink-0 font-mono tabular-nums opacity-75">1-{PLAYER_EMOTES.length}</span>
                 </div>
-                <div className="flex flex-col gap-1 p-1.5">
+                <div className="flex flex-col gap-1 p-1.5 [@media(max-height:460px)]:grid [@media(max-height:460px)]:grid-cols-2">
                   {PLAYER_EMOTES.map((em) => (
                     <button
                       key={em.id}
@@ -2199,7 +2283,7 @@ export function PixelArcadeHall({
                 setEmotePickerOpen((v) => !v);
               }}
               data-active={emotePickerOpen ? 'true' : undefined}
-              title="角色像素表情动作（快捷键 1–5）"
+              title={`角色像素表情动作（快捷键 1–${PLAYER_EMOTES.length}）`}
               aria-label="角色像素表情动作"
               className="px-btn px-btn-icon [@media(pointer:fine)]:!min-h-[24px] [@media(pointer:fine)]:!min-w-[24px]"
             >

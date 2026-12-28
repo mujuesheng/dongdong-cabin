@@ -611,6 +611,7 @@ export function PixelSeasideTown({
   const trainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsCameraSnapRef = useRef<boolean>(true);
+  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: false,
@@ -1095,15 +1096,25 @@ export function PixelSeasideTown({
   const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth) {
+    if (el.scrollWidth > el.clientWidth + 2) {
       const maxScroll = el.scrollWidth - el.clientWidth;
       const targetLeft = Math.round(
         (avatarRef.current.x / SEASIDE_W) * el.scrollWidth - el.clientWidth / 2
       );
-      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      try {
+        el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        el.scrollLeft = clamped;
+      }
     }
     syncSeasideViewport();
   }, [syncSeasideViewport]);
+
+  const syncSeasideViewportRef = useRef(syncSeasideViewport);
+  syncSeasideViewportRef.current = syncSeasideViewport;
+  const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
+  centerCameraOnPlayerRef.current = centerCameraOnPlayer;
 
   const panBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
@@ -1118,11 +1129,23 @@ export function PixelSeasideTown({
     const svgEl = stageSvgRef.current;
     const scrollEl = stageScrollRef.current;
     needsCameraSnapRef.current = true;
+    const trySnap = (allowClear: boolean) => {
+      if (!needsCameraSnapRef.current) return;
+      const el = stageScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth + 2) {
+        centerCameraOnPlayer();
+        if (allowClear) {
+          needsCameraSnapRef.current = false;
+        }
+      } else {
+        syncSeasideViewport();
+      }
+    };
     const syncViewport = () => {
       if (
         needsCameraSnapRef.current &&
         scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth
+        scrollEl.scrollWidth > scrollEl.clientWidth + 2
       ) {
         centerCameraOnPlayer();
         needsCameraSnapRef.current = false;
@@ -1130,30 +1153,43 @@ export function PixelSeasideTown({
       }
       syncSeasideViewport();
     };
-    centerCameraOnPlayer();
+    const cancelPendingSnap = () => {
+      needsCameraSnapRef.current = false;
+    };
+    trySnap(false);
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        centerCameraOnPlayer();
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
-          needsCameraSnapRef.current = false;
-        }
+        trySnap(true);
       });
     });
+    const fallbackTimer = window.setTimeout(() => {
+      trySnap(true);
+    }, 120);
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncViewport);
-      if (scrollEl) ro.observe(scrollEl);
+      if (scrollEl) {
+        ro.observe(scrollEl);
+        if (scrollEl.firstElementChild) {
+          ro.observe(scrollEl.firstElementChild);
+        }
+      }
       if (svgEl) ro.observe(svgEl);
     }
     window.addEventListener('resize', syncViewport, { passive: true });
-    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncSeasideViewport, { passive: true });
+    scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
+    scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
       ro?.disconnect();
       window.removeEventListener('resize', syncViewport);
-      scrollEl?.removeEventListener('scroll', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncSeasideViewport);
+      scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
+      scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
     };
   }, [centerCameraOnPlayer, syncSeasideViewport]);
 
@@ -2060,7 +2096,7 @@ export function PixelSeasideTown({
       if (av.moving) {
         needsCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -2077,6 +2113,30 @@ export function PixelSeasideTown({
             ? 'wood'
             : 'sand';
         soundEngine.playFootstep(footSurface);
+      }
+
+      const stageEl = stageScrollRef.current;
+      if (stageEl) {
+        const m = lastScrollMetricsRef.current;
+        const curScrollW = stageEl.scrollWidth;
+        const curClientW = stageEl.clientWidth;
+        const curScrollL = stageEl.scrollLeft;
+        if (needsCameraSnapRef.current && curScrollW > curClientW + 2) {
+          centerCameraOnPlayerRef.current();
+          needsCameraSnapRef.current = false;
+          m.scrollW = stageEl.scrollWidth;
+          m.clientW = stageEl.clientWidth;
+          m.scrollL = stageEl.scrollLeft;
+        } else if (
+          Math.abs(curScrollW - m.scrollW) > 2 ||
+          Math.abs(curClientW - m.clientW) > 2 ||
+          Math.abs(curScrollL - m.scrollL) > 2
+        ) {
+          m.scrollW = curScrollW;
+          m.clientW = curClientW;
+          m.scrollL = curScrollL;
+          syncSeasideViewportRef.current();
+        }
       }
 
       // Smooth collision-aware companion pet follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
@@ -2349,9 +2409,23 @@ export function PixelSeasideTown({
     };
   }, []);
 
+  // Cancel pending fishing bite timer / reset active phase when switching away from play tab (e.g. Codex)
+  useEffect(() => {
+    if (fishTab === 'play') return;
+    if (biteTimerRef.current !== null) {
+      window.clearTimeout(biteTimerRef.current);
+      biteTimerRef.current = null;
+    }
+    if (fishPhaseRef.current === 'waiting' || fishPhaseRef.current === 'bite') {
+      fishPhaseRef.current = 'idle';
+      setFishPhase('idle');
+      setHookedFish(null);
+    }
+  }, [fishTab]);
+
   // Deep-Sea Pier Fishing Timing-Bar Loop
   useEffect(() => {
-    if (activePanel !== 'fishing' || fishPhase !== 'bite' || !hookedFish) return;
+    if (activePanel !== 'fishing' || fishTab !== 'play' || fishPhase !== 'bite' || !hookedFish) return;
     let rafId = 0;
     let last = performance.now();
     // Speed scales gently with fish difficulty (fair & fun on mobile + desktop)
@@ -2379,7 +2453,7 @@ export function PixelSeasideTown({
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [activePanel, fishPhase, hookedFish]);
+  }, [activePanel, fishTab, fishPhase, hookedFish]);
 
   const handleCastFishingLine = useCallback(() => {
     if (biteTimerRef.current !== null) {
@@ -2696,7 +2770,7 @@ export function PixelSeasideTown({
         ref={stageScrollRef}
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-sky-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+        <div className="world-stage-fullbleed relative aspect-video h-full w-[calc(100dvh*16/9)] shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-sky-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
             data-webgl2-scene="coastal_water"

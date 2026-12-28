@@ -469,14 +469,15 @@ export function TownJukeboxModal({
   const peakCapsRef = useRef<number[]>(new Array<number>(BAR_COUNT).fill(0));
   const peakHoldRef = useRef<number[]>(new Array<number>(BAR_COUNT).fill(0));
   const notePhaseRef = useRef(0);
+  const wakeJukeboxRafRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     bgmStatusRef.current = bgmStatus;
-  }, [bgmStatus]);
-
-  useEffect(() => {
     bgmVolumeRef.current = bgmVolume;
-  }, [bgmVolume]);
+    if (open && !reducedMotion) {
+      wakeJukeboxRafRef.current?.();
+    }
+  }, [open, reducedMotion, bgmStatus, bgmVolume]);
 
   // Subscribe to live World BGM status changes & sync volumes when opened
   useEffect(() => {
@@ -612,6 +613,11 @@ export function TownJukeboxModal({
       if (!isTopmostDialog(modalRef.current)) return;
 
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         if (isEscapeEditableTarget(e.target) || isEscapeEditableTarget(document.activeElement)) {
           e.preventDefault();
           e.stopPropagation();
@@ -1083,7 +1089,7 @@ export function TownJukeboxModal({
     []
   );
 
-  // Continuous 60fps animation loop only when reduced-motion is NOT active
+  // Continuous 60fps animation loop only when reduced-motion is NOT active; stops automatically once settled while idle
   useEffect(() => {
     if (!open || reducedMotion) return;
     let mounted = true;
@@ -1091,19 +1097,42 @@ export function TownJukeboxModal({
     let lastTs = performance.now();
 
     const drawFrame = (now: number) => {
+      rafId = 0;
       if (!mounted || (typeof document !== 'undefined' && document.hidden)) {
-        rafId = 0;
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       renderJukeboxFrame(now, dt, false);
-      if (mounted && !(typeof document !== 'undefined' && document.hidden)) {
+
+      const status = bgmStatusRef.current;
+      const vol = bgmVolumeRef.current;
+      const isPaused = Boolean((status as { paused?: boolean }).paused);
+      const isSpinning =
+        status.playing &&
+        !(status.muted || isPaused) &&
+        !status.externalMuted &&
+        vol > 0.001;
+      const isSettledIdle =
+        !isSpinning &&
+        vinylSpeedRef.current < 0.002 &&
+        tonearmProgressRef.current < 0.002 &&
+        smoothBarsRef.current.every((v) => v < 0.002) &&
+        peakCapsRef.current.every((v) => v < 0.002);
+
+      if (mounted && !isSettledIdle && !(typeof document !== 'undefined' && document.hidden)) {
         rafId = window.requestAnimationFrame(drawFrame);
-      } else {
-        rafId = 0;
       }
     };
+
+    const startLoop = () => {
+      if (!mounted || rafId !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastTs = performance.now();
+      rafId = window.requestAnimationFrame(drawFrame);
+    };
+
+    wakeJukeboxRafRef.current = startLoop;
 
     const onVisibilityChange = () => {
       if (!mounted) return;
@@ -1112,9 +1141,8 @@ export function TownJukeboxModal({
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (rafId === 0) {
-        lastTs = performance.now();
-        rafId = window.requestAnimationFrame(drawFrame);
+      } else {
+        startLoop();
       }
     };
 
@@ -1122,12 +1150,11 @@ export function TownJukeboxModal({
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
-    if (!(typeof document !== 'undefined' && document.hidden)) {
-      rafId = window.requestAnimationFrame(drawFrame);
-    }
+    startLoop();
 
     return () => {
       mounted = false;
+      wakeJukeboxRafRef.current = null;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }

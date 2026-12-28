@@ -514,6 +514,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setCopiedBadge(false);
     setSyncCopiedBadge(false);
     setExportNotice(null);
+    setSyncExport(null);
     setConfirmSyncRestore(false);
     refreshHonorCard();
   }, [open, refreshScan, refreshHonorCard]);
@@ -583,6 +584,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (ownDialog) {
         const getEffectiveZ = (el: HTMLElement): number => {
@@ -998,7 +1000,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
       // Preserve existing local device/audio/keybind/settings/guestbook preferences on import
       const entriesToWrite = safeEntries.filter(
-        ([key]) => !(PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null)
+        ([key]) => !(PRESERVED_IMPORT_PREF_KEYS.has(key) && previousSnapshot.has(key))
       );
       if (entriesToWrite.length === 0) {
         soundEngine.playHurt();
@@ -1172,12 +1174,18 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        const shouldClose = backdropDownRef.current;
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) {
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }
@@ -1186,6 +1194,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       {/* Warm Oak Outer Frame + Editorial Cream Paper Save Vault */}
       <div
         ref={modalRef}
+        data-esc-substate={pendingJsonImport || confirmSyncRestore ? 'true' : undefined}
         className="px-modal max-h-[94dvh] w-full max-w-3xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* ==================== Warm Oak Header ==================== */}

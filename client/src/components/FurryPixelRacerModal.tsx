@@ -1751,6 +1751,8 @@ export function FurryPixelRacerModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const pausedFrameDrawnRef = useRef(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const engineRef = useRef<EngineState>(createInitialEngine('sunset'));
   const inputRef = useRef<InputState>({ left: false, right: false, up: false, down: false, nitro: false });
   const characterRef = useRef<CharacterConfig>(character);
@@ -1795,6 +1797,8 @@ export function FurryPixelRacerModal({
   }, [character]);
 
   const syncHudFromEngine = useCallback(() => {
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
     const eng = engineRef.current;
     const cfg = TRACK_CONFIGS[eng.trackId];
     const maxDisplayKmh = cfg.id === 'cyber' ? 285 : cfg.id === 'sakura' ? 250 : 220;
@@ -2117,6 +2121,7 @@ export function FurryPixelRacerModal({
       const eng = engineRef.current;
 
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.defaultPrevented) return;
         if (e.repeat) {
           e.preventDefault();
@@ -2252,15 +2257,31 @@ export function FurryPixelRacerModal({
   useEffect(() => {
     if (!open) return;
 
+    let disposed = false;
     let rafId = 0;
     let lastTs = performance.now();
     let hudAccum = 0;
+    pausedFrameDrawnRef.current = false;
+
+    const stopRaf = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
+      const eng = engineRef.current;
+      if (eng.phase === 'paused' && pausedFrameDrawnRef.current) {
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
-      const eng = engineRef.current;
       const cfg = TRACK_CONFIGS[eng.trackId];
       const inp = inputRef.current;
 
@@ -2970,19 +2991,62 @@ export function FurryPixelRacerModal({
         }
       }
 
-      // Throttled React HUD sync (~15Hz)
-      hudAccum += dt;
-      if (hudAccum >= 0.065) {
-        hudAccum = 0;
-        syncHudFromEngine();
+      if (eng.phase === 'paused') {
+        pausedFrameDrawnRef.current = true;
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+
+      // Throttled React HUD sync (~15Hz) only during active simulation phases
+      if (eng.phase === 'playing' || eng.phase === 'countdown') {
+        hudAccum += dt;
+        if (hudAccum >= 0.065) {
+          hudAccum = 0;
+          syncHudFromEngine();
+        }
       }
 
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startRaf = () => {
+      if (disposed || rafId !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastTs = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    wakeLoopRef.current = startRaf;
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopRaf();
+      } else {
+        pausedFrameDrawnRef.current = false;
+        startRaf();
+      }
+    };
+
+    const onResize = () => {
+      pausedFrameDrawnRef.current = false;
+      startRaf();
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    window.addEventListener('resize', onResize);
+    startRaf();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      wakeLoopRef.current = null;
+      stopRaf();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      window.removeEventListener('resize', onResize);
     };
   }, [finalizeRace, open, spawnPopup, spawnVfx, syncHudFromEngine]);
 
@@ -3080,7 +3144,7 @@ export function FurryPixelRacerModal({
                 e.currentTarget.blur();
                 togglePause();
               }}
-              disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+              disabled={hud.phase !== 'playing' && hud.phase !== 'countdown' && hud.phase !== 'paused'}
               className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               title="暂停 / 继续 (P)"
               aria-label={hud.phase === 'paused' ? '继续游戏 (P)' : '暂停游戏 (P)'}

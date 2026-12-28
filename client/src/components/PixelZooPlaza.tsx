@@ -1500,6 +1500,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     right: false,
   });
   const needsCameraSnapRef = useRef(true);
+  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
 
   const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const liveRef = useRef({
@@ -1533,6 +1534,29 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     );
   }, [refreshStageRect]);
 
+  const centerCameraOnPlayer = useCallback(() => {
+    const el = stageScrollRef.current;
+    if (!el) return;
+    if (el.scrollWidth > el.clientWidth + 2) {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const targetLeft = Math.round(
+        (liveRef.current.playerX / W) * el.scrollWidth - el.clientWidth / 2
+      );
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      try {
+        el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        el.scrollLeft = clamped;
+      }
+    }
+    syncStagePan();
+  }, [syncStagePan]);
+
+  const syncStagePanRef = useRef(syncStagePan);
+  syncStagePanRef.current = syncStagePan;
+  const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
+  centerCameraOnPlayerRef.current = centerCameraOnPlayer;
+
   const panBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
     if (!el || el.scrollWidth <= el.clientWidth) return;
@@ -1546,62 +1570,69 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     const canvasEl = canvasRef.current;
     const scrollEl = stageScrollRef.current;
     needsCameraSnapRef.current = true;
-    let rafId = 0;
-    let raf2 = 0;
-    const centerStage = () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      if (raf2) window.cancelAnimationFrame(raf2);
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        const el = stageScrollRef.current;
-        if (!el) return;
-        const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-        if (maxScroll > 0) {
-          const targetLeft = Math.round(
-            (liveRef.current.playerX / W) * el.scrollWidth - el.clientWidth / 2
-          );
-          el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    const trySnap = (allowClear: boolean) => {
+      if (!needsCameraSnapRef.current) return;
+      const el = stageScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth + 2) {
+        centerCameraOnPlayer();
+        if (allowClear) {
           needsCameraSnapRef.current = false;
         }
+      } else {
         syncStagePan();
-      });
+      }
     };
     const onResizeOrObserve = () => {
       if (
         needsCameraSnapRef.current &&
         scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth
+        scrollEl.scrollWidth > scrollEl.clientWidth + 2
       ) {
-        centerStage();
+        centerCameraOnPlayer();
+        needsCameraSnapRef.current = false;
         return;
       }
       syncStagePan();
     };
-    centerStage();
-    raf2 = window.requestAnimationFrame(() => {
-      raf2 = 0;
-      if (needsCameraSnapRef.current) {
-        centerStage();
-      } else {
-        syncStagePan();
-      }
+    const cancelPendingSnap = () => {
+      needsCameraSnapRef.current = false;
+    };
+    trySnap(false);
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        trySnap(true);
+      });
     });
+    const fallbackTimer = window.setTimeout(() => {
+      trySnap(true);
+    }, 120);
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(onResizeOrObserve);
-      if (scrollEl) ro.observe(scrollEl);
+      if (scrollEl) {
+        ro.observe(scrollEl);
+        if (scrollEl.firstElementChild) {
+          ro.observe(scrollEl.firstElementChild);
+        }
+      }
       if (canvasEl) ro.observe(canvasEl);
     }
-    window.addEventListener('resize', onResizeOrObserve);
+    window.addEventListener('resize', onResizeOrObserve, { passive: true });
     scrollEl?.addEventListener('scroll', syncStagePan, { passive: true });
+    scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
+    scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', onResizeOrObserve);
       scrollEl?.removeEventListener('scroll', syncStagePan);
-      if (rafId) window.cancelAnimationFrame(rafId);
+      scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
+      scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
+      window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
     };
-  }, [syncStagePan]);
+  }, [centerCameraOnPlayer, syncStagePan]);
 
   useEffect(() => {
     const syncZooCleared = () => {
@@ -2030,7 +2061,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       if (s.walking) {
         needsCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -2041,6 +2072,30 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
             scrollEl.scrollLeft += diff * alpha;
           }
+        }
+      }
+
+      const stageEl = stageScrollRef.current;
+      if (stageEl) {
+        const m = lastScrollMetricsRef.current;
+        const curScrollW = stageEl.scrollWidth;
+        const curClientW = stageEl.clientWidth;
+        const curScrollL = stageEl.scrollLeft;
+        if (needsCameraSnapRef.current && curScrollW > curClientW + 2) {
+          centerCameraOnPlayerRef.current();
+          needsCameraSnapRef.current = false;
+          m.scrollW = stageEl.scrollWidth;
+          m.clientW = stageEl.clientWidth;
+          m.scrollL = stageEl.scrollLeft;
+        } else if (
+          Math.abs(curScrollW - m.scrollW) > 2 ||
+          Math.abs(curClientW - m.clientW) > 2 ||
+          Math.abs(curScrollL - m.scrollL) > 2
+        ) {
+          m.scrollW = curScrollW;
+          m.clientW = curClientW;
+          m.scrollL = curScrollL;
+          syncStagePanRef.current();
         }
       }
 
@@ -2225,7 +2280,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         ref={stageScrollRef}
         className="world-stage-scroll no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+        <div className="world-stage-fullbleed relative aspect-video h-full w-[calc(100dvh*16/9)] shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
             data-webgl2-scene={zooCleared ? 'vivid_outdoor' : 'horror_mystery'}
@@ -2319,7 +2374,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       {/* Floating Notice Toast */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.75rem))] left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
+        <div className="pointer-events-none fixed bottom-[max(4.5rem,calc(var(--safe-bottom)+3.75rem))] left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
           <div className="px-hud-bar w-full justify-center px-3.5 py-1.5 text-center text-xs font-bold text-[var(--px-fg)]">
             {toast}
           </div>
@@ -2327,7 +2382,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       )}
 
       {/* Floating Bottom Quick-Action Pill */}
-      <div className="pointer-events-none fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
+      <div className="pointer-events-none fixed bottom-[max(0.85rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(4rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
         <div className="px-hud-bar pointer-events-auto flex min-w-0 max-w-full items-center gap-2 px-3 py-1.5 text-xs">
           <span className="min-w-0 flex-1 truncate text-[var(--px-muted)]">
             {zooCleared

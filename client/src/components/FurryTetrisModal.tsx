@@ -888,6 +888,8 @@ export function FurryTetrisModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pausedFrameDrawnRef = useRef(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const mutedRef = useRef(false);
   const bestRef = useRef<TetrisBestRecord>(loadTetrisBest());
 
@@ -1005,6 +1007,8 @@ export function FurryTetrisModal({
   const [hud, setHud] = useState<HudSnapshot>(() => buildHudSnapshot(stateRef.current));
 
   const syncHud = useCallback(() => {
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
     setHud(buildHudSnapshot(stateRef.current));
   }, [buildHudSnapshot]);
 
@@ -1063,7 +1067,10 @@ export function FurryTetrisModal({
     window.requestAnimationFrame(() => {
       modalRef.current?.focus({ preventScroll: true });
     });
+  }, [open, createInitialEngineState, syncHud]);
 
+  // Unconditionally reset paused/suspended run and session coins when save slot changes (even while closed)
+  useEffect(() => {
     const handleSaveSlotChanged = () => {
       suspendedTetrisState = null;
       const freshBest = loadTetrisBest();
@@ -1077,7 +1084,7 @@ export function FurryTetrisModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, createInitialEngineState, syncHud]);
+  }, [createInitialEngineState, syncHud]);
 
   // Explicitly measure stage container so the 10x20 playfield canvas ALWAYS has positive visible size
   useEffect(() => {
@@ -1087,14 +1094,18 @@ export function FurryTetrisModal({
 
     const aspect = CANVAS_W / CANVAS_H;
     const updateFrame = () => {
+      pausedFrameDrawnRef.current = false;
+      wakeLoopRef.current?.();
       const rect = stage.getBoundingClientRect();
       const availW = Math.floor(rect.width);
       const availH = Math.floor(rect.height);
       if (availW <= 0 && availH <= 0) return;
       const isNarrow = typeof window !== 'undefined' && window.innerWidth < 640;
+      const minDesktopH =
+        typeof window !== 'undefined' && window.innerHeight < 520 ? 210 : 360;
       const targetH = isNarrow
         ? Math.max(220, Math.min(316, Math.floor(window.innerHeight * 0.39)))
-        : Math.max(360, availH > 0 ? availH : 544);
+        : Math.max(minDesktopH, availH > 0 ? availH : 544);
       const maxW = availW > 0 ? availW : Math.round(targetH * aspect);
       let h = targetH;
       let w = Math.floor(h * aspect);
@@ -1367,6 +1378,7 @@ export function FurryTetrisModal({
       const moved: ActivePiece = { ...st.active, x: st.active.x + dx };
       if (!canPlace(st.board, moved)) return false;
       st.active = moved;
+      pausedFrameDrawnRef.current = false;
       resetLockIfGrounded(st);
       if (playSound) playSfx('move');
       return true;
@@ -1399,6 +1411,7 @@ export function FurryTetrisModal({
         };
         if (canPlace(st.board, candidate)) {
           st.active = candidate;
+          pausedFrameDrawnRef.current = false;
           resetLockIfGrounded(st);
           playSfx('rotate');
           return true;
@@ -1938,6 +1951,7 @@ export function FurryTetrisModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.code === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -2124,9 +2138,18 @@ export function FurryTetrisModal({
   useEffect(() => {
     if (!open) return;
 
+    let disposed = false;
     let rafId = 0;
     let lastTime = performance.now();
     let hudSyncAcc = 0;
+    pausedFrameDrawnRef.current = false;
+
+    const stopRaf = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const renderFrame = (ctx: CanvasRenderingContext2D, st: EngineState, now: number) => {
       ctx.imageSmoothingEnabled = false;
@@ -2402,10 +2425,16 @@ export function FurryTetrisModal({
     };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
+      const st = stateRef.current;
+      if (st.phase === 'paused' && pausedFrameDrawnRef.current) {
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-
-      const st = stateRef.current;
 
       // Update visual timers when not paused (so gameover explosions finish, pause freezes cleanly)
       if (st.phase !== 'paused') {
@@ -2524,12 +2553,53 @@ export function FurryTetrisModal({
         }
       }
 
+      if (st.phase === 'paused') {
+        pausedFrameDrawnRef.current = true;
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startRaf = () => {
+      if (disposed || rafId !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    wakeLoopRef.current = startRaf;
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopRaf();
+      } else {
+        pausedFrameDrawnRef.current = false;
+        startRaf();
+      }
+    };
+
+    const onResize = () => {
+      pausedFrameDrawnRef.current = false;
+      startRaf();
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    window.addEventListener('resize', onResize);
+    startRaf();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      wakeLoopRef.current = null;
+      stopRaf();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      window.removeEventListener('resize', onResize);
     };
   }, [open, finishLineClearCollapse, lockActivePiece, performSoftDropStep, syncHud, tryMoveHorizontal]);
 
@@ -2843,7 +2913,7 @@ export function FurryTetrisModal({
               className="relative flex w-full items-center justify-center sm:h-full sm:min-h-0 sm:flex-1"
             >
               <div
-                className="relative aspect-[284/544] max-sm:h-[min(316px,39dvh)] max-sm:min-h-[220px] sm:h-[min(560px,calc(100dvh-160px))] sm:min-h-[360px] w-auto shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
+                className="relative aspect-[284/544] max-sm:h-[min(316px,39dvh)] max-sm:min-h-[220px] sm:h-[min(560px,calc(100dvh-160px))] sm:min-h-[360px] [@media(max-height:520px)]:min-h-[210px] w-auto shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
                 style={
                   frameSize
                     ? ({ width: `${frameSize.w}px`, height: `${frameSize.h}px` } as CSSProperties)
@@ -3284,8 +3354,8 @@ export function FurryTetrisModal({
             <div
               className={
                 showTouchPad
-                  ? 'px-card hidden p-2 sm:block'
-                  : 'px-card hidden p-2 max-sm:!hidden [@media(pointer:coarse)]:block'
+                  ? 'px-card hidden p-2 sm:block [@media(max-height:520px)]:order-first'
+                  : 'px-card hidden p-2 max-sm:!hidden [@media(pointer:coarse)]:block [@media(max-height:520px)]:order-first'
               }
             >
               <div className="mb-1.5 flex items-center justify-between gap-1 text-[10px] font-bold text-[var(--px-muted)]">
@@ -3303,7 +3373,7 @@ export function FurryTetrisModal({
                     e.preventDefault();
                     tryRotate(-1);
                   }}
-                  className="px-btn h-10 touch-none select-none px-1 text-[11px]"
+                  className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none px-1 text-[11px]"
                   title="逆时针旋转 (Z)"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -3316,7 +3386,7 @@ export function FurryTetrisModal({
                     e.preventDefault();
                     tryRotate(1);
                   }}
-                  className="px-btn px-btn-accent h-10 touch-none select-none px-1 text-[11px]"
+                  className="px-btn px-btn-accent h-10 [@media(max-height:520px)]:h-8 touch-none select-none px-1 text-[11px]"
                   title="顺时针旋转 (W / ↑ / X)"
                 >
                   <RotateCw className="h-3.5 w-3.5" />
@@ -3329,7 +3399,7 @@ export function FurryTetrisModal({
                     e.preventDefault();
                     performHold();
                   }}
-                  className="px-btn h-10 touch-none select-none px-1 text-[11px]"
+                  className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none px-1 text-[11px]"
                   title="暂存方块 (C / Shift)"
                 >
                   <Repeat className="h-3.5 w-3.5" />
@@ -3363,7 +3433,7 @@ export function FurryTetrisModal({
                     st.heldLeft = false;
                     st.horizDir = st.heldRight ? 1 : 0;
                   }}
-                  className="px-btn h-10 touch-none select-none"
+                  className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none"
                   aria-label="左移"
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -3388,7 +3458,7 @@ export function FurryTetrisModal({
                   onPointerCancel={() => {
                     stateRef.current.heldDown = false;
                   }}
-                  className="px-btn h-10 touch-none select-none"
+                  className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none"
                   aria-label="缓降"
                 >
                   <ArrowDown className="h-4 w-4" />
@@ -3421,7 +3491,7 @@ export function FurryTetrisModal({
                     st.heldRight = false;
                     st.horizDir = st.heldLeft ? -1 : 0;
                   }}
-                  className="px-btn h-10 touch-none select-none"
+                  className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none"
                   aria-label="右移"
                 >
                   <ArrowRight className="h-4 w-4" />
@@ -3434,7 +3504,7 @@ export function FurryTetrisModal({
                     e.preventDefault();
                     performHardDrop();
                   }}
-                  className="px-btn px-btn-accent col-span-3 h-10 touch-none select-none text-xs"
+                  className="px-btn px-btn-accent col-span-3 h-10 [@media(max-height:520px)]:h-8 touch-none select-none text-xs"
                   title="瞬间落底硬降 (Space)"
                 >
                   <ArrowDownToLine className="h-4 w-4" />

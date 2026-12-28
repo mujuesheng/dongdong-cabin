@@ -2575,6 +2575,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       const inInput = isEditable(target) || isEditable(active);
 
       if (e.key === 'Escape') {
+        if (e.repeat) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (inInput) {
           e.preventDefault();
           e.stopPropagation();
@@ -2669,10 +2671,16 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       data-px-theme="cabin"
       className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         backdropDownRef.current = false;
         if (shouldClose) {
           soundEngine.playClick();
@@ -3238,7 +3246,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       />
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#5c5346]">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#5c5346] [@media(max-height:480px)]:hidden">
                       {(() => {
                         const companionText = bossSlain
                           ? activeBoss.defeatLine
@@ -3314,7 +3322,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   )}
 
                   {/* Question Prompt Sheet */}
-                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5">
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5 [@media(max-height:480px)]:p-3">
                     <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
                       <div className="flex items-center gap-2 flex-wrap text-xs">
                         <span
@@ -3413,7 +3421,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                 );
                 return (
                   <div
-                    className={`shrink-0 border-t-2 px-4 py-2.5 sm:px-6 csquiz-pop-in ${
+                    className={`shrink-0 border-t-2 px-4 py-2.5 sm:px-6 [@media(max-height:480px)]:py-1.5 csquiz-pop-in ${
                       currentAnswer.isCorrect
                         ? 'border-[#1e6b52] bg-[#eef6f2]'
                         : 'border-[#b83b3b] bg-[#fbf1f0]'
@@ -3440,7 +3448,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                             </span>
                           )}
                         </div>
-                        <p className="max-h-16 overflow-y-auto text-xs leading-relaxed text-[#2a251f]">
+                        <p className="max-h-16 [@media(max-height:480px)]:max-h-10 overflow-y-auto text-xs leading-relaxed text-[#2a251f]">
                           <strong className="font-semibold text-[#1f1b16] mr-1">
                             考点精析：
                           </strong>

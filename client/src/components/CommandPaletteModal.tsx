@@ -1187,6 +1187,7 @@ export function CommandPaletteModal({
 
       if (e.key === 'Escape') {
         if (e.repeat) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();

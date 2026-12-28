@@ -3485,42 +3485,42 @@ export function FurrySkyRunner3DModal({
 
           {/* Ready / Title Overlay (Live 3D Pilot hovering behind pixel card) */}
           {hud.phase === 'ready' && !webglError && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center overflow-y-auto bg-[#090814]/75 p-2 sm:p-3">
-                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/94 px-4 py-2.5 text-center">
-                  <div className="mb-1 flex justify-center">
+            <div className="absolute inset-0 z-20 flex flex-col items-center overflow-y-auto bg-[#090814]/75 p-2 sm:p-3 [@media(max-height:460px)]:p-1.5">
+                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/94 px-4 py-2.5 text-center [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5">
+                  <div className="mb-1 flex justify-center [@media(max-height:460px)]:hidden">
                     <PixelArcadeCartridgeIcon id="skyrunner3d" size={26} />
                   </div>
-                  <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-cyan-200">
+                  <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-cyan-200 [@media(max-height:460px)]:hidden">
                     <Sparkles className="h-3.5 w-3.5" />
                     Three.js 3D 实时光影 · 5 大星穹生态递进
                   </div>
-                  <h3 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-white">
+                  <h3 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-white [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:text-base">
                     光影星穹滑翔跑酷
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-300">
+                  <p className="mt-0.5 text-xs text-slate-300 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[11px]">
                     脚踏双涡轮霓虹滑板，穿越 5 大宇宙星域！收集金星环与
                     <PixelUiIcon name="honey" size={12} className="mx-0.5 align-[-2px]" />
                     蜜晶晶体，蓄满能量开启无敌涡轮冲刺！
                   </p>
 
                   {/* 5-Zone Preview Strip */}
-                  <div className="mt-2 grid grid-cols-5 gap-1.5 text-[10px]">
+                  <div className="mt-2 grid grid-cols-5 gap-1.5 text-[10px] [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:gap-1">
                     {ZONES.map((z) => (
                       <div
                         key={z.id}
-                        className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-1"
+                        className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-1 [@media(max-height:460px)]:py-0.5"
                       >
                         <div className="flex justify-center">
                           <PixelUiIcon name={z.icon} size={14} />
                         </div>
                         <div className="mt-0.5 font-bold text-slate-200 truncate">{z.name}</div>
-                        <div className="font-mono text-[10px] text-slate-400">{z.minDist}m+</div>
+                        <div className="font-mono text-[10px] text-slate-400 [@media(max-height:460px)]:text-[9px] [@media(max-height:460px)]:leading-tight">{z.minDist}m+</div>
                       </div>
                     ))}
                   </div>
 
                   {/* Quick Legend */}
-                  <div className="mt-2 hidden flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
+                  <div className="mt-2 hidden flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden [@media(max-height:460px)]:!hidden">
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-cyan-300">A/D 或 ←/→</b> 切换三轨
                     </span>
@@ -3531,24 +3531,24 @@ export function FurrySkyRunner3DModal({
                       <b className="text-pink-300">Shift</b> 满能涡轮 · <b className="text-emerald-300">P</b> 暂停
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 md:hidden [@media(pointer:coarse)]:flex">
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 md:hidden [@media(pointer:coarse)]:flex [@media(max-height:460px)]:!hidden">
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-cyan-300">左右键</b> 切三轨 · <b className="text-amber-300">跳跃</b> 二段跳 · <b className="text-pink-300">涡轮</b> 满能冲刺
                     </span>
                   </div>
 
                   {hud.bestDistance > 0 && (
-                    <div className="px-plate mt-1.5 inline-flex items-center gap-1.5 px-3 py-0.5 text-xs text-amber-200">
+                    <div className="px-plate mt-1.5 inline-flex items-center gap-1.5 px-3 py-0.5 text-xs text-amber-200 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:text-[11px]">
                       <Trophy className="h-3.5 w-3.5" />
                       历史最远纪录：{hud.bestDistance}m（最高分 {hud.bestScore}）
                     </div>
                   )}
 
-                  <div className="mt-2.5">
+                  <div className="mt-2.5 [@media(max-height:460px)]:mt-1.5">
                     <button
                       type="button"
                       onClick={() => controlsRef.current.startRun()}
-                      className="px-btn px-btn-accent px-7 py-1.5 text-sm"
+                      className="px-btn px-btn-accent px-7 py-1.5 text-sm [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-xs"
                     >
                       <Flame className="h-4 w-4" />
                       <span>

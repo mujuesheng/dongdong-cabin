@@ -653,10 +653,22 @@ export function GameSettingsModal({
       }
     };
 
+    const onSaveSlotChanged = () => {
+      invalidateGameSettingsCache();
+      setGameSettings(loadGameSettings());
+      setKeybinds(loadKeybinds());
+      const latestBgm = worldBgmEngine.getStatus();
+      setBgmStatus(latestBgm);
+      setBgmVolume(worldBgmEngine.getVolume());
+      setAmbienceVolume(latestBgm.ambienceVolume);
+      setSfxVolume(soundEngine.getEffectiveSfxVolume());
+    };
+
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
     window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
     window.addEventListener('storage', onStorageChange);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
 
     return () => {
       unsubBgm();
@@ -666,6 +678,7 @@ export function GameSettingsModal({
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
       window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
       window.removeEventListener('storage', onStorageChange);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, [open]);
 
@@ -674,6 +687,7 @@ export function GameSettingsModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const modalEl = modalRef.current;
       if (!isElementTopmostDialog(modalEl)) return;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {

@@ -1741,9 +1741,8 @@ export function PixelMusicBoxModal({
     }
   }, [open, stopPlayback]);
 
-  // Reload fresh composition on same-tab save-slot switch while open (without clobbering target slot)
+  // Reload fresh composition unconditionally on same-tab save-slot switch (even while closed, avoiding stale quota-fail state leak)
   useEffect(() => {
-    if (!open) return;
     const onSaveSlotChanged = () => {
       stopPlayback(true);
       paintStateRef.current.active = false;
@@ -1764,7 +1763,7 @@ export function PixelMusicBoxModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
-  }, [open, stopPlayback]);
+  }, [stopPlayback]);
 
   // Full cleanup on unmount
   useEffect(() => {
@@ -1823,6 +1822,7 @@ export function PixelMusicBoxModal({
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -2318,7 +2318,7 @@ export function PixelMusicBoxModal({
           {/* ==================== 16-Step x 8-Pitch Visual Sequencer ==================== */}
           <div
             onContextMenu={(e) => e.preventDefault()}
-            className="flex shrink-0 flex-col sm:touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 lg:flex-1 [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="flex shrink-0 flex-col [@media(pointer:fine)]:touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 lg:flex-1 [[data-px-fullscreen=true]_&]:lg:p-3.5"
             style={{
               background:
                 'linear-gradient(180deg, #3c2112 0%, #2c170b 100%)',
@@ -2328,7 +2328,7 @@ export function PixelMusicBoxModal({
             <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-[#e8cca3]/90 sm:hidden">
               <span>16 步音序 · 左右滑动编辑 →</span>
             </div>
-            <div className="overflow-x-auto overflow-y-hidden pb-1.5 touch-pan-x lg:min-h-0 lg:flex-1 lg:pb-0">
+            <div className="overflow-x-auto overflow-y-hidden pb-1.5 [touch-action:pan-x_pan-y] lg:min-h-0 lg:flex-1 lg:pb-0">
               <div className="flex min-w-[660px] flex-col sm:min-w-[540px] lg:h-full">
             {/* Beat Ruler & Glowing Playhead Strip */}
             <div className="mb-1.5 flex shrink-0 items-center [[data-px-fullscreen=true]_&]:lg:mb-2">

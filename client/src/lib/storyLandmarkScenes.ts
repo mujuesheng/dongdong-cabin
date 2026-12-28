@@ -146,7 +146,7 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
       'Z-CAPITAL +404%！好厉害的数字！',
       '金融港的夜景像星河洒在大楼上',
     ],
-    welcomeToast: '抵达「昭盛绒光集团大楼」！优雅黑豹总裁「沈昭宁」正在星光广场等候',
+    welcomeToast: '抵达昭盛集团广场！黑豹总裁「沈昭宁」正在星光广场等你',
   },
   fortress: {
     id: 'fortress',

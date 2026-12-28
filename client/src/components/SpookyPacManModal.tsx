@@ -1458,6 +1458,8 @@ export function SpookyPacManModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lightCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pausedFrameDrawnRef = useRef(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const audioRef = useRef<SpookyAudioSynth | null>(null);
   const worldRef = useRef<GameWorld | null>(null);
 
@@ -1495,6 +1497,8 @@ export function SpookyPacManModal({
   }
 
   const syncHudFromWorld = useCallback((w: GameWorld) => {
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
     setHud({
       phase: w.phase,
       stage: w.stage,
@@ -1645,6 +1649,7 @@ export function SpookyPacManModal({
       if (!isTopmostDialog(modalRef.current)) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -2875,10 +2880,13 @@ export function SpookyPacManModal({
       if (disposed || (typeof document !== 'undefined' && document.hidden)) {
         return;
       }
+      const w = worldRef.current;
+      if (w && w.phase === 'paused' && pausedFrameDrawnRef.current) {
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
-      const w = worldRef.current;
       const canvas = canvasRef.current;
       if (w && canvas) {
         stepSimulation(w, dt);
@@ -2886,6 +2894,12 @@ export function SpookyPacManModal({
         if (ctx) {
           renderFrame(ctx, w);
         }
+
+        if (w.phase === 'paused') {
+          pausedFrameDrawnRef.current = true;
+          return;
+        }
+        pausedFrameDrawnRef.current = false;
 
         if (w.phase === 'playing') {
           hudSyncAccum += dt;
@@ -2908,24 +2922,36 @@ export function SpookyPacManModal({
       rafId = window.requestAnimationFrame(tick);
     };
 
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current = startRaf;
+
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         stopRaf();
       } else {
+        pausedFrameDrawnRef.current = false;
         startRaf();
       }
+    };
+
+    const onResize = () => {
+      pausedFrameDrawnRef.current = false;
+      startRaf();
     };
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
+    window.addEventListener('resize', onResize);
     startRaf();
     return () => {
       disposed = true;
+      wakeLoopRef.current = null;
       stopRaf();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
+      window.removeEventListener('resize', onResize);
       if (lightCanvasRef.current) {
         lightCanvasRef.current.width = 0;
         lightCanvasRef.current.height = 0;
@@ -2954,7 +2980,7 @@ export function SpookyPacManModal({
         className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[920px] text-slate-100"
       >
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5 [@media(max-height:480px)]:py-0.5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="pacman" size={22} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <h2 className="truncate whitespace-nowrap text-sm font-extrabold tracking-wide text-amber-200 sm:text-base">
@@ -3024,7 +3050,7 @@ export function SpookyPacManModal({
         </div>
 
         {/* Compact Single-Row Live Telemetry Strip */}
-        <div className="grid shrink-0 grid-cols-5 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5 text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs">
+        <div className="grid shrink-0 grid-cols-5 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5 text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs [@media(max-height:480px)]:py-0.5">
           <div className="flex min-w-0 items-center justify-center border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 py-0.5 sm:justify-between sm:px-2">
             <span className="hidden text-[var(--px-muted)] sm:inline">得分</span>
             <span className="font-mono font-extrabold text-amber-300">{hud.score}</span>
@@ -3357,7 +3383,7 @@ export function SpookyPacManModal({
         </div>
 
         {/* Slim Bottom Controls Bar (D-Pad shown only on touch/small screens so desktop gets full maze!) */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 [@media(max-height:480px)]:py-0.5">
           <div className="hidden flex-wrap items-center gap-2 text-xs text-[var(--px-muted)] md:flex [@media(pointer:coarse)]:hidden">
             <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
               WASD / ↑↓←→
@@ -3377,7 +3403,7 @@ export function SpookyPacManModal({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--px-muted)] md:hidden [@media(pointer:coarse)]:flex">
-            <span>使用右侧方向键移动 · 吃星光球反杀影鬼</span>
+            <span className="[@media(max-height:480px)]:hidden">使用右侧方向键移动 · 吃星光球反杀影鬼</span>
             {hud.warpOpen && (
               <span className="font-bold text-violet-300">· 左右隧道已通</span>
             )}
@@ -3413,7 +3439,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('up');
                 }}
-                className="px-btn h-10 w-10 touch-none select-none p-0"
+                className="px-btn h-10 w-10 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7 touch-none select-none p-0"
               >
                 <ArrowUp className="h-4 w-4" />
               </button>
@@ -3426,7 +3452,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('left');
                 }}
-                className="px-btn h-10 w-10 touch-none select-none p-0"
+                className="px-btn h-10 w-10 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7 touch-none select-none p-0"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
@@ -3438,7 +3464,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('down');
                 }}
-                className="px-btn h-10 w-10 touch-none select-none p-0"
+                className="px-btn h-10 w-10 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7 touch-none select-none p-0"
               >
                 <ArrowDown className="h-4 w-4" />
               </button>
@@ -3450,7 +3476,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('right');
                 }}
-                className="px-btn h-10 w-10 touch-none select-none p-0"
+                className="px-btn h-10 w-10 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7 touch-none select-none p-0"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>

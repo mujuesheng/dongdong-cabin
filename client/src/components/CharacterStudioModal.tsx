@@ -781,6 +781,7 @@ export function CharacterStudioModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (!isTopmostDialog(modalRef.current)) return;
       const active = document.activeElement as HTMLElement | null;
       if (

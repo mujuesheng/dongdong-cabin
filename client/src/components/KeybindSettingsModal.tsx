@@ -739,7 +739,7 @@ export function KeybindSettingsModal({
               {' · 录制中按 Esc 取消录制 · Alt + Enter 切换弹窗全屏'}
             </span>
             <span className="inline md:hidden [@media(pointer:coarse)]:!inline">
-              {' · 点击键位框录制，点取消可中止'}
+              {' · 点击键位框录制，点取消可中止修改'}
             </span>
           </span>
           <button

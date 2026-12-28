@@ -689,6 +689,8 @@ export function FurryNeonSnakeModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pausedFrameDrawnRef = useRef(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const [muted, setMuted] = useState(false);
   const [showTouchPad, setShowTouchPad] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -835,6 +837,8 @@ export function FurryNeonSnakeModal({
   }, []);
 
   const syncHudNow = useCallback(() => {
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
     const s = stateRef.current;
     setHud({
       phase: s.phase,
@@ -1191,6 +1195,7 @@ export function FurryNeonSnakeModal({
       if (!isTopmostDialog(modalRef.current)) return;
       const code = e.code;
       if (code === 'Escape' || e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -1362,8 +1367,17 @@ export function FurryNeonSnakeModal({
   useEffect(() => {
     if (!open) return;
 
+    let disposed = false;
     let rafId = 0;
     let lastTime = performance.now();
+    pausedFrameDrawnRef.current = false;
+
+    const stopRaf = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const triggerGameOver = (reason: string) => {
       const s = stateRef.current;
@@ -2732,24 +2746,73 @@ export function FurryNeonSnakeModal({
     };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
+      const s = stateRef.current;
+      if (s.phase === 'paused' && pausedFrameDrawnRef.current) {
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
       lastTime = now;
 
       updateSimulation(dt);
       renderFrame(now);
 
-      // Throttled HUD sync (~16fps) to keep React ultra-lightweight
-      if (now - stateRef.current.lastHudSyncAt > 62) {
-        stateRef.current.lastHudSyncAt = now;
+      if (s.phase === 'paused') {
+        pausedFrameDrawnRef.current = true;
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+
+      // Throttled HUD sync (~16fps) only during active simulation phase
+      if (s.phase === 'playing' && now - s.lastHudSyncAt > 62) {
+        s.lastHudSyncAt = now;
         syncHudNow();
       }
 
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startRaf = () => {
+      if (disposed || rafId !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    wakeLoopRef.current = startRaf;
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopRaf();
+      } else {
+        pausedFrameDrawnRef.current = false;
+        startRaf();
+      }
+    };
+
+    const onResize = () => {
+      pausedFrameDrawnRef.current = false;
+      startRaf();
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    window.addEventListener('resize', onResize);
+    startRaf();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      wakeLoopRef.current = null;
+      stopRaf();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      window.removeEventListener('resize', onResize);
     };
   }, [
     open,
@@ -3276,8 +3339,8 @@ export function FurryNeonSnakeModal({
             <div
               className={
                 showTouchPad
-                  ? 'px-card order-first block p-2 sm:order-last'
-                  : 'px-card order-first hidden p-2 sm:order-last'
+                  ? 'px-card order-first block p-2 sm:order-last [@media(max-height:520px)]:order-first'
+                  : 'px-card order-first hidden p-2 sm:order-last [@media(max-height:520px)]:order-first'
               }
             >
               <div className="flex items-center justify-between gap-2">

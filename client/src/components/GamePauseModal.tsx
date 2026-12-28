@@ -192,6 +192,7 @@ export function GamePauseModal({
   const openRef = useRef(open);
   openRef.current = open;
   const cloudBusyRef = useRef(false);
+  const fullscreenBusyRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -240,6 +241,7 @@ export function GamePauseModal({
     setView('main');
     setFocusedIdx(0);
     setConfirmDeleteSlot(null);
+    setNewSlotNames({ 1: '', 2: '', 3: '' });
     setToast(null);
     refreshSlots();
     setMuted(worldBgmEngine.getStatus().muted);
@@ -317,6 +319,7 @@ export function GamePauseModal({
     const onSaveSlotChangedEvent = () => {
       refreshSlots();
       setConfirmDeleteSlot(null);
+      setNewSlotNames({ 1: '', 2: '', 3: '' });
     };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     window.addEventListener(WEBGL2_PREFS_EVENT, onWebgl2PrefsChange);
@@ -461,6 +464,7 @@ export function GamePauseModal({
 
       if (e.key === 'Escape') {
         if (e.repeat) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (inInput && target) {
           e.preventDefault();
           e.stopPropagation();
@@ -754,11 +758,17 @@ export function GamePauseModal({
   };
 
   const handleToggleFullscreen = async () => {
+    if (fullscreenBusyRef.current) return;
+    fullscreenBusyRef.current = true;
     soundEngine.playClick();
-    const next = await toggleAppFullscreen();
-    if (!mountedRef.current || !openRef.current) return;
-    setIsFullscreen(next);
-    setSteamStatus(getSteamBridgeStatus());
+    try {
+      const next = await toggleAppFullscreen();
+      if (!mountedRef.current || !openRef.current) return;
+      setIsFullscreen(next);
+      setSteamStatus(getSteamBridgeStatus());
+    } finally {
+      fullscreenBusyRef.current = false;
+    }
   };
 
   const handleCloudSync = async () => {

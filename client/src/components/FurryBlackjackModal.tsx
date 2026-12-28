@@ -1354,6 +1354,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -1468,6 +1469,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     >
       <div
         ref={modalRef}
+        data-esc-substate={showRules ? 'true' : undefined}
         className="px-modal relative w-full max-w-4xl h-[min(95dvh,760px)] max-h-[96dvh] bg-[#2a150a] text-[#fef3c7]"
       >
         <KoiParticleOverlay ref={koiRef} />

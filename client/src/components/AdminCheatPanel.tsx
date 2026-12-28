@@ -144,7 +144,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     }, 2600);
   };
 
-  const refreshAll = () => {
+  const refreshAll = (overrideSelectedKey?: string) => {
     const c = getTownHoneyCoins();
     setCoins(c);
     setCoinInput(String(c));
@@ -162,8 +162,10 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     });
     const list = readAllDongdongSaves();
     setRawSaves(list);
-    if (selectedKey) {
-      const hit = list.find((item) => item.key === selectedKey);
+    const activeSelectedKey =
+      overrideSelectedKey !== undefined ? overrideSelectedKey : selectedKey;
+    if (activeSelectedKey) {
+      const hit = list.find((item) => item.key === activeSelectedKey);
       const isRawDraftDirty = rawDraftRef.current !== lastLoadedRawRef.current;
       if (hit && !isRawDraftDirty) {
         setRawDraft(hit.value);
@@ -175,8 +177,19 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
 
   useEffect(() => {
     const onCoins = () => refreshAll();
+    const onSaveSlotChanged = () => {
+      setSelectedKey('');
+      setRawDraft('');
+      rawDraftRef.current = '';
+      lastLoadedRawRef.current = '';
+      refreshAll('');
+    };
     window.addEventListener('dongdong:coins-changed', onCoins);
-    return () => window.removeEventListener('dongdong:coins-changed', onCoins);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', onCoins);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
   }, [selectedKey]);
 
   const handleSetCoins = (target: number) => {
@@ -575,7 +588,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
             <Database className="h-4 w-4 text-[#f7df99]" />
             <span>高级存档编辑器（任意数值直改）</span>
           </div>
-          <button type="button" onClick={refreshAll} className="px-btn">
+          <button type="button" onClick={() => refreshAll()} className="px-btn">
             <RefreshCw className="h-3 w-3" />
             <span>刷新</span>
           </button>

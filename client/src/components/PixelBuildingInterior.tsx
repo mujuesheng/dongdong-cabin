@@ -527,13 +527,11 @@ export function PixelBuildingInterior({
   const onExitRef = useRef(onExit);
   onExitRef.current = onExit;
 
-  const visWorldXClippedRef = useRef<boolean>(false);
-  visWorldXClippedRef.current = visWorldX.clipped;
+  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
 
   const syncInteriorViewport = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el || el.scrollWidth <= el.clientWidth + 2) {
-      visWorldXClippedRef.current = false;
       setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
       setVisWorldX((prev) =>
         prev.clipped || prev.min !== 0 || prev.max !== INTERIOR_W
@@ -553,7 +551,6 @@ export function PixelBuildingInterior({
     const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * INTERIOR_W) * 2) / 2;
     const nextMax =
       Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * INTERIOR_W) * 2) / 2;
-    visWorldXClippedRef.current = true;
     setVisWorldX((prev) =>
       prev.clipped && prev.min === nextMin && prev.max === nextMax
         ? prev
@@ -1897,20 +1894,10 @@ export function PixelBuildingInterior({
         av.moving = false;
       }
 
-      const stageEl = stageScrollRef.current;
-      if (stageEl && stageEl.scrollWidth > stageEl.clientWidth + 2) {
-        if (needsInteriorCameraSnapRef.current) {
-          centerCameraOnPlayerRef.current();
-          needsInteriorCameraSnapRef.current = false;
-        } else if (!visWorldXClippedRef.current) {
-          syncInteriorViewportRef.current();
-        }
-      }
-
       if (av.moving) {
         needsInteriorCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -1923,6 +1910,30 @@ export function PixelBuildingInterior({
           }
         }
         soundEngine.playFootstep('wood');
+      }
+
+      const stageEl = stageScrollRef.current;
+      if (stageEl) {
+        const m = lastScrollMetricsRef.current;
+        const curScrollW = stageEl.scrollWidth;
+        const curClientW = stageEl.clientWidth;
+        const curScrollL = stageEl.scrollLeft;
+        if (needsInteriorCameraSnapRef.current && curScrollW > curClientW + 2) {
+          centerCameraOnPlayerRef.current();
+          needsInteriorCameraSnapRef.current = false;
+          m.scrollW = stageEl.scrollWidth;
+          m.clientW = stageEl.clientWidth;
+          m.scrollL = stageEl.scrollLeft;
+        } else if (
+          Math.abs(curScrollW - m.scrollW) > 2 ||
+          Math.abs(curClientW - m.clientW) > 2 ||
+          Math.abs(curScrollL - m.scrollL) > 2
+        ) {
+          m.scrollW = curScrollW;
+          m.clientW = curClientW;
+          m.scrollL = curScrollL;
+          syncInteriorViewportRef.current();
+        }
       }
 
       // Smooth collision-aware companion pet follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
@@ -2204,7 +2215,7 @@ export function PixelBuildingInterior({
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
         <div
-          className={`world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y ${meta.borderClass} md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]`}
+          className={`world-stage-fullbleed relative aspect-video h-full w-[calc(100dvh*16/9)] shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y ${meta.borderClass} md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]`}
         >
           <canvas
             ref={canvasRef}
@@ -2532,8 +2543,8 @@ export function PixelBuildingInterior({
 
       {/* ========== WELCOME / FEEDBACK TOAST BANNER ========== */}
       {toastMsg && !playerAction && !activeNpcDialog && !logbookModalOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 w-[min(calc(100%-1.5rem),480px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-auto [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
-          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 w-[min(calc(100%-1.5rem),480px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-13.5rem),430px)]">
+          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">
             {stripLeadingEmoji(toastMsg)}
           </div>
         </div>

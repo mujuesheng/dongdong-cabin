@@ -326,7 +326,7 @@ function createCarriageLiveState(
   return {
     carriageIndex: chapter.index,
     time: 0,
-    playerX: chapter.index === 0 ? 82 : 84,
+    playerX: chapter.index === 0 ? 120 : 84,
     playerFacing: 'right',
     playerWalking: false,
     playerHopTimer: 0,
@@ -4435,7 +4435,7 @@ export function MidnightTrainGame({
                   liveRef.current.keyLeft = false;
                 }}
                 onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
+                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:460px)]:!h-8 [@media(max-height:460px)]:!w-8"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -4460,7 +4460,7 @@ export function MidnightTrainGame({
                   liveRef.current.keyRight = false;
                 }}
                 onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
+                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:460px)]:!h-8 [@media(max-height:460px)]:!w-8"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

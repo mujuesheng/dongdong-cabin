@@ -515,6 +515,9 @@ export function FurryLeetCode100Modal({
       saveRef.current = loaded;
       lastPersistedSaveRef.current = loaded;
       setSave(loaded);
+      setSelectedId(loaded.lastProblemId ?? LEETCODE_HOT_100[0].id);
+      setShowHint(false);
+      setShowSolution(false);
       setHoneyCoins(getTownHoneyCoins());
       setJudgeResult(null);
       setSelectedCaseIdx(0);
@@ -543,6 +546,8 @@ export function FurryLeetCode100Modal({
         lastPersistedSaveRef.current = reloaded;
         setSave(reloaded);
         setSelectedId(reloaded.lastProblemId ?? LEETCODE_HOT_100[0].id);
+        setShowHint(false);
+        setShowSolution(false);
         setHoneyCoins(getTownHoneyCoins());
         setJudgeResult(null);
         setSelectedCaseIdx(0);
@@ -1140,6 +1145,8 @@ export function FurryLeetCode100Modal({
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isTopmostDialog(ownDialog)) return;
       if (e.key !== 'Escape') return;
+      if (e.repeat) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
       const isEditable = (el: HTMLElement | null) =>
@@ -1457,12 +1464,18 @@ export function FurryLeetCode100Modal({
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-[65] flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         backdropDownRef.current = false;
         if (shouldClose) {
           soundEngine.playClick();
@@ -1610,7 +1623,7 @@ export function FurryLeetCode100Modal({
         <div className="editorial-surface min-h-0 flex-1 flex flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ==================== MOBILE WORKSPACE TABS (< 1024px) ==================== */}
           <div
-            className="flex lg:hidden items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-1.5"
+            className="flex lg:hidden shrink-0 items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-1.5"
             onClick={() => {
               if (sidebarOpenMobile) setSidebarOpenMobile(false);
             }}
@@ -1708,7 +1721,7 @@ export function FurryLeetCode100Modal({
             {/* Right Split Workspace */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               {/* Quiet Topic Progress & Coach Strip */}
-              <div className="shrink-0 border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 space-y-1.5 [[data-px-fullscreen=true]_&]:lg:px-4">
+              <div className="shrink-0 border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 [@media(max-height:500px)]:py-1 space-y-1.5 [[data-px-fullscreen=true]_&]:lg:px-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0 flex-wrap">
                     <PixelUiIcon name={algoBoss.icon} size={15} />
@@ -1765,7 +1778,7 @@ export function FurryLeetCode100Modal({
 
                 {/* Quiet Editorial Coach Note */}
                 <div
-                  className={`flex items-start gap-1.5 border-l-2 px-2.5 py-1 text-xs leading-snug transition-colors ${coachState.cls}`}
+                  className={`flex items-start gap-1.5 border-l-2 px-2.5 py-1 text-xs leading-snug transition-colors [@media(max-height:500px)]:hidden ${coachState.cls}`}
                 >
                   <span className="shrink-0 font-semibold">陪学提示：</span>
                   <span className="min-w-0 flex-1 break-words line-clamp-2" title={coachState.text}>
@@ -2026,10 +2039,10 @@ export function FurryLeetCode100Modal({
                 <section
                   className={`${
                     mobilePane === 'editor' ? 'flex' : 'hidden'
-                  } lg:flex lg:col-span-7 min-h-0 min-w-0 flex-col bg-[#f8f3e8]`}
+                  } lg:flex lg:col-span-7 min-h-0 min-w-0 flex-col bg-[#f8f3e8] [@media(max-height:500px)]:overflow-y-auto`}
                 >
                   {/* Editor Toolbar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 [[data-px-fullscreen=true]_&]:lg:px-4">
+                  <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 [[data-px-fullscreen=true]_&]:lg:px-4">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <select
                         value={language}
@@ -2096,7 +2109,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Warm-Charcoal Code Editor */}
-                  <div className="relative flex min-h-[145px] [@media(max-height:540px)]:min-h-[100px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] flex-1 flex-col overflow-hidden border-b border-[#3d372f] bg-[#1f1d1a]">
+                  <div className="relative flex min-h-[145px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[100px] [@media(max-height:500px)]:min-h-[84px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] flex-1 flex-col overflow-hidden border-b border-[#3d372f] bg-[#1f1d1a]">
                     <textarea
                       ref={editorRef}
                       value={currentCode}
@@ -2120,7 +2133,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Bottom Panel: Non-JS notice / Judge Result / AI Review */}
-                  <div className="max-h-[45%] min-h-[135px] [@media(max-height:540px)]:min-h-[105px] [[data-px-fullscreen=true]_&]:lg:max-h-[48%] [[data-px-fullscreen=true]_&]:lg:min-h-[195px] overflow-y-auto bg-[#faf6ee] p-3 [@media(max-height:540px)]:p-2 [[data-px-fullscreen=true]_&]:lg:p-4 space-y-2.5">
+                  <div className="max-h-[45%] min-h-[135px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[105px] [@media(max-height:500px)]:min-h-[84px] [@media(max-height:500px)]:max-h-none [[data-px-fullscreen=true]_&]:lg:max-h-[48%] [[data-px-fullscreen=true]_&]:lg:min-h-[195px] overflow-y-auto bg-[#faf6ee] p-3 [@media(max-height:540px)]:p-2 [[data-px-fullscreen=true]_&]:lg:p-4 space-y-2.5">
                     {nonJsNotice && (
                       <div className="flex flex-wrap items-center justify-between gap-2 border border-[#d9c193] bg-[#f6ebd4] px-3 py-2 text-xs text-[#57360a]">
                         <span className="inline-flex items-center gap-1.5 flex-wrap">

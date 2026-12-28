@@ -1971,6 +1971,7 @@ export function PixelOutdoorWorld({
   const yardCharmTimerRef = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsZoneCameraSnapRef = useRef(true);
+  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: false,
@@ -2033,16 +2034,31 @@ export function PixelOutdoorWorld({
   const centerCameraOnPlayer = () => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth) {
+    if (el.scrollWidth > el.clientWidth + 2) {
       const maxScroll = el.scrollWidth - el.clientWidth;
       const targetLeft = Math.round(
         (avatarRef.current.x / 640) * el.scrollWidth - el.clientWidth / 2
       );
-      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      try {
+        el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        el.scrollLeft = clamped;
+      }
     }
     refreshStageSvgRect();
     syncVisWorldX(el);
   };
+  const syncOutdoorViewportRef = useRef(() => {
+    refreshStageSvgRect();
+    syncVisWorldX();
+  });
+  syncOutdoorViewportRef.current = () => {
+    refreshStageSvgRect();
+    syncVisWorldX();
+  };
+  const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
+  centerCameraOnPlayerRef.current = centerCameraOnPlayer;
   const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const activeActionRef = useRef<WorldPlayerActionState | null>(null);
   const pendingActionRef = useRef<{ trigger: () => void } | null>(null);
@@ -2087,27 +2103,43 @@ export function PixelOutdoorWorld({
     const svgEl = stageSvgRef.current;
     const scrollEl = stageScrollRef.current;
     const syncRect = () => {
-      if (needsZoneCameraSnapRef.current && scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
-        centerCameraOnPlayer();
+      if (needsZoneCameraSnapRef.current && scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        centerCameraOnPlayerRef.current();
         needsZoneCameraSnapRef.current = false;
         return;
       }
       refreshStageSvgRect(svgEl);
       syncVisWorldX(scrollEl);
     };
+    const syncScrollOnly = () => {
+      refreshStageSvgRect(svgEl);
+      syncVisWorldX(scrollEl);
+    };
+    const cancelPendingSnap = () => {
+      needsZoneCameraSnapRef.current = false;
+    };
     syncRect();
     let ro: ResizeObserver | null = null;
     if ((svgEl || scrollEl) && typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncRect);
       if (svgEl) ro.observe(svgEl);
-      if (scrollEl) ro.observe(scrollEl);
+      if (scrollEl) {
+        ro.observe(scrollEl);
+        if (scrollEl.firstElementChild) {
+          ro.observe(scrollEl.firstElementChild);
+        }
+      }
     }
     window.addEventListener('resize', syncRect, { passive: true });
-    scrollEl?.addEventListener('scroll', syncRect, { passive: true });
+    scrollEl?.addEventListener('scroll', syncScrollOnly, { passive: true });
+    scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
+    scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', syncRect);
-      scrollEl?.removeEventListener('scroll', syncRect);
+      scrollEl?.removeEventListener('scroll', syncScrollOnly);
+      scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
+      scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
     };
   }, []);
 
@@ -2885,20 +2917,32 @@ export function PixelOutdoorWorld({
       petRef.current.y = safePet ? safePet.y : fallbackPetY;
     }
     needsZoneCameraSnapRef.current = true;
-    centerCameraOnPlayer();
+    const trySnap = (allowClear: boolean) => {
+      if (!needsZoneCameraSnapRef.current) return;
+      const el = stageScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth + 2) {
+        centerCameraOnPlayerRef.current();
+        if (allowClear) {
+          needsZoneCameraSnapRef.current = false;
+        }
+      } else {
+        syncOutdoorViewportRef.current();
+      }
+    };
+    trySnap(false);
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        centerCameraOnPlayer();
-        const el = stageScrollRef.current;
-        if (el && el.scrollWidth > el.clientWidth) {
-          needsZoneCameraSnapRef.current = false;
-        }
+        trySnap(true);
       });
     });
+    const fallbackTimer = window.setTimeout(() => {
+      trySnap(true);
+    }, 120);
     return () => {
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
     };
   }, [zone]);
 
@@ -3551,7 +3595,7 @@ export function PixelOutdoorWorld({
       if (av.moving) {
         needsZoneCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -3566,6 +3610,30 @@ export function PixelOutdoorWorld({
         soundEngine.playFootstep(
           s.zone === 'hotspring' || s.zone === 'pond' ? 'stone' : 'grass'
         );
+      }
+
+      const stageElForMetrics = stageScrollRef.current;
+      if (stageElForMetrics) {
+        const m = lastScrollMetricsRef.current;
+        const curScrollW = stageElForMetrics.scrollWidth;
+        const curClientW = stageElForMetrics.clientWidth;
+        const curScrollL = stageElForMetrics.scrollLeft;
+        if (needsZoneCameraSnapRef.current && curScrollW > curClientW + 2) {
+          centerCameraOnPlayerRef.current();
+          needsZoneCameraSnapRef.current = false;
+          m.scrollW = stageElForMetrics.scrollWidth;
+          m.clientW = stageElForMetrics.clientWidth;
+          m.scrollL = stageElForMetrics.scrollLeft;
+        } else if (
+          Math.abs(curScrollW - m.scrollW) > 2 ||
+          Math.abs(curClientW - m.clientW) > 2 ||
+          Math.abs(curScrollL - m.scrollL) > 2
+        ) {
+          m.scrollW = curScrollW;
+          m.clientW = curClientW;
+          m.scrollL = curScrollL;
+          syncOutdoorViewportRef.current();
+        }
       }
 
       interactionVfxRef.current.update(dtMs / 1000, activeActionRef.current);
@@ -5873,6 +5941,14 @@ export function PixelOutdoorWorld({
         ? Math.max(minCx, Math.min(maxCx, opts.cx))
         : (visWorldX.min + visWorldX.max) / 2;
     let clampedY = Math.max(4, Math.min(344, opts.y));
+    if (
+      visWorldX.clipped &&
+      clampedY > 294 &&
+      ((leftZone && clampedX - boxW / 2 < visWorldX.min + 52) ||
+        (rightZone && clampedX + boxW / 2 > visWorldX.max - 52))
+    ) {
+      clampedY = 290;
+    }
     // Ensure floating interaction pills never obscure a nearby NPC's nameplate (e.g. 叮当 in Night Market or 阿橘 in Yard)
     for (const npc of npcsRef.current) {
       const nameTop = npc.y - 58;
@@ -5996,7 +6072,7 @@ export function PixelOutdoorWorld({
         ref={stageScrollRef}
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-[#593318]/75 md:shadow-[0_0_32px_rgba(0,0,0,0.65)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+        <div className="world-stage-fullbleed relative aspect-video h-full w-[calc(100dvh*16/9)] shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-[#593318]/75 md:shadow-[0_0_32px_rgba(0,0,0,0.65)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
         <canvas
           ref={canvasRef}
           data-webgl2-scene={zone === 'pond' || zone === 'hotspring' ? 'coastal_water' : 'vivid_outdoor'}
@@ -6961,7 +7037,7 @@ export function PixelOutdoorWorld({
               {renderOutdoorTag({
                 id: 'marketDance',
                 cx: 268,
-                y: 318,
+                y: 280,
                 text:'灯笼舞步',
                 fill: '#fce7f3',
                 stroke: '#be185d',

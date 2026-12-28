@@ -1194,6 +1194,7 @@ export function PomodoroStudyModal({
         setCoins(getTownHoneyCoins());
         setCelebration(null);
         setTemplateNotice(null);
+        setNewTodoText('');
       };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
       window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
@@ -1211,6 +1212,7 @@ export function PomodoroStudyModal({
       setCelebration(null);
       setAmbientMode('off');
       setTemplateNotice(null);
+      setNewTodoText('');
       synthRef.current?.dispose();
     }
   }, [open]);
@@ -1485,6 +1487,8 @@ export function PomodoroStudyModal({
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isTopmostDialog(ownDialog)) return;
       if (e.key !== 'Escape') return;
+      if (e.repeat) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const target = e.target as HTMLElement | null;
       const activeEl = document.activeElement as HTMLElement | null;
       const isEditable = (el: HTMLElement | null) =>
@@ -2165,10 +2169,16 @@ export function PomodoroStudyModal({
       data-px-theme="cabin"
       className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         backdropDownRef.current = false;
         if (shouldClose) {
           handleClose();

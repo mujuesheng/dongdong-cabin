@@ -13,6 +13,7 @@ import { getActiveSaveSlotMeta, hasAnyPopulatedSaveSlot } from './saveSlotManage
 import {
   applyCompactSyncData,
   exportCompactSyncCode,
+  getLastApplyCompactSyncStatus,
   previewCompactSyncCode,
   reloadAllAudioPersistence,
 } from './saveSyncCodec';
@@ -563,10 +564,18 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
         },
       });
       if (keyCount <= 0) {
+        const applyStatus = getLastApplyCompactSyncStatus();
+        if (applyStatus.slotPersisted && !applyStatus.warning) {
+          lastSteamCloudError = null;
+          return {
+            ok: false,
+            message: '云端存档仅包含本机已配置的全局/设备偏好项，已保留本地设置且未改动现有存档',
+          };
+        }
         lastSteamCloudError = 'WRITE_FAILED';
         return {
           ok: false,
-          message: '本地存储不可用，未能恢复云端存档',
+          message: applyStatus.warning || '本地存储不可用，未能恢复云端存档',
         };
       }
       invalidateGameSettingsCache();

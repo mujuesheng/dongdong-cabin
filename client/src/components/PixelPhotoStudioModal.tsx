@@ -2184,7 +2184,7 @@ export function PixelPhotoStudioModal({
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
       >
         {/* ==================== Cozy Camera Studio Header (strictly single-line) ==================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:460px)]:py-1">
           {/* Title */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
@@ -2221,7 +2221,7 @@ export function PixelPhotoStudioModal({
         </div>
 
         {/* Dedicated Tab Strip directly under header (prevents 375px portrait header clipping) */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4 [@media(max-height:460px)]:py-1">
           <div
             role="tablist"
             aria-label="像素拍立得分页切换"
@@ -2286,6 +2286,19 @@ export function PixelPhotoStudioModal({
               </span>
             </button>
           </div>
+          {activeTab === 'album' && snapshotDataUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('studio');
+              }}
+              className="px-btn hidden [@media(max-height:460px)]:inline-flex !min-h-[26px] !px-2 !py-0.5 !text-[11px]"
+            >
+              <PixelUiIcon name="camera" size={13} />
+              <span>返回编辑刚拍的照片</span>
+            </button>
+          )}
         </div>
 
         {/* Floating Toast Notice */}
@@ -2310,19 +2323,19 @@ export function PixelPhotoStudioModal({
         <div
           className={
             activeTab === 'studio'
-              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 lg:overflow-clip [[data-px-fullscreen=true]_&]:lg:p-4'
-              : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [[data-px-fullscreen=true]_&]:lg:p-5'
+              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 md:overflow-clip [@media(max-height:460px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-4'
+              : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [@media(max-height:460px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-5'
           }
         >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start lg:h-full lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [@media(max-height:460px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start md:h-full md:min-h-0 md:grid-rows-[minmax(0,1fr)] md:items-stretch">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
-              <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
-                <div className="relative flex flex-col p-2 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] lg:flex-1 lg:min-h-0">
+              <div className="flex flex-col gap-2 [@media(max-height:460px)]:gap-1 md:h-full md:min-h-0">
+                <div className="relative flex flex-col p-2 [@media(max-height:460px)]:p-1 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] md:flex-1 md:min-h-0">
                   {/* Crisp 760x520 Output Canvas (ResizeObserver Aspect-Contain, zero 0px collapse) */}
                   <div
                     ref={previewStageRef}
-                    className="relative flex min-h-[220px] w-full flex-1 items-center justify-center overflow-hidden lg:min-h-0"
+                    className="relative flex min-h-[220px] w-full flex-1 items-center justify-center overflow-hidden md:min-h-0"
                   >
                     <div
                       className="px-fs-expand relative overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
@@ -2354,15 +2367,15 @@ export function PixelPhotoStudioModal({
                   </div>
 
                   {/* Preview Status Bar */}
-                  <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a]">
-                    <span className="px-plate !py-0.5 !text-[10px] tabular-nums">
+                  <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a] [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:text-[10px]">
+                    <span className="px-plate !py-0.5 !text-[10px] tabular-nums [@media(max-height:460px)]:truncate">
                       <PixelUiIcon name={townSeason} size={12} />
                       <span>
                         {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonMeta.label}
                         {showPostmark ? ' · 邮戳已开' : ''}
                       </span>
                     </span>
-                    <span className="text-[#fde59c]">
+                    <span className="text-[#fde59c] [@media(max-height:460px)]:truncate">
                       出镜：{[charName, petName, ...coStars.map((sp) =>
                         PHOTO_COSTAR_OPTIONS.find((c) => c.species === sp)?.name
                       )].join(' & ')}
@@ -2371,7 +2384,7 @@ export function PixelPhotoStudioModal({
                 </div>
 
                 {!snapshotDataUrl && (
-                  <div className="px-card shrink-0 px-3 py-1.5 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2">
+                  <div className="px-card shrink-0 px-3 py-1.5 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10.5px]">
                     <span className="inline-flex items-center gap-1.5">
                       <PixelUiIcon name="guide" size={14} />
                       <span>当前为预览示意画布。在小镇场景点击相机快门即可即时抓拍实景！</span>
@@ -2392,11 +2405,11 @@ export function PixelPhotoStudioModal({
                 )}
 
                 {/* Primary Export & Save Actions */}
-                <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-2 [@media(max-height:460px)]:gap-1.5">
                   <button
                     type="button"
                     onClick={handleSaveToAlbum}
-                    className="px-btn px-btn-accent !py-2.5 !text-sm"
+                    className="px-btn px-btn-accent !py-2.5 !text-sm [@media(max-height:460px)]:!py-1.5 [@media(max-height:460px)]:!text-xs"
                   >
                     {isSavedCurrent ? (
                       <>
@@ -2414,7 +2427,7 @@ export function PixelPhotoStudioModal({
                   <button
                     type="button"
                     onClick={handleDownloadCurrentPng}
-                    className="px-btn !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white"
+                    className="px-btn !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white [@media(max-height:460px)]:!py-1.5 [@media(max-height:460px)]:!text-xs"
                   >
                     <Download className="w-4 h-4" />
                     <span>下载高清 PNG 留念</span>
@@ -2423,7 +2436,7 @@ export function PixelPhotoStudioModal({
               </div>
 
               {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
-              <div className="flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
+              <div className="flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3 md:min-h-0 md:overflow-y-auto md:pr-0.5">
                 {/* 1. Frame Picker */}
                 <section className="px-card p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                   <div className="flex items-center justify-between mb-1 [[data-px-fullscreen=true]_&]:lg:mb-1.5">
@@ -2741,7 +2754,7 @@ export function PixelPhotoStudioModal({
                       soundEngine.playClick();
                       setActiveTab('studio');
                     }}
-                    className="px-btn"
+                    className="px-btn [@media(max-height:460px)]:hidden"
                   >
                     <PixelUiIcon name="camera" size={14} />
                     <span>返回编辑刚拍的照片</span>
@@ -2865,7 +2878,7 @@ export function PixelPhotoStudioModal({
             role="dialog"
             aria-modal="true"
             aria-label="拍立得大图预览"
-            className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80"
+            className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 [@media(max-height:460px)]:p-1.5"
             onMouseDown={(e) => {
               lightboxBackdropDownRef.current = e.target === e.currentTarget;
             }}
@@ -2881,9 +2894,9 @@ export function PixelPhotoStudioModal({
           >
             <div
               data-no-fullscreen="true"
-              className="px-modal max-h-full w-full max-w-2xl lg:h-[min(90dvh,640px)]"
+              className="px-modal max-h-full w-full max-w-2xl lg:h-[min(90dvh,640px)] [@media(max-height:560px)]:h-full"
             >
-              <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2">
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 [@media(max-height:460px)]:py-1">
                 <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <span className="px-plate !py-0.5 !text-[11px] shrink-0">
@@ -2914,12 +2927,12 @@ export function PixelPhotoStudioModal({
                 </button>
               </div>
 
-              <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-2.5 overflow-hidden">
+              <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-2.5 overflow-hidden [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:p-2">
                 <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
                   <img
                     src={lightboxPhoto.imageDataUrl}
                     alt={lightboxPhoto.caption}
-                    className="block max-h-full w-auto max-w-full object-contain border-2 border-[#2a170b] bg-black pixel-art"
+                    className="block max-h-full w-auto max-w-full object-contain border-2 border-[#2a170b] bg-black pixel-art [@media(min-height:461px)_and_(max-height:560px)]:max-h-[min(100%,calc(95dvh-112px))] [@media(max-height:460px)]:max-h-[min(100%,calc(95dvh-100px))]"
                   />
                 </div>
 

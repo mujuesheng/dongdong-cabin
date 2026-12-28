@@ -568,6 +568,7 @@ export function PixelStoryLandmarkHub({
 
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
+  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
 
   const syncLandmarkViewport = useCallback(() => {
     const el = stageScrollRef.current;
@@ -601,15 +602,25 @@ export function PixelStoryLandmarkHub({
   const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth) {
+    if (el.scrollWidth > el.clientWidth + 2) {
       const maxScroll = el.scrollWidth - el.clientWidth;
       const targetLeft = Math.round(
         (avatarRef.current.x / LANDMARK_W) * el.scrollWidth - el.clientWidth / 2
       );
-      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      try {
+        el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        el.scrollLeft = clamped;
+      }
     }
     syncLandmarkViewport();
   }, [syncLandmarkViewport]);
+
+  const syncLandmarkViewportRef = useRef(syncLandmarkViewport);
+  syncLandmarkViewportRef.current = syncLandmarkViewport;
+  const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
+  centerCameraOnPlayerRef.current = centerCameraOnPlayer;
 
   const panLandmarkBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
@@ -625,7 +636,7 @@ export function PixelStoryLandmarkHub({
       if (
         needsLandmarkCameraSnapRef.current &&
         scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth
+        scrollEl.scrollWidth > scrollEl.clientWidth + 2
       ) {
         centerCameraOnPlayer();
         needsLandmarkCameraSnapRef.current = false;
@@ -633,18 +644,28 @@ export function PixelStoryLandmarkHub({
       }
       syncLandmarkViewport();
     };
+    const cancelPendingSnap = () => {
+      needsLandmarkCameraSnapRef.current = false;
+    };
     syncViewport();
     let ro: ResizeObserver | null = null;
     if (scrollEl && typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncViewport);
       ro.observe(scrollEl);
+      if (scrollEl.firstElementChild) {
+        ro.observe(scrollEl.firstElementChild);
+      }
     }
     window.addEventListener('resize', syncViewport, { passive: true });
-    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncLandmarkViewport, { passive: true });
+    scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
+    scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', syncViewport);
-      scrollEl?.removeEventListener('scroll', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncLandmarkViewport);
+      scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
+      scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
     };
   }, [centerCameraOnPlayer, syncLandmarkViewport]);
 
@@ -692,22 +713,34 @@ export function PixelStoryLandmarkHub({
     showToast(nextMeta.welcomeToast);
 
     needsLandmarkCameraSnapRef.current = true;
-    centerCameraOnPlayer();
+    const trySnap = (allowClear: boolean) => {
+      if (!needsLandmarkCameraSnapRef.current) return;
+      const el = stageScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth + 2) {
+        centerCameraOnPlayer();
+        if (allowClear) {
+          needsLandmarkCameraSnapRef.current = false;
+        }
+      } else {
+        syncLandmarkViewport();
+      }
+    };
+    trySnap(false);
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        centerCameraOnPlayer();
-        const el = stageScrollRef.current;
-        if (el && el.scrollWidth > el.clientWidth) {
-          needsLandmarkCameraSnapRef.current = false;
-        }
+        trySnap(true);
       });
     });
+    const fallbackTimer = window.setTimeout(() => {
+      trySnap(true);
+    }, 120);
     return () => {
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
     };
-  }, [landmark, showToast, clearPendingModalTimer, centerCameraOnPlayer]);
+  }, [landmark, showToast, clearPendingModalTimer, centerCameraOnPlayer, syncLandmarkViewport]);
 
   // Ref-counted external mute while full-screen StoryTheaterGame plays its own soundtrack
   // (prevents autoRealTimeSky 60s ticks from bleeding Town BGM over Story Theater!)
@@ -1670,7 +1703,7 @@ export function PixelStoryLandmarkHub({
       if (av.moving) {
         needsLandmarkCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -1681,6 +1714,30 @@ export function PixelStoryLandmarkHub({
             const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
             scrollEl.scrollLeft += diff * alpha;
           }
+        }
+      }
+
+      const stageEl = stageScrollRef.current;
+      if (stageEl) {
+        const m = lastScrollMetricsRef.current;
+        const curScrollW = stageEl.scrollWidth;
+        const curClientW = stageEl.clientWidth;
+        const curScrollL = stageEl.scrollLeft;
+        if (needsLandmarkCameraSnapRef.current && curScrollW > curClientW + 2) {
+          centerCameraOnPlayerRef.current();
+          needsLandmarkCameraSnapRef.current = false;
+          m.scrollW = stageEl.scrollWidth;
+          m.clientW = stageEl.clientWidth;
+          m.scrollL = stageEl.scrollLeft;
+        } else if (
+          Math.abs(curScrollW - m.scrollW) > 2 ||
+          Math.abs(curClientW - m.clientW) > 2 ||
+          Math.abs(curScrollL - m.scrollL) > 2
+        ) {
+          m.scrollW = curScrollW;
+          m.clientW = curClientW;
+          m.scrollL = curScrollL;
+          syncLandmarkViewportRef.current();
         }
       }
 
@@ -1949,7 +2006,7 @@ export function PixelStoryLandmarkHub({
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
         <div
-          className={`world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y ${meta.borderClass} md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]`}
+          className={`world-stage-fullbleed relative aspect-video h-full w-[calc(100dvh*16/9)] shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y ${meta.borderClass} md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]`}
         >
           <canvas
             ref={canvasRef}
@@ -2380,13 +2437,13 @@ export function PixelStoryLandmarkHub({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-13.5rem),430px)] ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
-              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:top-auto max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!top-auto [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
-              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:top-auto max-md:bottom-[calc(max(0.75rem,var(--safe-bottom))+3.5rem)] [@media(max-height:460px)]:!top-auto [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
+              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))]'
           }`}
         >
-          <div className="px-hud-bar w-full justify-center gap-1.5 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
+          <div className="px-hud-bar w-full justify-center gap-1.5 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">
             <PixelUiIcon name="sparkle" size={13} />
             <span>{stripLandmarkUiEmoji(toastMsg)}</span>
           </div>

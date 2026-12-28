@@ -1429,6 +1429,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -2409,6 +2410,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       {/* Main Dark-Wood Candlelit Tavern Frame */}
       <div
         ref={modalRef}
+        data-esc-substate={confirmExitTarget !== null || showRules ? 'true' : undefined}
         className="px-modal relative w-full max-w-5xl h-[min(96dvh,780px)] sm:h-[min(95dvh,760px)] max-h-[96dvh] bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50"
       >
         {/* Flickering ambient warm candlelight radial */}

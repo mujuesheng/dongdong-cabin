@@ -498,6 +498,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setCoinReward(null);
       setShowHint(false);
       setShowSolution(false);
+      setSettingsOpen(false);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -944,6 +945,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         return;
       }
       if (e.key === 'Escape') {
+        if (e.repeat) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (settingsOpen) {
           e.preventDefault();
           e.stopPropagation();
@@ -1136,16 +1139,23 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-[60] flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-[74] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
-        backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropPointerDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && backdropPointerDownRef.current) {
+        const shouldClose =
+          e.target === e.currentTarget &&
+          backdropPointerDownRef.current &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropPointerDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }
-        backdropPointerDownRef.current = false;
       }}
     >
       <style>{`
@@ -1276,7 +1286,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   aria-modal="true"
                   aria-label="AI 引擎设置"
                   data-no-fullscreen="true"
-                  className="editorial-surface fixed inset-x-4 top-14 mx-auto sm:mx-0 sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 z-50 flex max-h-[min(80dvh,500px)] w-[min(330px,calc(100vw-32px))] sm:w-[376px] flex-col border border-[#b5a78f] bg-[#fffdf8] p-4 text-[#1f1b16] shadow-xl"
+                  className="editorial-surface fixed inset-x-4 top-14 mx-auto sm:mx-0 sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 z-50 flex max-h-[min(calc(100dvh-76px),500px)] w-[min(330px,calc(100vw-32px))] sm:w-[376px] flex-col border border-[#b5a78f] bg-[#fffdf8] p-4 text-[#1f1b16] shadow-xl"
                 >
                   <div className="mb-3 flex shrink-0 items-center justify-between border-b border-[#e5ddd0] pb-2.5">
                     <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">

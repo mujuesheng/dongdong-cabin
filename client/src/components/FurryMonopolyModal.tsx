@@ -1062,7 +1062,10 @@ export function FurryMonopolyModal({
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const [boardSide, setBoardSide] = useState<number | null>(null);
   const [isCompactBoard, setIsCompactBoard] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.innerWidth < 768
+    () =>
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 ||
+        (window.innerWidth >= 640 && window.innerWidth < 1024 && window.innerHeight < 520))
   );
   const wasOpenRef = useRef(false);
   const characterRef = useRef(character);
@@ -1319,22 +1322,27 @@ export function FurryMonopolyModal({
     const h = Math.floor(stage.clientHeight);
     if (w <= 0 && h <= 0) return;
     const vw = typeof window !== 'undefined' ? window.innerWidth : w;
-    const compact = vw < 768;
-    if (!compact && splitContainerRef.current && splitContainerRef.current.scrollTop !== 0) {
-      splitContainerRef.current.scrollTop = 0;
-    }
-    setIsCompactBoard((prev) => (prev === compact ? prev : compact));
+    const vh = typeof window !== 'undefined' ? window.innerHeight : h;
+    const isShortLandscape = vw >= 640 && vw < 1024 && vh < 520;
     let clamped: number;
     if (vw < 640) {
       clamped = w > 0 ? Math.max(280, Math.min(w, 540)) : 280;
     } else if (vw >= 1024) {
       if (w <= 0 || h <= 0) return;
       clamped = Math.max(280, Math.min(w, h) - 2);
+    } else if (isShortLandscape) {
+      if (w <= 0 || h <= 0) return;
+      clamped = Math.max(230, Math.min(w, h) - 2);
     } else {
       const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
       const minFloor = w >= 480 ? 448 : 340;
       clamped = w > 0 ? Math.min(w, Math.max(minFloor, avail)) : Math.max(minFloor, avail);
     }
+    const compact = vw < 768 || clamped < 360;
+    if (!compact && splitContainerRef.current && splitContainerRef.current.scrollTop !== 0) {
+      splitContainerRef.current.scrollTop = 0;
+    }
+    setIsCompactBoard((prev) => (prev === compact ? prev : compact));
     setBoardSide((prev) => (prev === clamped ? prev : clamped));
   }, []);
 
@@ -1381,6 +1389,7 @@ export function FurryMonopolyModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -3377,15 +3386,15 @@ export function FurryMonopolyModal({
         {/* Main Content Split: Square 6x6 Perimeter Board + Right Info Sidebar */}
         <div
           ref={splitContainerRef}
-          className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3"
+          className="flex-1 min-h-0 flex flex-col lg:flex-row [@media(max-height:520px)_and_(min-width:640px)]:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden [@media(max-height:520px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3"
         >
           {/* Left: 20-Tile Square Ring Board */}
           <div
             ref={boardStageRef}
-            className="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:min-h-0 flex items-center justify-center overflow-hidden"
+            className="shrink-0 lg:shrink lg:flex-1 [@media(max-height:520px)_and_(min-width:640px)]:shrink [@media(max-height:520px)_and_(min-width:640px)]:flex-1 min-w-0 lg:min-h-0 [@media(max-height:520px)_and_(min-width:640px)]:min-h-0 flex items-center justify-center overflow-hidden"
           >
             <div
-              className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
+              className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] [@media(max-height:520px)_and_(min-width:640px)]:min-w-[230px] [@media(max-height:520px)_and_(min-width:640px)]:min-h-[230px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={boardSide ? { width: `${boardSide}px`, height: `${boardSide}px` } : undefined}
             >
               {/* 20 Perimeter Tiles */}
@@ -3565,13 +3574,19 @@ export function FurryMonopolyModal({
 
           {/* Mobile Compact Courtyard Controls Card (full width, zero vertical clipping) */}
           {isCompactBoard && (
-            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5 md:hidden">
+            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5 md:hidden [@media(max-height:520px)_and_(min-width:640px)]:hidden">
               {courtyardControls}
             </div>
           )}
 
           {/* Right Sidebar: Tycoon Standings + Live Town Event Log */}
-          <div className="w-full lg:w-[276px] [[data-px-fullscreen=true]_&]:lg:w-[320px] shrink-0 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">
+          <div className="w-full lg:w-[276px] [[data-px-fullscreen=true]_&]:lg:w-[320px] [@media(max-height:520px)_and_(min-width:640px)_and_(max-width:1023px)]:w-[min(360px,52%)] [@media(max-height:520px)_and_(min-width:640px)]:overflow-y-auto shrink-0 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">
+            {/* Compact Courtyard Controls inside right scrollable column on short landscape / compact desktop */}
+            {isCompactBoard && (
+              <div className="px-card hidden shrink-0 p-2 flex-col gap-1.5 md:flex [@media(max-height:520px)_and_(min-width:640px)]:flex">
+                {courtyardControls}
+              </div>
+            )}
             {/* 3 Tycoon Cards */}
             <div className="px-card p-1.5 [[data-px-fullscreen=true]_&]:p-2 flex flex-col gap-1 [[data-px-fullscreen=true]_&]:gap-1.5 shrink-0">
               <div className="flex items-center justify-between px-0.5">

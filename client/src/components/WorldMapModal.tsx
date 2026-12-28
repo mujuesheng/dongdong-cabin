@@ -4568,23 +4568,23 @@ export function WorldMapModal({
         onKeyDown={handleModalKeyDown}
         className="px-modal group flex max-h-full flex-col outline-none [@media(max-height:720px)]:overflow-y-auto"
         style={{
-          width: `min(100%, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
+          width: `min(100%, 1120px, max(min(100%, 720px), calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px)))`,
         }}
       >
         {/* ================= TOP GILDED WALNUT ATLAS HEADER (STRICTLY SINGLE-LINE FLEX-NOWRAP) ================= */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 !px-2.5 sm:gap-2 sm:!px-4">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 !px-2.5 sm:gap-2 sm:!px-4 [@media(max-height:480px)]:!py-1">
           {/* Top-Left Back Button / Atlas Nameplate */}
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {mapLevel !== 'country' ? (
               <button
                 type="button"
                 onClick={handleGoUpLevel}
-                className="px-btn min-w-0 max-w-full"
+                className="px-btn min-w-0 max-w-full [@media(max-height:480px)]:shrink-0"
                 title="返回上一级地图"
               >
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate sm:hidden">{backButtonShortLabel}</span>
-                <span className="hidden truncate sm:inline">{backButtonLabel}</span>
+                <span className="truncate sm:hidden [@media(max-height:480px)]:!inline">{backButtonShortLabel}</span>
+                <span className="hidden truncate sm:inline [@media(max-height:480px)]:!hidden">{backButtonLabel}</span>
               </button>
             ) : (
               <span className="px-plate inline-flex min-w-0 max-w-full items-center gap-1.5 truncate">
@@ -4605,12 +4605,12 @@ export function WorldMapModal({
               <button
                 type="button"
                 onClick={() => handleGo(activeStoryQuickJump.targetZone)}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-[#78350f] bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#d97706] px-2 py-1 text-[11px] font-black text-[#2b1507] shadow-[0_2px_0_#1c1108] transition hover:brightness-105 active:translate-y-[1px] sm:px-2.5"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-[#78350f] bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#d97706] px-2 py-1 text-[11px] font-black text-[#2b1507] shadow-[0_2px_0_#1c1108] transition hover:brightness-105 active:translate-y-[1px] sm:px-2.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5"
                 title={`${activeStoryQuickJump.node.code} ${activeStoryQuickJump.node.title} · ${activeStoryQuickJump.node.objectiveLine}`}
               >
                 <PixelUiIcon name="star" size={12} className="shrink-0" />
                 <span className="sm:hidden">追踪主线</span>
-                <span className="hidden max-w-[230px] truncate sm:inline">
+                <span className="hidden max-w-[230px] truncate sm:inline [@media(max-height:480px)]:max-w-[130px]">
                   [!] 追踪主线 · 前往{activeStoryQuickJump.targetLabel}
                 </span>
               </button>
@@ -4639,7 +4639,7 @@ export function WorldMapModal({
                   : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
               }`}
             >
-              <PixelUiIcon name="map" size={14} className="hidden max-sm:hidden sm:inline-block" />
+              <PixelUiIcon name="map" size={14} className="hidden max-sm:hidden sm:inline-block [@media(max-height:480px)]:!hidden" />
               <span>绒星联邦</span>
             </button>
             {(!focusedRegionCrumb || mapLevel !== 'country') && (
@@ -4654,7 +4654,7 @@ export function WorldMapModal({
                       : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
                   }`}
                 >
-                  <PixelUiIcon name="hall" size={14} className="hidden max-sm:hidden sm:inline-block" />
+                  <PixelUiIcon name="hall" size={14} className="hidden max-sm:hidden sm:inline-block [@media(max-height:480px)]:!hidden" />
                   <span>绒海市</span>
                 </button>
               </>
@@ -4671,7 +4671,7 @@ export function WorldMapModal({
                       : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
                   }`}
                 >
-                  <PixelUiIcon name="compass" size={14} className="hidden max-sm:hidden sm:inline-block" />
+                  <PixelUiIcon name="compass" size={14} className="hidden max-sm:hidden sm:inline-block [@media(max-height:480px)]:!hidden" />
                   <span>滨海群镇</span>
                 </button>
               </>
@@ -4680,7 +4680,7 @@ export function WorldMapModal({
               <>
                 <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
                 <span className="inline-flex shrink-0 items-center gap-1 border border-slate-300/80 bg-slate-700 px-1 py-0.5 font-black text-slate-100 sm:px-1.5">
-                  <PixelUiIcon name={focusedRegionCrumb.locked ? 'lock' : 'compass'} size={13} className="hidden max-sm:hidden sm:inline-block" />
+                  <PixelUiIcon name={focusedRegionCrumb.locked ? 'lock' : 'compass'} size={13} className="hidden max-sm:hidden sm:inline-block [@media(max-height:480px)]:!hidden" />
                   <span>{focusedRegionCrumb.label}</span>
                 </span>
               </>
@@ -4696,7 +4696,7 @@ export function WorldMapModal({
                       : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
                   }`}
                 >
-                  <PixelUiIcon name={effectiveInteriorTown === 'seaside' ? 'rain' : 'door'} size={14} className="hidden max-sm:hidden sm:inline-block" />
+                  <PixelUiIcon name={effectiveInteriorTown === 'seaside' ? 'rain' : 'door'} size={14} className="hidden max-sm:hidden sm:inline-block [@media(max-height:480px)]:!hidden" />
                   <span>{effectiveInteriorTown === 'seaside' ? '潮汐灯塔海滨镇' : TOWN_DISPLAY_NAME}</span>
                 </button>
               </>
@@ -4704,7 +4704,7 @@ export function WorldMapModal({
           </nav>
 
           {/* 4-Tier Scale Switcher Pills (instant crisp 16-bit highlight) */}
-          <div className="hidden shrink-0 items-center gap-1 border border-[#8c5a2b]/70 bg-[#1d120a] p-0.5 sm:flex">
+          <div className="hidden shrink-0 items-center gap-1 border border-[#8c5a2b]/70 bg-[#1d120a] p-0.5 sm:flex [@media(max-height:480px)]:!hidden">
             {(
               [
                 { id: 'country', label: '国家' },
