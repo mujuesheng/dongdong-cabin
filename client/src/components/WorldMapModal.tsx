@@ -1262,6 +1262,15 @@ export function WorldMapModal({
           ? '返回上一级 · 国家全图'
           : '国家全图 · 最高级';
 
+  const backButtonShortLabel =
+    mapLevel === 'town_interior'
+      ? '小镇群'
+      : mapLevel === 'towns'
+        ? '城市图'
+        : mapLevel === 'city'
+          ? '国家图'
+          : '国家图';
+
   const headerTitle =
     mapLevel === 'country'
       ? '绒星联邦 · 国家全图'
@@ -4466,7 +4475,7 @@ export function WorldMapModal({
         }}
       >
         {/* ================= TOP GILDED WALNUT ATLAS HEADER (STRICTLY SINGLE-LINE FLEX-NOWRAP) ================= */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 !px-2.5 sm:gap-2 sm:!px-4">
           {/* Top-Left Back Button / Atlas Nameplate */}
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {mapLevel !== 'country' ? (
@@ -4477,7 +4486,8 @@ export function WorldMapModal({
                 title="返回上一级地图"
               >
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{backButtonLabel}</span>
+                <span className="truncate sm:hidden">{backButtonShortLabel}</span>
+                <span className="hidden truncate sm:inline">{backButtonLabel}</span>
               </button>
             ) : (
               <span className="px-plate inline-flex min-w-0 max-w-full items-center gap-1.5 truncate">
@@ -4502,7 +4512,8 @@ export function WorldMapModal({
                 title={`${activeStoryQuickJump.node.code} ${activeStoryQuickJump.node.title} · ${activeStoryQuickJump.node.objectiveLine}`}
               >
                 <PixelUiIcon name="star" size={12} className="shrink-0" />
-                <span className="max-w-[108px] truncate sm:max-w-[230px]">
+                <span className="sm:hidden">追踪主线</span>
+                <span className="hidden max-w-[230px] truncate sm:inline">
                   [!] 追踪主线 · 前往{activeStoryQuickJump.targetLabel}
                 </span>
               </button>
@@ -4519,19 +4530,19 @@ export function WorldMapModal({
         </div>
 
         {/* ================= INTERACTIVE BREADCRUMB & 4-TIER SCALE SWITCHER SUB-BAR ================= */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-3 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4 [@media(max-height:480px)]:py-1">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-2 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4 [@media(max-height:480px)]:py-1">
           {/* Clickable Breadcrumb Trail (instant crisp pixel state, updates cleanly on locked-region focus) */}
-          <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap" aria-label="地图层级路径">
+          <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap sm:gap-1" aria-label="地图层级路径">
             <button
               type="button"
               onClick={() => goLevel('country')}
-              className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
+              className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                 mapLevel === 'country' && !focusedRegionCrumb
                   ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
                   : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
               }`}
             >
-              <PixelUiIcon name="map" size={14} />
+              <PixelUiIcon name="map" size={14} className="hidden max-sm:hidden sm:inline-block" />
               <span>绒星联邦</span>
             </button>
             {(!focusedRegionCrumb || mapLevel !== 'country') && (
@@ -4540,13 +4551,13 @@ export function WorldMapModal({
                 <button
                   type="button"
                   onClick={() => goLevel('city')}
-                  className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
+                  className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                     mapLevel === 'city' && !focusedRegionCrumb
                       ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
                       : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
                   }`}
                 >
-                  <PixelUiIcon name="hall" size={14} />
+                  <PixelUiIcon name="hall" size={14} className="hidden max-sm:hidden sm:inline-block" />
                   <span>绒海市</span>
                 </button>
               </>
@@ -4557,13 +4568,13 @@ export function WorldMapModal({
                 <button
                   type="button"
                   onClick={() => goLevel('towns')}
-                  className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
+                  className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                     mapLevel === 'towns' && !focusedRegionCrumb
                       ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
                       : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
                   }`}
                 >
-                  <PixelUiIcon name="compass" size={14} />
+                  <PixelUiIcon name="compass" size={14} className="hidden max-sm:hidden sm:inline-block" />
                   <span>滨海群镇</span>
                 </button>
               </>
@@ -4571,8 +4582,8 @@ export function WorldMapModal({
             {focusedRegionCrumb ? (
               <>
                 <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
-                <span className="inline-flex shrink-0 items-center gap-1 border border-slate-300/80 bg-slate-700 px-1.5 py-0.5 font-black text-slate-100">
-                  <PixelUiIcon name={focusedRegionCrumb.locked ? 'lock' : 'compass'} size={13} />
+                <span className="inline-flex shrink-0 items-center gap-1 border border-slate-300/80 bg-slate-700 px-1 py-0.5 font-black text-slate-100 sm:px-1.5">
+                  <PixelUiIcon name={focusedRegionCrumb.locked ? 'lock' : 'compass'} size={13} className="hidden max-sm:hidden sm:inline-block" />
                   <span>{focusedRegionCrumb.label}</span>
                 </span>
               </>
@@ -4582,13 +4593,13 @@ export function WorldMapModal({
                 <button
                   type="button"
                   onClick={() => goLevel('town_interior', effectiveInteriorTown)}
-                  className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
+                  className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                     mapLevel === 'town_interior'
                       ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
                       : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
                   }`}
                 >
-                  <PixelUiIcon name={effectiveInteriorTown === 'seaside' ? 'rain' : 'door'} size={14} />
+                  <PixelUiIcon name={effectiveInteriorTown === 'seaside' ? 'rain' : 'door'} size={14} className="hidden max-sm:hidden sm:inline-block" />
                   <span>{effectiveInteriorTown === 'seaside' ? '潮汐灯塔海滨镇' : TOWN_DISPLAY_NAME}</span>
                 </button>
               </>
@@ -4686,9 +4697,9 @@ export function WorldMapModal({
         </div>
 
         {/* ================= ULTRA-SLIM LOCATION FOOTER (SINGLE-LINE ON DESKTOP, COMPACT 2ND-LINE DESC ON MOBILE) ================= */}
-        <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:px-4">
+        <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">
-            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:overflow-hidden">
               <span className="inline-flex shrink-0 items-center justify-center border border-[#8c5a2b]/70 bg-[#2d1c11] p-1 shadow-xs">
                 <PixelUiIcon name={getFooterPixelIcon(activeBottomInfo, mapLevel, effectiveInteriorTown)} size={15} />
               </span>
@@ -4764,13 +4775,13 @@ export function WorldMapModal({
               </span>
             </div>
             {activeBottomInfo.desc && (
-              <p className="line-clamp-1 text-[10.5px] leading-tight font-semibold text-[#754822] md:hidden">
+              <p className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-[#754822] sm:line-clamp-1 md:hidden">
                 {activeBottomInfo.desc}
               </p>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center justify-end gap-2">
             <span className="hidden shrink-0 whitespace-nowrap border border-[#b88246]/75 bg-[#f4e2bc] px-1.5 py-0.5 text-[10px] font-bold text-[#6b3d1e] lg:inline-flex">
               Esc 退出全屏 / 关闭
             </span>

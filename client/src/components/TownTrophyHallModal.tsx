@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   ACHIEVEMENT_CATEGORIES,
@@ -648,80 +648,65 @@ export function TownTrophyHallModal({
 
           {/* Clean Underline Category Tabs + Quiet Status Quick-Filter Bar */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 sm:px-5 lg:flex-nowrap">
-            <div className="relative min-w-0 max-w-full">
-              {canScrollTabsLeft && (
-                <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent pr-3">
-                  <button
-                    type="button"
-                    aria-label="向左滚动分类"
-                    onClick={() => {
-                      tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
-                    }}
-                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#d8cebc] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#1e6b52]"
-                  >
-                    ‹
-                  </button>
-                </div>
+            <div className="flex min-w-0 w-full items-center gap-1 lg:w-auto lg:flex-1">
+              {(canScrollTabsLeft || canScrollTabsRight) && (
+                <button
+                  type="button"
+                  aria-label="向左滚动分类"
+                  disabled={!canScrollTabsLeft}
+                  onClick={() => {
+                    tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                  }}
+                  className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+                </button>
               )}
-              {canScrollTabsRight && (
-                <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent pl-3">
-                  <button
-                    type="button"
-                    aria-label="向右滚动分类"
-                    onClick={() => {
-                      tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
-                    }}
-                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#d8cebc] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#1e6b52]"
-                  >
-                    ›
-                  </button>
-                </div>
-              )}
-            <div
-              ref={tablistRef}
-              role="tablist"
-              aria-label="按成就分类筛选"
-              onKeyDown={(e) => {
-                if (
-                  e.key !== 'ArrowLeft' &&
-                  e.key !== 'ArrowRight' &&
-                  e.key !== 'Home' &&
-                  e.key !== 'End'
-                ) {
-                  return;
-                }
-                const tabIds: ReadonlyArray<'all' | AchievementCategory> = [
-                  'all',
-                  ...ACHIEVEMENT_CATEGORIES.map((c) => c.id),
-                ];
-                const tabs = Array.from(
-                  e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                );
-                if (tabs.length === 0) return;
-                const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
-                const curIdx =
-                  focusedIdx >= 0 ? focusedIdx : Math.max(0, tabIds.indexOf(activeTab));
-                let nextIdx = curIdx;
-                if (e.key === 'ArrowRight') {
-                  nextIdx = (curIdx + 1) % tabIds.length;
-                } else if (e.key === 'ArrowLeft') {
-                  nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
-                } else if (e.key === 'Home') {
-                  nextIdx = 0;
-                } else if (e.key === 'End') {
-                  nextIdx = tabIds.length - 1;
-                }
-                e.preventDefault();
-                const nextId = tabIds[nextIdx];
-                if (nextId !== undefined) {
-                  handleSelectTab(nextId);
-                  const target = tabs[nextIdx];
-                  target?.focus();
-                  target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                }
-              }}
-              className="flex items-center gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
-            >
+              <div
+                ref={tablistRef}
+                role="tablist"
+                aria-label="按成就分类筛选"
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== 'ArrowLeft' &&
+                    e.key !== 'ArrowRight' &&
+                    e.key !== 'Home' &&
+                    e.key !== 'End'
+                  ) {
+                    return;
+                  }
+                  const tabIds: ReadonlyArray<'all' | AchievementCategory> = [
+                    'all',
+                    ...ACHIEVEMENT_CATEGORIES.map((c) => c.id),
+                  ];
+                  const tabs = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  );
+                  if (tabs.length === 0) return;
+                  const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                  const curIdx =
+                    focusedIdx >= 0 ? focusedIdx : Math.max(0, tabIds.indexOf(activeTab));
+                  let nextIdx = curIdx;
+                  if (e.key === 'ArrowRight') {
+                    nextIdx = (curIdx + 1) % tabIds.length;
+                  } else if (e.key === 'ArrowLeft') {
+                    nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
+                  } else if (e.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (e.key === 'End') {
+                    nextIdx = tabIds.length - 1;
+                  }
+                  e.preventDefault();
+                  const nextId = tabIds[nextIdx];
+                  if (nextId !== undefined) {
+                    handleSelectTab(nextId);
+                    const target = tabs[nextIdx];
+                    target?.focus();
+                    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                  }
+                }}
+                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
+              >
               {/* All Tab */}
               <button
                 type="button"
@@ -778,7 +763,20 @@ export function TownTrophyHallModal({
                   </button>
                 );
               })}
-            </div>
+              </div>
+              {(canScrollTabsLeft || canScrollTabsRight) && (
+                <button
+                  type="button"
+                  aria-label="向右滚动分类"
+                  disabled={!canScrollTabsRight}
+                  onClick={() => {
+                    tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                  }}
+                  className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                >
+                  <ChevronRight className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             {/* Quiet Status Segmented Filter */}
@@ -1011,7 +1009,10 @@ export function TownTrophyHallModal({
           {/* ==================== Editorial Footer ==================== */}
           <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 text-xs text-[#6b6052] sm:px-5">
             <span className="truncate">
-              成就与奖励实时同步 · Alt + Enter 弹窗全屏 · Esc 退出全屏或关闭
+              <span className="sm:hidden">成就与奖励实时同步 · 右上角可全屏或关闭</span>
+              <span className="hidden sm:inline">
+                成就与奖励实时同步 · Alt + Enter 弹窗全屏 · Esc 退出全屏或关闭
+              </span>
             </span>
           </div>
         </div>

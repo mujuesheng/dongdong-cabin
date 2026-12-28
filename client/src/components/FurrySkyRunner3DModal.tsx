@@ -3352,23 +3352,8 @@ export function FurrySkyRunner3DModal({
               {/* Three.js Canvas Mount */}
               <div ref={mountRef} className="h-full w-full" />
 
-            {/* WebGL Fallback Error */}
-            {webglError && (
-              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#090814]/95 p-6 text-center">
-                <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
-                <p className="mt-3 max-w-md text-sm font-bold text-rose-300">{webglError}</p>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-btn mt-4 px-4 py-2 text-xs"
-                >
-                  返回小镇
-                </button>
-              </div>
-            )}
-
-            {/* In-Game Floating HUD Overlays (Boost Meter + Toasts) */}
-            {hud.phase === 'playing' && !webglError && (
+              {/* In-Game Floating HUD Overlays (Boost Meter + Toasts) */}
+              {hud.phase === 'playing' && !webglError && (
               <>
                 {/* Zone Transition Banner */}
                 {hud.zoneToast && (
@@ -3420,10 +3405,27 @@ export function FurrySkyRunner3DModal({
                 </div>
               </>
             )}
+            </div>
+          </div>
 
-            {/* Ready / Title Overlay (Live 3D Pilot hovering behind pixel card) */}
-            {hud.phase === 'ready' && !webglError && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/75 p-2 sm:p-3">
+          {/* WebGL Fallback Error */}
+          {webglError && (
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#090814]/95 p-6 text-center">
+              <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
+              <p className="mt-3 max-w-md text-sm font-bold text-rose-300">{webglError}</p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-btn mt-4 px-4 py-2 text-xs"
+              >
+                返回小镇
+              </button>
+            </div>
+          )}
+
+          {/* Ready / Title Overlay (Live 3D Pilot hovering behind pixel card) */}
+          {hud.phase === 'ready' && !webglError && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center overflow-y-auto bg-[#090814]/75 p-2 sm:p-3">
                 <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/94 px-4 py-2.5 text-center">
                   <div className="mb-1 flex justify-center">
                     <PixelArcadeCartridgeIcon id="skyrunner3d" size={26} />
@@ -3458,7 +3460,7 @@ export function FurrySkyRunner3DModal({
                   </div>
 
                   {/* Quick Legend */}
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300">
+                  <div className="mt-2 hidden flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 sm:flex">
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-cyan-300">A/D 或 ←/→</b> 切换三轨
                     </span>
@@ -3493,7 +3495,7 @@ export function FurrySkyRunner3DModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && !webglError && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
+              <div className="absolute inset-0 z-20 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
                 <div className="px-card my-auto flex w-full max-w-sm flex-col items-center bg-[#0e0c1d]/95 px-6 py-4 text-center shadow-[4px_4px_0_0_#070412]">
                   <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#11214a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-5 w-5 text-cyan-200" />
@@ -3531,7 +3533,7 @@ export function FurrySkyRunner3DModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && !webglError && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-3.5">
+              <div className="absolute inset-0 z-20 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-3.5">
                 <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-4 py-3 text-center">
                   <div className="mb-1.5 flex items-center justify-center gap-3">
                     <div
@@ -3623,8 +3625,6 @@ export function FurrySkyRunner3DModal({
                 </div>
               </div>
             )}
-            </div>
-          </div>
         </div>
 
         {/* Bottom Controls + Mobile Touch Interactive Buttons */}

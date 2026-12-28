@@ -2676,7 +2676,7 @@ export function AquariumModal({
             </div>
 
             {/* Unified Honey Coin Plate */}
-            <div className="px-plate !px-1.5 sm:!px-2.5">
+            <div className="px-plate hidden !px-1.5 sm:inline-flex sm:!px-2.5">
               <PixelUiIcon name="honey" size={14} />
               <span className="text-xs sm:text-sm font-black text-[#fef08a] tabular-nums">
                 {honeyCoins.toLocaleString()}

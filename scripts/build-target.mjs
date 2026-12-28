@@ -29,12 +29,11 @@ let terminating = false;
 
 const run = (cmd, args) =>
   new Promise((resolvePromise, rejectPromise) => {
-    const isNode = cmd === 'node';
-    const child = spawn(isNode ? process.execPath : cmd, args, {
+    const child = spawn(cmd === 'node' ? process.execPath : cmd, args, {
       cwd: clientDir,
       env,
       stdio: 'inherit',
-      shell: isNode ? false : process.platform === 'win32',
+      shell: false,
     });
     activeChild = child;
 
@@ -127,6 +126,8 @@ const rewritePureGameManifest = (targetName) => {
 };
 
 const staticDataScript = path.join(__dirname, 'build-static-data.mjs');
+const tscBin = path.join(clientDir, 'node_modules', 'typescript', 'bin', 'tsc');
+const viteBin = path.join(clientDir, 'node_modules', 'vite', 'bin', 'vite.js');
 
 let cleanedUp = false;
 let needsSignalCleanup = false;
@@ -185,9 +186,9 @@ try {
     let buildErr = null;
     needsSignalCleanup = true;
     try {
-      await run('node', [staticDataScript, '--build', '--include-uploads']);
-      await run('npx', ['tsc', '-b']);
-      await run('npx', ['vite', 'build']);
+      await run(process.execPath, [staticDataScript, '--build', '--include-uploads']);
+      await run(process.execPath, [tscBin, '-b']);
+      await run(process.execPath, [viteBin, 'build']);
     } catch (err) {
       buildErr = err;
     } finally {
@@ -206,9 +207,9 @@ try {
     }
   } else {
     // Ensure stale mobile-study/github static-data or uploads never leak into steam/mobile-game/web
-    await run('node', [staticDataScript, '--clean']);
-    await run('npx', ['tsc', '-b']);
-    await run('npx', ['vite', 'build']);
+    await run(process.execPath, [staticDataScript, '--clean']);
+    await run(process.execPath, [tscBin, '-b']);
+    await run(process.execPath, [viteBin, 'build']);
     rewritePureGameManifest(target);
   }
   if (!terminating) {

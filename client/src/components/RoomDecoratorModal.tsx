@@ -589,7 +589,7 @@ export function RoomDecoratorModal({
         }`}
       >
         {/* Strictly Single-Line Header (zero <p> subtitle) */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 !px-2.5 !py-1.5 sm:gap-2 sm:!px-4">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="decor" size={16} />
             <h2
@@ -628,7 +628,7 @@ export function RoomDecoratorModal({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -637,22 +637,24 @@ export function RoomDecoratorModal({
               }}
               aria-pressed={isPeekPreview}
               data-active={isPeekPreview ? 'true' : undefined}
-              className={`px-btn !min-h-[26px] !px-2.5 !py-0.5 text-[11px] ${
+              className={`px-btn !min-h-[26px] !px-1.5 !py-0.5 text-[11px] sm:!px-2.5 ${
                 isPeekPreview ? 'px-btn-accent' : ''
               }`}
               title="暂时淡化窗口，透视查看背后实时小屋装修效果"
             >
               <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>透视预览</span>
+              <span className="sm:hidden">透视</span>
+              <span className="hidden sm:inline">透视预览</span>
             </button>
             <button
               type="button"
               onClick={applyRandomMix}
-              className="px-btn !min-h-[26px] !px-2.5 !py-0.5 text-[11px]"
+              className="px-btn !min-h-[26px] !px-1.5 !py-0.5 text-[11px] sm:!px-2.5"
               title="跨主题智能搭配各部位家具"
             >
               <PixelUiIcon name="sparkle" size={13} />
-              <span>随机混搭</span>
+              <span className="sm:hidden">混搭</span>
+              <span className="hidden sm:inline">随机混搭</span>
             </button>
             <button
               type="button"

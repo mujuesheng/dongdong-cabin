@@ -3154,7 +3154,9 @@ export function FurryPixelRacerModal({
           {/* Left Canvas Stage + Compact On-Screen Controls */}
           <div className="flex min-h-[240px] min-w-0 flex-1 shrink-0 flex-col items-stretch justify-center gap-1.5 sm:h-full sm:min-h-0 sm:shrink">
             <div
-              className="relative flex min-h-[200px] w-full flex-1 items-center justify-center overflow-hidden sm:min-h-0"
+              className={`relative flex w-full flex-1 items-center justify-center overflow-hidden sm:min-h-0 ${
+                hud.phase !== 'playing' ? 'min-h-[260px]' : 'min-h-[200px]'
+              }`}
               style={{ containerType: 'size', flex: '1 1 0px' }}
             >
               <div
@@ -3171,10 +3173,11 @@ export function FurryPixelRacerModal({
                   className="block h-full w-full select-none touch-none"
                   style={{ imageRendering: 'pixelated' }}
                 />
+              </div>
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-2 text-center">
+                <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-2 text-center">
                   <div className="my-auto flex w-full max-w-md flex-col items-center">
                   <PixelArcadeCartridgeIcon id="racer" size={26} className="mb-0.5" />
                   <h3 className="text-base font-black text-cyan-200 sm:text-lg">
@@ -3190,7 +3193,7 @@ export function FurryPixelRacerModal({
                     使用 <strong className="text-sky-300">A/D 或 ←/→</strong> 过弯漂移，
                     <strong className="text-orange-300">Space / Shift</strong> 启动氮气冲刺！
                   </p>
-                  <div className="mt-1.5 grid w-full max-w-md grid-cols-3 gap-1.5 text-[10px]">
+                  <div className="mt-1.5 hidden w-full max-w-md grid-cols-3 gap-1.5 text-[10px] sm:grid">
                     <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1">
                       <div className="flex items-center justify-center gap-1 font-black text-amber-200">
                         <PixelUiIcon name="honey" size={11} />
@@ -3222,7 +3225,10 @@ export function FurryPixelRacerModal({
                     className="px-btn px-btn-accent mt-2 px-5 py-1.5 text-xs sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    <span>引擎点火出发！（空格 / Enter）</span>
+                    <span>
+                      引擎点火出发！
+                      <span className="hidden sm:inline">（空格 / Enter）</span>
+                    </span>
                   </button>
                   </div>
                 </div>
@@ -3230,7 +3236,7 @@ export function FurryPixelRacerModal({
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
+                <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
                   <div className="px-card my-auto flex w-full max-w-sm flex-col items-center bg-[#120d26]/95 px-6 py-4 shadow-[4px_4px_0_0_#070412]">
                     <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#331126] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-cyan-200" />
@@ -3268,7 +3274,7 @@ export function FurryPixelRacerModal({
 
               {/* Finished Checkered Celebration Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0b24]/94 px-4 py-3 text-center">
+                <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#0e0b24]/94 px-4 py-3 text-center">
                   <div className="my-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1.5 flex items-center justify-center gap-3">
                     <div
@@ -3358,7 +3364,6 @@ export function FurryPixelRacerModal({
                   </div>
                 </div>
               )}
-              </div>
             </div>
 
             {/* Compact On-Screen Touch/Click Controls + Callout Strip */}
@@ -3590,11 +3595,14 @@ export function FurryPixelRacerModal({
         {/* Footer Strip */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-0.5 text-[10px] text-[var(--px-muted)]">
           <span className="min-w-0 truncate">
-            操作：<strong className="text-slate-200">A/D · ←/→</strong> 过弯 ·{' '}
-            <strong className="text-slate-200">W/S · ↑/↓</strong> 速度 ·{' '}
-            <strong className="text-amber-300">Space/Shift</strong> 氮气 ·{' '}
-            <strong className="text-slate-200">P</strong> 暂停 ·{' '}
-            <strong className="text-slate-200">Esc</strong> 退出
+            <span className="sm:hidden">方向键/触控过弯 · 氮气冲刺</span>
+            <span className="hidden sm:inline">
+              操作：<strong className="text-slate-200">A/D · ←/→</strong> 过弯 ·{' '}
+              <strong className="text-slate-200">W/S · ↑/↓</strong> 速度 ·{' '}
+              <strong className="text-amber-300">Space/Shift</strong> 氮气 ·{' '}
+              <strong className="text-slate-200">P</strong> 暂停 ·{' '}
+              <strong className="text-slate-200">Esc</strong> 退出
+            </span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 text-amber-300/90">
             <span>完赛奖 +30/+55/+95</span>

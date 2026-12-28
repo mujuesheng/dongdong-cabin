@@ -7,10 +7,23 @@ import { worldBgmEngine } from './worldBgm';
 
 const EXIT_DOUBLE_PRESS_WINDOW_MS = 2000;
 const TOAST_ELEMENT_ID = 'dd-android-back-toast';
+const NON_TEXT_INPUT_TYPES = new Set([
+  'checkbox',
+  'radio',
+  'range',
+  'button',
+  'submit',
+  'reset',
+  'image',
+  'file',
+  'color',
+  'hidden',
+]);
 
 let bridgeInitialized = false;
 let lastBackPressAt = 0;
 let toastTimerId: number | null = null;
+let pendingBackRafId: number | null = null;
 
 async function applyImmersiveStatusBar(): Promise<void> {
   try {
@@ -176,8 +189,10 @@ function isAtHomeRoute(): boolean {
 function isEditableElement(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false;
   const tag = el.tagName;
+  if (tag === 'INPUT') {
+    return !NON_TEXT_INPUT_TYPES.has((el as HTMLInputElement).type.toLowerCase());
+  }
   return (
-    tag === 'INPUT' ||
     tag === 'TEXTAREA' ||
     tag === 'SELECT' ||
     el.isContentEditable
@@ -185,6 +200,10 @@ function isEditableElement(el: Element | null): el is HTMLElement {
 }
 
 function resetBackExitConfirmation(): void {
+  if (pendingBackRafId !== null) {
+    window.cancelAnimationFrame(pendingBackRafId);
+    pendingBackRafId = null;
+  }
   lastBackPressAt = 0;
   hideExitToast();
 }
@@ -216,6 +235,10 @@ export function initAndroidBridge(): void {
       worldBgmEngine.setExternalMute(false, 'android_background');
       void applyImmersiveStatusBar();
     } else {
+      if (pendingBackRafId !== null) {
+        window.cancelAnimationFrame(pendingBackRafId);
+        pendingBackRafId = null;
+      }
       flushSaveBeforeSuspend();
       worldBgmEngine.setExternalMute(true, 'android_background');
     }
@@ -248,6 +271,10 @@ export function initAndroidBridge(): void {
   };
 
   void CapApp.addListener('backButton', ({ canGoBack }) => {
+    if (pendingBackRafId !== null) {
+      return;
+    }
+
     // a) Dismiss active text input / soft keyboard first
     if (isEditableElement(document.activeElement)) {
       document.activeElement.blur();
@@ -279,7 +306,8 @@ export function initAndroidBridge(): void {
         return;
       }
       // Wait one animation frame for React 19 to commit Escape-driven state updates before falling back
-      window.requestAnimationFrame(() => {
+      pendingBackRafId = window.requestAnimationFrame(() => {
+        pendingBackRafId = null;
         const routeAfter = `${window.location.pathname}${window.location.hash}`;
         const afterCount = countVisibleModalsOrOverlays();
         const consumedAfterCommit =

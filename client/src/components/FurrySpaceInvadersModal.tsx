@@ -2061,6 +2061,7 @@ export function FurrySpaceInvadersModal({
       if (s.lives <= 0) {
         s.phase = 'gameover';
         s.phaseEnteredAt = performance.now();
+        s.waveClearPending = false;
         // Consolation honey coins if player scored well on Wave 1 before clearing
         if (s.sessionCoins === 0 && s.score >= 400) {
           const bonus = Math.min(15, Math.max(5, Math.floor(s.score / 250)));
@@ -2694,6 +2695,7 @@ export function FurrySpaceInvadersModal({
         if (b.x < -16 || b.x > CANVAS_W + 16 || b.y < -16 || b.y > CANVAS_H + 16) continue;
 
         if (
+          s.phase === 'playing' &&
           s.invulnTimer <= 0 &&
           Math.hypot(b.x - s.playerX, b.y - s.playerY) < b.r + PLAYER_HITBOX_R
         ) {
@@ -2716,11 +2718,11 @@ export function FurrySpaceInvadersModal({
         drop.age += dt;
         // Gentle magnetic pull when close to player
         const dist = Math.hypot(s.playerX - drop.x, s.playerY - drop.y);
-        if (dist < 76 && dist > 1) {
+        if (s.phase === 'playing' && dist < 76 && dist > 1) {
           drop.x += ((s.playerX - drop.x) / dist) * 160 * dt;
           drop.y += ((s.playerY - drop.y) / dist) * 160 * dt;
         }
-        if (dist < 26) {
+        if (s.phase === 'playing' && dist < 26) {
           applyPowerUp(drop);
           continue;
         }
@@ -2734,6 +2736,10 @@ export function FurrySpaceInvadersModal({
       if (s.enemies.length === 0 && !s.waveClearPending && s.phase === 'playing') {
         s.waveClearPending = true;
         s.waveClearDelay = 1.9;
+        for (const b of s.enemyBullets) {
+          spawnSparks(b.x, b.y, ['#fde047', '#ffffff'], 2, 0.55);
+        }
+        s.enemyBullets = [];
         const clearedWave = s.waveNumber;
         const reward = getWaveClearCoins(clearedWave);
         const credit = tryAddTownHoneyCoins(reward);
@@ -2797,7 +2803,7 @@ export function FurrySpaceInvadersModal({
         }
       }
 
-      if (s.waveClearPending) {
+      if (s.phase === 'playing' && s.waveClearPending) {
         s.waveClearDelay -= dt;
         if (s.waveClearDelay <= 0) {
           loadWave(s.waveNumber + 1, 'playing');

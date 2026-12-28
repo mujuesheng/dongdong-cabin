@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   FURRY_CLASSES,
@@ -1455,34 +1455,19 @@ export function DungeonCodexModal({
           </div>
 
             {/* ======================== 5-Tab Single-Line Compact Switcher ======================== */}
-            <div className="relative shrink-0 border-b border-[#DFD6C5] bg-[#F8F3E8]">
-              {canScrollTabsLeft && (
-                <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#F8F3E8] via-[#F8F3E8]/90 to-transparent pr-3 pl-0.5">
-                  <button
-                    type="button"
-                    aria-label="向左滚动标签"
-                    onClick={() => {
-                      tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
-                    }}
-                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#D8CEBC] bg-[#FFFDF8] text-sm leading-none font-bold text-[#3B2F22] shadow-xs hover:border-[#1E6B52] hover:text-[#1E6B52]"
-                  >
-                    ‹
-                  </button>
-                </div>
-              )}
-              {canScrollTabsRight && (
-                <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#F8F3E8] via-[#F8F3E8]/90 to-transparent pr-0.5 pl-3">
-                  <button
-                    type="button"
-                    aria-label="向右滚动标签"
-                    onClick={() => {
-                      tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
-                    }}
-                    className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#D8CEBC] bg-[#FFFDF8] text-sm leading-none font-bold text-[#3B2F22] shadow-xs hover:border-[#1E6B52] hover:text-[#1E6B52]"
-                  >
-                    ›
-                  </button>
-                </div>
+            <div className="flex min-w-0 shrink-0 items-center gap-1 border-b border-[#DFD6C5] bg-[#F8F3E8] px-1.5">
+              {(canScrollTabsLeft || canScrollTabsRight) && (
+                <button
+                  type="button"
+                  aria-label="向左滚动标签"
+                  disabled={!canScrollTabsLeft}
+                  onClick={() => {
+                    tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                  }}
+                  className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+                </button>
               )}
               <div
                 ref={tablistRef}
@@ -1530,7 +1515,7 @@ export function DungeonCodexModal({
                     target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   }
                 }}
-                className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto px-2.5 py-1.5 sm:gap-1.5 sm:px-4"
+                className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto px-1 py-1.5 sm:gap-1.5 sm:px-2.5"
               >
             {(
               [
@@ -1606,6 +1591,19 @@ export function DungeonCodexModal({
               );
             })}
               </div>
+              {(canScrollTabsLeft || canScrollTabsRight) && (
+                <button
+                  type="button"
+                  aria-label="向右滚动标签"
+                  disabled={!canScrollTabsRight}
+                  onClick={() => {
+                    tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                  }}
+                  className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                >
+                  <ChevronRight className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             {/* ======================== Tab Body ======================== */}

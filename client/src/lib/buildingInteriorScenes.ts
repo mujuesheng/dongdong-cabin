@@ -6976,7 +6976,7 @@ export function renderBuildingInteriorScene(
         drawInteriorNpc(
           ctx,
           npc,
-          timeMs,
+          fxTimeMs,
           hoveredId === npc.id,
           suppressNpcNameplateId === npc.id
         ),
@@ -6991,7 +6991,7 @@ export function renderBuildingInteriorScene(
           drawTavernPatron(
             ctx,
             patron,
-            timeMs,
+            fxTimeMs,
             hoveredId === patron.id,
             suppressNpcNameplateId === patron.id
           ),

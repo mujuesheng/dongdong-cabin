@@ -195,6 +195,7 @@ function sanitizeSaveFilename(filename) {
     cleaned === '.' ||
     cleaned === '..' ||
     cleaned.startsWith('.') ||
+    cleaned.endsWith('.') ||
     WINDOWS_RESERVED_FILENAME_RE.test(cleaned) ||
     FORBIDDEN_SAVE_EXT_RE.test(cleaned)
   ) {
@@ -766,7 +767,7 @@ function registerAppProtocolHandler() {
         return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
       }
 
-      if (decodedPath.includes('\0') || decodedPath.includes('\\')) {
+      if (decodedPath.includes('\0') || decodedPath.includes('\\') || decodedPath.includes(':')) {
         return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
       }
 
@@ -1132,6 +1133,7 @@ function createMainWindow() {
   mainWindow.webContents.on(
     'did-fail-load',
     async (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (isAppQuitting || allowWindowClose) return;
       if (!isMainFrame || errorCode === -3) return; // Ignore subframes & ERR_ABORTED
       rendererLoaded = false;
       console.error(
@@ -1171,6 +1173,7 @@ function createMainWindow() {
 
   // Renderer crash recovery dialog
   mainWindow.webContents.on('render-process-gone', async (_event, details) => {
+    if (isAppQuitting || allowWindowClose) return;
     rendererLoaded = false;
     const reason = details && details.reason ? details.reason : 'unknown';
     const exitCode = details && typeof details.exitCode === 'number' ? details.exitCode : -1;

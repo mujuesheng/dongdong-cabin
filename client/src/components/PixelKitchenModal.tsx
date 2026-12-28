@@ -1765,9 +1765,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         )}
 
         {/* Main 2-Column Kitchen Body (independent scroll on lg so 1280x610 has zero overflow; expands in fullscreen) */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto p-2 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden sm:p-2 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2 lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-2 lg:overflow-hidden sm:p-2 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* LEFT: 12-Recipe Illustrated Cookbook + Pinned Cooked Dish Pantry */}
-          <div className="flex min-h-0 flex-col gap-2 lg:col-span-7 lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="flex shrink-0 flex-col gap-2 lg:col-span-7 lg:min-h-0 lg:shrink lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3">
             {/* Cookbook Filter Row */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
@@ -2259,7 +2259,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           </div>
 
           {/* RIGHT: 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
-          <div className="flex min-h-0 flex-col gap-1.5 lg:col-span-5 lg:overflow-y-auto pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="flex shrink-0 flex-col gap-1.5 pr-0.5 lg:col-span-5 lg:min-h-0 lg:shrink lg:overflow-y-auto [[data-px-fullscreen=true]_&]:gap-3">
             <div ref={stoveSectionRef} className="px-card flex shrink-0 flex-col overflow-hidden">
               {/* Hearth Title Strip */}
               <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2.5 py-1 text-[#fff3d1] [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-1.5">

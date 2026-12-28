@@ -624,7 +624,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         const docked = Boolean(s.trainDocked);
         const puffCount = docked ? 6 : 5;
         for (let pIdx = 0; pIdx < puffCount; pIdx++) {
-          const prog = (s.timeMs / (docked ? 2100 : 860) + pIdx / puffCount) % 1;
+          const prog = (fxTimeMs / (docked ? 2100 : 860) + pIdx / puffCount) % 1;
           const sx = docked
             ? Math.round(tx + 224 + Math.sin(prog * 6.5 + pIdx * 1.2) * (3 + prog * 4) - prog * 9)
             : Math.round(tx + 222 - prog * 54);
@@ -728,7 +728,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         drawNb3Sprite(ctx, 'town_ramian_bluepanda', 113, 221, {
           facing: 'right',
           moving: false,
-          timeMs: s.timeMs,
+          timeMs: fxTimeMs,
           scale: 0.84,
           drawShadow: false,
           entityKey: 'night_market_ramian_stall',
@@ -737,7 +737,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       drawNb3Sprite(ctx, 'interior_npc_ayan', 151, 222, {
         facing: 'left',
         moving: false,
-        timeMs: s.timeMs,
+        timeMs: fxTimeMs,
         scale: 0.82,
         drawShadow: false,
         entityKey: 'night_market_ayan_stall',
@@ -975,6 +975,7 @@ export interface IndoorRenderState {
   chestUnlocked: boolean;
   flowerBloom: number;
   timeMs: number;
+  reducedMotion?: boolean;
   /** Optional callback to render the sleeping character on the pillow directly UNDER the themed quilt */
   onDrawSleeper?: (ctx: CanvasRenderingContext2D) => void;
 }
@@ -1002,6 +1003,7 @@ const MAX_LIVING_MIX_PLATES = 4;
 
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
   ctx.imageSmoothingEnabled = false;
+  const indoorFxTimeMs = (s.reducedMotion ?? isPixelcoreReducedMotion()) ? 0 : s.timeMs;
   const targetSceneId: HdSceneId =
     s.room === 'living' ? getLivingThemeSceneId(s.decor.wallFloor) : ((`indoor_${s.room}`) as HdSceneId);
 
@@ -1123,7 +1125,6 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
 
   if (hdIndoorDrawn) {
     if (s.room === 'living') {
-      const indoorFxTimeMs = isPixelcoreReducedMotion() ? 0 : s.timeMs;
       // Live dancing fireplace hearth flames + flickering mantel candles (or dim firebox when extinguished!)
       if (s.fireOn) {
         drawHdSceneLiveMotion(ctx, targetSceneId, indoorFxTimeMs, s.skyMode, {
@@ -1255,27 +1256,27 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
 
   // ========== ROOM 3: SUNLIT BOTANICAL CONSERVATORY (Full Native 1280×720) ==========
   if (s.room === 'sunroom') {
-    drawHiResSunroomScene(ctx, winSky, s.skyMode, s.flowerBloom, s.timeMs);
+    drawHiResSunroomScene(ctx, winSky, s.skyMode, s.flowerBloom, indoorFxTimeMs);
     return;
   }
 
   // Shared themed wall & floor for Living Room & Loft
-  drawThemedWallAndFloor(ctx, s.decor.wallFloor, s.timeMs);
-  drawThemedRug(ctx, s.decor.rug, s.timeMs);
+  drawThemedWallAndFloor(ctx, s.decor.wallFloor, indoorFxTimeMs);
+  drawThemedRug(ctx, s.decor.rug, indoorFxTimeMs);
 
   // ========== ROOM 1: LIVING ROOM (Hi-Res Themed Furniture + Native 1280×720 Props) ==========
   if (s.room === 'living') {
-    drawHiResLivingWallProps(ctx, s.timeMs);
-    drawThemedBookshelf(ctx, s.decor.bookshelf, s.timeMs);
-    drawThemedDesk(ctx, s.decor.desk, s.timeMs);
-    drawThemedWindow(ctx, s.decor.curtains, s.skyMode, s.timeMs);
-    drawThemedFireplace(ctx, s.decor.fireplace, s.fireOn, s.timeMs);
-    drawThemedLamp(ctx, s.decor.lamp, s.lampOn, s.resting, s.timeMs);
-    drawThemedBed(ctx, s.decor.bed, s.timeMs, s.onDrawSleeper);
+    drawHiResLivingWallProps(ctx, indoorFxTimeMs);
+    drawThemedBookshelf(ctx, s.decor.bookshelf, indoorFxTimeMs);
+    drawThemedDesk(ctx, s.decor.desk, indoorFxTimeMs);
+    drawThemedWindow(ctx, s.decor.curtains, s.skyMode, indoorFxTimeMs);
+    drawThemedFireplace(ctx, s.decor.fireplace, s.fireOn, indoorFxTimeMs);
+    drawThemedLamp(ctx, s.decor.lamp, s.lampOn, s.resting, indoorFxTimeMs);
+    drawThemedBed(ctx, s.decor.bed, indoorFxTimeMs, s.onDrawSleeper);
     drawHiResLivingForegroundProps(ctx, {
       musicOn: s.musicOn,
       chestUnlocked: s.chestUnlocked,
-      timeMs: s.timeMs,
+      timeMs: indoorFxTimeMs,
       customMural: getCachedCustomMural(),
       muralSize: MURAL_SIZE,
     });
@@ -1284,6 +1285,6 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
 
   // ========== ROOM 2: SECOND-FLOOR LOFT (Native 1280×720 Arcade, CRT, Telescope, Trophies & 404 Door) ==========
   if (s.room === 'loft') {
-    drawHiResLoftScene(ctx, winSky, s.timeMs);
+    drawHiResLoftScene(ctx, winSky, indoorFxTimeMs);
   }
 }

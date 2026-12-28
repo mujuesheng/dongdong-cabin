@@ -2702,7 +2702,8 @@ function drawButterfly(
   const wide = flap > 0.32;
   const hindCol = wingSecondary ?? wingMain;
 
-  ctx.globalAlpha = 0.95;
+  const prevAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = prevAlpha * 0.95;
   if (wide) {
     // Full outstretched twin-wing silhouette (distinct scalloped upper forewings + lower hindwings)
     // Upper forewings
@@ -2755,6 +2756,7 @@ function drawButterfly(
   ctx.fillRect(rx, ry - 3, 1, 6);
   ctx.fillRect(rx - 1, ry - 5, 1, 2);
   ctx.fillRect(rx + 1, ry - 5, 1, 2);
+  ctx.globalAlpha = prevAlpha;
 }
 
 function renderFarmEcology(
@@ -4623,7 +4625,6 @@ export function renderOutdoorHiResOverlay(
   );
 
   ctx.restore();
-  ctx.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -5571,7 +5572,6 @@ function renderIndoorWindowSeasonAtmosphere(
   }
 
   ctx.restore();
-  ctx.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -5669,5 +5669,4 @@ export function renderIndoorHiResOverlay(
   drawCrispVignette(ctx, vigRgb, vigAlpha);
 
   ctx.restore();
-  ctx.globalAlpha = 1;
 }

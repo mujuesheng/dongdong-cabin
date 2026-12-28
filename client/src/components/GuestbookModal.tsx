@@ -901,7 +901,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               访客留言板
             </h2>
-            <span className="px-plate shrink-0 !py-0.5 text-[11px] tabular-nums">
+            <span className="px-plate hidden shrink-0 !py-0.5 text-[11px] tabular-nums sm:inline-flex">
               <PixelUiIcon name="sparkle" size={11} />
               <span>
                 {colorFilter === 'all'

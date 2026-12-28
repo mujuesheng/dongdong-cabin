@@ -36,18 +36,18 @@ const DIST_STATIC_DIR = path.join(CLIENT_DIR, OUT_DIR_NAME);
 
 const INCLUDES_STUDY_CONTENT = APP_TARGET === 'web' || APP_TARGET === 'mobile-study';
 const includeUploads = process.argv.includes('--include-uploads');
-const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const tscBin = path.join(CLIENT_DIR, 'node_modules', 'typescript', 'bin', 'tsc');
+const viteBin = path.join(CLIENT_DIR, 'node_modules', 'vite', 'bin', 'vite.js');
 
 let activeChild = null;
 let terminating = false;
 
 function runStep(cmd, args, cwd, extraEnv = {}) {
   return new Promise((resolvePromise, rejectPromise) => {
-    const isNode = cmd === 'node';
-    const child = spawn(isNode ? process.execPath : cmd, args, {
+    const child = spawn(cmd === 'node' ? process.execPath : cmd, args, {
       cwd,
       stdio: 'inherit',
-      shell: isNode ? false : process.platform === 'win32',
+      shell: false,
       env: { ...process.env, ...extraEnv },
     });
     activeChild = child;
@@ -267,10 +267,12 @@ try {
     }
 
     console.log(`=== [2/3] Building pure-static Vite bundle -> client/${OUT_DIR_NAME}/ ===`);
-    await runStep(npmCmd, ['run', 'build'], CLIENT_DIR, {
+    const viteBuildEnv = {
       VITE_STATIC_MODE: 'true',
       VITE_APP_TARGET: APP_TARGET,
-    });
+    };
+    await runStep(process.execPath, [tscBin, '-b'], CLIENT_DIR, viteBuildEnv);
+    await runStep(process.execPath, [viteBin, 'build'], CLIENT_DIR, viteBuildEnv);
 
     console.log('=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ===');
     const indexHtml = path.join(DIST_STATIC_DIR, 'index.html');

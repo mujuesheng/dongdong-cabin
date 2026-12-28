@@ -908,7 +908,14 @@ export function getCustomizedNb3CharacterCanvas(
   const pantsChanged = config.outfitStyle !== 'none' && !isNativeColor(config.pantsColor, anchor.nativePants);
 
   if (hairChanged || skinChanged || outfitChanged || pantsChanged) {
-    const imgData = rctx.getImageData(0, 0, w, h);
+    let imgData: ImageData;
+    try {
+      imgData = rctx.getImageData(0, 0, w, h);
+    } catch {
+      recolorCanvas.width = 0;
+      recolorCanvas.height = 0;
+      return null;
+    }
     const data = imgData.data;
 
     // Measure exact sprite geometry from canonical standing frame (F8 on 12f sheets, F0 otherwise)
@@ -1705,7 +1712,14 @@ export function getCustomizedNb3PetCanvas(
   rctx.drawImage(baseImg, 0, 0);
 
   // Measure per-frame bounding boxes for both anatomical recoloring AND vertical hop-bob accessory tracking!
-  const imgData = rctx.getImageData(0, 0, w, h);
+  let imgData: ImageData;
+  try {
+    imgData = rctx.getImageData(0, 0, w, h);
+  } catch {
+    recolorCanvas.width = 0;
+    recolorCanvas.height = 0;
+    return null;
+  }
   const data = imgData.data;
   const frameBounds: Array<{ x0: number; x1: number; y0: number; y1: number }> = [];
 
