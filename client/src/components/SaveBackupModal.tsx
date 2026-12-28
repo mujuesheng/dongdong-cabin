@@ -851,6 +851,17 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     if (!syncPreview?.ok || !syncPreview.data) return;
     setImportError(null);
     try {
+      const skippedPrefKeys = new Set<string>();
+      try {
+        const storage = window.localStorage;
+        for (const k of Object.keys(syncPreview.data)) {
+          if (PRESERVED_IMPORT_PREF_KEYS.has(k) && storage.getItem(k) !== null) {
+            skippedPrefKeys.add(k);
+          }
+        }
+      } catch {
+        // Let applyCompactSyncData report storage unavailability if needed
+      }
       let slotWarning: string | undefined;
       const syncApplied = applyCompactSyncData(syncPreview.data, {
         onWarning: (warning) => {
@@ -877,6 +888,14 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       }
       let restoredBytes = 0;
       for (const [k, v] of Object.entries(syncPreview.data)) {
+        if (
+          !isManagedSaveKey(k) ||
+          EXCLUDED_SECRET_KEYS.has(k) ||
+          skippedPrefKeys.has(k) ||
+          typeof v !== 'string'
+        ) {
+          continue;
+        }
         restoredBytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
       }
       invalidateGameSettingsCache();

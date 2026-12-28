@@ -903,7 +903,7 @@ const FriendBondTimelineStrip: React.FC<FriendBondTimelineStripProps> = ({
         </span>
       </div>
 
-      <ol className="grid grid-cols-5 gap-1.5">
+      <ol className="flex gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible sm:pb-0">
         {timeline.map((node) => {
           const isNextTarget = !node.reached && node.level === currentLevel + 1;
           const isLv5 = node.level === 5;
@@ -919,7 +919,7 @@ const FriendBondTimelineStrip: React.FC<FriendBondTimelineStripProps> = ({
             <li
               key={node.level}
               title={`LV.${node.level} ${node.title}（需 ${node.xpRequired} XP）· ${node.rewardSummary}`}
-              className={`flex min-w-0 flex-col gap-0.5 border px-1.5 py-1.5 transition-colors group-data-[px-fullscreen=true]/modal:px-2 group-data-[px-fullscreen=true]/modal:py-1.5 ${cardTone}`}
+              className={`flex min-w-[108px] shrink-0 flex-col gap-0.5 border px-1.5 py-1.5 transition-colors sm:min-w-0 group-data-[px-fullscreen=true]/modal:px-2 group-data-[px-fullscreen=true]/modal:py-1.5 ${cardTone}`}
             >
               <div className="flex items-center justify-between gap-1 leading-none">
                 <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold tabular-nums">

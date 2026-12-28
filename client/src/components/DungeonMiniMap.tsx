@@ -1325,7 +1325,7 @@ export function DungeonMiniMap({
             className="flex shrink-0 items-center gap-0.5 border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[8.5px] font-bold text-[var(--px-fg)] hover:border-sky-400 hover:text-white"
           >
             <Maximize2 className="h-2.5 w-2.5" />
-            M
+            <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">M</span>
           </button>
         </div>
       </div>

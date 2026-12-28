@@ -892,7 +892,13 @@ export function FurryTetrisModal({
   const bestRef = useRef<TetrisBestRecord>(loadTetrisBest());
 
   const [muted, setMuted] = useState(false);
-  const [showTouchPad, setShowTouchPad] = useState(false);
+  const [showTouchPad, setShowTouchPad] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.innerWidth < 768 ||
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+    );
+  });
   const [walletCoins, setWalletCoins] = useState<number>(() => getTownHoneyCoins());
   const [bestRecord, setBestRecord] = useState<TetrisBestRecord>(() => bestRef.current);
 
@@ -1087,7 +1093,7 @@ export function FurryTetrisModal({
       if (availW <= 0 && availH <= 0) return;
       const isNarrow = typeof window !== 'undefined' && window.innerWidth < 640;
       const targetH = isNarrow
-        ? Math.max(290, Math.min(availH > 0 ? availH : 340, 352))
+        ? Math.max(220, Math.min(316, Math.floor(window.innerHeight * 0.39)))
         : Math.max(360, availH > 0 ? availH : 544);
       const maxW = availW > 0 ? availW : Math.round(targetH * aspect);
       let h = targetH;
@@ -2789,13 +2795,55 @@ export function FurryTetrisModal({
           </div>
 
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
-          <div className="order-first flex w-full min-h-[310px] min-w-0 flex-1 flex-col items-center justify-center sm:order-none sm:min-h-0">
+          <div className="order-first flex w-full shrink-0 flex-none flex-col items-center justify-center gap-1.5 sm:order-none sm:min-h-0 sm:min-w-0 sm:flex-1 sm:shrink sm:gap-0">
+            {/* Compact Mobile Top Mini-HUD Strip (HOLD + SCORE/LINES/Lv + NEXT #1) */}
+            <div className="grid w-full grid-cols-[auto_1fr_auto] items-stretch gap-1.5 sm:hidden">
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  performHold();
+                }}
+                disabled={hud.phase !== 'playing' || !hud.canHold}
+                className="px-card flex w-[76px] flex-col items-center justify-between px-1.5 py-1 transition hover:border-cyan-400 disabled:cursor-default"
+                aria-label="暂存当前方块 (HOLD)"
+              >
+                <span className="text-[9px] font-black leading-none text-cyan-200">HOLD</span>
+                <div className="flex h-[28px] w-full items-center justify-center">
+                  <MiniPiecePreview
+                    piece={hud.holdPiece}
+                    cellPx={9}
+                    dimmed={!hud.canHold}
+                    emptyLabel="暂存"
+                  />
+                </div>
+              </button>
+
+              <div className="px-card flex flex-col items-center justify-center px-2 py-1 text-center">
+                <div className="flex w-full items-center justify-between text-[9px] font-bold text-[var(--px-muted)]">
+                  <span>SCORE</span>
+                  <span className="font-mono text-emerald-300">{hud.lines}行</span>
+                  <span className="font-mono text-fuchsia-300">Lv.{hud.level}</span>
+                </div>
+                <div className="mt-0.5 font-mono text-base font-black leading-none tracking-tight text-white">
+                  {hud.score.toLocaleString()}
+                </div>
+              </div>
+
+              <div className="px-card flex w-[76px] flex-col items-center justify-between px-1.5 py-1">
+                <span className="text-[9px] font-black leading-none text-fuchsia-200">NEXT #1</span>
+                <div className="flex h-[28px] w-full items-center justify-center">
+                  <MiniPiecePreview piece={hud.nextPieces[0] ?? null} cellPx={9} emptyLabel="—" />
+                </div>
+              </div>
+            </div>
+
             <div
               ref={stageRef}
-              className="relative flex h-full min-h-[310px] w-full flex-1 items-center justify-center sm:min-h-0"
+              className="relative flex w-full items-center justify-center sm:h-full sm:min-h-0 sm:flex-1"
             >
               <div
-                className="relative aspect-[284/544] max-sm:h-[min(352px,46dvh)] max-sm:min-h-[290px] sm:h-[min(560px,calc(100dvh-160px))] sm:min-h-[360px] w-auto shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
+                className="relative aspect-[284/544] max-sm:h-[min(316px,39dvh)] max-sm:min-h-[220px] sm:h-[min(560px,calc(100dvh-160px))] sm:min-h-[360px] w-auto shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
                 style={
                   frameSize
                     ? ({ width: `${frameSize.w}px`, height: `${frameSize.h}px` } as CSSProperties)
@@ -2996,6 +3044,158 @@ export function FurryTetrisModal({
                 </div>
               )}
             </div>
+
+            {/* Compact Mobile Touch-Control Bar Directly Beneath Board */}
+            {showTouchPad && (
+              <div className="px-card w-full p-1.5 sm:hidden">
+                <div className="grid grid-cols-3 gap-1">
+                  <button
+                    type="button"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      tryRotate(-1);
+                    }}
+                    className="px-btn h-9 touch-none select-none px-1 text-[11px]"
+                    title="逆时针旋转 (Z)"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>逆转</span>
+                  </button>
+                  <button
+                    type="button"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      tryRotate(1);
+                    }}
+                    className="px-btn px-btn-accent h-9 touch-none select-none px-1 text-[11px]"
+                    title="顺时针旋转 (W / ↑ / X)"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                    <span>旋转</span>
+                  </button>
+                  <button
+                    type="button"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      performHold();
+                    }}
+                    className="px-btn h-9 touch-none select-none px-1 text-[11px]"
+                    title="暂存方块 (C / Shift)"
+                  >
+                    <Repeat className="h-3.5 w-3.5" />
+                    <span>暂存</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      const st = stateRef.current;
+                      st.heldLeft = true;
+                      st.horizDir = -1;
+                      st.dasTimer = 0;
+                      st.arrTimer = 0;
+                      tryMoveHorizontal(-1, true);
+                    }}
+                    onPointerUp={() => {
+                      const st = stateRef.current;
+                      st.heldLeft = false;
+                      st.horizDir = st.heldRight ? 1 : 0;
+                    }}
+                    onPointerLeave={() => {
+                      const st = stateRef.current;
+                      st.heldLeft = false;
+                      st.horizDir = st.heldRight ? 1 : 0;
+                    }}
+                    onPointerCancel={() => {
+                      const st = stateRef.current;
+                      st.heldLeft = false;
+                      st.horizDir = st.heldRight ? 1 : 0;
+                    }}
+                    className="px-btn h-9 touch-none select-none"
+                    aria-label="左移"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      const st = stateRef.current;
+                      st.heldDown = true;
+                      st.softDropAcc = 0;
+                      performSoftDropStep();
+                    }}
+                    onPointerUp={() => {
+                      stateRef.current.heldDown = false;
+                    }}
+                    onPointerLeave={() => {
+                      stateRef.current.heldDown = false;
+                    }}
+                    onPointerCancel={() => {
+                      stateRef.current.heldDown = false;
+                    }}
+                    className="px-btn h-9 touch-none select-none"
+                    aria-label="缓降"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      const st = stateRef.current;
+                      st.heldRight = true;
+                      st.horizDir = 1;
+                      st.dasTimer = 0;
+                      st.arrTimer = 0;
+                      tryMoveHorizontal(1, true);
+                    }}
+                    onPointerUp={() => {
+                      const st = stateRef.current;
+                      st.heldRight = false;
+                      st.horizDir = st.heldLeft ? -1 : 0;
+                    }}
+                    onPointerLeave={() => {
+                      const st = stateRef.current;
+                      st.heldRight = false;
+                      st.horizDir = st.heldLeft ? -1 : 0;
+                    }}
+                    onPointerCancel={() => {
+                      const st = stateRef.current;
+                      st.heldRight = false;
+                      st.horizDir = st.heldLeft ? -1 : 0;
+                    }}
+                    className="px-btn h-9 touch-none select-none"
+                    aria-label="右移"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      performHardDrop();
+                    }}
+                    className="px-btn px-btn-accent col-span-3 h-9 touch-none select-none text-xs"
+                    title="瞬间落底硬降 (Space)"
+                  >
+                    <ArrowDownToLine className="h-4 w-4" />
+                    <span>瞬间硬降</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* RIGHT PANEL: Next 3 Pieces + Rewards + Touch/Click Controls */}
@@ -3080,12 +3280,12 @@ export function FurryTetrisModal({
               <span className="font-mono text-[10px] font-bold text-amber-300">Space 硬降</span>
             </div>
 
-            {/* Compact Touch / Mouse Arcade Pad (Auto on touch/coarse; toggleable on pointer:fine) */}
+            {/* Compact Touch / Mouse Arcade Pad (Auto on touch/coarse; toggleable on pointer:fine; hidden on <sm since mobile uses beneath-board pad) */}
             <div
               className={
                 showTouchPad
-                  ? 'px-card block p-2'
-                  : 'px-card hidden p-2 [@media(pointer:coarse)]:block'
+                  ? 'px-card hidden p-2 sm:block'
+                  : 'px-card hidden p-2 max-sm:!hidden [@media(pointer:coarse)]:block'
               }
             >
               <div className="mb-1.5 flex items-center justify-between gap-1 text-[10px] font-bold text-[var(--px-muted)]">

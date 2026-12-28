@@ -410,6 +410,7 @@ export function DailyQuestsModal({
     window.addEventListener('focus', handleSync);
     window.addEventListener('dongdong:coins-changed', handleSync);
     window.addEventListener('dongdong:photo-album-changed', handleSync);
+    window.addEventListener('dongdong:pet-bond-changed', handleSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleSync);
     window.addEventListener('furrytown:save-slot-changed', handleSlotChanged);
@@ -418,6 +419,7 @@ export function DailyQuestsModal({
       window.removeEventListener('focus', handleSync);
       window.removeEventListener('dongdong:coins-changed', handleSync);
       window.removeEventListener('dongdong:photo-album-changed', handleSync);
+      window.removeEventListener('dongdong:pet-bond-changed', handleSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleSync);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleSync);
       window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
@@ -1118,7 +1120,7 @@ export function DailyQuestsModal({
             <span className="truncate">
               委托进度随小镇活动实时同步 · 次日 00:00 自动刷新
             </span>
-            <span className="hidden shrink-0 font-mono text-[11px] text-[#786c5c] sm:inline">
+            <span className="hidden shrink-0 font-mono text-[11px] text-[#786c5c] sm:inline [@media(pointer:coarse)]:!hidden">
               Esc 退出全屏 / 关闭
             </span>
           </div>

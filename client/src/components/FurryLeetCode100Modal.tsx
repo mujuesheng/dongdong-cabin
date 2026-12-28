@@ -516,6 +516,13 @@ export function FurryLeetCode100Modal({
       lastPersistedSaveRef.current = loaded;
       setSave(loaded);
       setHoneyCoins(getTownHoneyCoins());
+      setJudgeResult(null);
+      setSelectedCaseIdx(0);
+      setAcCoinReward(null);
+      setAiReview(null);
+      setReviewCoinReward(null);
+      setNonJsNotice(false);
+      setLastCoachEvent('idle');
       setStorageError(null);
       setSessionAttempts(0);
       setSessionAcCount(0);
@@ -535,6 +542,7 @@ export function FurryLeetCode100Modal({
         saveRef.current = reloaded;
         lastPersistedSaveRef.current = reloaded;
         setSave(reloaded);
+        setSelectedId(reloaded.lastProblemId ?? LEETCODE_HOT_100[0].id);
         setHoneyCoins(getTownHoneyCoins());
         setJudgeResult(null);
         setSelectedCaseIdx(0);
@@ -562,6 +570,13 @@ export function FurryLeetCode100Modal({
       reviewingRef.current = false;
       setRunning(false);
       setReviewing(false);
+      setJudgeResult(null);
+      setSelectedCaseIdx(0);
+      setAcCoinReward(null);
+      setAiReview(null);
+      setReviewCoinReward(null);
+      setNonJsNotice(false);
+      setLastCoachEvent('idle');
       setSidebarOpenMobile(false);
       setIsFullscreen(false);
     }
@@ -1691,7 +1706,7 @@ export function FurryLeetCode100Modal({
             )}
 
             {/* Right Split Workspace */}
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               {/* Quiet Topic Progress & Coach Strip */}
               <div className="shrink-0 border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 space-y-1.5 [[data-px-fullscreen=true]_&]:lg:px-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1764,7 +1779,7 @@ export function FurryLeetCode100Modal({
                 <section
                   className={`${
                     mobilePane === 'problem' ? 'flex' : 'hidden'
-                  } lg:flex lg:col-span-5 min-h-0 flex-col border-r border-[#dfd6c5] bg-[#f8f3e8]`}
+                  } lg:flex lg:col-span-5 min-h-0 min-w-0 flex-col border-r border-[#dfd6c5] bg-[#f8f3e8]`}
                 >
                   {/* Problem Sub-header */}
                   <div className="flex items-start justify-between gap-2 border-b border-[#dfd6c5] px-4 py-2.5 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
@@ -2011,7 +2026,7 @@ export function FurryLeetCode100Modal({
                 <section
                   className={`${
                     mobilePane === 'editor' ? 'flex' : 'hidden'
-                  } lg:flex lg:col-span-7 min-h-0 flex-col bg-[#f8f3e8]`}
+                  } lg:flex lg:col-span-7 min-h-0 min-w-0 flex-col bg-[#f8f3e8]`}
                 >
                   {/* Editor Toolbar */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 [[data-px-fullscreen=true]_&]:lg:px-4">

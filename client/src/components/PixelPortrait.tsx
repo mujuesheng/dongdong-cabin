@@ -312,7 +312,7 @@ export function resolvePlayerPortraitSpeakerId(species?: string | null): string 
   if (PORTRAIT_FRIEND_SET.has(s)) return s;
   switch (s) {
     case 'fox':
-      return 'adong';
+      return 'dongdong';
     case 'bunny':
       return 'baitu';
     case 'cat':

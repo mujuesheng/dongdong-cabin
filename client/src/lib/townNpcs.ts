@@ -619,6 +619,14 @@ const dialogueCursor: Record<TownNpcId, number> = {
   mingsu: 0,
 };
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('furrytown:save-slot-changed', () => {
+    for (const npcId of Object.keys(dialogueCursor) as TownNpcId[]) {
+      dialogueCursor[npcId] = 0;
+    }
+  });
+}
+
 function hasBuiltProject(
   builtProjects: ReadonlySet<string> | readonly string[] | undefined,
   id: string

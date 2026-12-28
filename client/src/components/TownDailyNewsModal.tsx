@@ -1025,6 +1025,9 @@ export function TownDailyNewsModal({
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
     window.addEventListener('furrytown:save-slot-changed', onSync);
     window.addEventListener('dongdong:coins-changed', onSync);
+    window.addEventListener('dongdong:pet-bond-changed', onSync);
+    window.addEventListener('dongdong:photo-album-changed', onSync);
+    window.addEventListener('dongdong:equipped-title-changed', onSync);
     return () => {
       window.removeEventListener('storage', onSync);
       window.removeEventListener('focus', onSync);
@@ -1034,6 +1037,9 @@ export function TownDailyNewsModal({
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
       window.removeEventListener('furrytown:save-slot-changed', onSync);
       window.removeEventListener('dongdong:coins-changed', onSync);
+      window.removeEventListener('dongdong:pet-bond-changed', onSync);
+      window.removeEventListener('dongdong:photo-album-changed', onSync);
+      window.removeEventListener('dongdong:equipped-title-changed', onSync);
     };
   }, [open, refreshLive]);
 

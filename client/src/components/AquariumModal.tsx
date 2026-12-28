@@ -3107,11 +3107,9 @@ export function AquariumModal({
 
                 <div className="flex items-center justify-between gap-1 border-t border-[#4e8ab0]/40 pt-1 text-[10px] font-bold text-[#3c6582]">
                   <span className="inline-flex items-center gap-1 truncate">
-                    <PixelUiIcon
-                      name="keyboard"
-                      size={11}
-                      className="hidden md:inline-block [@media(pointer:coarse)]:hidden"
-                    />
+                    <span className="hidden md:inline-flex [@media(pointer:coarse)]:hidden">
+                      <PixelUiIcon name="keyboard" size={11} />
+                    </span>
                     <span>
                       点击水面
                       <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> / Space </span>

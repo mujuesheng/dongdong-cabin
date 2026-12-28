@@ -2670,7 +2670,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                   <PixelUiIcon
                     name="fortune"
                     size={15}
-                    className={isSpinning ? 'animate-spin' : ''}
+                    className={isSpinning ? 'animate-spin motion-reduce:animate-none' : ''}
                   />
                   <span>
                     {isSpinning

@@ -306,6 +306,10 @@ function nextSeat(seat: SeatIndex): SeatIndex {
   return ((seat + 1) % 3) as SeatIndex;
 }
 
+function getBombMultiplier(count: number): number {
+  return Math.min(16, Math.pow(2, Math.max(0, count)));
+}
+
 // ============================================================================
 // 3. Complete Authentic 54-Card 斗地主 Hand Classifier & Comparator
 // ============================================================================
@@ -1409,7 +1413,7 @@ function PlayingCardView({
         }
       }}
       style={style}
-      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] ${
+      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1 sm:p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] ${
         selected
           ? '-translate-y-[14px] border-amber-400 shadow-[4px_6px_0_0_rgba(20,10,4,0.7),0_0_0_2px_rgba(251,191,36,0.95)]'
           : highlighted
@@ -1420,14 +1424,14 @@ function PlayingCardView({
       {/* Top-Left Pip */}
       <div className={`flex flex-col items-center self-start leading-none ${colorClass}`}>
         {isJoker ? (
-          <div className="flex flex-col items-center text-[11px] font-black leading-[1.05]">
+          <div className="flex flex-col items-center text-[10px] sm:text-[11px] font-black leading-[1.05]">
             <span>{card.rank === 17 ? '大' : '小'}</span>
             <span>王</span>
           </div>
         ) : (
           <>
-            <span className="text-sm font-black tracking-tight sm:text-base">{card.label}</span>
-            <span className="text-xs sm:text-sm">{card.suit}</span>
+            <span className="text-xs font-black tracking-tight sm:text-base">{card.label}</span>
+            <span className="text-[11px] sm:text-sm">{card.suit}</span>
           </>
         )}
       </div>
@@ -1619,6 +1623,7 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
   const ownZ = getEffectiveZ(ownDialog);
   return !allDialogs.some((other, idx) => {
     if (other === ownDialog) return false;
+    if (ownDialog.contains(other)) return false;
     const otherZ = getEffectiveZ(other);
     return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
   });
@@ -1689,11 +1694,14 @@ export function FurryLandlordModal({
   // Refs for timers, drag selection & stale-callback prevention
   const timersRef = useRef<number[]>([]);
   const matchIdRef = useRef<number>(0);
+  const turnActionLockRef = useRef<boolean>(false);
   const dragModeRef = useRef<'add' | 'remove' | null>(null);
   const vfxIdRef = useRef<number>(0);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const handContainerRef = useRef<HTMLDivElement | null>(null);
-  const [handContainerWidth, setHandContainerWidth] = useState<number>(640);
+  const [handContainerWidth, setHandContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.min(640, Math.max(260, window.innerWidth - 46)) : 640
+  );
   const activeMatchRef = useRef<{
     phase: GamePhase;
     landlordSeat: SeatIndex | null;
@@ -1720,6 +1728,8 @@ export function FurryLandlordModal({
     () => ARENA_CONFIGS.find((a) => a.id === arenaId) ?? ARENA_CONFIGS[0],
     [arenaId]
   );
+  const arenaBaseStakeRef = useRef<number>(arena.baseStake);
+  arenaBaseStakeRef.current = arena.baseStake;
 
   const seatMetas = useMemo<[SeatMeta, SeatMeta, SeatMeta]>(
     () => [
@@ -1743,7 +1753,10 @@ export function FurryLandlordModal({
   }, []);
 
   const schedule = useCallback((fn: () => void, ms: number) => {
-    const id = window.setTimeout(fn, ms);
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
     timersRef.current.push(id);
     return id;
   }, []);
@@ -1795,7 +1808,7 @@ export function FurryLandlordModal({
     const activeBid = Math.max(1, m.highestBid);
     const playerIsLandlord = activeLandlord === 0;
     const roleMultiplier = playerIsLandlord ? 2 : 1;
-    const bombMultiplier = Math.min(16, Math.pow(2, m.bombCount));
+    const bombMultiplier = getBombMultiplier(m.bombCount);
 
     let playerWon = false;
     let springMultiplier = 1;
@@ -1882,55 +1895,20 @@ export function FurryLandlordModal({
     return () => window.removeEventListener('resize', measure);
   }, [open, phase]);
 
-  // Sync wallet & clean up when modal opens/closes or save slot changes
+  // Release synchronous turn lock whenever phase or active seat transitions
+  useEffect(() => {
+    turnActionLockRef.current = false;
+  }, [phase, currentTurn]);
+
+  // Sync wallet & clean up when modal opens/closes
   useEffect(() => {
     if (open) {
       setCoins(getTownHoneyCoins());
       setLandlordStats(loadLandlordStats());
-      const handleSaveSlotChanged = () => {
-        matchIdRef.current += 1;
-        clearTimers();
-        activeMatchRef.current = {
-          phase: 'lobby',
-          landlordSeat: null,
-          highestBid: 0,
-          bombCount: 0,
-          baseStake: arena.baseStake,
-          entryCoins: 0,
-          playCounts: [0, 0, 0],
-          pendingWinnerSeat: null,
-          settled: true,
-        };
-        setCoins(getTownHoneyCoins());
-        setLandlordStats(loadLandlordStats());
-        setSessionStats({ games: 0, wins: 0, streak: 0, netCoins: 0 });
-        setPhase('lobby');
-        setHands([[], [], []]);
-        setBottomCards([]);
-        setBottomRevealed(false);
-        setLandlordSeat(null);
-        setHighestBid(0);
-        setHighestBidder(null);
-        setLastPlay(null);
-        setLastPlaySeat(null);
-        setPassCount(0);
-        setTablePlays([null, null, null]);
-        setSeatBubbles([null, null, null]);
-        setPlayCounts([0, 0, 0]);
-        setBombCount(0);
-        setSelectedIds(new Set());
-        setSettlement(null);
-        setVfxBanner(null);
-        setToastMsg(null);
-        setTurnTransitioning(false);
-      };
-      window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-      return () => {
-        window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-      };
     } else {
       settleForfeitIfActive(false);
       matchIdRef.current += 1;
+      turnActionLockRef.current = false;
       clearTimers();
       activeMatchRef.current.phase = 'lobby';
       setPhase('lobby');
@@ -1939,7 +1917,53 @@ export function FurryLandlordModal({
       setSelectedIds(new Set());
       setTurnTransitioning(false);
     }
-  }, [open, clearTimers, settleForfeitIfActive, arena.baseStake]);
+  }, [open, clearTimers, settleForfeitIfActive]);
+
+  // Unconditional save-slot isolation listener so Slot A sessionStats never leak into Slot B while closed
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      matchIdRef.current += 1;
+      turnActionLockRef.current = false;
+      clearTimers();
+      activeMatchRef.current = {
+        phase: 'lobby',
+        landlordSeat: null,
+        highestBid: 0,
+        bombCount: 0,
+        baseStake: arenaBaseStakeRef.current,
+        entryCoins: 0,
+        playCounts: [0, 0, 0],
+        pendingWinnerSeat: null,
+        settled: true,
+      };
+      setCoins(getTownHoneyCoins());
+      setLandlordStats(loadLandlordStats());
+      setSessionStats({ games: 0, wins: 0, streak: 0, netCoins: 0 });
+      setPhase('lobby');
+      setHands([[], [], []]);
+      setBottomCards([]);
+      setBottomRevealed(false);
+      setLandlordSeat(null);
+      setHighestBid(0);
+      setHighestBidder(null);
+      setLastPlay(null);
+      setLastPlaySeat(null);
+      setPassCount(0);
+      setTablePlays([null, null, null]);
+      setSeatBubbles([null, null, null]);
+      setPlayCounts([0, 0, 0]);
+      setBombCount(0);
+      setSelectedIds(new Set());
+      setSettlement(null);
+      setVfxBanner(null);
+      setToastMsg(null);
+      setTurnTransitioning(false);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [clearTimers]);
 
   // Global pointer-up / cancel / blur listener to end drag-select cleanly
   useEffect(() => {
@@ -1975,6 +1999,7 @@ export function FurryLandlordModal({
       if (targetArenaId) setArenaId(targetArenaId);
       clearTimers();
       matchIdRef.current += 1;
+      turnActionLockRef.current = false;
 
       const deck = shuffleDeck(createDeck());
       const h0 = sortCardsDesc(deck.slice(0, 17));
@@ -2054,6 +2079,7 @@ export function FurryLandlordModal({
       setTablePlays([null, null, null]);
       setSelectedIds(new Set());
       setHintIndex(0);
+      turnActionLockRef.current = false;
       setTurnTransitioning(false);
       setPhase('playing');
       activeMatchRef.current = {
@@ -2080,7 +2106,8 @@ export function FurryLandlordModal({
 
   const handleBidAction = useCallback(
     (seat: SeatIndex, bid: number) => {
-      if (phase !== 'bidding' || seat !== currentTurn || turnTransitioning) return;
+      if (phase !== 'bidding' || seat !== currentTurn || turnTransitioning || turnActionLockRef.current) return;
+      turnActionLockRef.current = true;
 
       const newBubbles: [string | null, string | null, string | null] = [...seatBubbles];
       newBubbles[seat] = bid === 0 ? '不叫' : `叫 ${bid} 分！`;
@@ -2188,7 +2215,7 @@ export function FurryLandlordModal({
         springType = 'antiSpring';
       }
 
-      const bombMultiplier = Math.min(16, Math.pow(2, finalBombCount));
+      const bombMultiplier = getBombMultiplier(finalBombCount);
       const springMultiplier = springType !== 'none' ? 2 : 1;
       const roleMultiplier = playerIsLandlord ? 2 : 1;
 
@@ -2277,7 +2304,8 @@ export function FurryLandlordModal({
 
   const executePlay = useCallback(
     (seat: SeatIndex, cardsToPlay: Card[], ev: HandEval) => {
-      if (phase !== 'playing' || seat !== currentTurn || landlordSeat === null || turnTransitioning) return;
+      if (phase !== 'playing' || seat !== currentTurn || landlordSeat === null || turnTransitioning || turnActionLockRef.current) return;
+      turnActionLockRef.current = true;
 
       const playedIds = new Set(cardsToPlay.map((c) => c.id));
       const nextHands: [Card[], Card[], Card[]] = [
@@ -2328,13 +2356,13 @@ export function FurryLandlordModal({
       if (ev.type === 'rocket') {
         soundEngine.playHit();
         soundEngine.playSecretUnlock();
-        triggerVfx('rocket', '王炸降临！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, 'crown', actorName, true);
+        triggerVfx('rocket', '王炸降临！', `倍率翻倍 ×${getBombMultiplier(nextBombCount)}`, 'crown', actorName, true);
         koiRef.current?.explosion(0.5, 0.5, '#f97316', 1.35);
         koiRef.current?.electricHit(0.5, 0.48, '#38bdf8', 10);
       } else if (ev.type === 'bomb') {
         soundEngine.playHit();
         soundEngine.playDash();
-        triggerVfx('bomb', '超级炸弹！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, 'firework', actorName, true);
+        triggerVfx('bomb', '超级炸弹！', `倍率翻倍 ×${getBombMultiplier(nextBombCount)}`, 'firework', actorName, true);
         koiRef.current?.explosion(0.5, 0.5, '#f97316', 1.35);
         koiRef.current?.electricHit(0.5, 0.48, '#38bdf8', 10);
       } else if (ev.type === 'plane' || ev.type === 'planeSingle' || ev.type === 'planePair') {
@@ -2394,7 +2422,8 @@ export function FurryLandlordModal({
 
   const executePass = useCallback(
     (seat: SeatIndex) => {
-      if (phase !== 'playing' || seat !== currentTurn || lastPlay === null || turnTransitioning) return;
+      if (phase !== 'playing' || seat !== currentTurn || lastPlay === null || turnTransitioning || turnActionLockRef.current) return;
+      turnActionLockRef.current = true;
 
       soundEngine.playLampSwitch(false);
 
@@ -2609,7 +2638,7 @@ export function FurryLandlordModal({
     executePlay(0, selectedCards, selectedEval);
   }, [phase, currentTurn, selectedCards, selectedEval, selectedHandEvals, lastPlay, flashToast, executePlay]);
 
-  const currentMultiplier = Math.pow(2, bombCount);
+  const currentMultiplier = getBombMultiplier(bombCount);
   const canPass = phase === 'playing' && currentTurn === 0 && !turnTransitioning && lastPlay !== null;
   const isPlayerTurn = currentTurn === 0 && !turnTransitioning;
 
@@ -2734,16 +2763,20 @@ export function FurryLandlordModal({
   ]);
 
   // Dynamic card sizing + negative overlap so all 17-20 cards fit cleanly inside the table with ZERO horizontal scrollbar
-  const handCardWidth = handContainerWidth >= 820 ? 74 : 58;
-  const handCardHeight = handContainerWidth >= 820 ? 110 : 94;
+  const isNarrowHand = handContainerWidth < 440;
+  const handCardWidth = handContainerWidth >= 820 ? 74 : isNarrowHand ? 46 : 58;
+  const handCardHeight = handContainerWidth >= 820 ? 110 : isNarrowHand ? 82 : 94;
   const cardOverlapPx = (() => {
     const n = playerHand.length;
     if (n <= 1) return 0;
-    const availW = Math.max(280, handContainerWidth - 20);
+    const availW = isNarrowHand
+      ? Math.max(200, handContainerWidth - 12)
+      : Math.max(280, handContainerWidth - 20);
     const maxStride = Math.floor((availW - handCardWidth) / (n - 1));
     const idealStride =
       n >= 18 ? 38 : n >= 14 ? 44 : n >= 10 ? 50 : Math.round(handCardWidth * 0.78);
-    const stride = Math.max(20, Math.min(idealStride, maxStride));
+    const strideFloor = isNarrowHand ? 12 : 20;
+    const stride = Math.max(strideFloor, Math.min(idealStride, maxStride));
     return stride - handCardWidth;
   })();
 
@@ -2991,14 +3024,14 @@ export function FurryLandlordModal({
           <div className="relative flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1f5c45_0%,#0e3326_55%,#071e16_100%)] p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-6">
             <div className="mx-auto flex h-full flex-col justify-between gap-2 [[data-px-fullscreen=true]_&]:max-w-5xl">
             {/* Welcome Banner */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3 py-1.5 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
-              <div className="flex items-center gap-2.5">
-                <PixelArcadeCartridgeIcon id="landlord" size={28} className="!h-9 !w-9 sm:!h-10 sm:!w-10 shrink-0" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3 py-1.5 max-sm:px-2.5 max-sm:py-1 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
+              <div className="flex items-center gap-2.5 max-sm:gap-2">
+                <PixelArcadeCartridgeIcon id="landlord" size={28} className="!h-9 !w-9 max-sm:!h-7 max-sm:!w-7 sm:!h-10 sm:!w-10 shrink-0" />
                 <div>
                   <div className="text-xs font-black text-amber-100 sm:text-sm">
                     欢迎来到{EDITION.isPureGame ? '福瑞小镇' : '东东'}福瑞棋牌茶馆，{character.nickname || '旅人'}！
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-200/85">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-200/85 max-sm:hidden">
                     <span>你的两位牌友</span>
                     <span className="inline-flex items-center gap-1 font-bold text-amber-200">
                       <StorySpeakerPortrait speakerId="chiwei" speakerName="算盘狐·小九" size="xs" tone="amber" />
@@ -3015,7 +3048,7 @@ export function FurryLandlordModal({
               </div>
 
               {(sessionStats.games > 0 || landlordStats.currentStreak > 0) && (
-                <div className="px-plate py-1 text-xs">
+                <div className="px-plate py-1 text-xs max-sm:py-0.5 max-sm:text-[11px]">
                   {sessionStats.games > 0 && (
                     <span>今日战绩 {sessionStats.wins}/{sessionStats.games}胜</span>
                   )}
@@ -3042,7 +3075,7 @@ export function FurryLandlordModal({
             </div>
 
             {/* 3 Progressive Difficulty Arena Cards */}
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
+            <div className="grid grid-cols-1 gap-2 max-sm:gap-1.5 sm:grid-cols-3 sm:gap-2.5">
               {ARENA_CONFIGS.map((item) => {
                 const isSelected = arenaId === item.id;
                 return (
@@ -3053,7 +3086,7 @@ export function FurryLandlordModal({
                       soundEngine.playClick();
                       setArenaId(item.id);
                     }}
-                    className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-4 text-left transition-all duration-150 ${
+                    className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b p-2.5 max-sm:p-2 sm:p-3 [[data-px-fullscreen=true]_&]:p-4 text-left transition-all duration-150 ${
                       item.accentBg
                     } ${
                       isSelected
@@ -3062,45 +3095,69 @@ export function FurryLandlordModal({
                     }`}
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-1.5">
-                        <span className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#103128] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                          <PixelUiIcon
-                            name={
-                              item.id === 'champion'
-                                ? 'crown'
-                                : item.id === 'parlor'
-                                  ? 'trophy'
-                                  : 'star'
-                            }
-                            size={22}
-                          />
-                        </span>
-                        <div className="flex flex-col items-end gap-0.5">
-                          <span className="px-plate inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] text-amber-300">
-                            <span>底分 {item.baseStake}</span>
-                            <PixelUiIcon name="honey" size={11} />
+                      <div className="flex items-start justify-between gap-1.5 max-sm:items-center">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-9 w-9 max-sm:h-8 max-sm:w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#103128] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                            <PixelUiIcon
+                              name={
+                                item.id === 'champion'
+                                  ? 'crown'
+                                  : item.id === 'parlor'
+                                    ? 'trophy'
+                                    : 'star'
+                              }
+                              size={22}
+                              className="max-sm:h-[18px] max-sm:w-[18px]"
+                            />
                           </span>
-                          <span className="text-[11px] text-amber-400">
+                          <div className="min-w-0 sm:hidden">
+                            <div className="flex items-center gap-1.5">
+                              <h3 className="truncate text-sm font-black text-white">{item.name}</h3>
+                              <span className="shrink-0 text-[10px] text-amber-400">
+                                {'★'.repeat(item.stars)}
+                                <span className="opacity-30">{'★'.repeat(3 - item.stars)}</span>
+                              </span>
+                            </div>
+                            <p className="truncate text-[10px] font-bold text-amber-200/85">{item.subtitle}</p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-0.5">
+                          <div className="flex items-center gap-1">
+                            <span className="px-plate inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] text-amber-300 max-sm:text-[10px]">
+                              <span>底分 {item.baseStake}</span>
+                              <PixelUiIcon name="honey" size={11} />
+                            </span>
+                            <span
+                              className={`sm:hidden border border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
+                                isSelected
+                                  ? 'bg-amber-400 text-[#3d2210]'
+                                  : 'bg-black/35 text-amber-100'
+                              }`}
+                            >
+                              {isSelected ? '已选定 ✓' : '选择'}
+                            </span>
+                          </div>
+                          <span className="hidden text-[11px] text-amber-400 sm:inline">
                             {'★'.repeat(item.stars)}
                             <span className="opacity-30">{'★'.repeat(3 - item.stars)}</span>
                           </span>
                         </div>
                       </div>
 
-                      <h3 className="mt-2 text-base font-black text-white">{item.name}</h3>
-                      <p className="text-[11px] font-bold text-amber-200/85">{item.subtitle}</p>
+                      <h3 className="mt-2 hidden text-base font-black text-white sm:block">{item.name}</h3>
+                      <p className="hidden text-[11px] font-bold text-amber-200/85 sm:block">{item.subtitle}</p>
 
-                      <div className="mt-1.5 inline-flex items-center gap-1 border border-amber-300/40 bg-black/35 px-2 py-0.5 text-[10px] font-bold text-amber-100">
+                      <div className="mt-1.5 max-sm:mt-1 inline-flex items-center gap-1 border border-amber-300/40 bg-black/35 px-2 py-0.5 text-[10px] font-bold text-amber-100">
                         <Sparkles className="h-3 w-3 shrink-0 text-amber-300" />
                         <span className="truncate">{item.badgeText}</span>
                       </div>
 
-                      <p className="mt-1.5 text-[11px] leading-snug text-amber-50/80 line-clamp-2 md:line-clamp-3">
+                      <p className="mt-1.5 max-sm:mt-1 text-[11px] leading-snug text-amber-50/80 line-clamp-1 sm:line-clamp-2 md:line-clamp-3">
                         {item.aiDesc}
                       </p>
                     </div>
 
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 border-t border-white/15 pt-2">
+                    <div className="mt-2.5 hidden flex-wrap items-center justify-between gap-1 border-t border-white/15 pt-2 sm:flex">
                       <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-200/75">
                         <span>最高可赢 {item.baseStake * 3 * 4 * 2}+</span>
                         <PixelUiIcon name="honey" size={10} />
@@ -3178,13 +3235,6 @@ export function FurryLandlordModal({
             {/* Full-Table Dramatic VFX Banner Overlay */}
             <DramaticVfxOverlay banner={vfxBanner} />
 
-            {/* Floating Toast Notification (Positioned Strictly Below 神秘底牌) */}
-            {toastMsg && (
-              <div className="pointer-events-none absolute left-1/2 top-[72px] [[data-px-fullscreen=true]_&]:top-[82px] z-30 -translate-x-1/2 max-w-[90%] truncate whitespace-nowrap border-2 border-amber-300 bg-[#1a110a]/94 px-4 py-1 text-xs font-bold text-amber-100 shadow-[4px_4px_0_0_#070412]">
-                {toastMsg}
-              </div>
-            )}
-
             {/* --------------------------------------------------------------- */}
             {/* TOP ROW: 3 LANDLORD BOTTOM CARDS (底牌)                         */}
             {/* --------------------------------------------------------------- */}
@@ -3217,6 +3267,13 @@ export function FurryLandlordModal({
                 )}
               </div>
             </div>
+
+            {/* Floating Toast Notification (In-flow on <sm so it never overlaps rival cards; absolute below 神秘底牌 on sm+) */}
+            {toastMsg && (
+              <div className="pointer-events-none z-30 max-w-[90%] truncate whitespace-nowrap border-2 border-amber-300 bg-[#1a110a]/94 px-4 py-1 text-xs font-bold text-amber-100 shadow-[4px_4px_0_0_#070412] max-sm:static max-sm:mx-auto max-sm:mt-1 max-sm:w-fit max-sm:translate-x-0 sm:absolute sm:left-1/2 sm:top-[72px] sm:-translate-x-1/2 [[data-px-fullscreen=true]_&]:sm:top-[82px]">
+                {toastMsg}
+              </div>
+            )}
 
             {/* --------------------------------------------------------------- */}
             {/* MIDDLE ROW: LEFT AI · CENTER TRICK ARENA · RIGHT AI             */}
@@ -3645,9 +3702,9 @@ export function FurryLandlordModal({
               {/* Interactive Card Hand Fan (Fits All 17-20 Cards Without Horizontal Scrollbar) */}
               <div
                 ref={handContainerRef}
-                className="flex min-h-[112px] items-end justify-center overflow-x-clip pb-2 pt-3.5 sm:min-h-[124px]"
+                className="flex min-h-[96px] items-end justify-center overflow-x-clip pb-2 pt-3.5 sm:min-h-[124px]"
               >
-                <div className="flex items-end justify-center px-2">
+                <div className="flex items-end justify-center px-1 sm:px-2">
                   {playerHand.map((card, idx) => (
                     <PlayingCardView
                       key={card.id}
@@ -3675,8 +3732,7 @@ export function FurryLandlordModal({
             {phase === 'settled' && settlement && (
               <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#090814]/88 p-3">
                 <div
-                  role="dialog"
-                  aria-modal="true"
+                  role="region"
                   aria-label="斗地主对局结算"
                   className="stardew-wood my-auto w-full max-w-lg p-4 text-[#3d2210]"
                 >

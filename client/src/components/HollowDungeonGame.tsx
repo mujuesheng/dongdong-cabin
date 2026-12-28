@@ -2847,16 +2847,25 @@ export function HollowDungeonGame({
     } catch {
       // ignore storage failures
     }
-    // Only default virtual touch controls ON when the device actually has a coarse primary touch pointer;
-    // never auto-enable on desktop fine-pointer browsers simply because viewport or stage width is compact.
-    return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    // Default virtual touch controls ON when the device has a coarse primary touch pointer OR on narrow (<768px) viewports;
+    // keep desktop fine-pointer browsers (>=768px, e.g. 1280x720) OFF unless explicitly enabled.
+    return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches) || window.innerWidth < 768;
   };
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
     detectTouchOrCompactViewport
   );
   const touchControlsEnabledRef = useRef(touchControlsEnabled);
   touchControlsEnabledRef.current = touchControlsEnabled;
-  const touchUserOverrodeRef = useRef(false);
+  const hasPersistedTouchPref = () => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = localStorage.getItem(TOUCH_PREF_STORAGE_KEY);
+      return saved === '1' || saved === 'true' || saved === '0' || saved === 'false';
+    } catch {
+      return false;
+    }
+  };
+  const touchUserOverrodeRef = useRef<boolean>(hasPersistedTouchPref());
   const preEditTouchSnapshotRef = useRef<{ enabled: boolean; userOverrode: boolean } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bottomBarCollapsed, setBottomBarCollapsed] = useState<boolean>(() => {
@@ -3156,6 +3165,9 @@ export function HollowDungeonGame({
     const onPointerEvent = (e: PointerEvent) => {
       if (e.pointerType === 'touch') {
         lastTouchPointerRef.current = performance.now();
+        if (!touchUserOverrodeRef.current) {
+          setTouchControlsEnabled(true);
+        }
       }
     };
     window.addEventListener('resize', updateViewport);
@@ -19483,7 +19495,18 @@ export function HollowDungeonGame({
                             : 'border-[var(--px-ink)] bg-[#14111f]/90 text-slate-400'
                       }`}
                     >
-                      <span>魂技·{spellKeyTxt}</span>
+                      <span>
+                        魂技
+                        <span
+                          className={
+                            showTouchGamepad
+                              ? 'hidden'
+                              : 'hidden md:inline [@media(pointer:coarse)]:!hidden'
+                          }
+                        >
+                          ·{spellKeyTxt}
+                        </span>
+                      </span>
                       <span className={spellReady ? 'text-cyan-300' : 'text-slate-500'}>25</span>
                     </span>
                     <span
@@ -19500,7 +19523,24 @@ export function HollowDungeonGame({
                             : 'border-[var(--px-ink)] bg-[#14111f]/90 text-slate-400'
                       }`}
                     >
-                      <span>{noHealBound ? '禁疗' : `回血·${healKeyTxt}`}</span>
+                      <span>
+                        {noHealBound ? (
+                          '禁疗'
+                        ) : (
+                          <>
+                            回血
+                            <span
+                              className={
+                                showTouchGamepad
+                                  ? 'hidden'
+                                  : 'hidden md:inline [@media(pointer:coarse)]:!hidden'
+                              }
+                            >
+                              ·{healKeyTxt}
+                            </span>
+                          </>
+                        )}
+                      </span>
                       <span className={healReady ? 'text-emerald-300' : 'text-slate-500'}>
                         {noHealBound ? '--' : '33'}
                       </span>
@@ -19773,7 +19813,15 @@ export function HollowDungeonGame({
                       : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-muted)] hover:border-[var(--px-frame-hi)] hover:text-white'
                   }`}
                 >
-                  <span className="font-mono text-[11px] opacity-65">{idx + 1}</span>
+                  <span
+                    className={`font-mono text-[11px] opacity-65 ${
+                      showTouchGamepad
+                        ? 'hidden'
+                        : 'hidden md:inline [@media(pointer:coarse)]:!hidden'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
                   <PixelUiIcon name={getWeaponPixelIcon(w)} size={13} />
                   <span className={active ? 'inline' : 'hidden lg:inline'}>{w.name}</span>
                   {isTrialRelic && (
@@ -20132,7 +20180,7 @@ export function HollowDungeonGame({
                       <PixelUiIcon name="play" size={13} />
                       <span>继续战斗</span>
                     </span>
-                    <span className="rounded-[2px] border border-black/30 bg-black/20 px-1.5 py-0.5 font-mono text-[11px] font-black">
+                    <span className="hidden md:inline [@media(pointer:coarse)]:!hidden rounded-[2px] border border-black/30 bg-black/20 px-1.5 py-0.5 font-mono text-[11px] font-black">
                       ESC
                     </span>
                   </button>
@@ -20811,7 +20859,7 @@ export function HollowDungeonGame({
           <div
             className={`pointer-events-none fixed inset-x-0 z-20 mx-auto max-w-xl px-4 ${
               showTouchGamepad
-                ? 'bottom-14 max-sm:top-[calc(50dvh+28.125vw+6px)] max-sm:bottom-auto max-sm:px-2 [@media(max-height:480px)]:top-auto [@media(max-height:480px)]:bottom-2 [@media(max-height:480px)]:max-w-[calc(100%-260px)] [@media(max-height:480px)]:px-1'
+                ? 'bottom-14 max-sm:bottom-[calc(50dvh+28.125vw+8px)] max-sm:top-auto max-sm:px-2 [@media(max-height:480px)]:top-auto [@media(max-height:480px)]:bottom-2 [@media(max-height:480px)]:max-w-[calc(100%-260px)] [@media(max-height:480px)]:px-1'
                 : 'bottom-14'
             }`}
           >

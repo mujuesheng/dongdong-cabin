@@ -1110,14 +1110,15 @@ function TileFaceArtwork({
   tileW: number;
 }) {
   const compact = tileW < 54;
+  const tiny = tileW < 36;
 
   if (kind.suit === 'pin' && kind.dotsCount) {
     return (
-      <div className="relative flex h-full w-full flex-col items-center justify-center p-1">
+      <div className={`relative flex h-full w-full flex-col items-center justify-center ${tiny ? 'p-0.5' : 'p-1'}`}>
         <span
-          className="absolute right-1 top-0.5 font-mono font-bold leading-none opacity-75"
+          className={`absolute font-mono font-bold leading-none opacity-75 ${tiny ? 'right-0.5 top-0' : 'right-1 top-0.5'}`}
           style={{
-            fontSize: compact ? '8px' : '9px',
+            fontSize: tiny ? '6px' : compact ? '8px' : '9px',
             color: kind.accentColor,
           }}
         >
@@ -1134,9 +1135,9 @@ function TileFaceArtwork({
     return (
       <div className="relative flex h-full w-full flex-col items-center justify-center leading-none">
         <span
-          className="absolute right-1 top-0.5 font-mono font-bold opacity-75"
+          className={`absolute font-mono font-bold opacity-75 ${tiny ? 'right-0.5 top-0' : 'right-1 top-0.5'}`}
           style={{
-            fontSize: compact ? '8px' : '9px',
+            fontSize: tiny ? '6px' : compact ? '8px' : '9px',
             color: kind.accentColor,
           }}
         >
@@ -1145,7 +1146,7 @@ function TileFaceArtwork({
         <span
           className="font-black tracking-tight"
           style={{
-            fontSize: compact ? '17px' : '21px',
+            fontSize: tiny ? '11px' : compact ? '17px' : '21px',
             color: kind.accentColor,
             lineHeight: 1.05,
           }}
@@ -1153,9 +1154,9 @@ function TileFaceArtwork({
           {kind.primaryText}
         </span>
         <span
-          className="mt-0.5 font-black"
+          className={tiny ? 'font-black' : 'mt-0.5 font-black'}
           style={{
-            fontSize: compact ? '15px' : '19px',
+            fontSize: tiny ? '10px' : compact ? '15px' : '19px',
             color: kind.secondaryColor,
             lineHeight: 1,
           }}
@@ -1170,9 +1171,9 @@ function TileFaceArtwork({
     return (
       <div className="relative flex h-full w-full flex-col items-center justify-center">
         <span
-          className="absolute left-1 top-0.5 rounded px-0.5 font-bold leading-tight"
+          className={`absolute rounded px-0.5 font-bold leading-tight ${tiny ? 'left-0.5 top-0' : 'left-1 top-0.5'}`}
           style={{
-            fontSize: compact ? '7px' : '8px',
+            fontSize: tiny ? '5.5px' : compact ? '7px' : '8px',
             backgroundColor: kind.badgeBg,
             color: kind.secondaryColor,
           }}
@@ -1182,7 +1183,7 @@ function TileFaceArtwork({
         <span
           className="font-black"
           style={{
-            fontSize: compact ? '23px' : '28px',
+            fontSize: tiny ? '14px' : compact ? '23px' : '28px',
             color: kind.accentColor,
             lineHeight: 1,
           }}
@@ -1196,9 +1197,9 @@ function TileFaceArtwork({
   if (kind.suit === 'dragon') {
     if (kind.id === 'dragon_white') {
       return (
-        <div className="relative flex h-full w-full items-center justify-center p-1.5">
+        <div className={`relative flex h-full w-full items-center justify-center ${tiny ? 'p-0.5' : 'p-1.5'}`}>
           <div
-            className="flex h-full w-full items-center justify-center rounded-sm border-2"
+            className={`flex h-full w-full items-center justify-center rounded-sm ${tiny ? 'border' : 'border-2'}`}
             style={{
               borderColor: kind.accentColor,
               backgroundColor: 'rgba(219, 234, 254, 0.35)',
@@ -1211,7 +1212,7 @@ function TileFaceArtwork({
               <span
                 className="font-black"
                 style={{
-                  fontSize: compact ? '12px' : '14px',
+                  fontSize: tiny ? '9px' : compact ? '12px' : '14px',
                   color: kind.accentColor,
                 }}
               >
@@ -1226,17 +1227,17 @@ function TileFaceArtwork({
     return (
       <div className="relative flex h-full w-full items-center justify-center">
         <span
-          className="absolute left-1 top-0.5 h-1.5 w-1.5 rounded-full"
+          className={`absolute rounded-full ${tiny ? 'left-0.5 top-0.5 h-1 w-1' : 'left-1 top-0.5 h-1.5 w-1.5'}`}
           style={{ backgroundColor: kind.accentColor }}
         />
         <span
-          className="absolute bottom-0.5 right-1 h-1.5 w-1.5 rounded-full"
+          className={`absolute rounded-full ${tiny ? 'bottom-0.5 right-0.5 h-1 w-1' : 'bottom-0.5 right-1 h-1.5 w-1.5'}`}
           style={{ backgroundColor: kind.accentColor }}
         />
         <span
           className="font-black"
           style={{
-            fontSize: compact ? '24px' : '29px',
+            fontSize: tiny ? '15px' : compact ? '24px' : '29px',
             color: kind.accentColor,
             lineHeight: 1,
           }}
@@ -1251,16 +1252,16 @@ function TileFaceArtwork({
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center px-0.5">
       <div
-        className="pointer-events-none absolute inset-[3px] rounded-[3px] border"
+        className={`pointer-events-none absolute rounded-[3px] border ${tiny ? 'inset-[2px]' : 'inset-[3px]'}`}
         style={{
           borderColor: `${kind.accentColor}55`,
           backgroundColor: `${kind.badgeBg}66`,
         }}
       />
       <span
-        className="absolute left-1 top-0.5 rounded-sm px-0.5 font-extrabold leading-none"
+        className={`absolute rounded-sm px-0.5 font-extrabold leading-none ${tiny ? 'left-0.5 top-0' : 'left-1 top-0.5'}`}
         style={{
-          fontSize: compact ? '7px' : '8px',
+          fontSize: tiny ? '5.5px' : compact ? '7px' : '8px',
           backgroundColor: kind.accentColor,
           color: '#fffdf7',
         }}
@@ -1270,16 +1271,16 @@ function TileFaceArtwork({
       <div
         className="relative z-10 flex items-center justify-center"
         style={{
-          width: compact ? '24px' : '30px',
-          height: compact ? '24px' : '30px',
+          width: tiny ? '15px' : compact ? '24px' : '30px',
+          height: tiny ? '15px' : compact ? '24px' : '30px',
         }}
       >
         {kind.flowerEmblem && <FurryFlowerEmblemSvg emblem={kind.flowerEmblem} />}
       </div>
       <span
-        className="relative z-10 mt-0.5 font-black leading-none tracking-tight"
+        className={`relative z-10 font-black leading-none tracking-tight ${tiny ? '' : 'mt-0.5'}`}
         style={{
-          fontSize: compact ? '9px' : '10px',
+          fontSize: tiny ? '6.5px' : compact ? '9px' : '10px',
           color: kind.secondaryColor,
         }}
       >
@@ -1331,6 +1332,7 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
   const ownZ = getEffectiveZ(ownDialog);
   return !allDialogs.some((other, idx) => {
     if (other === ownDialog) return false;
+    if (ownDialog.contains(other)) return false;
     const otherZ = getEffectiveZ(other);
     return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
   });
@@ -1377,7 +1379,10 @@ export function FurryMahjongMatchModal({
   const backdropDownRef = useRef<boolean>(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
-  const [boardSize, setBoardSize] = useState<{ w: number; h: number }>({ w: 880, h: 450 });
+  const [boardSize, setBoardSize] = useState<{ w: number; h: number }>(() => ({
+    w: Math.min(880, typeof window !== 'undefined' ? Math.max(260, window.innerWidth - 40) : 880),
+    h: 450,
+  }));
   const popTimerRef = useRef<number | null>(null);
   const pendingMatchRef = useRef<{
     readonly tileAId: string;
@@ -1505,11 +1510,15 @@ export function FurryMahjongMatchModal({
     [clearPendingTimers, flushPendingMatch]
   );
 
-  // Sync wallet & best records when modal opens or save slot changes
+  // Sync wallet & best records when modal opens
   useEffect(() => {
     if (!open) return;
     setHoneyCoins(getTownHoneyCoins());
     setBestSave(loadMahjongBestSave());
+  }, [open]);
+
+  // Always isolate save slots even when closed so Slot A state never leaks into Slot B
+  useEffect(() => {
     const handleSaveSlotChanged = () => {
       pendingMatchRef.current = null;
       clearPendingTimers();
@@ -1521,7 +1530,7 @@ export function FurryMahjongMatchModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, clearPendingTimers, startNewGame]);
+  }, [clearPendingTimers, startNewGame]);
 
   // Flush any in-flight 230ms match removal & clean up timers on close so reopen never freezes
   useEffect(() => {
@@ -1573,9 +1582,13 @@ export function FurryMahjongMatchModal({
     if (!el) return;
 
     const measure = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 120 && rect.height > 120) {
-        setBoardSize({ w: rect.width, h: rect.height });
+      const cs = window.getComputedStyle(el);
+      const padH = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const innerW = Math.max(0, el.clientWidth - padH);
+      const innerH = Math.max(0, el.clientHeight - padV);
+      if (innerW > 120 && innerH > 80) {
+        setBoardSize({ w: innerW, h: innerH });
       }
     };
     measure();
@@ -1589,38 +1602,50 @@ export function FurryMahjongMatchModal({
     return () => window.removeEventListener('resize', measure);
   }, [open]);
 
-  // Pause elapsed time & combo window while tab is hidden
+  // Pause elapsed time & combo window while tab is hidden or window loses focus
   useEffect(() => {
     if (!open || status !== 'playing') {
       hiddenAtRef.current = null;
       setIsTabHidden(typeof document !== 'undefined' ? document.hidden : false);
       return;
     }
+    const pauseClock = () => {
+      if (hiddenAtRef.current === null) {
+        hiddenAtRef.current = Date.now();
+      }
+      setIsTabHidden(true);
+    };
+    const resumeClock = () => {
+      if (document.hidden) return;
+      if (hiddenAtRef.current !== null) {
+        const pausedDur = Math.max(0, Date.now() - hiddenAtRef.current);
+        hiddenAtRef.current = null;
+        if (pausedDur > 0) {
+          setComboUntilMs((prev) => (prev > 0 ? prev + pausedDur : prev));
+          setNowMs(Date.now());
+        }
+      }
+      setIsTabHidden(false);
+    };
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        if (hiddenAtRef.current === null) {
-          hiddenAtRef.current = Date.now();
-        }
-        setIsTabHidden(true);
+        pauseClock();
       } else {
-        if (hiddenAtRef.current !== null) {
-          const hiddenDur = Math.max(0, Date.now() - hiddenAtRef.current);
-          hiddenAtRef.current = null;
-          if (hiddenDur > 0) {
-            setComboUntilMs((prev) => (prev > 0 ? prev + hiddenDur : prev));
-            setNowMs(Date.now());
-          }
-        }
-        setIsTabHidden(false);
+        resumeClock();
       }
     };
-    if (document.hidden && hiddenAtRef.current === null) {
-      hiddenAtRef.current = Date.now();
+    if (document.hidden) {
+      pauseClock();
+    } else {
+      setIsTabHidden(false);
     }
-    setIsTabHidden(document.hidden);
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', pauseClock);
+    window.addEventListener('focus', resumeClock);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', pauseClock);
+      window.removeEventListener('focus', resumeClock);
     };
   }, [open, status]);
 
@@ -1688,24 +1713,39 @@ export function FurryMahjongMatchModal({
 
     const spanCols = (maxX - minX) / 2;
     const spanRows = (maxY - minY) / 2;
-    const layerShiftX = 5;
-    const layerShiftY = 6;
-    const padX = 28 + maxZ * layerShiftX;
-    const padY = 24 + maxZ * layerShiftY;
+    const isNarrow = boardSize.w < 500;
+    const extrusionExtraX = 10; // includes 6px right extrusion shadow + breathing room
+    const extrusionExtraY = 10;
+    const basePadX = isNarrow ? 12 + extrusionExtraX : 28;
+    const basePadY = isNarrow ? 16 + extrusionExtraY : 24;
 
-    const availW = Math.max(260, boardSize.w - padX);
-    const availH = Math.max(200, boardSize.h - padY);
+    const computeTileW = (sx: number, sy: number) => {
+      const padX = basePadX + maxZ * sx;
+      const padY = basePadY + maxZ * sy;
+      const availW = Math.max(isNarrow ? 160 : 260, boardSize.w - padX);
+      const availH = Math.max(isNarrow ? 120 : 200, boardSize.h - padY);
+      const maxTileWByWidth = availW / spanCols;
+      const maxTileWByHeight = availH / (spanRows * 1.24);
+      return Math.max(
+        isNarrow ? 22 : 30,
+        Math.min(86, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight)))
+      );
+    };
 
-    // Classic Mahjong tile aspect ratio ~ 1 : 1.24 (fits 1280x610 zero-scroll & expands crisply in fullscreen)
-    const maxTileWByWidth = availW / spanCols;
-    const maxTileWByHeight = availH / (spanRows * 1.24);
-    const tileW = Math.max(30, Math.min(86, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+    const initShiftX = isNarrow ? 3 : 5;
+    const initShiftY = isNarrow ? 4 : 6;
+    let tileW = computeTileW(initShiftX, initShiftY);
+    const layerShiftX = tileW < 36 ? 3 : 5;
+    const layerShiftY = tileW < 36 ? 4 : 6;
+    if (layerShiftX !== initShiftX || layerShiftY !== initShiftY) {
+      tileW = computeTileW(layerShiftX, layerShiftY);
+    }
     const tileH = Math.round(tileW * 1.24);
 
     const halfW = tileW / 2;
     const halfH = tileH / 2;
-    const stageW = spanCols * tileW + maxZ * layerShiftX + 10;
-    const stageH = spanRows * tileH + maxZ * layerShiftY + 10;
+    const stageW = spanCols * tileW + maxZ * layerShiftX + extrusionExtraX;
+    const stageH = spanRows * tileH + maxZ * layerShiftY + extrusionExtraY;
 
     return {
       minX,
@@ -2293,9 +2333,9 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Layout Selector + Live HUD Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           {/* 3 Progressive Layouts */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 max-sm:gap-1">
             {LAYOUTS.map((layout) => {
               const active = layout.id === layoutId;
               const rec = bestSave[layout.id];
@@ -2304,18 +2344,18 @@ export function FurryMahjongMatchModal({
                   key={layout.id}
                   type="button"
                   onClick={() => startNewGame(layout.id)}
-                  className={`flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition cursor-pointer max-sm:gap-1 max-sm:px-1.5 max-sm:py-1 ${
                     active
                       ? `${layout.accentClass} font-black`
                       : 'border-[var(--px-ink)] bg-[#142c23] text-emerald-100 hover:border-amber-300/70 hover:bg-[#1a3a2e]'
                   }`}
                 >
-                  <PixelUiIcon name={layout.icon} size={16} />
+                  <PixelUiIcon name={layout.icon} size={16} className="max-sm:h-3.5 max-sm:w-3.5" />
                   <div className="leading-tight">
-                    <div className="flex items-center gap-1 text-xs font-extrabold">
+                    <div className="flex items-center gap-1 text-xs font-extrabold max-sm:text-[11px]">
                       <span>{layout.name}</span>
                       <span
-                        className={`px-1 text-[10px] font-bold ${
+                        className={`px-1 text-[10px] font-bold max-sm:px-0.5 max-sm:text-[9px] ${
                           active
                             ? 'bg-[#0c251c]/20 text-[#0c251c]'
                             : 'bg-emerald-950 text-emerald-200'
@@ -2325,7 +2365,7 @@ export function FurryMahjongMatchModal({
                       </span>
                     </div>
                     <div
-                      className={`flex items-center gap-0.5 text-[10px] font-semibold ${
+                      className={`flex items-center gap-0.5 text-[10px] font-semibold max-sm:hidden ${
                         active ? 'text-slate-900/85' : 'text-amber-300/85'
                       }`}
                     >
@@ -2346,36 +2386,36 @@ export function FurryMahjongMatchModal({
           </div>
 
           {/* Live Counters */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <div className="px-plate">
-              <span className="text-emerald-300/80">剩余</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs max-sm:gap-1 max-sm:text-[11px]">
+            <div className="px-plate max-sm:!px-1.5 max-sm:!py-0.5">
+              <span className="text-emerald-300/80 max-sm:hidden">剩余</span>
               <span className="font-mono font-black text-amber-100">
                 {remainingTilesCount}/{currentLayout.totalTiles}
               </span>
             </div>
 
             <div
-              className={`px-plate ${
+              className={`px-plate max-sm:!px-1.5 max-sm:!py-0.5 ${
                 availablePairs.length === 0 && remainingTilesCount > 0
                   ? 'border-rose-400 bg-rose-950 text-rose-200'
                   : ''
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span className="text-emerald-200/85">可消</span>
+              <Sparkles className="h-3.5 w-3.5 text-amber-300 max-sm:h-3 max-sm:w-3" />
+              <span className="text-emerald-200/85 max-sm:hidden">可消</span>
               <span className="font-mono font-black text-amber-200">
                 {availablePairs.length}对
               </span>
             </div>
 
-            <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#2b1a08] px-2.5 py-1">
+            <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#2b1a08] px-2.5 py-1 max-sm:px-1.5 max-sm:py-0.5">
               <div
                 className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-all duration-100"
                 style={{ width: `${comboProgressPct}%` }}
               />
               <div className="relative flex items-center gap-1">
                 <Flame
-                  className={`h-3.5 w-3.5 ${
+                  className={`h-3.5 w-3.5 max-sm:h-3 max-sm:w-3 ${
                     combo >= 3 ? 'text-orange-400' : 'text-amber-300/80'
                   }`}
                 />
@@ -2385,8 +2425,8 @@ export function FurryMahjongMatchModal({
               </div>
             </div>
 
-            <div className="px-plate font-mono text-emerald-100">
-              <Clock className="h-3.5 w-3.5 text-emerald-300" />
+            <div className="px-plate font-mono text-emerald-100 max-sm:!px-1.5 max-sm:!py-0.5">
+              <Clock className="h-3.5 w-3.5 text-emerald-300 max-sm:h-3 max-sm:w-3" />
               <span>{formatClock(elapsedSec)}</span>
             </div>
 
@@ -2412,7 +2452,7 @@ export function FurryMahjongMatchModal({
           <div className="pointer-events-none absolute inset-3.5 border border-dashed border-emerald-200/15" />
 
           {/* Corner best-time stamp */}
-          <div className="pointer-events-none absolute left-5 top-4 z-10 flex items-center gap-2 text-[11px] font-bold text-emerald-100/75">
+          <div className="pointer-events-none absolute left-5 top-4 z-10 flex items-center gap-2 text-[11px] font-bold text-emerald-100/75 max-sm:left-2.5 max-sm:top-2 max-sm:text-[10px]">
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name={currentLayout.icon} size={13} />
               <span>
@@ -2459,7 +2499,7 @@ export function FurryMahjongMatchModal({
           {/* 3D Layered Mahjong Tile Stage */}
           <div
             ref={stageRef}
-            className="relative"
+            className="relative shrink-0"
             style={{
               width: `${boardMetrics.stageW}px`,
               height: `${boardMetrics.stageH}px`,
@@ -2574,7 +2614,11 @@ export function FurryMahjongMatchModal({
                   {/* Layer height micro pip on upper layers */}
                   {tile.z > 0 && (
                     <span
-                      className="pointer-events-none absolute bottom-0.5 left-1 font-mono text-[10px] font-bold leading-none"
+                      className={`pointer-events-none absolute font-mono font-bold leading-none ${
+                        boardMetrics.tileW < 36
+                          ? 'bottom-0 left-0.5 text-[7px]'
+                          : 'bottom-0.5 left-1 text-[10px]'
+                      }`}
                       style={{
                         color: isFree ? 'rgba(6, 95, 70, 0.55)' : 'rgba(51, 65, 85, 0.45)',
                       }}
@@ -2620,12 +2664,11 @@ export function FurryMahjongMatchModal({
             ))}
           </div>
 
-          {/* Deadlock Overlay (when 0 shuffles left) */}
+          {/* Deadlock Overlay */}
           {status === 'deadlock' && (
             <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
               <div
-                role="dialog"
-                aria-modal="true"
+                role="region"
                 aria-label="牌局死局提示"
                 className="px-modal w-full max-w-sm p-5 text-center"
               >
@@ -2634,10 +2677,22 @@ export function FurryMahjongMatchModal({
                 </div>
                 <h3 className="text-lg font-black text-rose-200">牌局陷入死局啦</h3>
                 <p className="mt-1 text-xs text-slate-300">
-                  剩余 {remainingTilesCount} 张牌已无可用配对，且洗牌次数已用完。
+                  {shufflesLeft > 0
+                    ? `剩余 ${remainingTilesCount} 张牌已形成单列叠放几何死局，无法通过洗牌解开。`
+                    : `剩余 ${remainingTilesCount} 张牌已无可用配对，且洗牌次数已用完。`}
                   小技巧：优先消除高层与边缘长列牌更容易通关哦！
                 </p>
-                <div className="mt-4 flex justify-center gap-2">
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {undoStack.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleUndo}
+                      className="px-btn px-4 py-2 text-xs"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                      悔棋退一步
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => startNewGame(layoutId)}
@@ -2655,8 +2710,7 @@ export function FurryMahjongMatchModal({
           {status === 'won' && victory && (
             <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
               <div
-                role="dialog"
-                aria-modal="true"
+                role="region"
                 aria-label="牌阵清空胜利结算"
                 className="px-modal w-full max-w-md p-5 text-center"
               >
@@ -2762,13 +2816,13 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Bottom Action & Rule Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-3 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2.5">
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:gap-1">
             <button
               type="button"
               onClick={handleHint}
               disabled={status !== 'playing'}
-              className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
+              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] disabled:cursor-not-allowed disabled:opacity-45"
               title="智能高亮一对可消牌 (快捷键 H)"
             >
               <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
@@ -2782,14 +2836,14 @@ export function FurryMahjongMatchModal({
               type="button"
               onClick={handleShuffle}
               disabled={(status !== 'playing' && status !== 'deadlock') || shufflesLeft <= 0}
-              className={`px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] disabled:cursor-not-allowed disabled:opacity-45 ${
                 isDeadlockWithShuffle ? 'px-btn-accent' : ''
               }`}
               title="保证有解地重新洗牌剩余牌面 (快捷键 S)"
             >
               <Shuffle className="h-3.5 w-3.5" />
-              <span>洗牌重排</span>
-              <span className="bg-[#0c251c]/65 px-1.5 font-mono text-[10px]">
+              <span>洗牌<span className="max-sm:hidden">重排</span></span>
+              <span className="bg-[#0c251c]/65 px-1.5 font-mono text-[10px] max-sm:px-1">
                 {shufflesLeft}/{MAX_SHUFFLES_PER_GAME}
               </span>
             </button>
@@ -2798,7 +2852,7 @@ export function FurryMahjongMatchModal({
               type="button"
               onClick={handleUndo}
               disabled={(status !== 'playing' && status !== 'deadlock') || undoStack.length === 0}
-              className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
+              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] disabled:cursor-not-allowed disabled:opacity-45"
               title="撤销上一步消除 (快捷键 Z)"
             >
               <Undo2 className="h-3.5 w-3.5" />
@@ -2811,7 +2865,7 @@ export function FurryMahjongMatchModal({
             <button
               type="button"
               onClick={() => startNewGame(layoutId)}
-              className="px-btn text-xs"
+              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px]"
               title="重新发牌 (快捷键 R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -2819,7 +2873,7 @@ export function FurryMahjongMatchModal({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-emerald-200/75">
+          <div className="flex items-center gap-2 text-[11px] text-emerald-200/75 max-sm:hidden">
             <span className="inline-block h-2.5 w-2.5 border border-amber-200 bg-[#fffdf7]" />
             <span>亮色牌 = 可选（无压顶且左或右空出）</span>
             <span className="hidden text-emerald-300/50 md:inline">|</span>

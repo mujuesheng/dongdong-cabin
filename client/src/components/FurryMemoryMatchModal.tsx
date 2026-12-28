@@ -891,11 +891,15 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   const scoreRef = useRef<number>(0);
   const peekTimerRef = useRef<number | null>(null);
   const peekCountdownRef = useRef<number | null>(null);
+  const peekActiveRef = useRef<boolean>(false);
+  const peekEndsAtRef = useRef<number | null>(null);
+  const peekRemainingMsRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const matchPulseTimerRef = useRef<number | null>(null);
   const feedbackSeqRef = useRef(0);
   const victorySettledRef = useRef(false);
-  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
+  const isPausedRef = useRef<boolean>(typeof document !== 'undefined' ? document.hidden : false);
+  const [isClockPaused, setIsClockPaused] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -938,6 +942,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       window.clearInterval(peekCountdownRef.current);
       peekCountdownRef.current = null;
     }
+    peekActiveRef.current = false;
+    peekEndsAtRef.current = null;
+    peekRemainingMsRef.current = null;
     if (feedbackTimerRef.current !== null) {
       window.clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = null;
@@ -1046,30 +1053,140 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
   useEffect(() => clearPendingTimers, [clearPendingTimers]);
 
-  // Pause elapsed time while tab is hidden
+  const finishPeek = useCallback(() => {
+    if (peekTimerRef.current !== null) {
+      window.clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+    }
+    if (peekCountdownRef.current !== null) {
+      window.clearInterval(peekCountdownRef.current);
+      peekCountdownRef.current = null;
+    }
+    peekActiveRef.current = false;
+    peekEndsAtRef.current = null;
+    peekRemainingMsRef.current = null;
+    busyRef.current = false;
+    setIsPeeking(false);
+    setPeekMsLeft(0);
+  }, []);
+
+  const startPeekTimers = useCallback(
+    (durationMs: number) => {
+      if (peekTimerRef.current !== null) {
+        window.clearTimeout(peekTimerRef.current);
+        peekTimerRef.current = null;
+      }
+      if (peekCountdownRef.current !== null) {
+        window.clearInterval(peekCountdownRef.current);
+        peekCountdownRef.current = null;
+      }
+      const safeMs = Math.max(0, Math.round(durationMs));
+      if (safeMs <= 0) {
+        finishPeek();
+        return;
+      }
+      peekActiveRef.current = true;
+      const endsAt = performance.now() + safeMs;
+      peekEndsAtRef.current = endsAt;
+      peekRemainingMsRef.current = null;
+      setPeekMsLeft(safeMs);
+
+      peekCountdownRef.current = window.setInterval(() => {
+        if (peekEndsAtRef.current === null) return;
+        const rem = Math.max(0, peekEndsAtRef.current - performance.now());
+        setPeekMsLeft(rem);
+        if (rem <= 0 && peekCountdownRef.current !== null) {
+          window.clearInterval(peekCountdownRef.current);
+          peekCountdownRef.current = null;
+        }
+      }, 80);
+
+      peekTimerRef.current = window.setTimeout(() => {
+        finishPeek();
+      }, safeMs);
+    },
+    [finishPeek]
+  );
+
+  const pausePeekIfActive = useCallback(() => {
+    if (!peekActiveRef.current || peekEndsAtRef.current === null) return;
+    const rem = Math.max(0, peekEndsAtRef.current - performance.now());
+    peekRemainingMsRef.current = rem;
+    peekEndsAtRef.current = null;
+    setPeekMsLeft(rem);
+    if (peekTimerRef.current !== null) {
+      window.clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+    }
+    if (peekCountdownRef.current !== null) {
+      window.clearInterval(peekCountdownRef.current);
+      peekCountdownRef.current = null;
+    }
+  }, []);
+
+  const resumePeekIfPaused = useCallback(() => {
+    if (!peekActiveRef.current || peekRemainingMsRef.current === null) return;
+    const rem = peekRemainingMsRef.current;
+    peekRemainingMsRef.current = null;
+    startPeekTimers(rem);
+  }, [startPeekTimers]);
+
+  // Pause elapsed time & active peek timer on tab hidden or window blur without double-pausing
   useEffect(() => {
     if (!open || status !== 'playing') {
-      setIsTabHidden(typeof document !== 'undefined' ? document.hidden : false);
+      isPausedRef.current = typeof document !== 'undefined' ? document.hidden : false;
+      setIsClockPaused(isPausedRef.current);
       return;
     }
-    const handleVisibilityChange = () => {
-      setIsTabHidden(document.hidden);
+
+    const pauseAll = () => {
+      if (isPausedRef.current) return;
+      isPausedRef.current = true;
+      setIsClockPaused(true);
+      pausePeekIfActive();
     };
-    setIsTabHidden(document.hidden);
+
+    const resumeAll = () => {
+      if (document.hidden) return;
+      if (!isPausedRef.current) return;
+      isPausedRef.current = false;
+      setIsClockPaused(false);
+      resumePeekIfPaused();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        pauseAll();
+      } else {
+        resumeAll();
+      }
+    };
+
+    if (document.hidden) {
+      pauseAll();
+    } else {
+      isPausedRef.current = false;
+      setIsClockPaused(false);
+    }
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', pauseAll);
+    window.addEventListener('focus', resumeAll);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', pauseAll);
+      window.removeEventListener('focus', resumeAll);
     };
-  }, [open, status]);
+  }, [open, status, pausePeekIfActive, resumePeekIfPaused]);
 
-  // Game clock ticking only while playing and tab is visible
+  // Game clock ticking only while playing and active (not hidden / blurred)
   useEffect(() => {
-    if (!open || status !== 'playing' || isTabHidden) return;
+    if (!open || status !== 'playing' || isClockPaused) return;
     const timer = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [open, status, isTabHidden]);
+  }, [open, status, isClockPaused]);
 
   const handleActivatePeek = useCallback(() => {
     if (status === 'won' || busyRef.current || isBusy || isPeeking || peekCharges <= 0) return;
@@ -1081,37 +1198,11 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     }
     setPeekCharges((c) => Math.max(0, c - 1));
     setIsPeeking(true);
-    setPeekMsLeft(PEEK_DURATION_MS);
     koiRef.current?.electricHit(0.38, 0.54, '#38bdf8', 10);
     showFeedback('sparkle', '星光透视发动！', '全牌显形 1.5 秒，快记下配对位置', 'cyan');
 
-    const startedAt = Date.now();
-    if (peekCountdownRef.current !== null) {
-      window.clearInterval(peekCountdownRef.current);
-    }
-    peekCountdownRef.current = window.setInterval(() => {
-      const rem = Math.max(0, PEEK_DURATION_MS - (Date.now() - startedAt));
-      setPeekMsLeft(rem);
-      if (rem <= 0 && peekCountdownRef.current !== null) {
-        window.clearInterval(peekCountdownRef.current);
-        peekCountdownRef.current = null;
-      }
-    }, 80);
-
-    if (peekTimerRef.current !== null) {
-      window.clearTimeout(peekTimerRef.current);
-    }
-    peekTimerRef.current = window.setTimeout(() => {
-      busyRef.current = false;
-      setIsPeeking(false);
-      setPeekMsLeft(0);
-      if (peekCountdownRef.current !== null) {
-        window.clearInterval(peekCountdownRef.current);
-        peekCountdownRef.current = null;
-      }
-      peekTimerRef.current = null;
-    }, PEEK_DURATION_MS);
-  }, [status, isBusy, isPeeking, peekCharges, showFeedback]);
+    startPeekTimers(PEEK_DURATION_MS);
+  }, [status, isBusy, isPeeking, peekCharges, showFeedback, startPeekTimers]);
 
   useEffect(() => {
     backdropDownRef.current = false;
@@ -1849,138 +1940,6 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                 );
               })}
             </div>
-
-            {/* Victory Celebration Overlay */}
-            {victory && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#18120c]/75 p-3">
-                <div className="px-modal fmm-toast-in w-full max-w-md p-4 sm:p-5 text-center text-[#3b210e]">
-                  <div className="flex items-center justify-center gap-1.5 mb-1">
-                    {[1, 2, 3].map((s) => (
-                      <PixelUiIcon
-                        key={s}
-                        name="star"
-                        size={26}
-                        className={
-                          victory.stars >= s
-                            ? 'scale-110 transition-transform'
-                            : 'opacity-25 grayscale'
-                        }
-                      />
-                    ))}
-                  </div>
-                  <h3 className="flex items-center justify-center gap-1.5 text-lg sm:text-xl font-extrabold text-[#3b210e]">
-                    <PixelUiIcon name={victory.difficulty.icon} size={18} />
-                    <span>{victory.difficulty.label} · 记忆通关！</span>
-                  </h3>
-                  <p className="text-xs text-[#754a26] mt-0.5">
-                    {victory.stars === 3
-                      ? '超凡像素记忆力！满分三星收入囊中！'
-                      : victory.stars === 2
-                        ? '表现出色！再快一点就能冲刺三星啦！'
-                        : '顺利通关！多用连击可赢更高积分与星级！'}
-                  </p>
-
-                  {/* Stats Summary Grid */}
-                  <div className="grid grid-cols-3 gap-2 mt-3">
-                    <div className="px-card px-2 py-2">
-                      <div className="text-[11px] text-[#754a26] font-semibold">通关用时</div>
-                      <div className="text-sm font-extrabold font-mono text-[#1e6b52]">
-                        {formatTime(victory.elapsedSec)}
-                      </div>
-                      {victory.isNewBestTime && (
-                        <div className="text-[11px] font-bold text-[#15803d]">新纪录!</div>
-                      )}
-                    </div>
-                    <div className="px-card px-2 py-2">
-                      <div className="text-[11px] text-[#754a26] font-semibold">翻牌步数</div>
-                      <div className="text-sm font-extrabold font-mono text-[#8c5a14]">
-                        {victory.moves} 步
-                      </div>
-                      <div className="text-[11px] text-[#754a26]">
-                        最高 {victory.maxStreak} 连击
-                      </div>
-                    </div>
-                    <div className="px-card px-2 py-2">
-                      <div className="text-[11px] text-[#754a26] font-semibold">本局总分</div>
-                      <div className="text-sm font-extrabold font-mono text-[#9a3412]">
-                        {victory.score}
-                      </div>
-                      {victory.isNewBestStars && (
-                        <div className="text-[11px] font-bold text-[#b45309]">星级提升!</div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Honey Coin Reward Breakdown */}
-                  <div className="mt-3 border-2 border-[#b88246] bg-[#fef3c7] px-3 py-2.5 text-left text-xs space-y-1 text-[#451a03]">
-                    <div className="flex items-center justify-between">
-                      <span>基础通关奖励</span>
-                      <span className="inline-flex items-center gap-1 font-bold text-[#8c5a14]">
-                        <span>+{victory.baseCoins}</span>
-                        <PixelUiIcon name="honey" size={12} />
-                      </span>
-                    </div>
-                    {victory.starBonusCoins > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span>{victory.stars} 星效率加成</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-[#8c5a14]">
-                          <span>+{victory.starBonusCoins}</span>
-                          <PixelUiIcon name="honey" size={12} />
-                        </span>
-                      </div>
-                    )}
-                    {victory.streakBonusCoins > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span>{victory.maxStreak} 连击倍率奖励</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-[#8c5a14]">
-                          <span>+{victory.streakBonusCoins}</span>
-                          <PixelUiIcon name="honey" size={12} />
-                        </span>
-                      </div>
-                    )}
-                    <div className="pt-1 border-t border-[#d4a36a] flex items-center justify-between font-extrabold text-sm text-[#6e450d]">
-                      <span>
-                        {victory.coinSaveFailed ? '存档写入失败（未入账）' : '已存入小镇钱包'}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span>{victory.coinSaveFailed ? '+0' : `+${victory.totalCoins}`}</span>
-                        <PixelUiIcon name="honey" size={14} />
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Next Actions */}
-                  <div className="mt-3.5 flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        startBoard(difficultyId);
-                      }}
-                      className="px-btn flex-1 py-2 text-xs sm:text-sm"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      再来一局
-                    </button>
-                    {difficultyId !== 'abyss' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          const nextOrder: DifficultyId[] = ['cozy', 'forest', 'starry', 'abyss'];
-                          const nextIdx = nextOrder.indexOf(difficultyId) + 1;
-                          startBoard(nextOrder[Math.min(nextIdx, nextOrder.length - 1)]);
-                        }}
-                        className="px-btn px-btn-accent flex-1 py-2 text-xs sm:text-sm"
-                      >
-                        <Crown className="w-4 h-4" />
-                        挑战下一难度
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Right HUD & Skill Panel */}
@@ -2181,6 +2140,138 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             </div>
           </div>
         </div>
+
+        {/* Victory Celebration Overlay (hoisted to outer modalRef so cozy 4x3 never clips on mobile) */}
+        {victory && (
+          <div className="absolute inset-0 z-30 flex items-start sm:items-center justify-center overflow-y-auto bg-[#18120c]/75 p-3">
+            <div className="px-modal fmm-toast-in my-auto w-full max-w-md p-4 sm:p-5 text-center text-[#3b210e]">
+              <div className="flex items-center justify-center gap-1.5 mb-1">
+                {[1, 2, 3].map((s) => (
+                  <PixelUiIcon
+                    key={s}
+                    name="star"
+                    size={26}
+                    className={
+                      victory.stars >= s
+                        ? 'scale-110 transition-transform'
+                        : 'opacity-25 grayscale'
+                    }
+                  />
+                ))}
+              </div>
+              <h3 className="flex items-center justify-center gap-1.5 text-lg sm:text-xl font-extrabold text-[#3b210e]">
+                <PixelUiIcon name={victory.difficulty.icon} size={18} />
+                <span>{victory.difficulty.label} · 记忆通关！</span>
+              </h3>
+              <p className="text-xs text-[#754a26] mt-0.5">
+                {victory.stars === 3
+                  ? '超凡像素记忆力！满分三星收入囊中！'
+                  : victory.stars === 2
+                    ? '表现出色！再快一点就能冲刺三星啦！'
+                    : '顺利通关！多用连击可赢更高积分与星级！'}
+              </p>
+
+              {/* Stats Summary Grid */}
+              <div className="grid grid-cols-3 gap-2 mt-3">
+                <div className="px-card px-2 py-2">
+                  <div className="text-[11px] text-[#754a26] font-semibold">通关用时</div>
+                  <div className="text-sm font-extrabold font-mono text-[#1e6b52]">
+                    {formatTime(victory.elapsedSec)}
+                  </div>
+                  {victory.isNewBestTime && (
+                    <div className="text-[11px] font-bold text-[#15803d]">新纪录!</div>
+                  )}
+                </div>
+                <div className="px-card px-2 py-2">
+                  <div className="text-[11px] text-[#754a26] font-semibold">翻牌步数</div>
+                  <div className="text-sm font-extrabold font-mono text-[#8c5a14]">
+                    {victory.moves} 步
+                  </div>
+                  <div className="text-[11px] text-[#754a26]">
+                    最高 {victory.maxStreak} 连击
+                  </div>
+                </div>
+                <div className="px-card px-2 py-2">
+                  <div className="text-[11px] text-[#754a26] font-semibold">本局总分</div>
+                  <div className="text-sm font-extrabold font-mono text-[#9a3412]">
+                    {victory.score}
+                  </div>
+                  {victory.isNewBestStars && (
+                    <div className="text-[11px] font-bold text-[#b45309]">星级提升!</div>
+                  )}
+                </div>
+              </div>
+
+              {/* Honey Coin Reward Breakdown */}
+              <div className="mt-3 border-2 border-[#b88246] bg-[#fef3c7] px-3 py-2.5 text-left text-xs space-y-1 text-[#451a03]">
+                <div className="flex items-center justify-between">
+                  <span>基础通关奖励</span>
+                  <span className="inline-flex items-center gap-1 font-bold text-[#8c5a14]">
+                    <span>+{victory.baseCoins}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                  </span>
+                </div>
+                {victory.starBonusCoins > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span>{victory.stars} 星效率加成</span>
+                    <span className="inline-flex items-center gap-1 font-bold text-[#8c5a14]">
+                      <span>+{victory.starBonusCoins}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                    </span>
+                  </div>
+                )}
+                {victory.streakBonusCoins > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span>{victory.maxStreak} 连击倍率奖励</span>
+                    <span className="inline-flex items-center gap-1 font-bold text-[#8c5a14]">
+                      <span>+{victory.streakBonusCoins}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                    </span>
+                  </div>
+                )}
+                <div className="pt-1 border-t border-[#d4a36a] flex items-center justify-between font-extrabold text-sm text-[#6e450d]">
+                  <span>
+                    {victory.coinSaveFailed ? '存档写入失败（未入账）' : '已存入小镇钱包'}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span>{victory.coinSaveFailed ? '+0' : `+${victory.totalCoins}`}</span>
+                    <PixelUiIcon name="honey" size={14} />
+                  </span>
+                </div>
+              </div>
+
+              {/* Next Actions */}
+              <div className="mt-3.5 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    startBoard(difficultyId);
+                  }}
+                  className="px-btn flex-1 py-2 text-xs sm:text-sm"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  再来一局
+                </button>
+                {difficultyId !== 'abyss' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      const nextOrder: DifficultyId[] = ['cozy', 'forest', 'starry', 'abyss'];
+                      const nextIdx = nextOrder.indexOf(difficultyId) + 1;
+                      startBoard(nextOrder[Math.min(nextIdx, nextOrder.length - 1)]);
+                    }}
+                    className="px-btn px-btn-accent flex-1 py-2 text-xs sm:text-sm"
+                  >
+                    <Crown className="w-4 h-4" />
+                    挑战下一难度
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

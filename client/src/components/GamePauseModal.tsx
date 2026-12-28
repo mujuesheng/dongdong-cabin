@@ -468,6 +468,12 @@ export function GamePauseModal({
           target.blur();
           return;
         }
+        if (cloudBusyRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          return;
+        }
         if (confirmDeleteSlot !== null) {
           e.preventDefault();
           e.stopPropagation();
@@ -562,6 +568,7 @@ export function GamePauseModal({
       const st = gpRef.current;
 
       if (!withinOpenGuard && snap.justPressed.start) {
+        if (cloudBusyRef.current) return;
         soundEngine.playClick();
         st.onResume();
         return;
@@ -574,12 +581,14 @@ export function GamePauseModal({
         if (exitModalFullscreenIfNeeded()) {
           return;
         }
+        if (cloudBusyRef.current) return;
         soundEngine.playClick();
         st.onResume();
         return;
       }
 
       if (snap.justPressed.lb || snap.justPressed.rb) {
+        if (cloudBusyRef.current) return;
         soundEngine.playClick();
         const curIdx = VIEW_TABS.findIndex((t) => t.id === st.view);
         const delta = snap.justPressed.rb ? 1 : -1;
@@ -610,6 +619,7 @@ export function GamePauseModal({
   if (!open) return null;
 
   const handleQuickSaveSnapshot = () => {
+    if (cloudBusyRef.current) return;
     const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
     refreshSlots();
     if (snap.persisted === false) {
@@ -622,6 +632,7 @@ export function GamePauseModal({
   };
 
   const handleSwitchSlot = (slotId: SaveSlotId) => {
+    if (cloudBusyRef.current) return;
     setConfirmDeleteSlot(null);
     const res = switchToSaveSlot(slotId);
     if (res.persisted === false) {
@@ -637,6 +648,7 @@ export function GamePauseModal({
   };
 
   const handleCreateSlot = (slotId: SaveSlotId) => {
+    if (cloudBusyRef.current) return;
     setConfirmDeleteSlot(null);
     const draft = newSlotNames[slotId]?.trim() || undefined;
     const res = createNewSaveInSlot(slotId, draft);
@@ -654,6 +666,7 @@ export function GamePauseModal({
   };
 
   const handleDuplicateSlot = (fromSlot: SaveSlotId) => {
+    if (cloudBusyRef.current) return;
     const targetSlotId =
       listSaveSlots({ readOnly: true }).find((s) => s.empty)?.slotId ?? null;
     if (!targetSlotId) {
@@ -675,6 +688,7 @@ export function GamePauseModal({
   };
 
   const handleConfirmDeleteSlot = (slotId: SaveSlotId) => {
+    if (cloudBusyRef.current) return;
     soundEngine.playClick();
     const deleted = deleteSaveSlot(slotId);
     setConfirmDeleteSlot(null);
@@ -820,6 +834,10 @@ export function GamePauseModal({
     <div
       className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-black/65"
       onMouseDown={(e) => {
+        if (cloudBusyRef.current) {
+          backdropDownRef.current = false;
+          return;
+        }
         backdropDownRef.current =
           e.button === 0 &&
           e.target === e.currentTarget &&
@@ -828,6 +846,7 @@ export function GamePauseModal({
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
+        if (cloudBusyRef.current) return;
         if (
           shouldClose &&
           e.target === e.currentTarget &&
@@ -883,12 +902,14 @@ export function GamePauseModal({
             )}
             <button
               type="button"
+              disabled={cloudSyncing || cloudPulling}
               aria-label="继续冒险"
               onClick={() => {
+                if (cloudBusyRef.current) return;
                 soundEngine.playClick();
                 onResume();
               }}
-              className="px-close text-xs font-black !text-[#fff9e6]"
+              className="px-close text-xs font-black !text-[#fff9e6] disabled:cursor-not-allowed disabled:opacity-50"
               style={{ color: '#fff9e6' }}
             >
               ×
@@ -901,6 +922,7 @@ export function GamePauseModal({
           role="tablist"
           aria-label="暂停菜单分页"
           onKeyDown={(e) => {
+            if (cloudBusyRef.current) return;
             if (e.altKey || e.ctrlKey || e.metaKey) return;
             const focusedTabIdx = tabButtonRefs.current.findIndex((btn) => btn === e.target);
             const curIdx =
@@ -938,16 +960,18 @@ export function GamePauseModal({
                 }}
                 type="button"
                 role="tab"
+                disabled={cloudSyncing || cloudPulling}
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
                 data-pause-tab={tab.id}
                 data-active={active ? 'true' : 'false'}
                 onClick={() => {
+                  if (cloudBusyRef.current) return;
                   soundEngine.playClick();
                   setConfirmDeleteSlot(null);
                   setView(tab.id);
                 }}
-                className="px-tab justify-center !px-1 !py-1.5 text-[11px] sm:!px-1.5"
+                className="px-tab justify-center !px-1 !py-1.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50 sm:!px-1.5"
               >
                 <span className="hidden shrink-0 sm:inline-flex">
                   <PixelUiIcon name={tab.icon} size={13} />
@@ -1018,20 +1042,23 @@ export function GamePauseModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
+                  disabled={cloudSyncing || cloudPulling}
                   onClick={handleQuickSaveSnapshot}
-                  className="px-touch-pill px-touch-honey flex items-center gap-1.5 !px-3 !py-1.5 text-xs font-black"
+                  className="px-touch-pill px-touch-honey flex items-center gap-1.5 !px-3 !py-1.5 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <PixelUiIcon name="save" size={14} />
                   <span>保存当前槽位 (存档 {activeSlotId})</span>
                 </button>
                 <button
                   type="button"
+                  disabled={cloudSyncing || cloudPulling}
                   onClick={() => {
+                    if (cloudBusyRef.current) return;
                     soundEngine.playClick();
                     saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
                     onOpenSaveBackup();
                   }}
-                  className="px-btn !min-h-[30px] !px-2.5 text-xs"
+                  className="px-btn !min-h-[30px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <PixelUiIcon name="backup" size={14} />
                   <span>跨设备同步码 / 备份</span>
@@ -1104,8 +1131,9 @@ export function GamePauseModal({
                             {!isActive ? (
                               <button
                                 type="button"
+                                disabled={cloudSyncing || cloudPulling}
                                 onClick={() => handleSwitchSlot(slot.slotId)}
-                                className="px-touch-pill px-touch-honey flex items-center gap-1 !px-2.5 !py-1 text-[11px] font-black"
+                                className="px-touch-pill px-touch-honey flex items-center gap-1 !px-2.5 !py-1 text-[11px] font-black disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <PixelUiIcon name="play" size={12} />
                                 <span>切换至此档</span>
@@ -1113,8 +1141,9 @@ export function GamePauseModal({
                             ) : (
                               <button
                                 type="button"
+                                disabled={cloudSyncing || cloudPulling}
                                 onClick={handleQuickSaveSnapshot}
-                                className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                                className="px-btn !min-h-[26px] !px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <PixelUiIcon name="check" size={12} />
                                 <span>刷新快照</span>
@@ -1124,8 +1153,9 @@ export function GamePauseModal({
                             {firstEmptySlotId !== null && (
                               <button
                                 type="button"
+                                disabled={cloudSyncing || cloudPulling}
                                 onClick={() => handleDuplicateSlot(slot.slotId)}
-                                className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                                className="px-btn !min-h-[26px] !px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <PixelUiIcon name="copy" size={12} />
                                 <span>复制到空槽</span>
@@ -1136,18 +1166,21 @@ export function GamePauseModal({
                               <>
                                 <button
                                   type="button"
+                                  disabled={cloudSyncing || cloudPulling}
                                   onClick={() => handleConfirmDeleteSlot(slot.slotId)}
-                                  className="px-touch-pill px-touch-carmine !px-2 !py-1 text-[11px] font-black"
+                                  className="px-touch-pill px-touch-carmine !px-2 !py-1 text-[11px] font-black disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   确认删除
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={cloudSyncing || cloudPulling}
                                   onClick={() => {
+                                    if (cloudBusyRef.current) return;
                                     soundEngine.playClick();
                                     setConfirmDeleteSlot(null);
                                   }}
-                                  className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                                  className="px-btn !min-h-[26px] !px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   取消
                                 </button>
@@ -1155,11 +1188,13 @@ export function GamePauseModal({
                             ) : (
                               <button
                                 type="button"
+                                disabled={cloudSyncing || cloudPulling}
                                 onClick={() => {
+                                  if (cloudBusyRef.current) return;
                                   soundEngine.playClick();
                                   setConfirmDeleteSlot(slot.slotId);
                                 }}
-                                className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                                className="px-btn !min-h-[26px] !px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <PixelUiIcon name="trash" size={12} />
                                 <span>删除</span>
@@ -1189,8 +1224,9 @@ export function GamePauseModal({
                           />
                           <button
                             type="button"
+                            disabled={cloudSyncing || cloudPulling}
                             onClick={() => handleCreateSlot(slot.slotId)}
-                            className="px-touch-pill px-touch-herb flex items-center gap-1 !px-3 !py-1 text-[11px] font-black"
+                            className="px-touch-pill px-touch-herb flex items-center gap-1 !px-3 !py-1 text-[11px] font-black disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <PixelUiIcon name="sparkle" size={12} />
                             <span>新建并切换</span>
@@ -1204,11 +1240,13 @@ export function GamePauseModal({
 
               <button
                 type="button"
+                disabled={cloudSyncing || cloudPulling}
                 onClick={() => {
+                  if (cloudBusyRef.current) return;
                   soundEngine.playClick();
                   setView('main');
                 }}
-                className="px-btn justify-center !py-1.5 text-xs"
+                className="px-btn justify-center !py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
               >
                 返回暂停主菜单 (Esc / B)
               </button>
@@ -1367,11 +1405,13 @@ export function GamePauseModal({
 
               <button
                 type="button"
+                disabled={cloudSyncing || cloudPulling}
                 onClick={() => {
+                  if (cloudBusyRef.current) return;
                   soundEngine.playClick();
                   setView('main');
                 }}
-                className="px-btn justify-center !py-1.5 text-xs"
+                className="px-btn justify-center !py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
               >
                 返回暂停主菜单 (Esc / B)
               </button>
@@ -1396,7 +1436,7 @@ export function GamePauseModal({
                   {TOWN_CONTROL_ROWS.map((row) => (
                     <div
                       key={row.action}
-                      className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-[#e2c28b] pb-1 last:border-b-0 last:pb-0"
+                      className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#e2c28b] pb-1.5 last:border-b-0 last:pb-0 sm:grid sm:grid-cols-[1fr_auto_auto] sm:gap-2 sm:pb-1"
                     >
                       <span className="font-black text-[#3b210e]">{row.action}</span>
                       <span className="border border-[#2a170b] bg-[#f7e7c5] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
@@ -1424,7 +1464,7 @@ export function GamePauseModal({
                   {dungeonControlRows.map((row) => (
                     <div
                       key={row.action}
-                      className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-[#e2c28b] pb-1 last:border-b-0 last:pb-0"
+                      className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#e2c28b] pb-1.5 last:border-b-0 last:pb-0 sm:grid sm:grid-cols-[1fr_auto_auto] sm:gap-2 sm:pb-1"
                     >
                       <span className="font-black text-[#3b210e]">{row.action}</span>
                       <span className="border border-[#2a170b] bg-[#f7e7c5] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">

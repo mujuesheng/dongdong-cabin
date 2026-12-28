@@ -2166,7 +2166,7 @@ export function FurryGaokaoAcademyModal({
                 {/* LEFT PANE: Editorial Textbook Lesson + Master Cheat Sheet */}
                 <section
                   ref={lessonScrollRef}
-                  className={`min-h-0 flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-4 sm:px-6 sm:py-5 ${
+                  className={`min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-4 sm:px-6 sm:py-5 ${
                     viewMode === 'split' ? 'lg:border-r lg:border-[#dfd6c5]' : ''
                   } ${
                     mobilePane === 'lesson'
@@ -2336,7 +2336,7 @@ export function FurryGaokaoAcademyModal({
 
                 {/* RIGHT PANE: Calm, Focused Practice Workbook with Sticky Answer Action Footer */}
                 <section
-                  className={`min-h-0 flex-1 flex-col overflow-hidden bg-[#faf6ee] ${
+                  className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#faf6ee] ${
                     mobilePane === 'quiz'
                       ? showQuizDesktop
                         ? 'flex'

@@ -1827,29 +1827,25 @@ export function spinGachapon(cost = 15): GachaSpinResult {
   }
 
   let coinsLeft = currentCoins;
-  if (safeCost > 0) {
-    const spendRes = tryAddTownHoneyCoins(-safeCost);
-    if (!spendRes.ok) {
+  const netCoinDelta = duplicateRefundCoins - safeCost;
+  if (netCoinDelta !== 0) {
+    const coinRes = tryAddTownHoneyCoins(netCoinDelta, {
+      skipArcadeMultiplier: true,
+    });
+    if (!coinRes.ok) {
       saveTownMeta(prevMetaSnapshot);
       return {
         ok: false,
-        coinsLeft: spendRes.coins,
+        coinsLeft: coinRes.coins,
         duplicateRefundCoins: 0,
         pityTriggered: null,
         gachaPityEpic: prevPityEpic,
         gachaPityLegendary: prevPityLegendary,
       };
     }
-    coinsLeft = spendRes.coins;
+    coinsLeft = coinRes.coins;
   }
-  let awardedDuplicateRefund = 0;
-  if (duplicateRefundCoins > 0) {
-    const refundRes = tryAddTownHoneyCoins(duplicateRefundCoins, {
-      skipArcadeMultiplier: true,
-    });
-    coinsLeft = refundRes.coins;
-    awardedDuplicateRefund = refundRes.ok ? refundRes.appliedDelta : 0;
-  }
+  const awardedDuplicateRefund = duplicateRefundCoins;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('dongdong:achievement-check'));
   }

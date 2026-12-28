@@ -458,6 +458,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setProgress(loadedProgress);
       setAiConfig(loadAiGraderConfig());
       setHoneyCoins(getTownHoneyCoins());
+      setReport(null);
+      setCoinReward(null);
+      setShowHint(false);
+      setShowSolution(false);
       setStorageError(null);
       setSessionGraded(0);
       setSessionPassed(0);
@@ -473,6 +477,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         setHoneyCoins(getTownHoneyCoins());
         setReport(null);
         setCoinReward(null);
+        setShowHint(false);
+        setShowSolution(false);
         setStorageError(null);
         setSessionGraded(0);
         setSessionPassed(0);
@@ -488,6 +494,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       activeSubmissionSeqRef.current += 1;
       gradingRef.current = false;
       setGrading(false);
+      setReport(null);
+      setCoinReward(null);
+      setShowHint(false);
+      setShowSolution(false);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -1656,7 +1666,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           )}
 
           {/* ---------------- RIGHT WORKSPACE: PRINTED MATH ANALYSIS WORKBOOK ---------------- */}
-          <main className="flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-2 space-y-3 [@media(max-height:540px)]:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:px-8 [[data-px-fullscreen=true]_&]:lg:py-5 [[data-px-fullscreen=true]_&]:lg:space-y-5">
+          <main className="min-w-0 flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-2 space-y-3 [@media(max-height:540px)]:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:px-8 [[data-px-fullscreen=true]_&]:lg:py-5 [[data-px-fullscreen=true]_&]:lg:space-y-5">
             {/* 0. Compact Chapter Challenge Progress Strip + Study Note */}
             <section className="border-b border-[#dfd6c5] pb-2.5 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1967,7 +1977,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 }`}
               >
                 {editorMode !== 'preview' && (
-                  <div className="flex flex-col border border-[#d8cebc] bg-[#fffdf8] focus-within:border-[#1e6b52] transition-colors">
+                  <div className="flex min-w-0 flex-col border border-[#d8cebc] bg-[#fffdf8] focus-within:border-[#1e6b52] transition-colors">
                     <div className="flex items-center justify-between border-b border-[#ebe3d4] bg-[#faf6ee] px-3 py-1 text-[11px] font-medium text-[#786c5c]">
                       <span>LaTeX 源码编辑</span>
                       <span className="tabular-nums">{currentDraft.length} 字符</span>
@@ -1990,7 +2000,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 )}
 
                 {editorMode !== 'edit' && (
-                  <div className="flex flex-col min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] border border-[#d8cebc] bg-[#fffdf8]">
+                  <div className="flex min-w-0 flex-col min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] border border-[#d8cebc] bg-[#fffdf8]">
                     <div className="flex items-center justify-between border-b border-[#ebe3d4] bg-[#faf6ee] px-3 py-1 text-[11px] font-medium text-[#786c5c]">
                       <span>实时 KaTeX 渲染预览</span>
                       <span

@@ -1401,5 +1401,8 @@ export function getDailyQuestReadyCount(now: Date = new Date()): number {
   const todayKey = getTodayDateKey(now);
   const record = loadOrCreateTodayRecord(todayKey, now, true);
   const { baseline: live, todayLoopPillars } = readLiveCounters(todayKey, now);
-  return buildBoardState(record, live, todayLoopPillars, now).readyToClaimCount;
+  return (
+    buildBoardState(record, live, todayLoopPillars, now).readyToClaimCount +
+    getDailyLoopStreakSummary(now).claimableTiers.length
+  );
 }

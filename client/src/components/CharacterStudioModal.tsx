@@ -749,18 +749,30 @@ export function CharacterStudioModal({
     };
   }, []);
 
-  const normalizeEmptyPetName = useCallback(() => {
-    if (!pet.name.trim()) {
-      const fallbackMeta =
-        PET_SPECIES_OPTIONS.find((p) => p.id === pet.species) ?? PET_SPECIES_OPTIONS[0];
-      onChangePet({ ...pet, name: fallbackMeta.defaultName });
+  const normalizeCharacterNickname = useCallback(() => {
+    if (isSpeciesNicknameLocked(character.species)) return;
+    const trimmed = character.nickname.trim();
+    const normalized = trimmed || DEFAULT_CHARACTER_NAMES[character.species];
+    if (normalized !== character.nickname) {
+      onChangeCharacter(updateSpeciesNickname(character, normalized));
+    }
+  }, [character, onChangeCharacter]);
+
+  const normalizePetName = useCallback(() => {
+    const trimmed = pet.name.trim();
+    const fallbackMeta =
+      PET_SPECIES_OPTIONS.find((p) => p.id === pet.species) ?? PET_SPECIES_OPTIONS[0];
+    const normalized = trimmed || fallbackMeta.defaultName;
+    if (normalized !== pet.name) {
+      onChangePet({ ...pet, name: normalized });
     }
   }, [onChangePet, pet]);
 
   const handleCloseModal = useCallback(() => {
-    normalizeEmptyPetName();
+    normalizeCharacterNickname();
+    normalizePetName();
     onClose();
-  }, [normalizeEmptyPetName, onClose]);
+  }, [normalizeCharacterNickname, normalizePetName, onClose]);
 
   // Fullscreen-first Escape key dismissal (blurs focused inputs inside modal first so typing is never interrupted)
   useEffect(() => {
@@ -1169,6 +1181,8 @@ export function CharacterStudioModal({
               data-active={tab === 'character' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
+                normalizeCharacterNickname();
+                normalizePetName();
                 setTab('character');
               }}
               title="像素小人"
@@ -1185,6 +1199,8 @@ export function CharacterStudioModal({
               data-active={tab === 'pet' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
+                normalizeCharacterNickname();
+                normalizePetName();
                 setTab('pet');
               }}
               title="宠物屋"
@@ -1215,7 +1231,7 @@ export function CharacterStudioModal({
             <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
               <div className="min-w-0 space-y-1 pb-2 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [&_canvas]:h-24 [&_canvas]:w-[86px] lg:[&_canvas]:h-28 lg:[&_canvas]:w-24 [@media(max-height:660px)]:[&_canvas]:h-20 [@media(max-height:660px)]:[&_canvas]:w-[72px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-60 [[data-px-fullscreen=true]_&_canvas]:!w-56">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [&_canvas]:h-24 [&_canvas]:w-[85px] lg:[&_canvas]:h-[108px] lg:[&_canvas]:w-24 [@media(max-height:660px)]:[&_canvas]:h-[81px] [@media(max-height:660px)]:[&_canvas]:w-[72px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-[252px] [[data-px-fullscreen=true]_&_canvas]:!w-56">
                   <div className="px-plate mb-0.5 max-w-full truncate !py-0.5 text-xs [[data-px-fullscreen=true]_&]:mb-1.5">
                     {isSpeciesNicknameLocked(character.species)
                       ? resolveSpeciesNickname(character.species, character.speciesNicknames)
@@ -1257,13 +1273,7 @@ export function CharacterStudioModal({
                           onChange={(e) =>
                             onChangeCharacter(updateSpeciesNickname(character, e.target.value))
                           }
-                          onBlur={() => {
-                            if (!character.nickname.trim()) {
-                              onChangeCharacter(
-                                updateSpeciesNickname(character, DEFAULT_CHARACTER_NAMES[character.species])
-                              );
-                            }
-                          }}
+                          onBlur={normalizeCharacterNickname}
                           placeholder={`默认名：${DEFAULT_CHARACTER_NAMES[character.species]}`}
                           maxLength={18}
                           className="w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-1 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)] [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5"
@@ -1518,7 +1528,7 @@ export function CharacterStudioModal({
                         {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
                       </span>
                     </div>
-                    <div className="mt-1.5 grid max-h-[212px] grid-cols-2 gap-1.5 overflow-y-auto pb-1.5 pr-1 sm:grid-cols-3 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
+                    <div className="mt-1.5 grid max-h-[212px] grid-cols-2 gap-1.5 overflow-y-auto pb-1.5 pr-1 sm:grid-cols-3 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:gap-2 md:[[data-px-fullscreen=true]_&]:grid-cols-4 lg:[[data-px-fullscreen=true]_&]:grid-cols-5 xl:[[data-px-fullscreen=true]_&]:grid-cols-6">
                       {SPECIES_OPTIONS.map((sp) => {
                         const spProfile = SPECIES_PROFILES[sp.id];
                         const active = character.species === sp.id;
@@ -1658,7 +1668,7 @@ export function CharacterStudioModal({
                     type="text"
                     value={pet.name}
                     onChange={(e) => onChangePet({ ...pet, name: e.target.value })}
-                    onBlur={normalizeEmptyPetName}
+                    onBlur={normalizePetName}
                     placeholder="给宠物起个名字..."
                     maxLength={12}
                     className="mt-1.5 w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"

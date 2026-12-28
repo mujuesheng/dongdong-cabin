@@ -538,7 +538,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const [elapsedMs, setElapsedMs] = useState(0);
   const startTimeRef = useRef<number | null>(null);
   const elapsedBeforePauseRef = useRef<number>(0);
-  const hiddenAtRef = useRef<number | null>(null);
+  const pausedAtRef = useRef<number | null>(null);
   const victorySettledRef = useRef(false);
   const revealBatchRef = useRef(0);
 
@@ -562,8 +562,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const modalCardRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const boardStageRef = useRef<HTMLDivElement | null>(null);
+  const boardFrameRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 860, h: 360 });
+  const [isNarrowViewport, setIsNarrowViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
 
   const getCellOverlayPoint = useCallback(
     (row: number, col: number) => {
@@ -616,10 +620,10 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   }, []);
 
   const resetGame = useCallback(
-    (targetDiffId: DifficultyId = difficultyId) => {
+    (targetDiffId: DifficultyId = difficultyIdRef.current) => {
       clearAllTimers();
       victorySettledRef.current = false;
-      hiddenAtRef.current = null;
+      pausedAtRef.current = null;
       const target = DIFFICULTY_MAP[targetDiffId];
       setDifficultyId(targetDiffId);
       setBoard(createEmptyBoard(target.rows, target.cols));
@@ -638,16 +642,24 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       setIsNewRecord(false);
       setStatusTip(null);
       setCoins(getTownHoneyCoins());
+      if (boardFrameRef.current) {
+        boardFrameRef.current.scrollLeft = 0;
+        boardFrameRef.current.scrollTop = 0;
+      }
     },
-    [clearAllTimers, difficultyId]
+    [clearAllTimers]
   );
 
-  // Sync wallet & best records whenever modal opens or save slot changes
+  // Sync wallet & best records whenever modal opens
   useEffect(() => {
     backdropDownRef.current = false;
     if (!open) return;
     setCoins(getTownHoneyCoins());
     setBestTimes(loadBestTimes());
+  }, [open]);
+
+  // Unconditionally reset board & clock when active save slot changes (even while modal is closed)
+  useEffect(() => {
     const handleSaveSlotChanged = () => {
       setBestTimes(loadBestTimes());
       resetGame(difficultyIdRef.current);
@@ -656,7 +668,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, resetGame]);
+  }, [resetGame]);
 
   // Global mouseup guard so mascot never gets stuck in "tense" face
   useEffect(() => {
@@ -680,14 +692,18 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       if (rect.width > 120 && rect.height > 120) {
         setStageSize({ w: rect.width, h: rect.height });
       }
+      setIsNarrowViewport(window.innerWidth < 640);
     };
     measure();
+    window.addEventListener('resize', measure);
     if (typeof ResizeObserver !== 'undefined') {
       const obs = new ResizeObserver(measure);
       obs.observe(el);
-      return () => obs.disconnect();
+      return () => {
+        obs.disconnect();
+        window.removeEventListener('resize', measure);
+      };
     }
-    window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [open]);
 
@@ -747,48 +763,65 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose, resetGame, status]);
 
-  // High-precision game timer while playing & modal is open; pauses cleanly when closed or tab hidden
+  // High-precision game timer while playing & modal is open; pauses cleanly on tab hidden or window blur
   useEffect(() => {
     if (!open || status !== 'playing') {
       if (startTimeRef.current !== null) {
-        const endRef = hiddenAtRef.current ?? performance.now();
+        const endRef = pausedAtRef.current ?? performance.now();
         const accumulated =
           elapsedBeforePauseRef.current + Math.max(0, endRef - startTimeRef.current);
         elapsedBeforePauseRef.current = accumulated;
         startTimeRef.current = null;
         setElapsedMs(accumulated);
       }
-      hiddenAtRef.current = null;
+      pausedAtRef.current = null;
       return;
     }
     if (startTimeRef.current === null) {
       startTimeRef.current = performance.now();
     }
-    if (document.hidden && hiddenAtRef.current === null) {
-      hiddenAtRef.current = performance.now();
+    if (document.hidden && pausedAtRef.current === null) {
+      pausedAtRef.current = performance.now();
     }
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        if (hiddenAtRef.current === null) {
-          hiddenAtRef.current = performance.now();
-        }
-      } else if (hiddenAtRef.current !== null) {
-        const hiddenDur = Math.max(0, performance.now() - hiddenAtRef.current);
-        hiddenAtRef.current = null;
+
+    const pauseClock = () => {
+      if (pausedAtRef.current === null) {
+        pausedAtRef.current = performance.now();
+      }
+    };
+
+    const resumeClock = () => {
+      if (document.hidden) return;
+      if (pausedAtRef.current !== null) {
+        const pausedDur = Math.max(0, performance.now() - pausedAtRef.current);
+        pausedAtRef.current = null;
         if (startTimeRef.current !== null) {
-          startTimeRef.current += hiddenDur;
+          startTimeRef.current += pausedDur;
         }
       }
     };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        pauseClock();
+      } else {
+        resumeClock();
+      }
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', pauseClock);
+    window.addEventListener('focus', resumeClock);
     const timer = window.setInterval(() => {
-      if (document.hidden || hiddenAtRef.current !== null) return;
+      if (document.hidden || pausedAtRef.current !== null) return;
       if (startTimeRef.current !== null) {
         setElapsedMs(elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current));
       }
     }, 100);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', pauseClock);
+      window.removeEventListener('focus', resumeClock);
       window.clearInterval(timer);
     };
   }, [open, status]);
@@ -833,8 +866,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     return { flaggedCount: flags, revealedSafeCount: safe, chordReadyKeys: chordReady };
   }, [board, status]);
 
-  // Responsive dynamic cell size so all 4 difficulties fit 1280x610 zero-scroll & scale up in fullscreen
-  const dynamicCellPx = useMemo(() => {
+  // Responsive dynamic cell size so all 4 difficulties fit 1280x610 zero-scroll & stay touch-friendly on mobile
+  const { dynamicCellPx, gridOverflowsX } = useMemo(() => {
     const gap = 2;
     const padAllowanceW = 30;
     const padAllowanceH = 26;
@@ -843,8 +876,15 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     const maxByW = Math.floor((availW - (config.cols - 1) * gap) / config.cols);
     const maxByH = Math.floor((availH - (config.rows - 1) * gap) / config.rows);
     const upperCap = Math.min(48, config.cellSizePx + 14);
-    return Math.max(17, Math.min(upperCap, maxByW, maxByH));
-  }, [config.cellSizePx, config.cols, config.rows, stageSize.h, stageSize.w]);
+    const fitted = Math.min(upperCap, maxByW, maxByH);
+    const minCell = isNarrowViewport ? 24 : 17;
+    const cellPx = Math.max(minCell, fitted);
+    const gridTotalW = config.cols * cellPx + (config.cols - 1) * gap + 12;
+    return {
+      dynamicCellPx: cellPx,
+      gridOverflowsX: isNarrowViewport && gridTotalW > availW,
+    };
+  }, [config.cellSizePx, config.cols, config.rows, isNarrowViewport, stageSize.h, stageSize.w]);
 
   const totalSafeCells = config.rows * config.cols - config.mines;
   const remainingMines = config.mines - flaggedCount;
@@ -858,14 +898,14 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       if (victorySettledRef.current) return;
       victorySettledRef.current = true;
       finalizeWinBoard(nextBoard);
-      const endRef = hiddenAtRef.current ?? performance.now();
+      const endRef = pausedAtRef.current ?? performance.now();
       const finalMs =
         startTimeRef.current !== null
           ? elapsedBeforePauseRef.current + Math.max(0, endRef - startTimeRef.current)
           : elapsedBeforePauseRef.current || elapsedMs;
       elapsedBeforePauseRef.current = finalMs;
       startTimeRef.current = null;
-      hiddenAtRef.current = null;
+      pausedAtRef.current = null;
       const finalSec = Math.max(0.1, Math.round(finalMs / 100) / 10);
       setElapsedMs(finalMs);
       setStatus('won');
@@ -906,10 +946,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     (nextBoard: CellState[][], hitRow: number, hitCol: number) => {
       finalizeLossBoard(nextBoard);
       if (startTimeRef.current !== null) {
+        const endRef = pausedAtRef.current ?? performance.now();
         const finalMs =
-          elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current);
+          elapsedBeforePauseRef.current + Math.max(0, endRef - startTimeRef.current);
         elapsedBeforePauseRef.current = finalMs;
         startTimeRef.current = null;
+        pausedAtRef.current = null;
         setElapsedMs(finalMs);
       }
       setStatus('lost');
@@ -1691,19 +1733,29 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             </div>
           </div>
 
-          {/* Responsive Zero-Scroll Pixel Board Stage */}
+          {/* Subtle Mobile-Only Horizontal Scroll Hint when Hard/Nightmare overflows <sm */}
+          {gridOverflowsX && (
+            <div className="flex shrink-0 items-center justify-center sm:hidden">
+              <span className="inline-flex items-center gap-1 border border-[#c89454] bg-[#fff5d6] px-2 py-0.5 text-[10px] font-extrabold text-[#6b3e1b]">
+                <span>← 左右滑动查看全盘 →</span>
+              </span>
+            </div>
+          )}
+
+          {/* Responsive Zero-Scroll Desktop / Scrollable Mobile Pixel Board Stage */}
           <div
             ref={boardStageRef}
             className="relative flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden"
           >
             <div
+              ref={boardFrameRef}
               key={boardShakeTick}
-              className={`flex h-full w-full items-center justify-center overflow-hidden border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-2 lg:[[data-px-fullscreen=true]_&]:p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_3px_0_0_rgba(40,20,8,0.4)] ${
+              className={`flex h-full w-full overflow-auto touch-pan-x touch-pan-y border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-2 lg:[[data-px-fullscreen=true]_&]:p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_3px_0_0_rgba(40,20,8,0.4)] ${
                 status === 'lost' ? 'ms-board-shake' : ''
               }`}
               onContextMenu={(e) => e.preventDefault()}
             >
-              <div className="flex items-center justify-center">
+              <div className="m-auto flex shrink-0 items-center justify-center">
                 <div
                   ref={gridRef}
                   className="grid select-none border-2 border-black/45 bg-black/35 p-1"

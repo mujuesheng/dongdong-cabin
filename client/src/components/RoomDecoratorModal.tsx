@@ -557,10 +557,12 @@ export function RoomDecoratorModal({
     >
       {isPeekPreview && (
         <div
-          className="fixed bottom-5 left-1/2 z-[75] flex -translate-x-1/2 items-center gap-2 border-2 border-[#2a170b] bg-[#fae094] px-3 py-1.5 text-xs font-black text-[#2a170b] shadow-[3px_3px_0_0_#2a170b]"
+          className="fixed bottom-5 left-1/2 z-[75] flex max-w-[calc(100vw-20px)] -translate-x-1/2 items-center gap-2 border-2 border-[#2a170b] bg-[#fae094] px-3 py-1.5 text-xs font-black text-[#2a170b] shadow-[3px_3px_0_0_#2a170b]"
         >
           <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="whitespace-nowrap">透视预览中 · 实时欣赏小屋</span>
+          <span className="min-w-0 truncate whitespace-nowrap">
+            透视预览中<span className="hidden sm:inline"> · 实时欣赏小屋</span>
+          </span>
           <button
             ref={exitPeekBtnRef}
             type="button"
@@ -568,7 +570,7 @@ export function RoomDecoratorModal({
               soundEngine.playClick();
               setIsPeekPreview(false);
             }}
-            className="px-btn px-btn-accent !min-h-[24px] !px-2.5 !py-0.5 text-[11px]"
+            className="px-btn px-btn-accent shrink-0 !min-h-[24px] !px-2.5 !py-0.5 text-[11px]"
           >
             <PixelUiIcon name="decor" size={12} />
             <span>返回装修</span>

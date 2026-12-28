@@ -487,6 +487,7 @@ export function TownPassportModal({
     window.addEventListener('dongdong:equipped-title-changed', handleRefresh);
     window.addEventListener('dongdong:coins-changed', handleRefresh);
     window.addEventListener('dongdong:photo-album-changed', handleRefresh);
+    window.addEventListener('dongdong:pet-bond-changed', handleRefresh);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
     window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
@@ -504,6 +505,7 @@ export function TownPassportModal({
       );
       window.removeEventListener('dongdong:coins-changed', handleRefresh);
       window.removeEventListener('dongdong:photo-album-changed', handleRefresh);
+      window.removeEventListener('dongdong:pet-bond-changed', handleRefresh);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
@@ -1237,7 +1239,7 @@ export function TownPassportModal({
                 <PixelUiIcon name="heart" size={12} />
                 <span className="truncate">萌宠 Lv.{profile.petLevel}</span>
               </div>
-              <div className="mt-1 text-[11px]">按 ESC 或 J 合上手账</div>
+              <div className="mt-1 text-[11px] [@media(pointer:coarse)]:!hidden">按 ESC 或 J 合上手账</div>
             </div>
           </aside>
           </div>
@@ -3463,10 +3465,10 @@ export function TownPassportModal({
 
         {/* ==================== Slim Esc Fullscreen Footer Hint ==================== */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-2.5 py-1 text-[11px] font-bold text-[#f6deb4] sm:px-4">
-          <span className="truncate sm:hidden">
+          <span className="truncate sm:hidden [@media(pointer:coarse)]:!inline">
             冒险者手账实时同步 · 左右滑动切换目录
           </span>
-          <span className="hidden truncate sm:inline">
+          <span className="hidden truncate sm:inline [@media(pointer:coarse)]:!hidden">
             冒险者手账实时同步 · Alt + Enter 弹窗全屏 · Esc 退出全屏 / 关闭
           </span>
         </div>

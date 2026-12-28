@@ -147,6 +147,7 @@ const SHARED_TOUCH_PREF_KEY = 'dongdong_touch_controls_enabled_v1';
 
 function isFinePointerNonTouchDesktop(): boolean {
   if (typeof window === 'undefined') return false;
+  if (window.innerWidth < 768) return false;
   const isCoarse =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse)').matches;

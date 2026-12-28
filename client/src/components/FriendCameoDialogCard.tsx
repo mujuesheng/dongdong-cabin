@@ -268,7 +268,14 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
             </p>
 
             <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold text-[#8c5a2b]">
-              <span>点击对话框或按 Space 继续 · ESC 关闭</span>
+              <span>
+                <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">
+                  点击对话框或按 Space 继续 · ESC 关闭
+                </span>
+                <span className="md:hidden [@media(pointer:coarse)]:!inline">
+                  轻触对话框继续
+                </span>
+              </span>
               <button
                 ref={advanceBtnRef}
                 type="button"

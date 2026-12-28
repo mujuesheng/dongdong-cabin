@@ -2128,7 +2128,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         {/* Main Content Grid */}
         <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-start sm:justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* Left: Dedicated Status Bar + Handcrafted 15x15 Wooden-Starlight Goban */}
-          <div className="flex-1 min-w-0 min-h-[330px] max-h-[330px] sm:min-h-0 sm:max-h-none shrink-0 sm:shrink flex flex-col gap-1.5">
+          <div className="flex-1 min-w-0 min-h-[370px] max-h-[370px] sm:min-h-0 sm:max-h-none shrink-0 sm:shrink flex flex-col gap-1.5">
             {/* Compact Status Bar Placed Strictly Outside Board Canvas (Never Occludes Rows 12-15) */}
             <div className="shrink-0 flex items-center justify-center">
               <div className="inline-flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-3 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
@@ -2164,7 +2164,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               </div>
             </div>
 
-            <div className="px-arcade-stage min-h-[296px] max-h-[296px] sm:min-h-0 sm:max-h-none">
+            <div className="px-arcade-stage min-h-[336px] max-h-[336px] sm:min-h-0 sm:max-h-none">
               <div
                 className="px-arcade-frame p-1.5 [[data-px-fullscreen=true]_&]:p-2 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
                 style={{ ['--px-aspect' as string]: '1' }}
@@ -2174,14 +2174,15 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   className={`w-full h-full block select-none touch-manipulation ${
                     isPlayerTurn ? 'cursor-pointer' : 'cursor-default'
                   }`}
-                  onMouseMove={(e) => {
+                  onPointerMove={(e) => {
+                    if (e.pointerType !== 'mouse') return;
                     if (!isPlayerTurn) {
                       hoverCellRef.current = null;
                       return;
                     }
                     hoverCellRef.current = getCellFromPointer(e.clientX, e.clientY);
                   }}
-                  onMouseLeave={() => {
+                  onPointerLeave={() => {
                     hoverCellRef.current = null;
                   }}
                   onClick={(e) => {

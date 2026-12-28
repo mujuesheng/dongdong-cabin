@@ -3372,7 +3372,7 @@ export function FurryArcheryModal({
                     <PixelUiIcon name="bow" size={11} />
                     <span>{hud.bullseyes}</span>
                     <span className="text-[10px] font-normal text-slate-400">
-                      (最{best.bestBullseyes})
+                      (最高 {best.bestBullseyes})
                     </span>
                   </div>
                 </div>

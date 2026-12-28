@@ -439,7 +439,17 @@ export function loadPetBondState(): PetBondState {
   }
 }
 
-export function trySavePetBondState(state: PetBondState): { ok: boolean; state: PetBondState } {
+export interface SavePetBondOptions {
+  markExplored?: boolean;
+  emitEvent?: boolean;
+}
+
+export function trySavePetBondState(
+  state: PetBondState,
+  options?: SavePetBondOptions
+): { ok: boolean; state: PetBondState } {
+  const markExplored = options?.markExplored ?? true;
+  const emitEvent = options?.emitEvent ?? true;
   const safeXp = toSafeNonNegInt(state.xp, 0);
   const levelInfo = getPetLevelInfo(safeXp);
   const sanitized: PetBondState = {
@@ -467,12 +477,13 @@ export function trySavePetBondState(state: PetBondState): { ok: boolean; state: 
       JSON.stringify(sanitized)
     );
     if (
-      sanitized.feedsCount + sanitized.brushesCount + sanitized.playsCount > 0 ||
-      sanitized.xp > 0
+      markExplored &&
+      (sanitized.feedsCount + sanitized.brushesCount + sanitized.playsCount > 0 ||
+        sanitized.xp > 0)
     ) {
       markExplorationDone('pet');
     }
-    if (typeof window !== 'undefined') {
+    if (emitEvent && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
       window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
     }
@@ -593,26 +604,29 @@ export function performPetCareAction(
     ? todayKey
     : (currentState.lastBrushDate ?? '');
 
-  const saveRes = trySavePetBondState({
-    xp: nextXp,
-    level: nextLevelInfo.level,
-    feedsCount:
-      action.category === 'treat'
-        ? currentState.feedsCount + 1
-        : currentState.feedsCount,
-    brushesCount:
-      action.category === 'brush'
-        ? currentState.brushesCount + 1
-        : currentState.brushesCount,
-    playsCount: currentState.playsCount,
-    lastFreeBrushDate: usedDailyFreeBrush
-      ? todayKey
-      : currentState.lastFreeBrushDate,
-    dailyBrushXpCount: nextDailyBrushXpCount,
-    lastBrushDate: nextLastBrushDate,
-    lastCareDate: todayKey,
-    mood: nextMood,
-  });
+  const saveRes = trySavePetBondState(
+    {
+      xp: nextXp,
+      level: nextLevelInfo.level,
+      feedsCount:
+        action.category === 'treat'
+          ? currentState.feedsCount + 1
+          : currentState.feedsCount,
+      brushesCount:
+        action.category === 'brush'
+          ? currentState.brushesCount + 1
+          : currentState.brushesCount,
+      playsCount: currentState.playsCount,
+      lastFreeBrushDate: usedDailyFreeBrush
+        ? todayKey
+        : currentState.lastFreeBrushDate,
+      dailyBrushXpCount: nextDailyBrushXpCount,
+      lastBrushDate: nextLastBrushDate,
+      lastCareDate: todayKey,
+      mood: nextMood,
+    },
+    { markExplored: false, emitEvent: false }
+  );
   if (!saveRes.ok) {
     return {
       ok: false,
@@ -635,7 +649,7 @@ export function performPetCareAction(
   if (action.cost > 0) {
     const spendRes = tryAddTownHoneyCoins(-action.cost, { skipArcadeMultiplier: true });
     if (!spendRes.ok) {
-      trySavePetBondState(currentState);
+      trySavePetBondState(currentState, { markExplored: false, emitEvent: false });
       return {
         ok: false,
         reason: 'save_failed',
@@ -657,7 +671,7 @@ export function performPetCareAction(
   if (levelUpGiftCoins > 0) {
     const credit = tryAddTownHoneyCoins(levelUpGiftCoins, { skipArcadeMultiplier: true });
     if (!credit.ok) {
-      trySavePetBondState(currentState);
+      trySavePetBondState(currentState, { markExplored: false, emitEvent: false });
       if (action.cost > 0) {
         tryAddTownHoneyCoins(action.cost, { skipArcadeMultiplier: true });
       }
@@ -678,6 +692,17 @@ export function performPetCareAction(
         reactionLine: '升级礼盒存档写入失败，已撤回本次操作，请稍后重试～',
       };
     }
+  }
+
+  if (
+    saveRes.state.feedsCount + saveRes.state.brushesCount + saveRes.state.playsCount > 0 ||
+    saveRes.state.xp > 0
+  ) {
+    markExplorationDone('pet');
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+    window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
   }
 
   const baseReaction = pickRandom(action.reactions);
@@ -1039,22 +1064,59 @@ export function performPetTrick(
   const reactionLine = pickRandom(trick.reactions);
 
   if (alreadyPracticedToday) {
-    savePetTricksState({
+    const tricksSaved = savePetTricksState({
       lastPracticedDateByTrick: tricksState.lastPracticedDateByTrick,
       totalPerformances: tricksState.totalPerformances + 1,
     });
-    const nextState = savePetBondState({
+    if (!tricksSaved) {
+      return {
+        ok: false,
+        reason: 'save_failed',
+        trick,
+        gainedXp: 0,
+        alreadyPracticedToday: true,
+        message: '存档写入失败，请稍后重试～',
+        state: currentState,
+        levelInfo: currentLevelInfo,
+        prevLevel: currentLevelInfo.level,
+        leveledUp: false,
+        levelsGained: 0,
+        levelUpGiftCoins: 0,
+        coinsLeft: getTownHoneyCoins(),
+        moodBoosted: false,
+      };
+    }
+    const bondSave = trySavePetBondState({
       ...currentState,
       playsCount: currentState.playsCount + 1,
       lastCareDate: todayKey,
     });
+    if (!bondSave.ok) {
+      savePetTricksState(tricksState);
+      return {
+        ok: false,
+        reason: 'save_failed',
+        trick,
+        gainedXp: 0,
+        alreadyPracticedToday: true,
+        message: '存档写入失败，请稍后重试～',
+        state: currentState,
+        levelInfo: currentLevelInfo,
+        prevLevel: currentLevelInfo.level,
+        leveledUp: false,
+        levelsGained: 0,
+        levelUpGiftCoins: 0,
+        coinsLeft: getTownHoneyCoins(),
+        moodBoosted: false,
+      };
+    }
     return {
       ok: true,
       trick,
       gainedXp: 0,
       alreadyPracticedToday: true,
       message: reactionLine,
-      state: nextState,
+      state: bondSave.state,
       levelInfo: currentLevelInfo,
       prevLevel: currentLevelInfo.level,
       leveledUp: false,
@@ -1110,14 +1172,17 @@ export function performPetTrick(
     };
   }
 
-  const bondSave = trySavePetBondState({
-    ...currentState,
-    xp: nextXp,
-    level: nextLevelInfo.level,
-    playsCount: currentState.playsCount + 1,
-    lastCareDate: todayKey,
-    mood: nextMood,
-  });
+  const bondSave = trySavePetBondState(
+    {
+      ...currentState,
+      xp: nextXp,
+      level: nextLevelInfo.level,
+      playsCount: currentState.playsCount + 1,
+      lastCareDate: todayKey,
+      mood: nextMood,
+    },
+    { markExplored: false, emitEvent: false }
+  );
   if (!bondSave.ok) {
     savePetTricksState(tricksState);
     return {
@@ -1141,7 +1206,7 @@ export function performPetTrick(
   if (levelUpGiftCoins > 0) {
     const credit = tryAddTownHoneyCoins(levelUpGiftCoins, { skipArcadeMultiplier: true });
     if (!credit.ok) {
-      trySavePetBondState(currentState);
+      trySavePetBondState(currentState, { markExplored: false, emitEvent: false });
       savePetTricksState(tricksState);
       return {
         ok: false,
@@ -1160,6 +1225,17 @@ export function performPetTrick(
         moodBoosted: false,
       };
     }
+  }
+
+  if (
+    bondSave.state.feedsCount + bondSave.state.brushesCount + bondSave.state.playsCount > 0 ||
+    bondSave.state.xp > 0
+  ) {
+    markExplorationDone('pet');
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+    window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
   }
 
   return {

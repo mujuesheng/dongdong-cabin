@@ -409,13 +409,22 @@ function PixelPlayingCard({
   hidden = false,
   index,
   highlightGold = false,
+  handSize = 2,
 }: {
   card: PlayingCard;
   hidden?: boolean;
   index: number;
   highlightGold?: boolean;
+  handSize?: number;
 }) {
-  const overlapClass = index > 0 ? '-ml-3 sm:-ml-2' : '';
+  const overlapClass =
+    index === 0
+      ? ''
+      : handSize >= 5
+        ? '-ml-9 sm:-ml-4'
+        : handSize === 4
+          ? '-ml-7 sm:-ml-3'
+          : '-ml-3 sm:-ml-2';
 
   if (hidden) {
     return (
@@ -1512,7 +1521,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </button>
 
             {/* Unified Honey Coin Balance Pill */}
-            <div className="px-plate hidden shrink-0 items-center gap-1 px-2 py-0.5 text-xs text-[#fde047] min-[400px]:inline-flex">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-xs text-[#fde047]">
               <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
             </div>
@@ -1619,11 +1628,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               </div>
 
               {/* Dealer Cards & Score Pill */}
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col items-end gap-1">
+              <div className="flex max-w-full flex-col sm:flex-row items-center gap-1.5 sm:gap-3">
+                <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5 sm:gap-1">
                   <span className="text-[11px] font-bold text-[#a7f3d0]/90">荷官手牌</span>
                   <span
-                    className={`px-2.5 py-0.5 text-xs font-black border-2 ${
+                    className={`px-2.5 py-0.5 text-xs font-black border-2 whitespace-nowrap ${
                       holeRevealed && dealerEval.isBust
                         ? 'bg-[#7f1d1d] text-[#fecaca] border-[#f87171]'
                         : holeRevealed && dealerEval.isBlackjack
@@ -1639,7 +1648,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                   </span>
                 </div>
 
-                <div className="flex items-center min-h-[108px] sm:min-h-[118px] min-w-[144px] justify-center">
+                <div className="flex max-w-full items-center min-h-[108px] sm:min-h-[118px] min-w-[144px] justify-center">
                   {dealerHand.length === 0 ? (
                     <div className="flex items-center gap-2">
                       <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 border-dashed border-[#6ee7b7]/40 bg-[#063626]/55 flex items-center justify-center text-[#6ee7b7]/55 text-xs font-bold">
@@ -1657,6 +1666,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                           card={card}
                           hidden={idx === 1 && !holeRevealed}
                           index={idx}
+                          handSize={dealerHand.length}
                           highlightGold={holeRevealed && dealerEval.isBlackjack}
                         />
                       ))}
@@ -1717,7 +1727,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               {/* Player Identity & Bet Chip Pill */}
               <div className="flex items-center gap-2.5">
                 <StorySpeakerPortrait
-                  speakerId={resolvePlayerPortraitSpeakerId(character.species)}
+                  speakerId={(() => {
+                    const resolved = resolvePlayerPortraitSpeakerId(character.species);
+                    return resolved === 'adong' ? 'dongdong' : resolved;
+                  })()}
                   speakerName={playerDisplayName}
                   size="sm"
                   tone="amber"
@@ -1753,8 +1766,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               </div>
 
               {/* Player Cards & Soft/Hard Score Badge */}
-              <div className="flex items-center gap-3">
-                <div className="flex items-center min-h-[108px] sm:min-h-[118px] min-w-[144px] justify-center">
+              <div className="flex max-w-full flex-col sm:flex-row items-center gap-1.5 sm:gap-3">
+                <div className="flex max-w-full items-center min-h-[108px] sm:min-h-[118px] min-w-[144px] justify-center">
                   {playerHand.length === 0 ? (
                     <div className="flex items-center gap-2">
                       <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 border-dashed border-[#fde68a]/40 bg-[#063626]/55 flex items-center justify-center text-[#fde68a]/55 text-xs font-bold">
@@ -1771,6 +1784,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                           key={card.uid}
                           card={card}
                           index={idx}
+                          handSize={playerHand.length}
                           highlightGold={showBlackjackGold || playerEval.total === 21}
                         />
                       ))}
@@ -1778,7 +1792,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                   )}
                 </div>
 
-                <div className="flex flex-col items-start gap-1">
+                <div className="flex flex-row sm:flex-col items-center sm:items-start gap-1.5 sm:gap-1">
                   <span className="text-[11px] font-bold text-[#fde68a]/90">你的点数</span>
                   <span
                     className={`px-2.5 py-0.5 text-xs sm:text-sm font-black border-2 whitespace-nowrap ${

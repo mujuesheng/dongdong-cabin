@@ -159,7 +159,7 @@ function PixelGachaponMachine({
             cy="21"
             r="3"
             fill={idx % 2 === 0 ? '#fde047' : '#fb7185'}
-            className={isSpinning ? 'animate-ping' : 'anim-pulse-soft'}
+            className={isSpinning ? 'animate-ping motion-reduce:animate-none' : 'anim-pulse-soft'}
           />
         ))}
 
@@ -445,24 +445,21 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
       if (mode === 'single') {
         const res = spinGachapon(SINGLE_COST);
-        if (!res.ok || !res.item) {
-          spinningRef.current = false;
-          setCoins(res.coinsLeft);
-          return;
-        }
         remainingCoins = res.coinsLeft;
-        pulls.push({
-          item: res.item,
-          isNew: Boolean(res.isNew),
-          pullIndex: 0,
-          duplicateRefundCoins: res.duplicateRefundCoins,
-          pityTriggered: res.pityTriggered,
-        });
+        if (res.ok && res.item) {
+          pulls.push({
+            item: res.item,
+            isNew: Boolean(res.isNew),
+            pullIndex: 0,
+            duplicateRefundCoins: res.duplicateRefundCoins,
+            pityTriggered: res.pityTriggered,
+          });
+        }
       } else {
         for (let i = 0; i < MULTI_COUNT; i++) {
           const res = spinGachapon(MULTI_UNIT_COST);
-          if (!res.ok || !res.item) break;
           remainingCoins = res.coinsLeft;
+          if (!res.ok || !res.item) break;
           pulls.push({
             item: res.item,
             isNew: Boolean(res.isNew),
@@ -475,7 +472,19 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
       if (pulls.length === 0) {
         spinningRef.current = false;
+        setCoins(remainingCoins);
+        soundEngine.playHurt();
+        setLowCoinNotice(
+          '本地存档写入失败（可能是存储空间已满或隐私模式受限），未扣除蜜罐币，请清理存储空间后重试~'
+        );
         return;
+      }
+
+      if (mode === 'multi' && pulls.length < MULTI_COUNT) {
+        soundEngine.playHurt();
+        setLowCoinNotice(
+          `本地存档空间受限，本次五连抽仅完成 ${pulls.length}/${MULTI_COUNT} 抽（剩余次数未扣币），请清理浏览器存储空间后重试~`
+        );
       }
 
       // Update coins immediately, defer cabinet/prize reveal until 750ms shake finishes
@@ -593,7 +602,16 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   const handleClaimCollectionSet = useCallback(
     (setId: string, setTitle: string) => {
       const res = claimGachaCollectionSetBonus(setId);
-      if (!res.ok) return;
+      if (!res.ok) {
+        soundEngine.playHurt();
+        setMeta(res.meta);
+        setCoins(res.coinsTotal);
+        setLowCoinNotice(
+          `领取「${setTitle}」套装赏金失败（本地存档空间受限或已领取），请清理存储空间后重试~`
+        );
+        return;
+      }
+      setLowCoinNotice(null);
       soundEngine.playSecretUnlock();
       setMeta(res.meta);
       setCoins(res.coinsTotal);
@@ -871,7 +889,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                       {TOWN_RARITY_META[focusedPrize.item.rarity].label}
                     </span>
                     {focusedPrize.isNew ? (
-                      <span className="px-badge animate-bounce border-[#2a170b] bg-[#fde047] text-xs text-[#3b210e]">
+                      <span className="px-badge animate-bounce motion-reduce:animate-none border-[#2a170b] bg-[#fde047] text-xs text-[#3b210e]">
                         <PixelUiIcon name="sparkle" size={12} />
                         <span>新收藏!</span>
                       </span>

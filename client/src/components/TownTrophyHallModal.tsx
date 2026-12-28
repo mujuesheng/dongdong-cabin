@@ -601,7 +601,7 @@ export function TownTrophyHallModal({
           </div>
 
           {/* Clean Underline Category Tabs + Quiet Status Quick-Filter Bar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 sm:px-5 lg:flex-nowrap">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-2.5 sm:px-5 lg:flex-nowrap">
             <div className="flex min-w-0 w-full items-center gap-1 lg:w-auto lg:flex-1">
               {(canScrollTabsLeft || canScrollTabsRight) && (
                 <button
@@ -611,7 +611,9 @@ export function TownTrophyHallModal({
                   onClick={() => {
                     tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
                   }}
-                  className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                  className={`${
+                    canScrollTabsLeft ? 'inline-flex' : 'hidden sm:inline-flex'
+                  } h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100`}
                 >
                   <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
                 </button>
@@ -659,7 +661,7 @@ export function TownTrophyHallModal({
                     target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   }
                 }}
-                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
+                className="flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
               >
               {/* All Tab */}
               <button
@@ -672,7 +674,7 @@ export function TownTrophyHallModal({
                   e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 }}
                 data-active={activeTab === 'all' ? 'true' : 'false'}
-                className="px-tab shrink-0 !px-2.5 !py-1.5 text-xs"
+                className="px-tab shrink-0 !px-2 !py-1 sm:!px-2.5 sm:!py-1.5 text-xs"
               >
                 <PixelUiIcon name="trophy" size={13} />
                 <span>全部</span>
@@ -702,7 +704,7 @@ export function TownTrophyHallModal({
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
                     data-active={isActive ? 'true' : 'false'}
-                    className="px-tab shrink-0 !px-2.5 !py-1.5 text-xs"
+                    className="px-tab shrink-0 !px-2 !py-1 sm:!px-2.5 sm:!py-1.5 text-xs"
                   >
                     <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={13} />
                     <span>{cat.label}</span>

@@ -739,7 +739,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   const [runCoinsEarned, setRunCoinsEarned] = useState<number>(0);
   const [gameOver, setGameOver] = useState<boolean>(false);
   const [gameOverPerfCoins, setGameOverPerfCoins] = useState<number>(0);
-  const [gameOverRewardClaimed, setGameOverRewardClaimed] = useState<boolean>(false);
+  const [gameOverCoinsAwarded, setGameOverCoinsAwarded] = useState<number>(0);
   const [showVictoryOverlay, setShowVictoryOverlay] = useState<boolean>(false);
   const [reached2048InRun, setReached2048InRun] = useState<boolean>(false);
   const [reached4096InRun, setReached4096InRun] = useState<boolean>(false);
@@ -757,7 +757,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     undosLeft,
     claimedMilestones,
     gameOver,
-    gameOverRewardClaimed,
+    gameOverCoinsAwarded,
     showVictoryOverlay,
     reached2048InRun,
     reached4096InRun,
@@ -773,7 +773,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     undosLeft,
     claimedMilestones,
     gameOver,
-    gameOverRewardClaimed,
+    gameOverCoinsAwarded,
     showVictoryOverlay,
     reached2048InRun,
     reached4096InRun,
@@ -865,7 +865,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         undosLeft: MAX_UNDOS,
         claimedMilestones: [],
         gameOver: false,
-        gameOverRewardClaimed: false,
+        gameOverCoinsAwarded: 0,
         showVictoryOverlay: false,
         reached2048InRun: false,
         reached4096InRun: false,
@@ -883,7 +883,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       setRunCoinsEarned(0);
       setGameOver(false);
       setGameOverPerfCoins(0);
-      setGameOverRewardClaimed(false);
+      setGameOverCoinsAwarded(0);
       setShowVictoryOverlay(false);
       setReached2048InRun(false);
       setReached4096InRun(false);
@@ -926,7 +926,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       undosLeft: MAX_UNDOS,
       claimedMilestones: [],
       gameOver: false,
-      gameOverRewardClaimed: false,
+      gameOverCoinsAwarded: 0,
       showVictoryOverlay: false,
       reached2048InRun: false,
       reached4096InRun: false,
@@ -943,7 +943,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     setRunCoinsEarned(0);
     setGameOver(false);
     setGameOverPerfCoins(0);
-    setGameOverRewardClaimed(false);
+    setGameOverCoinsAwarded(0);
     setShowVictoryOverlay(false);
     setReached2048InRun(false);
     setReached4096InRun(false);
@@ -1106,7 +1106,6 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       const newlyWon2048 = !cur.reached2048InRun && uniqueMerged.includes(2048);
       const newlyWon4096 = !cur.reached4096InRun && uniqueMerged.some((v) => v >= 4096);
       const isNowGameOver = !hasAnyMoves(nextTiles);
-      const willClaimGameOverReward = isNowGameOver && !cur.gameOverRewardClaimed;
 
       // Synchronously update stateRef BEFORE awarding coins so same-tick moves cannot double-pay
       stateRef.current = {
@@ -1118,7 +1117,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         history: nextHistory,
         claimedMilestones: nextClaimedMilestones,
         gameOver: isNowGameOver,
-        gameOverRewardClaimed: cur.gameOverRewardClaimed || willClaimGameOverReward,
+        gameOverCoinsAwarded: cur.gameOverCoinsAwarded,
         showVictoryOverlay: cur.showVictoryOverlay || newlyWon2048,
         reached2048InRun: cur.reached2048InRun || newlyWon2048,
         reached4096InRun: cur.reached4096InRun || newlyWon4096,
@@ -1210,39 +1209,36 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       };
       setSaveData(nextSave);
 
-      // Check Game Over
+      // Check Game Over (incremental delta above already-awarded performance coins to reward Undo-rescued runs without farming)
       if (isNowGameOver) {
         setGameOver(true);
-        if (willClaimGameOverReward) {
-          const perfCoins = nextScore >= 400 ? Math.min(30, Math.floor(nextScore / 400)) : 0;
-          if (perfCoins > 0) {
-            const credit = tryAddTownHoneyCoins(perfCoins);
-            setHoneyCoins(credit.coins);
-            if (!credit.ok) {
-              stateRef.current = {
-                ...stateRef.current,
-                gameOverRewardClaimed: false,
-              };
-              setGameOverPerfCoins(0);
-              soundEngine.playSleepChime();
-            } else {
-              setGameOverRewardClaimed(true);
-              const awardedPerfCoins = credit.appliedDelta;
-              setGameOverPerfCoins(awardedPerfCoins);
-              if (awardedPerfCoins > 0) {
-                setRunCoinsEarned((prev) => prev + awardedPerfCoins);
-                soundEngine.playHeal();
-                pushToast('honey', '本局结算表现奖励', awardedPerfCoins, 'emerald');
-              } else {
-                soundEngine.playSleepChime();
-              }
-            }
-          } else {
-            setGameOverRewardClaimed(true);
+        const perfCoins = nextScore >= 400 ? Math.min(30, Math.floor(nextScore / 400)) : 0;
+        const delta = Math.max(0, perfCoins - cur.gameOverCoinsAwarded);
+        if (delta > 0) {
+          const credit = tryAddTownHoneyCoins(delta);
+          setHoneyCoins(credit.coins);
+          if (!credit.ok) {
             setGameOverPerfCoins(0);
             soundEngine.playSleepChime();
+          } else {
+            const awardedPerfCoins = credit.appliedDelta;
+            const nextAwardedTotal = cur.gameOverCoinsAwarded + awardedPerfCoins;
+            stateRef.current = {
+              ...stateRef.current,
+              gameOverCoinsAwarded: nextAwardedTotal,
+            };
+            setGameOverCoinsAwarded(nextAwardedTotal);
+            setGameOverPerfCoins(awardedPerfCoins);
+            if (awardedPerfCoins > 0) {
+              setRunCoinsEarned((prev) => prev + awardedPerfCoins);
+              soundEngine.playHeal();
+              pushToast('honey', '本局结算表现奖励', awardedPerfCoins, 'emerald');
+            } else {
+              soundEngine.playSleepChime();
+            }
           }
         } else {
+          setGameOverPerfCoins(0);
           soundEngine.playSleepChime();
         }
       }
@@ -1797,12 +1793,19 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                             </span>
                           )}
                         </span>
-                      ) : runCoinsEarned > 0 ? (
-                        <span className="inline-flex items-center gap-1">
+                      ) : gameOverCoinsAwarded > 0 || runCoinsEarned > 0 ? (
+                        <span className="inline-flex flex-wrap items-center justify-center gap-1">
                           <span>本局累计获得 +{runCoinsEarned}</span>
                           <PixelUiIcon name="honey" size={12} />
                           <span>蜜罐币</span>
+                          {gameOverCoinsAwarded > 0 && runCoinsEarned > gameOverCoinsAwarded && (
+                            <span className="text-emerald-100/85">
+                              （含表现结算 +{gameOverCoinsAwarded}）
+                            </span>
+                          )}
                         </span>
+                      ) : score >= 400 ? (
+                        <span>本局表现已达结算线（{score} 分），再来一局冲刺更高进化阶位吧！</span>
                       ) : (
                         <span>达到 400 分即可解锁结算蜜罐币奖励，再来一局冲刺吧！</span>
                       )}

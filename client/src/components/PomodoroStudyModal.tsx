@@ -18,6 +18,7 @@ import {
   shadeHex,
 } from '../lib/pixelRenderer';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { getActiveSlotId, type SaveSlotId } from '../lib/saveSlotManager';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
@@ -1097,6 +1098,8 @@ export function PomodoroStudyModal({
   const remainingMsRef = useRef<number>(getPresetById('focus25').durationSec * 1000);
   const endAtRef = useRef<number | null>(null);
   const completedRef = useRef<boolean>(false);
+  const lastSlotIdRef = useRef<SaveSlotId>(getActiveSlotId());
+  const staticRedrawRef = useRef<(() => void) | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
@@ -1123,6 +1126,7 @@ export function PomodoroStudyModal({
       running,
       presetId,
     };
+    staticRedrawRef.current?.();
   }, [character, pet, ambientMode, running, presetId]);
 
   const activePreset = useMemo(() => getPresetById(presetId), [presetId]);
@@ -1158,13 +1162,16 @@ export function PomodoroStudyModal({
   // Refresh coin balance, subscribe to live coin changes & reset transient state when modal opens/closes
   useEffect(() => {
     if (open) {
+      const currentSlotId = getActiveSlotId();
+      const slotChangedWhileClosed = lastSlotIdRef.current !== currentSlotId;
+      lastSlotIdRef.current = currentSlotId;
       setCoins(getTownHoneyCoins());
       const loaded = loadPomodoroState();
       persistedRef.current = loaded;
       lastPersistedRef.current = loaded;
       setPersisted(loaded);
       setCelebration(null);
-      if (secondsLeftRef.current <= 0) {
+      if (slotChangedWhileClosed || secondsLeftRef.current <= 0) {
         const resetSec = completedPresetRef.current.durationSec;
         secondsLeftRef.current = resetSec;
         remainingMsRef.current = resetSec * 1000;
@@ -1172,6 +1179,7 @@ export function PomodoroStudyModal({
       }
       const onCoinsChanged = () => setCoins(getTownHoneyCoins());
       const onSaveSlotChanged = () => {
+        lastSlotIdRef.current = getActiveSlotId();
         endAtRef.current = null;
         completedRef.current = false;
         setRunning(false);
@@ -1521,6 +1529,7 @@ export function PomodoroStudyModal({
   }, [open, handleClose]);
 
   // Cozy Pixel Study Desk Companion Canvas (340 x 168, Crisp Pixel Art)
+  // Pauses cleanly when tab is hidden and renders a single static frame on prefers-reduced-motion: reduce.
   useEffect(() => {
     if (!open) return;
     const canvas = canvasRef.current;
@@ -1528,7 +1537,12 @@ export function PomodoroStudyModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let rafId = 0;
+    const mq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = Boolean(mq?.matches);
+    let rafId: number | null = null;
 
     // Pre-seeded deterministic raindrops & stars
     const raindrops = Array.from({ length: 22 }, (_, i) => ({
@@ -1549,7 +1563,7 @@ export function PomodoroStudyModal({
       { x: 86, y: 38, phase: 2.2 },
     ];
 
-    const render = (now: number) => {
+    const renderFrame = (now: number) => {
       const {
         character: charCfg,
         pet: petCfg,
@@ -1925,12 +1939,73 @@ export function PomodoroStudyModal({
       ctx.textAlign = 'center';
       ctx.fillText(petCfg.name.slice(0, 6), 270, 161);
       ctx.textAlign = 'start';
+    };
 
+    const stopLoop = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const render = (now: number) => {
+      if (document.hidden || reducedMotion) {
+        rafId = null;
+        return;
+      }
+      renderFrame(now);
       rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+    const syncPlayback = () => {
+      if (reducedMotion) {
+        stopLoop();
+        renderFrame(0);
+        return;
+      }
+      if (document.hidden) {
+        stopLoop();
+        return;
+      }
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    staticRedrawRef.current = () => {
+      if (reducedMotion) {
+        renderFrame(0);
+      }
+    };
+
+    const onVisibilityChange = () => syncPlayback();
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+      syncPlayback();
+    };
+
+    syncPlayback();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onMotionChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(onMotionChange);
+      }
+    }
+
+    return () => {
+      staticRedrawRef.current = null;
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', onMotionChange);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(onMotionChange);
+        }
+      }
+    };
   }, [open]);
 
   // Preset Selection
@@ -2287,7 +2362,7 @@ export function PomodoroStudyModal({
               </div>
 
               {/* Segmented Pixel Ring + Clock + Action Buttons */}
-              <div className="flex items-center justify-between gap-2.5 border-2 border-[var(--px-card-border)] bg-[#f6e6c4] px-2.5 py-2">
+              <div className="flex flex-col gap-2.5 border-2 border-[var(--px-card-border)] bg-[#f6e6c4] px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-2.5">
                   {/* Crisp 24-Block Segmented Pixel Progress Ring */}
                   <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
@@ -2354,7 +2429,7 @@ export function PomodoroStudyModal({
                 </div>
 
                 {/* Play/Pause & Reset Controls */}
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
                   <button
                     type="button"
                     onClick={handleToggleRun}

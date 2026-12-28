@@ -83,6 +83,7 @@ export const PixelUiIcon: React.FC<PixelUiIconProps> = ({
   size = 16,
   className = '',
 }) => {
+  const hasHiddenClass = /(?:^|\s)hidden(?:\s|$)/.test(className);
   return (
     <svg
       viewBox="0 0 16 16"
@@ -90,7 +91,7 @@ export const PixelUiIcon: React.FC<PixelUiIconProps> = ({
       height={size}
       shapeRendering="crispEdges"
       aria-hidden="true"
-      className={`pointer-events-none inline-block shrink-0 align-middle ${className}`}
+      className={`pointer-events-none ${hasHiddenClass ? '' : 'inline-block '}shrink-0 align-middle ${className}`}
     >
       {renderIconGlyph(name)}
     </svg>
