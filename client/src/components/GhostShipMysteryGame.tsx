@@ -4458,7 +4458,7 @@ export function GhostShipMysteryGame({
             </div>
 
             {/* Bottom-Right Compact Floating Interact / Cross-Deck / Finale Pill */}
-            <div className="fixed right-2 bottom-2 z-30 flex max-w-[56%] flex-wrap items-center justify-end gap-1">
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(56%,calc(100%-204px))] flex-wrap items-center justify-end gap-1">
               {nearbyHotspot && (
                 <button
                   type="button"

@@ -21,7 +21,11 @@ import { lyingFlatBgm } from './lyingFlatBgm';
 import { invalidateMainStoryCache } from './mainStoryScript';
 import { invalidateCustomMuralCache } from './pixelMural';
 import { invalidateWorldLoreCache } from './storyArcs/worldLoreEggs';
-import { findCorruptedJsonEntries, isManagedSaveKey } from '../utils/saveIntegrity';
+import {
+  DEVICE_CALIBRATED_PREF_KEYS,
+  findCorruptedJsonEntries,
+  isManagedSaveKey,
+} from '../utils/saveIntegrity';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
 import { soundEngine } from './sound';
 import { worldBgmEngine } from './worldBgm';
@@ -77,15 +81,7 @@ const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
  * Hardware/device-calibrated preferences that MUST NOT be exported in cross-device
  * sync codes and MUST NOT overwrite existing local values on import.
  */
-export const DEVICE_CALIBRATED_PREF_KEYS: ReadonlySet<string> = new Set([
-  'dongdong_rhythm_offset_ms_v1',
-  'dongdong_touch_controls_layout_v1',
-  'dongdong_touch_controls_enabled_v1',
-  'dongdong_dungeon_touch_pref_v1',
-  'dongdong_dorm_touch_pref_v1',
-  'dongdong_webgl2_prefs_v1',
-  'dongdong_cmd_recent_v1',
-]);
+export { DEVICE_CALIBRATED_PREF_KEYS };
 
 const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
   ...SLOT_PRESERVED_PREF_KEYS,
@@ -517,6 +513,14 @@ export function applyCompactSyncData(
       storage.setItem(key, value);
       writtenKeys.push(key);
     }
+    invalidateCustomMuralCache();
+    invalidateGameSettingsCache();
+    invalidateAnomalyTrainSaveCache();
+    invalidateMainStoryCache();
+    invalidateWorldLoreCache();
+    invalidateIndoorPropsStoryCache();
+    invalidateLivingWorldSnapshotCache();
+    reloadAllAudioPersistence();
     let slotPersisted = true;
     let slotWarning: string | null = null;
     try {
@@ -542,14 +546,6 @@ export function applyCompactSyncData(
         console.warn(`[saveSyncCodec] ${slotWarning}`);
       }
     }
-    invalidateCustomMuralCache();
-    invalidateGameSettingsCache();
-    invalidateAnomalyTrainSaveCache();
-    invalidateMainStoryCache();
-    invalidateWorldLoreCache();
-    invalidateIndoorPropsStoryCache();
-    invalidateLivingWorldSnapshotCache();
-    reloadAllAudioPersistence();
     return writtenKeys.length;
   } catch (err) {
     for (const key of writtenKeys) {

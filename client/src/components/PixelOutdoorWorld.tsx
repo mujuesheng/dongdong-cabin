@@ -7634,7 +7634,7 @@ export function PixelOutdoorWorld({
         <div
           role="status"
           aria-live="polite"
-          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+42px)] [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:max-w-[calc(100%-17.5rem)] [@media(max-height:460px)]:translate-x-0"
+          className="stardew-wood pointer-events-none fixed bottom-[calc(7.25rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 md:bottom-[max(3.5rem,calc(var(--safe-bottom)+3rem))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]"
         >
           <PixelUiIcon name="sparkle" size={14} />
           <span className="truncate text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
@@ -8647,7 +8647,7 @@ export function PixelOutdoorWorld({
             role="status"
             aria-live="polite"
             data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
-            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2"
+            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))]"
           >
             <div className="px-hud-bar w-full justify-center gap-1.5 border-amber-400/90 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] shadow-xl">
               <PixelUiIcon name="lock" size={13} className="shrink-0" />

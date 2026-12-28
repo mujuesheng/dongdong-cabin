@@ -158,12 +158,13 @@ function normalizeSlotId(raw: string | null): SaveSlotId {
   return 1;
 }
 
-function setActiveSlotPointer(slotId: SaveSlotId): void {
-  if (!hasLocalStorage()) return;
+function setActiveSlotPointer(slotId: SaveSlotId): boolean {
+  if (!hasLocalStorage()) return false;
   try {
     window.localStorage.setItem(ACTIVE_SLOT_STORAGE_KEY, String(slotId));
+    return true;
   } catch {
-    // Ignore storage quota or restricted-mode errors
+    return false;
   }
 }
 
@@ -701,13 +702,13 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
         return { ...existing.meta, persisted: false };
       }
       const refreshedMeta = buildSummaryFromLive(slotId, existing.data, existing.updatedAt);
-      const persisted = writeSlotEnvelope(slotId, {
+      const metaUpdated = writeSlotEnvelope(slotId, {
         version: 1,
         updatedAt: existing.updatedAt,
         data: existing.data,
         meta: refreshedMeta,
       });
-      return { ...refreshedMeta, persisted };
+      return { ...(metaUpdated ? refreshedMeta : existing.meta), persisted: true };
     }
     return createEmptySlotSummary(slotId);
   }
@@ -722,12 +723,17 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
 
   const targetEnvelope = readSlotEnvelope(slotId);
   if (!targetEnvelope) {
+    if (!setActiveSlotPointer(slotId)) {
+      return { ...createEmptySlotSummary(slotId), persisted: false };
+    }
     clearLiveDongdongData();
-    setActiveSlotPointer(slotId);
     return createEmptySlotSummary(slotId);
   }
 
-  setActiveSlotPointer(slotId);
+  if (!setActiveSlotPointer(slotId)) {
+    const prevMeta = readSlotEnvelope(currentSlot)?.meta ?? createEmptySlotSummary(currentSlot);
+    return { ...prevMeta, persisted: false };
+  }
   const applied = applyDongdongDataToLive(targetEnvelope.data, { clearExisting: true });
   if (!applied) {
     setActiveSlotPointer(currentSlot);
@@ -740,13 +746,13 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
     targetEnvelope.data,
     targetEnvelope.updatedAt
   );
-  const persisted = writeSlotEnvelope(slotId, {
+  const metaUpdated = writeSlotEnvelope(slotId, {
     version: 1,
     updatedAt: targetEnvelope.updatedAt,
     data: targetEnvelope.data,
     meta: refreshedMeta,
   });
-  return { ...refreshedMeta, persisted };
+  return { ...(metaUpdated ? refreshedMeta : targetEnvelope.meta), persisted: true };
 }
 
 /**

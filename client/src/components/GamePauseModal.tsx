@@ -673,12 +673,12 @@ export function GamePauseModal({
     const deleted = deleteSaveSlot(slotId);
     setConfirmDeleteSlot(null);
     refreshSlots();
+    onSaveSlotChanged();
     if (!deleted) {
       soundEngine.playHurt();
       showToast(`删除 存档 ${slotId} 失败，本地存储不可用或受限，请稍后重试`);
       return;
     }
-    onSaveSlotChanged();
     showToast(`已清空 存档 ${slotId}`);
   };
 
@@ -1212,6 +1212,7 @@ export function GamePauseModal({
                     </span>
                     <button
                       type="button"
+                      aria-pressed={muted}
                       onClick={handleToggleMute}
                       className="px-btn !min-h-[24px] !px-2 text-[10px]"
                     >
@@ -1278,6 +1279,7 @@ export function GamePauseModal({
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={crtLevel === opt.id}
                       data-active={crtLevel === opt.id ? 'true' : 'false'}
                       onClick={() => handleSetCrt(opt.id)}
                       className={`px-btn justify-center !min-h-[28px] text-[11px] ${

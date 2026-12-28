@@ -25,6 +25,20 @@ const DANGEROUS_KEYS: ReadonlySet<string> = new Set([
   'prototype',
 ]);
 
+/**
+ * Hardware/device-calibrated preferences that MUST NOT be exported in cross-device
+ * sync codes or crash-rescue backups and MUST NOT overwrite existing local values on import.
+ */
+export const DEVICE_CALIBRATED_PREF_KEYS: ReadonlySet<string> = new Set([
+  'dongdong_rhythm_offset_ms_v1',
+  'dongdong_touch_controls_layout_v1',
+  'dongdong_touch_controls_enabled_v1',
+  'dongdong_dungeon_touch_pref_v1',
+  'dongdong_dorm_touch_pref_v1',
+  'dongdong_webgl2_prefs_v1',
+  'dongdong_cmd_recent_v1',
+]);
+
 const FRIEND_BOND_MAX_XP = 260;
 
 /** Canonical 29-game Arcade Hall roster IDs (kept local for zero-dep Node compatibility). */
@@ -304,6 +318,24 @@ const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, StructuredSaveShape>> 
   dongdong_dungeon_relics_v1: 'array',
   dongdong_dungeon_selected_bindings_v1: 'array',
   dongdong_liars_bar_stats_v1: 'object',
+  // Cycle 38 structured save key coverage
+  dongdong_anomaly_train_v1: 'object',
+  dongdong_lighthouse_mystery_v1: 'object',
+  dongdong_snowstorm_manor_v1: 'object',
+  dongdong_maple_parade_v1: 'object',
+  dongdong_midnight_zoo_v1: 'object',
+  dongdong_ghost_ship_v1: 'object',
+  dongdong_horror_death_codex_v1: 'array',
+  dongdong_horror_deaths_seen_v1: 'array',
+  dongdong_story_theater_save_v1: 'object',
+  dongdong_seaside_save_v1: 'object',
+  dongdong_hollow_active_run_v1: 'object',
+  dongdong_custom_mural_v1: 'array',
+  dongdong_pet_tricks_v1: 'object',
+  dongdong_musicbox_v1: 'object',
+  dongdong_character_wardrobe_slots_v1: 'array',
+  dongdong_cabin_explore_v1: 'array',
+  furry_town_settings_v1: 'object',
 };
 
 /**

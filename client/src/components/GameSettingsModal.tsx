@@ -460,6 +460,7 @@ function ComfortToggleRow({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={title}
         onClick={onToggle}
         className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
           checked

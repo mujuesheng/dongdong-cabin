@@ -3502,6 +3502,7 @@ export function PixelRoomInterior({
                 setShowAllTags((v) => !v);
               }}
               data-active={showAllTags}
+              aria-pressed={showAllTags}
               aria-label="切换家具提示"
               className="px-btn px-btn-icon"
             >
@@ -4038,6 +4039,7 @@ export function PixelRoomInterior({
             setShowAllTags((v) => !v);
           }}
           data-active={showAllTags}
+          aria-pressed={showAllTags}
           title={showAllTags ? '隐藏家具标签' : '显示家具标签'}
           aria-label="切换标签显示"
           className="px-btn px-btn-icon"
@@ -4138,6 +4140,7 @@ export function PixelRoomInterior({
                   setEmotePickerOpen((v) => !v);
                 }}
                 data-active={emotePickerOpen}
+                aria-expanded={emotePickerOpen}
                 title="角色动作与表情（1-7 快捷键）"
                 aria-label="角色动作与表情"
                 className="px-btn"
@@ -4223,6 +4226,7 @@ export function PixelRoomInterior({
                 setEmotePickerOpen((v) => !v);
               }}
               data-active={emotePickerOpen}
+              aria-expanded={emotePickerOpen}
               title="角色真8帧动作 & 表情 (1-7)"
               aria-label="角色动作与表情"
               className="px-btn [@media(pointer:fine)]:!min-h-[26px] gap-1 !px-2 !py-0.5 text-[11px]"
@@ -4419,6 +4423,7 @@ export function PixelRoomInterior({
                     <div key={idx} className="flex flex-col items-center gap-1">
                       <button
                         type="button"
+                        aria-label={`增加第 ${idx + 1} 位密码（当前 ${digit}）`}
                         onClick={() => {
                           soundEngine.playClick();
                           setChestCode((prev) => prev.map((v, i) => (i === idx ? String((Number(v) + 1) % 10) : v)));
@@ -4432,6 +4437,7 @@ export function PixelRoomInterior({
                       </div>
                       <button
                         type="button"
+                        aria-label={`减少第 ${idx + 1} 位密码（当前 ${digit}）`}
                         onClick={() => {
                           soundEngine.playClick();
                           setChestCode((prev) => prev.map((v, i) => (i === idx ? String((Number(v) + 9) % 10) : v)));

@@ -254,6 +254,8 @@ const LATEX_SNIPPETS: readonly LatexSnippet[] = [
   { label: '$$', insert: '\n$$\n\n$$\n', cursorBack: 4, title: '居中公式块 $$...$$' },
 ];
 
+const DANGEROUS_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function loadProgressSave(): DemidovichProgressSave {
   const empty: DemidovichProgressSave = {
     records: {},
@@ -267,29 +269,67 @@ function loadProgressSave(): DemidovichProgressSave {
   try {
     const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
     if (!raw) return empty;
-    const parsed = JSON.parse(raw) as Partial<DemidovichProgressSave>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return empty;
+    const obj = parsed as Partial<Record<keyof DemidovichProgressSave, unknown>>;
+
+    const clampNonNegInt = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+    const clampScore = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
+
+    const cleanRecords: Record<string, ProblemRecord> = {};
+    if (obj.records && typeof obj.records === 'object' && !Array.isArray(obj.records)) {
+      const rawRecords = obj.records as Record<string, unknown>;
+      for (const key of Object.keys(rawRecords)) {
+        if (DANGEROUS_RECORD_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(rawRecords, key)) {
+          continue;
+        }
+        const entry = rawRecords[key];
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const rec = entry as Record<string, unknown>;
+        cleanRecords[key] = {
+          bestScore: clampScore(rec.bestScore),
+          lastScore: clampScore(rec.lastScore),
+          passed: Boolean(rec.passed),
+          rewarded: Boolean(rec.rewarded),
+          ...(rec.sBonusClaimed !== undefined ? { sBonusClaimed: Boolean(rec.sBonusClaimed) } : {}),
+          attempts: clampNonNegInt(rec.attempts),
+          updatedAt: clampNonNegInt(rec.updatedAt),
+        };
+      }
+    }
+
+    const cleanDrafts: Record<string, string> = {};
+    if (obj.drafts && typeof obj.drafts === 'object' && !Array.isArray(obj.drafts)) {
+      const rawDrafts = obj.drafts as Record<string, unknown>;
+      for (const key of Object.keys(rawDrafts)) {
+        if (DANGEROUS_RECORD_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(rawDrafts, key)) {
+          continue;
+        }
+        const val = rawDrafts[key];
+        if (typeof val === 'string') {
+          cleanDrafts[key] = val;
+        }
+      }
+    }
+
     return {
-      records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
-      drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
-      streak: typeof parsed.streak === 'number' && Number.isFinite(parsed.streak) ? parsed.streak : 0,
-      bestStreak:
-        typeof parsed.bestStreak === 'number' && Number.isFinite(parsed.bestStreak)
-          ? parsed.bestStreak
-          : 0,
+      records: cleanRecords,
+      drafts: cleanDrafts,
+      streak: clampNonNegInt(obj.streak),
+      bestStreak: clampNonNegInt(obj.bestStreak),
       lastPassedProblemId:
-        typeof parsed.lastPassedProblemId === 'string' ? parsed.lastPassedProblemId : undefined,
+        typeof obj.lastPassedProblemId === 'string' ? obj.lastPassedProblemId : undefined,
       lastDailyCheckinDate:
-        typeof parsed.lastDailyCheckinDate === 'string' ? parsed.lastDailyCheckinDate : undefined,
+        typeof obj.lastDailyCheckinDate === 'string' ? obj.lastDailyCheckinDate : undefined,
       repeatPracticeDate:
-        typeof parsed.repeatPracticeDate === 'string' ? parsed.repeatPracticeDate : undefined,
-      repeatPracticeCount:
-        typeof parsed.repeatPracticeCount === 'number' && Number.isFinite(parsed.repeatPracticeCount)
-          ? parsed.repeatPracticeCount
-          : 0,
+        typeof obj.repeatPracticeDate === 'string' ? obj.repeatPracticeDate : undefined,
+      repeatPracticeCount: clampNonNegInt(obj.repeatPracticeCount),
       dailySolvedDate:
-        typeof parsed.dailySolvedDate === 'string' ? parsed.dailySolvedDate : undefined,
-      dailySolvedProblemIds: Array.isArray(parsed.dailySolvedProblemIds)
-        ? parsed.dailySolvedProblemIds.filter((x): x is string => typeof x === 'string')
+        typeof obj.dailySolvedDate === 'string' ? obj.dailySolvedDate : undefined,
+      dailySolvedProblemIds: Array.isArray(obj.dailySolvedProblemIds)
+        ? obj.dailySolvedProblemIds.filter((x): x is string => typeof x === 'string')
         : [],
     };
   } catch {

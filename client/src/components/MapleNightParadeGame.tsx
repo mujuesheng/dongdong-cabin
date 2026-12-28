@@ -4377,7 +4377,7 @@ export function MapleNightParadeGame({
               </div>
 
               {/* Bottom-Right: Contextual Inspect / Bonus Puzzle / Objective Jump / Finale */}
-              <div className="fixed right-2 bottom-2 z-30 flex max-w-[54%] flex-wrap items-center justify-end gap-1">
+              <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(54%,calc(100%-192px))] flex-wrap items-center justify-end gap-1">
                 {finaleUnlocked ? (
                   <button
                     type="button"

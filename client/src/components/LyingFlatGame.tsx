@@ -8301,7 +8301,8 @@ export function LyingFlatGame({
                 <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="star" size={16} />
                   <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-                    灵夜宿舍防线 · 午夜寝室守卫战
+                    灵夜宿舍防线
+                    <span className="hidden sm:inline"> · 午夜寝室守卫战</span>
                   </h2>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

@@ -2452,14 +2452,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   );
 
   const handleNextQuestion = useCallback(() => {
-    if (currentAnswer === null) return;
+    if (currentAnswer === null || !questionAnsweredRef.current) return;
+    questionAnsweredRef.current = false;
     soundEngine.playClick();
     if (currentIndex + 1 >= questions.length) {
       finalizeMatch(records, score, maxStreak);
       return;
     }
-    questionAnsweredRef.current = false;
-    setCurrentIndex((prev) => prev + 1);
+    setCurrentIndex(currentIndex + 1);
     setCurrentAnswer(null);
     setEliminatedIndices([]);
     setTimeLeftMs(QUESTION_TIME_LIMIT_SEC * 1000);

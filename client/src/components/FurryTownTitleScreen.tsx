@@ -1427,6 +1427,7 @@ export function FurryTownTitleScreen({
             disabled={entering || cloudSyncing || cloudPulling}
             onClick={toggleMute}
             aria-label="切换音乐静音"
+            aria-pressed={muted}
             className="px-btn px-btn-icon !h-[26px] !w-[26px]"
           >
             <PixelUiIcon name={muted ? 'mute' : 'music'} size={14} />
@@ -2034,6 +2035,7 @@ export function FurryTownTitleScreen({
                       data-bgm-mute-toggle="true"
                       disabled={entering || cloudSyncing || cloudPulling}
                       onClick={toggleMute}
+                      aria-pressed={muted}
                       className="px-btn !min-h-[24px] !px-2 text-[10px]"
                     >
                       {muted ? '取消静音' : '静音'}
@@ -2099,6 +2101,7 @@ export function FurryTownTitleScreen({
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={crtLevel === opt.id}
                       data-active={crtLevel === opt.id ? 'true' : 'false'}
                       onClick={() => handleSetCrt(opt.id)}
                       className={`px-btn justify-center !min-h-[28px] text-[11px] ${

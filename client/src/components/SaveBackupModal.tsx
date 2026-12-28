@@ -20,6 +20,8 @@ import {
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from '../lib/saveSlotManager';
 import { invalidateAnomalyTrainSaveCache } from '../lib/anomalyTrainData';
 import { invalidateGameSettingsCache } from '../lib/gameSettings';
+import { invalidateIndoorPropsStoryCache } from '../lib/hiResIndoorProps';
+import { invalidateLivingWorldSnapshotCache } from '../lib/livingNpcSchedule';
 import { invalidateMainStoryCache } from '../lib/mainStoryScript';
 import { invalidateCustomMuralCache } from '../lib/pixelMural';
 import { invalidateWorldLoreCache } from '../lib/storyArcs/worldLoreEggs';
@@ -856,6 +858,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       }) as number | { restoredCount: number; slotSnapshotFailed?: boolean };
       const restoredCount =
         typeof syncApplied === 'number' ? syncApplied : syncApplied.restoredCount;
+      if (restoredCount === 0) {
+        soundEngine.playHurt();
+        setImportError(
+          '该同步码仅包含本机已配置的全局/设备偏好项，已保留本地设置且未改动现有存档。'
+        );
+        return;
+      }
       if (
         !slotWarning &&
         typeof syncApplied === 'object' &&
@@ -874,6 +883,8 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       invalidateAnomalyTrainSaveCache();
       invalidateMainStoryCache();
       invalidateWorldLoreCache();
+      invalidateIndoorPropsStoryCache();
+      invalidateLivingWorldSnapshotCache();
       reloadAllAudioPersistence();
       onRestored?.();
       refreshScan();
@@ -1016,6 +1027,15 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         return;
       }
 
+      invalidateGameSettingsCache();
+      invalidateCustomMuralCache();
+      invalidateAnomalyTrainSaveCache();
+      invalidateMainStoryCache();
+      invalidateWorldLoreCache();
+      invalidateIndoorPropsStoryCache();
+      invalidateLivingWorldSnapshotCache();
+      reloadAllAudioPersistence();
+
       let slotWarning: string | undefined;
       try {
         const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
@@ -1028,12 +1048,6 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           '注意：存档已写入实时进度，但同步当前槽位快照时发生异常，建议先清理浏览器空间后再切换存档槽位。';
       }
 
-      invalidateGameSettingsCache();
-      invalidateCustomMuralCache();
-      invalidateAnomalyTrainSaveCache();
-      invalidateMainStoryCache();
-      invalidateWorldLoreCache();
-      reloadAllAudioPersistence();
       onRestored?.();
       refreshScan();
       refreshHonorCard();
@@ -1491,6 +1505,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                   <div className="flex items-center justify-between gap-2 px-4 py-2.5">
                     <button
                       type="button"
+                      aria-expanded={showInventory}
                       onClick={() => {
                         soundEngine.playClick();
                         setShowInventory((v) => !v);
@@ -1593,6 +1608,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
                     <button
                       type="button"
+                      aria-expanded={showPasteArea}
                       onClick={() => {
                         soundEngine.playClick();
                         setShowPasteArea((prev) => !prev);

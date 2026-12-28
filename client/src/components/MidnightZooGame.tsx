@@ -4532,7 +4532,7 @@ export function MidnightZooGame({
             </div>
 
             {/* Bottom-Right: Contextual Inspect / Mechanism / Wayfinder Jump / Finale CTA */}
-            <div className="fixed right-2 bottom-2 z-30 flex max-w-[58%] flex-wrap items-center justify-end gap-1">
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(58%,calc(100%-212px))] flex-wrap items-center justify-end gap-1">
               {zoneId === 'gate_plaza' && (
                 <button
                   type="button"

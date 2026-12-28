@@ -2,7 +2,11 @@ import { Component, Fragment, createRef, type ErrorInfo, type ReactNode } from '
 import { IS_STATIC_MODE } from '../lib/api';
 import { EDITION } from '../lib/editionConfig';
 import { exportCompactSyncCode } from '../lib/saveSyncCodec';
-import { buildSaveBackupEnvelope, isManagedSaveKey } from '../utils/saveIntegrity';
+import {
+  buildSaveBackupEnvelope,
+  DEVICE_CALIBRATED_PREF_KEYS,
+  isManagedSaveKey,
+} from '../utils/saveIntegrity';
 
 interface StackingLayer {
   el: HTMLElement;
@@ -133,6 +137,7 @@ function collectEmergencyBackupJson(): { jsonText: string; keyCount: number } {
           !key ||
           !isManagedSaveKey(key) ||
           key === 'dongdong_demidovich_ai_cfg_v1' ||
+          DEVICE_CALIBRATED_PREF_KEYS.has(key) ||
           key.startsWith('furry_town_slot_')
         ) {
           continue;

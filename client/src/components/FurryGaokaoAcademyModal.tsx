@@ -420,8 +420,11 @@ export function FurryGaokaoAcademyModal({
 
   const saveRef = useRef<GaokaoAcademySave>(save);
   const battleSettledRef = useRef<boolean>(false);
+  const battleAnsweredRef = useRef<boolean>(false);
   const pendingBossKillRef = useRef<{ correct: number; isCrit: boolean } | null>(null);
   const blitzSettledRef = useRef<boolean>(false);
+  const blitzAnsweredRef = useRef<boolean>(false);
+  const wrongAnsweredRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
   const modeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -573,6 +576,7 @@ export function FurryGaokaoAcademyModal({
       const deck = buildChapterBattleDeck(subjectId, chapterId, mSet, diffFilter, deckMode);
       const hp = Math.min(8, Math.max(4, deck.length));
       battleSettledRef.current = false;
+      battleAnsweredRef.current = false;
       pendingBossKillRef.current = null;
       setBattleDeck(deck);
       setBattleIdx(0);
@@ -607,7 +611,10 @@ export function FurryGaokaoAcademyModal({
   deckFilterModeRef.current = deckFilterMode;
 
   useEffect(() => {
+    battleAnsweredRef.current = false;
     blitzSettledRef.current = false;
+    blitzAnsweredRef.current = false;
+    wrongAnsweredRef.current = false;
     blitzPausedAtRef.current = null;
     setBlitzPhase('ready');
     setBlitzStartTs(0);
@@ -643,7 +650,10 @@ export function FurryGaokaoAcademyModal({
       // Clear pending settlement BEFORE reloading so previous slot's victory is never written into the new slot
       pendingBossKillRef.current = null;
       battleSettledRef.current = false;
+      battleAnsweredRef.current = false;
       blitzSettledRef.current = false;
+      blitzAnsweredRef.current = false;
+      wrongAnsweredRef.current = false;
       blitzPausedAtRef.current = null;
       setBlitzPhase('ready');
       setBlitzDeck([]);
@@ -962,7 +972,15 @@ export function FurryGaokaoAcademyModal({
 
   const handleBattleAnswer = useCallback(
     (optIdx: number) => {
-      if (!currentBattleQuestion || battleSelectedOpt !== null || isBattleFinished) return;
+      if (
+        !currentBattleQuestion ||
+        battleSelectedOpt !== null ||
+        battleAnsweredRef.current ||
+        isBattleFinished
+      ) {
+        return;
+      }
+      battleAnsweredRef.current = true;
       const isCorrect = optIdx === currentBattleQuestion.correctIndex;
       setBattleSelectedOpt(optIdx);
       setBattleAttempted((n) => n + 1);
@@ -1073,13 +1091,23 @@ export function FurryGaokaoAcademyModal({
   );
 
   const handleBattleNext = useCallback(() => {
-    if (isBattleFinished || battleSettledRef.current) return;
+    if (
+      isBattleFinished ||
+      battleSettledRef.current ||
+      battleSelectedOpt === null ||
+      !battleAnsweredRef.current
+    ) {
+      return;
+    }
+    battleAnsweredRef.current = false;
     soundEngine.playClick();
     if (bossHp <= 0 || pendingBossKillRef.current) {
       if (!pendingBossKillRef.current) {
         pendingBossKillRef.current = { correct: battleCorrect, isCrit: battleCombo >= 3 };
       }
-      settlePendingBossKill(true);
+      if (!settlePendingBossKill(true)) {
+        battleAnsweredRef.current = true;
+      }
       return;
     }
     const nextIdx = battleIdx + 1;
@@ -1114,6 +1142,7 @@ export function FurryGaokaoAcademyModal({
           );
           if (!res.ok) {
             battleSettledRef.current = false;
+            battleAnsweredRef.current = true;
             return;
           }
           paidCoins = res.appliedDelta;
@@ -1142,6 +1171,7 @@ export function FurryGaokaoAcademyModal({
     battleCorrect,
     battleDeck.length,
     battleIdx,
+    battleSelectedOpt,
     bossHp,
     commitRewardedSave,
     isBattleFinished,
@@ -1171,6 +1201,7 @@ export function FurryGaokaoAcademyModal({
   const startBlitz = useCallback(() => {
     soundEngine.playDoorOpen();
     blitzSettledRef.current = false;
+    blitzAnsweredRef.current = false;
     const deck = buildBlitzDeck(masteredSet);
     setBlitzDeck(deck);
     setBlitzIdx(0);
@@ -1196,7 +1227,8 @@ export function FurryGaokaoAcademyModal({
 
   const handleBlitzAnswer = useCallback(
     (optIdx: number) => {
-      if (!currentBlitzQ || blitzSelectedOpt !== null) return;
+      if (!currentBlitzQ || blitzSelectedOpt !== null || blitzAnsweredRef.current) return;
+      blitzAnsweredRef.current = true;
       const isCorrect = optIdx === currentBlitzQ.correctIndex;
       setBlitzSelectedOpt(optIdx);
       setSessionAnswered((n) => n + 1);
@@ -1273,7 +1305,8 @@ export function FurryGaokaoAcademyModal({
   );
 
   const handleBlitzNext = useCallback(() => {
-    if (blitzSettledRef.current) return;
+    if (blitzSettledRef.current || blitzSelectedOpt === null || !blitzAnsweredRef.current) return;
+    blitzAnsweredRef.current = false;
     soundEngine.playClick();
     if (blitzIdx + 1 >= blitzDeck.length) {
       blitzSettledRef.current = true;
@@ -1304,6 +1337,7 @@ export function FurryGaokaoAcademyModal({
         );
         if (!res.ok) {
           blitzSettledRef.current = false;
+          blitzAnsweredRef.current = true;
           return;
         }
         paidCoins = res.appliedDelta;
@@ -1317,12 +1351,12 @@ export function FurryGaokaoAcademyModal({
       }
       return;
     }
-    setBlitzIdx((i) => i + 1);
+    setBlitzIdx(blitzIdx + 1);
     setBlitzSelectedOpt(null);
     setBlitzInstantBonus(null);
     setBlitzEliminated([]);
     setBlitzShowHint(false);
-  }, [blitzCorrect, blitzDeck.length, blitzIdx, blitzStartTs, commitRewardedSave]);
+  }, [blitzCorrect, blitzDeck.length, blitzIdx, blitzSelectedOpt, blitzStartTs, commitRewardedSave]);
 
   const handleBlitzFifty = useCallback(() => {
     if (
@@ -1360,6 +1394,7 @@ export function FurryGaokaoAcademyModal({
       const source = subset && subset.length > 0 ? subset : wrongQuestions;
       if (source.length === 0) return;
       soundEngine.playDoorOpen();
+      wrongAnsweredRef.current = false;
       setWrongBattleDeck(shuffle(source));
       setWrongBattleIdx(0);
       setWrongBattleSelected(null);
@@ -1375,7 +1410,8 @@ export function FurryGaokaoAcademyModal({
 
   const handleWrongBattleAnswer = useCallback(
     (optIdx: number) => {
-      if (!currentWrongQ || wrongBattleSelected !== null) return;
+      if (!currentWrongQ || wrongBattleSelected !== null || wrongAnsweredRef.current) return;
+      wrongAnsweredRef.current = true;
       setWrongBattleSelected(optIdx);
       const isCorrect = optIdx === currentWrongQ.correctIndex;
       setSessionAnswered((n) => n + 1);
@@ -1441,6 +1477,8 @@ export function FurryGaokaoAcademyModal({
   );
 
   const handleWrongBattleNext = useCallback(() => {
+    if (wrongBattleSelected === null || !wrongAnsweredRef.current) return;
+    wrongAnsweredRef.current = false;
     soundEngine.playClick();
     if (wrongBattleIdx + 1 >= wrongBattleDeck.length) {
       setWrongBattleActive(false);
@@ -1450,11 +1488,11 @@ export function FurryGaokaoAcademyModal({
       }
       return;
     }
-    setWrongBattleIdx((i) => i + 1);
+    setWrongBattleIdx(wrongBattleIdx + 1);
     setWrongBattleSelected(null);
     setWrongBattleBonus(null);
     setWrongBattleHint(false);
-  }, [showToast, wrongBattleCleared, wrongBattleDeck.length, wrongBattleIdx]);
+  }, [showToast, wrongBattleCleared, wrongBattleDeck.length, wrongBattleIdx, wrongBattleSelected]);
 
   // Daily 3-Step Check-in Claim
   const todayKey = getTodayKey();

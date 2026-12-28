@@ -373,10 +373,13 @@ const KNOWN_FUNCTIONS = new Set([
   'th',
   'arsinh',
   'asinh',
+  'arcsinh',
   'arcosh',
   'acosh',
+  'arccosh',
   'artanh',
   'atanh',
+  'arctanh',
   'abs',
 ]);
 
@@ -1152,12 +1155,15 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
           return Math.tanh(v);
         case 'arsinh':
         case 'asinh':
+        case 'arcsinh':
           return Math.asinh(v);
         case 'arcosh':
         case 'acosh':
+        case 'arccosh':
           return Math.acosh(v);
         case 'artanh':
         case 'atanh':
+        case 'arctanh':
           return Math.atanh(v);
         case 'abs':
           return Math.abs(v);

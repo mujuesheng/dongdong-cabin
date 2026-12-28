@@ -254,6 +254,9 @@ const LANG_OPTIONS: ReadonlyArray<{ id: CodeLanguage; label: string; shortLabel:
   { id: 'py', label: 'Python (参考练习)', shortLabel: 'Python' },
 ];
 
+const VALID_LC_IDS = new Set<number>(LEETCODE_HOT_100.map((p) => p.id));
+const DANGEROUS_DRAFT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function loadSave(): LC100SaveData {
   const empty: LC100SaveData = {
     solvedIds: [],
@@ -269,41 +272,71 @@ function loadSave(): LC100SaveData {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return empty;
-    const parsed = JSON.parse(raw) as Partial<LC100SaveData>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return empty;
+    const obj = parsed as Partial<Record<keyof LC100SaveData, unknown>>;
+
+    const clampNonNegInt = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+
+    const sanitizeIdList = (val: unknown): number[] => {
+      if (!Array.isArray(val)) return [];
+      const seen = new Set<number>();
+      const out: number[] = [];
+      for (const item of val) {
+        if (
+          typeof item === 'number' &&
+          Number.isInteger(item) &&
+          VALID_LC_IDS.has(item) &&
+          !seen.has(item)
+        ) {
+          seen.add(item);
+          out.push(item);
+        }
+      }
+      return out;
+    };
+
+    const cleanDrafts: Record<string, string> = {};
+    if (obj.drafts && typeof obj.drafts === 'object' && !Array.isArray(obj.drafts)) {
+      const rawDrafts = obj.drafts as Record<string, unknown>;
+      for (const key of Object.keys(rawDrafts)) {
+        if (DANGEROUS_DRAFT_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(rawDrafts, key)) {
+          continue;
+        }
+        const val = rawDrafts[key];
+        if (typeof val === 'string') {
+          cleanDrafts[key] = val;
+        }
+      }
+    }
+
     return {
-      solvedIds: Array.isArray(parsed.solvedIds)
-        ? parsed.solvedIds.filter((x): x is number => typeof x === 'number')
-        : [],
-      starredIds: Array.isArray(parsed.starredIds)
-        ? parsed.starredIds.filter((x): x is number => typeof x === 'number')
-        : [],
-      drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
-      lastProblemId: typeof parsed.lastProblemId === 'number' ? parsed.lastProblemId : undefined,
-      acStreak:
-        typeof parsed.acStreak === 'number' && Number.isFinite(parsed.acStreak)
-          ? parsed.acStreak
-          : 0,
-      bestAcStreak:
-        typeof parsed.bestAcStreak === 'number' && Number.isFinite(parsed.bestAcStreak)
-          ? parsed.bestAcStreak
-          : 0,
+      solvedIds: sanitizeIdList(obj.solvedIds),
+      starredIds: sanitizeIdList(obj.starredIds),
+      drafts: cleanDrafts,
+      lastProblemId:
+        typeof obj.lastProblemId === 'number' &&
+        Number.isInteger(obj.lastProblemId) &&
+        VALID_LC_IDS.has(obj.lastProblemId)
+          ? obj.lastProblemId
+          : undefined,
+      acStreak: clampNonNegInt(obj.acStreak),
+      bestAcStreak: clampNonNegInt(obj.bestAcStreak),
       lastAcProblemId:
-        typeof parsed.lastAcProblemId === 'number' ? parsed.lastAcProblemId : undefined,
+        typeof obj.lastAcProblemId === 'number' &&
+        Number.isInteger(obj.lastAcProblemId) &&
+        VALID_LC_IDS.has(obj.lastAcProblemId)
+          ? obj.lastAcProblemId
+          : undefined,
       lastDailyAcDate:
-        typeof parsed.lastDailyAcDate === 'string' ? parsed.lastDailyAcDate : undefined,
-      repeatAcDate: typeof parsed.repeatAcDate === 'string' ? parsed.repeatAcDate : undefined,
-      repeatAcCount:
-        typeof parsed.repeatAcCount === 'number' && Number.isFinite(parsed.repeatAcCount)
-          ? parsed.repeatAcCount
-          : 0,
+        typeof obj.lastDailyAcDate === 'string' ? obj.lastDailyAcDate : undefined,
+      repeatAcDate: typeof obj.repeatAcDate === 'string' ? obj.repeatAcDate : undefined,
+      repeatAcCount: clampNonNegInt(obj.repeatAcCount),
       dailySolvedDate:
-        typeof parsed.dailySolvedDate === 'string' ? parsed.dailySolvedDate : undefined,
-      dailySolvedProblemIds: Array.isArray(parsed.dailySolvedProblemIds)
-        ? parsed.dailySolvedProblemIds.filter((x): x is number => typeof x === 'number')
-        : [],
-      reviewedIds: Array.isArray(parsed.reviewedIds)
-        ? parsed.reviewedIds.filter((x): x is number => typeof x === 'number')
-        : [],
+        typeof obj.dailySolvedDate === 'string' ? obj.dailySolvedDate : undefined,
+      dailySolvedProblemIds: sanitizeIdList(obj.dailySolvedProblemIds),
+      reviewedIds: sanitizeIdList(obj.reviewedIds),
     };
   } catch {
     return empty;

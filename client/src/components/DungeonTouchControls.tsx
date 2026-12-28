@@ -1808,6 +1808,7 @@ export function DungeonTouchControls({
                         soundEngine.playClick();
                         setSelectedId(cid);
                       }}
+                      aria-pressed={active}
                       data-active={active ? 'true' : undefined}
                       className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
                         active ? 'px-btn-accent' : ''
@@ -1832,6 +1833,7 @@ export function DungeonTouchControls({
                   <div className="mt-1 flex items-center gap-1 sm:mt-1.5 sm:gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
                     <button
                       type="button"
+                      aria-label={`缩小${selectedMeta.label}`}
                       onClick={() => updateSelectedScale(selectedSlot.scale - 0.05)}
                       className="px-btn !min-h-[30px] !min-w-[30px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
                     >
@@ -1849,6 +1851,7 @@ export function DungeonTouchControls({
                     />
                     <button
                       type="button"
+                      aria-label={`放大${selectedMeta.label}`}
                       onClick={() => updateSelectedScale(selectedSlot.scale + 0.05)}
                       className="px-btn !min-h-[30px] !min-w-[30px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
                     >
@@ -1947,6 +1950,7 @@ export function DungeonTouchControls({
                         key={preset.id}
                         type="button"
                         title={preset.desc}
+                        aria-pressed={isActive}
                         data-active={isActive ? 'true' : undefined}
                         onClick={() => handleApplyPreset(preset.id)}
                         className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
