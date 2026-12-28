@@ -1364,8 +1364,15 @@ export function HorrorDeathSequenceModal({
       const detail = (ev as CustomEvent<GameSettings>).detail;
       setGameSettings(detail ?? loadGameSettings());
     };
+    const onSaveSlotChanged = () => {
+      setCodexCount(readSeenHorrorDeaths().length);
+    };
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
-    return () => window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
   }, []);
 
   const revealDeathCardNow = useCallback(
@@ -1652,7 +1659,7 @@ export function HorrorDeathSequenceModal({
   return (
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-[9999] overflow-hidden select-none bg-transparent"
+      className="fixed inset-0 z-[82] overflow-hidden select-none bg-transparent"
       role="dialog"
       aria-modal="true"
       aria-label={`${def.code} ${def.title}`}

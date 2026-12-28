@@ -424,6 +424,7 @@ export function FurryGaokaoAcademyModal({
   const blitzSettledRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
+  const modeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
   const quizScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1685,7 +1686,7 @@ export function FurryGaokaoAcademyModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#18120c]/75 p-1.5 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
         backdropPointerDownRef.current = e.target === e.currentTarget;
       }}
@@ -1768,12 +1769,40 @@ export function FurryGaokaoAcademyModal({
         {/* ==================== EDITORIAL SURFACE (WARM PAPER WORKSPACE) ==================== */}
         <div className="editorial-surface min-h-0 flex-1 flex flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ROW 2: Clean Underline Mode Tabs + Quiet View Switcher */}
-          <div
-            role="tablist"
-            aria-label="高考学院模式切换"
-            className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4"
-          >
-            <div className="flex items-center gap-5 overflow-x-auto">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4">
+            <div
+              role="tablist"
+              aria-label="高考学院模式切换"
+              onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return;
+                const modeTabIds = ['study', 'plan', 'blitz', 'wrong'] as const;
+                const focusedIdx = modeTabRefs.current.findIndex((btn) => btn === e.target);
+                const curIdx =
+                  focusedIdx >= 0 ? focusedIdx : modeTabIds.findIndex((id) => id === activeTab);
+                if (curIdx < 0) return;
+                let nextIdx: number | null = null;
+                if (e.key === 'ArrowRight') {
+                  nextIdx = (curIdx + 1) % modeTabIds.length;
+                } else if (e.key === 'ArrowLeft') {
+                  nextIdx = (curIdx - 1 + modeTabIds.length) % modeTabIds.length;
+                } else if (e.key === 'Home') {
+                  nextIdx = 0;
+                } else if (e.key === 'End') {
+                  nextIdx = modeTabIds.length - 1;
+                }
+                if (nextIdx === null) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const nextId = modeTabIds[nextIdx];
+                if (!nextId) return;
+                soundEngine.playClick();
+                setActiveTab(nextId);
+                setChapterDrawerOpen(false);
+                if (nextId !== 'wrong') setWrongBattleActive(false);
+                modeTabRefs.current[nextIdx]?.focus({ preventScroll: true });
+              }}
+              className="flex items-center gap-5 overflow-x-auto"
+            >
               {(
                 [
                   { id: 'study', label: '边学边刷', meta: `${GAOKAO_QUIZ_BANK.length}题` },
@@ -1789,14 +1818,19 @@ export function FurryGaokaoAcademyModal({
                     meta: wrongQuestions.length > 0 ? `${wrongQuestions.length}` : undefined,
                   },
                 ] as const
-              ).map((tab) => {
+              ).map((tab, idx) => {
                 const active = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
+                    ref={(el) => {
+                      modeTabRefs.current[idx] = el;
+                    }}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    tabIndex={active ? 0 : -1}
+                    data-active={active ? 'true' : undefined}
                     onClick={() => {
                       soundEngine.playClick();
                       setActiveTab(tab.id);

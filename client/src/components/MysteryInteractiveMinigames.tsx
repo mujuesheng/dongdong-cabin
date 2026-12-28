@@ -21,7 +21,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { soundEngine as rawSoundEngine } from '../lib/sound';
-import { worldBgmEngine } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ============================================================================
@@ -250,16 +249,45 @@ export const MYSTERY_MINIGAME_META: Record<MysteryMinigameId, MinigameMeta> = {
 
 class MinigameAudioSynth {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private visibilityBound = false;
+  private sfxVolumeBound = false;
   private suspendedByVisibility = false;
   private muted = false;
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    this.syncMasterGain();
   }
 
   public isMuted(): boolean {
-    return this.muted || worldBgmEngine.getStatus().muted;
+    return this.muted || rawSoundEngine.isSfxMuted();
+  }
+
+  private getTargetMasterGain(): number {
+    if (this.isMuted()) return 0.0001;
+    const vol = rawSoundEngine.getSfxVolume();
+    return vol <= 0.001 ? 0.0001 : Math.min(1, vol);
+  }
+
+  private syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const target = this.getTargetMasterGain();
+    try {
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+    } catch {
+      // ignore teardown races
+    }
+  }
+
+  private readonly handleSfxVolumeChanged = (): void => {
+    this.syncMasterGain();
+  };
+
+  private bindSfxVolumeListener(): void {
+    if (this.sfxVolumeBound || typeof window === 'undefined') return;
+    window.addEventListener('dongdong:sfx-volume-changed', this.handleSfxVolumeChanged);
+    this.sfxVolumeBound = true;
   }
 
   private readonly handleVisibilityChange = (): void => {
@@ -300,6 +328,7 @@ class MinigameAudioSynth {
     if (rawSoundEngine.getEffectiveSfxVolume() <= 0.001) return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
+      this.masterGain = null;
     }
     if (!this.ctx) {
       const AudioCtx =
@@ -307,18 +336,31 @@ class MinigameAudioSynth {
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       try {
-        this.ctx = new AudioCtx();
+        const ctx = new AudioCtx();
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(this.getTargetMasterGain(), ctx.currentTime);
+        master.connect(ctx.destination);
+        this.ctx = ctx;
+        this.masterGain = master;
         this.bindVisibilityListener();
+        this.bindSfxVolumeListener();
       } catch {
         this.ctx = null;
+        this.masterGain = null;
         return null;
       }
+    } else {
+      this.syncMasterGain();
     }
     if (this.ctx.state === 'suspended') {
       this.suspendedByVisibility = false;
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private getOutputNode(ctx: AudioContext): AudioNode {
+    return this.masterGain ?? ctx.destination;
   }
 
   public suspend(): void {
@@ -334,6 +376,14 @@ class MinigameAudioSynth {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
       this.visibilityBound = false;
     }
+    if (this.sfxVolumeBound && typeof window !== 'undefined') {
+      window.removeEventListener('dongdong:sfx-volume-changed', this.handleSfxVolumeChanged);
+      this.sfxVolumeBound = false;
+    }
+    if (this.masterGain) {
+      this.safeDisconnect(this.masterGain);
+      this.masterGain = null;
+    }
     if (this.ctx) {
       const old = this.ctx;
       this.ctx = null;
@@ -342,7 +392,7 @@ class MinigameAudioSynth {
   }
 
   private vol(base: number): number {
-    return Math.max(0.0005, base * rawSoundEngine.getEffectiveSfxVolume());
+    return Math.max(0.0005, base);
   }
 
   public playRatchet(pitchScale = 1): void {
@@ -360,7 +410,7 @@ class MinigameAudioSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.04);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.045);
@@ -383,7 +433,7 @@ class MinigameAudioSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + duration + 0.02);
@@ -407,7 +457,7 @@ class MinigameAudioSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.2);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.22);
@@ -427,7 +477,7 @@ class MinigameAudioSynth {
       master.gain.linearRampToValueAtTime(v, now + 0.045);
       master.gain.exponentialRampToValueAtTime(v * 0.65, now + duration * 0.65);
       master.gain.exponentialRampToValueAtTime(0.0005, now + duration);
-      master.connect(ctx.destination);
+      master.connect(this.getOutputNode(ctx));
 
       const osc1 = ctx.createOscillator();
       osc1.type = 'sine';
@@ -491,7 +541,7 @@ class MinigameAudioSynth {
       osc1.connect(filter);
       osc2.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
 
       let ended = 0;
       const onVoiceEnd = () => {
@@ -528,7 +578,7 @@ class MinigameAudioSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.36);
@@ -552,7 +602,7 @@ class MinigameAudioSynth {
         gain.gain.setValueAtTime(v, now + idx * 0.03);
         gain.gain.exponentialRampToValueAtTime(0.0005, now + idx * 0.03 + 0.05);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode(ctx));
         osc.onended = () => this.safeDisconnect(osc, gain);
         osc.start(now + idx * 0.03);
         osc.stop(now + idx * 0.03 + 0.055);
@@ -585,7 +635,7 @@ class MinigameAudioSynth {
         gain.gain.linearRampToValueAtTime(v, t + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.42);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode(ctx));
         osc.onended = () => this.safeDisconnect(osc, gain);
         osc.start(t);
         osc.stop(t + 0.45);
@@ -610,7 +660,7 @@ class MinigameAudioSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.004);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.032);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.038);
@@ -634,7 +684,7 @@ class MinigameAudioSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.006);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.072);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.08);
@@ -658,7 +708,7 @@ class MinigameAudioSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.18);
@@ -684,7 +734,7 @@ class MinigameAudioSynth {
         gain.gain.linearRampToValueAtTime(v, t + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.24);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode(ctx));
         osc.onended = () => this.safeDisconnect(osc, gain);
         osc.start(t);
         osc.stop(t + 0.26);

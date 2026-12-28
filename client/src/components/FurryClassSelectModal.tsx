@@ -430,19 +430,19 @@ export function FurryClassSelectModal({
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"
       data-px-theme="dungeon"
-      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-2.5 max-md:items-start [@media(max-height:540px)]:p-1.5"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#07060d]/92 max-md:items-start [@media(max-height:540px)]:p-1.5"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="px-modal my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden outline-none max-md:my-0 max-md:max-h-[94dvh] max-md:overflow-y-auto [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
+        className="px-modal my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden outline-none max-md:my-0 max-md:max-h-[94dvh] [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
       >
         {/* Dungeon Tavern Stone Header */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-            <h1 className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
+            <h1 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
               <PixelUiIcon name="paw" size={19} />
-              <span>福瑞的地牢冒险</span>
+              <span className="truncate">福瑞的地牢冒险</span>
             </h1>
 
             {telemetry.totalClears > 0 && (
@@ -513,7 +513,7 @@ export function FurryClassSelectModal({
         </div>
 
         {/* Unified Scrollable Body: Saved Run Continue Card + 5-Column Compact Furry Classes Grid + Slim Bindings & Telemetry Strip */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
           {savedRunSummary && onContinueRun && (
             <div className="border-b-2 border-[var(--px-ink)] bg-[#132924]/90 px-3 py-1.5 sm:px-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -909,7 +909,7 @@ export function FurryClassSelectModal({
               </div>
 
               {/* Right: Compact Abyss Career Telemetry */}
-              <div className="flex shrink-0 flex-wrap items-center gap-1">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
                 <div className="px-plate inline-flex items-center gap-1 text-[10px]">
                   <PixelUiIcon name="skull" size={12} />
                   <span className="text-violet-300">无尽</span>

@@ -189,9 +189,13 @@ const OscilloscopePuzzle: React.FC<{
     if (!ctx) return;
     let rafId = 0;
     const start = performance.now();
+    const mq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = Boolean(mq?.matches);
 
-    const render = (now: number) => {
-      const t = (now - start) * 0.003;
+    const drawFrame = (t: number) => {
       const w = canvas.width;
       const h = canvas.height;
       ctx.fillStyle = '#0a1418';
@@ -243,11 +247,51 @@ const OscilloscopePuzzle: React.FC<{
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
+    };
 
+    const render = (now: number) => {
+      if (reducedMotion) {
+        rafId = 0;
+        drawFrame(0);
+        return;
+      }
+      drawFrame((now - start) * 0.003);
       rafId = requestAnimationFrame(render);
     };
-    rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
+
+    const syncMotion = (nextReduced: boolean) => {
+      reducedMotion = nextReduced;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (reducedMotion) {
+        drawFrame(0);
+      } else {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    syncMotion(reducedMotion);
+    const onMotionChange = (ev: MediaQueryListEvent) => syncMotion(ev.matches);
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onMotionChange);
+      } else {
+        mq.addListener(onMotionChange);
+      }
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', onMotionChange);
+        } else {
+          mq.removeListener(onMotionChange);
+        }
+      }
+    };
   }, [freq, phase, amp, spec.targetFreq, spec.targetPhase, spec.targetAmp, isLocked]);
 
   useEffect(() => {
@@ -1012,11 +1056,17 @@ function getSharedChimeAudioCtx(): { ctx: AudioContext; master: GainNode } | nul
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!sharedChimeAudioCtx || sharedChimeAudioCtx.state === 'closed' || !sharedChimeMasterGain) {
-    const ctx = new AudioCtx();
-    const master = ctx.createGain();
-    const vol = soundEngine.getEffectiveSfxVolume();
-    master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
-    master.connect(ctx.destination);
+    let ctx: AudioContext;
+    let master: GainNode;
+    try {
+      ctx = new AudioCtx();
+      master = ctx.createGain();
+      const vol = soundEngine.getEffectiveSfxVolume();
+      master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
+      master.connect(ctx.destination);
+    } catch {
+      return null;
+    }
     sharedChimeAudioCtx = ctx;
     sharedChimeMasterGain = master;
 

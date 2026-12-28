@@ -91,7 +91,7 @@ interface KitchenToast {
 }
 
 const CANVAS_W = 360;
-const CANVAS_H = 244;
+const CANVAS_H = 226;
 
 const BAR_X = 24;
 const BAR_Y = 192;
@@ -283,8 +283,7 @@ function drawBrickHearthScene(
   lockedGrade: CookGrade | null,
   needlePos: number,
   goldCenter: number,
-  effectiveGoldZoneWidth?: number,
-  freshBoostKind: 'none' | 'fish' | 'crop' = 'none'
+  effectiveGoldZoneWidth?: number
 ) {
   // 1. Warm brick hearth back wall
   ctx.fillStyle = '#532116';
@@ -362,7 +361,7 @@ function drawBrickHearthScene(
 
   // Hearth counter ledge
   ctx.fillStyle = '#3b1e10';
-  ctx.fillRect(0, 162, CANVAS_W, 82);
+  ctx.fillRect(0, 162, CANVAS_W, CANVAS_H - 162);
   ctx.fillStyle = '#6c3a1d';
   ctx.fillRect(0, 162, CANVAS_W, 6);
   ctx.fillStyle = '#9a582e';
@@ -561,40 +560,6 @@ function drawBrickHearthScene(
     needlePulse,
     phase === 'cooked' ? lockedGrade : null
   );
-
-  // Bar legend text
-  ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#fed7aa';
-  ctx.fillText('普通 1.0×', BAR_X, BAR_Y + BAR_H + 8);
-  ctx.textAlign = 'center';
-  ctx.fillStyle =
-    freshBoostKind === 'fish'
-      ? '#7dd3fc'
-      : freshBoostKind === 'crop'
-        ? '#86efac'
-        : '#fef08a';
-  ctx.fillText(
-    freshBoostKind === 'fish'
-      ? '鲜鱼完美火候 +25%'
-      : freshBoostKind === 'crop'
-        ? '鲜蔬完美火候 +25%'
-        : '黄金完美火候 1.45×',
-    CANVAS_W / 2,
-    BAR_Y + BAR_H + 8
-  );
-  const starColor =
-    freshBoostKind === 'fish'
-      ? '#38bdf8'
-      : freshBoostKind === 'crop'
-        ? '#4ade80'
-        : '#fde047';
-  drawPixelStar(ctx, CANVAS_W / 2 - 58, BAR_Y + BAR_H + 13, starColor, 1);
-  drawPixelStar(ctx, CANVAS_W / 2 + 58, BAR_Y + BAR_H + 13, starColor, 1);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#fdba74';
-  ctx.fillText('美味 1.15×', BAR_X + BAR_W, BAR_Y + BAR_H + 8);
 }
 
 export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
@@ -1409,8 +1374,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             lockedGradeRef.current,
             needlePosRef.current,
             goldCenterRef.current,
-            effectiveGoldW,
-            freshBoostKind
+            effectiveGoldW
           );
 
           // Update & render crisp pixel particles (60Hz baseline via step = dt * 60)
@@ -1588,6 +1552,18 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const selectedIsFarmProduce =
     !selectedIsSeafood && isFarmProduceRecipe(selectedRecipe.id);
   const willUseFreshCrop = selectedIsFarmProduce && freshCropStock > 0;
+  const activeFreshBoostKind: 'none' | 'fish' | 'crop' =
+    phase === 'idle'
+      ? willUseFreshFish
+        ? 'fish'
+        : willUseFreshCrop
+          ? 'crop'
+          : 'none'
+      : usedFreshFishActive
+        ? 'fish'
+        : usedFreshCropActive
+          ? 'crop'
+          : 'none';
   const canStartCook =
     willUseFreshFish ||
     willUseFreshCrop ||
@@ -1693,7 +1669,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               <span>农场收获</span>
               <strong className="font-black tabular-nums">{farmSave.totalHarvested}</strong>
               {ripePlotCount > 0 && (
-                <span className="ml-0.5 border border-[#2a170b] bg-[#248f55] px-1 text-[11px] font-black text-white">
+                <span className="ml-1.5 border-l-2 border-[#2a170b]/30 pl-1.5 font-black tabular-nums text-[#15803d]">
                   {ripePlotCount} 块熟透
                 </span>
               )}
@@ -2054,7 +2030,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
                     {isSeafood && (
                       <div
-                        className={`mt-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
+                        className={`mt-1.5 mb-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
                           freeSeafoodReady
                             ? 'border-[#0369a1] bg-[#e0f2fe] text-[#0c4a6e]'
                             : 'border-[#7dd3fc] bg-[#f0f9ff] text-[#0369a1]'
@@ -2070,7 +2046,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
                     {isFarmProduce && (
                       <div
-                        className={`mt-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
+                        className={`mt-1.5 mb-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
                           freeCropReady
                             ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
                             : 'border-[#86efac] bg-[#f0fdf4] text-[#15803d]'
@@ -2084,7 +2060,16 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       </div>
                     )}
 
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1 text-[11px] font-bold tabular-nums">
+                    {!isSeafood && !isFarmProduce && (
+                      <div className="mt-1.5 mb-1.5 flex flex-wrap items-center justify-between gap-1 border border-[#d97706] bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black leading-tight text-[#92400e]">
+                        <span className="inline-flex items-center gap-0.5">
+                          <PixelUiIcon name="star" size={10} />
+                          <span>秘制招牌 · 现采食材烹制</span>
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1 text-[11px] font-bold tabular-nums">
                       <span
                         className={`inline-flex items-center gap-0.5 ${
                           freeSeafoodReady
@@ -2292,8 +2277,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 </span>
               </div>
 
-              {/* 60fps Pixel Brick-Hearth & Timing Bar Canvas (clean aspect ratio, zero black letterbox bars) */}
-              <div className="flex items-center justify-center border-b-2 border-[#2a170b] bg-[#3b1e10] p-1 [[data-px-fullscreen=true]_&]:p-2.5">
+              {/* 60fps Pixel Brick-Hearth & Timing Bar Canvas + Crisp DOM Legend */}
+              <div className="flex flex-col items-center justify-center border-b-2 border-[#2a170b] bg-[#3b1e10] p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
                 <canvas
                   ref={canvasRef}
                   width={CANVAS_W}
@@ -2308,11 +2293,33 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       ? '点击灶台或按 Space / Enter 立刻起锅'
                       : undefined
                   }
-                  className={`px-fs-expand mx-auto block w-full max-w-[208px] aspect-[360/244] border-2 border-[#b87c47] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
+                  className={`px-fs-expand mx-auto block w-full max-w-[260px] aspect-[360/226] border-2 border-[#b87c47] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
                     phase === 'cooking' ? 'cursor-pointer' : ''
                   }`}
                   style={{ imageRendering: 'pixelated' }}
                 />
+                <div className="mt-1 flex w-full max-w-[260px] items-center justify-between gap-1 border-2 border-[#5c3018] bg-[#2a150b] px-2 py-0.5 text-[11px] font-black leading-tight tabular-nums [[data-px-fullscreen=true]_&]:max-w-[360px]">
+                  <span className="shrink-0 text-[#fff7ed]">普通 1.0×</span>
+                  <span
+                    className={`inline-flex min-w-0 items-center gap-0.5 truncate ${
+                      activeFreshBoostKind === 'fish'
+                        ? 'text-[#7dd3fc]'
+                        : activeFreshBoostKind === 'crop'
+                          ? 'text-[#86efac]'
+                          : 'text-[#fef08a]'
+                    }`}
+                  >
+                    <PixelUiIcon name="star" size={10} />
+                    <span className="truncate">
+                      {activeFreshBoostKind === 'fish'
+                        ? '鲜鱼完美 +25%'
+                        : activeFreshBoostKind === 'crop'
+                          ? '鲜蔬完美 +25%'
+                          : '黄金完美 1.45×'}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[#fdba74]">美味 1.15×</span>
+                </div>
               </div>
 
               {/* Selected Dish Info */}

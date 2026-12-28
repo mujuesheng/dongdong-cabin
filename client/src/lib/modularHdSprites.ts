@@ -1507,9 +1507,11 @@ export function drawModularBiomePlatform(
 
   // Crisp 1px pixel-art border frame so platforms pop clearly against background walls!
   ctx.save();
-  ctx.strokeStyle = 'rgba(8, 10, 20, 0.72)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+  ctx.fillStyle = 'rgba(8, 10, 20, 0.72)';
+  ctx.fillRect(rx, ry, rw, 1);
+  ctx.fillRect(rx, ry + rh - 1, rw, 1);
+  ctx.fillRect(rx, ry + 1, 1, Math.max(0, rh - 2));
+  ctx.fillRect(rx + rw - 1, ry + 1, 1, Math.max(0, rh - 2));
   ctx.restore();
   return true;
 }

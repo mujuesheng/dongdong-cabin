@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
   setInstanceAmbientMuted,
@@ -56,6 +56,7 @@ import {
   recordSnowstormManorClue,
   recordSnowstormManorMinigame,
   recordSnowstormManorTestimony,
+  saveSnowstormManorSave,
   type ManorHotspotDef,
   type ManorRoomDef,
   type ManorRoomId,
@@ -1086,18 +1087,36 @@ export function SnowstormManorGame({
 
   const finalizeVictoryEnding = useCallback(() => {
     if (finaleTimerRef.current !== null) return;
+    const prevSave = loadSnowstormManorSave();
     const { save: updated, isFirstClear } = recordSnowstormManorClear();
-    setSave(updated);
     setSessionClues(updated.discoveredClues);
     sessionCluesRef.current = updated.discoveredClues;
     setCompletedMinigames(updated.completedMinigames);
     completedMinigamesRef.current = updated.completedMinigames;
 
     if (isFirstClear) {
-      addTownHoneyCoins(MANOR_LOBBY_META.firstClearReward);
-      setEarnedFirstClearCoins(MANOR_LOBBY_META.firstClearReward);
+      const credit = tryAddTownHoneyCoins(MANOR_LOBBY_META.firstClearReward, {
+        skipArcadeMultiplier: true,
+      });
+      if (credit.ok) {
+        setSave(updated);
+        setEarnedFirstClearCoins(credit.appliedDelta);
+      } else {
+        const rolledBack = saveSnowstormManorSave({
+          ...updated,
+          rewardClaimed: prevSave.rewardClaimed,
+        });
+        setSave(rolledBack);
+        setEarnedFirstClearCoins(0);
+        pushToast(
+          '钱包存档写入失败，首次结案奖励暂未入账（可清理存储空间后再次结案领取）！',
+          'info',
+          4600
+        );
+      }
       onCleared?.();
     } else {
+      setSave(updated);
       setEarnedFirstClearCoins(0);
     }
 
@@ -1119,7 +1138,7 @@ export function SnowstormManorGame({
       liveRef.current.dawnAnimating = false;
       setPhase('ending');
     }, 950);
-  }, [onCleared]);
+  }, [onCleared, pushToast]);
 
   // ---- Handle Tactile Mini-Game Completion ----
   const handleMinigameComplete = useCallback(
@@ -1128,11 +1147,12 @@ export function SnowstormManorGame({
 
       const persistedBefore = loadSnowstormManorSave();
       const wasAlreadyPersisted = persistedBefore.completedMinigames.includes(gameId);
+      const prevCompletedGames = completedMinigamesRef.current;
 
       // Persist minigame completion
-      const nextGames = completedMinigamesRef.current.includes(gameId)
-        ? completedMinigamesRef.current
-        : [...completedMinigamesRef.current, gameId];
+      const nextGames = prevCompletedGames.includes(gameId)
+        ? prevCompletedGames
+        : [...prevCompletedGames, gameId];
       setCompletedMinigames(nextGames);
       completedMinigamesRef.current = nextGames;
       setSave(recordSnowstormManorMinigame(gameId));
@@ -1161,18 +1181,33 @@ export function SnowstormManorGame({
 
       if (gameId === 'manor_rhyme_cipher') {
         const firstSolve = !wasAlreadyPersisted && !rhymeCipherSolvedRef.current;
+        let awardedCoins = 0;
+        if (firstSolve) {
+          const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            const rolledBack = saveSnowstormManorSave(persistedBefore);
+            setSave(rolledBack);
+            setCompletedMinigames(prevCompletedGames);
+            completedMinigamesRef.current = prevCompletedGames;
+            if (!muted) soundEngine.playHurt();
+            pushToast(
+              '钱包存档写入失败，童谣密匣奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            return;
+          }
+          awardedCoins = credit.appliedDelta;
+        }
         rhymeCipherSolvedRef.current = true;
         setRhymeCipherSolved(true);
-        if (firstSolve) {
-          addTownHoneyCoins(30);
-        }
         if (!muted) {
           horrorAudio.playLockUnlock();
         }
         koiRef.current?.burst(0.5, 0.45, '#fbbf24', { count: 28, speed: 130 });
         pushToast(
           firstSolve
-            ?'童谣密匣解锁！+30 蜜罐币 泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」'
+            ?`童谣密匣解锁！+${awardedCoins} 蜜罐币 泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」`
             :'童谣密匣已重温！泛黄手记：「雪夜童谣似在警示庄园各处的反常迹象——留心宴席余温、停摆钟声与冷风来处。」',
           'unlock',
           5600

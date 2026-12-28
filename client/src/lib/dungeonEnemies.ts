@@ -1374,8 +1374,12 @@ function updateEnemyAICore(params: {
         en.vx = -en.vx * 0.45;
         en.facing = en.vx >= 0 ? 1 : -1;
       }
-      if (en.y >= en.homeFloorY) {
-        en.y = en.homeFloorY;
+      if ((en.vy >= 0 && en.y >= en.homeFloorY) || en.aiTimer <= 0) {
+        if (en.grounded && en.y < en.homeFloorY) {
+          en.homeFloorY = en.y;
+        } else {
+          en.y = en.homeFloorY;
+        }
         en.vy = 0;
         en.vx *= 0.25;
         en.grounded = true;
@@ -3557,12 +3561,21 @@ export function drawEnemyProjectile(
     // Universal crimson danger halo + dark #09080f backing edge
     ctx.fillStyle = 'rgba(255, 46, 85, 0.34)';
     ctx.fillRect(-haloR, -haloR, haloR * 2, haloR * 2);
-    ctx.strokeStyle = '#09080f';
-    ctx.lineWidth = 2.8;
-    ctx.strokeRect(-(r + 2), -(r + 2), (r + 2) * 2, (r + 2) * 2);
-    ctx.strokeStyle = warnBright ? '#ff2e55' : '#ef4444';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(-(r + 2), -(r + 2), (r + 2) * 2, (r + 2) * 2);
+    const ir = Math.round(r);
+    const outerOff = ir + 3;
+    const outerSpan = outerOff * 2;
+    ctx.fillStyle = '#09080f';
+    ctx.fillRect(-outerOff, -outerOff, outerSpan, 3);
+    ctx.fillRect(-outerOff, outerOff - 3, outerSpan, 3);
+    ctx.fillRect(-outerOff, -outerOff + 3, 3, outerSpan - 6);
+    ctx.fillRect(outerOff - 3, -outerOff + 3, 3, outerSpan - 6);
+    const innerOff = ir + 2;
+    const innerSpan = innerOff * 2;
+    ctx.fillStyle = warnBright ? '#ff2e55' : '#ef4444';
+    ctx.fillRect(-innerOff, -innerOff, innerSpan, 1);
+    ctx.fillRect(-innerOff, innerOff - 1, innerSpan, 1);
+    ctx.fillRect(-innerOff, -innerOff + 1, 1, innerSpan - 2);
+    ctx.fillRect(innerOff - 1, -innerOff + 1, 1, innerSpan - 2);
     bevelRect(ctx, -r, -r, r * 2, r * 2, pr.turned ? '#fef08a' : pr.color, INK);
     rect(ctx, -2, -2, 4, 4, '#ffffff');
     ctx.restore();
@@ -3654,9 +3667,15 @@ export function drawEnemyProjectile(
     ctx.save();
     ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
     ctx.fillRect(x - 13, y - pulseH + 1, 26, pulseH + 7);
-    ctx.strokeStyle = warnBright ? '#ff3b5c' : '#ef4444';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(x - 11.5, y - pulseH + 2, 23, pulseH + 5);
+    const wx0 = x - 12;
+    const wy0 = y - pulseH + 1;
+    const ww = 24;
+    const wh = pulseH + 7;
+    ctx.fillStyle = warnBright ? '#ff3b5c' : '#ef4444';
+    ctx.fillRect(wx0, wy0, ww, 2);
+    ctx.fillRect(wx0, wy0 + wh - 2, ww, 2);
+    ctx.fillRect(wx0, wy0 + 2, 2, wh - 4);
+    ctx.fillRect(wx0 + ww - 2, wy0 + 2, 2, wh - 4);
     ctx.restore();
 
     bevelRect(ctx, x - 7, y - pulseH + 6, 14, pulseH, pr.color, INK);

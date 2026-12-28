@@ -680,7 +680,7 @@ export function DungeonVictoryCertificateModal({
       role="dialog"
       aria-modal="true"
       aria-label="地牢通关证书"
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-[#06050c]/86 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-[#06050c]/86"
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -694,7 +694,7 @@ export function DungeonVictoryCertificateModal({
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               {isCurrentFresh ? '星穹荣耀登顶 · 通关证书' : '地牢荣耀殿堂 · 通关记录'}
             </h2>
-            <span className="px-plate shrink-0 font-mono text-[10px] tabular-nums">
+            <span className="px-plate hidden shrink-0 font-mono text-[10px] tabular-nums sm:inline-flex">
               第 {activeRecord.runNumber} 次
             </span>
             <span className="hidden shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-black text-[var(--px-fg)] sm:inline-flex">
@@ -729,7 +729,8 @@ export function DungeonVictoryCertificateModal({
                   style={{ color: activeGrade.accentHex }}
                   className="font-mono text-[11px] font-black tracking-wider"
                 >
-                  {activeGrade.grade} 印记
+                  {activeGrade.grade}
+                  <span className="hidden sm:inline"> 印记</span>
                 </div>
                 <div className="hidden text-[11px] font-black text-[var(--px-fg)]/85 sm:block">
                   {activeGrade.title}
@@ -757,8 +758,8 @@ export function DungeonVictoryCertificateModal({
         <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2 sm:px-4 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5">
           <div className="space-y-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:flex [[data-px-fullscreen=true]_&]:min-h-full [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:flex-col [[data-px-fullscreen=true]_&]:justify-center [[data-px-fullscreen=true]_&]:space-y-3">
             {/* Fullscreen-Only Royal Celebratory Crest Banner */}
-            <div className="hidden items-center justify-between gap-4 border-2 border-amber-400/80 bg-[#1a1228] px-5 py-3 shadow-[inset_0_0_0_2px_rgba(251,191,36,0.22)] [[data-px-fullscreen=true]_&]:flex">
-              <div className="flex items-center gap-3.5">
+            <div className="hidden flex-wrap items-center justify-between gap-2 border-2 border-amber-400/80 bg-[#1a1228] px-3 py-2 shadow-[inset_0_0_0_2px_rgba(251,191,36,0.22)] sm:px-5 sm:py-3 [[data-px-fullscreen=true]_&]:flex">
+              <div className="flex min-w-0 items-center gap-3.5">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-amber-300 bg-[#2a1d3d]">
                   <PixelUiIcon name="trophy" size={28} />
                 </div>
@@ -794,7 +795,7 @@ export function DungeonVictoryCertificateModal({
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {activeSynergies.length > 0 && (
                   <span className="px-plate border-violet-400/70 px-2.5 py-1 text-xs tabular-nums text-violet-200">
                     <PixelUiIcon name="sparkle" size={12} />

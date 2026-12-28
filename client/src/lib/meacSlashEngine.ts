@@ -789,11 +789,15 @@ export function drawHiResProjectileWeaponAccent(
     }
   } else if (variant === 4) {
     // Subtle diamond prism frame
-    ctx.strokeStyle = outer;
+    const px0 = Math.round(-r2 * 0.75);
+    const ps = Math.max(4, Math.round(r2 * 1.5));
+    ctx.fillStyle = outer;
     ctx.globalAlpha = baseAlpha * 0.65;
-    ctx.lineWidth = 1.5;
     ctx.rotate(now * 0.006);
-    ctx.strokeRect(-r2 * 0.75, -r2 * 0.75, r2 * 1.5, r2 * 1.5);
+    ctx.fillRect(px0, px0, ps, 2);
+    ctx.fillRect(px0, px0 + ps - 2, ps, 2);
+    ctx.fillRect(px0, px0 + 2, 2, Math.max(0, ps - 4));
+    ctx.fillRect(px0 + ps - 2, px0 + 2, 2, Math.max(0, ps - 4));
   } else {
     // Twin chevron wing-fins flanking projectile
     ctx.fillStyle = accent;

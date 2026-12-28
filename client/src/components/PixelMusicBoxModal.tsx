@@ -1240,6 +1240,7 @@ export function PixelMusicBoxModal({
   // Modal ref for fullscreen-first Escape & safe backdrop click handling
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
+  const instrumentTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Save-slot freshness tracking so reopening after external slot switch never shows stale data
   const prevOpenRef = useRef<boolean>(open);
@@ -1542,6 +1543,31 @@ export function PixelMusicBoxModal({
     }
   }, [open, stopPlayback]);
 
+  // Reload fresh composition on same-tab save-slot switch while open (without clobbering target slot)
+  useEffect(() => {
+    if (!open) return;
+    const onSaveSlotChanged = () => {
+      stopPlayback(true);
+      paintStateRef.current.active = false;
+      const currentRaw = readRawSavedState();
+      const fresh = loadSavedState();
+      lastStorageRawRef.current = currentRaw;
+      lastSyncedSerializedRef.current = serializeState(fresh);
+      gridRef.current = fresh.grid;
+      instrumentRef.current = fresh.instrument;
+      bpmRef.current = fresh.bpm;
+      setGrid(fresh.grid);
+      setInstrument(fresh.instrument);
+      setBpm(fresh.bpm);
+      setActivePresetId(fresh.activePresetId);
+      setSaveNotice('已自动保存');
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [open, stopPlayback]);
+
   // Full cleanup on unmount
   useEffect(() => {
     return () => {
@@ -1752,7 +1778,7 @@ export function PixelMusicBoxModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1916,13 +1942,52 @@ export function PixelMusicBoxModal({
             </div>
 
             {/* 4 Synthesized Instrument Selectors */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {INSTRUMENTS.map((inst) => {
+            <div
+              role="tablist"
+              aria-label="选择音色乐器"
+              onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return;
+                const focusedIdx = instrumentTabRefs.current.findIndex((btn) => btn === e.target);
+                const curIdx =
+                  focusedIdx >= 0
+                    ? focusedIdx
+                    : INSTRUMENTS.findIndex((item) => item.id === instrument);
+                if (curIdx < 0) return;
+                let nextIdx: number | null = null;
+                if (e.key === 'ArrowRight') {
+                  nextIdx = (curIdx + 1) % INSTRUMENTS.length;
+                } else if (e.key === 'ArrowLeft') {
+                  nextIdx = (curIdx - 1 + INSTRUMENTS.length) % INSTRUMENTS.length;
+                } else if (e.key === 'Home') {
+                  nextIdx = 0;
+                } else if (e.key === 'End') {
+                  nextIdx = INSTRUMENTS.length - 1;
+                }
+                if (nextIdx === null) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const nextInst = INSTRUMENTS[nextIdx];
+                if (!nextInst) return;
+                setInstrument(nextInst.id);
+                setSaveNotice('已自动保存');
+                const synth = getSynth();
+                synth.playNote(nextInst.id, PITCHES[2].freq, undefined, 1); // Preview C5
+                instrumentTabRefs.current[nextIdx]?.focus({ preventScroll: true });
+              }}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {INSTRUMENTS.map((inst, idx) => {
                 const selected = instrument === inst.id;
                 return (
                   <button
                     key={inst.id}
+                    ref={(el) => {
+                      instrumentTabRefs.current[idx] = el;
+                    }}
                     type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
                     data-active={selected ? 'true' : undefined}
                     onClick={() => {
                       setInstrument(inst.id);
@@ -1968,7 +2033,7 @@ export function PixelMusicBoxModal({
 
           {/* Row 2: 5 Cozy Presets + Randomize + Clear */}
           <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5">
               <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
                 <PixelUiIcon name="music" size={13} />
                 <span>精选乐谱:</span>
@@ -1979,6 +2044,7 @@ export function PixelMusicBoxModal({
                   <button
                     key={preset.id}
                     type="button"
+                    aria-pressed={isSelected}
                     data-active={isSelected ? 'true' : undefined}
                     onClick={() => handleApplyPreset(preset)}
                     className="px-tab !px-2 !py-1 text-xs"

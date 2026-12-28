@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
   setInstanceAmbientMuted,
@@ -70,6 +70,7 @@ import {
   recordGhostShipMinigame,
   recordGhostShipTestimony,
   resolveGhostShipChapter,
+  saveGhostShipSave,
   type GhostShipClueTag,
   type GhostShipDeckDef,
   type GhostShipDeckId,
@@ -195,9 +196,30 @@ function loadMorseLampSolved(): boolean {
   }
 }
 
-function saveMorseLampSolved(): void {
+function readMorseLampRaw(): string | null {
+  try {
+    return localStorage.getItem(MORSE_LAMP_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveMorseLampSolved(): boolean {
   try {
     localStorage.setItem(MORSE_LAMP_STORAGE_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function restoreMorseLampRaw(prev: string | null): void {
+  try {
+    if (prev === null) {
+      localStorage.removeItem(MORSE_LAMP_STORAGE_KEY);
+    } else {
+      localStorage.setItem(MORSE_LAMP_STORAGE_KEY, prev);
+    }
   } catch {
     // ignore storage errors
   }
@@ -1464,8 +1486,8 @@ export function GhostShipMysteryGame({
 
   const finalizeVictoryEnding = useCallback(() => {
     if (finaleTimerRef.current !== null) return;
+    const prevSave = loadGhostShipSave();
     const { save: updated, isFirstClear } = recordGhostShipClear();
-    setSave(updated);
     backlog.pushEntry({
       speaker: '终章解锁',
       text: `达成结局「${GHOST_SHIP_ENDING_META.title}」：${GHOST_SHIP_ENDING_META.subtitle}`,
@@ -1473,10 +1495,28 @@ export function GhostShipMysteryGame({
       tag: 'system',
     });
     if (isFirstClear) {
-      addTownHoneyCoins(GHOST_SHIP_LOBBY_META.firstClearReward);
-      setEarnedFirstClearCoins(GHOST_SHIP_LOBBY_META.firstClearReward);
+      const credit = tryAddTownHoneyCoins(GHOST_SHIP_LOBBY_META.firstClearReward, {
+        skipArcadeMultiplier: true,
+      });
+      if (credit.ok) {
+        setSave(updated);
+        setEarnedFirstClearCoins(credit.appliedDelta);
+      } else {
+        const rolledBack = saveGhostShipSave({
+          ...updated,
+          rewardClaimed: prevSave.rewardClaimed,
+        });
+        setSave(rolledBack);
+        setEarnedFirstClearCoins(0);
+        pushToast(
+          '钱包存档写入失败，首次通关奖励暂未入账（可清理存储空间后再次通关领取）！',
+          'info',
+          4600
+        );
+      }
       onCleared?.();
     } else {
+      setSave(updated);
       setEarnedFirstClearCoins(0);
     }
 
@@ -1500,7 +1540,7 @@ export function GhostShipMysteryGame({
       liveRef.current.dawnAnimating = false;
       setPhase('ending');
     }, 950);
-  }, [backlog.pushEntry, onCleared]);
+  }, [backlog.pushEntry, onCleared, pushToast]);
 
   // ---- Trigger Hotspot (Narrative Clue, Crew Testimony, or Interactive Minigame) ----
   const startHotspotCutscene = useCallback(
@@ -1606,12 +1646,35 @@ export function GhostShipMysteryGame({
 
       if (gameId === 'ship_morse_lamp') {
         const firstSolve = !morseLampSolvedRef.current;
+        let awardedCoins = 0;
+        if (firstSolve) {
+          const prevRaw = readMorseLampRaw();
+          if (!saveMorseLampSolved()) {
+            if (!mutedRef.current) soundEngine.playHurt();
+            pushToast(
+              '存档写入失败，船首信号灯解谜奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            return;
+          }
+          const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            restoreMorseLampRaw(prevRaw);
+            if (!mutedRef.current) soundEngine.playHurt();
+            pushToast(
+              '钱包存档写入失败，船首信号灯解谜奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            return;
+          }
+          awardedCoins = credit.appliedDelta;
+        } else {
+          saveMorseLampSolved();
+        }
         morseLampSolvedRef.current = true;
         setMorseLampSolved(true);
-        saveMorseLampSolved();
-        if (firstSolve) {
-          addTownHoneyCoins(30);
-        }
         if (!mutedRef.current) {
           try {
             horrorAudio.playLockUnlock();
@@ -1624,7 +1687,7 @@ export function GhostShipMysteryGame({
         koiRef.current?.burst(0.24, 0.34, '#38bdf8', { count: 32, speed: 145 });
         pushToast(
           firstSolve
-            ?'船首摩斯信号应答成功！+30 蜜罐币 —— 暗海深处百艘幽灵战舰齐闪惨白回电：「·-· -- ··· 冥海已认主，星潮静候破晓！」'
+            ?`船首摩斯信号应答成功！+${awardedCoins} 蜜罐币 —— 暗海深处百艘幽灵战舰齐闪惨白回电：「·-· -- ··· 冥海已认主，星潮静候破晓！」`
             :'船首信号灯再度闪耀！暗海百艘幽灵舰齐齐回闪幽光：「·-· -- ··· 归航航道静默守望中……」',
           'unlock',
           4600

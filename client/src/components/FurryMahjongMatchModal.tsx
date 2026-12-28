@@ -15,7 +15,7 @@ import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -105,6 +105,7 @@ interface VictorySummary {
   readonly comboBonusCoins: number;
   readonly totalCoins: number;
   readonly isNewBestTime: boolean;
+  readonly coinSaveFailed?: boolean;
 }
 
 const STORAGE_KEY = 'dongdong_mahjong_best_v1';
@@ -1345,6 +1346,8 @@ export function FurryMahjongMatchModal({
   onClose,
 }: FurryMahjongMatchModalProps) {
   const [layoutId, setLayoutId] = useState<LayoutId>('sakura');
+  const layoutIdRef = useRef<LayoutId>(layoutId);
+  layoutIdRef.current = layoutId;
   const [tiles, setTiles] = useState<BoardTile[]>(() => generateSolvableBoard(LAYOUTS[0]));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hintIds, setHintIds] = useState<[string, string] | null>(null);
@@ -1502,12 +1505,23 @@ export function FurryMahjongMatchModal({
     [clearPendingTimers, flushPendingMatch]
   );
 
-  // Sync wallet & best records when modal opens
+  // Sync wallet & best records when modal opens or save slot changes
   useEffect(() => {
     if (!open) return;
     setHoneyCoins(getTownHoneyCoins());
     setBestSave(loadMahjongBestSave());
-  }, [open]);
+    const handleSaveSlotChanged = () => {
+      pendingMatchRef.current = null;
+      clearPendingTimers();
+      setBestSave(loadMahjongBestSave());
+      setHoneyCoins(getTownHoneyCoins());
+      startNewGame(layoutIdRef.current, true);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [open, clearPendingTimers, startNewGame]);
 
   // Flush any in-flight 230ms match removal & clean up timers on close so reopen never freezes
   useEffect(() => {
@@ -1533,19 +1547,20 @@ export function FurryMahjongMatchModal({
               : 5;
         const comboBonus = Math.min(20, Math.max(0, pending.nextMaxCombo - 1) * 3);
         const totalCoins = layout.baseReward + speedBonus + comboBonus;
-        addTownHoneyCoins(totalCoins);
-
-        const prevSave = loadMahjongBestSave();
-        const prevRecord = prevSave[layout.id];
-        const isNewBestTime =
-          prevRecord.bestTime === null || finalSec < prevRecord.bestTime;
-        saveMahjongBestSave({
-          ...prevSave,
-          [layout.id]: {
-            bestTime: isNewBestTime ? finalSec : prevRecord.bestTime,
-            clears: prevRecord.clears + 1,
-          },
-        });
+        const credit = tryAddTownHoneyCoins(totalCoins);
+        if (credit.ok) {
+          const prevSave = loadMahjongBestSave();
+          const prevRecord = prevSave[layout.id];
+          const isNewBestTime =
+            prevRecord.bestTime === null || finalSec < prevRecord.bestTime;
+          saveMahjongBestSave({
+            ...prevSave,
+            [layout.id]: {
+              bestTime: isNewBestTime ? finalSec : prevRecord.bestTime,
+              clears: prevRecord.clears + 1,
+            },
+          });
+        }
       }
       clearPendingTimers();
     };
@@ -1772,10 +1787,6 @@ export function FurryMahjongMatchModal({
   const completeVictory = useCallback(
     (finalScore: number, finalMaxCombo: number) => {
       setStatus('won');
-      soundEngine.playSecretUnlock();
-      koiRef.current?.victoryShower(0.3, 0.72, 28);
-      koiRef.current?.victoryShower(0.5, 0.68, 34);
-      koiRef.current?.victoryShower(0.7, 0.72, 28);
 
       const speedBonus =
         elapsedSec <= Math.round(currentLayout.parSeconds * 0.65)
@@ -1786,23 +1797,34 @@ export function FurryMahjongMatchModal({
       const comboBonus = Math.min(20, Math.max(0, finalMaxCombo - 1) * 3);
       const totalCoins = currentLayout.baseReward + speedBonus + comboBonus;
 
-      const nextWallet = addTownHoneyCoins(totalCoins);
-      setHoneyCoins(nextWallet);
+      const credit = tryAddTownHoneyCoins(totalCoins);
+      setHoneyCoins(credit.coins);
 
-      const prevSave = loadMahjongBestSave();
-      const prevRecord = prevSave[currentLayout.id];
-      const isNewBestTime =
-        prevRecord.bestTime === null || elapsedSec < prevRecord.bestTime;
+      let isNewBestTime = false;
+      if (credit.ok) {
+        soundEngine.playSecretUnlock();
+        koiRef.current?.victoryShower(0.3, 0.72, 28);
+        koiRef.current?.victoryShower(0.5, 0.68, 34);
+        koiRef.current?.victoryShower(0.7, 0.72, 28);
 
-      const nextSave: MahjongBestSave = {
-        ...prevSave,
-        [currentLayout.id]: {
-          bestTime: isNewBestTime ? elapsedSec : prevRecord.bestTime,
-          clears: prevRecord.clears + 1,
-        },
-      };
-      saveMahjongBestSave(nextSave);
-      setBestSave(nextSave);
+        const prevSave = loadMahjongBestSave();
+        const prevRecord = prevSave[currentLayout.id];
+        isNewBestTime =
+          prevRecord.bestTime === null || elapsedSec < prevRecord.bestTime;
+
+        const nextSave: MahjongBestSave = {
+          ...prevSave,
+          [currentLayout.id]: {
+            bestTime: isNewBestTime ? elapsedSec : prevRecord.bestTime,
+            clears: prevRecord.clears + 1,
+          },
+        };
+        saveMahjongBestSave(nextSave);
+        setBestSave(nextSave);
+      } else {
+        soundEngine.playHurt();
+        showToast('存档写入失败，本局蜜罐币未能入账，请检查浏览器存储空间！');
+      }
 
       setVictory({
         layout: currentLayout,
@@ -1814,11 +1836,12 @@ export function FurryMahjongMatchModal({
         baseCoins: currentLayout.baseReward,
         speedBonusCoins: speedBonus,
         comboBonusCoins: comboBonus,
-        totalCoins,
+        totalCoins: credit.ok ? credit.appliedDelta : 0,
         isNewBestTime,
+        coinSaveFailed: !credit.ok,
       });
     },
-    [currentLayout, elapsedSec, hintsUsed, shufflesUsed]
+    [currentLayout, elapsedSec, hintsUsed, shufflesUsed, showToast]
   );
 
   completeVictoryRef.current = completeVictory;
@@ -2161,7 +2184,7 @@ export function FurryMahjongMatchModal({
   return (
     <div
       data-px-theme="train"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2668,9 +2691,11 @@ export function FurryMahjongMatchModal({
                     </span>
                   </div>
                   <div className="mt-2 flex items-center justify-between border-t border-amber-300/30 pt-2 text-sm font-black text-amber-200">
-                    <span>总计入账蜜罐币</span>
+                    <span>
+                      {victory.coinSaveFailed ? '存档写入失败（未入账）' : '总计入账蜜罐币'}
+                    </span>
                     <span className="inline-flex items-center gap-1 font-mono text-base text-yellow-300">
-                      <span>+{victory.totalCoins}</span>
+                      <span>{victory.coinSaveFailed ? '+0' : `+${victory.totalCoins}`}</span>
                       <PixelUiIcon name="honey" size={14} />
                     </span>
                   </div>

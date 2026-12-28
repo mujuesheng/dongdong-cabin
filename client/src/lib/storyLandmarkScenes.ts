@@ -635,13 +635,23 @@ function getSeasonPalette(season: TownSeason, skyMode: SkyMode): SeasonPalette {
   };
 }
 
-function drawSharedSky(
+const sharedSkyGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedSharedSkyGradient(
   ctx: CanvasRenderingContext2D,
   skyMode: SkyMode,
-  timeMs: number,
   horizonY: number,
   tint: 'school' | 'zhaosheng' | 'fortress'
-) {
+): CanvasGradient {
+  let ctxMap = sharedSkyGradCache.get(ctx);
+  if (!ctxMap) {
+    ctxMap = new Map<string, CanvasGradient>();
+    sharedSkyGradCache.set(ctx, ctxMap);
+  }
+  const cacheKey = `${skyMode}|${horizonY}|${tint}`;
+  const existing = ctxMap.get(cacheKey);
+  if (existing) return existing;
+
   const grad = ctx.createLinearGradient(0, 0, 0, horizonY);
   if (skyMode === 'day') {
     if (tint === 'zhaosheng') {
@@ -684,7 +694,18 @@ function drawSharedSky(
       grad.addColorStop(1, '#2d3b6e');
     }
   }
-  ctx.fillStyle = grad;
+  ctxMap.set(cacheKey, grad);
+  return grad;
+}
+
+function drawSharedSky(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SkyMode,
+  timeMs: number,
+  horizonY: number,
+  tint: 'school' | 'zhaosheng' | 'fortress'
+) {
+  ctx.fillStyle = getCachedSharedSkyGradient(ctx, skyMode, horizonY, tint);
   ctx.fillRect(0, 0, LANDMARK_W, horizonY + 8);
 
   // Stars & crescent moon at night
@@ -1559,7 +1580,7 @@ function renderSchoolPlaza(
   // Golden finial spire + animated warm brass glint
   fillR(ctx, 319, 0, 2, 10, '#fbbf24');
   fillR(ctx, 317, 4, 6, 2, '#fef08a');
-  const spireGlint = Math.sin(timeMs * 0.0042);
+  const spireGlint = Math.sin(fxTimeMs * 0.0042);
   if (spireGlint > 0.35) {
     const ga = ((spireGlint - 0.35) / 0.65) * 0.9;
     ctx.fillStyle = `rgba(255, 251, 235, ${ga.toFixed(2)})`;
@@ -1577,7 +1598,7 @@ function renderSchoolPlaza(
   ctx.arc(320, 74, 19.5, 0, Math.PI * 2);
   ctx.fill();
   // Warm clocktower brass bezel glint (slow orbiting specular highlight!)
-  const brassAng = -Math.PI * 0.72 + Math.sin(timeMs * 0.0014) * 0.45;
+  const brassAng = -Math.PI * 0.72 + Math.sin(fxTimeMs * 0.0014) * 0.45;
   const bgx = 320 + Math.cos(brassAng) * 19;
   const bgy = 74 + Math.sin(brassAng) * 19;
   fillR(ctx, bgx - 1.5, bgy - 0.5, 4, 1.5, '#fffbeb');
@@ -1599,7 +1620,7 @@ function renderSchoolPlaza(
     const a = (h / 12) * Math.PI * 2;
     fillR(ctx, 320 + Math.cos(a) * 13.5 - 0.5, 74 + Math.sin(a) * 13.5 - 0.5, 1.5, 1.5, '#1e293b');
   }
-  const minAng = (timeMs * 0.00018) % (Math.PI * 2);
+  const minAng = (fxTimeMs * 0.00018) % (Math.PI * 2);
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -1622,7 +1643,7 @@ function renderSchoolPlaza(
 
   // === INVITING 教学楼大门 (Openable Double Glass Teaching Building Entrance with Golden Welcome Shimmer!) ===
   {
-    const doorPulse = 0.78 + 0.22 * Math.sin(timeMs * 0.0036);
+    const doorPulse = 0.78 + 0.22 * Math.sin(fxTimeMs * 0.0036);
     const dx = 284;
     const dy = 166;
     const dw = 72;
@@ -1667,7 +1688,7 @@ function renderSchoolPlaza(
     ctx.closePath();
     ctx.fill();
     // Subtle floating golden enter-chevron cue right below the archway plaque
-    const chevY = 158 + Math.sin(timeMs * 0.0044) * 1.3;
+    const chevY = 158 + Math.sin(fxTimeMs * 0.0044) * 1.3;
     fillR(ctx, 316, chevY, 8, 1.3, '#fef08a');
     fillR(ctx, 317.5, chevY + 1.3, 5, 1.3, '#fde047');
     fillR(ctx, 319, chevY + 2.6, 2, 1.3, '#f59e0b');
@@ -1690,7 +1711,7 @@ function renderSchoolPlaza(
     fillR(ctx, bx - 1, by - 2, 14, 1.2, '#fef08a');
     // Multi-segment rippling crimson silk banner
     for (let seg = 0; seg < 8; seg++) {
-      const wave = Math.sin(timeMs * 0.0052 - seg * 0.65 + side * 1.8) * (0.6 + seg * 0.25);
+      const wave = Math.sin(fxTimeMs * 0.0052 - seg * 0.65 + side * 1.8) * (0.6 + seg * 0.25);
       const sx = bx + wave;
       const sy = by + 1 + seg * 7.5;
       fillR(ctx, sx, sy, 12, 8, '#b91c1c');
@@ -1703,7 +1724,7 @@ function renderSchoolPlaza(
       }
     }
     // Swallowtail gold tassel bottom
-    const tailWave = Math.sin(timeMs * 0.0052 - 5.2 + side * 1.8) * 2.6;
+    const tailWave = Math.sin(fxTimeMs * 0.0052 - 5.2 + side * 1.8) * 2.6;
     fillR(ctx, bx + 1 + tailWave, by + 61, 4, 4, '#facc15');
     fillR(ctx, bx + 7 + tailWave, by + 61, 4, 4, '#facc15');
   }
@@ -1727,7 +1748,7 @@ function renderSchoolPlaza(
     const t = (p + 0.5) / 11;
     const px = 148 + t * 344;
     const py = 128 + 4 * t * (1 - t) * 18;
-    const flutter = Math.sin(timeMs * 0.006 + p * 0.9) * 2;
+    const flutter = Math.sin(fxTimeMs * 0.006 + p * 0.9) * 2;
     ctx.fillStyle = pennantColors[p % pennantColors.length];
     ctx.beginPath();
     ctx.moveTo(px - 5, py);
@@ -1749,10 +1770,10 @@ function renderSchoolPlaza(
   }
 
   // Lush seasonal trees framing both sides of the campus courtyard
-  drawSeasonalTree(ctx, 76, 224, 1.05, pal, timeMs, 11);
-  drawSeasonalTree(ctx, 192, 226, 0.88, pal, timeMs, 23);
-  drawSeasonalTree(ctx, 456, 226, 0.88, pal, timeMs, 37);
-  drawSeasonalTree(ctx, 578, 228, 1.12, pal, timeMs, 51);
+  drawSeasonalTree(ctx, 76, 224, 1.05, pal, fxTimeMs, 11);
+  drawSeasonalTree(ctx, 192, 226, 0.88, pal, fxTimeMs, 23);
+  drawSeasonalTree(ctx, 456, 226, 0.88, pal, fxTimeMs, 37);
+  drawSeasonalTree(ctx, 578, 228, 1.12, pal, fxTimeMs, 51);
 
   // === COURTYARD STONE PAVING & WALKABLE PLAZA GROUND (y = 232..360) ===
   fillR(ctx, 0, 232, LANDMARK_W, 128, pal.grassBase);
@@ -2026,7 +2047,7 @@ function renderSchoolPlaza(
   }
 
   // === Y-SORTED ACTORS (Player, Pet, Background School Students, Sparrows, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
-  const studentPhase = (timeMs * 0.018) % 240;
+  const studentPhase = (fxTimeMs * 0.018) % 240;
   const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
   const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
   const studentY = 264;
@@ -2040,11 +2061,11 @@ function renderSchoolPlaza(
     ] as const;
     for (let i = 0; i < sparrows.length; i++) {
       const sp = sparrows[i];
-      const cyc = ((timeMs * 0.001) + sp.ph) % 3.8;
+      const cyc = ((fxTimeMs * 0.001) + sp.ph) % 3.8;
       const hopping = cyc < 0.42;
       const chirping = cyc > 1.8 && cyc < 2.45;
       const hopY = hopping ? -Math.sin((cyc / 0.42) * Math.PI) * 5.5 : 0;
-      const hopX = Math.sin(timeMs * 0.0005 + sp.ph) * 11;
+      const hopX = Math.sin(fxTimeMs * 0.0005 + sp.ph) * 11;
       const sx = Math.round(sp.bx + hopX);
       const sy = Math.round(sp.by + hopY);
       const d = sp.dir;
@@ -2079,23 +2100,23 @@ function renderSchoolPlaza(
     ...fallbackDrawables,
     {
       y: 251,
-      draw: () => drawNPC_SchoolBunny(ctx, 206, 251, timeMs),
+      draw: () => drawNPC_SchoolBunny(ctx, 206, 251, fxTimeMs),
     },
     {
       y: 252,
-      draw: () => drawNPC_SchoolSquirrel(ctx, 224, 252, timeMs),
+      draw: () => drawNPC_SchoolSquirrel(ctx, 224, 252, fxTimeMs),
     },
     {
       y: studentY,
-      draw: () => drawNPC_StudentWanderer(ctx, studentX, studentY, studentDir, timeMs),
+      draw: () => drawNPC_StudentWanderer(ctx, studentX, studentY, studentDir, fxTimeMs),
     },
     {
       y: 266,
-      draw: () => drawStorybookRift(ctx, 472, 266, timeMs, 'sapphire', hoveredId === 'story_npc'),
+      draw: () => drawStorybookRift(ctx, 472, 266, fxTimeMs, 'sapphire', hoveredId === 'story_npc'),
     },
     {
       y: 270,
-      draw: () => drawNPC_SuQing(ctx, 434, 270, timeMs, hoveredId === 'story_npc'),
+      draw: () => drawNPC_SuQing(ctx, 434, 270, fxTimeMs, hoveredId === 'story_npc'),
     },
     {
       y: params.petY,
@@ -2147,7 +2168,7 @@ function renderSchoolPlaza(
     ];
     for (let s = 0; s < shafts.length; s++) {
       const [topX, topW, slant] = shafts[s];
-      const breathe = 0.85 + 0.15 * Math.sin(timeMs * 0.0011 + s * 1.9);
+      const breathe = 0.85 + 0.15 * Math.sin(fxTimeMs * 0.0011 + s * 1.9);
       ctx.fillStyle = `rgba(${shaftRgb}, ${(shaftAlpha * breathe).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(topX, 0);
@@ -2159,9 +2180,9 @@ function renderSchoolPlaza(
     }
     // Warm sunlit golden dust motes lazily bobbing in the courtyard shafts
     for (let m = 0; m < 18; m++) {
-      const mx = (hash2d(m, 811) * LANDMARK_W + Math.sin(timeMs * 0.0009 + m * 1.4) * 14 + LANDMARK_W) % LANDMARK_W;
-      const my = 72 + ((hash2d(m, 823) * 250 - timeMs * 0.0045 + 25000) % 250);
-      const pulse = 0.3 + 0.7 * Math.abs(Math.sin(timeMs * 0.0028 + m * 2.1));
+      const mx = (hash2d(m, 811) * LANDMARK_W + Math.sin(fxTimeMs * 0.0009 + m * 1.4) * 14 + LANDMARK_W) % LANDMARK_W;
+      const my = 72 + ((hash2d(m, 823) * 250 - fxTimeMs * 0.0045 + 25000) % 250);
+      const pulse = 0.3 + 0.7 * Math.abs(Math.sin(fxTimeMs * 0.0028 + m * 2.1));
       ctx.fillStyle = `rgba(${shaftRgb}, ${(pulse * 0.65).toFixed(2)})`;
       ctx.fillRect(Math.round(mx), Math.round(my), m % 4 === 0 ? 2 : 1, m % 4 === 0 ? 2 : 1);
     }
@@ -2177,10 +2198,10 @@ function renderSchoolPlaza(
   for (let p = 0; p < 22; p++) {
     const speedX = 0.016 + (p % 4) * 0.004;
     const speedY = 0.008 + (p % 3) * 0.003;
-    const px = ((hash2d(p, 853) * LANDMARK_W + timeMs * speedX + Math.sin(timeMs * 0.0021 + p) * 16) % (LANDMARK_W + 16)) - 8;
-    const py = 96 + ((hash2d(p, 859) * 248 + timeMs * speedY) % 248);
+    const px = ((hash2d(p, 853) * LANDMARK_W + fxTimeMs * speedX + Math.sin(fxTimeMs * 0.0021 + p) * 16) % (LANDMARK_W + 16)) - 8;
+    const py = 96 + ((hash2d(p, 859) * 248 + fxTimeMs * speedY) % 248);
     const col = petalPal[p % petalPal.length];
-    const flip = Math.sin(timeMs * 0.005 + p * 1.7) > 0;
+    const flip = Math.sin(fxTimeMs * 0.005 + p * 1.7) > 0;
     fillR(ctx, px, py, flip ? 3 : 2, flip ? 1.5 : 2, col);
     if (p % 3 === 0) {
       fillR(ctx, px + 1, py - 1, 1, 1, '#ffffff');
@@ -2189,9 +2210,9 @@ function renderSchoolPlaza(
   // Sunlit fluffy dandelion motes floating lazily through the academy breeze (non-winter)
   if (season !== 'winter') {
     for (let d = 0; d < 12; d++) {
-      const dx = ((hash2d(d, 871) * LANDMARK_W + timeMs * (0.011 + (d % 3) * 0.003)) % (LANDMARK_W + 24)) - 12;
-      const dy = 112 + hash2d(d, 877) * 212 + Math.sin(timeMs * 0.0016 + d * 2.1) * 10;
-      const tilt = Math.sin(timeMs * 0.0024 + d) > 0 ? 0.5 : -0.5;
+      const dx = ((hash2d(d, 871) * LANDMARK_W + fxTimeMs * (0.011 + (d % 3) * 0.003)) % (LANDMARK_W + 24)) - 12;
+      const dy = 112 + hash2d(d, 877) * 212 + Math.sin(fxTimeMs * 0.0016 + d * 2.1) * 10;
+      const tilt = Math.sin(fxTimeMs * 0.0024 + d) > 0 ? 0.5 : -0.5;
       const da = night ? 0.45 : 0.85;
       fillR(ctx, dx - 1.5 + tilt, dy - 2, 3.5, 1, `rgba(255, 255, 255, ${da})`);
       fillR(ctx, dx - 0.5 + tilt, dy - 3, 2, 1, `rgba(254, 249, 195, ${da})`);
@@ -2201,7 +2222,7 @@ function renderSchoolPlaza(
   }
 
   // Pixelcore 2D Campus Lighting, Volumetric Shafts, Crevice Occlusion & Foliage Bough Framing
-  const timeSec = timeMs * 0.001;
+  const timeSec = fxTimeMs * 0.001;
   const schoolLighting: PixelcoreLightingPreset = night
     ? {
         ambientRgb: '12, 16, 38',
@@ -2407,7 +2428,7 @@ function renderZhaoshengPlaza(
     const spireX = tx + Math.round(tw * 0.5);
     fillR(ctx, spireX, ty - 10, 1.5, 10, night ? '#334155' : '#64748b');
     if (night || sunset) {
-      const rot = Math.sin(timeMs * 0.0028 + i * 1.35);
+      const rot = Math.sin(fxTimeMs * 0.0028 + i * 1.35);
       const beaconAlpha = 0.25 + Math.max(0, rot) * 0.75;
       drawLayeredHalo(ctx, spireX + 0.5, ty - 10, 8 + Math.max(0, rot) * 7, '253, 224, 71', beaconAlpha * (night ? 0.42 : 0.28), 3);
       fillR(ctx, spireX - 0.5, ty - 11, 2.5, 2.5, '#fef08a');
@@ -2433,8 +2454,8 @@ function renderZhaoshengPlaza(
       const laneY = goingRight ? aveY + 1.5 : aveY + 8.5;
       const speed = 0.042 + (c % 3) * 0.014;
       const rawX = goingRight
-        ? (hash2d(c, 927) * 680 + timeMs * speed) % 680 - 20
-        : 660 - ((hash2d(c, 929) * 680 + timeMs * speed) % 680);
+        ? (hash2d(c, 927) * 680 + fxTimeMs * speed) % 680 - 20
+        : 660 - ((hash2d(c, 929) * 680 + fxTimeMs * speed) % 680);
       // Only visible on open skyline avenue left & right of central skyscraper
       if (rawX > 162 && rawX < 476) continue;
       const bodyCol = c % 3 === 0 ? '#475569' : '#334155';
@@ -2552,8 +2573,8 @@ function renderZhaoshengPlaza(
     }
   }
   // Dual animated diagonal specular light sweeps shimmering smoothly across the skyscraper's glass curtain wall!
-  const facadeSweepX = 176 + ((timeMs * 0.028) % 340);
-  const facadeSweep2X = 176 + (((timeMs * 0.028) + 170) % 340);
+  const facadeSweepX = 176 + ((fxTimeMs * 0.028) % 340);
+  const facadeSweep2X = 176 + (((fxTimeMs * 0.028) + 170) % 340);
   ctx.save();
   ctx.beginPath();
   ctx.rect(towerX + 2, 0, towerW - 4, 172);
@@ -2593,7 +2614,7 @@ function renderZhaoshengPlaza(
   for (let s = 0; s < 22; s++) {
     const sx = 178 + Math.floor(hash2d(s, 911) * 284);
     const sy = 6 + Math.floor(hash2d(s, 919) * 120);
-    const tw = Math.sin(timeMs * 0.0038 + s * 2.13);
+    const tw = Math.sin(fxTimeMs * 0.0038 + s * 2.13);
     if (tw > 0.48) {
       const a = ((tw - 0.48) / 0.52) * (night ? 0.85 : 0.68);
       const col = s % 3 === 0 ? `rgba(254, 240, 138, ${a.toFixed(2)})` : s % 3 === 1 ? `rgba(224, 242, 254, ${a.toFixed(2)})` : `rgba(233, 213, 255, ${a.toFixed(2)})`;
@@ -2617,7 +2638,7 @@ function renderZhaoshengPlaza(
   ctx.textAlign = 'left';
 
   // Inviting Glowing Revolving Glass Atrium Lobby Entrance (旋转玻璃大门, center of building facade)
-  const lobbyPulse = 0.8 + 0.2 * Math.sin(timeMs * 0.0038);
+  const lobbyPulse = 0.8 + 0.2 * Math.sin(fxTimeMs * 0.0038);
   drawBevelPanel(ctx, 256, 174, 128, 66, '#0f172a', '#fde047', '#020617', '#d97706');
   // Illuminated gold canopy fascia ("LOBBY")
   drawBevelPanel(ctx, 286, 165, 68, 12, '#1e1b4b', '#fef08a', '#92400e', '#f59e0b');
@@ -2631,7 +2652,7 @@ function renderZhaoshengPlaza(
   fillR(ctx, 272, 186, 96, 48, night ? '#b45309' : '#d97706');
   fillR(ctx, 286, 190, 68, 42, '#f59e0b');
   // Animated revolving glass door blades with specular shimmer!
-  const doorPhase = (timeMs * 0.0022) % Math.PI;
+  const doorPhase = (fxTimeMs * 0.0022) % Math.PI;
   const bladeOff = Math.cos(doorPhase) * 24;
   fillR(ctx, 320 - 28, 186, 56, 48, 'rgba(186, 230, 253, 0.3)');
   fillR(ctx, 320 + bladeOff - 1.5, 186, 3, 48, '#fde047');
@@ -2639,7 +2660,7 @@ function renderZhaoshengPlaza(
   fillR(ctx, 318.5, 186, 3, 48, '#f59e0b');
   // Warm inviting entrance halo + pulsing welcome threshold cue
   drawLayeredHalo(ctx, 320, 212, night ? 44 : 30, '253, 224, 71', (night ? 0.32 : 0.18) * lobbyPulse, 4);
-  const lobChevY = 179 + Math.sin(timeMs * 0.0046) * 1.2;
+  const lobChevY = 179 + Math.sin(fxTimeMs * 0.0046) * 1.2;
   fillR(ctx, 316, lobChevY, 8, 1.3, '#fef9c3');
   fillR(ctx, 317.5, lobChevY + 1.3, 5, 1.3, '#fde047');
   fillR(ctx, 319, lobChevY + 2.6, 2, 1.3, '#f59e0b');
@@ -2660,7 +2681,7 @@ function renderZhaoshengPlaza(
     fillR(ctx, fp.x - 1, topY - 2, 4, 3, '#fde047');
     // Smoothly rippling navy-and-gold corporate banner flag
     for (let seg = 0; seg < 6; seg++) {
-      const wave = Math.sin(timeMs * 0.0062 - seg * 0.65 + fp.ph) * (0.7 + seg * 0.32);
+      const wave = Math.sin(fxTimeMs * 0.0062 - seg * 0.65 + fp.ph) * (0.7 + seg * 0.32);
       const fx = fp.x + 2 + seg * 3.2;
       const fy = topY + 2 + wave;
       fillR(ctx, fx, fy, 3.6, 11, '#1e3a8a');
@@ -2693,7 +2714,7 @@ function renderZhaoshengPlaza(
   // Animated miniature candlestick equity chart
   const bars = [10, 14, 12, 18, 22, 19, 27, 30];
   for (let b = 0; b < bars.length; b++) {
-    const pulse = Math.sin(timeMs * 0.004 + b) * 1.5;
+    const pulse = Math.sin(fxTimeMs * 0.004 + b) * 1.5;
     const bh = bars[b] + pulse;
     const bx = 86 + b * 10;
     fillR(ctx, bx, 228 - bh, 6, bh, b >= 5 ? '#34d399' : b === 2 ? '#f43f5e' : '#38bdf8');
@@ -2701,8 +2722,8 @@ function renderZhaoshengPlaza(
   if (night) drawLayeredHalo(ctx, 127, 205, 32, '56, 189, 248', 0.16, 2);
 
   // Ornamental seasonal plaza trees in marble planters
-  drawSeasonalTree(ctx, 44, 232, 0.85, pal, timeMs, 101);
-  drawSeasonalTree(ctx, 594, 232, 0.85, pal, timeMs, 109);
+  drawSeasonalTree(ctx, 44, 232, 0.85, pal, fxTimeMs, 101);
+  drawSeasonalTree(ctx, 594, 232, 0.85, pal, fxTimeMs, 109);
   drawBevelPanel(ctx, 26, 226, 36, 16, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
   drawBevelPanel(ctx, 576, 226, 36, 16, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
 
@@ -2722,7 +2743,7 @@ function renderZhaoshengPlaza(
       }
       fillR(ctx, tx, ty, 1, 14, marbleLine);
       // Shimmering specular marble reflection pulse on alternating polished tiles
-      const tileWave = Math.sin(timeMs * 0.0022 + col * 0.62 + row * 0.95);
+      const tileWave = Math.sin(fxTimeMs * 0.0022 + col * 0.62 + row * 0.95);
       if (tileWave > 0.62) {
         const sa = ((tileWave - 0.62) / 0.38) * (night ? 0.22 : 0.28);
         fillR(
@@ -2747,7 +2768,7 @@ function renderZhaoshengPlaza(
   for (let g = 0; g < 16; g++) {
     const gx = 16 + Math.floor(hash2d(g, 941) * 608);
     const gy = 244 + Math.floor(hash2d(g, 947) * 108);
-    const spark = Math.sin(timeMs * 0.0044 + g * 1.9);
+    const spark = Math.sin(fxTimeMs * 0.0044 + g * 1.9);
     if (spark > 0.65) {
       const a = ((spark - 0.65) / 0.35) * 0.85;
       fillR(ctx, gx, gy, 2, 1, `rgba(255, 255, 255, ${a.toFixed(2)})`);
@@ -2770,7 +2791,7 @@ function renderZhaoshengPlaza(
     const fHl = hoveredId === 'fountain';
     const fx = 272;
     const fy = 266;
-    const prismBob = Math.round(Math.sin(timeMs * 0.0042) * 2);
+    const prismBob = Math.round(Math.sin(fxTimeMs * 0.0042) * 2);
 
     // Helper: crisp integer pixel-snapped octagonal/elliptical disc (zero anti-aliased vector rims!)
     const drawPixelDisc = (cx0: number, cy0: number, rx: number, ry: number, col: string) => {
@@ -2811,7 +2832,7 @@ function renderZhaoshengPlaza(
       const ca = c * 1.1 + 0.3;
       const cx0 = Math.round(fx + Math.cos(ca) * (16 + (c % 2) * 11));
       const cy0 = Math.round(fy + 4 + Math.sin(ca) * 5);
-      const gl = Math.sin(timeMs * 0.005 + c * 2) > 0.3;
+      const gl = Math.sin(fxTimeMs * 0.005 + c * 2) > 0.3;
       fillR(ctx, cx0, cy0, 2, 1, gl ? '#fef9c3' : '#f59e0b');
     }
     // Layered translucent star-crystal glow (zero blur!)
@@ -2854,7 +2875,7 @@ function renderZhaoshengPlaza(
     fillR(ctx, fx - 1, cryY - 2, 2, 4, '#fef9c3');
     // Pixel-snapped gold orbiting crown dots around crystal
     for (let o = 0; o < 8; o++) {
-      const oa = (o / 8) * Math.PI * 2 + timeMs * 0.0022;
+      const oa = (o / 8) * Math.PI * 2 + fxTimeMs * 0.0022;
       const ox = Math.round(fx + Math.cos(oa) * 10);
       const oy = Math.round(cryY + 1 + Math.sin(oa) * 3);
       fillR(ctx, ox, oy, 2, 1, Math.sin(oa) > 0 ? '#fef08a' : '#d97706');
@@ -2864,14 +2885,14 @@ function renderZhaoshengPlaza(
     for (let s = 0; s < 14; s++) {
       const side = s < 7 ? -1 : 1;
       const tier = s % 2;
-      const t = (timeMs * 0.0024 + (s % 7) * 0.14) % 1;
+      const t = (fxTimeMs * 0.0024 + (s % 7) * 0.14) % 1;
       const ax = Math.round(fx + side * ((tier === 0 ? 4 : 11) + t * (tier === 0 ? 31 : 22)));
       const ay = Math.round((tier === 0 ? fy - 38 : fy - 22) + t * t * (tier === 0 ? 44 : 28) - (1 - t) * 7);
       fillR(ctx, ax, ay, 2, 2, t > 0.72 ? '#ffffff' : tier === 0 ? '#a5f3fc' : '#67e8f9');
     }
     // Dual expanding pixel-snapped foam splash rings on water surface
     for (let r = 0; r < 2; r++) {
-      const rPulse = 10 + ((timeMs * 0.015 + r * 14) % 28);
+      const rPulse = 10 + ((fxTimeMs * 0.015 + r * 14) % 28);
       const ringA = Math.max(0.08, 0.65 - (rPulse - 10) / 48);
       const ringCol = `rgba(224, 242, 254, ${ringA.toFixed(2)})`;
       for (let seg = 0; seg < 16; seg++) {
@@ -2884,8 +2905,8 @@ function renderZhaoshengPlaza(
 
     // Animated rising crystal-gold fountain mist puffs & sparkling starlight droplets!
     for (let mp0 = 0; mp0 < 6; mp0++) {
-      const p = (timeMs * 0.00055 + mp0 / 6) % 1;
-      const mx = fx + Math.sin(timeMs * 0.002 + mp0 * 1.9) * 24;
+      const p = (fxTimeMs * 0.00055 + mp0 / 6) % 1;
+      const mx = fx + Math.sin(fxTimeMs * 0.002 + mp0 * 1.9) * 24;
       const my = fy - 4 - p * 46;
       const ma = Math.sin(p * Math.PI) * 0.22;
       ctx.fillStyle = mp0 % 2 === 0 ? `rgba(165, 243, 252, ${ma.toFixed(3)})` : `rgba(254, 240, 138, ${(ma * 0.85).toFixed(3)})`;
@@ -2894,9 +2915,9 @@ function renderZhaoshengPlaza(
       ctx.fill();
     }
     for (let m = 0; m < 20; m++) {
-      const mp = (timeMs * 0.00095 + m / 20) % 1;
+      const mp = (fxTimeMs * 0.00095 + m / 20) % 1;
       const spreadX = (hash2d(m, 967) - 0.5) * 74;
-      const mx = fx + spreadX + Math.sin(timeMs * 0.003 + m * 1.7) * 3.5;
+      const mx = fx + spreadX + Math.sin(fxTimeMs * 0.003 + m * 1.7) * 3.5;
       const my = fy + 2 - mp * 54;
       const ma = Math.sin(mp * Math.PI) * 0.92;
       const mCol =
@@ -3054,11 +3075,11 @@ function renderZhaoshengPlaza(
       : fallbackDrawables),
     {
       y: 266,
-      draw: () => drawStorybookRift(ctx, 452, 266, timeMs, 'violet', hoveredId === 'story_npc'),
+      draw: () => drawStorybookRift(ctx, 452, 266, fxTimeMs, 'violet', hoveredId === 'story_npc'),
     },
     {
       y: 270,
-      draw: () => drawNPC_ShenZhaoning(ctx, 404, 270, timeMs, hoveredId === 'story_npc'),
+      draw: () => drawNPC_ShenZhaoning(ctx, 404, 270, fxTimeMs, hoveredId === 'story_npc'),
     },
     {
       y: params.petY,
@@ -3100,7 +3121,7 @@ function renderZhaoshengPlaza(
   drawSeasonalParticles(ctx, season, skyMode, fxTimeMs);
 
   // Pixelcore 2D Executive Plaza Lighting: Purple-Gold Marble Speculars, Lobby Pools & Fountain Shimmer
-  const timeSec = timeMs * 0.001;
+  const timeSec = fxTimeMs * 0.001;
   const zhaoshengLighting: PixelcoreLightingPreset = night
     ? {
         ambientRgb: '14, 10, 34',
@@ -3392,7 +3413,7 @@ function renderFortressPlaza(
         ? 'rgba(71, 85, 105, 0.35)'
         : 'rgba(148, 163, 184, 0.38)';
     for (let sc = 0; sc < 4; sc++) {
-      const sx = ((hash2d(sc, 773) * 720 + timeMs * (0.003 + sc * 0.0008)) % (LANDMARK_W + 140)) - 70;
+      const sx = ((hash2d(sc, 773) * 720 + fxTimeMs * (0.003 + sc * 0.0008)) % (LANDMARK_W + 140)) - 70;
       const sy = 16 + sc * 13;
       const sw = 88 + (sc % 2) * 36;
       fillR(ctx, sx, sy + 6, sw, 11, stormCol);
@@ -3466,7 +3487,7 @@ function renderFortressPlaza(
     drawLayeredHalo(ctx, hx + 179, 39, 10, '251, 146, 60', night ? 0.34 : 0.2, 2);
   }
   for (let s = 0; s < 9; s++) {
-    const p = ((timeMs * 0.00042 + s / 9) % 1);
+    const p = ((fxTimeMs * 0.00042 + s / 9) % 1);
     const curl = Math.sin(p * 7.5 + s * 1.1) * (4 + p * 7);
     const sx = hx + 179 + curl + p * 22;
     const sy = 37 - p * 46;
@@ -3515,7 +3536,7 @@ function renderFortressPlaza(
     fillR(ctx, px + 18, 63, 1, 18, '#38bdf8');
     fillR(ctx, px + 1, 71, 26, 1, '#38bdf8');
     // Crisp animated diagonal solar-panel sheen glint + charge indicator LED
-    const sheenPhase = ((timeMs * 0.00065 + p * 0.24) % 1.4);
+    const sheenPhase = ((fxTimeMs * 0.00065 + p * 0.24) % 1.4);
     if (sheenPhase < 0.9) {
       const gx = px + 2 + sheenPhase * 20;
       const sheenA = Math.sin((sheenPhase / 0.9) * Math.PI) * (night ? 0.35 : 0.72);
@@ -3530,14 +3551,14 @@ function renderFortressPlaza(
     }
     if (!night) {
       fillR(ctx, px + 3, 65, 5, 1.5, '#e0f2fe');
-      const starPulse = Math.sin(timeMs * 0.004 + p * 2.1);
+      const starPulse = Math.sin(fxTimeMs * 0.004 + p * 2.1);
       if (starPulse > 0.65) {
         fillR(ctx, px + 5, 64, 1, 4, '#ffffff');
         fillR(ctx, px + 3.5, 65.5, 4, 1, '#ffffff');
       }
     }
     // Tiny green photovoltaic charging LED on bottom corner of panel
-    const ledOn = Math.sin(timeMs * 0.005 + p * 1.4) > -0.3;
+    const ledOn = Math.sin(fxTimeMs * 0.005 + p * 1.4) > -0.3;
     fillR(ctx, px + 24, 78, 2, 2, ledOn ? '#4ade80' : '#14532d');
   }
   // Rooftop Raised Vegetable Planters (Right half of rooftop: lush greens & cherry tomatoes!)
@@ -3555,7 +3576,7 @@ function renderFortressPlaza(
   {
     const rdx = hx + 198;
     const rdy = 62;
-    const sweepAng = Math.sin(timeMs * 0.0014) * 0.72; // smooth continuous sweep left <-> right
+    const sweepAng = Math.sin(fxTimeMs * 0.0014) * 0.72; // smooth continuous sweep left <-> right
     // Steel tripod mast on rooftop edge
     fillR(ctx, rdx - 1, rdy + 6, 3, 18, '#475569');
     fillR(ctx, rdx - 5, rdy + 20, 11, 3, '#334155');
@@ -3583,7 +3604,7 @@ function renderFortressPlaza(
     const emitY = rdy - 6;
     const sonarAng = -Math.PI * 0.5 + (sweepAng * 0.55 - 0.35);
     for (let w = 0; w < 3; w++) {
-      const sp = (timeMs * 0.00085 + w * 0.333) % 1;
+      const sp = (fxTimeMs * 0.00085 + w * 0.333) % 1;
       const rad = 8 + sp * 38;
       const alpha = (1 - sp) * (night ? 0.82 : 0.62);
       ctx.strokeStyle = `rgba(52, 211, 153, ${alpha.toFixed(2)})`;
@@ -3744,14 +3765,14 @@ function renderFortressPlaza(
   fillR(ctx, hx + 47, 213, 14, 8, '#082f49'); // telemetry LCD screen
   // Animated live solar power telemetry bars inside LCD
   for (let tb = 0; tb < 4; tb++) {
-    const th = 2 + Math.round((0.5 + 0.5 * Math.sin(timeMs * 0.006 + tb * 1.4)) * 4);
+    const th = 2 + Math.round((0.5 + 0.5 * Math.sin(fxTimeMs * 0.006 + tb * 1.4)) * 4);
     fillR(ctx, hx + 48.5 + tb * 3, 220 - th, 2, th, tb === 3 ? '#facc15' : '#38bdf8');
   }
   // Bank of 6 asynchronous blinking emerald-green & amber telemetry status LEDs!
   for (let li = 0; li < 6; li++) {
     const lx = hx + 47.5 + (li % 3) * 4.5;
     const ly = li < 3 ? 223 : 227;
-    const ledWave = Math.sin(timeMs * (0.005 + li * 0.0014) + li * 1.7);
+    const ledWave = Math.sin(fxTimeMs * (0.005 + li * 0.0014) + li * 1.7);
     const isGreen = li % 2 === 0;
     const on = ledWave > -0.15;
     fillR(
@@ -3809,7 +3830,7 @@ function renderFortressPlaza(
   }
   // Soft warm amber window light spill onto the front courtyard snow/cobbles at sunset/night!
   if (night || sunset) {
-    const spillFlicker = 0.92 + 0.08 * Math.sin(timeMs * 0.0052);
+    const spillFlicker = 0.92 + 0.08 * Math.sin(fxTimeMs * 0.0052);
     const baseSpillA = (night ? 0.24 : 0.14) * spillFlicker;
     for (const wx of [hx + 22, hx + 154]) {
       // Outer soft amber trapezoid spilled diagonally across courtyard snow/cobbles
@@ -3882,17 +3903,17 @@ function renderFortressPlaza(
   fillR(ctx, 20, 260, 42, 4, '#64748b');
   fillR(ctx, 20, 260, 42, 1, '#cbd5e1');
   // Subtle metallic specular sheen & Grandpa's fresh weld-seam glints on double-layer gate!
-  const steelSweep = ((timeMs * 0.025) % 44);
+  const steelSweep = ((fxTimeMs * 0.025) % 44);
   if (steelSweep < 38) {
     fillR(ctx, 20 + steelSweep, 224, 4, 2, '#f8fafc');
     fillR(ctx, 58 - steelSweep, 260, 4, 2, '#f8fafc');
   }
   // Occasional crisp warm welding-spark / metallic rivet glints along steel joints
-  const sparkCycle = (timeMs * 0.0018) % 3.2;
+  const sparkCycle = (fxTimeMs * 0.0018) % 3.2;
   if (sparkCycle < 0.65) {
     const sp = sparkCycle / 0.65;
-    const sx0 = 26 + Math.floor((timeMs / 1800) % 3) * 14;
-    const sy0 = Math.floor((timeMs / 1800) % 2) === 0 ? 226 : 262;
+    const sx0 = 26 + Math.floor((fxTimeMs / 1800) % 3) * 14;
+    const sy0 = Math.floor((fxTimeMs / 1800) % 2) === 0 ? 226 : 262;
     drawLayeredHalo(ctx, sx0, sy0, 7 * (1 - sp * 0.4), '251, 146, 60', (1 - sp) * 0.55, 2);
     fillR(ctx, sx0 - 1, sy0 - 1, 2.5, 2.5, '#fffbeb');
     // 3 tiny flying golden-orange metallic weld sparks
@@ -3988,8 +4009,8 @@ function renderFortressPlaza(
     fillR(ctx, fx - 2, fy - 30, 4, 6, '#fffbeb');
     // Rich drifting glowing orange embers & soft silver ash motes rising from the steel oil-drum campfire!
     for (let e = 0; e < 14; e++) {
-      const ep = ((timeMs * (0.00068 + (e % 4) * 0.00014) + e / 14) % 1);
-      const ex = fx + Math.sin(timeMs * 0.0042 + e * 2.1) * (5 + ep * 12) + ep * 8;
+      const ep = ((fxTimeMs * (0.00068 + (e % 4) * 0.00014) + e / 14) % 1);
+      const ex = fx + Math.sin(fxTimeMs * 0.0042 + e * 2.1) * (5 + ep * 12) + ep * 8;
       const ey = fy - 24 - ep * (34 + (e % 3) * 14);
       const ea = Math.sin(ep * Math.PI);
       const col =
@@ -4002,8 +4023,8 @@ function renderFortressPlaza(
     }
     // Floating warm gray-silver ash motes drifting gently higher on the thermal draft
     for (let a0 = 0; a0 < 8; a0++) {
-      const ap = ((timeMs * 0.00046 + a0 / 8) % 1);
-      const ax = fx + Math.cos(timeMs * 0.0028 + a0 * 1.9) * (8 + ap * 14) + ap * 14;
+      const ap = ((fxTimeMs * 0.00046 + a0 / 8) % 1);
+      const ax = fx + Math.cos(fxTimeMs * 0.0028 + a0 * 1.9) * (8 + ap * 14) + ap * 14;
       const ay = fy - 32 - ap * 54;
       const aa = Math.sin(ap * Math.PI) * 0.6;
       fillR(ctx, ax, ay, 1.5, 1.2, `rgba(203, 213, 225, ${aa.toFixed(2)})`);
@@ -4024,7 +4045,7 @@ function renderFortressPlaza(
   const drawables: { y: number; draw: () => void }[] = [
     {
       y: 256,
-      draw: () => drawNPC_FerretTechnician(ctx, 248, 256, timeMs),
+      draw: () => drawNPC_FerretTechnician(ctx, 248, 256, fxTimeMs),
     },
     ...(hdFortressBgDrawn
       ? [
@@ -4036,15 +4057,15 @@ function renderFortressPlaza(
       : fallbackDrawables),
     {
       y: 266,
-      draw: () => drawStorybookRift(ctx, 476, 266, timeMs, 'amber', hoveredId === 'story_npc'),
+      draw: () => drawStorybookRift(ctx, 476, 266, fxTimeMs, 'amber', hoveredId === 'story_npc'),
     },
     {
       y: 270,
-      draw: () => drawNPC_GrandpaShiba(ctx, 434, 270, timeMs),
+      draw: () => drawNPC_GrandpaShiba(ctx, 434, 270, fxTimeMs),
     },
     {
       y: 273,
-      draw: () => drawNPC_LinYue(ctx, 400, 273, timeMs, hoveredId === 'story_npc'),
+      draw: () => drawNPC_LinYue(ctx, 400, 273, fxTimeMs, hoveredId === 'story_npc'),
     },
     {
       y: params.petY,
@@ -4086,7 +4107,7 @@ function renderFortressPlaza(
   drawSeasonalParticles(ctx, season, skyMode, fxTimeMs);
 
   // Pixelcore 2D Alpine Fortress Lighting: Hearth-Window Pools, Oil-Drum Campfire, Shafts & Timber Eaves
-  const timeSec = timeMs * 0.001;
+  const timeSec = fxTimeMs * 0.001;
   const fortressLighting: PixelcoreLightingPreset = night
     ? {
         ambientRgb: '10, 16, 34',

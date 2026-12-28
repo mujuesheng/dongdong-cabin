@@ -1158,9 +1158,11 @@ function applyHyperMobility(
   // Grounded Hunter & Juggernaut Tank: relentless sprinting + periodic vaulting hops across the map!
   const isJugg = script.movementMode === 'juggernaut_tank';
   if (!en.grounded) {
+    const bounds = getBossArenaBounds(en, room);
     en.vy += 0.42 * step;
     en.x = clampArenaX(room, en.x + en.vx * step, en);
-    en.y += en.vy * step;
+    en.y = Math.max(bounds.minY, en.y + en.vy * step);
+    if (en.y <= bounds.minY && en.vy < 0) en.vy = 0;
     if (Math.abs(en.vx) > 4.5 && rollPerFrameChance(0.3, dt)) {
       spawnAfterimage(en.x, en.y, bossCol);
     }
@@ -2829,6 +2831,12 @@ export function updateAndCheckBossHazards(
 // ============================================================================
 // Pure Integer Pixel Renderers (ZERO `ctx.shadowBlur`!)
 // ============================================================================
+const DASH_RAIL: number[] = [6, 4];
+const DASH_LASER: number[] = [7, 5];
+const DASH_SWEEP: number[] = [8, 4];
+const DASH_ARC: number[] = [7, 4];
+const DASH_NONE: number[] = [];
+
 export function drawBossArenaHazards(
   ctx: CanvasRenderingContext2D,
   hazards: readonly BossArenaHazard[],
@@ -2849,7 +2857,7 @@ export function drawBossArenaHazards(
       const rx2 = Math.round(h.x2);
       const ry2 = Math.round(h.y2);
       ctx.save();
-      ctx.setLineDash([6, 4]);
+      ctx.setLineDash(DASH_RAIL);
       // 1px-wider dark backing stroke so telegraph stays razor-readable on bright snow/cloud & dark biomes
       ctx.globalAlpha = blink ? 0.9 : 0.62;
       ctx.strokeStyle = '#09080f';
@@ -2912,7 +2920,7 @@ export function drawBossArenaHazards(
 
         // High-contrast central dashed telegraph with dark #09080f backing
         const coreW = telProg > 0.72 ? 2 : 1;
-        ctx.setLineDash([7, 5]);
+        ctx.setLineDash(DASH_LASER);
         ctx.globalAlpha = blink ? 0.9 : 0.55;
         ctx.strokeStyle = '#09080f';
         ctx.lineWidth = coreW + 2;
@@ -3005,7 +3013,7 @@ export function drawBossArenaHazards(
         ctx.restore();
 
         // High-contrast initial beam rail with 1px-wider dark #09080f backing
-        ctx.setLineDash([8, 4]);
+        ctx.setLineDash(DASH_SWEEP);
         ctx.globalAlpha = blink ? 0.92 : 0.6;
         ctx.strokeStyle = '#09080f';
         ctx.lineWidth = 4;
@@ -3085,7 +3093,7 @@ export function drawBossArenaHazards(
     } else if (h.kind === 'arc_rail' && h.points.length >= 2) {
       // Curved / Z-shaped / Figure-8 Signature Dash Telegraph Curve with high-contrast #09080f backing!
       ctx.save();
-      ctx.setLineDash([7, 4]);
+      ctx.setLineDash(DASH_ARC);
       ctx.globalAlpha = blink ? 0.92 : 0.62;
       ctx.strokeStyle = '#09080f';
       ctx.lineWidth = 4.5;
@@ -3105,7 +3113,7 @@ export function drawBossArenaHazards(
         ctx.lineTo(Math.round(h.points[pi]!.x), Math.round(h.points[pi]!.y - 24));
       }
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_NONE);
       // Waypoint vertex diamonds with dark backing
       for (const pt of h.points) {
         const vx = Math.round(pt.x);

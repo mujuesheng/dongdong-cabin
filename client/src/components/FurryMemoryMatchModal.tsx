@@ -15,7 +15,7 @@ import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { EDITION } from '../lib/editionConfig';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -95,6 +95,7 @@ interface VictorySummary {
   totalCoins: number;
   isNewBestTime: boolean;
   isNewBestStars: boolean;
+  coinSaveFailed?: boolean;
 }
 
 interface ComboFeedback {
@@ -853,6 +854,8 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
 
 export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryMatchModalProps) {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('cozy');
+  const difficultyIdRef = useRef<DifficultyId>(difficultyId);
+  difficultyIdRef.current = difficultyId;
   const difficulty = DIFFICULTY_MAP[difficultyId];
 
   const [cards, setCards] = useState<MemoryCard[]>(() => buildDeck(DIFFICULTY_MAP.cozy));
@@ -1001,11 +1004,21 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     [clearPendingTimers]
   );
 
-  // Sync wallet & clean up timers safely when modal opens/closes
+  // Sync wallet & clean up timers safely when modal opens/closes or save slot changes
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
       setBestSave(loadMemoryBestSave());
+      const handleSaveSlotChanged = () => {
+        clearPendingTimers();
+        setHoneyCoins(getTownHoneyCoins());
+        setBestSave(loadMemoryBestSave());
+        startBoard(difficultyIdRef.current);
+      };
+      window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      return () => {
+        window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      };
     } else {
       clearPendingTimers();
       setIsPeeking(false);
@@ -1025,7 +1038,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         setSelectedUids([]);
       }
     }
-  }, [open, clearPendingTimers]);
+  }, [open, clearPendingTimers, startBoard]);
 
   useEffect(() => clearPendingTimers, [clearPendingTimers]);
 
@@ -1267,10 +1280,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           if (victorySettledRef.current) return;
           victorySettledRef.current = true;
           // BOARD CLEARED! Keep busyRef locked until next startBoard
-          soundEngine.playSecretUnlock();
           setStatus('won');
-          koiRef.current?.victoryShower(0.32, 0.72, 28);
-          koiRef.current?.victoryShower(0.55, 0.68, 32);
 
           const stars = computeStarRating(difficulty, nextMoves, elapsedSec);
           const baseCoins = difficulty.baseReward;
@@ -1278,35 +1288,45 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           const streakBonusCoins = nextMaxStreak >= 2 ? Math.min(20, nextMaxStreak * 2) : 0;
           const totalCoins = baseCoins + starBonusCoins + streakBonusCoins;
 
-          // Persist best record before awarding coins
-          const prevSave = loadMemoryBestSave();
-          const prevRec = prevSave.records[difficulty.id];
-          const isNewBestTime =
-            prevRec.bestTimeSec === null || elapsedSec < prevRec.bestTimeSec;
-          const isNewBestStars = stars > prevRec.bestStars;
-          const nextRec: DifficultyRecord = {
-            bestTimeSec:
-              prevRec.bestTimeSec === null
-                ? elapsedSec
-                : Math.min(prevRec.bestTimeSec, elapsedSec),
-            bestMoves:
-              prevRec.bestMoves === null ? nextMoves : Math.min(prevRec.bestMoves, nextMoves),
-            bestStars: Math.max(prevRec.bestStars, stars) as 0 | 1 | 2 | 3,
-            clears: prevRec.clears + 1,
-          };
-          const nextSave: MemoryBestSave = {
-            records: {
-              ...prevSave.records,
-              [difficulty.id]: nextRec,
-            },
-            totalClears: prevSave.totalClears + 1,
-            bestStreak: Math.max(prevSave.bestStreak, nextMaxStreak),
-          };
-          saveMemoryBestSave(nextSave);
-          setBestSave(nextSave);
+          const credit = tryAddTownHoneyCoins(totalCoins);
+          setHoneyCoins(credit.coins);
 
-          const nextWallet = addTownHoneyCoins(totalCoins);
-          setHoneyCoins(nextWallet);
+          let isNewBestTime = false;
+          let isNewBestStars = false;
+          if (credit.ok) {
+            soundEngine.playSecretUnlock();
+            koiRef.current?.victoryShower(0.32, 0.72, 28);
+            koiRef.current?.victoryShower(0.55, 0.68, 32);
+
+            const prevSave = loadMemoryBestSave();
+            const prevRec = prevSave.records[difficulty.id];
+            isNewBestTime =
+              prevRec.bestTimeSec === null || elapsedSec < prevRec.bestTimeSec;
+            isNewBestStars = stars > prevRec.bestStars;
+            const nextRec: DifficultyRecord = {
+              bestTimeSec:
+                prevRec.bestTimeSec === null
+                  ? elapsedSec
+                  : Math.min(prevRec.bestTimeSec, elapsedSec),
+              bestMoves:
+                prevRec.bestMoves === null ? nextMoves : Math.min(prevRec.bestMoves, nextMoves),
+              bestStars: Math.max(prevRec.bestStars, stars) as 0 | 1 | 2 | 3,
+              clears: prevRec.clears + 1,
+            };
+            const nextSave: MemoryBestSave = {
+              records: {
+                ...prevSave.records,
+                [difficulty.id]: nextRec,
+              },
+              totalClears: prevSave.totalClears + 1,
+              bestStreak: Math.max(prevSave.bestStreak, nextMaxStreak),
+            };
+            saveMemoryBestSave(nextSave);
+            setBestSave(nextSave);
+          } else {
+            soundEngine.playHurt();
+            showFeedback('warning', '存档写入失败', '蜜罐币未能入账，请检查浏览器存储空间', 'gold');
+          }
 
           setVictory({
             difficulty,
@@ -1318,9 +1338,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             baseCoins,
             starBonusCoins,
             streakBonusCoins,
-            totalCoins,
+            totalCoins: credit.ok ? credit.appliedDelta : 0,
             isNewBestTime,
             isNewBestStars,
+            coinSaveFailed: !credit.ok,
           });
         } else {
           busyRef.current = false;
@@ -1445,7 +1466,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1914,9 +1935,11 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                       </div>
                     )}
                     <div className="pt-1 border-t border-[#d4a36a] flex items-center justify-between font-extrabold text-sm text-[#6e450d]">
-                      <span>已存入小镇钱包</span>
+                      <span>
+                        {victory.coinSaveFailed ? '存档写入失败（未入账）' : '已存入小镇钱包'}
+                      </span>
                       <span className="inline-flex items-center gap-1">
-                        <span>+{victory.totalCoins}</span>
+                        <span>{victory.coinSaveFailed ? '+0' : `+${victory.totalCoins}`}</span>
                         <PixelUiIcon name="honey" size={14} />
                       </span>
                     </div>

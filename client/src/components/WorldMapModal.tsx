@@ -905,11 +905,13 @@ export function WorldMapModal({
     window.addEventListener('dongdong:season-changed', sync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
     window.addEventListener('storage', syncStorage);
+    window.addEventListener('furrytown:save-slot-changed', syncStorage);
     return () => {
       window.clearInterval(radarTimer);
       window.removeEventListener('dongdong:season-changed', sync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
       window.removeEventListener('storage', syncStorage);
+      window.removeEventListener('furrytown:save-slot-changed', syncStorage);
     };
   }, [open, currentZone]);
 

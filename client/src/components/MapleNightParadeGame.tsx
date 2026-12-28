@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
   setInstanceAmbientMuted,
@@ -50,6 +50,7 @@ import {
   recordMapleParadeClear,
   recordMapleParadeNote,
   recordMapleParadeRule,
+  saveMapleParadeSave,
   type MapleHotspotDef,
   type MapleParadeSave,
   type MapleSceneDef,
@@ -131,9 +132,30 @@ function loadTalismanSealSolved(): boolean {
   }
 }
 
-function saveTalismanSealSolved(): void {
+function readTalismanSealRaw(): string | null {
+  try {
+    return localStorage.getItem(MAPLE_TALISMAN_SEAL_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveTalismanSealSolved(): boolean {
   try {
     localStorage.setItem(MAPLE_TALISMAN_SEAL_STORAGE_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function restoreTalismanSealRaw(prev: string | null): void {
+  try {
+    if (prev === null) {
+      localStorage.removeItem(MAPLE_TALISMAN_SEAL_STORAGE_KEY);
+    } else {
+      localStorage.setItem(MAPLE_TALISMAN_SEAL_STORAGE_KEY, prev);
+    }
   } catch {
     // ignore storage errors
   }
@@ -1134,13 +1156,31 @@ export function MapleNightParadeGame({
   const finalizeVictoryEnding = useCallback(() => {
     if (finaleTimerRef.current !== null) return;
     resolveMapleOtherworldDawn(320, 162);
+    const prevSave = loadMapleParadeSave();
     const { save: updated, isFirstClear } = recordMapleParadeClear();
-    setSave(updated);
     if (isFirstClear) {
-      addTownHoneyCoins(MAPLE_LOBBY_META.firstClearReward);
-      setEarnedFirstClearCoins(MAPLE_LOBBY_META.firstClearReward);
+      const credit = tryAddTownHoneyCoins(MAPLE_LOBBY_META.firstClearReward, {
+        skipArcadeMultiplier: true,
+      });
+      if (credit.ok) {
+        setSave(updated);
+        setEarnedFirstClearCoins(credit.appliedDelta);
+      } else {
+        const rolledBack = saveMapleParadeSave({
+          ...updated,
+          rewardClaimed: prevSave.rewardClaimed,
+        });
+        setSave(rolledBack);
+        setEarnedFirstClearCoins(0);
+        pushToast(
+          '钱包存档写入失败，首次通关奖励暂未入账（可清理存储空间后再次通关领取）！',
+          'info',
+          4600
+        );
+      }
       onCleared?.();
     } else {
+      setSave(updated);
       setEarnedFirstClearCoins(0);
     }
 
@@ -1162,7 +1202,7 @@ export function MapleNightParadeGame({
       liveRef.current.paradeAnimating = false;
       setPhase('ending');
     }, 950);
-  }, [onCleared, resolveMapleOtherworldDawn]);
+  }, [onCleared, pushToast, resolveMapleOtherworldDawn]);
 
   // ---- Interactive Mechanism: Left Stone Fox Bronze-Bell Switch in bamboo_fox_shrine ----
   const handleToggleFoxStatueMechanism = useCallback(() => {
@@ -1266,13 +1306,38 @@ export function MapleNightParadeGame({
 
       if (completedGameId === 'maple_talisman_seal') {
         const firstSolve = !loadTalismanSealSolved() && !talismanRewardClaimedRef.current;
+        let awardedCoins = 0;
+        if (firstSolve) {
+          const prevRaw = readTalismanSealRaw();
+          if (!saveTalismanSealSolved()) {
+            if (!muted) soundEngine.playHurt();
+            pushToast(
+              '存档写入失败，鸟居四象镇魂印奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            setStageMode('explore');
+            return;
+          }
+          const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            restoreTalismanSealRaw(prevRaw);
+            if (!muted) soundEngine.playHurt();
+            pushToast(
+              '钱包存档写入失败，鸟居四象镇魂印奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            setStageMode('explore');
+            return;
+          }
+          awardedCoins = credit.appliedDelta;
+        } else {
+          saveTalismanSealSolved();
+        }
         setTalismanSealSolved(true);
         talismanSealSolvedRef.current = true;
         talismanRewardClaimedRef.current = true;
-        saveTalismanSealSolved();
-        if (firstSolve) {
-          addTownHoneyCoins(30);
-        }
         if (!muted) {
           soundEngine.playSecretUnlock();
         }
@@ -1280,7 +1345,7 @@ export function MapleNightParadeGame({
         koiRef.current?.burst(0.83, 0.54, '#ef4444', { count: 22, speed: 115 });
         pushToast(
           firstSolve
-            ?'四象镇魂印归位！枫火·秋水·狐风·月土齐鸣镇守鸟居，赤狐神龛赐福 +30 蜜罐币！'
+            ?`四象镇魂印归位！枫火·秋水·狐风·月土齐鸣镇守鸟居，赤狐神龛赐福 +${awardedCoins} 蜜罐币！`
             :'鸟居四象镇魂印再度齐鸣！八卦阵眼清辉流转，护佑赤枫山道平安！',
           'unlock',
           4200

@@ -175,8 +175,13 @@ export function drawWeaponImpactBurst(
         rect(ctx, -2.5, t - 0.5, 5, 1, c2);
       }
       // Corner bracket
-      ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(-r * 0.55, -r * 0.55, r * 1.1, r * 1.1);
+      const bx = Math.round(-r * 0.55);
+      const bs = Math.max(4, Math.round(r * 1.1));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx, bx, bs, 2);
+      ctx.fillRect(bx, bx + bs - 2, bs, 2);
+      ctx.fillRect(bx, bx + 2, 2, Math.max(0, bs - 4));
+      ctx.fillRect(bx + bs - 2, bx + 2, 2, Math.max(0, bs - 4));
       break;
     }
 
@@ -899,9 +904,13 @@ export function drawWhipStyleOrnament(
       ctx.fill();
     } else if (style === 'fireChain') {
       // Glowing molten chain links with sparks!
-      ctx.strokeStyle = i % 2 === 0 ? '#facc15' : '#fb923c';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(p.x - 3, p.y - 2, 6, 4);
+      const lx = Math.round(p.x - 4);
+      const ly = Math.round(p.y - 3);
+      ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fb923c';
+      ctx.fillRect(lx, ly, 8, 2);
+      ctx.fillRect(lx, ly + 4, 8, 2);
+      ctx.fillRect(lx, ly + 2, 2, 2);
+      ctx.fillRect(lx + 6, ly + 2, 2, 2);
     } else if (style === 'rainbowRibbon') {
       const col = PAINT_COLORS[(i + Math.floor(now / 60)) % PAINT_COLORS.length];
       rect(ctx, p.x - 3.5, p.y - 3.5, 7, 7, col);

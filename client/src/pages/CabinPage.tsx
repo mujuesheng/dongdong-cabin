@@ -1304,7 +1304,7 @@ export function CabinPage() {
       case 'treasure': setTreasureOpen(true); break;
       case 'fortune': setFortuneOpen(true); break;
       case 'quests': setQuestsOpen(true); break;
-      case 'pet': setPetCareOpen(true); handleMarkExplored('pet'); break;
+      case 'pet': setPetCareOpen(true); break;
       case 'aquarium': setAquariumOpen(true); break;
       case 'kitchen': setKitchenOpen(true); break;
       case 'musicbox': setMusicBoxOpen(true); break;
@@ -1338,7 +1338,7 @@ export function CabinPage() {
       case 'passport': setPassportOpen(true); break;
       case 'treasure': setTreasureOpen(true); break;
       case 'fortune': setFortuneOpen(true); break;
-      case 'pet': setPetCareOpen(true); handleMarkExplored('pet'); break;
+      case 'pet': setPetCareOpen(true); break;
       case 'aquarium': setAquariumOpen(true); break;
       case 'kitchen':
         navigateToZone('living');
@@ -1504,7 +1504,13 @@ export function CabinPage() {
   }, [zone, explored, arcadeOpen, studioOpen, trophyOpen, treasureOpen, fortuneOpen, petCareOpen, aquariumOpen, kitchenOpen, passportOpen]);
 
   useEffect(() => {
-    const onAchSync = () => refreshAchievements();
+    const onAchSync = () => {
+      refreshAchievements();
+      setExplored((prev) => {
+        const next = loadExplorationProgress();
+        return prev.length === next.length && prev.every((k, i) => k === next[i]) ? prev : next;
+      });
+    };
     const events = [
       'dongdong:coins-changed',
       'dongdong:achievement-check',
@@ -2006,10 +2012,7 @@ export function CabinPage() {
               onOpenStudio={openStudio}
               onOpenJukebox={() => setJukeboxOpen(true)}
               onOpenTrophyHall={() => setTrophyOpen(true)}
-              onOpenPetCare={() => {
-                setPetCareOpen(true);
-                handleMarkExplored('pet');
-              }}
+              onOpenPetCare={() => setPetCareOpen(true)}
               onOpenGuide={() => setGuideOpen(true)}
               onTakePhoto={openPhotoStudio}
               equippedTitleLabel={equippedTitle.name}
@@ -2048,10 +2051,7 @@ export function CabinPage() {
               onOpenTreasureHunt={() => setTreasureOpen(true)}
               onOpen3DViewer={open3DViewer}
               onOpenDailyFortune={() => setFortuneOpen(true)}
-              onOpenPetCare={() => {
-                setPetCareOpen(true);
-                handleMarkExplored('pet');
-              }}
+              onOpenPetCare={() => setPetCareOpen(true)}
               onOpenAquarium={() => setAquariumOpen(true)}
               onOpenMusicBox={() => setMusicBoxOpen(true)}
               onOpenKitchen={() => setKitchenOpen(true)}
@@ -2103,10 +2103,7 @@ export function CabinPage() {
               onOpenTreasureHunt={() => setTreasureOpen(true)}
               onOpen3DViewer={open3DViewer}
               onOpenDailyFortune={() => setFortuneOpen(true)}
-              onOpenPetCare={() => {
-                setPetCareOpen(true);
-                handleMarkExplored('pet');
-              }}
+              onOpenPetCare={() => setPetCareOpen(true)}
               onOpenAquarium={() => setAquariumOpen(true)}
               onOpenMusicBox={() => setMusicBoxOpen(true)}
               onOpenKitchen={() => setKitchenOpen(true)}
@@ -2356,6 +2353,7 @@ export function CabinPage() {
               initialTab={studioTab}
               character={character}
               pet={pet}
+              zoneLabel={ZONE_TRANSITION_LABELS[zone] ?? ZONE_PRESENCE_LABELS[zone]}
               onChangeCharacter={handleUpdateCharacter}
               onChangePet={handleUpdatePet}
               onClose={() => setStudioOpen(false)}
@@ -2729,10 +2727,7 @@ export function CabinPage() {
               onJumpZone={(z) => navigateToZone(z)}
               onOpenAction={(action) => {
                 setQuestsOpen(false);
-                if (action === 'pet') {
-                  setPetCareOpen(true);
-                  handleMarkExplored('pet');
-                }
+                if (action === 'pet') setPetCareOpen(true);
                 else if (action === 'kitchen') setKitchenOpen(true);
                 else if ((action as string) === 'flower') navigateToZone('farm');
                 else if (action === 'gacha') navigateToZone('tavern_interior');

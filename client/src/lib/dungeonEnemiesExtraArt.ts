@@ -2099,9 +2099,11 @@ function drawCyberHacker(
     ctx.save();
     ctx.fillStyle = isTel ? 'rgba(244, 63, 94, 0.28)' : 'rgba(34, 211, 238, 0.24)';
     ctx.fillRect(sx, sy, 10, 11);
-    ctx.strokeStyle = isTel ? '#f43f5e' : cyan;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(sx + 0.5, sy + 0.5, 9, 10);
+    ctx.fillStyle = isTel ? '#f43f5e' : cyan;
+    ctx.fillRect(sx, sy, 10, 1);
+    ctx.fillRect(sx, sy + 10, 10, 1);
+    ctx.fillRect(sx, sy + 1, 1, 9);
+    ctx.fillRect(sx + 9, sy + 1, 1, 9);
     ctx.restore();
     // Crisp tiny pixel "0" and "1" matrix bits!
     const bitCol = isTel ? '#fda4af' : '#4ade80';

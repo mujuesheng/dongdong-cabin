@@ -378,6 +378,7 @@ export function HallOfGodsModal({
     };
   }, []);
 
+  const stageTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const stageTabs: Array<{ id: StageFilter; label: string; count: number }> = useMemo(
     () => [
       { id: 'all', label: '全部生态', count: DUNGEON_BIOMES.length },
@@ -473,7 +474,7 @@ export function HallOfGodsModal({
           handleClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#120d08]/72 p-2 sm:p-3 [@media(max-height:660px)]:p-1.5"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#120d08]/72"
     >
       <div
         ref={modalRef}
@@ -604,7 +605,7 @@ export function HallOfGodsModal({
             <div className="space-y-1.5 border-b border-[#DFD6C5] bg-[#F8F3E8] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-6">
             {/* Row 1: Class Selector Pills + Binding Presets */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="出战职业选择">
                 <span className="mr-0.5 text-[11px] font-semibold text-[#6B6052]">
                   职业:
                 </span>
@@ -614,6 +615,7 @@ export function HallOfGodsModal({
                     <button
                       key={cls.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         soundEngine.playClick();
                         setSelectedClass(cls.id);
@@ -684,7 +686,7 @@ export function HallOfGodsModal({
             </div>
 
             {/* Row 2: Compact 6-Binding Toggle Strip */}
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="束缚契约开关">
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8C5A14]">
                 <PixelUiIcon name="lock" size={12} />
                 <span>束缚({bindingRules.count}):</span>
@@ -695,6 +697,7 @@ export function HallOfGodsModal({
                   <button
                     key={b.id}
                     type="button"
+                    aria-pressed={active}
                     title={`${b.name}（+${b.rewardBonusPct}% 蜜罐币）：${b.detail}`}
                     onClick={() => {
                       soundEngine.playClick();
@@ -728,13 +731,41 @@ export function HallOfGodsModal({
 
             {/* Row 3: Stage Filter Tabs (Left) + Compact Medal Filter Pills (Right) */}
             <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#DFD6C5] pt-1.5">
-              <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
-                {stageTabs.map((tab) => {
+              <div
+                role="tablist"
+                aria-label="生态大层筛选"
+                className="no-scrollbar flex items-center gap-1 overflow-x-auto"
+              >
+                {stageTabs.map((tab, idx) => {
                   const active = stageFilter === tab.id;
                   return (
                     <button
                       key={tab.id}
+                      ref={(el) => {
+                        stageTabRefs.current[idx] = el;
+                      }}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
+                      tabIndex={active ? 0 : -1}
+                      onKeyDown={(e) => {
+                        let nextIdx: number | null = null;
+                        if (e.key === 'ArrowRight') {
+                          nextIdx = (idx + 1) % stageTabs.length;
+                        } else if (e.key === 'ArrowLeft') {
+                          nextIdx = (idx - 1 + stageTabs.length) % stageTabs.length;
+                        } else if (e.key === 'Home') {
+                          nextIdx = 0;
+                        } else if (e.key === 'End') {
+                          nextIdx = stageTabs.length - 1;
+                        }
+                        if (nextIdx !== null) {
+                          e.preventDefault();
+                          soundEngine.playClick();
+                          setStageFilter(stageTabs[nextIdx].id);
+                          stageTabRefs.current[nextIdx]?.focus();
+                        }
+                      }}
                       onClick={() => {
                         soundEngine.playClick();
                         setStageFilter(tab.id);

@@ -815,6 +815,15 @@ function saveBestScore(score: number): void {
   }
 }
 
+function syncWorldBestScore(w: GameWorld): void {
+  const storedBest = loadBestScore();
+  const nextBest = Math.max(storedBest, w.score);
+  w.bestScore = nextBest;
+  if (w.score > storedBest) {
+    saveBestScore(nextBest);
+  }
+}
+
 function createGhostsForStage(stage: number, config: StageConfig): GhostEntity[] {
   const presets: Array<{
     name: string;
@@ -1594,14 +1603,19 @@ export function SpookyPacManModal({
     });
   }, []);
 
-  // Initialize fresh world when modal opens; dispose AudioContext cleanly on close/unmount
+  // Initialize fresh world when modal opens & reload cleanly on save slot switch; dispose AudioContext on close/unmount
   useEffect(() => {
     if (!open) {
       audioRef.current?.dispose();
       return;
     }
     initFreshGame(false);
+    const handleSaveSlotChanged = () => {
+      initFreshGame(false);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       audioRef.current?.dispose();
     };
   }, [open, initFreshGame]);
@@ -1982,10 +1996,7 @@ export function SpookyPacManModal({
             }
           }
 
-          if (w.score > w.bestScore) {
-            w.bestScore = w.score;
-            saveBestScore(w.bestScore);
-          }
+          syncWorldBestScore(w);
 
           // Spawn bonus cherry pickup mid-stage
           if (!w.bonusFruit.spawned && w.pelletsLeft > 0 && w.pelletsLeft <= Math.floor(w.totalPellets * 0.65)) {
@@ -2009,10 +2020,7 @@ export function SpookyPacManModal({
             w.coinsEarnedRun += awardedCoins;
             w.lastStageReward = awardedCoins;
             w.score += 250 * w.stage;
-            if (w.score > w.bestScore) {
-              w.bestScore = w.score;
-              saveBestScore(w.bestScore);
-            }
+            syncWorldBestScore(w);
             w.phase = 'stageClear';
             w.endedAtPerfMs = performance.now();
             audioRef.current?.playStageClear();
@@ -2036,10 +2044,7 @@ export function SpookyPacManModal({
           w.bonusFruit.active = false;
           const bonusPts = 150 + w.stage * 50;
           w.score += bonusPts;
-          if (w.score > w.bestScore) {
-            w.bestScore = w.score;
-            saveBestScore(w.bestScore);
-          }
+          syncWorldBestScore(w);
           if (!mutedRef.current) soundEngine.playHeal();
           emitKoiBurst(w.koiParticles, w.bonusFruit.x, w.bonusFruit.y, '#fb7185', {
             count: 16,
@@ -2286,10 +2291,7 @@ export function SpookyPacManModal({
             w.ghostCombo++;
             w.ghostsEatenTotal++;
             w.score += comboPoints;
-            if (w.score > w.bestScore) {
-              w.bestScore = w.score;
-              saveBestScore(w.bestScore);
-            }
+            syncWorldBestScore(w);
             g.state = 'eaten';
             g.eatenPowerEpoch = w.powerEpoch;
             g.lastTurnCol = -1;

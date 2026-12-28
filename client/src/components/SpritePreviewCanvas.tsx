@@ -341,10 +341,10 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         ref={ref}
         width={256}
         height={288}
-        className="pixel-art h-48 w-44"
+        className="pixel-art h-36 w-32"
         style={{ imageRendering: 'pixelated' }}
       />
-      <div className="mt-1 grid grid-cols-3 gap-0.5 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5">
+      <div className="mt-0.5 grid grid-cols-3 gap-0.5 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5 [[data-px-fullscreen=true]_&]:mt-1">
         {CHAR_PREVIEW_TABS.map((tab) => (
           <button
             key={tab.id}

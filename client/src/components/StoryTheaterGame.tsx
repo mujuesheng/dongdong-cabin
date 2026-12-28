@@ -25,6 +25,7 @@ import {
   recordStoryClimaxReward,
   recordStoryDeath,
   saveStoryCheckpoint,
+  trySaveStoryTheaterSave,
   type StoryActDef,
   type StoryActorSpecies,
   type StoryBookDef,
@@ -55,7 +56,7 @@ import { horrorAudio } from '../lib/horrorTheaterEngine';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
 import { worldBgmEngine } from '../lib/worldBgm';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { StorySpeakerPortrait } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -353,6 +354,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [activeDeath, setActiveDeath] = useState<ActiveDeathState | null>(null);
   const [deathCardReady, setDeathCardReady] = useState<boolean>(false);
   const [firstClearBonus, setFirstClearBonus] = useState<boolean>(false);
+  const [clearSaveError, setClearSaveError] = useState<string | null>(null);
 
   const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef<boolean>(muted);
@@ -419,6 +421,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     setSuccessBeats([]);
     setActiveDeath(null);
     setDeathCardReady(false);
+    setFirstClearBonus(false);
+    setClearSaveError(null);
     setClimaxSolvedThisRun(false);
     climaxSolvedRef.current = false;
     setActiveMinigame(null);
@@ -542,6 +546,51 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     walkTriggered: false,
     lastSpeakerAnchor: null,
   });
+
+  useEffect(() => {
+    const onSaveSlotChanged = () => {
+      if (rewardToastTimerRef.current !== null) {
+        window.clearTimeout(rewardToastTimerRef.current);
+        rewardToastTimerRef.current = null;
+      }
+      climaxSolvedRef.current = false;
+      pendingPostWalkRef.current = false;
+      liveRef.current.keys = { up: false, down: false, left: false, right: false };
+      liveRef.current.walkTarget = null;
+      liveRef.current.deathGag = null;
+      liveRef.current.walkTriggered = false;
+      liveRef.current.activeFx = 'none';
+      liveRef.current.projectorRevealed = false;
+      liveRef.current.climaxMechanismOpen = false;
+      liveRef.current.climaxMechanismProgress = 0;
+      liveRef.current.lastSpeakerAnchor = null;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      setSave(loadStoryTheaterSave());
+      setAutoSpeed(loadVnAutoSpeed());
+      setPhase('lobby');
+      setActIndex(0);
+      setActStep('intro');
+      setBeatIndex(0);
+      setSuccessBeats([]);
+      setTypedChars(0);
+      setWalkNear(false);
+      setActiveDeath(null);
+      setDeathCardReady(false);
+      setFirstClearBonus(false);
+      setClearSaveError(null);
+      setClimaxSolvedThisRun(false);
+      setActiveMinigame(null);
+      setMinigameRewardToast(null);
+      setShowBacklog(false);
+      setShowDeathGallery(false);
+      setShowActDrawer(false);
+      setMobileMenuOpen(false);
+      setAutoPlay(false);
+      backlog.clearEntries();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+  }, [backlog.clearEntries]);
 
   // ---- Studio BGM Engine ----
   useEffect(() => {
@@ -671,6 +720,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       setSuccessBeats([]);
       setActiveDeath(null);
       setDeathCardReady(false);
+      setClearSaveError(null);
       initLiveActorsFromAct(act);
 
       if (act.introBeats.length > 0) {
@@ -899,11 +949,30 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         const latestSave = loadStoryTheaterSave();
         const alreadyClaimed = Boolean(latestSave.climaxRewardBookIds?.includes(book.id));
         let toastText = climaxSpec.rewardToast;
+        let rewardFailed = false;
         if (!alreadyClaimed) {
-          const { save: nextSave, newlyClaimed } = recordStoryClimaxReward(book.id);
-          setSave(nextSave);
-          if (newlyClaimed) {
-            addTownHoneyCoins(25);
+          const { save: nextSave, prev, newlyClaimed, persisted } = recordStoryClimaxReward(book.id);
+          if (!persisted) {
+            trySaveStoryTheaterSave(prev);
+            setSave(prev);
+            climaxSolvedRef.current = false;
+            setClimaxSolvedThisRun(false);
+            rewardFailed = true;
+            toastText = '存档写入失败，机关首通奖励暂未发放，请稍后重试。';
+          } else if (newlyClaimed) {
+            const credit = tryAddTownHoneyCoins(25, { skipArcadeMultiplier: true });
+            if (!credit.ok) {
+              trySaveStoryTheaterSave(prev);
+              setSave(prev);
+              climaxSolvedRef.current = false;
+              setClimaxSolvedThisRun(false);
+              rewardFailed = true;
+              toastText = '蜜罐币存档写入失败，机关首通奖励暂未发放，请稍后重试。';
+            } else {
+              setSave(nextSave);
+            }
+          } else {
+            setSave(nextSave);
           }
         } else {
           setSave(latestSave);
@@ -913,12 +982,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           );
         }
         setMinigameRewardToast(toastText);
-        backlog.pushEntry({
-          speaker: '高潮机关破解',
-          text: stripStoryUiEmoji(toastText),
-          chapter: currentAct ? `第 ${actIndex + 1} 幕 · ${currentAct.title}` : book.title,
-          tag: 'clue',
-        });
+        if (rewardFailed) {
+          if (!isAudioMuted()) soundEngine.playHurt();
+        } else {
+          backlog.pushEntry({
+            speaker: '高潮机关破解',
+            text: stripStoryUiEmoji(toastText),
+            chapter: currentAct ? `第 ${actIndex + 1} 幕 · ${currentAct.title}` : book.title,
+            tag: 'clue',
+          });
+        }
         if (rewardToastTimerRef.current !== null) {
           window.clearTimeout(rewardToastTimerRef.current);
         }
@@ -981,23 +1054,46 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         startAct(actIndex + 1);
       } else {
         // Final act cleared -> True Ending Celebration!
-        const { save: nextSave, firstClear } = recordStoryClear(book);
-        setSave(nextSave);
-        setFirstClearBonus(firstClear);
+        const { save: nextSave, prev, firstClear, persisted } = recordStoryClear(book);
+        let grantedFirstClear = false;
+        let saveError: string | null = null;
+        if (!persisted) {
+          trySaveStoryTheaterSave(prev);
+          setSave(prev);
+          saveError = '存档写入失败，通关进度与首通蜜罐币暂未保存，请稍后重试。';
+        } else if (firstClear && book.clearRewardCoins > 0) {
+          const credit = tryAddTownHoneyCoins(book.clearRewardCoins, {
+            skipArcadeMultiplier: true,
+          });
+          if (!credit.ok) {
+            trySaveStoryTheaterSave(prev);
+            setSave(prev);
+            saveError = '蜜罐币存档写入失败，首通奖励暂未发放，请稍后重试。';
+          } else {
+            setSave(nextSave);
+            grantedFirstClear = true;
+          }
+        } else {
+          setSave(nextSave);
+          grantedFirstClear = firstClear;
+        }
+        setFirstClearBonus(grantedFirstClear);
+        setClearSaveError(saveError);
         backlog.pushEntry({
           speaker: '终章达成',
           text: `全剧通关「${book.title}」：${book.endingTitle}`,
           chapter: `第 ${actIndex + 1} 幕 · ${currentAct.title}`,
           tag: 'system',
         });
-        if (firstClear && book.clearRewardCoins > 0) {
-          addTownHoneyCoins(book.clearRewardCoins);
+        if (saveError) {
+          if (!isAudioMuted()) soundEngine.playHurt();
+        } else {
+          if (!isAudioMuted()) {
+            horrorAudio.playLockUnlock();
+            soundEngine.playSecretUnlock();
+          }
+          koiRef.current?.victoryShower(0.5, 0.55, 36);
         }
-        if (!isAudioMuted()) {
-          horrorAudio.playLockUnlock();
-          soundEngine.playSecretUnlock();
-        }
-        koiRef.current?.victoryShower(0.5, 0.55, 36);
         setPhase('ending');
       }
     }
@@ -1079,20 +1175,43 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         } else if (actIndex + 1 < book.acts.length) {
           startAct(actIndex + 1);
         } else {
-          const { save: nextSave, firstClear } = recordStoryClear(book);
-          setSave(nextSave);
-          setFirstClearBonus(firstClear);
+          const { save: nextSave, prev, firstClear, persisted } = recordStoryClear(book);
+          let grantedFirstClear = false;
+          let saveError: string | null = null;
+          if (!persisted) {
+            trySaveStoryTheaterSave(prev);
+            setSave(prev);
+            saveError = '存档写入失败，通关进度与首通蜜罐币暂未保存，请稍后重试。';
+          } else if (firstClear && book.clearRewardCoins > 0) {
+            const credit = tryAddTownHoneyCoins(book.clearRewardCoins, {
+              skipArcadeMultiplier: true,
+            });
+            if (!credit.ok) {
+              trySaveStoryTheaterSave(prev);
+              setSave(prev);
+              saveError = '蜜罐币存档写入失败，首通奖励暂未发放，请稍后重试。';
+            } else {
+              setSave(nextSave);
+              grantedFirstClear = true;
+            }
+          } else {
+            setSave(nextSave);
+            grantedFirstClear = firstClear;
+          }
+          setFirstClearBonus(grantedFirstClear);
+          setClearSaveError(saveError);
           backlog.pushEntry({
             speaker: '终章达成',
             text: `全剧通关「${book.title}」：${book.endingTitle}`,
             chapter: chapterLabel,
             tag: 'system',
           });
-          if (firstClear && book.clearRewardCoins > 0) {
-            addTownHoneyCoins(book.clearRewardCoins);
+          if (saveError) {
+            if (!isAudioMuted()) soundEngine.playHurt();
+          } else {
+            if (!isAudioMuted()) soundEngine.playSecretUnlock();
+            koiRef.current?.victoryShower(0.5, 0.55, 36);
           }
-          if (!isAudioMuted()) soundEngine.playSecretUnlock();
-          koiRef.current?.victoryShower(0.5, 0.55, 36);
           setPhase('ending');
         }
       } else {
@@ -1837,7 +1956,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     if (phase !== 'lobby') return;
     let rafId = 0;
     const start = performance.now();
-    const tick = (ts: number) => {
+    const mq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = Boolean(mq?.matches);
+
+    const drawPreview = (tSec: number) => {
       const canvas = previewCanvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
@@ -1845,14 +1970,55 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           ctx,
           protagonistSpecies,
           book.protagonistName,
-          (ts - start) / 1000,
+          tSec,
           protagonistOutfitColor
         );
       }
+    };
+
+    const tick = (ts: number) => {
+      if (reducedMotion) {
+        rafId = 0;
+        drawPreview(0);
+        return;
+      }
+      drawPreview((ts - start) / 1000);
       rafId = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+
+    const syncMotion = (nextReduced: boolean) => {
+      reducedMotion = nextReduced;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (reducedMotion) {
+        drawPreview(0);
+      } else {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    syncMotion(reducedMotion);
+    const onMotionChange = (ev: MediaQueryListEvent) => syncMotion(ev.matches);
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onMotionChange);
+      } else {
+        mq.addListener(onMotionChange);
+      }
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', onMotionChange);
+        } else {
+          mq.removeListener(onMotionChange);
+        }
+      }
+    };
   }, [phase, protagonistSpecies, protagonistOutfitColor, book.protagonistName]);
 
   // Touch D-Pad helper bindings
@@ -2387,6 +2553,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 </p>
 
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 [@media(max-height:660px)]:mt-1.5">
+                  {clearSaveError && (
+                    <div
+                      role="alert"
+                      className="px-plate inline-flex items-center gap-1 border-rose-400/70 !py-0.5 !text-xs !text-rose-200"
+                    >
+                      <PixelUiIcon name="lock" size={12} />
+                      <span>{clearSaveError}</span>
+                    </div>
+                  )}
                   {firstClearBonus && book.clearRewardCoins > 0 && (
                     <div className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
                       <PixelUiIcon name="firework" size={13} />

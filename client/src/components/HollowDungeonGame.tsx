@@ -1230,6 +1230,31 @@ interface InteractionAnimEntity {
   maxLife: number;
 }
 
+const exitBeamGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedExitBeamGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  y0: number,
+  y1: number,
+  stop0: string,
+  stop1: string
+): CanvasGradient {
+  let map = exitBeamGradCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    exitBeamGradCache.set(ctx, map);
+  }
+  let grad = map.get(key);
+  if (!grad) {
+    grad = ctx.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, stop0);
+    grad.addColorStop(1, stop1);
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 /**
  * Pure crisp pixel-art world interaction animations (zero shadowBlur!)
  * Ensures every interactable object (bench, shrines, chests, pedestals, soul focus, checkpoints)
@@ -17054,11 +17079,19 @@ export function HollowDungeonGame({
         const uMax = room.exits.up.maxX ?? 700;
         const ex = (uMin + uMax) / 2;
         // Soft sunlit shaft beam pouring down onto the guaranteed top landing deck!
-        const beamGrad = ctx.createLinearGradient(0, 0, 0, 128);
-        beamGrad.addColorStop(0, `rgba(186, 230, 253, ${(0.28 * pulseExit).toFixed(2)})`);
-        beamGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        const beamGrad = getCachedExitBeamGrad(
+          ctx,
+          'up:128',
+          0,
+          128,
+          'rgba(186, 230, 253, 0.28)',
+          'rgba(186, 230, 253, 0)'
+        );
+        ctx.save();
+        ctx.globalAlpha = pulseExit;
         ctx.fillStyle = beamGrad;
         ctx.fillRect(uMin + 4, 0, Math.max(20, uMax - uMin - 8), 124);
+        ctx.restore();
         // Glowing stone/lantern archway pillars framing ceiling opening
         rect(ctx, uMin - 4, 18, 6, 14, '#38bdf8');
         rect(ctx, uMax - 2, 18, 6, 14, '#38bdf8');
@@ -17071,11 +17104,19 @@ export function HollowDungeonGame({
         const dMin = room.exits.down.minX ?? 580;
         const dMax = room.exits.down.maxX ?? 700;
         const ex = (dMin + dMax) / 2;
-        const pitGrad = ctx.createLinearGradient(0, room.height - 76, 0, room.height);
-        pitGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
-        pitGrad.addColorStop(1, `rgba(251, 191, 36, ${(0.24 * pulseExit).toFixed(2)})`);
+        const pitGrad = getCachedExitBeamGrad(
+          ctx,
+          `down:${room.height}`,
+          room.height - 76,
+          room.height,
+          'rgba(251, 191, 36, 0)',
+          'rgba(251, 191, 36, 0.24)'
+        );
+        ctx.save();
+        ctx.globalAlpha = pulseExit;
         ctx.fillStyle = pitGrad;
         ctx.fillRect(dMin + 4, room.height - 76, Math.max(20, dMax - dMin - 8), 76);
+        ctx.restore();
         // Stone lip lanterns flanking floor shaft opening
         rect(ctx, dMin - 6, room.height - 34, 6, 8, '#fbbf24');
         rect(ctx, dMax, room.height - 34, 6, 8, '#fbbf24');
@@ -18813,9 +18854,11 @@ export function HollowDungeonGame({
         ctx.fillRect(0, VIEW_H - edgeT, VIEW_W, edgeT);
         ctx.fillRect(0, edgeT, edgeT, VIEW_H - edgeT * 2);
         ctx.fillRect(VIEW_W - edgeT, edgeT, edgeT, VIEW_H - edgeT * 2);
-        ctx.strokeStyle = `rgba(248, 113, 113, ${(0.72 * alpha).toFixed(3)})`;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(5, 5, VIEW_W - 10, VIEW_H - 10);
+        ctx.fillStyle = `rgba(248, 113, 113, ${(0.72 * alpha).toFixed(3)})`;
+        ctx.fillRect(4, 4, VIEW_W - 8, 2);
+        ctx.fillRect(4, VIEW_H - 6, VIEW_W - 8, 2);
+        ctx.fillRect(4, 6, 2, VIEW_H - 12);
+        ctx.fillRect(VIEW_W - 6, 6, 2, VIEW_H - 12);
 
         // Centered pixel death plaque naming lethal source & bench reunion penalty
         ctx.globalAlpha = alpha;
@@ -20727,7 +20770,7 @@ export function HollowDungeonGame({
 
       {/* Slim Bottom Dynamic Controls Bar (Collapsible into a tiny right-edge arrow so pits & floor traps are 100% visible!) */}
       {selectedClass && !showTouchGamepad && (
-        <div className="pointer-events-none fixed right-2 bottom-2 left-2 z-20 flex items-center justify-between gap-1.5">
+        <div className="pointer-events-none fixed right-2 bottom-2 left-2 z-20 flex items-center justify-end gap-1.5 lg:justify-between">
           {!bottomBarCollapsed && !menuOpen && !(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
             <div className="px-plate pointer-events-auto hidden min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 !px-2.5 !py-1 text-[11px] font-semibold text-slate-200 lg:flex">
               <span>
@@ -20781,10 +20824,10 @@ export function HollowDungeonGame({
               </span>
             </div>
           ) : (
-            <div />
+            <div className="hidden lg:block" />
           )}
 
-          <div className="px-hud-bar pointer-events-auto max-w-full overflow-x-auto no-scrollbar !gap-0.5 !p-1 [&>.px-btn]:shrink-0">
+          <div className="px-hud-bar pointer-events-auto min-w-0 max-w-full overflow-x-auto no-scrollbar !gap-0.5 !p-1 [&>.px-btn]:shrink-0">
             {bottomBarCollapsed ? (
               <button
                 type="button"
@@ -20844,7 +20887,7 @@ export function HollowDungeonGame({
               ) : (
                 <Volume2 className="h-3 w-3 shrink-0" />
               )}
-              <span className="max-w-[76px] truncate">{bgmStatus.title}</span>
+              <span className="hidden max-w-[76px] truncate sm:inline">{bgmStatus.title}</span>
               {!bgmStatus.muted && (bgmStatus.usingCustomAudio || bgmStatus.instrumentLabel) && (
                 <span className="hidden max-w-[92px] truncate rounded-[2px] bg-black/30 px-1 text-[10px] text-sky-200 2xl:inline-flex 2xl:items-center 2xl:gap-1">
                   {bgmStatus.usingCustomAudio ? (
@@ -20857,7 +20900,7 @@ export function HollowDungeonGame({
                   )}
                 </span>
               )}
-              <span className="rounded-[2px] bg-black/35 px-1 text-[10px] opacity-85">
+              <span className="hidden rounded-[2px] bg-black/35 px-1 text-[10px] opacity-85 sm:inline">
                 {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
               </span>
             </button>

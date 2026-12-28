@@ -724,7 +724,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   },
   {
     id: 'dungeon_dressup_star',
-    category: 'dungeon',
+    category: 'life',
     emoji: '◆',
     title: '换装达人',
     desc: '在角色工坊为你的福瑞冒险者定制过专属造型。',
@@ -734,7 +734,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   },
   {
     id: 'dungeon_pet_bond',
-    category: 'dungeon',
+    category: 'life',
     emoji: '◆',
     title: '萌宠知音',
     desc: '在小屋中与你的专属像素萌宠完成暖心互动。',
@@ -748,7 +748,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   },
   {
     id: 'dungeon_knowledge_seeker',
-    category: 'dungeon',
+    category: 'life',
     emoji: '◆',
     title: EDITION.hasStudyFeatures ? '知识探索者' : '小屋探秘者',
     desc: EDITION.hasStudyFeatures

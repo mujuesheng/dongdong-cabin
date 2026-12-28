@@ -1133,7 +1133,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75"
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"

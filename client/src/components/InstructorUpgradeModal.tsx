@@ -445,6 +445,8 @@ export function InstructorUpgradeModal({
       Number.isFinite(minRemainingCost) && gold < minRemainingCost
         ? minRemainingCost - gold
         : 0;
+    const vitalityBlockedAtFullHp =
+      vitalityBlockedByFullHp && talents.vitality < getTalentMaxLevel('vitality');
 
     return {
       totalLevel,
@@ -455,6 +457,7 @@ export function InstructorUpgradeModal({
       remainingOpenCount,
       masteryPct,
       minShortfall,
+      vitalityBlockedAtFullHp,
     };
   }, [allTalents, talents, gold, vitalitySealed, vitalityBlockedByFullHp]);
 
@@ -817,7 +820,7 @@ export function InstructorUpgradeModal({
       aria-modal="true"
       aria-label="柯基教官 天赋特训营"
       data-px-theme="cabin"
-      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#0c0806]/78 p-2 sm:p-3"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#0c0806]/78"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -921,7 +924,9 @@ export function InstructorUpgradeModal({
                 <span>
                   {masterySummary.totalLevel >= masterySummary.totalMaxLevel
                     ? '全天赋满级精通'
-                    : '可升天赋已全部满级'}
+                    : masterySummary.vitalityBlockedAtFullHp
+                      ? '其余天赋已满 · 满血暂免回血'
+                      : '可升天赋已全部满级'}
                 </span>
               </span>
             ) : masterySummary.affordableCount > 0 ? (

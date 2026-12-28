@@ -90,7 +90,6 @@ import { preloadPlayerOutfit, preloadNb3Pose } from '../lib/nb3SpriteEngine';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 import {
   STAR_CONSTELLATIONS,
-  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
   recordHotSpringSoak,
@@ -1356,17 +1355,31 @@ function getTodayDateKey(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function claimDailyYardCharm(): boolean {
-  if (typeof window === 'undefined') return false;
+function claimDailyYardCharm(): { claimed: boolean; prevValue: string | null } {
+  if (typeof window === 'undefined') return { claimed: false, prevValue: null };
   try {
     const today = getTodayDateKey();
-    if (window.localStorage.getItem(YARD_DAILY_CHARM_STORAGE_KEY) === today) {
-      return false;
+    const prevValue = window.localStorage.getItem(YARD_DAILY_CHARM_STORAGE_KEY);
+    if (prevValue === today) {
+      return { claimed: false, prevValue };
     }
     window.localStorage.setItem(YARD_DAILY_CHARM_STORAGE_KEY, today);
-    return true;
+    return { claimed: true, prevValue };
   } catch {
-    return false;
+    return { claimed: false, prevValue: null };
+  }
+}
+
+function restoreDailyYardCharm(prevValue: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (prevValue === null) {
+      window.localStorage.removeItem(YARD_DAILY_CHARM_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(YARD_DAILY_CHARM_STORAGE_KEY, prevValue);
+    }
+  } catch {
+    // ignore storage errors
   }
 }
 
@@ -4307,13 +4320,24 @@ export function PixelOutdoorWorld({
     walkThenTrigger(490, 246, () => {
       const curSeason = stateRef.current.season;
       const meta = YARD_TREE_SEASON_META[curSeason];
-      const blessedToday = claimDailyYardCharm();
-      if (blessedToday) {
-        const nextCoins = addTownHoneyCoins(8);
-        setHoneyCoins(nextCoins);
-        soundEngine.playEasterEggChime();
-        interactionVfxRef.current.spawnSparkBurst(544, 188, '#fde047', 16);
-        setYardCharmToast({ text: meta.blessingToast, coins: 8 });
+      const charmClaim = claimDailyYardCharm();
+      let blessedToday = false;
+      if (charmClaim.claimed) {
+        const credit = tryAddTownHoneyCoins(8, { skipArcadeMultiplier: true });
+        setHoneyCoins(credit.coins);
+        if (credit.ok) {
+          blessedToday = true;
+          soundEngine.playEasterEggChime();
+          interactionVfxRef.current.spawnSparkBurst(544, 188, '#fde047', 16);
+          setYardCharmToast({ text: meta.blessingToast, coins: credit.appliedDelta });
+        } else {
+          restoreDailyYardCharm(charmClaim.prevValue);
+          soundEngine.playHurt();
+          setYardCharmToast({
+            text: '钱包存档写入失败，今日摇树赐福奖励暂未入账，请清理存储空间后重试！',
+            coins: 0,
+          });
+        }
         if (yardCharmTimerRef.current !== null) {
           window.clearTimeout(yardCharmTimerRef.current);
         }
@@ -7448,10 +7472,12 @@ export function PixelOutdoorWorld({
         >
           <PixelUiIcon name="sparkle" size={14} />
           <span className="truncate text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
-          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#78350f]">
-            <PixelUiIcon name="honey" size={12} />
-            <span>+{yardCharmToast.coins} 蜜罐币</span>
-          </span>
+          {yardCharmToast.coins > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#78350f]">
+              <PixelUiIcon name="honey" size={12} />
+              <span>+{yardCharmToast.coins} 蜜罐币</span>
+            </span>
+          )}
         </div>
       )}
 

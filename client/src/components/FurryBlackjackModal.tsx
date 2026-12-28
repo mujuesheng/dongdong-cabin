@@ -9,7 +9,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { type CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -623,13 +623,16 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   // Credits Blackjack payout at exact table odds with skipArcadeMultiplier: true
   // so arcade bonus multipliers cannot turn wagered Blackjack into a +EV coin printer.
   const creditBlackjackPayout = useCallback(
-    (payout: number): { coinsAfter: number; actualPayout: number } => {
-      const coinsBefore = getTownHoneyCoins();
+    (payout: number): { ok: boolean; coinsAfter: number; actualPayout: number } => {
       if (payout <= 0) {
-        return { coinsAfter: coinsBefore, actualPayout: 0 };
+        return { ok: true, coinsAfter: getTownHoneyCoins(), actualPayout: 0 };
       }
-      const coinsAfter = addTownHoneyCoins(payout, { skipArcadeMultiplier: true });
-      return { coinsAfter, actualPayout: coinsAfter - coinsBefore };
+      const credit = tryAddTownHoneyCoins(payout, { skipArcadeMultiplier: true });
+      return {
+        ok: credit.ok,
+        coinsAfter: credit.coins,
+        actualPayout: credit.ok ? credit.appliedDelta : 0,
+      };
     },
     []
   );
@@ -716,20 +719,23 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         payout = 0;
       }
 
-      const { coinsAfter: updatedCoins, actualPayout } = creditBlackjackPayout(payout);
+      const { ok: payoutOk, coinsAfter: updatedCoins, actualPayout } = creditBlackjackPayout(payout);
       const netDelta = isPractice ? 0 : actualPayout - totalWager;
 
-      const prevStats = loadStats();
-      const nextStreak = isWin ? prevStats.currentStreak + 1 : isPush ? prevStats.currentStreak : 0;
-      const nextStats: BlackjackPersistentStats = {
-        currentStreak: nextStreak,
-        bestStreak: Math.max(prevStats.bestStreak, nextStreak),
-        handsWon: prevStats.handsWon + (isWin ? 1 : 0),
-        handsPlayed: prevStats.handsPlayed + 1,
-        blackjacks: prevStats.blackjacks + (isNaturalBJ ? 1 : 0),
-        allTimeNetProfit: prevStats.allTimeNetProfit + netDelta,
-      };
-      saveStats(nextStats);
+      let nextStats: BlackjackPersistentStats | null = null;
+      if (payoutOk) {
+        const prevStats = loadStats();
+        const nextStreak = isWin ? prevStats.currentStreak + 1 : isPush ? prevStats.currentStreak : 0;
+        nextStats = {
+          currentStreak: nextStreak,
+          bestStreak: Math.max(prevStats.bestStreak, nextStreak),
+          handsWon: prevStats.handsWon + (isWin ? 1 : 0),
+          handsPlayed: prevStats.handsPlayed + 1,
+          blackjacks: prevStats.blackjacks + (isNaturalBJ ? 1 : 0),
+          allTimeNetProfit: prevStats.allTimeNetProfit + netDelta,
+        };
+        saveStats(nextStats);
+      }
 
       if (isUnmounting) {
         return;
@@ -737,10 +743,12 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
       setShoeRemaining(shoeRef.current.length);
       setCoins(updatedCoins);
-      if (netDelta !== 0) {
+      if (payoutOk && netDelta !== 0) {
         setSessionNetProfit((prev) => prev + netDelta);
       }
-      setStats(nextStats);
+      if (nextStats) {
+        setStats(nextStats);
+      }
       setActiveBet(0);
       setIsDoubled(false);
       setPhase('betting');
@@ -748,8 +756,13 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setPlayerHand([]);
       setHoleRevealed(false);
       setOutcome(null);
-      setDealerMood('welcome');
-      setDealerLine(pickLine(DEALER_LINES.welcome));
+      if (!payoutOk) {
+        setDealerMood('sympathy');
+        setDealerLine('哎呀，茶馆账本写入失败，上一局派彩未能保存，请检查浏览器存储空间！');
+      } else {
+        setDealerMood('welcome');
+        setDealerLine(pickLine(DEALER_LINES.welcome));
+      }
     },
     [clearScheduledTimers, creditBlackjackPayout]
   );
@@ -881,28 +894,30 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         payout = 0;
       }
 
-      const { coinsAfter: updatedCoins, actualPayout } = creditBlackjackPayout(payout);
+      const { ok: payoutOk, coinsAfter: updatedCoins, actualPayout } = creditBlackjackPayout(payout);
       const netDelta = isPractice ? 0 : actualPayout - betAmount;
       const signedNetDelta = netDelta >= 0 ? `+${netDelta}` : `${netDelta}`;
       setCoins(updatedCoins);
 
-      if (netDelta !== 0) {
-        setSessionNetProfit((prev) => prev + netDelta);
-      }
+      if (payoutOk) {
+        if (netDelta !== 0) {
+          setSessionNetProfit((prev) => prev + netDelta);
+        }
 
-      // Persist stats to localStorage by merging into fresh storage state
-      const prev = loadStats();
-      const nextStreak = isWin ? prev.currentStreak + 1 : isPush ? prev.currentStreak : 0;
-      const next: BlackjackPersistentStats = {
-        currentStreak: nextStreak,
-        bestStreak: Math.max(prev.bestStreak, nextStreak),
-        handsWon: prev.handsWon + (isWin ? 1 : 0),
-        handsPlayed: prev.handsPlayed + 1,
-        blackjacks: prev.blackjacks + (isNaturalBJ ? 1 : 0),
-        allTimeNetProfit: prev.allTimeNetProfit + netDelta,
-      };
-      saveStats(next);
-      setStats(next);
+        // Persist stats to localStorage by merging into fresh storage state
+        const prev = loadStats();
+        const nextStreak = isWin ? prev.currentStreak + 1 : isPush ? prev.currentStreak : 0;
+        const next: BlackjackPersistentStats = {
+          currentStreak: nextStreak,
+          bestStreak: Math.max(prev.bestStreak, nextStreak),
+          handsWon: prev.handsWon + (isWin ? 1 : 0),
+          handsPlayed: prev.handsPlayed + 1,
+          blackjacks: prev.blackjacks + (isNaturalBJ ? 1 : 0),
+          allTimeNetProfit: prev.allTimeNetProfit + netDelta,
+        };
+        saveStats(next);
+        setStats(next);
+      }
 
       // Audio & Dealer reaction + Outcome banner copy
       let icon: PixelUiIconName = 'paw';
@@ -978,13 +993,21 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           : `阿东 ${dEval.total} 点 > 你 ${pEval.total} 点 · 损失 ${betAmount} 蜜罐币`;
       }
 
+      if (!payoutOk) {
+        soundEngine.playHurt();
+        setDealerMood('sympathy');
+        setDealerLine('哎呀，茶馆账本写入失败，本局派彩未能入账，请检查浏览器存储空间！');
+        icon = 'warning';
+        subtitle = '存档写入失败，本局派彩未能入账，请检查浏览器存储空间';
+      }
+
       setOutcome({
         kind,
         icon,
         title,
         subtitle,
-        netDelta,
-        payout: actualPayout,
+        netDelta: payoutOk ? netDelta : 0,
+        payout: payoutOk ? actualPayout : 0,
         isPractice,
       });
     },
@@ -1429,7 +1452,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   return (
     <div
       data-px-theme="manor-purified"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞幸运 21 点 · 小镇茶馆牌局"

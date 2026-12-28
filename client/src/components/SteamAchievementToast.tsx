@@ -52,24 +52,73 @@ const CATEGORY_TOAST_STYLE: Record<
   },
 };
 
-// Town-wide economy/collection achievements stored under the legacy 'dorm' bucket
-// should always announce as 福瑞小镇成就 when unlocked in outdoor/hot-spring/tavern scenes.
-const TOWN_GENERAL_ACHIEVEMENT_IDS = new Set<string>([
-  'dorm_honey_collector',
-  'dorm_gacha_player',
-]);
+type ToastStyle = {
+  label: string;
+  icon: PixelUiIconName;
+  border: string;
+  accent: string;
+  bar: string;
+};
+
+// Per-achievement toast overrides for legacy IDs whose theme differs from their bucket.
+const ACHIEVEMENT_TOAST_STYLE_OVERRIDES: Record<string, ToastStyle> = {
+  dungeon_pet_bond: {
+    label: '萌宠羁绊成就',
+    icon: 'paw',
+    border: '#B47A24',
+    accent: '#9F1239',
+    bar: '#E11D48',
+  },
+  dungeon_dressup_star: {
+    label: '休闲生活成就',
+    icon: 'dressup',
+    border: '#B47A24',
+    accent: '#8C5A14',
+    bar: '#D97706',
+  },
+  dungeon_knowledge_seeker: {
+    label: '小屋探索成就',
+    icon: 'books',
+    border: '#8A5B2C',
+    accent: '#78350F',
+    bar: '#B45309',
+  },
+  dorm_honey_collector: {
+    label: '福瑞小镇成就',
+    icon: 'honey',
+    border: '#B47A24',
+    accent: '#8A5416',
+    bar: '#B47A24',
+  },
+  dorm_gacha_player: {
+    label: '福瑞小镇成就',
+    icon: 'sparkle',
+    border: '#B47A24',
+    accent: '#8A5416',
+    bar: '#B47A24',
+  },
+  arcade_gacha_connoisseur: {
+    label: '福瑞小镇成就',
+    icon: 'sparkle',
+    border: '#B47A24',
+    accent: '#8A5416',
+    bar: '#B47A24',
+  },
+  arcade_master_stargazer: {
+    label: '福瑞小镇成就',
+    icon: 'star',
+    border: '#B47A24',
+    accent: '#8A5416',
+    bar: '#B47A24',
+  },
+};
 
 function resolveToastStyle(def: TownAchievementDef) {
-  if (TOWN_GENERAL_ACHIEVEMENT_IDS.has(def.id)) {
-    return {
-      label: '福瑞小镇成就',
-      icon: (def.id === 'dorm_honey_collector' ? 'honey' : 'sparkle') as PixelUiIconName,
-      border: '#B47A24',
-      accent: '#8A5416',
-      bar: '#B47A24',
-    };
-  }
-  return CATEGORY_TOAST_STYLE[def.category] ?? CATEGORY_TOAST_STYLE.arcade;
+  return (
+    ACHIEVEMENT_TOAST_STYLE_OVERRIDES[def.id] ??
+    CATEGORY_TOAST_STYLE[def.category] ??
+    CATEGORY_TOAST_STYLE.arcade
+  );
 }
 
 function readSeenUnlockedIds(): Set<string> | null {

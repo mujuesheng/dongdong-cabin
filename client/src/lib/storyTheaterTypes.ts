@@ -278,13 +278,18 @@ export function loadStoryTheaterSave(): StoryTheaterSaveState {
   }
 }
 
-export function saveStoryTheaterSave(next: StoryTheaterSaveState): StoryTheaterSaveState {
+export function trySaveStoryTheaterSave(next: StoryTheaterSaveState): boolean {
   try {
     localStorage.setItem(STORY_SAVE_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('dongdong:story-theater-changed'));
+    return true;
   } catch {
-    // ignore storage errors
+    return false;
   }
+}
+
+export function saveStoryTheaterSave(next: StoryTheaterSaveState): StoryTheaterSaveState {
+  trySaveStoryTheaterSave(next);
   return next;
 }
 
@@ -322,31 +327,40 @@ export function saveStoryCheckpoint(bookId: StoryBookId, actIndex: number): Stor
 
 export function recordStoryClimaxReward(bookId: StoryBookId): {
   save: StoryTheaterSaveState;
+  prev: StoryTheaterSaveState;
   newlyClaimed: boolean;
+  persisted: boolean;
 } {
   const cur = loadStoryTheaterSave();
   const claimed = Array.isArray(cur.climaxRewardBookIds) ? cur.climaxRewardBookIds : [];
   if (claimed.includes(bookId)) {
-    return { save: cur, newlyClaimed: false };
+    return { save: cur, prev: cur, newlyClaimed: false, persisted: true };
   }
   const next: StoryTheaterSaveState = {
     ...cur,
     climaxRewardBookIds: [...claimed, bookId],
   };
-  saveStoryTheaterSave(next);
-  return { save: next, newlyClaimed: true };
+  const persisted = trySaveStoryTheaterSave(next);
+  return {
+    save: persisted ? next : cur,
+    prev: cur,
+    newlyClaimed: persisted,
+    persisted,
+  };
 }
 
 export function recordStoryClear(book: StoryBookDef): {
   save: StoryTheaterSaveState;
+  prev: StoryTheaterSaveState;
   firstClear: boolean;
+  persisted: boolean;
 } {
   const cur = loadStoryTheaterSave();
-  const firstClear = !cur.rewardClaimedBooks.includes(book.id);
+  const wouldBeFirstClear = !cur.rewardClaimedBooks.includes(book.id);
   const next: StoryTheaterSaveState = {
     ...cur,
     clearedBooks: cur.clearedBooks.includes(book.id) ? cur.clearedBooks : [...cur.clearedBooks, book.id],
-    rewardClaimedBooks: firstClear ? [...cur.rewardClaimedBooks, book.id] : cur.rewardClaimedBooks,
+    rewardClaimedBooks: wouldBeFirstClear ? [...cur.rewardClaimedBooks, book.id] : cur.rewardClaimedBooks,
     unlockedTrophies: cur.unlockedTrophies.includes(book.trophyId)
       ? cur.unlockedTrophies
       : [...cur.unlockedTrophies, book.trophyId],
@@ -355,8 +369,13 @@ export function recordStoryClear(book: StoryBookDef): {
       [book.id]: Math.max(0, book.acts.length - 1),
     },
   };
-  saveStoryTheaterSave(next);
-  return { save: next, firstClear };
+  const persisted = trySaveStoryTheaterSave(next);
+  return {
+    save: persisted ? next : cur,
+    prev: cur,
+    firstClear: persisted && wouldBeFirstClear,
+    persisted,
+  };
 }
 
 export function collectAllDeathsFromBook(book: StoryBookDef): StoryDeathEntryMeta[] {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flag, Radar, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
-import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -522,6 +522,8 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
 
 export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalProps) {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('easy');
+  const difficultyIdRef = useRef<DifficultyId>(difficultyId);
+  difficultyIdRef.current = difficultyId;
   const config = DIFFICULTY_MAP[difficultyId];
 
   const [board, setBoard] = useState<CellState[][]>(() =>
@@ -639,13 +641,21 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     [clearAllTimers, difficultyId]
   );
 
-  // Sync wallet & best records whenever modal opens
+  // Sync wallet & best records whenever modal opens or save slot changes
   useEffect(() => {
     backdropDownRef.current = false;
     if (!open) return;
     setCoins(getTownHoneyCoins());
     setBestTimes(loadBestTimes());
-  }, [open]);
+    const handleSaveSlotChanged = () => {
+      setBestTimes(loadBestTimes());
+      resetGame(difficultyIdRef.current);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [open, resetGame]);
 
   // Global mouseup guard so mascot never gets stuck in "tense" face
   useEffect(() => {
@@ -859,21 +869,28 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       setElapsedMs(finalMs);
       setStatus('won');
 
-      // Persist best clear time BEFORE awarding Honey Coins
-      const prevBest = bestTimes[config.id];
+      // Persist best clear time from fresh storage BEFORE awarding Honey Coins
+      const freshBestTimes = loadBestTimes();
+      const prevBest = freshBestTimes[config.id];
       if (prevBest === undefined || finalSec < prevBest) {
-        const updatedBest: BestTimesRecord = { ...bestTimes, [config.id]: finalSec };
+        const updatedBest: BestTimesRecord = { ...freshBestTimes, [config.id]: finalSec };
         setBestTimes(updatedBest);
         saveBestTimes(updatedBest);
         setIsNewRecord(true);
       } else {
+        setBestTimes(freshBestTimes);
         setIsNewRecord(false);
       }
 
       // Award real Honey Coins
-      const updatedCoins = addTownHoneyCoins(config.reward);
-      setCoins(updatedCoins);
-      setLastReward(config.reward);
+      const credit = tryAddTownHoneyCoins(config.reward);
+      setCoins(credit.coins);
+      if (credit.ok) {
+        setLastReward(credit.appliedDelta);
+      } else {
+        setLastReward(null);
+        showToastTip('存档写入失败，本局蜜罐币未入账，请检查浏览器存储空间！');
+      }
 
       setConfetti(generateConfettiBurst(48));
       soundEngine.playSecretUnlock();
@@ -881,7 +898,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       koiRef.current?.victoryShower(0.5, 0.68, 32);
       koiRef.current?.victoryShower(0.72, 0.74, 24);
     },
-    [bestTimes, config.id, config.reward, elapsedMs]
+    [config.id, config.reward, elapsedMs, showToastTip]
   );
 
   const triggerLoss = useCallback(
@@ -1265,7 +1282,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素扫雷"

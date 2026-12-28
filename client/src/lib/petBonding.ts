@@ -6,6 +6,7 @@
  * from `./townEconomy`.
  */
 
+import { markExplorationDone } from './character';
 import { EDITION } from './editionConfig';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from './townEconomy';
 
@@ -465,6 +466,12 @@ export function trySavePetBondState(state: PetBondState): { ok: boolean; state: 
       PET_BOND_STORAGE_KEY,
       JSON.stringify(sanitized)
     );
+    if (
+      sanitized.feedsCount + sanitized.brushesCount + sanitized.playsCount > 0 ||
+      sanitized.xp > 0
+    ) {
+      markExplorationDone('pet');
+    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
       window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));

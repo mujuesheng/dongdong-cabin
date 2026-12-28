@@ -5921,6 +5921,21 @@ export function drawChainLightning(
 // BLACK HOLE YARN ORB
 // =============================================================================
 
+const blackHoleGradCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+
+function getBlackHoleUnitGrad(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let grad = blackHoleGradCache.get(ctx);
+  if (!grad) {
+    grad = ctx.createRadialGradient(0, 0, 0.25, 0, 0, 1.45);
+    grad.addColorStop(0, 'rgba(9, 9, 11, 0.98)');
+    grad.addColorStop(0.5, 'rgba(126, 34, 206, 0.78)');
+    grad.addColorStop(0.8, 'rgba(232, 121, 249, 0.38)');
+    grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+    blackHoleGradCache.set(ctx, grad);
+  }
+  return grad;
+}
+
 export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, now: number) {
   if (
     bh.blackHoleTheme &&
@@ -5929,7 +5944,7 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
   ) {
     return;
   }
-  const t = Math.max(0, bh.life / bh.maxLife);
+  const t = Math.max(0, bh.life / Math.max(1, bh.maxLife));
   const fade = Math.min(1, t * 4);
   const pulse = 0.92 + Math.sin(now / 75) * 0.08;
   const r = bh.radius * fade * pulse;
@@ -5947,18 +5962,19 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
   ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
   ctx.stroke();
 
-  const grad = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 1.45);
-  grad.addColorStop(0, 'rgba(9, 9, 11, 0.98)');
-  grad.addColorStop(0.5, 'rgba(126, 34, 206, 0.78)');
-  grad.addColorStop(0.8, 'rgba(232, 121, 249, 0.38)');
-  grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
-  ctx.globalAlpha = fade;
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
-  ctx.fill();
+  if (r > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.scale(r, r);
+    ctx.fillStyle = getBlackHoleUnitGrad(ctx);
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // MEAC Vortex.fx Polar Spiral Accretion Arms swirling into the singularity!
+  ctx.globalAlpha = fade;
   drawMeacPolarVortex(ctx, 0, 0, r * 1.55, ringCol, arcCol2, Boolean(bh.rainbow), fade, now, 5);
 
   ctx.rotate(bh.spin);

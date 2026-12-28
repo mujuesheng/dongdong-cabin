@@ -11,7 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { type CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -159,6 +159,7 @@ interface SettlementSummary {
   coinDelta: number;
   actualDelta: number;
   coinsAfter: number;
+  coinSaveFailed?: boolean;
 }
 
 interface LandlordPersistentStats {
@@ -1816,8 +1817,18 @@ export function FurryLandlordModal({
       : rawAmount;
     const coinDelta = playerWon ? winAmount : -rawAmount;
 
-    const coinsAfter = addTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
-    const actualDelta = coinsAfter - coinsBefore;
+    const credit = tryAddTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
+    const coinsAfter = credit.coins;
+    const actualDelta = credit.ok ? credit.appliedDelta : 0;
+    m.pendingWinnerSeat = null;
+
+    if (!credit.ok) {
+      if (!isUnmounting) {
+        setCoins(coinsAfter);
+        flashToast('存档写入失败，本局结算未能入账，请检查浏览器存储空间！', 3400);
+      }
+      return;
+    }
 
     const prevStats = loadLandlordStats();
     const nextStreak = playerWon ? prevStats.currentStreak + 1 : 0;
@@ -1828,7 +1839,6 @@ export function FurryLandlordModal({
       games: prevStats.games + 1,
     };
     saveLandlordStats(nextStats);
-    m.pendingWinnerSeat = null;
 
     if (!isUnmounting) {
       setCoins(coinsAfter);
@@ -1840,7 +1850,7 @@ export function FurryLandlordModal({
         netCoins: prev.netCoins + actualDelta,
       }));
     }
-  }, []);
+  }, [flashToast]);
 
   const settleForfeitIfActiveRef = useRef(settleForfeitIfActive);
   settleForfeitIfActiveRef.current = settleForfeitIfActive;
@@ -1864,11 +1874,52 @@ export function FurryLandlordModal({
     return () => window.removeEventListener('resize', measure);
   }, [open, phase]);
 
-  // Sync wallet & clean up when modal opens/closes
+  // Sync wallet & clean up when modal opens/closes or save slot changes
   useEffect(() => {
     if (open) {
       setCoins(getTownHoneyCoins());
       setLandlordStats(loadLandlordStats());
+      const handleSaveSlotChanged = () => {
+        matchIdRef.current += 1;
+        clearTimers();
+        activeMatchRef.current = {
+          phase: 'lobby',
+          landlordSeat: null,
+          highestBid: 0,
+          bombCount: 0,
+          baseStake: arena.baseStake,
+          entryCoins: 0,
+          playCounts: [0, 0, 0],
+          pendingWinnerSeat: null,
+          settled: true,
+        };
+        setCoins(getTownHoneyCoins());
+        setLandlordStats(loadLandlordStats());
+        setSessionStats({ games: 0, wins: 0, streak: 0, netCoins: 0 });
+        setPhase('lobby');
+        setHands([[], [], []]);
+        setBottomCards([]);
+        setBottomRevealed(false);
+        setLandlordSeat(null);
+        setHighestBid(0);
+        setHighestBidder(null);
+        setLastPlay(null);
+        setLastPlaySeat(null);
+        setPassCount(0);
+        setTablePlays([null, null, null]);
+        setSeatBubbles([null, null, null]);
+        setPlayCounts([0, 0, 0]);
+        setBombCount(0);
+        setSelectedIds(new Set());
+        setSettlement(null);
+        setVfxBanner(null);
+        setToastMsg(null);
+        setTurnTransitioning(false);
+      };
+      window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      return () => {
+        window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      };
     } else {
       settleForfeitIfActive(false);
       matchIdRef.current += 1;
@@ -1880,7 +1931,7 @@ export function FurryLandlordModal({
       setSelectedIds(new Set());
       setTurnTransitioning(false);
     }
-  }, [open, clearTimers, settleForfeitIfActive]);
+  }, [open, clearTimers, settleForfeitIfActive, arena.baseStake]);
 
   // Global pointer-up listener to end drag-select cleanly
   useEffect(() => {
@@ -2139,27 +2190,31 @@ export function FurryLandlordModal({
         lowBalanceCapped && winCapLimit !== null ? winCapLimit : rawAmount;
       const coinDelta = playerWon ? winAmount : -rawAmount;
 
-      const coinsAfter = addTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
-      const actualDelta = coinsAfter - coinsBefore;
+      const credit = tryAddTownHoneyCoins(coinDelta, { skipArcadeMultiplier: true });
+      const coinsAfter = credit.coins;
+      const actualDelta = credit.ok ? credit.appliedDelta : 0;
 
       setCoins(coinsAfter);
-      setLandlordStats((prev) => {
-        const nextStreak = playerWon ? prev.currentStreak + 1 : 0;
-        const next: LandlordPersistentStats = {
+      if (credit.ok) {
+        const freshPrev = loadLandlordStats();
+        const nextStreak = playerWon ? freshPrev.currentStreak + 1 : 0;
+        const nextStats: LandlordPersistentStats = {
           currentStreak: nextStreak,
-          bestStreak: Math.max(prev.bestStreak, nextStreak),
-          wins: prev.wins + (playerWon ? 1 : 0),
-          games: prev.games + 1,
+          bestStreak: Math.max(freshPrev.bestStreak, nextStreak),
+          wins: freshPrev.wins + (playerWon ? 1 : 0),
+          games: freshPrev.games + 1,
         };
-        saveLandlordStats(next);
-        return next;
-      });
-      setSessionStats((prev) => ({
-        games: prev.games + 1,
-        wins: prev.wins + (playerWon ? 1 : 0),
-        streak: playerWon ? prev.streak + 1 : 0,
-        netCoins: prev.netCoins + actualDelta,
-      }));
+        saveLandlordStats(nextStats);
+        setLandlordStats(nextStats);
+        setSessionStats((prev) => ({
+          games: prev.games + 1,
+          wins: prev.wins + (playerWon ? 1 : 0),
+          streak: playerWon ? prev.streak + 1 : 0,
+          netCoins: prev.netCoins + actualDelta,
+        }));
+      } else {
+        flashToast('存档写入失败，本局蜜罐币结算未能保存，请检查浏览器存储空间！', 3400);
+      }
 
       if (springType !== 'none') {
         triggerVfx(
@@ -2172,7 +2227,7 @@ export function FurryLandlordModal({
         );
       }
 
-      if (playerWon) {
+      if (credit.ok && playerWon) {
         soundEngine.playSecretUnlock();
         koiRef.current?.victoryShower(0.5, 0.72, 34);
       } else {
@@ -2196,11 +2251,12 @@ export function FurryLandlordModal({
         coinDelta,
         actualDelta,
         coinsAfter,
+        coinSaveFailed: !credit.ok,
       });
       setTurnTransitioning(false);
       setPhase('settled');
     },
-    [arena.baseStake, seatMetas, triggerVfx]
+    [arena.baseStake, flashToast, seatMetas, triggerVfx]
   );
 
   // ==========================================================================
@@ -2672,7 +2728,7 @@ export function FurryLandlordModal({
       aria-modal="true"
       aria-label="福瑞斗地主"
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3665,13 +3721,19 @@ export function FurryLandlordModal({
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 ${
-                          settlement.playerWon ? 'text-emerald-700' : 'text-rose-700'
+                          settlement.coinSaveFailed
+                            ? 'text-amber-700'
+                            : settlement.playerWon
+                              ? 'text-emerald-700'
+                              : 'text-rose-700'
                         }`}
                       >
                         <span>
-                          {settlement.actualDelta >= 0
-                            ? `+${settlement.actualDelta}`
-                            : `${settlement.actualDelta}`}
+                          {settlement.coinSaveFailed
+                            ? '存档失败 (0)'
+                            : settlement.actualDelta >= 0
+                              ? `+${settlement.actualDelta}`
+                              : `${settlement.actualDelta}`}
                         </span>
                         <PixelUiIcon name="honey" size={14} />
                       </span>

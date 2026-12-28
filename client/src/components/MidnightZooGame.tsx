@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
   setInstanceAmbientMuted,
@@ -52,6 +52,7 @@ import {
   recordMidnightZooClear,
   recordMidnightZooClue,
   recordMidnightZooTestimony,
+  saveMidnightZooSave,
   type MidnightZooSave,
   type ZooHotspotDef,
   type ZooRuleVerdict,
@@ -192,9 +193,30 @@ function loadMirrorMazeSolved(): boolean {
   }
 }
 
-function saveMirrorMazeSolved(): void {
+function readMirrorMazeRaw(): string | null {
+  try {
+    return localStorage.getItem(MIRROR_MAZE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveMirrorMazeSolved(): boolean {
   try {
     localStorage.setItem(MIRROR_MAZE_STORAGE_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function restoreMirrorMazeRaw(prev: string | null): void {
+  try {
+    if (prev === null) {
+      localStorage.removeItem(MIRROR_MAZE_STORAGE_KEY);
+    } else {
+      localStorage.setItem(MIRROR_MAZE_STORAGE_KEY, prev);
+    }
   } catch {
     // ignore storage errors
   }
@@ -1124,13 +1146,31 @@ export function MidnightZooGame({
       bannerTitle: '【表世界回归 · 破雾黎明】',
       bannerSub: '维度巨鲸退入晨曦海平线，血藻里世界彻底瓦解。',
     });
+    const prevSave = loadMidnightZooSave();
     const { save: updated, isFirstClear } = recordMidnightZooClear();
-    setSave(updated);
     if (isFirstClear) {
-      addTownHoneyCoins(ZOO_LOBBY_META.firstClearReward);
-      setEarnedFirstClearCoins(ZOO_LOBBY_META.firstClearReward);
+      const credit = tryAddTownHoneyCoins(ZOO_LOBBY_META.firstClearReward, {
+        skipArcadeMultiplier: true,
+      });
+      if (credit.ok) {
+        setSave(updated);
+        setEarnedFirstClearCoins(credit.appliedDelta);
+      } else {
+        const rolledBack = saveMidnightZooSave({
+          ...updated,
+          rewardClaimed: prevSave.rewardClaimed,
+        });
+        setSave(rolledBack);
+        setEarnedFirstClearCoins(0);
+        pushToast(
+          '钱包存档写入失败，首次通关奖励暂未入账（可清理存储空间后再次通关领取）！',
+          'info',
+          4600
+        );
+      }
       onCleared?.();
     } else {
+      setSave(updated);
       setEarnedFirstClearCoins(0);
     }
 
@@ -1153,7 +1193,7 @@ export function MidnightZooGame({
       liveRef.current.dawnAnimating = false;
       setPhase('ending');
     }, 950);
-  }, [onCleared, shiftZooOtherworld]);
+  }, [onCleared, pushToast, shiftZooOtherworld]);
 
   // ---- Trigger Hotspot (Rule Clue Inspection or Staff Conversation) ----
   const startHotspotCutscene = useCallback(
@@ -1414,19 +1454,44 @@ export function MidnightZooGame({
       // Bonus Puzzle: Zone 1 检票镜廊 · 紫外光路折射 (zoo_mirror_maze)
       if (completedGameId === 'zoo_mirror_maze') {
         const firstSolve = !loadMirrorMazeSolved() && !mirrorMazeSolvedRef.current;
+        let awardedCoins = 0;
+        if (firstSolve) {
+          const prevRaw = readMirrorMazeRaw();
+          if (!saveMirrorMazeSolved()) {
+            if (!muted) soundEngine.playHurt();
+            pushToast(
+              '存档写入失败，检票镜廊紫外光路奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            setStageMode('explore');
+            return;
+          }
+          const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            restoreMirrorMazeRaw(prevRaw);
+            if (!muted) soundEngine.playHurt();
+            pushToast(
+              '钱包存档写入失败，检票镜廊紫外光路奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            setStageMode('explore');
+            return;
+          }
+          awardedCoins = credit.appliedDelta;
+        } else {
+          saveMirrorMazeSolved();
+        }
         setMirrorMazeSolved(true);
         mirrorMazeSolvedRef.current = true;
-        saveMirrorMazeSolved();
-        if (firstSolve) {
-          addTownHoneyCoins(30);
-        }
         if (!muted) {
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.5, 0.45, '#e879f9', { count: 28, speed: 135 });
         pushToast(
           firstSolve
-            ?'检票镜廊紫外光路贯通！解锁隐藏《老园长密档 · 04号封存备忘》并获赠 +30 蜜罐币！'
+            ?`检票镜廊紫外光路贯通！解锁隐藏《老园长密档 · 04号封存备忘》并获赠 +${awardedCoins} 蜜罐币！`
             :'检票镜廊紫外光路再次贯通！隐藏馆长密档已完整归档于档案袋！',
           'unlock',
           4600

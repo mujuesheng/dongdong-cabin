@@ -3330,7 +3330,6 @@ export function drawTreasureChest(
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.shadowBlur = 0;
 
   // Ground contact shadow
   ctx.fillStyle = 'rgba(10, 8, 18, 0.50)';
@@ -4127,6 +4126,26 @@ export function drawEventShrine(
  * Radiates a shimmering upward light column & pulsing rarity aura when `!taken`,
  * dims cleanly once `taken`, and renders a crisp `[E]` prompt banner when `near && !taken`.
  */
+const roguelikeGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedRoguelikeGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  create: () => CanvasGradient
+): CanvasGradient {
+  let map = roguelikeGradCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    roguelikeGradCache.set(ctx, map);
+  }
+  let grad = map.get(key);
+  if (!grad) {
+    grad = create();
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 export function drawWeaponPedestal(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -4150,12 +4169,18 @@ export function drawWeaponPedestal(
     const colW = 24 + Math.round(Math.sin(now * 0.008) * 2);
     const colH = 66;
     ctx.save();
-    const grad = ctx.createLinearGradient(cx, cy - 20, cx, cy - 20 - colH);
-    grad.addColorStop(0, rarityHex);
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    const grad = getCachedRoguelikeGrad(ctx, `ped:${rarityHex}`, () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -colH);
+      g.addColorStop(0, rarityHex);
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      return g;
+    });
+    ctx.save();
+    ctx.translate(cx, cy - 20);
     ctx.globalAlpha = 0.24 * pulse;
     ctx.fillStyle = grad;
-    ctx.fillRect(Math.round(cx - colW / 2), cy - 20 - colH, colW, colH);
+    ctx.fillRect(Math.round(-colW / 2), -colH, colW, colH);
+    ctx.restore();
 
     // Brighter inner light core beam
     ctx.globalAlpha = 0.34 * pulse;
@@ -4440,15 +4465,21 @@ export function drawHeldVictoryTrophy(
   ctx.translate(Math.round(cx), Math.round(cy));
   ctx.scale(scale, scale);
 
-  // Soft radiant golden aura rings (zero ctx.shadowBlur!)
-  const auraGrad = ctx.createRadialGradient(0, -10, 2, 0, -10, 32);
-  auraGrad.addColorStop(0, `rgba(254, 240, 138, ${0.42 * pulse})`);
-  auraGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.18 * pulse})`);
-  auraGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  // Soft radiant golden aura rings (zero shadowBlur!)
+  const auraGrad = getCachedRoguelikeGrad(ctx, 'trophy:aura', () => {
+    const g = ctx.createRadialGradient(0, -10, 2, 0, -10, 32);
+    g.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+    g.addColorStop(0.55, 'rgba(250, 204, 21, 0.18)');
+    g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    return g;
+  });
+  ctx.save();
+  ctx.globalAlpha = pulse;
   ctx.fillStyle = auraGrad;
   ctx.beginPath();
   ctx.arc(0, -10, 32, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
   // Trophy dark walnut base & brass plaque
   bevelRect(ctx, -9, -4, 18, 5, '#78350f', '#090d16');
@@ -4504,18 +4535,25 @@ export function drawVictoryTrophyPedestal(
 
   // Vertical heavenly golden sunbeam illuminating the center pedestal
   const beamPulse = 0.8 + Math.sin(now * 0.004) * 0.2;
-  const beamGrad = ctx.createLinearGradient(cx, cy - 260, cx, cy);
-  beamGrad.addColorStop(0, `rgba(254, 240, 138, ${0.03 * beamPulse})`);
-  beamGrad.addColorStop(0.65, `rgba(250, 204, 21, ${0.14 * beamPulse})`);
-  beamGrad.addColorStop(1, `rgba(254, 249, 195, ${0.28 * beamPulse})`);
+  const beamGrad = getCachedRoguelikeGrad(ctx, 'trophy:beam', () => {
+    const g = ctx.createLinearGradient(0, -260, 0, 0);
+    g.addColorStop(0, 'rgba(254, 240, 138, 0.03)');
+    g.addColorStop(0.65, 'rgba(250, 204, 21, 0.14)');
+    g.addColorStop(1, 'rgba(254, 249, 195, 0.28)');
+    return g;
+  });
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalAlpha = beamPulse;
   ctx.fillStyle = beamGrad;
   ctx.beginPath();
-  ctx.moveTo(cx - 58, cy - 260);
-  ctx.lineTo(cx + 58, cy - 260);
-  ctx.lineTo(cx + 34, cy);
-  ctx.lineTo(cx - 34, cy);
+  ctx.moveTo(-58, -260);
+  ctx.lineTo(58, -260);
+  ctx.lineTo(34, 0);
+  ctx.lineTo(-34, 0);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 
   // Flanked twin golden triumph braziers
   for (const dir of [-1, 1]) {

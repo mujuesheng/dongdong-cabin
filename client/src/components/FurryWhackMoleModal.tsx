@@ -38,7 +38,7 @@ import {
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
-import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -1526,11 +1526,15 @@ export function FurryWhackMoleModal({
 
     const completionCoins = computeCompletionCoins(eng.mode, eng.score, eng.hits);
     let grantedCompletionCoins = 0;
+    let coinSaveFailed = false;
     if (completionCoins > 0) {
-      const beforeBalance = getTownHoneyCoins();
-      const nextBalance = addTownHoneyCoins(completionCoins);
-      grantedCompletionCoins = Math.max(0, nextBalance - beforeBalance);
-      setWalletCoins(nextBalance);
+      const credit = tryAddTownHoneyCoins(completionCoins);
+      setWalletCoins(credit.coins);
+      if (credit.ok) {
+        grantedCompletionCoins = credit.appliedDelta;
+      } else {
+        coinSaveFailed = true;
+      }
     }
     eng.completionCoins = grantedCompletionCoins;
 
@@ -1552,9 +1556,11 @@ export function FurryWhackMoleModal({
     eng.lastCallout =
       grantedCompletionCoins > 0
         ? `时间到！本局得分 ${eng.score} · 结算奖励 +${grantedCompletionCoins} 蜜罐币！`
-        : completionCoins > 0
-          ? `时间到！本局得分 ${eng.score} · 蜜罐钱包已达上限`
-          : `时间到！本局得分 ${eng.score} · 需命中且满 60 分才可获结算奖励`;
+        : coinSaveFailed
+          ? `时间到！本局得分 ${eng.score} · 存档写入失败，蜜罐币未入账`
+          : completionCoins > 0
+            ? `时间到！本局得分 ${eng.score} · 蜜罐钱包已达上限`
+            : `时间到！本局得分 ${eng.score} · 需命中且满 60 分才可获结算奖励`;
     if (eng.score > 0) {
       emitKoiVictoryShower(
         eng.koiParticles,
@@ -1995,15 +2001,22 @@ export function FurryWhackMoleModal({
     [playSfx, pushPopup, spawnBurstParticles, spawnVfx]
   );
 
-  // Sync wallet & reset fresh ready state when modal opens
+  // Sync wallet & reset fresh ready state when modal opens or save slot changes
   useEffect(() => {
     if (!open) return;
-    setWalletCoins(getTownHoneyCoins());
-    setBest(loadBestRecord());
-    const fresh = createInitialEngine(engineRef.current.mode);
-    runInstantCoinsRef.current = 0;
-    engineRef.current = fresh;
-    setHud(makeHudSnapshot(fresh));
+    const resetFromSave = () => {
+      setWalletCoins(getTownHoneyCoins());
+      setBest(loadBestRecord());
+      const fresh = createInitialEngine(engineRef.current.mode);
+      runInstantCoinsRef.current = 0;
+      engineRef.current = fresh;
+      setHud(makeHudSnapshot(fresh));
+    };
+    resetFromSave();
+    window.addEventListener('furrytown:save-slot-changed', resetFromSave);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', resetFromSave);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -2467,7 +2480,7 @@ export function FurryWhackMoleModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素疾风打地鼠"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&

@@ -875,6 +875,7 @@ export function CommandPaletteModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const categoryTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const backdropDownRef = useRef(false);
   const prevFocusRef = useRef<HTMLElement | null>(null);
   const skipRestoreFocusRef = useRef(false);
@@ -1343,7 +1344,7 @@ export function CommandPaletteModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-[80] flex items-start justify-center bg-black/60 px-3 pt-5 sm:pt-7"
+      className="safe-modal-pad fixed inset-0 z-[80] flex items-start justify-center bg-black/60 pt-[max(1.25rem,var(--safe-top))] sm:pt-[max(1.75rem,var(--safe-top))]"
     >
       <div
         data-no-fullscreen="true"
@@ -1419,9 +1420,49 @@ export function CommandPaletteModal({
           </div>
 
           {/* Category filter tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="tablist"
+            aria-label="快捷指令分类筛选"
+            onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
+              const filterValues: readonly ('all' | CommandCategory)[] = [
+                'all',
+                ...CATEGORY_ORDER,
+              ];
+              const focusedIdx = categoryTabRefs.current.findIndex((btn) => btn === e.target);
+              const curIdx =
+                focusedIdx >= 0 ? focusedIdx : filterValues.findIndex((v) => v === categoryFilter);
+              if (curIdx < 0) return;
+              let nextIdx: number | null = null;
+              if (e.key === 'ArrowRight') {
+                nextIdx = (curIdx + 1) % filterValues.length;
+              } else if (e.key === 'ArrowLeft') {
+                nextIdx = (curIdx - 1 + filterValues.length) % filterValues.length;
+              } else if (e.key === 'Home') {
+                nextIdx = 0;
+              } else if (e.key === 'End') {
+                nextIdx = filterValues.length - 1;
+              }
+              if (nextIdx === null) return;
+              e.preventDefault();
+              e.stopPropagation();
+              const nextVal = filterValues[nextIdx];
+              if (!nextVal) return;
+              soundEngine.playClick();
+              setCategoryFilter(nextVal);
+              setSelectedIndex(0);
+              categoryTabRefs.current[nextIdx]?.focus({ preventScroll: true });
+            }}
+            className="flex flex-wrap items-center gap-1.5"
+          >
             <button
+              ref={(el) => {
+                categoryTabRefs.current[0] = el;
+              }}
               type="button"
+              role="tab"
+              aria-selected={categoryFilter === 'all'}
+              tabIndex={categoryFilter === 'all' ? 0 : -1}
               data-active={categoryFilter === 'all' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
@@ -1434,13 +1475,19 @@ export function CommandPaletteModal({
               <PixelUiIcon name="menu" size={12} />
               <span>全部 ({availableEntries.length})</span>
             </button>
-            {CATEGORY_ORDER.map((cat) => {
+            {CATEGORY_ORDER.map((cat, idx) => {
               const active = categoryFilter === cat;
               const style = CATEGORY_STYLE[cat];
               return (
                 <button
                   key={cat}
+                  ref={(el) => {
+                    categoryTabRefs.current[idx + 1] = el;
+                  }}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
+                  tabIndex={active ? 0 : -1}
                   data-active={active ? 'true' : undefined}
                   onClick={() => {
                     soundEngine.playClick();

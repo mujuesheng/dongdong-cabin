@@ -2078,6 +2078,7 @@ export function GachaViewer3DModal({
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const rarityTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const setBonusToastTimerRef = useRef<number | null>(null);
   const autoSpinRef = useRef<boolean>(autoSpin);
@@ -2158,11 +2159,18 @@ export function GachaViewer3DModal({
     const onCoinsChanged = () => {
       setHoneyCoins(getTownHoneyCoins());
     };
+    const onSaveSlotChanged = () => {
+      setTownMeta(loadTownMeta());
+      setHoneyCoins(getTownHoneyCoins());
+      setSetBonusToast(null);
+    };
     window.addEventListener('storage', onStorage);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, [open, initialItemId]);
 
@@ -2857,7 +2865,7 @@ export function GachaViewer3DModal({
   return (
     <div
       data-px-theme="magic"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
       style={
         {
           '--px-ink': '#090714',
@@ -3415,26 +3423,56 @@ export function GachaViewer3DModal({
                 className="mt-1.5 grid grid-cols-5 gap-1"
                 role="tablist"
                 aria-label="手办稀有度筛选"
+                onKeyDown={(e) => {
+                  if (e.altKey || e.ctrlKey || e.metaKey) return;
+                  const focusedIdx = rarityTabRefs.current.findIndex((btn) => btn === e.target);
+                  const curIdx =
+                    focusedIdx >= 0
+                      ? focusedIdx
+                      : RARITY_FILTER_OPTIONS.findIndex((opt) => opt.id === rarityFilter);
+                  if (curIdx < 0) return;
+                  let nextIdx: number | null = null;
+                  if (e.key === 'ArrowRight') {
+                    nextIdx = (curIdx + 1) % RARITY_FILTER_OPTIONS.length;
+                  } else if (e.key === 'ArrowLeft') {
+                    nextIdx =
+                      (curIdx - 1 + RARITY_FILTER_OPTIONS.length) % RARITY_FILTER_OPTIONS.length;
+                  } else if (e.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (e.key === 'End') {
+                    nextIdx = RARITY_FILTER_OPTIONS.length - 1;
+                  }
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const nextOpt = RARITY_FILTER_OPTIONS[nextIdx];
+                  if (!nextOpt) return;
+                  soundEngine.playClick();
+                  setRarityFilter(nextOpt.id);
+                  rarityTabRefs.current[nextIdx]?.focus({ preventScroll: true });
+                }}
               >
-                {RARITY_FILTER_OPTIONS.map((opt) => {
+                {RARITY_FILTER_OPTIONS.map((opt, idx) => {
                   const active = rarityFilter === opt.id;
                   const rMeta = opt.id === 'all' ? null : TOWN_RARITY_META[opt.id];
                   const stat = rarityStats[opt.id];
                   return (
                     <button
                       key={opt.id}
+                      ref={(el) => {
+                        rarityTabRefs.current[idx] = el;
+                      }}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       title={`${opt.label}（已收集 ${stat.owned}/${stat.total}）`}
                       onClick={() => {
                         soundEngine.playClick();
                         setRarityFilter(opt.id);
                       }}
                       data-active={active ? 'true' : undefined}
-                      className={`px-btn w-full justify-center gap-1 !px-1 !py-1 text-[11px] ${
-                        active && opt.id === 'all' ? 'px-btn-accent' : ''
-                      }`}
+                      className="px-tab w-full justify-center gap-1 !px-1 !py-1 text-[11px]"
                       style={
                         active && rMeta
                           ? {
@@ -3442,8 +3480,6 @@ export function GachaViewer3DModal({
                               backgroundColor: rMeta.bgColor,
                               backgroundImage: 'none',
                               color: rMeta.textColor,
-                              boxShadow:
-                                'inset 0 2px 0 rgba(255,255,255,0.2), inset 0 -3px 0 rgba(0,0,0,0.45), 0 2px 0 #090714',
                             }
                           : undefined
                       }

@@ -249,9 +249,11 @@ export function buildCutsceneStageEntities(opts: {
       const py = by - 56;
       ctx.fillStyle = actor.isSpeaking ? 'rgba(59, 30, 10, 0.94)' : 'rgba(20, 14, 10, 0.82)';
       ctx.fillRect(px, py, tw, 13);
-      ctx.strokeStyle = actor.isSpeaking ? '#fde047' : 'rgba(253, 230, 138, 0.55)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px + 0.5, py + 0.5, tw - 1, 12);
+      ctx.fillStyle = actor.isSpeaking ? '#fde047' : 'rgba(253, 230, 138, 0.55)';
+      ctx.fillRect(px, py, tw, 1);
+      ctx.fillRect(px, py + 12, tw, 1);
+      ctx.fillRect(px, py + 1, 1, 11);
+      ctx.fillRect(px + tw - 1, py + 1, 1, 11);
       ctx.fillStyle = actor.isSpeaking ? '#fef08a' : '#fff7ed';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

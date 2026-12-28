@@ -547,11 +547,17 @@ function getOrCreateBardMelodyAudioContext(): { ctx: AudioContext; master: GainN
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!bardMelodyAudioCtx || bardMelodyAudioCtx.state === 'closed' || !bardMelodyMasterGain) {
-    const ctx = new AudioCtx();
-    const master = ctx.createGain();
-    const vol = soundEngine.getEffectiveSfxVolume();
-    master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
-    master.connect(ctx.destination);
+    let ctx: AudioContext;
+    let master: GainNode;
+    try {
+      ctx = new AudioCtx();
+      master = ctx.createGain();
+      const vol = soundEngine.getEffectiveSfxVolume();
+      master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
+      master.connect(ctx.destination);
+    } catch {
+      return null;
+    }
     bardMelodyAudioCtx = ctx;
     bardMelodyMasterGain = master;
 

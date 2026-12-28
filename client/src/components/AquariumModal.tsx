@@ -35,6 +35,7 @@ const WATER_TOP_Y = 26;
 const PELLETS_PER_REWARD = 10;
 const REWARD_COINS = 5;
 const MAX_DAILY_REWARDS = 3;
+const CODEX_PAGE_SIZE = 8;
 
 const AQUARIUM_THEME_STORAGE_KEY = 'dongdong_aquarium_theme_v1';
 const AQUARIUM_DAILY_FEED_STORAGE_KEY = 'dongdong_aquarium_daily_feed_v1';
@@ -1078,6 +1079,7 @@ export function AquariumModal({
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [themeId, setThemeId] = useState<TankThemeId>(() => loadSavedTankTheme());
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<string | null>(null);
+  const [codexPage, setCodexPage] = useState<number>(0);
   const [inspectorVisible, setInspectorVisible] = useState<boolean>(false);
   const [isHoveringFish, setIsHoveringFish] = useState<boolean>(false);
   const [bubbleCurtainActive, setBubbleCurtainActive] = useState<boolean>(false);
@@ -1214,12 +1216,37 @@ export function AquariumModal({
       const aOwned = (meta.caughtFish[a.id] ?? 0) > 0 ? 1 : 0;
       const bOwned = (meta.caughtFish[b.id] ?? 0) > 0 ? 1 : 0;
       if (aOwned !== bOwned) return bOwned - aOwned;
+      if (aOwned === 0) {
+        if (rarityOrder[a.rarity] !== rarityOrder[b.rarity]) {
+          return rarityOrder[a.rarity] - rarityOrder[b.rarity];
+        }
+        return a.coins - b.coins;
+      }
       if (rarityOrder[a.rarity] !== rarityOrder[b.rarity]) {
         return rarityOrder[b.rarity] - rarityOrder[a.rarity];
       }
       return b.coins - a.coins;
     });
   }, [meta.caughtFish]);
+
+  const codexTotalPages = Math.max(1, Math.ceil(sortedCodexStrip.length / CODEX_PAGE_SIZE));
+  const clampedCodexPage = Math.min(codexPage, codexTotalPages - 1);
+  const visibleCodexStrip = useMemo(
+    () =>
+      sortedCodexStrip.slice(
+        clampedCodexPage * CODEX_PAGE_SIZE,
+        (clampedCodexPage + 1) * CODEX_PAGE_SIZE
+      ),
+    [sortedCodexStrip, clampedCodexPage]
+  );
+
+  useEffect(() => {
+    if (!selectedSpeciesId) return;
+    const idx = sortedCodexStrip.findIndex((fish) => fish.id === selectedSpeciesId);
+    if (idx < 0) return;
+    const targetPage = Math.floor(idx / CODEX_PAGE_SIZE);
+    setCodexPage((prev) => (prev === targetPage ? prev : targetPage));
+  }, [selectedSpeciesId, sortedCodexStrip]);
 
   const selectedEntry: TankSpeciesEntry | null = useMemo(() => {
     if (selectedSpeciesId) {
@@ -2566,7 +2593,7 @@ export function AquariumModal({
     <div
       ref={dialogRootRef}
       data-px-theme="seaside"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-black/60"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇实时像素水族馆' : '东东小镇实时像素水族馆'}
@@ -3109,11 +3136,40 @@ export function AquariumModal({
                   <PixelUiIcon name="compass" size={12} />
                   <span className="tabular-nums">已投喂 {pelletsEaten} 颗</span>
                 </span>
+                {codexTotalPages > 1 && (
+                  <div className="inline-flex shrink-0 items-center border-2 border-[#0a1f30] bg-[#e8f4fa] text-[#102a40]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCodexPage((p) => (p - 1 + codexTotalPages) % codexTotalPages);
+                      }}
+                      aria-label="上一页鱼种陈列"
+                      className="cursor-pointer px-1.5 py-0.5 text-xs font-black leading-none hover:bg-[#cfe6f2]"
+                    >
+                      ‹
+                    </button>
+                    <span className="border-x border-[#0a1f30]/25 px-1.5 py-0.5 font-mono text-[10px] font-black leading-none tabular-nums">
+                      {clampedCodexPage + 1}/{codexTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCodexPage((p) => (p + 1) % codexTotalPages);
+                      }}
+                      aria-label="下一页鱼种陈列"
+                      className="cursor-pointer px-1.5 py-0.5 text-xs font-black leading-none hover:bg-[#cfe6f2]"
+                    >
+                      ›
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-0.5">
-              {sortedCodexStrip.map((fish) => {
+            <div className="grid grid-cols-4 gap-1.5 pb-0.5 pt-0.5 lg:grid-cols-8">
+              {visibleCodexStrip.map((fish) => {
                 const count = meta.caughtFish[fish.id] ?? 0;
                 const owned = count > 0;
                 const rarityMeta = TOWN_RARITY_META[fish.rarity];
@@ -3134,7 +3190,7 @@ export function AquariumModal({
                       setSelectedSpeciesId(fish.id);
                       setInspectorVisible(true);
                     }}
-                    className={`px-card group shrink-0 w-[114px] px-1.5 py-1 text-left transition-transform cursor-pointer ${
+                    className={`px-card group min-w-0 w-full px-1.5 py-1 text-left transition-transform cursor-pointer ${
                       isSelected
                         ? '!bg-[#fff4c4] ring-2 ring-[#e5a938] -translate-y-0.5'
                         : hasCrown

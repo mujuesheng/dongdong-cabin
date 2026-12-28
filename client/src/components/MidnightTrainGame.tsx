@@ -24,7 +24,7 @@ import {
   type GameSettings,
 } from '../lib/gameSettings';
 import type { WorldZone } from '../lib/world';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
   setInstanceAmbientMuted,
@@ -46,6 +46,7 @@ import {
   loadAnomalyTrainSave,
   recordTrainEnding,
   resetTrainCheckpoint,
+  saveAnomalyTrainSave,
   saveTrainCheckpoint,
   type AnomalyTrainSave,
   type TrainEndingId,
@@ -1189,21 +1190,20 @@ export function MidnightTrainGame({
       }
 
       const before = loadAnomalyTrainSave();
+      const prevRewardClaimed = runCoinRewardClaimedRef.current;
       const endingCfg = TRAIN_ENDINGS[endingId];
       const newlyUnlocked = !before.unlockedEndings.includes(endingId);
       const reward = newlyUnlocked
         ? endingCfg.firstClearCoins
-        : !runCoinRewardClaimedRef.current
+        : !prevRewardClaimed
           ? endingCfg.repeatClearCoins
           : 0;
-      runCoinRewardClaimedRef.current = true;
 
       const skipRunsClearedIncrement = runClearCountedRef.current;
       if (endingCfg.unlocksRailway) {
         runClearCountedRef.current = true;
       }
       const updated = recordTrainEnding(endingId, 100, { skipRunsClearedIncrement });
-      setSave(updated);
       const ch = getK404Chapter(s.carriageIndex);
       backlog.pushEntry({
         speaker: '终章解锁',
@@ -1212,10 +1212,38 @@ export function MidnightTrainGame({
         tag: 'system',
       });
       if (reward > 0) {
-        addTownHoneyCoins(reward);
+        const credit = tryAddTownHoneyCoins(reward, { skipArcadeMultiplier: true });
+        if (credit.ok) {
+          runCoinRewardClaimedRef.current = true;
+          setSave(updated);
+          setEndingCoinsEarned(credit.appliedDelta);
+          setEndingNewlyUnlocked(newlyUnlocked);
+        } else {
+          runCoinRewardClaimedRef.current = prevRewardClaimed;
+          const rolledBack: AnomalyTrainSave = newlyUnlocked
+            ? {
+                ...updated,
+                unlockedEndings: before.unlockedEndings,
+              }
+            : updated;
+          if (newlyUnlocked) {
+            saveAnomalyTrainSave(rolledBack);
+          }
+          setSave(rolledBack);
+          setEndingCoinsEarned(0);
+          setEndingNewlyUnlocked(false);
+          pushToast(
+            '钱包存档写入失败，本次结局奖励暂未入账（可清理存储空间后再次达成领取）！',
+            'info',
+            4600
+          );
+        }
+      } else {
+        runCoinRewardClaimedRef.current = true;
+        setSave(updated);
+        setEndingCoinsEarned(0);
+        setEndingNewlyUnlocked(newlyUnlocked);
       }
-      setEndingCoinsEarned(reward);
-      setEndingNewlyUnlocked(newlyUnlocked);
       if (endingCfg.unlocksRailway && onRailwayUnlocked) {
         onRailwayUnlocked();
       }
@@ -1238,7 +1266,7 @@ export function MidnightTrainGame({
         setPhase('ending');
       }, 1500);
     },
-    [backlog.pushEntry, exitTrainOtherworld, muted, onRailwayUnlocked]
+    [backlog.pushEntry, exitTrainOtherworld, muted, onRailwayUnlocked, pushToast]
   );
 
   // ---- Helper: Finalize an inspected clue and check carriage clear ----

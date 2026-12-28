@@ -715,6 +715,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, []);
 
+  const categoryTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resetAllFilters = useCallback(() => {
     soundEngine.playPageTurn();
     setFilter('all');
@@ -740,7 +741,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   return (
     <div
       data-px-theme={isWarm ? 'cabin' : 'mystery'}
-      className="pointer-events-auto fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-2 sm:p-4"
+      className="safe-modal-pad pointer-events-auto fixed inset-0 z-[75] flex items-center justify-center bg-black/75"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.target === e.currentTarget &&
@@ -819,35 +820,62 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
             {/* Row 1: Category Tabs + Bookmark Toggle + Live Match Counter + Search Input */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'all', label: '全部', count: tabCounts.all },
-                    { id: 'dialogue', label: '角色对话', count: tabCounts.dialogue },
-                    { id: 'events', label: '抉择与线索', count: tabCounts.events },
-                  ] as const
-                ).map((tab) => {
-                  const active = filter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playPageTurn();
-                        setFilter(tab.id);
-                      }}
-                      className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-black transition ${
-                        active
-                          ? 'border-[#593318] bg-[#e5a93c] text-[#1F1B16]'
-                          : 'border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span className="font-mono text-[11px] opacity-80 tabular-nums">
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div
+                  role="tablist"
+                  aria-label="剧情回放分类筛选"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {(
+                    [
+                      { id: 'all', label: '全部', count: tabCounts.all },
+                      { id: 'dialogue', label: '角色对话', count: tabCounts.dialogue },
+                      { id: 'events', label: '抉择与线索', count: tabCounts.events },
+                    ] as const
+                  ).map((tab, idx, arr) => {
+                    const active = filter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        ref={(el) => {
+                          categoryTabRefs.current[idx] = el;
+                        }}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-active={active ? 'true' : undefined}
+                        tabIndex={active ? 0 : -1}
+                        onKeyDown={(e) => {
+                          let nextIdx: number | null = null;
+                          if (e.key === 'ArrowRight') {
+                            nextIdx = (idx + 1) % arr.length;
+                          } else if (e.key === 'ArrowLeft') {
+                            nextIdx = (idx - 1 + arr.length) % arr.length;
+                          } else if (e.key === 'Home') {
+                            nextIdx = 0;
+                          } else if (e.key === 'End') {
+                            nextIdx = arr.length - 1;
+                          }
+                          if (nextIdx !== null) {
+                            e.preventDefault();
+                            soundEngine.playPageTurn();
+                            setFilter(arr[nextIdx].id);
+                            categoryTabRefs.current[nextIdx]?.focus();
+                          }
+                        }}
+                        onClick={() => {
+                          soundEngine.playPageTurn();
+                          setFilter(tab.id);
+                        }}
+                        className="px-tab !px-2 !py-1 !text-[11px]"
+                      >
+                        <span>{tab.label}</span>
+                        <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
                 <button
                   type="button"

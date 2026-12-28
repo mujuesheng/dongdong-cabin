@@ -1008,9 +1008,11 @@ function LaserPuzzleCanvas({
           const y = r * cell;
           ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(30, 41, 78, 0.34)' : 'rgba(18, 24, 52, 0.34)';
           ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-          ctx.strokeStyle = 'rgba(217, 170, 82, 0.14)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+          ctx.fillStyle = 'rgba(217, 170, 82, 0.14)';
+          ctx.fillRect(x, y, cell, 1);
+          ctx.fillRect(x, y + cell - 1, cell, 1);
+          ctx.fillRect(x, y + 1, 1, cell - 2);
+          ctx.fillRect(x + cell - 1, y + 1, 1, cell - 2);
         }
       }
 
@@ -1269,13 +1271,20 @@ function LaserPuzzleCanvas({
         ctx.fillStyle = isHover ? 'rgba(245, 158, 11, 0.22)' : 'rgba(245, 158, 11, 0.08)';
         ctx.fillRect(m.c * cell + pad, m.r * cell + pad, cell - pad * 2, cell - pad * 2);
 
-        ctx.strokeStyle = isHint
+        const bx = m.c * cell + pad;
+        const by = m.r * cell + pad;
+        const bw = cell - pad * 2;
+        const bh = cell - pad * 2;
+        const bt = isHint ? 3 : 2;
+        ctx.fillStyle = isHint
           ? `rgba(250, 204, 21, ${0.55 + Math.sin(t * 8) * 0.45})`
           : isHover
             ? 'rgba(251, 191, 36, 0.85)'
             : 'rgba(217, 170, 82, 0.42)';
-        ctx.lineWidth = isHint ? 3 : 1.5;
-        ctx.strokeRect(m.c * cell + pad, m.r * cell + pad, cell - pad * 2, cell - pad * 2);
+        ctx.fillRect(bx, by, bw, bt);
+        ctx.fillRect(bx, by + bh - bt, bw, bt);
+        ctx.fillRect(bx, by + bt, bt, bh - bt * 2);
+        ctx.fillRect(bx + bw - bt, by + bt, bt, bh - bt * 2);
 
         // Corner brass bolts
         ctx.fillStyle = '#d97706';
@@ -1319,9 +1328,12 @@ function LaserPuzzleCanvas({
 
       // Solved celebration golden frame shimmer
       if (solved) {
-        ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + Math.sin(t * 6) * 0.35})`;
-        ctx.lineWidth = 4;
-        ctx.strokeRect(2, 2, LASER_CANVAS_SIZE - 4, LASER_CANVAS_SIZE - 4);
+        const ft = 4;
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.55 + Math.sin(t * 6) * 0.35})`;
+        ctx.fillRect(0, 0, LASER_CANVAS_SIZE, ft);
+        ctx.fillRect(0, LASER_CANVAS_SIZE - ft, LASER_CANVAS_SIZE, ft);
+        ctx.fillRect(0, ft, ft, LASER_CANVAS_SIZE - ft * 2);
+        ctx.fillRect(LASER_CANVAS_SIZE - ft, ft, ft, LASER_CANVAS_SIZE - ft * 2);
       }
 
       ctx.restore();
@@ -2117,7 +2129,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星穹机关密室"
@@ -2145,15 +2157,16 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="cipher" size={24} className="!h-7 !w-7 shrink-0" />
-            <div className="flex min-w-0 items-center gap-2 flex-nowrap">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <PixelArcadeCartridgeIcon id="cipher" size={24} className="hidden !h-7 !w-7 shrink-0 sm:inline-block" />
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 flex-nowrap">
               <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
                 福瑞星穹机关密室
               </h2>
-              <span className="px-badge shrink-0 whitespace-nowrap text-[11px]">
-                已破译 {vaultSave.clearedIds.length}/6
+              <span className="px-badge shrink-0 whitespace-nowrap text-[11px] tabular-nums">
+                <span className="hidden sm:inline">已破译 </span>
+                {vaultSave.clearedIds.length}/6
               </span>
               <span className="px-plate hidden shrink-0 whitespace-nowrap text-[11px] sm:inline-flex">
                 <Star className="h-3 w-3 fill-[#f6cf70] text-[#f6cf70]" />
@@ -2162,7 +2175,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap">
             <div className="px-plate inline-flex items-center gap-1 text-xs text-[#fde59c]">
               <PixelUiIcon name="honey" size={12} />
               <span>{coins}</span>
@@ -2294,9 +2307,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
               <div className="flex w-full max-w-[490px] flex-col gap-3">
                 {/* Active Draft Row + Submit */}
                 <div className="border-2 border-[#b88246] bg-[var(--px-card-bg)] p-3">
-                  <div className="mb-2 flex items-center justify-between text-xs text-[#3b210e]">
-                    <span className="font-bold">输入 4 位无重复符文组合（点击槽位可清空）</span>
-                    <span className="font-semibold text-[#754a26]">
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs text-[#3b210e]">
+                    <span className="min-w-0 font-bold">输入 4 位无重复符文（点槽清空）</span>
+                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-[#754a26]">
                       剩余 {Math.max(0, MASTERMIND_MAX_ATTEMPTS - c2Attempts.length)} 次
                     </span>
                   </div>
@@ -2375,8 +2388,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 {/* History Rows */}
                 <div className="flex max-h-[168px] flex-col gap-1.5 overflow-y-auto border-2 border-[#b88246] bg-[#faf0d7] p-2">
                   {c2Attempts.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-[#754a26]">
-                      选择 4 枚不同福瑞符文并点击「验证密码」开始推演…
+                    <div className="px-2 py-6 text-center text-xs text-[#754a26] [text-wrap:balance]">
+                      选 4 枚不同符文，点「验证密码」开始推演
                     </div>
                   ) : (
                     c2Attempts.map((att, idx) => (

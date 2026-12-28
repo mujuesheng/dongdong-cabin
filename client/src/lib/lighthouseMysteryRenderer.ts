@@ -53,6 +53,29 @@ export const LIGHTHOUSE_W = 640;
 export const LIGHTHOUSE_H = 360;
 export const LIGHTHOUSE_FLOOR_Y = 278;
 
+const lighthouseGradientCache = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
+
+function getCachedLighthouseGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  build: (c: CanvasRenderingContext2D) => CanvasGradient
+): CanvasGradient {
+  let map = lighthouseGradientCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    lighthouseGradientCache.set(ctx, map);
+  }
+  let grad = map.get(key);
+  if (!grad) {
+    grad = build(ctx);
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 /** Pixel-verified unobstructed floor baselines for all 4 1280×720 HD Foggy Lighthouse floors */
 const LIGHTHOUSE_HD_FLOOR_Y: Record<LighthouseFloorId, number> = {
   watchroom: 308,
@@ -4247,13 +4270,20 @@ export function renderLighthouseFloor(
   // 5b. Progressive Storm Sky Darkening & Supernatural Beacon Escalation (0 = peaceful misty start -> 0.88 peak 404° phantom storm, fades to 0 on dawn!)
 
   if (activeHorror > 0.02) {
-    // Darkened storm-sky pressure creeping across upper vault (zero shadowBlur!)
-    const stormSky = ctx.createLinearGradient(0, 0, 0, Math.round(LIGHTHOUSE_H * 0.58));
-    stormSky.addColorStop(0, `rgba(6, 10, 26, ${(0.56 * activeHorror).toFixed(3)})`);
-    stormSky.addColorStop(0.55, `rgba(14, 24, 48, ${(0.28 * activeHorror).toFixed(3)})`);
-    stormSky.addColorStop(1, 'rgba(6, 10, 26, 0)');
+    // Darkened storm-sky pressure creeping across upper vault (cached unit-alpha gradient — zero shadowBlur!)
+    const stormH = Math.round(LIGHTHOUSE_H * 0.58);
+    const stormSky = getCachedLighthouseGradient(ctx, `stormSky:${stormH}`, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, stormH);
+      g.addColorStop(0, 'rgba(6, 10, 26, 0.56)');
+      g.addColorStop(0.55, 'rgba(14, 24, 48, 0.28)');
+      g.addColorStop(1, 'rgba(6, 10, 26, 0)');
+      return g;
+    });
+    const prevStormAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevStormAlpha * activeHorror;
     ctx.fillStyle = stormSky;
-    ctx.fillRect(0, 0, LIGHTHOUSE_W, Math.round(LIGHTHOUSE_H * 0.58));
+    ctx.fillRect(0, 0, LIGHTHOUSE_W, stormH);
+    ctx.globalAlpha = prevStormAlpha;
 
     // At 404° reversed-beacon escalation (>= 0.5), drifting ghostly sea-lantern motes rise through the mist
     if (activeHorror >= 0.5) {

@@ -4219,10 +4219,17 @@ export function drawBiomeParallaxBackdrop(
       for (let i = 0; i < 5; i++) {
         const wy = 96 + (i % 2) * 68 + Math.round(Math.sin(now * 0.002 + i) * 6) - clampedMidY;
         for (const wx of tileScreenX(i * 192 + 64, midX, 80)) {
-          ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(wx, wy, 36, 36);
-          ctx.strokeRect(wx + 10, wy - 10, 36, 36);
+          const bx = Math.round(wx);
+          const by = Math.round(wy);
+          ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
+          ctx.fillRect(bx, by, 36, 1);
+          ctx.fillRect(bx, by + 35, 36, 1);
+          ctx.fillRect(bx, by + 1, 1, 34);
+          ctx.fillRect(bx + 35, by + 1, 1, 34);
+          ctx.fillRect(bx + 10, by - 10, 36, 1);
+          ctx.fillRect(bx + 10, by + 25, 36, 1);
+          ctx.fillRect(bx + 10, by - 9, 1, 34);
+          ctx.fillRect(bx + 45, by - 9, 1, 34);
         }
       }
       break;

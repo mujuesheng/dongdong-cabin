@@ -430,7 +430,7 @@ export function PetCareModal({
   const [homemadeCooldownUntil, setHomemadeCooldownUntil] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [dialogue, setDialogue] = useState<string>(
-    `${pet.name}摇着尾巴跑了过来，看起来很想和你贴贴！`
+    `${pet.name}凑到脚边蹭了蹭，快来摸摸或喂小零食吧！`
   );
   const [toast, setToast] = useState<FeedbackToast | null>(null);
   const [sessionStreak, setSessionStreak] = useState<number>(0);
@@ -556,7 +556,7 @@ export function PetCareModal({
     setDialogue(
       latest.mood === 'ecstatic'
         ? `${pet.name}眼睛亮晶晶地看着你，围着地毯开心转圈圈～`
-        : `${pet.name}凑到你脚边蹭了蹭，点点我或给我梳毛喂小零食吧！`
+        : `${pet.name}凑到脚边蹭了蹭，快来摸摸或喂小零食吧！`
     );
     setToast(null);
     setSessionStreak(0);
@@ -1347,7 +1347,7 @@ export function PetCareModal({
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="pixel-ui-scope fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82 p-2 sm:p-3"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82"
       onMouseDown={(e) => {
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -1556,7 +1556,7 @@ export function PetCareModal({
                 {/* Live Cute Dialogue Reaction Bubble */}
                 <div className="flex min-h-[34px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold leading-snug text-[#3b210e]">
                   <PixelUiIcon name="emote" size={13} className="mt-0.5 shrink-0" />
-                  <span className="line-clamp-2">“{dialogue}”</span>
+                  <span className="line-clamp-2 [text-wrap:pretty]">“{dialogue}”</span>
                 </div>
               </div>
 

@@ -1392,9 +1392,13 @@ export function drawWarriorSlashMotif(
         ctx.save();
         ctx.translate(gx, gy);
         ctx.rotate(a + Math.PI * 0.25);
-        ctx.strokeStyle = outer;
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(-gr * 0.7, -gr * 0.7, gr * 1.4, gr * 1.4);
+        const gx0 = Math.round(-gr * 0.7);
+        const gs = Math.max(4, Math.round(gr * 1.4));
+        ctx.fillStyle = outer;
+        ctx.fillRect(gx0, gx0, gs, 2);
+        ctx.fillRect(gx0, gx0 + gs - 2, gs, 2);
+        ctx.fillRect(gx0, gx0 + 2, 2, Math.max(0, gs - 4));
+        ctx.fillRect(gx0 + gs - 2, gx0 + 2, 2, Math.max(0, gs - 4));
         rect(ctx, -gr * 0.3, -gr * 0.3, gr * 0.6, gr * 0.6, core);
         ctx.restore();
       }

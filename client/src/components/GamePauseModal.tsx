@@ -926,6 +926,7 @@ export function GamePauseModal({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 data-pause-tab={tab.id}
                 data-active={active ? 'true' : 'false'}
                 onClick={() => {

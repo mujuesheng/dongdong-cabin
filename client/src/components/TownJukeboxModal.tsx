@@ -441,6 +441,7 @@ export function TownJukeboxModal({
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
+  const categoryTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgmStatusRef = useRef<WorldBgmStatus>(bgmStatus);
   const bgmVolumeRef = useRef<number>(bgmVolume);
@@ -1263,7 +1264,7 @@ export function TownJukeboxModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1698,6 +1699,7 @@ export function TownJukeboxModal({
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={active}
                       data-active={active ? 'true' : 'false'}
                       onClick={() => handleSelectSkyTone(opt.id)}
                       className="px-tab !px-2 !py-1 text-[11px]"
@@ -1771,15 +1773,47 @@ export function TownJukeboxModal({
                 className="flex flex-wrap items-center gap-1"
                 role="tablist"
                 aria-label="曲风分类筛选"
+                onKeyDown={(e) => {
+                  if (e.altKey || e.ctrlKey || e.metaKey) return;
+                  const focusedIdx = categoryTabRefs.current.findIndex((btn) => btn === e.target);
+                  const curIdx =
+                    focusedIdx >= 0
+                      ? focusedIdx
+                      : TRACK_CATEGORY_TABS.findIndex((cat) => cat.id === activeCategory);
+                  if (curIdx < 0) return;
+                  let nextIdx: number | null = null;
+                  if (e.key === 'ArrowRight') {
+                    nextIdx = (curIdx + 1) % TRACK_CATEGORY_TABS.length;
+                  } else if (e.key === 'ArrowLeft') {
+                    nextIdx =
+                      (curIdx - 1 + TRACK_CATEGORY_TABS.length) % TRACK_CATEGORY_TABS.length;
+                  } else if (e.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (e.key === 'End') {
+                    nextIdx = TRACK_CATEGORY_TABS.length - 1;
+                  }
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const nextCat = TRACK_CATEGORY_TABS[nextIdx];
+                  if (!nextCat) return;
+                  soundEngine.playClick();
+                  setActiveCategory(nextCat.id);
+                  categoryTabRefs.current[nextIdx]?.focus({ preventScroll: true });
+                }}
               >
-                {TRACK_CATEGORY_TABS.map((cat) => {
+                {TRACK_CATEGORY_TABS.map((cat, idx) => {
                   const active = activeCategory === cat.id;
                   return (
                     <button
                       key={cat.id}
+                      ref={(el) => {
+                        categoryTabRefs.current[idx] = el;
+                      }}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       data-active={active ? 'true' : 'false'}
                       onClick={() => {
                         soundEngine.playClick();

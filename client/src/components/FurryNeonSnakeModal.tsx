@@ -34,7 +34,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -937,11 +937,15 @@ export function FurryNeonSnakeModal({
   );
 
   const commitBestIfNeeded = useCallback((arenaId: ArenaId, score: number, length: number) => {
-    const cur = bestStoreRef.current;
+    const cur = loadBestStore();
     const prev = cur[arenaId];
     const beatScore = score > prev.bestScore;
     const beatLen = length > prev.maxLength;
-    if (!beatScore && !beatLen) return;
+    if (!beatScore && !beatLen) {
+      bestStoreRef.current = cur;
+      setBestStore(cur);
+      return;
+    }
     const next: SnakeBestStore = {
       ...cur,
       [arenaId]: {
@@ -958,11 +962,15 @@ export function FurryNeonSnakeModal({
     if (beatLen) stateRef.current.isNewMaxLength = true;
   }, []);
 
-  const depositCoins = useCallback((amount: number) => {
-    if (amount <= 0) return;
-    const nextWallet = addTownHoneyCoins(amount);
-    setWalletCoins(nextWallet);
-    stateRef.current.sessionCoins += amount;
+  const depositCoins = useCallback((amount: number): { ok: boolean; appliedDelta: number } => {
+    if (amount <= 0) return { ok: true, appliedDelta: 0 };
+    const credit = tryAddTownHoneyCoins(amount);
+    setWalletCoins(credit.coins);
+    if (!credit.ok) {
+      return { ok: false, appliedDelta: 0 };
+    }
+    stateRef.current.sessionCoins += credit.appliedDelta;
+    return { ok: true, appliedDelta: credit.appliedDelta };
   }, []);
 
   const prepareArena = useCallback(
@@ -1041,6 +1049,22 @@ export function FurryNeonSnakeModal({
   useEffect(() => {
     prepareArena('meadow', false);
   }, [prepareArena]);
+
+  // Reload wallet, best record & reset active run to ready when save slot changes
+  useEffect(() => {
+    if (!open) return;
+    const handleSaveSlotChanged = () => {
+      setWalletCoins(getTownHoneyCoins());
+      const freshBest = loadBestStore();
+      bestStoreRef.current = freshBest;
+      setBestStore(freshBest);
+      prepareArena(stateRef.current.arenaId, false);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [open, prepareArena]);
 
   const queueDirection = useCallback(
     (nextDir: GridPoint) => {
@@ -1321,9 +1345,11 @@ export function FurryNeonSnakeModal({
               )
             : 0;
         const clampedCoins = Math.min(180, scoreCoins);
-        s.lastEndCoins = clampedCoins;
         if (clampedCoins > 0) {
-          depositCoins(clampedCoins);
+          const credit = depositCoins(clampedCoins);
+          s.lastEndCoins = credit.ok ? credit.appliedDelta : 0;
+        } else {
+          s.lastEndCoins = 0;
         }
       }
 
@@ -1552,9 +1578,13 @@ export function FurryNeonSnakeModal({
           s.score += pts;
           s.pendingGrowth += 2;
           s.stamina = Math.min(100, s.stamina + 28);
+          let creditedHoneyCoins = 0;
           if (honeyCoinGrant > 0) {
-            depositCoins(honeyCoinGrant);
-            s.runHoneyCoins += honeyCoinGrant;
+            const credit = depositCoins(honeyCoinGrant);
+            if (credit.ok) {
+              creditedHoneyCoins = credit.appliedDelta;
+              s.runHoneyCoins += honeyCoinGrant;
+            }
           }
           s.shakeTime = 0.14;
           s.shakeMag = 3.2;
@@ -1607,7 +1637,7 @@ export function FurryNeonSnakeModal({
           spawnFloater(
             fxX,
             fxY - 12,
-            honeyCoinGrant > 0 ? `+${pts} · +${honeyCoinGrant} 蜜罐币` : `+${pts}`,
+            creditedHoneyCoins > 0 ? `+${pts} · +${creditedHoneyCoins} 蜜罐币` : `+${pts}`,
             '#fde047',
             1.18
           );
@@ -1683,12 +1713,14 @@ export function FurryNeonSnakeModal({
           if (effectiveLen >= ms.length && !s.milestonesClaimed.has(ms.length)) {
             s.milestonesClaimed.add(ms.length);
             const bonus = Math.round(ms.baseCoins * arena.coinMult);
-            depositCoins(bonus);
-            s.bannerText = `★ ${ms.label} 达成！+${bonus} 蜜罐币`;
-            s.bannerTimer = 2.6;
-            spawnFloater(fxX, fxY - 24, `★ +${bonus} 蜜罐币`, '#34d399', 1.25);
-            emitKoiVictoryShower(s.koiParticles, fxX, fxY, 22);
-            playSfx('milestone');
+            const credit = depositCoins(bonus);
+            if (credit.ok && credit.appliedDelta > 0) {
+              s.bannerText = `★ ${ms.label} 达成！+${credit.appliedDelta} 蜜罐币`;
+              s.bannerTimer = 2.6;
+              spawnFloater(fxX, fxY - 24, `★ +${credit.appliedDelta} 蜜罐币`, '#34d399', 1.25);
+              emitKoiVictoryShower(s.koiParticles, fxX, fxY, 22);
+              playSfx('milestone');
+            }
           }
         }
 

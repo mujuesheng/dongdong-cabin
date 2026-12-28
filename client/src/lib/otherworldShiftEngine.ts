@@ -518,6 +518,29 @@ function drawDanglingRustChain(
   ctx.fillRect(hx - 1, hy + 5, 3, 2);
 }
 
+const otherworldGradientCache = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
+
+function getCachedOtherworldGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  build: (c: CanvasRenderingContext2D) => CanvasGradient
+): CanvasGradient {
+  let map = otherworldGradientCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    otherworldGradientCache.set(ctx, map);
+  }
+  let grad = map.get(key);
+  if (!grad) {
+    grad = build(ctx);
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 /**
  * Render the full-screen 16-bit Otherworld transformation overlay directly on top of
  * any 640x360 logical scene canvas (called INSIDE the canvas frame before HUD/bubbles!).
@@ -545,13 +568,20 @@ export function renderOtherworldOverlay(
 
   // ── LAYER 1: Instant Sky Darkening + Blood-Eclipse Sky Vault ──────────────
   if (lv > 0.01) {
-    // Oppressive crimson-charcoal sky & upper ceiling darkening
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-    skyGrad.addColorStop(0, `rgba(14, 2, 8, ${(0.78 * lv).toFixed(3)})`);
-    skyGrad.addColorStop(0.45, `rgba(48, 6, 16, ${(0.44 * lv).toFixed(3)})`);
-    skyGrad.addColorStop(1, 'rgba(18, 4, 10, 0)');
+    // Oppressive crimson-charcoal sky & upper ceiling darkening (cached unit-alpha gradient)
+    const skyH = Math.round(h * 0.62);
+    const skyGrad = getCachedOtherworldGradient(ctx, `sky:${skyH}`, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, skyH);
+      g.addColorStop(0, 'rgba(14, 2, 8, 0.78)');
+      g.addColorStop(0.45, 'rgba(48, 6, 16, 0.44)');
+      g.addColorStop(1, 'rgba(18, 4, 10, 0)');
+      return g;
+    });
+    const prevSkyAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevSkyAlpha * lv;
     ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, Math.round(h * 0.62));
+    ctx.fillRect(0, 0, w, skyH);
+    ctx.globalAlpha = prevSkyAlpha;
 
     // Overall desaturated crimson-abyss mood wash (preserves crisp character visibility!)
     ctx.fillStyle = `rgba(42, 4, 14, ${(0.22 * lv).toFixed(3)})`;
@@ -721,18 +751,26 @@ export function renderOtherworldOverlay(
       }
     }
 
-    // Edge blood-vignette frames (4 dark gradient strips — zero shadowBlur!)
-    const vTop = ctx.createLinearGradient(0, 0, 0, 38);
-    vTop.addColorStop(0, `rgba(18, 2, 8, ${(0.72 * lv).toFixed(3)})`);
-    vTop.addColorStop(1, 'rgba(18, 2, 8, 0)');
+    // Edge blood-vignette frames (cached unit-alpha gradients — zero shadowBlur!)
+    const vTop = getCachedOtherworldGradient(ctx, 'vTop:38', (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 38);
+      g.addColorStop(0, 'rgba(18, 2, 8, 0.72)');
+      g.addColorStop(1, 'rgba(18, 2, 8, 0)');
+      return g;
+    });
+    const vBot = getCachedOtherworldGradient(ctx, `vBot:${h}`, (c) => {
+      const g = c.createLinearGradient(0, h - 42, 0, h);
+      g.addColorStop(0, 'rgba(18, 2, 8, 0)');
+      g.addColorStop(1, 'rgba(18, 2, 8, 0.76)');
+      return g;
+    });
+    const prevVigAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevVigAlpha * lv;
     ctx.fillStyle = vTop;
     ctx.fillRect(0, 0, w, 38);
-
-    const vBot = ctx.createLinearGradient(0, h - 42, 0, h);
-    vBot.addColorStop(0, 'rgba(18, 2, 8, 0)');
-    vBot.addColorStop(1, `rgba(18, 2, 8, ${(0.76 * lv).toFixed(3)})`);
     ctx.fillStyle = vBot;
     ctx.fillRect(0, h - 42, w, 42);
+    ctx.globalAlpha = prevVigAlpha;
   }
 
   // ── LAYER 5: Instant Reality-Tear Shockwave & Glitch Slice Pass ───────────

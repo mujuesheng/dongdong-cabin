@@ -632,9 +632,36 @@ export function PixelStoryLandmarkHub({
       setStorySave(loadStoryTheaterSave());
       setCoins(getTownHoneyCoins());
     };
+    const onSaveSlotChanged = () => {
+      const nextExplore = loadHubExploreState();
+      hubExploreRef.current = nextExplore;
+      setHubExplore(nextExplore);
+      setStorySave(loadStoryTheaterSave());
+      setCoins(getTownHoneyCoins());
+      setSeason(loadTownSeason());
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setToastMsg(null);
+      if (pendingModalTimerRef.current !== null) {
+        window.clearTimeout(pendingModalTimerRef.current);
+        pendingModalTimerRef.current = null;
+      }
+      if (fountainPromptTimerRef.current !== null) {
+        window.clearTimeout(fountainPromptTimerRef.current);
+        fountainPromptTimerRef.current = null;
+      }
+      setFountainWishPrompt(false);
+      clearPlayerActionRef.current();
+      setActiveModal(null);
+      setCheckinBanner(null);
+      setTheaterOpen(false);
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
     window.addEventListener('dongdong:story-theater-changed', onStoryChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     window.addEventListener('focus', onStoryChanged);
     const interval = window.setInterval(onCoinsChanged, 2500);
     return () => {
@@ -642,6 +669,7 @@ export function PixelStoryLandmarkHub({
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('dongdong:season-changed', onSeasonChanged);
       window.removeEventListener('dongdong:story-theater-changed', onStoryChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
       window.removeEventListener('focus', onStoryChanged);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) {

@@ -70,6 +70,37 @@ const POWERUP_FALL_SPEED = 128;
 
 const BEST_STORAGE_KEY = 'dongdong_breakout_best_v1';
 
+// Module-level linear gradient cache keyed per CanvasRenderingContext2D to eliminate
+// hot-loop ctx.createLinearGradient allocations across bricks, capsules, and paddle.
+const breakoutLinearGradCache = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
+
+function getCachedBreakoutLinearGrad(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  x1: number,
+  y1: number,
+  stops: readonly (readonly [number, string])[]
+): CanvasGradient {
+  let map = breakoutLinearGradCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    breakoutLinearGradCache.set(ctx, map);
+  }
+  let grad = map.get(key);
+  if (!grad) {
+    if (map.size > 256) map.clear();
+    grad = ctx.createLinearGradient(0, 0, x1, y1);
+    for (let i = 0; i < stops.length; i++) {
+      grad.addColorStop(stops[i][0], stops[i][1]);
+    }
+    map.set(key, grad);
+  }
+  return grad;
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -2667,18 +2698,30 @@ export function FurryNeonBreakoutModal({
         ctx.fillStyle = '#090d1a';
         ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
 
-        // Main brick body gradient
-        const bGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
-        if (brick.hitFlash > 0.35) {
-          bGrad.addColorStop(0, '#ffffff');
-          bGrad.addColorStop(1, brick.highlight);
-        } else {
-          bGrad.addColorStop(0, brick.highlight);
-          bGrad.addColorStop(0.26, brick.color);
-          bGrad.addColorStop(1, brick.dark);
-        }
+        // Main brick body gradient (cached per context + color/height, translated into place)
+        const bhKey = Math.max(1, Math.round(bh));
+        const bGrad =
+          brick.hitFlash > 0.35
+            ? getCachedBreakoutLinearGrad(ctx, `bf:${bhKey}:${brick.highlight}`, 0, bhKey, [
+                [0, '#ffffff'],
+                [1, brick.highlight],
+              ])
+            : getCachedBreakoutLinearGrad(
+                ctx,
+                `b:${bhKey}:${brick.highlight}:${brick.color}:${brick.dark}`,
+                0,
+                bhKey,
+                [
+                  [0, brick.highlight],
+                  [0.26, brick.color],
+                  [1, brick.dark],
+                ]
+              );
+        ctx.save();
+        ctx.translate(bx, by);
         ctx.fillStyle = bGrad;
-        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillRect(0, 0, bw, bh);
+        ctx.restore();
 
         // Top & left bright bevel
         ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
@@ -2804,14 +2847,24 @@ export function FurryNeonBreakoutModal({
         ctx.fillStyle = aura;
         ctx.fillRect(drop.x - 26, drop.y - 26, 52, 52);
 
-        // Capsule body
-        const pGrad = ctx.createLinearGradient(px, py, px, py + ph);
-        pGrad.addColorStop(0, meta.light);
-        pGrad.addColorStop(0.35, meta.color);
-        pGrad.addColorStop(1, meta.dark);
+        // Capsule body (cached per context + powerup palette)
+        const pGrad = getCachedBreakoutLinearGrad(
+          ctx,
+          `drop:${ph}:${meta.light}:${meta.color}:${meta.dark}`,
+          0,
+          ph,
+          [
+            [0, meta.light],
+            [0.35, meta.color],
+            [1, meta.dark],
+          ]
+        );
+        ctx.save();
+        ctx.translate(px, py);
         ctx.fillStyle = pGrad;
-        drawRoundedRectPath(ctx, px, py, pw, ph, 9);
+        drawRoundedRectPath(ctx, 0, 0, pw, ph, 9);
         ctx.fill();
+        ctx.restore();
 
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.4;
@@ -2897,25 +2950,40 @@ export function FurryNeonBreakoutModal({
         ctx.fillRect(rightTurret + 1, py - 9, 4, 4);
       }
 
-      // Main metallic neon chassis
-      const padGrad = ctx.createLinearGradient(px, py, px, py + ph);
-      padGrad.addColorStop(0, '#475569');
-      padGrad.addColorStop(0.45, '#1e293b');
-      padGrad.addColorStop(1, '#0f172a');
+      // Main metallic neon chassis (cached per context + paddle height)
+      const padGrad = getCachedBreakoutLinearGrad(ctx, `pad:${ph}`, 0, ph, [
+        [0, '#475569'],
+        [0.45, '#1e293b'],
+        [1, '#0f172a'],
+      ]);
+      ctx.save();
+      ctx.translate(px, py);
       ctx.fillStyle = padGrad;
-      drawRoundedRectPath(ctx, px, py, pw, ph, 8);
+      drawRoundedRectPath(ctx, 0, 0, pw, ph, 8);
       ctx.fill();
+      ctx.restore();
 
-      // Glowing Energy Core bar inside paddle
+      // Glowing Energy Core bar inside paddle (cached per context + width + buff color)
       const coreW = Math.max(30, pw - 42);
       const coreX = px + (pw - coreW) / 2;
-      const coreGrad = ctx.createLinearGradient(coreX, py + 4, coreX + coreW, py + 4);
-      coreGrad.addColorStop(0, coreColor);
-      coreGrad.addColorStop(0.5, coreLight);
-      coreGrad.addColorStop(1, coreColor);
+      const coreWKey = Math.max(1, Math.round(coreW));
+      const coreGrad = getCachedBreakoutLinearGrad(
+        ctx,
+        `core:${coreWKey}:${coreColor}:${coreLight}`,
+        coreWKey,
+        0,
+        [
+          [0, coreColor],
+          [0.5, coreLight],
+          [1, coreColor],
+        ]
+      );
+      ctx.save();
+      ctx.translate(coreX, py + 4);
       ctx.fillStyle = coreGrad;
-      drawRoundedRectPath(ctx, coreX, py + 4, coreW, ph - 8, 4);
+      drawRoundedRectPath(ctx, 0, 0, coreW, ph - 8, 4);
       ctx.fill();
+      ctx.restore();
 
       // Cute Furry-Paw Bumper Caps on both ends (using character fur & skin/pad colors!)
       const furColor =

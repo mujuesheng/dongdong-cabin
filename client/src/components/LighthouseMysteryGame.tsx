@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
   setInstanceAmbientMuted,
@@ -54,6 +54,7 @@ import {
   recordLighthouseClueFound,
   recordLighthouseFloorVisited,
   recordLighthouseMysteryClear,
+  saveLighthouseMysterySave,
   type LighthouseClueDef,
   type LighthouseFloorDef,
   type LighthouseFloorId,
@@ -1058,20 +1059,41 @@ export function LighthouseMysteryGame({
     if (!muted) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.42, 46);
 
+    const prevSave = loadLighthouseMysterySave();
     const { save: nextSave, firstClear } = recordLighthouseMysteryClear();
-    setSave(nextSave);
     backlog.pushEntry({
       speaker: '终章解锁',
       text: `达成结局「${LIGHTHOUSE_ENDING_META.title}」：${LIGHTHOUSE_ENDING_META.subtitle}`,
       chapter: '4F · 星穹灯台',
       tag: 'system',
     });
-    const coins = firstClear ? LIGHTHOUSE_FIRST_CLEAR_COINS : 0;
     if (firstClear) {
-      addTownHoneyCoins(LIGHTHOUSE_FIRST_CLEAR_COINS);
+      const credit = tryAddTownHoneyCoins(LIGHTHOUSE_FIRST_CLEAR_COINS, {
+        skipArcadeMultiplier: true,
+      });
+      if (credit.ok) {
+        setSave(nextSave);
+        setEndingCoinsEarned(credit.appliedDelta);
+        setEndingFirstClear(true);
+      } else {
+        const rolledBack = saveLighthouseMysterySave({
+          ...nextSave,
+          firstClearRewarded: prevSave.firstClearRewarded,
+        });
+        setSave(rolledBack);
+        setEndingCoinsEarned(0);
+        setEndingFirstClear(false);
+        pushToast(
+          '钱包存档写入失败，首次通关奖励暂未入账（可清理存储空间后再次通关领取）！',
+          'info',
+          4600
+        );
+      }
+    } else {
+      setSave(nextSave);
+      setEndingCoinsEarned(0);
+      setEndingFirstClear(false);
     }
-    setEndingCoinsEarned(coins);
-    setEndingFirstClear(firstClear);
     onCleared?.();
 
     finaleTimerRef.current = window.setTimeout(() => {
@@ -1089,7 +1111,7 @@ export function LighthouseMysteryGame({
       liveRef.current.symphonyAnimating = false;
       setPhase('ending');
     }, 1500);
-  }, [backlog.pushEntry, muted, onCleared]);
+  }, [backlog.pushEntry, muted, onCleared, pushToast]);
 
   // ---- Clue, Mini-Game, NPC & Prism Cutscene Triggers ----
   const startClueCutscene = useCallback(
