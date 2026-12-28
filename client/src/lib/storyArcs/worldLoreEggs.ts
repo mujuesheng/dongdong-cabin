@@ -48,20 +48,23 @@ export interface WorldLoreSpotDef {
 }
 
 /** Exact walkable 640x360 overworld coordinates for all 12 collectible Lore Scrolls & Easter Eggs */
-export const WORLD_LORE_SPOTS: Readonly<Record<string, WorldLoreSpotDef>> = {
-  lore_valley_01: { zone: 'yard', x: 186, y: 296, shortLabel: '气象志残页' },
-  lore_valley_02: { zone: 'market', x: 218, y: 274, shortLabel: '拉面记账本' },
-  lore_seaside_01: { zone: 'seaside', x: 106, y: 318, shortLabel: '404° 气压带' },
-  lore_seaside_02: { zone: 'seaside', x: 538, y: 326, shortLabel: '防海鸥守则' },
-  lore_coral_01: { zone: 'coral_island', x: 412, y: 318, shortLabel: '大副航海志' },
-  lore_coral_02: { zone: 'coral_island', x: 118, y: 312, shortLabel: '彩羽八卦录' },
-  lore_maple_01: { zone: 'maple_town', x: 458, y: 318, shortLabel: '404 封存考' },
-  lore_maple_02: { zone: 'maple_town', x: 116, y: 316, shortLabel: '鲷鱼烧论文' },
-  lore_aurora_01: { zone: 'aurora', x: 146, y: 322, shortLabel: '104.2MHz日志' },
-  lore_aurora_02: { zone: 'aurora', x: 446, y: 332, shortLabel: '冰湖防摔手册' },
-  lore_zoo_01: { zone: 'zoo_plaza', x: 512, y: 296, shortLabel: '404 重定义卷' },
-  lore_zoo_02: { zone: 'zoo_plaza', x: 198, y: 306, shortLabel: '糖罐愿望清单' },
-};
+export const WORLD_LORE_SPOTS: Readonly<Record<string, WorldLoreSpotDef>> = Object.assign(
+  Object.create(null) as Record<string, WorldLoreSpotDef>,
+  {
+    lore_valley_01: { zone: 'yard', x: 186, y: 296, shortLabel: '气象志残页' },
+    lore_valley_02: { zone: 'market', x: 218, y: 274, shortLabel: '拉面记账本' },
+    lore_seaside_01: { zone: 'seaside', x: 106, y: 318, shortLabel: '404° 气压带' },
+    lore_seaside_02: { zone: 'seaside', x: 538, y: 326, shortLabel: '防海鸥守则' },
+    lore_coral_01: { zone: 'coral_island', x: 412, y: 318, shortLabel: '大副航海志' },
+    lore_coral_02: { zone: 'coral_island', x: 118, y: 312, shortLabel: '彩羽八卦录' },
+    lore_maple_01: { zone: 'maple_town', x: 458, y: 318, shortLabel: '404 封存考' },
+    lore_maple_02: { zone: 'maple_town', x: 116, y: 316, shortLabel: '鲷鱼烧论文' },
+    lore_aurora_01: { zone: 'aurora', x: 146, y: 322, shortLabel: '104.2MHz日志' },
+    lore_aurora_02: { zone: 'aurora', x: 446, y: 332, shortLabel: '冰湖防摔手册' },
+    lore_zoo_01: { zone: 'zoo_plaza', x: 512, y: 296, shortLabel: '404 重定义卷' },
+    lore_zoo_02: { zone: 'zoo_plaza', x: 198, y: 306, shortLabel: '糖罐愿望清单' },
+  },
+);
 
 export interface ActiveZoneLorePickup {
   readonly egg: WorldLoreEggDef;
@@ -402,8 +405,9 @@ export const WORLD_LORE_EGGS: readonly WorldLoreEggDef[] = [
   },
 ] as const;
 
-export const WORLD_LORE_EGG_MAP: Readonly<Record<string, WorldLoreEggDef>> = Object.fromEntries(
-  WORLD_LORE_EGGS.map((egg) => [egg.id, egg]),
+export const WORLD_LORE_EGG_MAP: Readonly<Record<string, WorldLoreEggDef>> = Object.assign(
+  Object.create(null) as Record<string, WorldLoreEggDef>,
+  Object.fromEntries(WORLD_LORE_EGGS.map((egg) => [egg.id, egg])),
 );
 
 const VALID_LORE_ID_SET: ReadonlySet<string> = new Set(WORLD_LORE_EGGS.map((egg) => egg.id));
@@ -482,7 +486,7 @@ export function loadWorldLoreState(): WorldLoreSaveState {
       return def;
     }
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       const def = createDefaultWorldLoreState();
       cachedWorldLoreRaw = raw;
       cachedWorldLoreState = def;
@@ -498,7 +502,9 @@ export function loadWorldLoreState(): WorldLoreSaveState {
       }
     }
     const lastUpdatedAt =
-      typeof parsed.lastUpdatedAt === 'number' && Number.isFinite(parsed.lastUpdatedAt)
+      typeof parsed.lastUpdatedAt === 'number' &&
+      Number.isFinite(parsed.lastUpdatedAt) &&
+      parsed.lastUpdatedAt >= 0
         ? parsed.lastUpdatedAt
         : 0;
     const state: WorldLoreSaveState = {
@@ -515,6 +521,12 @@ export function loadWorldLoreState(): WorldLoreSaveState {
 }
 
 export function collectWorldLoreEgg(eggId: string): CollectWorldLoreResult {
+  if (typeof eggId !== 'string' || !VALID_LORE_ID_SET.has(eggId)) {
+    return {
+      firstCollect: false,
+      rewardCoinsGranted: 0,
+    };
+  }
   const egg = WORLD_LORE_EGG_MAP[eggId];
   if (!egg) {
     return {

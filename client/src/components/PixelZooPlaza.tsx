@@ -1502,34 +1502,6 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    const syncZooCleared = () => {
-      setZooCleared(isMidnightZooCleared());
-      setCoins(getTownHoneyCoins());
-    };
-    const onVisibility = () => {
-      if (!document.hidden) syncZooCleared();
-    };
-    syncZooCleared();
-    window.addEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
-    window.addEventListener('dongdong:coins-changed', syncZooCleared);
-    window.addEventListener('storage', syncZooCleared);
-    window.addEventListener('focus', syncZooCleared);
-    document.addEventListener('visibilitychange', onVisibility);
-    const interval = window.setInterval(syncZooCleared, 2000);
-    return () => {
-      window.removeEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
-      window.removeEventListener('dongdong:coins-changed', syncZooCleared);
-      window.removeEventListener('storage', syncZooCleared);
-      window.removeEventListener('focus', syncZooCleared);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.clearInterval(interval);
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = null;
-      }
-    };
-  }, []);
   const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const liveRef = useRef({
     playerX: 118,
@@ -1544,6 +1516,51 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     keys: new Set<string>(),
     pendingEnterZoo: false,
   });
+
+  useEffect(() => {
+    const syncZooCleared = () => {
+      setZooCleared(isMidnightZooCleared());
+      setCoins(getTownHoneyCoins());
+    };
+    const onVisibility = () => {
+      if (!document.hidden) syncZooCleared();
+    };
+    const onSlotChanged = () => {
+      syncZooCleared();
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      liveRef.current.pathQueue = [];
+      liveRef.current.pendingEnterZoo = false;
+      liveRef.current.keys.clear();
+      triviaIdxRef.current = 0;
+      hoverPtRef.current = null;
+      setHovered(null);
+      setToast(null);
+    };
+    syncZooCleared();
+    window.addEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
+    window.addEventListener('dongdong:coins-changed', syncZooCleared);
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
+    window.addEventListener('storage', syncZooCleared);
+    window.addEventListener('focus', syncZooCleared);
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(syncZooCleared, 2000);
+    return () => {
+      window.removeEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
+      window.removeEventListener('dongdong:coins-changed', syncZooCleared);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
+      window.removeEventListener('storage', syncZooCleared);
+      window.removeEventListener('focus', syncZooCleared);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const showNotice = (msg: string) => {
     setToast(msg);

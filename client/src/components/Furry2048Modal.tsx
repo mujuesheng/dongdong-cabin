@@ -1467,12 +1467,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         )}
 
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-4 py-2">
           <div className="flex items-center gap-2 min-w-0">
             <PixelArcadeCartridgeIcon id="furry2048" size={24} className="!h-7 !w-7 shrink-0" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
               <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate whitespace-nowrap">
-                福瑞萌宠 2048 进化合成
+                福瑞萌宠 2048<span className="hidden min-[420px]:inline"> 进化合成</span>
               </h2>
               <span className="px-plate hidden sm:inline-flex shrink-0 whitespace-nowrap text-[11px] text-amber-200">
                 <Sparkles className="w-3 h-3" /> 11 阶萌宠进化
@@ -1480,7 +1480,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap">
             <div
               className="px-plate py-1 text-xs sm:text-sm text-amber-200"
               title="小镇统一蜜罐币余额"

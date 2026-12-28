@@ -858,12 +858,14 @@ const CAMEO_MAP: Readonly<Record<FriendCameoId, FriendCameoDef>> = Object.freeze
       acc[item.id] = item;
       return acc;
     },
-    {} as Record<FriendCameoId, FriendCameoDef>,
+    Object.create(null) as Record<FriendCameoId, FriendCameoDef>,
   ),
 );
 
 export function getFriendCameoDef(id: FriendCameoId): FriendCameoDef {
-  return CAMEO_MAP[id];
+  return Object.prototype.hasOwnProperty.call(CAMEO_MAP, id)
+    ? CAMEO_MAP[id]
+    : (undefined as unknown as FriendCameoDef);
 }
 
 export function getCameosByZone(zoneLabel: string): readonly FriendCameoDef[] {
@@ -892,17 +894,23 @@ export function loadFriendCameoSave(): FriendCameoSaveState {
     const raw = window.localStorage.getItem(FRIEND_CAMEO_STORAGE_KEY);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<FriendCameoSaveState> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return empty;
     const validIds = new Set<string>(FRIEND_CAMEO_DEFS.map((d) => d.id));
-    const discoveredIds = Array.isArray(parsed?.discoveredIds)
+    const discoveredIds = Array.isArray(parsed.discoveredIds)
       ? (parsed.discoveredIds.filter((x): x is FriendCameoId => typeof x === 'string' && validIds.has(x)))
       : [];
-    const secretTriggeredIds = Array.isArray(parsed?.secretTriggeredIds)
+    const secretTriggeredIds = Array.isArray(parsed.secretTriggeredIds)
       ? (parsed.secretTriggeredIds.filter((x): x is FriendCameoId => typeof x === 'string' && validIds.has(x)))
       : [];
     return {
       discoveredIds: Array.from(new Set(discoveredIds)),
       secretTriggeredIds: Array.from(new Set(secretTriggeredIds)),
-      updatedAt: typeof parsed?.updatedAt === 'number' ? parsed.updatedAt : 0,
+      updatedAt:
+        typeof parsed.updatedAt === 'number' &&
+        Number.isFinite(parsed.updatedAt) &&
+        parsed.updatedAt >= 0
+          ? parsed.updatedAt
+          : 0,
     };
   } catch {
     return empty;
@@ -939,6 +947,7 @@ function saveFriendCameoSave(next: FriendCameoSaveState): boolean {
 }
 
 export function isFriendCameoDiscovered(id: FriendCameoId): boolean {
+  if (!Object.prototype.hasOwnProperty.call(CAMEO_MAP, id)) return false;
   return loadFriendCameoSave().discoveredIds.includes(id);
 }
 
@@ -952,6 +961,21 @@ export function triggerFriendCameo(
   id: FriendCameoId,
   options?: { secretConditionMet?: boolean },
 ): TriggerCameoResult {
+  if (!Object.prototype.hasOwnProperty.call(CAMEO_MAP, id)) {
+    const prev = loadFriendCameoSave();
+    return {
+      ok: false,
+      cameo: undefined as unknown as FriendCameoDef,
+      lines: [],
+      isFirstDiscovery: false,
+      isSecretVariant: false,
+      rewardCoins: 0,
+      totalDiscovered: prev.discoveredIds.length,
+      rewardBondXp: 0,
+      bondedFriendIds: [],
+      totalCameos: FRIEND_CAMEO_DEFS.length,
+    };
+  }
   const cameo = CAMEO_MAP[id];
   const prev = loadFriendCameoSave();
   const isFirstDiscovery = !prev.discoveredIds.includes(id);

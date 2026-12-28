@@ -2798,7 +2798,7 @@ export function FurryLandlordModal({
         {/* =================================================================== */}
         {/* HEADER BAR                                                          */}
         {/* =================================================================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5">
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-1.5 sm:px-3">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="landlord" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
@@ -2811,7 +2811,7 @@ export function FurryLandlordModal({
             )}
           </div>
 
-          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap sm:gap-1.5">
             {/* Live Stake & Multiplier HUD */}
             {phase !== 'lobby' && (
               <div className="px-plate hidden shrink-0 py-0.5 text-xs lg:inline-flex">
@@ -2835,7 +2835,7 @@ export function FurryLandlordModal({
 
             {/* Consecutive Win Streak Badge */}
             <div
-              className={`px-plate inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-xs font-black whitespace-nowrap ${
+              className={`px-plate hidden shrink-0 items-center gap-1 px-2 py-0.5 text-xs font-black whitespace-nowrap sm:inline-flex ${
                 landlordStats.currentStreak >= 2
                   ? 'border-yellow-300 bg-gradient-to-r from-amber-500/35 via-yellow-400/30 to-amber-500/35 text-yellow-200 shadow-[0_0_0_1px_rgba(253,224,71,0.45)]'
                   : 'text-amber-100/85'
@@ -2851,7 +2851,11 @@ export function FurryLandlordModal({
             </div>
 
             {/* Unified Honey Coin Wallet */}
-            <div className="px-plate inline-flex shrink-0 items-center gap-1 px-2.5 py-0.5 text-xs sm:text-sm text-amber-200">
+            <div
+              className={`px-plate shrink-0 items-center gap-1 px-2 py-0.5 text-xs text-amber-200 sm:px-2.5 sm:text-sm ${
+                phase !== 'lobby' ? 'hidden sm:inline-flex' : 'inline-flex'
+              }`}
+            >
               <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
             </div>
@@ -2863,7 +2867,9 @@ export function FurryLandlordModal({
                 soundEngine.playClick();
                 setShowRules((v) => !v);
               }}
-              className="px-btn shrink-0 px-2 py-1 text-xs"
+              aria-label="牌型规则"
+              title="牌型规则"
+              className="px-btn shrink-0 px-2 py-1 text-xs max-sm:w-[28px] max-sm:px-0"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">牌型规则</span>
@@ -2882,10 +2888,12 @@ export function FurryLandlordModal({
                   setSettlement(null);
                   setVfxBanner(null);
                 }}
-                className="px-btn shrink-0 px-2 py-1 text-xs"
+                aria-label="换场馆"
+                title="换场馆"
+                className="px-btn shrink-0 px-2 py-1 text-xs max-sm:px-1.5"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>换场馆</span>
+                <span className="hidden sm:inline">换场馆</span>
               </button>
             )}
 

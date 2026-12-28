@@ -2351,9 +2351,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Single-Line Header Bar */}
-        <div className="px-modal-head relative z-20 flex-nowrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head relative z-20 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex items-center gap-2 min-w-0">
-            <PixelArcadeCartridgeIcon id="liarsBar" size={24} className="!h-8 !w-8 shrink-0" />
+            <PixelArcadeCartridgeIcon id="liarsBar" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
               <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)] truncate">
                 福瑞骗子酒馆
@@ -2370,9 +2370,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 flex-nowrap">
             {/* Honey Coin Wallet */}
-            <div className="px-plate inline-flex items-center gap-1.5 text-sm text-amber-300 whitespace-nowrap">
+            <div
+              className={`px-plate items-center gap-1.5 text-sm text-amber-300 whitespace-nowrap ${
+                phase !== 'lobby' ? 'hidden sm:inline-flex' : 'inline-flex'
+              }`}
+            >
               <PixelUiIcon name="honey" size={14} />
               <span className="text-sm font-black tabular-nums">{coins}</span>
             </div>
@@ -2394,7 +2398,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               <button
                 type="button"
                 onClick={handleBackToLobby}
-                className="px-btn text-xs whitespace-nowrap"
+                className="px-btn text-xs whitespace-nowrap max-sm:!px-1.5 max-sm:text-[11px]"
                 title="返回大厅选桌"
               >
                 大厅

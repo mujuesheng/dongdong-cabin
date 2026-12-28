@@ -71,9 +71,20 @@ export const ALL_STORY_NODES: readonly StoryQuestNode[] = STORY_REGION_ARCS.flat
   (arc) => arc.nodes,
 );
 
-const STORY_NODE_MAP: Readonly<Record<string, StoryQuestNode>> = Object.fromEntries(
-  ALL_STORY_NODES.map((n) => [n.id, n]),
+const STORY_NODE_MAP: Readonly<Record<string, StoryQuestNode>> = Object.assign(
+  Object.create(null) as Record<string, StoryQuestNode>,
+  Object.fromEntries(ALL_STORY_NODES.map((n) => [n.id, n])),
 );
+
+const DANGEROUS_STORY_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+function isSafeStoryKey(key: string): boolean {
+  return key.length > 0 && !DANGEROUS_STORY_KEYS.has(key);
+}
 
 const STORY_REGION_MAP: Readonly<Record<StoryRegionId, StoryRegionArcDef>> = {
   valley: ARC_01_VALLEY,
@@ -256,7 +267,7 @@ export function loadMainStoryState(): MainStorySaveState {
       return def;
     }
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       const def = createDefaultState();
       cachedStoryRaw = raw;
       cachedStoryState = def;
@@ -281,7 +292,11 @@ export function loadMainStoryState(): MainStorySaveState {
         stance: { truth: 0, shelter: 0 },
         characterTrust: {},
         lastUpdatedAt:
-          typeof parsed.lastWatchedAt === 'number' ? parsed.lastWatchedAt : 0,
+          typeof parsed.lastWatchedAt === 'number' &&
+          Number.isFinite(parsed.lastWatchedAt) &&
+          parsed.lastWatchedAt >= 0
+            ? parsed.lastWatchedAt
+            : 0,
       };
       cachedStoryRaw = raw;
       cachedStoryState = migrated;
@@ -309,9 +324,9 @@ export function loadMainStoryState(): MainStorySaveState {
       : [];
 
     const choices: Record<string, string> = {};
-    if (parsed.choices && typeof parsed.choices === 'object') {
+    if (parsed.choices && typeof parsed.choices === 'object' && !Array.isArray(parsed.choices)) {
       for (const [k, v] of Object.entries(parsed.choices as Record<string, unknown>)) {
-        if (typeof v === 'string' && v.trim()) {
+        if (isSafeStoryKey(k) && typeof v === 'string' && v.trim()) {
           choices[k] = v.trim();
         }
       }
@@ -321,7 +336,9 @@ export function loadMainStoryState(): MainStorySaveState {
       ? Array.from(
           new Set(
             parsed.metCharacterIds.filter(
-              (id): id is string => typeof id === 'string' && Boolean(STORY_CAST_MAP[id]),
+              (id): id is string =>
+                typeof id === 'string' &&
+                Object.prototype.hasOwnProperty.call(STORY_CAST_MAP, id),
             ),
           ),
         )
@@ -330,10 +347,12 @@ export function loadMainStoryState(): MainStorySaveState {
     // Also ensure any completed node's introduced cast are reflected
     const metSet = new Set(metCharacterIds);
     for (const nid of completedNodeIds) {
-      const node = STORY_NODE_MAP[nid];
+      const node = Object.prototype.hasOwnProperty.call(STORY_NODE_MAP, nid)
+        ? STORY_NODE_MAP[nid]
+        : undefined;
       if (!node) continue;
       for (const cid of node.introducesCastIds) {
-        if (STORY_CAST_MAP[cid]) metSet.add(cid);
+        if (Object.prototype.hasOwnProperty.call(STORY_CAST_MAP, cid)) metSet.add(cid);
       }
     }
 
@@ -354,7 +373,7 @@ export function loadMainStoryState(): MainStorySaveState {
     if (Array.isArray(parsed.collectedCaseClues)) {
       const seenClue = new Set<string>();
       for (const rawClue of parsed.collectedCaseClues) {
-        if (!rawClue || typeof rawClue !== 'object') continue;
+        if (!rawClue || typeof rawClue !== 'object' || Array.isArray(rawClue)) continue;
         const c = rawClue as Record<string, unknown>;
         if (
           typeof c.id === 'string' &&
@@ -369,7 +388,7 @@ export function loadMainStoryState(): MainStorySaveState {
     }
 
     const rawStance =
-      parsed.stance && typeof parsed.stance === 'object'
+      parsed.stance && typeof parsed.stance === 'object' && !Array.isArray(parsed.stance)
         ? (parsed.stance as Record<string, unknown>)
         : {};
     const stance = {
@@ -384,9 +403,13 @@ export function loadMainStoryState(): MainStorySaveState {
     };
 
     const characterTrust: Record<string, number> = {};
-    if (parsed.characterTrust && typeof parsed.characterTrust === 'object') {
+    if (
+      parsed.characterTrust &&
+      typeof parsed.characterTrust === 'object' &&
+      !Array.isArray(parsed.characterTrust)
+    ) {
       for (const [k, v] of Object.entries(parsed.characterTrust as Record<string, unknown>)) {
-        if (typeof v === 'number' && Number.isFinite(v)) {
+        if (isSafeStoryKey(k) && typeof v === 'number' && Number.isFinite(v)) {
           characterTrust[k] = v;
         }
       }
@@ -436,7 +459,9 @@ export function loadMainStoryState(): MainStorySaveState {
       stance,
       characterTrust,
       lastUpdatedAt:
-        typeof parsed.lastUpdatedAt === 'number' && Number.isFinite(parsed.lastUpdatedAt)
+        typeof parsed.lastUpdatedAt === 'number' &&
+        Number.isFinite(parsed.lastUpdatedAt) &&
+        parsed.lastUpdatedAt >= 0
           ? parsed.lastUpdatedAt
           : 0,
     };
@@ -472,7 +497,9 @@ function saveMainStoryState(next: MainStorySaveState): boolean {
 }
 
 export function getStoryNodeById(nodeId: StoryQuestNodeId): StoryQuestNode {
-  return STORY_NODE_MAP[nodeId] ?? ALL_STORY_NODES[0];
+  return Object.prototype.hasOwnProperty.call(STORY_NODE_MAP, nodeId)
+    ? STORY_NODE_MAP[nodeId]
+    : ALL_STORY_NODES[0];
 }
 
 export function getStoryRegionArc(regionId: StoryRegionId): StoryRegionArcDef {
@@ -514,8 +541,13 @@ export function recordStoryChoiceOutcome(
   choice: StoryChoice,
 ): MainStorySaveState {
   const cur = loadMainStoryState();
+  if (!Object.prototype.hasOwnProperty.call(STORY_NODE_MAP, nodeId)) {
+    return cur;
+  }
   const choiceRecordKey = `${nodeId}:${choice.id}`;
-  const alreadyRecorded = cur.choices[choiceRecordKey] === choice.id;
+  const alreadyRecorded =
+    Object.prototype.hasOwnProperty.call(cur.choices, choiceRecordKey) &&
+    cur.choices[choiceRecordKey] === choice.id;
 
   const nextFlags = new Set(cur.storyFlags);
   const nextUnlockedEndings = new Set<StoryEndingId>(cur.unlockedEndings);
@@ -525,7 +557,7 @@ export function recordStoryChoiceOutcome(
   const selectedFlagSet = new Set(
     (choice.setFlags ?? []).map((f) => f.trim()).filter(Boolean),
   );
-  const matchingBeat = STORY_NODE_MAP[nodeId]?.beats.find((b) =>
+  const matchingBeat = STORY_NODE_MAP[nodeId].beats.find((b) =>
     b.choices?.some((c) => c.id === choice.id),
   );
   if (matchingBeat?.choices) {
@@ -572,7 +604,10 @@ export function recordStoryChoiceOutcome(
       for (const sibling of matchingBeat.choices) {
         if (sibling.id === choice.id) continue;
         const siblingKey = `${nodeId}:${sibling.id}`;
-        if (nextChoices[siblingKey] === sibling.id) {
+        if (
+          Object.prototype.hasOwnProperty.call(nextChoices, siblingKey) &&
+          nextChoices[siblingKey] === sibling.id
+        ) {
           if (sibling.stanceDelta?.truth) {
             nextStance.truth = Math.max(0, nextStance.truth - sibling.stanceDelta.truth);
           }
@@ -581,7 +616,11 @@ export function recordStoryChoiceOutcome(
           }
           if (sibling.trustDelta) {
             for (const [charId, delta] of Object.entries(sibling.trustDelta)) {
-              nextTrust[charId] = (nextTrust[charId] ?? 0) - delta;
+              if (!isSafeStoryKey(charId)) continue;
+              const prevTrust = Object.prototype.hasOwnProperty.call(nextTrust, charId)
+                ? nextTrust[charId]
+                : 0;
+              nextTrust[charId] = prevTrust - delta;
             }
           }
           delete nextChoices[siblingKey];
@@ -592,7 +631,11 @@ export function recordStoryChoiceOutcome(
     if (choice.stanceDelta?.shelter) nextStance.shelter += choice.stanceDelta.shelter;
     if (choice.trustDelta) {
       for (const [charId, delta] of Object.entries(choice.trustDelta)) {
-        nextTrust[charId] = (nextTrust[charId] ?? 0) + delta;
+        if (!isSafeStoryKey(charId)) continue;
+        const prevTrust = Object.prototype.hasOwnProperty.call(nextTrust, charId)
+          ? nextTrust[charId]
+          : 0;
+        nextTrust[charId] = prevTrust + delta;
       }
     }
   }
@@ -620,8 +663,11 @@ export function recordStoryChoiceOutcome(
  * mutating stance/trust or choice flags.
  */
 export function unlockMandatoryActClues(nodeId: StoryQuestNodeId): MainStorySaveState {
-  const node = getStoryNodeById(nodeId);
   const cur = loadMainStoryState();
+  if (!Object.prototype.hasOwnProperty.call(STORY_NODE_MAP, nodeId)) {
+    return cur;
+  }
+  const node = STORY_NODE_MAP[nodeId];
   const nextClues = [...cur.collectedCaseClues];
   let changed = false;
 
@@ -928,8 +974,18 @@ export function completeStoryNode(
   nodeId: StoryQuestNodeId,
   choiceId?: string,
 ): CompleteStoryNodeResult {
-  const node = getStoryNodeById(nodeId);
   const prev = loadMainStoryState();
+  if (!Object.prototype.hasOwnProperty.call(STORY_NODE_MAP, nodeId)) {
+    return {
+      state: prev,
+      firstClear: false,
+      rewardCoinsGranted: 0,
+      newlyMetCast: [],
+      unlockedRegion: null,
+      nextNode: getCurrentActiveStoryNode(prev),
+    };
+  }
+  const node = STORY_NODE_MAP[nodeId];
   const completedSet = new Set<StoryQuestNodeId>(prev.completedNodeIds);
   const rewardedSet = new Set<StoryQuestNodeId>(prev.rewardedNodeIds);
   const metSet = new Set<string>(prev.metCharacterIds);
@@ -944,15 +1000,18 @@ export function completeStoryNode(
 
   const newlyMetCast: StoryCastEntry[] = [];
   for (const cid of node.introducesCastIds) {
-    const entry = STORY_CAST_MAP[cid];
-    if (entry && !metSet.has(cid)) {
+    if (Object.prototype.hasOwnProperty.call(STORY_CAST_MAP, cid) && !metSet.has(cid)) {
       metSet.add(cid);
-      newlyMetCast.push(entry);
+      newlyMetCast.push(STORY_CAST_MAP[cid]);
     }
   }
   // Also record any registered cast speaker who spoke during the act
   for (const beat of node.beats) {
-    if (beat.speakerId && STORY_CAST_MAP[beat.speakerId] && !metSet.has(beat.speakerId)) {
+    if (
+      beat.speakerId &&
+      Object.prototype.hasOwnProperty.call(STORY_CAST_MAP, beat.speakerId) &&
+      !metSet.has(beat.speakerId)
+    ) {
       metSet.add(beat.speakerId);
       newlyMetCast.push(STORY_CAST_MAP[beat.speakerId]);
     }
@@ -1389,6 +1448,8 @@ export function getMainStoryFriendLine(
   const safeName = (playerName ?? '').trim() || '朋友';
   const state = loadMainStoryState();
   const active = getCurrentActiveStoryNode(state);
+  const pickLine = (map: Record<string, string>): string | null =>
+    Object.prototype.hasOwnProperty.call(map, friendId) ? map[friendId] : null;
 
   // Grand Finale Completed — Dynamic 3-Ending World Epilogue Lines for All 7 Friends!
   if (!active || state.finaleTitleUnlocked) {
@@ -1406,7 +1467,7 @@ export function getMainStoryFriendLine(
         ramian: `真风一吹进来，拉面摊的香气顺着铁道飘出二里地！${safeName}，刚才海滨的阿浪和赤枫的绯樱都闻着味坐早班车来了！`,
         rf_cui: `所有频段的噪声都撤去了，${safeName}。没有温室滤镜的星空反而亮得惊人——你证明了这座小镇经得起真相。`,
       };
-      return dawnLines[friendId] ?? null;
+      return pickLine(dawnLines);
     }
 
     if (isEternalShelter) {
@@ -1419,7 +1480,7 @@ export function getMainStoryFriendLine(
         ramian: `外头的海风被结界滤得温温软软的，正好适合喝热汤！${safeName}，别有负担，能让大家都安安稳稳坐在一张桌上吃面，本身就是了不起的奇迹。`,
         rf_cui: `示波器显示庇护场的负荷已经均匀摊到了五个外域节点，${safeName}。东东不再孤军奋战——这是我们用温柔换来的喘息之年。`,
       };
-      return shelterLines[friendId] ?? null;
+      return pickLine(shelterLines);
     }
 
     // Default / True Ending (`ending_true_404` 第四百零四拍 · 归航合弦)
@@ -1432,7 +1493,7 @@ export function getMainStoryFriendLine(
       ramian: `从海滨、珊瑚岛、赤枫镇到极光雪镇，大家全都坐着星轨专列来吃面啦！${safeName}，你和东东的专属双人座永远留着。`,
       rf_cui: `示波器上的 104.2MHz 和 404 节拍已经彻底合弦。${safeName}，这趟旅程本身，就是给小镇最好的奇迹。`,
     };
-    return finaleLines[friendId] ?? null;
+    return pickLine(finaleLines);
   }
 
   switch (active.regionId) {
@@ -1444,7 +1505,7 @@ export function getMainStoryFriendLine(
         ramian: `拉面高汤已经熬滚了，${safeName}。要是准备坐森林车站的 K404 午夜列车，记得先吃饱再出发。`,
         rf_cui: `魔导屋的示波器刚才又跳了一下——你的共鸣频率已经惊动了 K404 午夜列车，快到森林车站看看吧。`,
       };
-      return lines[friendId] ?? null;
+      return pickLine(lines);
     }
     case 'seaside': {
       const lines: Record<string, string> = {
@@ -1452,7 +1513,7 @@ export function getMainStoryFriendLine(
         cuicuisha: `第一座外域「潮汐灯塔海滨镇」解锁啦！快去浪花小馆找阿浪，再把悬崖上熄了二十八年的雾海灯塔重新点亮！`,
         lingxun: `别在海雾里走神，${safeName}。1998 年灯塔海难和 404° 逆潮盘背后，藏着比黑潮帮更深的东西。`,
       };
-      return lines[friendId] ?? null;
+      return pickLine(lines);
     }
     case 'coral': {
       const lines: Record<string, string> = {
@@ -1460,7 +1521,7 @@ export function getMainStoryFriendLine(
         mingsu: `海滨和珊瑚岛的罗盘指针居然全朝内陆偏转……${safeName}，我怀疑全境的异象都在往福瑞小镇底下汇流。`,
         dongdong: `听说珊瑚岛的夜潮会发蓝光呢，真漂亮呀……${safeName}，回来时记得给我带一颗海螺壳讲讲那里的故事！`,
       };
-      return lines[friendId] ?? null;
+      return pickLine(lines);
     }
     case 'maple': {
       const lines: Record<string, string> = {
@@ -1468,7 +1529,7 @@ export function getMainStoryFriendLine(
         cuicuisha: `溟溯从珊瑚岛回来以后脸色一直好严肃……不管赤枫古镇有什么百鬼夜行，我都会跟 ${safeName} 一起把真相查到底！`,
         rf_cui: `赤枫古镇的九十九盏镇魂灯和我手里的星轨共振图完全吻合——小心那第一百盏没有影子的灯。`,
       };
-      return lines[friendId] ?? null;
+      return pickLine(lines);
     }
     case 'aurora': {
       const lines: Record<string, string> = {
@@ -1477,7 +1538,7 @@ export function getMainStoryFriendLine(
         lingxun: `如果萧羽已经把霜羽寄给你了……那说明我也瞒不住了。去极光雪松镇拿回校准频率，我会守好小镇边界。`,
         mingsu: `七年前到底发生了什么，东东又一个人扛了多久……去极光雪松镇的暴风雪山庄，把 104.2MHz 的完整记录带回来。`,
       };
-      return lines[friendId] ?? null;
+      return pickLine(lines);
     }
     case 'zoo_finale': {
       const lines: Record<string, string> = {
@@ -1487,7 +1548,7 @@ export function getMainStoryFriendLine(
         xiaoyu: `五大地区的星穹锚点已经全部就绪，只差最后一步把东东从 404 动物园与地底深渊里带回来。我们并肩上吧，${safeName}！`,
         rf_cui: `104.2MHz 反相消音母带已经就绪，只要穿过 404 午夜动物园赶到蓝鲸馆主控台，就能在第七条合闸前安全终止第 404 号协议！`,
       };
-      return lines[friendId] ?? null;
+      return pickLine(lines);
     }
     default:
       return null;

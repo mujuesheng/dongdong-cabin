@@ -434,10 +434,26 @@ function makeDefaultSeasideSave(): SeasideSaveState {
   };
 }
 
-function sanitizePositiveIntMap(raw: unknown): Record<string, number> {
+const VALID_TREASURE_IDS: ReadonlySet<string> = new Set(
+  SEASIDE_TREASURES.map((item) => item.id)
+);
+const VALID_SEASIDE_FISH_IDS: ReadonlySet<string> = new Set(
+  SEASIDE_FISH.map((fish) => fish.id)
+);
+const VALID_CAFE_DISH_IDS: ReadonlySet<string> = new Set(
+  SEASIDE_DISHES.map((dish) => dish.id)
+);
+
+function sanitizePositiveIntMap(
+  raw: unknown,
+  allowedIds?: ReadonlySet<string>
+): Record<string, number> {
   const out: Record<string, number> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
+    if (allowedIds && !allowedIds.has(k)) continue;
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
     const n = typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
     if (n > 0) out[k] = n;
   }
@@ -448,6 +464,8 @@ function sanitizeFishMap(raw: unknown): Record<string, SeasideFishRecord> {
   const out: Record<string, SeasideFishRecord> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
+    if (!VALID_SEASIDE_FISH_IDS.has(k)) continue;
     if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
     const obj = v as { count?: unknown; bestCm?: unknown };
     const count = typeof obj.count === 'number' && Number.isFinite(obj.count) ? Math.max(0, Math.floor(obj.count)) : 0;
@@ -462,12 +480,15 @@ export function loadSeasideSave(): SeasideSaveState {
   try {
     const raw = window.localStorage.getItem(SEASIDE_SAVE_KEY);
     if (!raw) return makeDefaultSeasideSave();
-    const parsed = JSON.parse(raw) as Partial<SeasideSaveState>;
+    const parsed = JSON.parse(raw) as Partial<SeasideSaveState> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return makeDefaultSeasideSave();
+    }
     const today = getSeasideTodayKey();
     const sameCafeDay = parsed.cafeTreatDate === today;
     const sameBeachcombDay = parsed.beachcombDate === today;
     return {
-      treasures: sanitizePositiveIntMap(parsed.treasures),
+      treasures: sanitizePositiveIntMap(parsed.treasures, VALID_TREASURE_IDS),
       caughtFish: sanitizeFishMap(parsed.caughtFish),
       lastWishDate: typeof parsed.lastWishDate === 'string' ? parsed.lastWishDate : null,
       lastWishFortune: typeof parsed.lastWishFortune === 'string' ? parsed.lastWishFortune : null,
@@ -483,7 +504,7 @@ export function loadSeasideSave(): SeasideSaveState {
         Number.isFinite(parsed.beachcombRewardedToday)
           ? Math.max(0, Math.floor(parsed.beachcombRewardedToday))
           : 0,
-      tastedDishes: sanitizePositiveIntMap(parsed.tastedDishes),
+      tastedDishes: sanitizePositiveIntMap(parsed.tastedDishes, VALID_CAFE_DISH_IDS),
       totalBeachcombs:
         typeof parsed.totalBeachcombs === 'number' && Number.isFinite(parsed.totalBeachcombs)
           ? Math.max(0, Math.floor(parsed.totalBeachcombs))
@@ -524,8 +545,21 @@ export function recordBeachcombFind(treasureId: string): {
   const today = getSeasideTodayKey();
   const countToday = cur.beachcombDate === today ? (cur.beachcombRewardedToday ?? 0) : 0;
   const underCap = countToday < MAX_DAILY_BEACHCOMB_REWARDS;
+  if (typeof treasureId !== 'string' || !VALID_TREASURE_IDS.has(treasureId)) {
+    return {
+      save: cur,
+      saved: false,
+      isNew: false,
+      coinRewarded: false,
+      dailyCapped: !underCap,
+      coinsGranted: 0,
+      remainingRewardedToday: Math.max(0, MAX_DAILY_BEACHCOMB_REWARDS - countToday),
+    };
+  }
   const nextRewardedToday = underCap ? countToday + 1 : countToday;
-  const prevCount = cur.treasures[treasureId] ?? 0;
+  const prevCount = Object.prototype.hasOwnProperty.call(cur.treasures, treasureId)
+    ? cur.treasures[treasureId]
+    : 0;
   const treasure = SEASIDE_TREASURES.find((item) => item.id === treasureId);
   const next: SeasideSaveState = {
     ...cur,
@@ -567,8 +601,16 @@ export function recordSeasideFishCatch(
   sizeCm: number
 ): { save: SeasideSaveState; saved: boolean; isNew: boolean; isRecord: boolean } {
   const cur = loadSeasideSave();
-  const prev = cur.caughtFish[fishId];
-  const rounded = Math.max(1, Math.round(sizeCm));
+  if (typeof fishId !== 'string' || !VALID_SEASIDE_FISH_IDS.has(fishId)) {
+    return { save: cur, saved: false, isNew: false, isRecord: false };
+  }
+  const prev = Object.prototype.hasOwnProperty.call(cur.caughtFish, fishId)
+    ? cur.caughtFish[fishId]
+    : undefined;
+  const fishDef = SEASIDE_FISH.find((f) => f.id === fishId);
+  const fallbackSize = fishDef ? fishDef.sizeCm[0] : 10;
+  const safeSize = typeof sizeCm === 'number' && Number.isFinite(sizeCm) ? sizeCm : fallbackSize;
+  const rounded = Math.max(1, Math.round(safeSize));
   const isNew = !prev;
   const isRecord = !prev || rounded > prev.bestCm;
   const next: SeasideSaveState = {
@@ -614,15 +656,26 @@ export function recordCafeTreat(dishId: string): {
   const cur = loadSeasideSave();
   const today = getSeasideTodayKey();
   const countToday = cur.cafeTreatDate === today ? cur.cafeTreatCountToday : 0;
+  if (typeof dishId !== 'string' || !VALID_CAFE_DISH_IDS.has(dishId)) {
+    return {
+      save: cur,
+      saved: false,
+      rewarded: false,
+      remainingRewardedToday: Math.max(0, SEASIDE_CAFE_MAX_REWARDED_PER_DAY - countToday),
+    };
+  }
   const rewarded = countToday < SEASIDE_CAFE_MAX_REWARDED_PER_DAY;
   const nextCount = rewarded ? countToday + 1 : countToday;
+  const prevTasted = Object.prototype.hasOwnProperty.call(cur.tastedDishes, dishId)
+    ? cur.tastedDishes[dishId]
+    : 0;
   const next: SeasideSaveState = {
     ...cur,
     cafeTreatDate: today,
     cafeTreatCountToday: nextCount,
     tastedDishes: {
       ...cur.tastedDishes,
-      [dishId]: (cur.tastedDishes[dishId] ?? 0) + 1,
+      [dishId]: prevTasted + 1,
     },
   };
   if (!saveSeasideSave(next)) {

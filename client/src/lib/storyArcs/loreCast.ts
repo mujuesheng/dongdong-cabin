@@ -249,6 +249,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
   },
 ] as const;
 
-export const STORY_CAST_MAP: Readonly<Record<string, StoryCastEntry>> = Object.fromEntries(
-  STORY_CAST_COMPENDIUM.map((c) => [c.id, c]),
+export const STORY_CAST_MAP: Readonly<Record<string, StoryCastEntry>> = Object.assign(
+  Object.create(null) as Record<string, StoryCastEntry>,
+  Object.fromEntries(STORY_CAST_COMPENDIUM.map((c) => [c.id, c])),
 );

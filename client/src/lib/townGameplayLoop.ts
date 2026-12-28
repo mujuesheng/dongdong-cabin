@@ -589,7 +589,7 @@ export const DAILY_FORTUNE_BLESSINGS: Readonly<
 function sanitizeDailyFortuneBlessing(
   raw: unknown
 ): PersistedDailyFortuneBlessing | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
   const date =
     typeof obj.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.date)
@@ -866,16 +866,27 @@ function computeDailyLoopSummaryFromState(
   };
 }
 
+// Lazy cache to avoid circular module initialization TDZ with `./townCooking`.
+let validRecipeIdSetCache: ReadonlySet<string> | null = null;
+function getValidRecipeIdSet(): ReadonlySet<string> {
+  if (!validRecipeIdSetCache) {
+    validRecipeIdSetCache = new Set<string>(COOKING_RECIPES.map((r) => r.id));
+  }
+  return validRecipeIdSetCache;
+}
+
 function sanitizeCountMap(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return {};
   }
+  const validRecipeIds = getValidRecipeIdSet();
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!validRecipeIds.has(k)) continue;
     if (typeof v === 'number' && Number.isFinite(v)) {
       const count = Math.floor(v);
       if (count > 0) {
-        out[k] = count;
+        out[k] = Math.min(999, count);
       }
     }
   }
@@ -938,10 +949,11 @@ export function loadGameplayLoopState(): GameplayLoopState {
       VALID_MEAL_BUFF_IDS.has(parsed.equippedMealBuffId)
         ? (parsed.equippedMealBuffId as DungeonMealBuffId)
         : null;
+    const validRecipeIds = getValidRecipeIdSet();
     const equippedMealRecipeId: string | null =
       equippedMealBuffId &&
       typeof parsed?.equippedMealRecipeId === 'string' &&
-      parsed.equippedMealRecipeId.trim().length > 0
+      validRecipeIds.has(parsed.equippedMealRecipeId)
         ? parsed.equippedMealRecipeId
         : null;
     const equippedMealRecipeName: string | null =
@@ -993,7 +1005,11 @@ export function loadGameplayLoopState(): GameplayLoopState {
       const cookState = loadCookingState();
       if (raw !== null || Object.values(cookState.cookedCounts).some((c) => c > 0)) {
         for (const [rid, count] of Object.entries(cookState.cookedCounts)) {
-          if (count > 0 && !state.dishPantry[rid]) {
+          if (
+            validRecipeIds.has(rid) &&
+            count > 0 &&
+            !Object.prototype.hasOwnProperty.call(state.dishPantry, rid)
+          ) {
             state.dishPantry[rid] = Math.min(3, count);
           }
         }
@@ -1054,8 +1070,13 @@ export function ensureLegacyPantryMigrationSettled(): void {
       migratedLegacyPantry: true,
     };
     if (hasLegacyCooks) {
+      const validRecipeIds = getValidRecipeIdSet();
       for (const [rid, count] of Object.entries(cookState.cookedCounts)) {
-        if (count > 0 && !nextState.dishPantry[rid]) {
+        if (
+          validRecipeIds.has(rid) &&
+          count > 0 &&
+          !Object.prototype.hasOwnProperty.call(nextState.dishPantry, rid)
+        ) {
           nextState.dishPantry[rid] = Math.min(3, count);
         }
       }
@@ -1288,9 +1309,11 @@ export function addDishToPantry(
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
   const safeQty = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
   const st = loadGameplayLoopState();
-  if (!safeId) return st;
+  if (!safeId || !getValidRecipeIdSet().has(safeId)) return st;
   const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
-  const prevCount = st.dishPantry[safeId] ?? 0;
+  const prevCount = Object.prototype.hasOwnProperty.call(st.dishPantry, safeId)
+    ? st.dishPantry[safeId]
+    : 0;
   const nextCount = Math.min(999, prevCount + safeQty + bonus);
   const added = Math.max(0, nextCount - prevCount);
   st.dishPantry[safeId] = nextCount;
@@ -1317,9 +1340,11 @@ export function addDishToPantry(
 export function decrementPantryDishCount(recipeId: string, count = 1): number {
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-  if (!safeId || safeCount <= 0) return 0;
+  if (!safeId || safeCount <= 0 || !getValidRecipeIdSet().has(safeId)) return 0;
   const st = loadGameplayLoopState();
-  const prev = st.dishPantry[safeId] ?? 0;
+  const prev = Object.prototype.hasOwnProperty.call(st.dishPantry, safeId)
+    ? st.dishPantry[safeId]
+    : 0;
   if (prev <= 0) return 0;
   const next = Math.max(0, prev - safeCount);
   if (next > 0) {
@@ -1342,7 +1367,9 @@ export function getPantryDishList(): Array<{
   const st = loadGameplayLoopState();
   const list: Array<{ recipe: CookingRecipeDef; count: number; buff: DungeonMealBuffDef }> = [];
   for (const recipe of COOKING_RECIPES) {
-    const count = st.dishPantry[recipe.id] ?? 0;
+    const count = Object.prototype.hasOwnProperty.call(st.dishPantry, recipe.id)
+      ? st.dishPantry[recipe.id]
+      : 0;
     if (count > 0) {
       const buffId = resolveRecipeMealBuffId(recipe.id);
       const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === buffId) ?? DUNGEON_MEAL_BUFFS[0];
@@ -1374,7 +1401,9 @@ export function equipDungeonMealFromPantry(recipeId: string): {
     return { ok: true, buff, recipeName: recipe.name };
   }
 
-  const count = st.dishPantry[recipeId] ?? 0;
+  const count = Object.prototype.hasOwnProperty.call(st.dishPantry, recipeId)
+    ? st.dishPantry[recipeId]
+    : 0;
   if (count <= 0) return { ok: false };
 
   const prevSt: GameplayLoopState = {
@@ -1388,13 +1417,20 @@ export function equipDungeonMealFromPantry(recipeId: string): {
 
   const wasPrevFromCookedPantry = Boolean(st.equippedMealFromCookedPantry);
   const cookStateBefore = loadCookingState();
-  const newRecipeCookedCount = cookStateBefore.cookedPantry?.[recipeId] ?? 0;
+  const newRecipeCookedCount =
+    cookStateBefore.cookedPantry &&
+    Object.prototype.hasOwnProperty.call(cookStateBefore.cookedPantry, recipeId)
+      ? cookStateBefore.cookedPantry[recipeId]
+      : 0;
   const nextFromCookedPantry = newRecipeCookedCount > 0;
 
   st.dishPantry[recipeId] = count - 1;
   if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
-  if (prevRecipeId) {
-    st.dishPantry[prevRecipeId] = Math.min(999, (st.dishPantry[prevRecipeId] ?? 0) + 1);
+  if (prevRecipeId && getValidRecipeIdSet().has(prevRecipeId)) {
+    const prevRecipeCount = Object.prototype.hasOwnProperty.call(st.dishPantry, prevRecipeId)
+      ? st.dishPantry[prevRecipeId]
+      : 0;
+    st.dishPantry[prevRecipeId] = Math.min(999, prevRecipeCount + 1);
   }
 
   st.equippedMealBuffId = buff.id;
@@ -1530,7 +1566,9 @@ export function giftCookedDishToFriend(
   }
 
   const st = loadGameplayLoopState();
-  const count = st.dishPantry[recipeId] ?? 0;
+  const count = Object.prototype.hasOwnProperty.call(st.dishPantry, recipeId)
+    ? st.dishPantry[recipeId]
+    : 0;
   const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
   if (count <= 0 || !recipe) {
     return { ok: false, isFavorite: false, xpGained: 0, reply: '厨房便当盒里还没有这道料理哦！', recipeName: '' };

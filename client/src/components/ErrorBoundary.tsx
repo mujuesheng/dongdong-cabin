@@ -4,26 +4,79 @@ import { EDITION } from '../lib/editionConfig';
 import { exportCompactSyncCode } from '../lib/saveSyncCodec';
 import { buildSaveBackupEnvelope, isManagedSaveKey } from '../utils/saveIntegrity';
 
-function getEffectiveZIndex(el: HTMLElement): number {
-  let maxZ = 0;
+interface StackingLayer {
+  el: HTMLElement;
+  z: number;
+}
+
+function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
+  const opacity = Number.parseFloat(style.opacity || '1');
+  return (
+    (Boolean(style.transform) && style.transform !== 'none') ||
+    (Boolean(style.filter) && style.filter !== 'none') ||
+    (Boolean(style.backdropFilter) && style.backdropFilter !== 'none') ||
+    (Boolean(style.perspective) && style.perspective !== 'none') ||
+    style.isolation === 'isolate' ||
+    (Number.isFinite(opacity) && opacity < 1) ||
+    /\b(layout|paint|strict|content)\b/.test(style.contain || '')
+  );
+}
+
+function getStackingChain(el: HTMLElement, fallbackSelfZ?: number): StackingLayer[] {
+  const chain: StackingLayer[] = [];
   let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
+  while (
+    cur &&
+    cur !== document.body &&
+    cur !== document.documentElement &&
+    cur.id !== 'root'
+  ) {
     const style = window.getComputedStyle(cur);
     if (style.zIndex !== 'auto') {
       const parsed = Number.parseInt(style.zIndex, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
+      if (Number.isFinite(parsed)) {
+        chain.push({ el: cur, z: parsed });
       }
+    } else if (cur === el && typeof fallbackSelfZ === 'number') {
+      chain.push({ el: cur, z: fallbackSelfZ });
+    } else if (createsNonZIndexStackingContext(style)) {
+      chain.push({ el: cur, z: 0 });
     }
     cur = cur.parentElement;
   }
-  return maxZ;
+  chain.reverse();
+  return chain;
+}
+
+function compareOverlayStackingOrder(
+  a: HTMLElement,
+  b: HTMLElement,
+  fallbackAZ?: number
+): number {
+  if (a === b) return 0;
+  const chainA = getStackingChain(a, fallbackAZ);
+  const chainB = getStackingChain(b);
+  const len = Math.max(chainA.length, chainB.length);
+  for (let i = 0; i < len; i++) {
+    const layerA = chainA[i];
+    const layerB = chainB[i];
+    if (layerA && layerB && layerA.el === layerB.el) continue;
+    const zA = layerA?.z ?? 0;
+    const zB = layerB?.z ?? 0;
+    if (zA !== zB) return zA - zB;
+    break;
+  }
+  const pos = a.compareDocumentPosition(b);
+  if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+  if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+  return 0;
 }
 
 function hasHigherVisibleDialogAbove(selfEl: HTMLElement | null, fallbackZ: number): boolean {
   if (typeof document === 'undefined') return false;
-  const selfZ = selfEl ? Math.max(fallbackZ, getEffectiveZIndex(selfEl)) : fallbackZ;
-  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], .px-modal');
+  const dialogs = document.querySelectorAll<HTMLElement>(
+    '[role="dialog"], [role="alertdialog"], .px-modal'
+  );
   for (const el of dialogs) {
     if (selfEl && (el === selfEl || selfEl.contains(el) || el.contains(selfEl))) continue;
     if (!el.isConnected) continue;
@@ -39,14 +92,13 @@ function hasHigherVisibleDialogAbove(selfEl: HTMLElement | null, fallbackZ: numb
     }
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
-    const otherZ = getEffectiveZIndex(el);
-    if (otherZ > selfZ) return true;
-    if (
-      selfEl &&
-      otherZ === selfZ &&
-      Boolean(selfEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
-    ) {
-      return true;
+    if (selfEl) {
+      if (compareOverlayStackingOrder(selfEl, el, fallbackZ) < 0) {
+        return true;
+      }
+    } else {
+      const otherRootZ = getStackingChain(el)[0]?.z ?? 0;
+      if (otherRootZ > fallbackZ) return true;
     }
   }
   return false;

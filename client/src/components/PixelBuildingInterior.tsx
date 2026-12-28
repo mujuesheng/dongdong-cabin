@@ -115,6 +115,7 @@ function getLocalDateKey(now = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+const INTERIOR_INTERACT_RADIUS = 68;
 const TAVERN_COMM_STORAGE_KEY = 'dongdong_tavern_comm_v1';
 const LEGACY_TAVERN_COMM_DATE_PREFIX = 'dongdong_tavern_comm_';
 const LEGACY_TAVERN_COMM_DATE_RE = /^dongdong_tavern_comm_\d{4}-\d{2}-\d{2}$/;
@@ -1472,7 +1473,7 @@ export function PixelBuildingInterior({
         const av = avatarRef.current;
         const spots = effectiveHotspotsRef.current;
         let closest: InteriorHotspotDef | null = null;
-        let best = 74;
+        let best = INTERIOR_INTERACT_RADIUS;
         for (const sp of spots) {
           const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
           if (d < best) {
@@ -1572,7 +1573,7 @@ export function PixelBuildingInterior({
         const av = avatarRef.current;
         const spots = effectiveHotspotsRef.current;
         let closest: InteriorHotspotDef | null = null;
-        let best = 74;
+        let best = INTERIOR_INTERACT_RADIUS;
         for (const sp of spots) {
           const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
           if (d < best) {
@@ -1766,7 +1767,7 @@ export function PixelBuildingInterior({
       if (nearAccum >= 0.14) {
         nearAccum = 0;
         let near: string | null = null;
-        let best = 66;
+        let best = INTERIOR_INTERACT_RADIUS;
         for (const sp of curSpots) {
           const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
           if (d < best) {

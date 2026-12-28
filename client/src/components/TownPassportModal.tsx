@@ -965,7 +965,7 @@ export function TownPassportModal({
       {/* Handcrafted Warm-Oak Outer Frame + Warm Cream Editorial Dossier */}
       <div className="px-modal flex h-[min(100%,760px)] max-h-full w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]">
         {/* ==================== Slim Warm-Oak Header ==================== */}
-        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2 sm:px-5">
+        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-2.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="passport" size={18} />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -976,7 +976,7 @@ export function TownPassportModal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span className="px-plate hidden items-center gap-1.5 !py-1 text-xs sm:inline-flex">
               <PixelUiIcon name="honey" size={13} />
               <span className="font-mono font-black tabular-nums">
@@ -990,11 +990,12 @@ export function TownPassportModal({
                   soundEngine.playClick();
                   onOpenBackup();
                 }}
+                aria-label="存档备份"
                 title={EDITION.isPureGame ? '导出或导入全镇存档' : '导出或导入全站存档'}
-                className="px-btn px-btn-accent !min-h-[28px] !px-2.5 text-xs"
+                className="px-btn px-btn-accent !min-h-[28px] !px-2 text-xs sm:!px-2.5"
               >
                 <PixelUiIcon name="backup" size={13} />
-                <span>存档备份</span>
+                <span className="hidden sm:inline">存档备份</span>
               </button>
             )}
             <button
@@ -1014,32 +1015,19 @@ export function TownPassportModal({
         {/* ==================== Editorial Master-Detail Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16] lg:flex-row">
           {/* Left Navigation Sidebar on wide screens; single-row scrollable tab bar on narrow screens */}
-          <div className="relative shrink-0 lg:flex lg:min-h-0">
-          {canScrollLeft && (
-            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#f1eadc] via-[#f1eadc]/90 to-transparent pr-3 pl-0.5 lg:hidden">
+          <div className="flex shrink-0 items-stretch border-b border-[#dfd6c5] bg-[#f1eadc] lg:min-h-0 lg:border-b-0">
+          {(canScrollLeft || canScrollRight) && (
+            <div className="flex shrink-0 items-center border-r border-[#dfd6c5]/80 bg-[#f1eadc] px-1 lg:hidden">
               <button
                 type="button"
                 aria-label="向左滚动目录"
+                disabled={!canScrollLeft}
                 onClick={() => {
                   navTablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
                 }}
-                className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440]"
+                className="inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:opacity-35"
               >
                 ‹
-              </button>
-            </div>
-          )}
-          {canScrollRight && (
-            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#f1eadc] via-[#f1eadc]/90 to-transparent pr-0.5 pl-3 lg:hidden">
-              <button
-                type="button"
-                aria-label="向右滚动目录"
-                onClick={() => {
-                  navTablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
-                }}
-                className="pointer-events-auto inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440]"
-              >
-                ›
               </button>
             </div>
           )}
@@ -1085,7 +1073,7 @@ export function TownPassportModal({
                 target.click();
               }
             }}
-            className="no-scrollbar touch-pan-x-smooth flex shrink-0 flex-row flex-nowrap gap-1 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-1.5 lg:w-[192px] lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="no-scrollbar touch-pan-x-smooth flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-2 py-1.5 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
             <div className="flex w-max flex-row flex-nowrap gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
@@ -1246,6 +1234,21 @@ export function TownPassportModal({
               <div className="mt-1 text-[11px]">按 ESC 或 J 合上手账</div>
             </div>
           </aside>
+          {(canScrollLeft || canScrollRight) && (
+            <div className="flex shrink-0 items-center border-l border-[#dfd6c5]/80 bg-[#f1eadc] px-1 lg:hidden">
+              <button
+                type="button"
+                aria-label="向右滚动目录"
+                disabled={!canScrollRight}
+                onClick={() => {
+                  navTablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                }}
+                className="inline-flex h-6 w-5 cursor-pointer items-center justify-center border border-[#cbbda6] bg-[#fffdf8] text-sm leading-none font-bold text-[#3b2f22] shadow-xs hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:opacity-35"
+              >
+                ›
+              </button>
+            </div>
+          )}
           </div>
 
           {/* Right Single-Focus Editorial Paper Content Area */}
@@ -3441,8 +3444,11 @@ export function TownPassportModal({
         </div>
 
         {/* ==================== Slim Esc Fullscreen Footer Hint ==================== */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-4 py-1 text-[11px] font-bold text-[#f6deb4]">
-          <span className="truncate">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-2.5 py-1 text-[11px] font-bold text-[#f6deb4] sm:px-4">
+          <span className="truncate sm:hidden">
+            冒险者手账实时同步 · 左右滑动切换目录
+          </span>
+          <span className="hidden truncate sm:inline">
             冒险者手账实时同步 · Alt + Enter 弹窗全屏 · Esc 退出全屏 / 关闭
           </span>
         </div>

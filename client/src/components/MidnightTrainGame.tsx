@@ -460,6 +460,7 @@ export function MidnightTrainGame({
   const queuedPostMinigameClueRef = useRef<K404CluePoint | null>(null);
   const runCoinRewardClaimedRef = useRef(false);
   const runClearCountedRef = useRef(false);
+  const onSaveSlotChangedRef = useRef<() => void>(() => {});
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -647,7 +648,12 @@ export function MidnightTrainGame({
       syncInstanceAmbientVolume(scaledAmbientVol);
       setInstanceAmbientMuted(ambientSilenced);
     });
+    const onSlotChanged = () => {
+      onSaveSlotChangedRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
       bgmPlayerRef.current?.dispose(0.15);
@@ -866,6 +872,22 @@ export function MidnightTrainGame({
     setActiveDeathId(null);
     setPhase('lobby');
   }, [clearTimers]);
+
+  onSaveSlotChangedRef.current = () => {
+    handleConfirmReturnToLobby();
+    const freshSave = loadAnomalyTrainSave();
+    setSave(freshSave);
+    setTrainDeathCount(countTrainDeaths(loadHorrorDeaths()));
+    const freshMinigames = loadPersistedTrainMinigames();
+    setSolvedMinigames(freshMinigames);
+    solvedMinigamesRef.current = freshMinigames;
+    runCoinRewardClaimedRef.current = false;
+    runClearCountedRef.current = false;
+    queuedPostMinigameClueRef.current = null;
+    setEndingCoinsEarned(0);
+    setEndingNewlyUnlocked(false);
+    setToast(null);
+  };
 
   // ---- Start a Carriage Chapter ----
   const enterCarriage = useCallback(

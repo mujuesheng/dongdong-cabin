@@ -303,7 +303,7 @@ function parseJsonSafe<T>(raw: string | undefined): T | undefined {
   if (!raw) return undefined;
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       return parsed as T;
     }
   } catch {
@@ -373,10 +373,16 @@ function buildSummaryFromLive(
 
   const fallbackSpecies = EDITION.isPureGame ? 'fox' : 'dongdong';
   const fallbackCharName = EDITION.isPureGame ? '阿绒' : '东东';
-  const species = character?.species ?? fallbackSpecies;
-  const defaultSpeciesName =
-    DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? fallbackCharName;
-  const charName = character?.nickname?.trim() || defaultSpeciesName;
+  const species =
+    typeof character?.species === 'string' && character.species.trim().length > 0
+      ? character.species
+      : fallbackSpecies;
+  const defaultSpeciesName = Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, species)
+    ? DEFAULT_CHARACTER_NAMES[species as CharacterSpecies]
+    : fallbackCharName;
+  const charName =
+    (typeof character?.nickname === 'string' ? character.nickname.trim() : '') ||
+    defaultSpeciesName;
 
   const honeyCoins = readLiveHoneyCoins(data);
 
@@ -440,15 +446,42 @@ function parseSlotEnvelopeRaw(slotId: SaveSlotId, raw: string | null): StoredSav
         ? env.updatedAt
         : Date.now();
 
-    const rawMeta = env.meta;
-    const character = rawMeta?.character ?? extractCharacterFromData(cleanData);
-    const pet = rawMeta?.pet ?? extractPetFromData(cleanData);
+    const rawMeta =
+      env.meta && typeof env.meta === 'object' && !Array.isArray(env.meta)
+        ? env.meta
+        : undefined;
+    const rawCharacter =
+      rawMeta?.character &&
+      typeof rawMeta.character === 'object' &&
+      !Array.isArray(rawMeta.character)
+        ? rawMeta.character
+        : undefined;
+    const rawPet =
+      rawMeta?.pet && typeof rawMeta.pet === 'object' && !Array.isArray(rawMeta.pet)
+        ? rawMeta.pet
+        : undefined;
+    const character = rawCharacter ?? extractCharacterFromData(cleanData);
+    const pet = rawPet ?? extractPetFromData(cleanData);
     const fallbackSpecies = EDITION.isPureGame ? 'fox' : 'dongdong';
     const fallbackCharName = EDITION.isPureGame ? '阿绒' : '东东';
-    const species = rawMeta?.species || character?.species || fallbackSpecies;
-    const defaultSpeciesName =
-      DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? fallbackCharName;
-    const charName = rawMeta?.charName || character?.nickname?.trim() || defaultSpeciesName;
+    const species =
+      (typeof rawMeta?.species === 'string' && rawMeta.species.trim().length > 0
+        ? rawMeta.species
+        : '') ||
+      (typeof character?.species === 'string' && character.species.trim().length > 0
+        ? character.species
+        : '') ||
+      fallbackSpecies;
+    const defaultSpeciesName = Object.prototype.hasOwnProperty.call(
+      DEFAULT_CHARACTER_NAMES,
+      species
+    )
+      ? DEFAULT_CHARACTER_NAMES[species as CharacterSpecies]
+      : fallbackCharName;
+    const charName =
+      (typeof rawMeta?.charName === 'string' ? rawMeta.charName.trim() : '') ||
+      (typeof character?.nickname === 'string' ? character.nickname.trim() : '') ||
+      defaultSpeciesName;
 
     const meta: SaveSlotSummary = {
       slotId,

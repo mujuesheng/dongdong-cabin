@@ -227,6 +227,42 @@ export interface StoryTheaterSaveState {
 
 const STORY_SAVE_KEY = 'dongdong_story_theater_save_v1';
 
+export const VALID_STORY_BOOK_IDS: ReadonlySet<string> = new Set<StoryBookId>([
+  'gaokao',
+  'zhenjiaqianjin',
+  'moshi',
+]);
+
+function isValidStoryBookId(id: unknown): id is StoryBookId {
+  return typeof id === 'string' && VALID_STORY_BOOK_IDS.has(id);
+}
+
+function sanitizeBookIdList(raw: unknown): StoryBookId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<StoryBookId>();
+  for (const item of raw) {
+    if (isValidStoryBookId(item)) {
+      seen.add(item);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeNonEmptyStringList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim().length > 0) {
+      seen.add(item.trim());
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeCheckpointAct(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
 export const DEFAULT_STORY_SAVE: StoryTheaterSaveState = {
   clearedBooks: [],
   rewardClaimedBooks: [],
@@ -249,28 +285,53 @@ export function loadStoryTheaterSave(): StoryTheaterSaveState {
     const raw = localStorage.getItem(STORY_SAVE_KEY);
     if (!raw) return structuredClone(DEFAULT_STORY_SAVE);
     const parsed = JSON.parse(raw) as Partial<StoryTheaterSaveState> | null;
-    if (!parsed || typeof parsed !== 'object') return structuredClone(DEFAULT_STORY_SAVE);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return structuredClone(DEFAULT_STORY_SAVE);
+    }
+    const rawDeaths =
+      parsed.discoveredDeaths &&
+      typeof parsed.discoveredDeaths === 'object' &&
+      !Array.isArray(parsed.discoveredDeaths)
+        ? parsed.discoveredDeaths
+        : undefined;
+    const rawCheckpoints =
+      parsed.checkpointAct &&
+      typeof parsed.checkpointAct === 'object' &&
+      !Array.isArray(parsed.checkpointAct)
+        ? parsed.checkpointAct
+        : undefined;
     return {
-      clearedBooks: Array.isArray(parsed.clearedBooks) ? (parsed.clearedBooks as StoryBookId[]) : [],
-      rewardClaimedBooks: Array.isArray(parsed.rewardClaimedBooks)
-        ? (parsed.rewardClaimedBooks as StoryBookId[])
-        : [],
-      climaxRewardBookIds: Array.isArray(parsed.climaxRewardBookIds)
-        ? parsed.climaxRewardBookIds.filter((id): id is string => typeof id === 'string')
-        : [],
-      unlockedTrophies: Array.isArray(parsed.unlockedTrophies) ? parsed.unlockedTrophies : [],
+      clearedBooks: sanitizeBookIdList(parsed.clearedBooks),
+      rewardClaimedBooks: sanitizeBookIdList(parsed.rewardClaimedBooks),
+      climaxRewardBookIds: sanitizeBookIdList(parsed.climaxRewardBookIds),
+      unlockedTrophies: sanitizeNonEmptyStringList(parsed.unlockedTrophies),
       discoveredDeaths: {
-        gaokao: Array.isArray(parsed.discoveredDeaths?.gaokao) ? parsed.discoveredDeaths!.gaokao : [],
-        zhenjiaqianjin: Array.isArray(parsed.discoveredDeaths?.zhenjiaqianjin)
-          ? parsed.discoveredDeaths!.zhenjiaqianjin
-          : [],
-        moshi: Array.isArray(parsed.discoveredDeaths?.moshi) ? parsed.discoveredDeaths!.moshi : [],
+        gaokao:
+          rawDeaths && Object.prototype.hasOwnProperty.call(rawDeaths, 'gaokao')
+            ? sanitizeNonEmptyStringList(rawDeaths.gaokao)
+            : [],
+        zhenjiaqianjin:
+          rawDeaths && Object.prototype.hasOwnProperty.call(rawDeaths, 'zhenjiaqianjin')
+            ? sanitizeNonEmptyStringList(rawDeaths.zhenjiaqianjin)
+            : [],
+        moshi:
+          rawDeaths && Object.prototype.hasOwnProperty.call(rawDeaths, 'moshi')
+            ? sanitizeNonEmptyStringList(rawDeaths.moshi)
+            : [],
       },
       checkpointAct: {
-        gaokao: typeof parsed.checkpointAct?.gaokao === 'number' ? parsed.checkpointAct.gaokao : 0,
+        gaokao:
+          rawCheckpoints && Object.prototype.hasOwnProperty.call(rawCheckpoints, 'gaokao')
+            ? sanitizeCheckpointAct(rawCheckpoints.gaokao)
+            : 0,
         zhenjiaqianjin:
-          typeof parsed.checkpointAct?.zhenjiaqianjin === 'number' ? parsed.checkpointAct.zhenjiaqianjin : 0,
-        moshi: typeof parsed.checkpointAct?.moshi === 'number' ? parsed.checkpointAct.moshi : 0,
+          rawCheckpoints && Object.prototype.hasOwnProperty.call(rawCheckpoints, 'zhenjiaqianjin')
+            ? sanitizeCheckpointAct(rawCheckpoints.zhenjiaqianjin)
+            : 0,
+        moshi:
+          rawCheckpoints && Object.prototype.hasOwnProperty.call(rawCheckpoints, 'moshi')
+            ? sanitizeCheckpointAct(rawCheckpoints.moshi)
+            : 0,
       },
     };
   } catch {
@@ -298,15 +359,21 @@ export function recordStoryDeath(bookId: StoryBookId, deathId: string): {
   isNew: boolean;
 } {
   const cur = loadStoryTheaterSave();
-  const list = cur.discoveredDeaths[bookId] ?? [];
-  if (list.includes(deathId)) {
+  if (!isValidStoryBookId(bookId) || typeof deathId !== 'string' || deathId.trim().length === 0) {
+    return { save: cur, isNew: false };
+  }
+  const cleanDeathId = deathId.trim();
+  const list = Object.prototype.hasOwnProperty.call(cur.discoveredDeaths, bookId)
+    ? cur.discoveredDeaths[bookId]
+    : [];
+  if (list.includes(cleanDeathId)) {
     return { save: cur, isNew: false };
   }
   const next: StoryTheaterSaveState = {
     ...cur,
     discoveredDeaths: {
       ...cur.discoveredDeaths,
-      [bookId]: [...list, deathId],
+      [bookId]: [...list, cleanDeathId],
     },
   };
   saveStoryTheaterSave(next);
@@ -315,11 +382,18 @@ export function recordStoryDeath(bookId: StoryBookId, deathId: string): {
 
 export function saveStoryCheckpoint(bookId: StoryBookId, actIndex: number): StoryTheaterSaveState {
   const cur = loadStoryTheaterSave();
+  if (!isValidStoryBookId(bookId)) {
+    return cur;
+  }
+  const safeActIndex = sanitizeCheckpointAct(actIndex);
+  const prevAct = Object.prototype.hasOwnProperty.call(cur.checkpointAct, bookId)
+    ? sanitizeCheckpointAct(cur.checkpointAct[bookId])
+    : 0;
   const next: StoryTheaterSaveState = {
     ...cur,
     checkpointAct: {
       ...cur.checkpointAct,
-      [bookId]: Math.max(cur.checkpointAct[bookId] ?? 0, actIndex),
+      [bookId]: Math.max(prevAct, safeActIndex),
     },
   };
   return saveStoryTheaterSave(next);
@@ -332,6 +406,9 @@ export function recordStoryClimaxReward(bookId: StoryBookId): {
   persisted: boolean;
 } {
   const cur = loadStoryTheaterSave();
+  if (!isValidStoryBookId(bookId)) {
+    return { save: cur, prev: cur, newlyClaimed: false, persisted: false };
+  }
   const claimed = Array.isArray(cur.climaxRewardBookIds) ? cur.climaxRewardBookIds : [];
   if (claimed.includes(bookId)) {
     return { save: cur, prev: cur, newlyClaimed: false, persisted: true };
@@ -356,17 +433,23 @@ export function recordStoryClear(book: StoryBookDef): {
   persisted: boolean;
 } {
   const cur = loadStoryTheaterSave();
+  if (!book || !isValidStoryBookId(book.id)) {
+    return { save: cur, prev: cur, firstClear: false, persisted: false };
+  }
   const wouldBeFirstClear = !cur.rewardClaimedBooks.includes(book.id);
+  const trophyId = typeof book.trophyId === 'string' ? book.trophyId.trim() : '';
+  const actCount = Array.isArray(book.acts) ? book.acts.length : 0;
   const next: StoryTheaterSaveState = {
     ...cur,
     clearedBooks: cur.clearedBooks.includes(book.id) ? cur.clearedBooks : [...cur.clearedBooks, book.id],
     rewardClaimedBooks: wouldBeFirstClear ? [...cur.rewardClaimedBooks, book.id] : cur.rewardClaimedBooks,
-    unlockedTrophies: cur.unlockedTrophies.includes(book.trophyId)
-      ? cur.unlockedTrophies
-      : [...cur.unlockedTrophies, book.trophyId],
+    unlockedTrophies:
+      trophyId && !cur.unlockedTrophies.includes(trophyId)
+        ? [...cur.unlockedTrophies, trophyId]
+        : cur.unlockedTrophies,
     checkpointAct: {
       ...cur.checkpointAct,
-      [book.id]: Math.max(0, book.acts.length - 1),
+      [book.id]: Math.max(0, actCount - 1),
     },
   };
   const persisted = trySaveStoryTheaterSave(next);

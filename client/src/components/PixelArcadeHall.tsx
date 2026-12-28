@@ -553,7 +553,7 @@ export function PixelArcadeHall({
     (Boolean(pickerStation) && isCompactPickerViewport()) ||
     (typeof document !== 'undefined' &&
       (document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasVisibleDialog())) ||
+        hasVisibleDialog('[data-arcade-inline-dialog]'))) ||
     getActiveStoryCutscene().active;
 
   const handleStationClick = (station: ArcadeStationDef, immediate = false) => {
@@ -896,7 +896,7 @@ export function PixelArcadeHall({
         (Boolean(s.pickerStation) && isCompactPickerViewport()) ||
         (typeof document !== 'undefined' &&
           (document.documentElement.dataset.titleScreenOpen === 'true' ||
-            hasCachedVisibleDialog())) ||
+            hasCachedVisibleDialog({ excludeSelector: '[data-arcade-inline-dialog]' }))) ||
         getActiveStoryCutscene().active;
 
       if (overlayLocked) {

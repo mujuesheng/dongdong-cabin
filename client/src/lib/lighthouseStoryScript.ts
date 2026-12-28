@@ -185,6 +185,32 @@ const VALID_FLOOR_IDS: ReadonlySet<LighthouseFloorId> = new Set([
   'lantern_deck',
 ]);
 
+function sanitizeLighthouseClues(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_LIGHTHOUSE_CLUE_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeLighthouseFloors(raw: unknown): LighthouseFloorId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<LighthouseFloorId>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_FLOOR_IDS.has(v as LighthouseFloorId)) {
+      seen.add(v as LighthouseFloorId);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeLighthouseClearCount(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
 export function loadLighthouseMysterySave(): LighthouseMysterySave {
   if (typeof window === 'undefined') {
     return { ...DEFAULT_LIGHTHOUSE_SAVE, discoveredClues: [], visitedFloors: [] };
@@ -195,25 +221,15 @@ export function loadLighthouseMysterySave(): LighthouseMysterySave {
       return { ...DEFAULT_LIGHTHOUSE_SAVE, discoveredClues: [], visitedFloors: [] };
     }
     const parsed = JSON.parse(raw) as Partial<LighthouseMysterySave> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { ...DEFAULT_LIGHTHOUSE_SAVE, discoveredClues: [], visitedFloors: [] };
     }
-    const discoveredClues = Array.isArray(parsed.discoveredClues)
-      ? parsed.discoveredClues.filter((v): v is string => typeof v === 'string')
-      : [];
-    const visitedFloors = Array.isArray(parsed.visitedFloors)
-      ? parsed.visitedFloors.filter(
-          (v): v is LighthouseFloorId =>
-            typeof v === 'string' && VALID_FLOOR_IDS.has(v as LighthouseFloorId)
-        )
-      : [];
+    const discoveredClues = sanitizeLighthouseClues(parsed.discoveredClues);
+    const visitedFloors = sanitizeLighthouseFloors(parsed.visitedFloors);
     return {
       cleared: Boolean(parsed.cleared),
       firstClearRewarded: Boolean(parsed.firstClearRewarded),
-      clearCount:
-        typeof parsed.clearCount === 'number' && Number.isFinite(parsed.clearCount)
-          ? Math.max(0, Math.floor(parsed.clearCount))
-          : 0,
+      clearCount: sanitizeLighthouseClearCount(parsed.clearCount),
       discoveredClues,
       visitedFloors,
       lastClearedAt: typeof parsed.lastClearedAt === 'string' ? parsed.lastClearedAt : undefined,
@@ -224,15 +240,21 @@ export function loadLighthouseMysterySave(): LighthouseMysterySave {
 }
 
 export function saveLighthouseMysterySave(next: LighthouseMysterySave): LighthouseMysterySave {
+  const sanitized: LighthouseMysterySave = {
+    ...next,
+    clearCount: sanitizeLighthouseClearCount(next.clearCount),
+    discoveredClues: sanitizeLighthouseClues(next.discoveredClues),
+    visitedFloors: sanitizeLighthouseFloors(next.visitedFloors),
+  };
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(LIGHTHOUSE_SAVE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(LIGHTHOUSE_SAVE_KEY, JSON.stringify(sanitized));
       window.dispatchEvent(new Event('dongdong:lighthouse-mystery-changed'));
     } catch {
       // Ignore storage quota or private-mode errors
     }
   }
-  return next;
+  return sanitized;
 }
 
 export function isLighthouseMysteryCleared(): boolean {
@@ -241,6 +263,7 @@ export function isLighthouseMysteryCleared(): boolean {
 
 export function recordLighthouseClueFound(clueId: string): LighthouseMysterySave {
   const cur = loadLighthouseMysterySave();
+  if (typeof clueId !== 'string' || !VALID_LIGHTHOUSE_CLUE_IDS.has(clueId)) return cur;
   if (cur.discoveredClues.includes(clueId)) return cur;
   return saveLighthouseMysterySave({
     ...cur,
@@ -250,6 +273,7 @@ export function recordLighthouseClueFound(clueId: string): LighthouseMysterySave
 
 export function recordLighthouseFloorVisited(floorId: LighthouseFloorId): LighthouseMysterySave {
   const cur = loadLighthouseMysterySave();
+  if (typeof floorId !== 'string' || !VALID_FLOOR_IDS.has(floorId)) return cur;
   if (cur.visitedFloors.includes(floorId)) return cur;
   return saveLighthouseMysterySave({
     ...cur,
@@ -762,6 +786,10 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
     ],
   },
 ];
+
+const VALID_LIGHTHOUSE_CLUE_IDS: ReadonlySet<string> = new Set(
+  LIGHTHOUSE_CLUES.map((c) => c.id)
+);
 
 // ============================================================================
 // ACT 3 Mini-Game ① (`lighthouse_clockwork`) Pre- & Post-Bombshell Cutscenes

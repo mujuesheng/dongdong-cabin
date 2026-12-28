@@ -362,6 +362,7 @@ class GamepadEngine {
   private suppressedUntilRelease = new Set<number>();
   private suppressedActionsUntilRelease = new Set<GamepadButtonAction>();
   private suppressEdgesOnNextResume = false;
+  private suppressSynthEdgesOnNextResume = false;
 
   private lastConnected = false;
   private lastConnectedPadName = '';
@@ -444,6 +445,7 @@ class GamepadEngine {
       this.suppressedUntilRelease.clear();
       this.suppressedActionsUntilRelease.clear();
       this.suppressEdgesOnNextResume = false;
+      this.suppressSynthEdgesOnNextResume = false;
       if (connected) {
         this.lastConnectedPadName = padName;
         this.lastConnectedPadIndex = padIndex;
@@ -485,6 +487,7 @@ class GamepadEngine {
       this.suppressedUntilRelease.clear();
       this.suppressedActionsUntilRelease.clear();
       this.suppressEdgesOnNextResume = false;
+      this.suppressSynthEdgesOnNextResume = false;
       if (this.synthStarted) {
         this.startSynthLoopIfNeeded();
       }
@@ -592,6 +595,32 @@ class GamepadEngine {
     }
   }
 
+  private suppressCurrentlyPressedRawButtons(fallbackPad?: Gamepad | null): void {
+    const pads: Gamepad[] = [];
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+      try {
+        for (const p of Array.from(navigator.getGamepads() ?? [])) {
+          if (p && p.connected) {
+            pads.push(p);
+          }
+        }
+      } catch {
+        // fall back to fallbackPad below
+      }
+    }
+    if (pads.length === 0 && fallbackPad) {
+      pads.push(fallbackPad);
+    }
+    for (const p of pads) {
+      const btnCount = Math.max(16, p.buttons?.length ?? 0);
+      for (let i = 0; i < btnCount; i++) {
+        if (isRawButtonDown(p, i)) {
+          this.suppressedUntilRelease.add(i);
+        }
+      }
+    }
+  }
+
   private handleWindowBlur = (): void => {
     this.releaseAllSynthKeys();
     const pad = readNativeGamepad();
@@ -603,6 +632,7 @@ class GamepadEngine {
       }
     }
     this.suppressEdgesOnNextResume = true;
+    this.suppressSynthEdgesOnNextResume = true;
     if (this.latestSnapshot.connected) {
       this.emitDisconnectedIdleSnapshot();
     } else {
@@ -613,10 +643,10 @@ class GamepadEngine {
 
   private handleVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
-    if (document.visibilityState !== 'visible') {
+    if (document.hidden || document.visibilityState !== 'visible') {
       this.releaseAllSynthKeys();
-      this.suppressedUntilRelease.clear();
       this.suppressEdgesOnNextResume = true;
+      this.suppressSynthEdgesOnNextResume = true;
       if (this.latestSnapshot.connected) {
         this.emitDisconnectedIdleSnapshot();
       } else {
@@ -680,6 +710,7 @@ class GamepadEngine {
     if (!pad) {
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
+      this.suppressSynthEdgesOnNextResume = false;
       const info = this.resolveCurrentConnection();
       if (!info.connected) {
         this.checkConnectionTransition(false, this.lastConnectedPadName, null);
@@ -710,6 +741,11 @@ class GamepadEngine {
         this.synthRafId = window.requestAnimationFrame(this.synthTick);
       }
       return;
+    }
+
+    if (this.suppressSynthEdgesOnNextResume) {
+      this.suppressSynthEdgesOnNextResume = false;
+      this.suppressCurrentlyPressedRawButtons(pad);
     }
 
     for (const idx of Array.from(this.suppressedUntilRelease)) {
@@ -837,6 +873,7 @@ class GamepadEngine {
     this.stopSynthLoop();
     this.releaseAllSynthKeys();
     this.suppressedUntilRelease.clear();
+    this.suppressSynthEdgesOnNextResume = false;
 
     this.syncWatchers();
   }
@@ -1083,6 +1120,7 @@ class GamepadEngine {
       this.stopSynthLoop();
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
+      this.suppressSynthEdgesOnNextResume = false;
     }
     const info = this.resolveCurrentConnection();
     if (info.connected) {

@@ -523,6 +523,13 @@ export interface DungeonLifetimeTelemetry {
   byClass: Record<string, DungeonClassMasteryStat>;
 }
 
+const DANGEROUS_CLASS_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+]);
+
 /**
  * Pure, Node-testable lifetime and per-class mastery telemetry aggregator
  * derived strictly from DungeonClearRecord entries (zero schema migration).
@@ -538,7 +545,7 @@ export function computeDungeonLifetimeTelemetry(
   let bestOverallGrade: DungeonRunGradeTier | null = null;
   let bestOverallGradeRank = 0;
   let fastestOverallMs: number | null = null;
-  const byClass: Record<string, DungeonClassMasteryStat> = {};
+  const byClass: Record<string, DungeonClassMasteryStat> = Object.create(null);
 
   for (const rec of source) {
     if (!rec || typeof rec !== 'object') continue;
@@ -576,16 +583,19 @@ export function computeDungeonLifetimeTelemetry(
         ? Math.max(0, Math.floor(rec.maxCombo))
         : 0;
 
-    const classId =
+    const rawClassId =
       typeof rec.classId === 'string' && rec.classId.trim().length > 0
         ? rec.classId.trim()
         : 'unknown';
+    const classId = DANGEROUS_CLASS_KEYS.has(rawClassId) ? 'unknown' : rawClassId;
     const className =
       typeof rec.className === 'string' && rec.className.trim().length > 0
         ? rec.className.trim()
         : classId;
 
-    let stat = byClass[classId];
+    let stat = Object.prototype.hasOwnProperty.call(byClass, classId)
+      ? byClass[classId]
+      : undefined;
     if (!stat) {
       stat = {
         classId,

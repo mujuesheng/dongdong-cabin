@@ -37,7 +37,12 @@ import {
   hash2d,
 } from './pixelRenderer';
 import { getAchievementSummary } from './townAchievements';
-import { getTownHoneyCoins } from './townEconomy';
+import {
+  getCanonicalUniqueFishCount,
+  getCanonicalUniqueGachaCount,
+  getTownHoneyCoins,
+  loadTownMeta,
+} from './townEconomy';
 import { getEquippedTitle, type PassportTitleDef } from './townPassport';
 import { getFriendBondSummary } from './friendBonding';
 
@@ -48,7 +53,6 @@ const FRIEND_BONDING_KEY = 'dongdong_friend_bonding_v1';
 const ENDLESS_BEST_FLOOR_KEY = 'dongdong_endless_tower_best_v1';
 const BOSS_RUSH_CLEARS_KEY = 'dongdong_boss_rush_clears_v1';
 const HOLLOW_SAVE_KEY = 'dongdong_hollow_save_v1';
-const TOWN_META_KEY = 'dongdong_town_meta_v1';
 const FARM_SAVE_KEY = 'dongdong_farm_v1';
 const PET_BOND_KEY = 'dongdong_pet_bond_v1';
 
@@ -228,29 +232,27 @@ function readTownLifeExtra(): TownLifeExtraSnapshot {
   let farmHarvests = 0;
   let petBondLv = 1;
 
-  const meta = safeJsonParse(safeGetItem(TOWN_META_KEY)) as Record<string, unknown> | null;
-  if (meta && typeof meta === 'object') {
-    if (meta.caughtFish && typeof meta.caughtFish === 'object') {
-      uniqueFish = Object.values(meta.caughtFish as Record<string, unknown>).filter(
-        (v) => asNonNegInt(v) > 0
-      ).length;
-    }
-    if (meta.gachaOwned && typeof meta.gachaOwned === 'object') {
-      uniqueGacha = Object.values(meta.gachaOwned as Record<string, unknown>).filter(
-        (v) => asNonNegInt(v) > 0
-      ).length;
-    }
-    farmHarvests = Math.max(farmHarvests, asNonNegInt(meta.farmHarvests));
+  try {
+    const townMeta = loadTownMeta();
+    uniqueFish = getCanonicalUniqueFishCount(townMeta);
+    uniqueGacha = getCanonicalUniqueGachaCount(townMeta);
+    farmHarvests = Math.max(farmHarvests, asNonNegInt(townMeta.farmHarvests));
+  } catch {
+    // Keep clean defaults
   }
 
-  const farm = safeJsonParse(safeGetItem(FARM_SAVE_KEY)) as Record<string, unknown> | null;
-  if (farm && typeof farm === 'object') {
-    farmHarvests = Math.max(farmHarvests, asNonNegInt(farm.totalHarvested));
+  const farm = safeJsonParse(safeGetItem(FARM_SAVE_KEY));
+  if (farm && typeof farm === 'object' && !Array.isArray(farm)) {
+    farmHarvests = Math.max(
+      farmHarvests,
+      asNonNegInt((farm as Record<string, unknown>).totalHarvested)
+    );
   }
 
-  const petBond = safeJsonParse(safeGetItem(PET_BOND_KEY)) as Record<string, unknown> | null;
-  if (petBond && typeof petBond === 'object') {
-    petBondLv = Math.max(1, asNonNegInt(petBond.level) || 1);
+  const petBond = safeJsonParse(safeGetItem(PET_BOND_KEY));
+  if (petBond && typeof petBond === 'object' && !Array.isArray(petBond)) {
+    const rawLv = asNonNegInt((petBond as Record<string, unknown>).level);
+    petBondLv = Math.max(1, Math.min(10, rawLv || 1));
   }
 
   return { uniqueFish, uniqueGacha, farmHarvests, petBondLv };
@@ -262,9 +264,9 @@ function collectHonorCardSnapshot(): HonorCardSnapshot {
     character = loadOrCreateCharacter();
   } catch {
     character = {
-      nickname: '东东',
+      nickname: EDITION.isPureGame ? '阿绒' : '东东',
       mode: 'procedural',
-      species: 'dongdong',
+      species: EDITION.isPureGame ? 'fox' : 'dongdong',
       hairStyle: 'short',
       hairColor: '#f59e0b',
       skinColor: '#fef3c7',

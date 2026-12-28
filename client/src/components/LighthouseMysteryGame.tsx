@@ -484,6 +484,7 @@ export function LighthouseMysteryGame({
   const cinematicCutsceneTimerRef = useRef<number | null>(null);
   const pendingCinematicCutsceneRef = useRef<'clockwork_post' | 'finale' | null>(null);
   const queuedPostMinigameCutsceneRef = useRef<'clockwork_post' | 'finale' | null>(null);
+  const onSaveSlotChangedRef = useRef<() => void>(() => {});
   const hintPulseUntilRef = useRef(0);
   const hintTierRef = useRef<{ key: string; tier: 0 | 1 | 2 }>({
     key: '',
@@ -725,7 +726,12 @@ export function LighthouseMysteryGame({
       syncInstanceAmbientVolume(scaledAmbientVol);
       setInstanceAmbientMuted(ambientSilenced);
     });
+    const onSlotChanged = () => {
+      onSaveSlotChangedRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
       bgmPlayerRef.current?.dispose(0.15);
@@ -865,6 +871,22 @@ export function LighthouseMysteryGame({
     setActiveDeathId(null);
     setPhase('lobby');
   }, [clearTimers]);
+
+  onSaveSlotChangedRef.current = () => {
+    handleConfirmReturnToLobby();
+    const freshSave = loadLighthouseMysterySave();
+    setSave(freshSave);
+    setFoundClues(freshSave.discoveredClues);
+    foundCluesRef.current = freshSave.discoveredClues;
+    const hasPin = freshSave.discoveredClues.includes('counterweight_pin');
+    setGearClutchEngaged(hasPin);
+    gearClutchEngagedRef.current = hasPin;
+    const allDeaths = loadHorrorDeaths();
+    setLighthouseDeathCount(LIGHTHOUSE_DEATH_IDS.filter((id) => allDeaths.includes(id)).length);
+    setEndingCoinsEarned(0);
+    setEndingFirstClear(false);
+    setToast(null);
+  };
 
   // ---- Navigate Freely Between the 4 Vertical Lighthouse Floors ----
   const enterFloor = useCallback(

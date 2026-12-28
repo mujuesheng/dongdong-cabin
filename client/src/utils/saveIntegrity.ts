@@ -27,6 +27,14 @@ const DANGEROUS_KEYS: ReadonlySet<string> = new Set([
 
 const FRIEND_BOND_MAX_XP = 260;
 
+/** Canonical 29-game Arcade Hall roster IDs (kept local for zero-dep Node compatibility). */
+const CANONICAL_ARCADE_IDS: ReadonlySet<string> = new Set([
+  'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
+  'cipher', 'liarsBar', 'landlord', 'pacman', 'minesweeper', 'gomoku', 'furry2048',
+  'neonsnake', 'memory', 'galaga', 'tetris', 'archery', 'monopoly', 'whack',
+  'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
+]);
+
 type CanonicalFriendId =
   | 'dongdong'
   | 'cuicuisha'
@@ -314,7 +322,9 @@ export function findCorruptedJsonEntries(entries: Record<string, string>): strin
     const raw = entries[key];
     if (typeof raw !== 'string') continue;
     const trimmed = raw.trim();
-    const expectedShape = STRUCTURED_SAVE_KEY_SHAPES[key];
+    const expectedShape = Object.prototype.hasOwnProperty.call(STRUCTURED_SAVE_KEY_SHAPES, key)
+      ? STRUCTURED_SAVE_KEY_SHAPES[key]
+      : undefined;
     if (expectedShape) {
       if (trimmed.length === 0) {
         corrupted.push(key);
@@ -445,7 +455,10 @@ export function summarizeSaveEntries(
   if (isPlainRecord(bondParsed)) {
     const maxXpByFriend = new Map<CanonicalFriendId, number>();
     for (const [rawId, progress] of Object.entries(bondParsed)) {
-      const canonical = FRIEND_ALIAS_MAP[rawId.trim().toLowerCase()];
+      const normalizedId = rawId.trim().toLowerCase();
+      const canonical = Object.prototype.hasOwnProperty.call(FRIEND_ALIAS_MAP, normalizedId)
+        ? FRIEND_ALIAS_MAP[normalizedId]
+        : undefined;
       if (!canonical || !isPlainRecord(progress)) continue;
       const xp = toSafeNonNegInt(progress.xp);
       const prev = maxXpByFriend.get(canonical) ?? 0;
@@ -480,11 +493,12 @@ export function summarizeSaveEntries(
     }
   }
 
-  // 6. Arcade Mastery Stars (dongdong_arcade_meta_v1.playedCounts -> 0..3 stars per game)
+  // 6. Arcade Mastery Stars (dongdong_arcade_meta_v1.playedCounts -> 0..3 stars per canonical game)
   let arcadeStars = 0;
   const arcadeParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.ARCADE_META]);
   if (isPlainRecord(arcadeParsed) && isPlainRecord(arcadeParsed.playedCounts)) {
-    for (const rawCount of Object.values(arcadeParsed.playedCounts)) {
+    for (const [gameId, rawCount] of Object.entries(arcadeParsed.playedCounts)) {
+      if (!CANONICAL_ARCADE_IDS.has(gameId)) continue;
       const playCount = toSafeNonNegInt(rawCount);
       if (playCount >= 8) {
         arcadeStars += 3;

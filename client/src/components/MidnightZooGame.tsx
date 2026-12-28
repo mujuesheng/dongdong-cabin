@@ -543,6 +543,7 @@ export function MidnightZooGame({
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
+  const onSaveSlotChangedRef = useRef<() => void>(() => {});
 
   // Live synced refs for 60fps loop
   const phaseRef = useRef<GamePhase>(phase);
@@ -721,7 +722,12 @@ export function MidnightZooGame({
       syncInstanceAmbientVolume(scaledAmbientVol);
       setInstanceAmbientMuted(ambientSilenced);
     });
+    const onSlotChanged = () => {
+      onSaveSlotChangedRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
       resetHorrorChase(liveRef.current.chase, false);
@@ -935,6 +941,29 @@ export function MidnightZooGame({
     setMobileMenuOpen(false);
     setPhase('lobby');
   }, [clearTimers]);
+
+  onSaveSlotChangedRef.current = () => {
+    handleConfirmReturnToLobby();
+    disposeHorrorChaseAudio();
+    const freshSave = loadMidnightZooSave();
+    setSave(freshSave);
+    setSessionClues(freshSave.discoveredClues);
+    sessionCluesRef.current = freshSave.discoveredClues;
+    setSessionTestimonies(freshSave.collectedTestimonies);
+    sessionTestimoniesRef.current = freshSave.collectedTestimonies;
+    const nextSonarOpen = freshSave.discoveredClues.includes('aquarium_log');
+    const nextLionOpen = freshSave.discoveredClues.includes('lion_pedestal_note');
+    setSonarBreakerOpenUI(nextSonarOpen);
+    sonarBreakerOpenRef.current = nextSonarOpen;
+    setLionPedestalOpenUI(nextLionOpen);
+    lionPedestalOpenRef.current = nextLionOpen;
+    const nextMirror = loadMirrorMazeSolved();
+    setMirrorMazeSolved(nextMirror);
+    mirrorMazeSolvedRef.current = nextMirror;
+    setZooDeathCount(countZooDeaths());
+    setEarnedFirstClearCoins(0);
+    setToast(null);
+  };
 
   // ---- Start Story Exploration Run ----
   const startExploration = useCallback(

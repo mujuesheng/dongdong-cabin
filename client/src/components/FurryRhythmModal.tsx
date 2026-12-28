@@ -3514,7 +3514,7 @@ export function FurryRhythmModal({
         className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100"
       >
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="rhythm" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
@@ -3531,8 +3531,8 @@ export function FurryRhythmModal({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="px-plate hidden py-1 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={14} />
               <span>{honeyCoins}</span>
             </div>
@@ -3545,7 +3545,7 @@ export function FurryRhythmModal({
                 if (!mutedRef.current) soundEngine.playClick();
               }}
               title="显示 / 隐藏底部触控轨"
-              className={`px-btn shrink-0 px-2 py-1 text-[11px] ${showTouchPads ? 'px-btn-accent' : ''}`}
+              className={`px-btn hidden shrink-0 px-2 py-1 text-[11px] sm:inline-flex ${showTouchPads ? 'px-btn-accent' : ''}`}
             >
               <span>触控轨</span>
             </button>
@@ -3558,7 +3558,7 @@ export function FurryRhythmModal({
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (P)"
-              className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
+              className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
             >
               {hud.phase === 'paused' ? (
                 <Play className="h-3.5 w-3.5 text-amber-300" />
@@ -3614,11 +3614,13 @@ export function FurryRhythmModal({
                 className="block h-full w-full select-none touch-none"
                 style={{ imageRendering: 'pixelated' }}
               />
+            </div>
+          </div>
 
-              {/* Song Selection Overlay */}
-              {hud.phase === 'select' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3 sm:p-5">
-                  <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-4 sm:p-5">
+          {/* Song Selection Overlay */}
+          {hud.phase === 'select' && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-5">
+              <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-2.5 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
                       <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-fuchsia-200">
@@ -3629,7 +3631,7 @@ export function FurryRhythmModal({
                         选择曲目，开启福瑞音游舞台！
                       </h3>
                     </div>
-                    <div className="text-[11px] text-slate-300 bg-[var(--px-badge-bg)] border-2 border-[var(--px-ink)] px-2.5 py-1.5">
+                    <div className="hidden sm:block text-[11px] text-slate-300 bg-[var(--px-badge-bg)] border-2 border-[var(--px-ink)] px-2.5 py-1.5">
                       <div>
                         键位：<span className="font-mono font-bold text-sky-300">D</span>{' '}
                         <span className="font-mono font-bold text-emerald-300">F</span>{' '}
@@ -3653,7 +3655,7 @@ export function FurryRhythmModal({
                             if (!mutedRef.current) soundEngine.playClick();
                             setSelectedSongId(song.id);
                           }}
-                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-3 text-left transition-all cursor-pointer ${
+                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-2.5 sm:p-3 text-left transition-all cursor-pointer ${
                             isSel
                               ? 'border-yellow-300 shadow-[3px_3px_0_0_#070412] brightness-110'
                               : 'border-[var(--px-ink)] hover:border-slate-400'
@@ -3773,9 +3775,9 @@ export function FurryRhythmModal({
               </div>
             )}
 
-            {/* Pause Overlay */}
-            {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 px-4">
+          {/* Pause Overlay */}
+          {hud.phase === 'paused' && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#090814]/88 px-4">
                 <div className="px-card flex max-w-sm flex-col items-center bg-[#0e0c1d]/95 px-6 py-5 text-center shadow-[4px_4px_0_0_#070412]">
                   <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-5 w-5 text-amber-300" />
@@ -3855,10 +3857,10 @@ export function FurryRhythmModal({
               </div>
             )}
 
-            {/* Results Overlay */}
-            {hud.phase === 'results' && results && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3 sm:p-5">
-                <div className="px-card my-auto w-full max-w-[540px] bg-[#0e0c1d]/95 p-4 sm:p-5">
+          {/* Results Overlay */}
+          {hud.phase === 'results' && results && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-5">
+              <div className="px-card my-auto w-full max-w-[540px] bg-[#0e0c1d]/95 p-3 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -4004,8 +4006,6 @@ export function FurryRhythmModal({
                 </div>
               </div>
             )}
-            </div>
-          </div>
 
           {/* Clickable / Touchable 4-Key Neon Arcade Pads below Canvas (Coarse-Pointer Touch / Manual Toggle Only) */}
           <div

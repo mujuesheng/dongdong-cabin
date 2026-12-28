@@ -266,6 +266,290 @@ function shouldPondNpcBeatProps(
   return true;
 }
 
+type OutdoorPropTargetId =
+  | 'cabin'
+  | 'dailyQuests'
+  | 'sakuraTree'
+  | 'yardBench'
+  | 'yardFountain'
+  | 'yardMonument'
+  | 'yardGarland'
+  | 'pondBench'
+  | 'pondFish'
+  | 'aquarium'
+  | 'barnDoor'
+  | 'windmillDoor'
+  | 'farmBench'
+  | 'farmChicken'
+  | 'farmStatus'
+  | 'stationAgent'
+  | 'stationBench'
+  | 'stationSignboard'
+  | 'stationBell'
+  | 'vending'
+  | 'dockedTrain'
+  | 'onsen'
+  | 'springBench'
+  | 'stargaze'
+  | 'sakuraGazebo'
+  | 'marketRamenDoor'
+  | 'marketKitchen'
+  | 'marketTavernDoor'
+  | 'marketMagicShopDoor'
+  | 'marketFountain'
+  | 'marketDance'
+  | 'marketZoo';
+
+const MARKET_DOOR_COORDS = [
+  { x: 82, y: 248 },
+  { x: 314, y: 246 },
+  { x: 500, y: 246 },
+] as const;
+
+function resolveOutdoorStoryBeacon(
+  currentZone: OutdoorZone,
+  npcs: readonly TownNpcRuntime[],
+  precomputedSpot?: ReturnType<typeof getActiveStoryGroundSpotForZone>
+) {
+  const activeSpot =
+    precomputedSpot !== undefined
+      ? precomputedSpot
+      : getActiveStoryGroundSpotForZone(currentZone);
+  if (!activeSpot) return null;
+  if (currentZone === 'yard' && activeSpot.node.targetNpcIds.includes('dongdong')) {
+    const dongdongNpc = npcs.find((n) => n.id === 'dongdong');
+    if (dongdongNpc) {
+      return {
+        spot: activeSpot,
+        x: dongdongNpc.x,
+        y: dongdongNpc.y,
+        shortLabel: activeSpot.shortLabel,
+        npcNear: true,
+        isCabinDoorProxy: false,
+      };
+    }
+    const cuicuishaNpc = npcs.find((n) => n.id === 'cuicuisha');
+    if (cuicuishaNpc) {
+      return {
+        spot: activeSpot,
+        x: cuicuishaNpc.x,
+        y: cuicuishaNpc.y,
+        shortLabel: activeSpot.shortLabel.includes('东东')
+          ? '小屋庭院 · 脆脆鲨'
+          : activeSpot.shortLabel,
+        npcNear: true,
+        isCabinDoorProxy: false,
+      };
+    }
+    // 东东 & 脆脆鲨 are indoors/absent — anchor cleanly over the cabin front door instead of 阿东 (fox_shopkeeper)
+    return {
+      spot: activeSpot,
+      x: 320,
+      y: 250,
+      shortLabel: activeSpot.shortLabel.includes('东东')
+        ? '敲门唤东东'
+        : activeSpot.shortLabel,
+      npcNear: false,
+      isCabinDoorProxy: true,
+    };
+  }
+  const npcNear = npcs.some(
+    (n) => Math.abs(n.x - activeSpot.x) < 42 && Math.abs(n.y - activeSpot.y) < 32
+  );
+  return {
+    spot: activeSpot,
+    x: activeSpot.x,
+    y: activeSpot.y,
+    shortLabel: activeSpot.shortLabel,
+    npcNear,
+    isCabinDoorProxy: false,
+  };
+}
+
+type OutdoorQuickInteractTarget =
+  | {
+      kind: 'story_beacon';
+      beacon: NonNullable<ReturnType<typeof resolveOutdoorStoryBeacon>>;
+    }
+  | {
+      kind: 'lore_pickup';
+      eggId: string;
+    }
+  | {
+      kind: 'npc';
+      npc: TownNpcRuntime;
+    }
+  | {
+      kind: 'prop';
+      id: OutdoorPropTargetId;
+      cropPlotIndex?: number;
+    };
+
+function resolveOutdoorQuickInteractTarget(params: {
+  zone: OutdoorZone;
+  x: number;
+  y: number;
+  npcs: readonly TownNpcRuntime[];
+  builtProjects: readonly ProsperityProjectId[];
+  crops: readonly number[];
+  trainDocked: boolean;
+  soaking: boolean;
+  hasAquarium: boolean;
+  cutsceneActive: boolean;
+  precomputedStorySpot?: ReturnType<typeof getActiveStoryGroundSpotForZone>;
+}): OutdoorQuickInteractTarget | null {
+  const {
+    zone,
+    x,
+    y,
+    npcs,
+    builtProjects,
+    crops,
+    trainDocked,
+    soaking,
+    hasAquarium,
+    cutsceneActive,
+    precomputedStorySpot,
+  } = params;
+
+  if (cutsceneActive) return null;
+
+  // Priority 1 (<=64px): Active golden [!] ground story spot or uncollected Lore Scroll pickup
+  const resolvedBeacon = resolveOutdoorStoryBeacon(zone, npcs, precomputedStorySpot);
+  if (resolvedBeacon && Math.hypot(x - resolvedBeacon.x, y - resolvedBeacon.y) <= 64) {
+    return { kind: 'story_beacon', beacon: resolvedBeacon };
+  }
+  const lorePickups = getUncollectedLorePickupsForZone(zone);
+  for (const item of lorePickups) {
+    if (Math.hypot(x - item.spot.x, y - item.spot.y) <= 64) {
+      return { kind: 'lore_pickup', eggId: item.egg.id };
+    }
+  }
+
+  // Priority 2 (<=64px): Nearby Town NPC —
+  // EXCEPT in Night Market when a building doorway is within 56px and no farther than the NPC,
+  // and on the Pond wooden pier where pier props win unless an NPC is within 28px and closer than the nearest pier prop!
+  let nearestNpc: TownNpcRuntime | null = null;
+  let nearestNpcDist = Infinity;
+  for (const npc of npcs) {
+    const dist = Math.hypot(npc.x - x, npc.y - y);
+    if (dist <= 64 && dist < nearestNpcDist) {
+      nearestNpcDist = dist;
+      nearestNpc = npc;
+    }
+  }
+  let marketDoorSuppressesNpc = false;
+  if (zone === 'market' && nearestNpc) {
+    let nearestDoorDist = Infinity;
+    for (const door of MARKET_DOOR_COORDS) {
+      const d = Math.hypot(x - door.x, y - door.y);
+      if (d <= 56 && d < nearestDoorDist) {
+        nearestDoorDist = d;
+      }
+    }
+    if (nearestDoorDist <= nearestNpcDist) {
+      marketDoorSuppressesNpc = true;
+    }
+  }
+  if (
+    nearestNpc &&
+    !marketDoorSuppressesNpc &&
+    (zone !== 'pond' || shouldPondNpcBeatProps(x, y, nearestNpcDist))
+  ) {
+    return { kind: 'npc', npc: nearestNpc };
+  }
+
+  // Priority 3 (<=64px): Unified nearest doorway / docked train / outdoor prop competition
+  let bestDist = Infinity;
+  let bestId: OutdoorPropTargetId | null = null;
+  let bestCropPlotIndex: number | undefined;
+  const consider = (id: OutdoorPropTargetId, tx: number, ty: number, maxR = 64) => {
+    const d = Math.hypot(x - tx, y - ty);
+    if (d <= maxR && d < bestDist) {
+      bestDist = d;
+      bestId = id;
+      bestCropPlotIndex = undefined;
+    }
+  };
+
+  if (zone === 'yard') {
+    consider('cabin', 320, 250);
+    consider('dailyQuests', 400, 268);
+    consider('sakuraTree', 506, 238);
+    consider('yardBench', 528, 272);
+    if (builtProjects.includes('golden_fountain')) consider('yardFountain', 140, 282);
+    if (builtProjects.includes('furry_golden_monument')) consider('yardMonument', 544, 282);
+    if (builtProjects.includes('starlight_garland')) {
+      consider('yardGarland', 198, 244, 56);
+      consider('yardGarland', 442, 244, 56);
+    }
+  } else if (zone === 'pond') {
+    consider('pondBench', 414, 265);
+    consider('pondFish', 472, 260);
+    consider('pondFish', 362, 260);
+    if (hasAquarium) consider('aquarium', 192, 288);
+  } else if (zone === 'farm') {
+    consider('barnDoor', 112, 254);
+    consider('windmillDoor', 510, 254);
+    consider('farmBench', 592, 262);
+    consider('farmChicken', 166, 266);
+    let nearPlotIdx = -1;
+    let nearPlotDist = Infinity;
+    let nearRipeIdx = -1;
+    let nearRipeDist = Infinity;
+    for (let idx = 0; idx < crops.length; idx++) {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const d = Math.hypot(x - (243 + col * 78), y - (222 + row * 30));
+      if (d <= 64) {
+        if (crops[idx] >= 2 && d < nearRipeDist) {
+          nearRipeDist = d;
+          nearRipeIdx = idx;
+        }
+        if (d < nearPlotDist) {
+          nearPlotDist = d;
+          nearPlotIdx = idx;
+        }
+      }
+    }
+    if (nearPlotIdx !== -1 && nearPlotDist <= bestDist) {
+      bestDist = nearPlotDist;
+      bestId = 'farmStatus';
+      bestCropPlotIndex = nearRipeIdx !== -1 ? nearRipeIdx : nearPlotIdx;
+    }
+  } else if (zone === 'station') {
+    consider('stationAgent', 236, 254);
+    consider('stationBench', 258, 256);
+    consider('stationSignboard', 279, 250);
+    consider('stationBell', 318, 256);
+    consider('vending', 417, 258);
+    if (trainDocked) consider('dockedTrain', 532, 254);
+  } else if (zone === 'hotspring') {
+    if (soaking || isInsideOnsenPool(x, y)) {
+      bestDist = 0;
+      bestId = 'onsen';
+    } else {
+      consider('onsen', 220, 278);
+      consider('onsen', 332, 266);
+    }
+    consider('springBench', 444, 274);
+    consider('stargaze', 464, 238);
+    if (builtProjects.includes('sakura_gazebo')) {
+      consider('sakuraGazebo', HOTSPRING_GAZEBO_CX, 286, 72);
+    }
+  } else if (zone === 'market') {
+    consider('marketRamenDoor', 82, 248);
+    consider('marketKitchen', 146, 252);
+    consider('marketTavernDoor', 314, 246);
+    consider('marketMagicShopDoor', 500, 246);
+    consider('marketFountain', 378, 294);
+    consider('marketDance', 268, 304);
+    consider('marketZoo', 596, 280);
+  }
+
+  return bestId ? { kind: 'prop', id: bestId, cropPlotIndex: bestCropPlotIndex } : null;
+}
+
 const HOTSPRING_GAZEBO_CX = 550;
 const HOTSPRING_GAZEBO_BASE_Y = 276;
 const HOTSPRING_WITH_GAZEBO_COLLISION: ZoneCollisionMap = {
@@ -1590,6 +1874,7 @@ export function PixelOutdoorWorld({
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [hovered, setHovered] = useState<string | null>(null);
   const [nearbyId, setNearbyId] = useState<string | null>(null);
+  const nearbyIdRef = useRef<string | null>(null);
   const [dialogue, setDialogue] = useState<Dialogue | null>(null);
   const [dialogueTyping, setDialogueTyping] = useState(false);
   const dialogueTypingRef = useRef(false);
@@ -2174,66 +2459,6 @@ export function PixelOutdoorWorld({
     return () => window.removeEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncCutscene);
   }, []);
 
-  const resolveOutdoorStoryBeacon = (
-    currentZone: OutdoorZone,
-    npcs: readonly TownNpcRuntime[],
-    precomputedSpot?: ReturnType<typeof getActiveStoryGroundSpotForZone>
-  ) => {
-    const activeSpot =
-      precomputedSpot !== undefined
-        ? precomputedSpot
-        : getActiveStoryGroundSpotForZone(currentZone);
-    if (!activeSpot) return null;
-    if (currentZone === 'yard' && activeSpot.node.targetNpcIds.includes('dongdong')) {
-      const dongdongNpc = npcs.find((n) => n.id === 'dongdong');
-      if (dongdongNpc) {
-        return {
-          spot: activeSpot,
-          x: dongdongNpc.x,
-          y: dongdongNpc.y,
-          shortLabel: activeSpot.shortLabel,
-          npcNear: true,
-          isCabinDoorProxy: false,
-        };
-      }
-      const cuicuishaNpc = npcs.find((n) => n.id === 'cuicuisha');
-      if (cuicuishaNpc) {
-        return {
-          spot: activeSpot,
-          x: cuicuishaNpc.x,
-          y: cuicuishaNpc.y,
-          shortLabel: activeSpot.shortLabel.includes('东东')
-            ? '小屋庭院 · 脆脆鲨'
-            : activeSpot.shortLabel,
-          npcNear: true,
-          isCabinDoorProxy: false,
-        };
-      }
-      // 东东 & 脆脆鲨 are indoors/absent — anchor cleanly over the cabin front door instead of 阿东 (fox_shopkeeper)
-      return {
-        spot: activeSpot,
-        x: 320,
-        y: 250,
-        shortLabel: activeSpot.shortLabel.includes('东东')
-          ? '敲门唤东东'
-          : activeSpot.shortLabel,
-        npcNear: false,
-        isCabinDoorProxy: true,
-      };
-    }
-    const npcNear = npcs.some(
-      (n) => Math.abs(n.x - activeSpot.x) < 42 && Math.abs(n.y - activeSpot.y) < 32
-    );
-    return {
-      spot: activeSpot,
-      x: activeSpot.x,
-      y: activeSpot.y,
-      shortLabel: activeSpot.shortLabel,
-      npcNear,
-      isCabinDoorProxy: false,
-    };
-  };
-
   const resolveLiftedLoreBaseY = (
     spot: { x: number; y: number },
     npcs: readonly TownNpcRuntime[]
@@ -2399,6 +2624,7 @@ export function PixelOutdoorWorld({
     setFishingModalOpen(false);
     setK404LoungeOpen(false);
     setHovered(null);
+    nearbyIdRef.current = null;
     setNearbyId(null);
     setLockHintToast(null);
     if (zone !== 'station') {
@@ -2872,7 +3098,6 @@ export function PixelOutdoorWorld({
   useEffect(() => {
     let raf = 0;
     let mounted = true;
-    let nearCheckAccum = 0;
     const isLoopPaused = () => {
       const flag = document.documentElement.dataset.titleScreenOpen;
       return (
@@ -3150,87 +3375,24 @@ export function PixelOutdoorWorld({
 
       interactionVfxRef.current.update(dtMs / 1000, activeActionRef.current);
 
-      // Periodic proximity detection for subtle [E] tags on nearby outdoor doors & props
-      nearCheckAccum += dtSec;
-      if (nearCheckAccum >= 0.14) {
-        nearCheckAccum = 0;
-        if (activeCutscene.active) {
-          setNearbyId((prev) => (prev === null ? prev : null));
-        } else {
-        let near: string | null = null;
-        let best = Infinity;
-        const consider = (id: string, x: number, y: number, maxR = 64) => {
-          const d = Math.hypot(av.x - x, av.y - y);
-          if (d <= maxR && d < best) {
-            best = d;
-            near = id;
-          }
-        };
-        if (s.zone === 'yard') {
-          consider('cabin', 320, 250);
-          consider('dailyQuests', 400, 268);
-          consider('sakuraTree', 506, 238);
-          consider('yardBench', 528, 272);
-          if (s.builtProjects.includes('golden_fountain')) consider('yardFountain', 140, 282);
-          if (s.builtProjects.includes('furry_golden_monument')) consider('yardMonument', 544, 282);
-          if (s.builtProjects.includes('starlight_garland')) {
-            consider('yardGarland', 198, 244, 56);
-            consider('yardGarland', 442, 244, 56);
-          }
-        } else if (s.zone === 'pond') {
-          let nearestPondNpcDist = Infinity;
-          for (const npc of npcsRef.current) {
-            const dNpc = Math.hypot(av.x - npc.x, av.y - npc.y);
-            if (dNpc < nearestPondNpcDist) nearestPondNpcDist = dNpc;
-          }
-          // Keep visual [E] badge 100% synced with the [E] interact handler's pier vs. NPC priority rule
-          if (!shouldPondNpcBeatProps(av.x, av.y, nearestPondNpcDist)) {
-            consider('pondBench', 414, 265);
-            consider('pondFish', 472, 260);
-            consider('pondFish', 362, 260);
-            if (s.hasAquarium) consider('aquarium', 192, 288);
-          }
-        } else if (s.zone === 'farm') {
-          consider('barnDoor', 112, 254);
-          consider('windmillDoor', 510, 254);
-          consider('farmBench', 592, 262);
-          consider('farmChicken', 166, 266);
-          for (let idx = 0; idx < s.crops.length; idx++) {
-            const col = idx % 3;
-            const row = Math.floor(idx / 3);
-            consider('farmStatus', 243 + col * 78, 222 + row * 30);
-          }
-        } else if (s.zone === 'station') {
-          consider('stationAgent', 236, 254);
-          consider('stationBench', 258, 256);
-          consider('stationSignboard', 279, 250);
-          consider('stationBell', 318, 256);
-          consider('vending', 417, 258);
-          if (s.trainDocked) consider('dockedTrain', 532, 254);
-        } else if (s.zone === 'hotspring') {
-          if (s.soaking || isInsideOnsenPool(av.x, av.y)) {
-            best = 0;
-            near = 'onsen';
-          } else {
-            consider('onsen', 220, 278);
-            consider('onsen', 332, 266);
-          }
-          consider('springBench', 444, 274);
-          consider('stargaze', 464, 238);
-          if (s.builtProjects.includes('sakura_gazebo')) {
-            consider('sakuraGazebo', HOTSPRING_GAZEBO_CX, 286, 72);
-          }
-        } else if (s.zone === 'market') {
-          consider('marketRamenDoor', 82, 248);
-          consider('marketKitchen', 146, 252);
-          consider('marketTavernDoor', 314, 246);
-          consider('marketMagicShopDoor', 500, 246);
-          consider('marketFountain', 378, 294);
-          consider('marketDance', 268, 304);
-          consider('marketZoo', 596, 280);
-        }
-        setNearbyId((prev) => (prev === near ? prev : near));
-        }
+      // 0ms-latency proximity detection synced 100% with quickInteractRef (shared Priority 1/2/3 resolver)
+      const resolvedTarget = resolveOutdoorQuickInteractTarget({
+        zone: s.zone,
+        x: av.x,
+        y: av.y,
+        npcs: npcsRef.current,
+        builtProjects: s.builtProjects,
+        crops: s.crops,
+        trainDocked: s.trainDocked,
+        soaking: s.soaking,
+        hasAquarium: s.hasAquarium,
+        cutsceneActive: activeCutscene.active,
+        precomputedStorySpot: activeZoneStorySpot,
+      });
+      const near = resolvedTarget?.kind === 'prop' ? resolvedTarget.id : null;
+      if (near !== nearbyIdRef.current) {
+        nearbyIdRef.current = near;
+        setNearbyId(near);
       }
 
       // Edge-of-screen walking between adjacent outdoor zones (defer spawn coordinates until zone swap commits!)
@@ -5264,196 +5426,154 @@ export function PixelOutdoorWorld({
     }
 
     const av = avatarRef.current;
+    const target = resolveOutdoorQuickInteractTarget({
+      zone,
+      x: av.x,
+      y: av.y,
+      npcs: npcsRef.current,
+      builtProjects,
+      crops,
+      trainDocked: trainPhase === 'docked',
+      soaking,
+      hasAquarium: Boolean(onOpenAquarium),
+      cutsceneActive: getActiveStoryCutscene().active,
+    });
+    if (!target) return;
 
-    // Priority 1 (<=64px): Active golden [!] ground story spot (resolved for Yard cabin door / present target) or Lore Scroll pickup
-    const resolvedBeacon = resolveOutdoorStoryBeacon(zone, npcsRef.current);
-    if (
-      resolvedBeacon &&
-      !getActiveStoryCutscene().active &&
-      Math.hypot(av.x - resolvedBeacon.x, av.y - resolvedBeacon.y) <= 64
-    ) {
-      if (resolvedBeacon.spot.gateSatisfied) {
+    if (target.kind === 'story_beacon') {
+      const { beacon } = target;
+      if (beacon.spot.gateSatisfied) {
         soundEngine.playPageTurn();
-        openMainStoryNode(resolvedBeacon.spot.node.id, {
-          xPct: (resolvedBeacon.x / 640) * 100,
-          yPct: (resolvedBeacon.y / 360) * 100,
+        openMainStoryNode(beacon.spot.node.id, {
+          xPct: (beacon.x / 640) * 100,
+          yPct: (beacon.y / 360) * 100,
         });
-      } else if (resolvedBeacon.spot.node.gate.type !== 'none') {
+      } else if (beacon.spot.node.gate.type !== 'none') {
         soundEngine.playClick();
-        triggerMainStoryWayfindZone(resolvedBeacon.spot.node.gate.targetZone);
+        triggerMainStoryWayfindZone(beacon.spot.node.gate.targetZone);
       }
       return;
     }
-    const resolvedBeaconRelocated = Boolean(
-      resolvedBeacon &&
-        (resolvedBeacon.x !== resolvedBeacon.spot.x || resolvedBeacon.y !== resolvedBeacon.spot.y)
-    );
-    if (resolvedBeaconRelocated) {
-      if (!getActiveStoryCutscene().active) {
-        const lorePickups = getUncollectedLorePickupsForZone(zone);
-        for (const item of lorePickups) {
-          if (Math.hypot(av.x - item.spot.x, av.y - item.spot.y) <= 64) {
-            soundEngine.playSecretUnlock();
-            triggerLorePickupInWorld(item.egg.id);
-            return;
-          }
-        }
-      }
-    } else if (tryInteractZoneStoryOrLore(zone, av.x, av.y, 2.0)) {
+
+    if (target.kind === 'lore_pickup') {
+      soundEngine.playSecretUnlock();
+      triggerLorePickupInWorld(target.eggId);
       return;
     }
 
-    // Priority 2 (<=64px): Nearby wandering/standing Town NPC —
-    // EXCEPT in Night Market when standing closer to a building doorway (e.g. 进拉面馆内) than to wandering 叮当,
-    // and on the Pond wooden pier where pier props win unless an NPC is within 28px and closer than the nearest pier prop!
-    let nearestNpc: TownNpcRuntime | null = null;
-    let nearestNpcDist = Infinity;
-    for (const npc of npcsRef.current) {
-      const dist = Math.hypot(npc.x - av.x, npc.y - av.y);
-      if (dist <= 64 && dist < nearestNpcDist) {
-        nearestNpcDist = dist;
-        nearestNpc = npc;
-      }
-    }
-    if (zone === 'market') {
-      const marketDoors: readonly { x: number; y: number; target: WorldZone }[] = [
-        { x: 82, y: 248, target: 'ramen_interior' },
-        { x: 314, y: 246, target: 'tavern_interior' },
-        { x: 500, y: 246, target: 'magic_shop_interior' },
-      ];
-      let nearestDoor: { x: number; y: number; target: WorldZone } | null = null;
-      let nearestDoorDist = 56;
-      for (const door of marketDoors) {
-        const d = Math.hypot(av.x - door.x, av.y - door.y);
-        if (d <= nearestDoorDist) {
-          nearestDoorDist = d;
-          nearestDoor = door;
-        }
-      }
-      if (nearestDoor && (!nearestNpc || nearestDoorDist <= nearestNpcDist)) {
-        clearActiveAction(true);
-        soundEngine.playDoorOpen();
-        onChangeZone(nearestDoor.target);
-        return;
-      }
-    }
-    if (nearestNpc && (zone !== 'pond' || shouldPondNpcBeatProps(av.x, av.y, nearestNpcDist))) {
-      triggerNpcInteraction(nearestNpc);
+    if (target.kind === 'npc') {
+      triggerNpcInteraction(target.npc);
       return;
     }
 
-    // Priority 3 (<=64px): Nearest doorway / docked train / outdoor prop (never blindly teleport or dispatch!)
-    let bestDist = Infinity;
-    let bestTrigger: (() => void) | null = null;
-    const consider = (x: number, y: number, trigger: () => void, maxR = 64) => {
-      const d = Math.hypot(av.x - x, av.y - y);
-      if (d <= maxR && d < bestDist) {
-        bestDist = d;
-        bestTrigger = trigger;
-      }
-    };
-
-    if (zone === 'yard') {
-      consider(320, 250, handleEnterCabin);
-      consider(400, 268, () => handleTapMailbox(false));
-      consider(506, 238, handleShakeYardTree);
-      consider(528, 272, handleSitYardBench);
-      if (builtProjects.includes('golden_fountain')) {
-        consider(140, 282, handleInteractYardFountain);
-      }
-      if (builtProjects.includes('furry_golden_monument')) {
-        consider(544, 282, handleInteractYardMonument);
-      }
-      if (builtProjects.includes('starlight_garland')) {
-        consider(198, 244, handleCycleGarlandMode, 56);
-        consider(442, 244, handleCycleGarlandMode, 56);
-      }
-    } else if (zone === 'pond') {
-      consider(414, 265, handleSitPondDock);
-      consider(472, 260, handleCastFishing);
-      consider(362, 260, handleCastFishing);
-      if (onOpenAquarium) {
-        consider(192, 288, () => {
+    switch (target.id) {
+      case 'cabin':
+        handleEnterCabin();
+        break;
+      case 'dailyQuests':
+        handleTapMailbox(false);
+        break;
+      case 'sakuraTree':
+        handleShakeYardTree();
+        break;
+      case 'yardBench':
+        handleSitYardBench();
+        break;
+      case 'yardFountain':
+        handleInteractYardFountain();
+        break;
+      case 'yardMonument':
+        handleInteractYardMonument();
+        break;
+      case 'yardGarland':
+        handleCycleGarlandMode();
+        break;
+      case 'pondBench':
+        handleSitPondDock();
+        break;
+      case 'pondFish':
+        handleCastFishing();
+        break;
+      case 'aquarium':
+        if (onOpenAquarium) {
           soundEngine.playClick();
           onOpenAquarium();
-        });
-      }
-    } else if (zone === 'farm') {
-      consider(112, 254, handleEnterBarn);
-      consider(510, 254, handleEnterWindmill);
-      consider(592, 262, handleSitFarmBench);
-      consider(166, 266, handlePetFarmChicken);
-      let nearPlotIdx = -1;
-      let nearPlotDist = 64;
-      let nearRipeIdx = -1;
-      let nearRipeDist = 64;
-      for (let idx = 0; idx < crops.length; idx++) {
-        const col = idx % 3;
-        const row = Math.floor(idx / 3);
-        const d = Math.hypot(av.x - (243 + col * 78), av.y - (222 + row * 30));
-        if (d <= 64) {
-          if (crops[idx] >= 2 && d < nearRipeDist) {
-            nearRipeDist = d;
-            nearRipeIdx = idx;
-          }
-          if (d < nearPlotDist) {
-            nearPlotDist = d;
-            nearPlotIdx = idx;
-          }
         }
-      }
-      const chosenPlotIdx = nearRipeIdx !== -1 ? nearRipeIdx : nearPlotIdx;
-      const chosenPlotDist = nearRipeIdx !== -1 ? nearRipeDist : nearPlotDist;
-      if (chosenPlotIdx !== -1 && chosenPlotDist <= bestDist) {
-        bestDist = chosenPlotDist;
-        bestTrigger = () => handleCropClick(chosenPlotIdx);
-      }
-    } else if (zone === 'station') {
-      consider(236, 254, handleVisitStationAgent);
-      consider(258, 256, handleSitStationBench);
-      consider(279, 250, handleToggleStationSignboard);
-      consider(318, 256, handleRingStationBell);
-      consider(417, 258, handleUseVendingMachine);
-      if (trainPhase === 'docked') {
-        consider(532, 254, handleBoardDockedTrain);
-      }
-    } else if (zone === 'hotspring') {
-      if (soaking || isInsideOnsenPool(av.x, av.y)) {
-        bestDist = 0;
-        bestTrigger = handleToggleSoak;
-      } else {
-        consider(220, 278, handleToggleSoak);
-        consider(332, 266, handleToggleSoak);
-      }
-      consider(444, 274, handleSitSpringBench);
-      consider(464, 238, handleStargaze);
-      if (builtProjects.includes('sakura_gazebo')) {
-        consider(HOTSPRING_GAZEBO_CX, 286, handleInteractSakuraGazebo, 72);
-      }
-    } else if (zone === 'market') {
-      consider(82, 248, () => {
+        break;
+      case 'barnDoor':
+        handleEnterBarn();
+        break;
+      case 'windmillDoor':
+        handleEnterWindmill();
+        break;
+      case 'farmBench':
+        handleSitFarmBench();
+        break;
+      case 'farmChicken':
+        handlePetFarmChicken();
+        break;
+      case 'farmStatus':
+        if (target.cropPlotIndex !== undefined && target.cropPlotIndex >= 0) {
+          handleCropClick(target.cropPlotIndex);
+        }
+        break;
+      case 'stationAgent':
+        handleVisitStationAgent();
+        break;
+      case 'stationBench':
+        handleSitStationBench();
+        break;
+      case 'stationSignboard':
+        handleToggleStationSignboard();
+        break;
+      case 'stationBell':
+        handleRingStationBell();
+        break;
+      case 'vending':
+        handleUseVendingMachine();
+        break;
+      case 'dockedTrain':
+        handleBoardDockedTrain();
+        break;
+      case 'onsen':
+        handleToggleSoak();
+        break;
+      case 'springBench':
+        handleSitSpringBench();
+        break;
+      case 'stargaze':
+        handleStargaze();
+        break;
+      case 'sakuraGazebo':
+        handleInteractSakuraGazebo();
+        break;
+      case 'marketRamenDoor':
         clearActiveAction(true);
         soundEngine.playDoorOpen();
         onChangeZone('ramen_interior');
-      });
-      consider(146, 252, handleSipMarketBoba);
-      consider(314, 246, () => {
+        break;
+      case 'marketKitchen':
+        handleSipMarketBoba();
+        break;
+      case 'marketTavernDoor':
         clearActiveAction(true);
         soundEngine.playDoorOpen();
         onChangeZone('tavern_interior');
-      });
-      consider(500, 246, () => {
+        break;
+      case 'marketMagicShopDoor':
         clearActiveAction(true);
         soundEngine.playDoorOpen();
         onChangeZone('magic_shop_interior');
-      });
-      consider(378, 294, handleTossFountainCoin);
-      consider(268, 304, handleMarketLanternDance);
-      consider(596, 280, handleEnterMarketZoo);
-    }
-
-    if (bestTrigger) {
-      (bestTrigger as () => void)();
+        break;
+      case 'marketFountain':
+        handleTossFountainCoin();
+        break;
+      case 'marketDance':
+        handleMarketLanternDance();
+        break;
+      case 'marketZoo':
+        handleEnterMarketZoo();
+        break;
     }
   };
 

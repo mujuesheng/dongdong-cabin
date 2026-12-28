@@ -689,6 +689,7 @@ export function GhostShipMysteryGame({
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
+  const onSaveSlotChangedRef = useRef<() => void>(() => {});
   const hintPulseUntilRef = useRef<number>(0);
   const hintTierRef = useRef<{ key: string; tier: number }>({ key: '', tier: 0 });
 
@@ -930,7 +931,12 @@ export function GhostShipMysteryGame({
       syncInstanceAmbientVolume(scaledAmbientVol);
       setInstanceAmbientMuted(ambientSilenced);
     });
+    const onSlotChanged = () => {
+      onSaveSlotChangedRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
       bgmPlayerRef.current?.dispose(0.15);
@@ -1328,6 +1334,33 @@ export function GhostShipMysteryGame({
     setActiveDeathId(null);
     setPhase('lobby');
   }, [clearTimers]);
+
+  onSaveSlotChangedRef.current = () => {
+    handleConfirmReturnToLobby();
+    const freshSave = loadGhostShipSave();
+    setSave(freshSave);
+    setSessionClues(freshSave.discoveredClues);
+    sessionCluesRef.current = freshSave.discoveredClues;
+    setSessionTestimonies(freshSave.collectedTestimonies);
+    sessionTestimoniesRef.current = freshSave.collectedTestimonies;
+    const nextHelm = Boolean(freshSave.completedMinigames?.includes('ghost_helm_wheel'));
+    const nextAstrolabe = Boolean(freshSave.completedMinigames?.includes('ghost_astrolabe_dial'));
+    const nextBell = Boolean(freshSave.discoveredClues?.includes('pearl_ship_bell'));
+    setHelmCalibrated(nextHelm);
+    helmCalibratedRef.current = nextHelm;
+    setAstrolabeAligned(nextAstrolabe);
+    astrolabeAlignedRef.current = nextAstrolabe;
+    setSailMechanismOpen(nextHelm);
+    sailMechanismOpenRef.current = nextHelm;
+    setBellMechanismPulled(nextBell);
+    bellMechanismPulledRef.current = nextBell;
+    const nextMorse = loadMorseLampSolved();
+    setMorseLampSolved(nextMorse);
+    morseLampSolvedRef.current = nextMorse;
+    setRecordedDeaths(loadHorrorDeaths());
+    setEarnedFirstClearCoins(0);
+    setToast(null);
+  };
 
   // ---- Start Nautical Thriller Run ----
   const startExploration = useCallback(

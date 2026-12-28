@@ -438,12 +438,19 @@ const RELIC_BY_ID: Record<DungeonRelicId, DungeonRelicDef> = DUNGEON_RELICS.redu
     acc[relic.id] = relic;
     return acc;
   },
-  {} as Record<DungeonRelicId, DungeonRelicDef>
+  Object.create(null) as Record<DungeonRelicId, DungeonRelicDef>
 );
 
 const VALID_RELIC_IDS = new Set<string>(DUNGEON_RELICS.map((r) => r.id));
 
 export function getRelicDef(id: DungeonRelicId): DungeonRelicDef {
+  if (
+    typeof id !== 'string' ||
+    !VALID_RELIC_IDS.has(id) ||
+    !Object.prototype.hasOwnProperty.call(RELIC_BY_ID, id)
+  ) {
+    return undefined as unknown as DungeonRelicDef;
+  }
   return RELIC_BY_ID[id];
 }
 
@@ -575,7 +582,7 @@ export function rollRelicChoices(owned: DungeonRelicId[], count = 3): DungeonRel
 export function computeActiveRelicSynergies(
   owned: DungeonRelicId[]
 ): ActiveRelicSynergy[] {
-  const uniqueOwned = new Set<DungeonRelicId>(owned);
+  const uniqueOwned = new Set<DungeonRelicId>(Array.isArray(owned) ? owned : []);
   const counts: Record<RelicSynergyId, number> = {
     flame: 0,
     frost: 0,
@@ -583,6 +590,13 @@ export function computeActiveRelicSynergies(
     astral: 0,
   };
   for (const id of uniqueOwned) {
+    if (
+      typeof id !== 'string' ||
+      !VALID_RELIC_IDS.has(id) ||
+      !Object.prototype.hasOwnProperty.call(RELIC_BY_ID, id)
+    ) {
+      continue;
+    }
     const def = RELIC_BY_ID[id];
     if (def) counts[def.synergy] += 1;
   }

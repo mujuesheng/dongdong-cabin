@@ -1871,13 +1871,18 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
   },
 ] as const;
 
-export const SIDE_QUEST_MAP: Readonly<Record<string, SideQuestDef>> = Object.fromEntries(
-  SIDE_QUESTS.map((q) => [q.id, q]),
+export const SIDE_QUEST_MAP: Readonly<Record<string, SideQuestDef>> = Object.assign(
+  Object.create(null) as Record<string, SideQuestDef>,
+  Object.fromEntries(SIDE_QUESTS.map((q) => [q.id, q])),
 );
 
 const VALID_SIDE_QUEST_ID_SET: ReadonlySet<string> = new Set(SIDE_QUESTS.map((q) => q.id));
+const VALID_KEEPSAKE_NAME_SET: ReadonlySet<string> = new Set(
+  SIDE_QUESTS.map((q) => q.keepsakeName),
+);
 
 export function getSideQuestById(questId: string): SideQuestDef | null {
+  if (typeof questId !== 'string' || !VALID_SIDE_QUEST_ID_SET.has(questId)) return null;
   return SIDE_QUEST_MAP[questId] ?? null;
 }
 
@@ -1898,7 +1903,7 @@ export function loadSideQuestState(): SideQuestSaveState {
     const raw = window.localStorage.getItem(SIDE_QUESTS_STORAGE_KEY);
     if (!raw) return createDefaultSideQuestState();
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return createDefaultSideQuestState();
     }
 
@@ -1913,7 +1918,9 @@ export function loadSideQuestState(): SideQuestSaveState {
 
     const keepsakesSet = new Set<string>(
       Array.isArray(parsed.unlockedKeepsakes)
-        ? parsed.unlockedKeepsakes.filter((k): k is string => typeof k === 'string' && k.length > 0)
+        ? parsed.unlockedKeepsakes.filter(
+            (k): k is string => typeof k === 'string' && VALID_KEEPSAKE_NAME_SET.has(k),
+          )
         : [],
     );
     // Guarantee every completed quest's keepsake is present
@@ -1926,7 +1933,12 @@ export function loadSideQuestState(): SideQuestSaveState {
       version: 1,
       completedIds,
       unlockedKeepsakes: Array.from(keepsakesSet),
-      lastUpdatedAt: typeof parsed.lastUpdatedAt === 'number' ? parsed.lastUpdatedAt : 0,
+      lastUpdatedAt:
+        typeof parsed.lastUpdatedAt === 'number' &&
+        Number.isFinite(parsed.lastUpdatedAt) &&
+        parsed.lastUpdatedAt >= 0
+          ? parsed.lastUpdatedAt
+          : 0,
     };
   } catch {
     return createDefaultSideQuestState();
@@ -1952,6 +1964,9 @@ export function completeSideQuest(questId: SideQuestId): {
   rewardCoinsGranted: number;
   keepsakeName: string;
 } {
+  if (typeof questId !== 'string' || !VALID_SIDE_QUEST_ID_SET.has(questId)) {
+    return { firstClear: false, rewardCoinsGranted: 0, keepsakeName: '' };
+  }
   const quest = SIDE_QUEST_MAP[questId];
   if (!quest) {
     return { firstClear: false, rewardCoinsGranted: 0, keepsakeName: '' };

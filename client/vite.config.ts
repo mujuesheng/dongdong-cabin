@@ -71,6 +71,9 @@ export default defineConfig({
             }
             return undefined;
           }
+          if (norm.endsWith('/src/lib/editionConfig.ts')) {
+            return 'vendor-core';
+          }
           if (
             norm.includes('/src/lib/storyArcs/arc0') ||
             norm.includes('/src/lib/storyArcs/loreCast')

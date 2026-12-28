@@ -88,9 +88,10 @@ export const DUNGEON_BINDINGS: readonly DungeonBindingDef[] = [
   },
 ];
 
-export const BINDING_MAP: Readonly<Record<DungeonBindingId, DungeonBindingDef>> = Object.fromEntries(
-  DUNGEON_BINDINGS.map((b) => [b.id, b])
-) as Record<DungeonBindingId, DungeonBindingDef>;
+export const BINDING_MAP: Readonly<Record<DungeonBindingId, DungeonBindingDef>> = Object.assign(
+  Object.create(null) as Record<DungeonBindingId, DungeonBindingDef>,
+  Object.fromEntries(DUNGEON_BINDINGS.map((b) => [b.id, b]))
+);
 
 export type DungeonBindingPresetId = 'steady' | 'dual_master' | 'radiant_apex';
 
@@ -162,13 +163,16 @@ export function toggleDungeonBinding(
   current: readonly DungeonBindingId[],
   target: DungeonBindingId
 ): DungeonBindingId[] {
+  if (typeof target !== 'string' || !Object.prototype.hasOwnProperty.call(BINDING_MAP, target)) {
+    return normalizeBindings(current);
+  }
   const next = new Set<DungeonBindingId>(current);
   if (next.has(target)) {
     next.delete(target);
   } else {
     next.add(target);
     const def = BINDING_MAP[target];
-    if (def.mutuallyExclusiveWith) {
+    if (def && def.mutuallyExclusiveWith) {
       for (const ex of def.mutuallyExclusiveWith) {
         next.delete(ex);
       }

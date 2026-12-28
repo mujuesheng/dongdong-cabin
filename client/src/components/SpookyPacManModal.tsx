@@ -2900,9 +2900,9 @@ export function SpookyPacManModal({
         className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[920px] text-slate-100"
       >
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="pacman" size={22} className="!h-8 !w-8 shrink-0" />
+            <PixelArcadeCartridgeIcon id="pacman" size={22} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <h2 className="truncate whitespace-nowrap text-sm font-extrabold tracking-wide text-amber-200 sm:text-base">
               光追吃豆人
             </h2>
@@ -2911,8 +2911,8 @@ export function SpookyPacManModal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="px-plate hidden shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={13} />
               <span className="tabular-nums">{honeyCoins}</span>
             </div>
@@ -2937,7 +2937,7 @@ export function SpookyPacManModal({
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (P)"
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
             >
@@ -3009,7 +3009,7 @@ export function SpookyPacManModal({
         </div>
 
         {/* Main 840x560 Ray-Traced Canvas Viewport (Zero-Scroll Proportional Fit in Windowed & Fullscreen!) */}
-        <div className="px-arcade-stage bg-[#04050d] p-1.5 sm:p-2">
+        <div className="px-arcade-stage relative bg-[#04050d] p-1.5 sm:p-2">
           <div
             className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#05060f] shadow-[4px_4px_0_0_#070412]"
             style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as React.CSSProperties}
@@ -3040,10 +3040,11 @@ export function SpookyPacManModal({
                 </span>
               </div>
             )}
+          </div>
 
-            {/* Ready / Start Overlay */}
-            {hud.phase === 'ready' && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 text-center">
+          {/* Ready / Start Overlay */}
+          {hud.phase === 'ready' && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 text-center">
                 <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/95 p-4">
                   <div className="mb-2 flex justify-center">
                     <PixelArcadeCartridgeIcon id="pacman" size={32} />
@@ -3101,9 +3102,9 @@ export function SpookyPacManModal({
               </div>
             )}
 
-            {/* Paused Overlay */}
-            {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3">
+          {/* Paused Overlay */}
+          {hud.phase === 'paused' && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3">
                 <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/96 px-6 py-4 text-center">
                   <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1b1130] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-6 w-6 text-amber-200" />
@@ -3140,9 +3141,9 @@ export function SpookyPacManModal({
               </div>
             )}
 
-            {/* Stage Clear Overlay */}
-            {hud.phase === 'stageClear' && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3">
+          {/* Stage Clear Overlay */}
+          {hud.phase === 'stageClear' && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3">
                 <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-6 py-4 text-center">
                   <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1b1130] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="sparkle" size={28} />
@@ -3176,9 +3177,9 @@ export function SpookyPacManModal({
               </div>
             )}
 
-            {/* Game Over Overlay */}
-            {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3">
+          {/* Game Over Overlay */}
+          {hud.phase === 'gameover' && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3">
                 <div className="px-card my-auto w-full max-w-md bg-[#120b1d]/96 px-5 py-4 text-center">
                   <div className="flex items-center justify-center gap-2.5">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -3267,7 +3268,6 @@ export function SpookyPacManModal({
                 </div>
               </div>
             )}
-          </div>
         </div>
 
         {/* Slim Bottom Controls Bar (D-Pad shown only on touch/small screens so desktop gets full maze!) */}

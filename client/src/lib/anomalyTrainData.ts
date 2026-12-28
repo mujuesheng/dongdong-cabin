@@ -3,6 +3,8 @@
  * Aesthetic: 中式规则怪谈微恐悬疑 — clever rule cross-referencing, atmospheric dread, zero jumpscares.
  */
 
+import { EDITION } from './editionConfig';
+
 export type TrainEndingId = 'dawn' | 'passenger404' | 'conductor';
 export type TrainSkinId = 'normal' | 'k404_express';
 
@@ -169,8 +171,22 @@ const DEFAULT_SAVE: AnomalyTrainSave = {
 };
 
 function clampCarriage(index: number): number {
-  if (!Number.isFinite(index)) return 0;
+  if (typeof index !== 'number' || !Number.isFinite(index)) return 0;
   return Math.max(0, Math.min(5, Math.floor(index)));
+}
+
+function sanitizeSan(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw)
+    ? Math.max(0, Math.min(100, Math.round(raw)))
+    : 0;
+}
+
+function sanitizeNonNegInt(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
+function isValidTrainEndingId(id: unknown): id is TrainEndingId {
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(TRAIN_ENDINGS, id);
 }
 
 let cachedAnomalyTrainRaw: string | null | undefined = undefined;
@@ -205,14 +221,23 @@ export function loadAnomalyTrainSave(): AnomalyTrainSave {
       cachedAnomalyTrainSave = { ...DEFAULT_SAVE, unlockedEndings: [], discoveredAnomalies: [] };
       return cachedAnomalyTrainSave;
     }
-    const parsed = JSON.parse(raw) as Partial<AnomalyTrainSave>;
+    const parsed = JSON.parse(raw) as Partial<AnomalyTrainSave> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      cachedAnomalyTrainRaw = raw;
+      cachedAnomalyTrainSave = { ...DEFAULT_SAVE, unlockedEndings: [], discoveredAnomalies: [] };
+      return cachedAnomalyTrainSave;
+    }
     const validEndings: TrainEndingId[] = Array.isArray(parsed.unlockedEndings)
-      ? parsed.unlockedEndings.filter(
-          (e): e is TrainEndingId => e === 'dawn' || e === 'passenger404' || e === 'conductor'
-        )
+      ? Array.from(new Set(parsed.unlockedEndings.filter(isValidTrainEndingId)))
       : [];
     const validAnomalies: string[] = Array.isArray(parsed.discoveredAnomalies)
-      ? Array.from(new Set(parsed.discoveredAnomalies.filter((s): s is string => typeof s === 'string')))
+      ? Array.from(
+          new Set(
+            parsed.discoveredAnomalies.filter(
+              (s): s is string => typeof s === 'string' && VALID_ANOMALY_IDS.has(s)
+            )
+          )
+        )
       : [];
     const cleared = Boolean(
       parsed.clearedTrueEnding || validEndings.includes('dawn') || validEndings.includes('conductor')
@@ -227,12 +252,12 @@ export function loadAnomalyTrainSave(): AnomalyTrainSave {
     cachedAnomalyTrainSave = {
       clearedTrueEnding: cleared,
       equippedTrainSkin: skin,
-      unlockedEndings: Array.from(new Set(validEndings)),
+      unlockedEndings: validEndings,
       discoveredAnomalies: validAnomalies,
       checkpointCarriage: clampCarriage(parsed.checkpointCarriage ?? 0),
-      bestSan: typeof parsed.bestSan === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.bestSan))) : 0,
-      runsCleared: typeof parsed.runsCleared === 'number' ? Math.max(0, Math.floor(parsed.runsCleared)) : 0,
-      totalRuns: typeof parsed.totalRuns === 'number' ? Math.max(0, Math.floor(parsed.totalRuns)) : 0,
+      bestSan: sanitizeSan(parsed.bestSan),
+      runsCleared: sanitizeNonNegInt(parsed.runsCleared),
+      totalRuns: sanitizeNonNegInt(parsed.totalRuns),
     };
     return cachedAnomalyTrainSave;
   } catch {
@@ -248,12 +273,22 @@ export function saveAnomalyTrainSave(save: AnomalyTrainSave): void {
     clearedTrueEnding: Boolean(save.clearedTrueEnding),
     equippedTrainSkin:
       save.clearedTrueEnding && save.equippedTrainSkin === 'k404_express' ? 'k404_express' : 'normal',
-    unlockedEndings: Array.from(new Set(save.unlockedEndings)),
-    discoveredAnomalies: Array.from(new Set(save.discoveredAnomalies)),
+    unlockedEndings: Array.isArray(save.unlockedEndings)
+      ? Array.from(new Set(save.unlockedEndings.filter(isValidTrainEndingId)))
+      : [],
+    discoveredAnomalies: Array.isArray(save.discoveredAnomalies)
+      ? Array.from(
+          new Set(
+            save.discoveredAnomalies.filter(
+              (s): s is string => typeof s === 'string' && VALID_ANOMALY_IDS.has(s)
+            )
+          )
+        )
+      : [],
     checkpointCarriage: clampCarriage(save.checkpointCarriage),
-    bestSan: Math.max(0, Math.min(100, Math.round(save.bestSan))),
-    runsCleared: Math.max(0, Math.floor(save.runsCleared)),
-    totalRuns: Math.max(0, Math.floor(save.totalRuns)),
+    bestSan: sanitizeSan(save.bestSan),
+    runsCleared: sanitizeNonNegInt(save.runsCleared),
+    totalRuns: sanitizeNonNegInt(save.totalRuns),
   };
   const serialized = JSON.stringify(normalized);
   try {
@@ -294,11 +329,14 @@ export function recordTrainEnding(
   opts?: { skipRunsClearedIncrement?: boolean }
 ): AnomalyTrainSave {
   const current = loadAnomalyTrainSave();
+  if (!isValidTrainEndingId(endingId)) {
+    return current;
+  }
   const ending = TRAIN_ENDINGS[endingId];
   const unlockedEndings = current.unlockedEndings.includes(endingId)
     ? current.unlockedEndings
     : [...current.unlockedEndings, endingId];
-  const clampedSan = Math.max(0, Math.min(100, Math.round(finalSan)));
+  const clampedSan = sanitizeSan(finalSan);
   const clearedTrueEnding = current.clearedTrueEnding || ending.unlocksRailway;
   const updated: AnomalyTrainSave = {
     ...current,
@@ -318,6 +356,7 @@ export function recordTrainEnding(
 
 export function discoverTrainAnomaly(id: string): AnomalyTrainSave {
   const current = loadAnomalyTrainSave();
+  if (typeof id !== 'string' || !VALID_ANOMALY_IDS.has(id)) return current;
   if (current.discoveredAnomalies.includes(id)) return current;
   const updated: AnomalyTrainSave = {
     ...current,
@@ -657,7 +696,7 @@ export const TRAIN_ANOMALIES: TrainAnomalyEntry[] = [
     carriageIndex: 2,
     danger: '低危',
     emoji: '◆',
-    summary: '被塞在爬梯缝隙里的旧硬板纸车票，发站栏印着「东东镇」，到站栏却不断在 404 与晨曦间闪烁。',
+    summary: `被塞在爬梯缝隙里的旧硬板纸车票，发站栏印着「${EDITION.isPureGame ? '绒谷镇' : '东东镇'}」，到站栏却不断在 404 与晨曦间闪烁。`,
     truth: '只有抵达驾驶舱做出正确制动选择，车票的目的地才会彻底定格。',
   },
   // Carriage 3: Washroom Corridor
@@ -763,6 +802,10 @@ export const TRAIN_ANOMALIES: TrainAnomalyEntry[] = [
     truth: '集齐至少 4 份真相笔记后吹响它，清越哨音将净化整列火车，解锁隐藏列车长结局。',
   },
 ];
+
+const VALID_ANOMALY_IDS: ReadonlySet<string> = new Set<string>(
+  TRAIN_ANOMALIES.map((a) => a.id)
+);
 
 // ============================================================================
 // Carriage 5 Cargo Crates Specification

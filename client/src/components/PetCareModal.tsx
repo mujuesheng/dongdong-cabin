@@ -1442,7 +1442,7 @@ export function PetCareModal({
 
           {/* Compact Daily Mood & Town Friend Remark Strip + Tactile Session Care-Streak Counter */}
           <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 !bg-[#fff8e6] px-2 py-1">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-nowrap">
               <span className="hidden shrink-0 items-center gap-1 text-[10px] font-black text-[#754a26] lg:inline-flex">
                 <PixelUiIcon name="mail" size={11} />
                 <span>今日寄语</span>
@@ -1465,7 +1465,7 @@ export function PetCareModal({
               </span>
               <span
                 title={dailyFeature.remark}
-                className="min-w-0 flex-1 truncate text-[10.5px] font-bold text-[#3b210e]"
+                className="basis-full whitespace-normal text-[10.5px] leading-snug font-bold text-[#3b210e] sm:basis-auto sm:min-w-0 sm:flex-1 sm:truncate"
               >
                 “{dailyFeature.remark}”
               </span>
@@ -1648,12 +1648,12 @@ export function PetCareModal({
             <div className="flex min-w-0 flex-col gap-1.5 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5 [[data-px-fullscreen=true]_&]:gap-2.5">
               {/* 4 Interactive Care & Treat Cards */}
               <div className="px-card px-2 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
-                <div className="mb-1 flex items-center justify-between gap-2 [[data-px-fullscreen=true]_&]:mb-1.5">
-                  <h3 className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 [[data-px-fullscreen=true]_&]:mb-1.5">
+                  <h3 className="inline-flex shrink-0 items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
                     <PixelUiIcon name="heart" size={14} />
                     <span>贴心照料与美味零食</span>
                   </h3>
-                  <span className="truncate text-[10px] font-bold tabular-nums text-[#754a26]">
+                  <span className="whitespace-normal text-[10px] font-bold tabular-nums text-[#754a26] sm:truncate">
                     全镇探索 / 钓鱼 / 种田幸运 +{bondBonus.bonusPercent}%
                   </span>
                 </div>
@@ -1824,10 +1824,10 @@ export function PetCareModal({
 
               {/* Kitchen -> Pet Homemade Dish Feeding Cross-Link */}
               <div className="px-card px-2 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
-                <div className="mb-1 flex items-center justify-between gap-1.5 [[data-px-fullscreen=true]_&]:mb-1.5">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 [[data-px-fullscreen=true]_&]:mb-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <PixelUiIcon name="honey" size={14} />
-                    <h3 className="truncate text-xs font-black text-[#3b210e] sm:text-sm">
+                    <h3 className="shrink-0 text-xs font-black text-[#3b210e] sm:text-sm">
                       投喂亲手料理
                     </h3>
                     <span className="px-plate shrink-0 !py-0.5 text-[10px]">
@@ -1840,7 +1840,7 @@ export function PetCareModal({
                       <span>消化中 · {homemadeCooldownSec}s</span>
                     </span>
                   ) : pantryDishes.length > 0 ? (
-                    <span className="truncate text-[10px] font-bold tabular-nums text-[#754a26]">
+                    <span className="whitespace-normal text-[10px] font-bold tabular-nums text-[#754a26] sm:truncate">
                       消耗 1 份食橱库存 · 可投喂 {pantryDishes.length} 道料理（共 {totalPantryPortions} 份）
                     </span>
                   ) : (

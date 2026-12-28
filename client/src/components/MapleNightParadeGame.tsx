@@ -511,6 +511,7 @@ export function MapleNightParadeGame({
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
+  const onSaveSlotChangedRef = useRef<() => void>(() => {});
 
   // Live synced refs for 60fps loop
   const phaseRef = useRef<GamePhase>(phase);
@@ -724,7 +725,12 @@ export function MapleNightParadeGame({
       syncInstanceAmbientVolume(scaledAmbientVol);
       setInstanceAmbientMuted(ambientSilenced);
     });
+    const onSlotChanged = () => {
+      onSaveSlotChangedRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
       bgmPlayerRef.current?.dispose(0.15);
@@ -791,6 +797,25 @@ export function MapleNightParadeGame({
     setSave(loadMapleParadeSave());
     setPhase('lobby');
   }, [clearTimers]);
+
+  onSaveSlotChangedRef.current = () => {
+    handleConfirmReturnToLobby();
+    const freshSave = loadMapleParadeSave();
+    setSave(freshSave);
+    setSessionRules(freshSave.discoveredRules);
+    sessionRulesRef.current = freshSave.discoveredRules;
+    setSessionNotes(freshSave.collectedNotes);
+    sessionNotesRef.current = freshSave.collectedNotes;
+    scrollInspectedRef.current = freshSave.discoveredRules.includes('lantern_count_rule');
+    wagasaInspectedRef.current = freshSave.discoveredRules.includes('red_umbrella_rule');
+    const nextSeal = loadTalismanSealSolved();
+    setTalismanSealSolved(nextSeal);
+    talismanSealSolvedRef.current = nextSeal;
+    talismanRewardClaimedRef.current = nextSeal;
+    setUnlockedDeaths(loadHorrorDeaths());
+    setEarnedFirstClearCoins(0);
+    setToast(null);
+  };
 
   // ---- Apply Beat Choreography & Compute Speech Bubble Anchor ----
   const applyBeatChoreography = useCallback(

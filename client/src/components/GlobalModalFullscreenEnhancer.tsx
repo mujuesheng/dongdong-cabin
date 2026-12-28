@@ -7,8 +7,9 @@ const MAXIMIZE_SVG =
 const MINIMIZE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
 
-const MODAL_OVERLAY_SELECTOR = '.px-modal, [role="dialog"][aria-modal="true"]';
-const TOPMOST_OVERLAY_SELECTOR = '.px-modal, [role="dialog"]';
+const MODAL_OVERLAY_SELECTOR =
+  '.px-modal, [role="dialog"][aria-modal="true"], [role="alertdialog"]';
+const TOPMOST_OVERLAY_SELECTOR = '.px-modal, [role="dialog"], [role="alertdialog"]';
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'area[href]',
@@ -90,6 +91,19 @@ interface StackingLayer {
   z: number;
 }
 
+function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
+  const opacity = Number.parseFloat(style.opacity || '1');
+  return (
+    (Boolean(style.transform) && style.transform !== 'none') ||
+    (Boolean(style.filter) && style.filter !== 'none') ||
+    (Boolean(style.backdropFilter) && style.backdropFilter !== 'none') ||
+    (Boolean(style.perspective) && style.perspective !== 'none') ||
+    style.isolation === 'isolate' ||
+    (Number.isFinite(opacity) && opacity < 1) ||
+    /\b(layout|paint|strict|content)\b/.test(style.contain || '')
+  );
+}
+
 function getStackingChain(el: HTMLElement): StackingLayer[] {
   const chain: StackingLayer[] = [];
   let cur: HTMLElement | null = el;
@@ -105,6 +119,8 @@ function getStackingChain(el: HTMLElement): StackingLayer[] {
       if (Number.isFinite(parsed)) {
         chain.push({ el: cur, z: parsed });
       }
+    } else if (createsNonZIndexStackingContext(style)) {
+      chain.push({ el: cur, z: 0 });
     }
     cur = cur.parentElement;
   }

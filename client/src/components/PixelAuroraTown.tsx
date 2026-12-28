@@ -537,12 +537,14 @@ export function PixelAuroraTown({
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
     window.addEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncStorySpot);
+    window.addEventListener('furrytown:save-slot-changed', syncXiaoYu);
     window.addEventListener('storage', syncStorySpot);
     return () => {
       window.clearInterval(xiaoyuScheduleTimer);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
       window.removeEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncStorySpot);
+      window.removeEventListener('furrytown:save-slot-changed', syncXiaoYu);
       window.removeEventListener('storage', syncStorySpot);
     };
   }, [character.species, skyMode]);
@@ -694,11 +696,39 @@ export function PixelAuroraTown({
     const onVisibility = () => {
       if (!document.hidden) syncProgress();
     };
+    const onSlotChanged = () => {
+      syncProgress();
+      syncGameSettings();
+      auroraStorySpotRef.current = getActiveStoryGroundSpotForZone('aurora');
+      cameoDiscoveredRef.current = {
+        aurora_ramian_snowbowl: isFriendCameoDiscovered('aurora_ramian_snowbowl'),
+        aurora_xiaoyu_starlight: isFriendCameoDiscovered('aurora_xiaoyu_starlight'),
+        aurora_snow_stargaze_trio: isFriendCameoDiscovered('aurora_snow_stargaze_trio'),
+      };
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      keysRef.current.clear();
+      petBubbleRef.current = null;
+      bellRingAtRef.current = null;
+      vfxRef.current.clear();
+      clearPlayerActionRef.current();
+      setToastMsg(null);
+      setActivePanel(null);
+      setSelectedCocoa(null);
+      setNpcQuoteIdx(0);
+      setCameoResult(null);
+    };
     syncProgress();
     syncGameSettings();
     window.addEventListener('dongdong:coins-changed', syncProgress);
     window.addEventListener('dongdong:snowstorm-manor-changed', syncProgress);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('storage', syncProgress);
     window.addEventListener('storage', syncGameSettings);
     window.addEventListener('focus', syncProgress);
@@ -709,12 +739,16 @@ export function PixelAuroraTown({
       window.removeEventListener('dongdong:coins-changed', syncProgress);
       window.removeEventListener('dongdong:snowstorm-manor-changed', syncProgress);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       window.removeEventListener('storage', syncProgress);
       window.removeEventListener('storage', syncGameSettings);
       window.removeEventListener('focus', syncProgress);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
     };
   }, []);
 

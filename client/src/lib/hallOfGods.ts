@@ -57,7 +57,10 @@ const COUNTERPLAY_BY_STYLE: Readonly<Record<BiomeBackdropStyle, string>> = {
   matrix: '顺着时停八边形结界的缺口冲出刀笼，见弹体白闪立即垂直变向躲90°折转，黑洞期反向短冲保位',
 };
 
-const BIOME_TIP_ENTRIES: Record<string, string> = { ...COUNTERPLAY_BY_STYLE };
+const BIOME_TIP_ENTRIES: Record<string, string> = Object.assign(
+  Object.create(null) as Record<string, string>,
+  COUNTERPLAY_BY_STYLE
+);
 for (const biome of DUNGEON_BIOMES) {
   BIOME_TIP_ENTRIES[biome.id] = COUNTERPLAY_BY_STYLE[biome.backdropStyle];
 }
@@ -66,6 +69,7 @@ export const BOSS_COUNTERPLAY_TIPS: Readonly<Record<string, string>> = BIOME_TIP
 
 /** Resolves either a canonical biome.id (e.g. 'secret_matrix') or backdropStyle ('matrix') to its BiomeDef. */
 export function resolveHallOfGodsBiome(biomeIdOrStyle: string): BiomeDef | undefined {
+  if (typeof biomeIdOrStyle !== 'string' || !biomeIdOrStyle) return undefined;
   return DUNGEON_BIOMES.find(
     (b) => b.id === biomeIdOrStyle || b.backdropStyle === biomeIdOrStyle
   );
@@ -76,11 +80,6 @@ export function getHallOfGodsBossScript(biomeIdOrStyle: string): BiomeBossAIScri
   const biome = resolveHallOfGodsBiome(biomeIdOrStyle);
   const style: BiomeBackdropStyle = biome ? biome.backdropStyle : 'forest';
   return BOSS_AI_CATALOG_24[style];
-}
-
-/** Normalizes any biome.id or backdropStyle into the canonical storage key (biome.id). */
-function canonicalizeBiomeId(biomeIdOrStyle: string): string {
-  return resolveHallOfGodsBiome(biomeIdOrStyle)?.id ?? biomeIdOrStyle;
 }
 
 function createEmptyRecord(biomeId: string): HallOfGodsBossRecord {
@@ -151,9 +150,13 @@ export function loadHallOfGodsRecords(): Record<string, HallOfGodsBossRecord> {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const out: Record<string, HallOfGodsBossRecord> = {};
     for (const [key, val] of Object.entries(parsed)) {
-      const canonical = canonicalizeBiomeId(key);
+      const biome = resolveHallOfGodsBiome(key);
+      if (!biome) continue;
+      const canonical = biome.id;
       const next = sanitizeRecord(canonical, val);
-      const existing = out[canonical];
+      const existing = Object.prototype.hasOwnProperty.call(out, canonical)
+        ? out[canonical]
+        : undefined;
       if (!existing) {
         out[canonical] = next;
       } else {
@@ -187,9 +190,13 @@ export function loadHallOfGodsRecords(): Record<string, HallOfGodsBossRecord> {
 }
 
 export function recordHallOfGodsAttempt(biomeId: string): void {
-  const canonical = canonicalizeBiomeId(biomeId);
+  const biome = resolveHallOfGodsBiome(biomeId);
+  if (!biome) return;
+  const canonical = biome.id;
   const all = loadHallOfGodsRecords();
-  const prev = all[canonical] ?? createEmptyRecord(canonical);
+  const prev = Object.prototype.hasOwnProperty.call(all, canonical)
+    ? all[canonical]
+    : createEmptyRecord(canonical);
   all[canonical] = {
     ...prev,
     attempts: prev.attempts + 1,
@@ -202,10 +209,19 @@ export function recordHallOfGodsClear(
   elapsedMs: number,
   bindings: readonly DungeonBindingId[]
 ): { record: HallOfGodsBossRecord; newlyUnlockedTier: HallOfGodsMedal | null } {
-  const canonical = canonicalizeBiomeId(biomeId);
+  const biome = resolveHallOfGodsBiome(biomeId);
+  if (!biome) {
+    return {
+      record: createEmptyRecord(typeof biomeId === 'string' ? biomeId : ''),
+      newlyUnlockedTier: null,
+    };
+  }
+  const canonical = biome.id;
   const rules = resolveBindingRules(bindings);
   const all = loadHallOfGodsRecords();
-  const prev = all[canonical] ?? createEmptyRecord(canonical);
+  const prev = Object.prototype.hasOwnProperty.call(all, canonical)
+    ? all[canonical]
+    : createEmptyRecord(canonical);
   const validElapsed =
     typeof elapsedMs === 'number' && Number.isFinite(elapsedMs) && elapsedMs > 0
       ? Math.max(1, Math.round(elapsedMs))
@@ -257,7 +273,9 @@ export function getHallOfGodsSummary(): HallOfGodsSummary {
   let ascendedCount = 0;
   let radiantCount = 0;
   for (const biome of DUNGEON_BIOMES) {
-    const rec = records[biome.id];
+    const rec = Object.prototype.hasOwnProperty.call(records, biome.id)
+      ? records[biome.id]
+      : undefined;
     if (!rec) continue;
     if (rec.attuned) attunedCount += 1;
     if (rec.ascended) ascendedCount += 1;

@@ -181,6 +181,43 @@ function isValidMinigameKey(v: unknown): v is GhostShipMinigameKey {
   return v === 'ghost_helm_wheel' || v === 'ghost_astrolabe_dial';
 }
 
+function sanitizeGhostShipClues(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_GHOST_SHIP_CLUE_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeGhostShipTestimonies(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_GHOST_SHIP_TESTIMONY_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeGhostShipMinigames(raw: unknown): GhostShipMinigameKey[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<GhostShipMinigameKey>();
+  for (const v of raw) {
+    if (isValidMinigameKey(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeGhostShipClearCount(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
 export function loadGhostShipSave(): GhostShipSave {
   try {
     const raw = localStorage.getItem(GHOST_SHIP_SAVE_KEY);
@@ -193,7 +230,7 @@ export function loadGhostShipSave(): GhostShipSave {
       };
     }
     const parsed = JSON.parse(raw) as Partial<GhostShipSave> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return {
         ...DEFAULT_GHOST_SHIP_SAVE,
         discoveredClues: [],
@@ -204,24 +241,13 @@ export function loadGhostShipSave(): GhostShipSave {
 
     const cleared = Boolean(parsed.cleared);
     const isV2 = parsed.saveVersion === CURRENT_SAVE_VERSION;
-    const completedMinigames = Array.isArray(parsed.completedMinigames)
-      ? parsed.completedMinigames.filter(isValidMinigameKey)
-      : [];
+    const completedMinigames = sanitizeGhostShipMinigames(parsed.completedMinigames);
 
     // Migrate legacy v1 mid-run saves cleanly so players experience the new 5-Act thriller
     // without skipping the two interactive mini-games, while preserving clear & reward status.
-    const discoveredClues =
-      isV2 || cleared
-        ? Array.isArray(parsed.discoveredClues)
-          ? parsed.discoveredClues.filter((v): v is string => typeof v === 'string')
-          : []
-        : [];
+    const discoveredClues = isV2 || cleared ? sanitizeGhostShipClues(parsed.discoveredClues) : [];
     const collectedTestimonies =
-      isV2 || cleared
-        ? Array.isArray(parsed.collectedTestimonies)
-          ? parsed.collectedTestimonies.filter((v): v is string => typeof v === 'string')
-          : []
-        : [];
+      isV2 || cleared ? sanitizeGhostShipTestimonies(parsed.collectedTestimonies) : [];
 
     return {
       saveVersion: CURRENT_SAVE_VERSION,
@@ -233,7 +259,7 @@ export function loadGhostShipSave(): GhostShipSave {
         cleared && !isV2
           ? ['ghost_helm_wheel', 'ghost_astrolabe_dial']
           : completedMinigames,
-      clearCount: typeof parsed.clearCount === 'number' ? Math.max(0, parsed.clearCount) : 0,
+      clearCount: sanitizeGhostShipClearCount(parsed.clearCount),
     };
   } catch {
     return {
@@ -249,7 +275,10 @@ export function saveGhostShipSave(next: GhostShipSave): GhostShipSave {
   const stamped: GhostShipSave = {
     ...next,
     saveVersion: CURRENT_SAVE_VERSION,
-    completedMinigames: next.completedMinigames ?? [],
+    discoveredClues: sanitizeGhostShipClues(next.discoveredClues),
+    collectedTestimonies: sanitizeGhostShipTestimonies(next.collectedTestimonies),
+    completedMinigames: sanitizeGhostShipMinigames(next.completedMinigames),
+    clearCount: sanitizeGhostShipClearCount(next.clearCount),
   };
   try {
     localStorage.setItem(GHOST_SHIP_SAVE_KEY, JSON.stringify(stamped));
@@ -266,6 +295,7 @@ export function isGhostShipCleared(): boolean {
 
 export function recordGhostShipClue(clueId: string): GhostShipSave {
   const cur = loadGhostShipSave();
+  if (typeof clueId !== 'string' || !VALID_GHOST_SHIP_CLUE_IDS.has(clueId)) return cur;
   if (cur.discoveredClues.includes(clueId)) return cur;
   return saveGhostShipSave({
     ...cur,
@@ -275,6 +305,9 @@ export function recordGhostShipClue(clueId: string): GhostShipSave {
 
 export function recordGhostShipTestimony(testimonyId: string): GhostShipSave {
   const cur = loadGhostShipSave();
+  if (typeof testimonyId !== 'string' || !VALID_GHOST_SHIP_TESTIMONY_IDS.has(testimonyId)) {
+    return cur;
+  }
   if (cur.collectedTestimonies.includes(testimonyId)) return cur;
   return saveGhostShipSave({
     ...cur,
@@ -284,6 +317,7 @@ export function recordGhostShipTestimony(testimonyId: string): GhostShipSave {
 
 export function recordGhostShipMinigame(gameId: GhostShipMinigameKey): GhostShipSave {
   const cur = loadGhostShipSave();
+  if (!isValidMinigameKey(gameId)) return cur;
   const prev = cur.completedMinigames ?? [];
   if (prev.includes(gameId)) return cur;
   return saveGhostShipSave({
@@ -465,6 +499,13 @@ export const GHOST_SHIP_CREW_RECORDS: GhostShipCrewRecord[] = [
     testimony: '「冥海有律，背契者必受反噬。那名企图私吞星核的港口特使早被血链拖成了幽灵舰船首像，而血契原卷一直在等真正能撕毁它的人。」',
   },
 ];
+
+const VALID_GHOST_SHIP_CLUE_IDS: ReadonlySet<string> = new Set(
+  GHOST_SHIP_CLUES.map((c) => c.id)
+);
+const VALID_GHOST_SHIP_TESTIMONY_IDS: ReadonlySet<string> = new Set(
+  GHOST_SHIP_CREW_RECORDS.map((c) => c.id)
+);
 
 // ============================================================================
 // Dynamic 5-Act Chapter Progress Resolver

@@ -2091,7 +2091,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-            <div className="px-plate inline-flex shrink-0 items-center gap-1 text-xs text-sky-200 tabular-nums">
+            <div className="px-plate hidden shrink-0 items-center gap-1 text-xs text-sky-200 tabular-nums sm:inline-flex">
               <span>第 {moves.length} 手</span>
             </div>
             <div className="px-plate inline-flex shrink-0 items-center gap-1 text-xs sm:text-sm text-amber-200 tabular-nums">

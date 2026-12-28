@@ -165,6 +165,32 @@ export const DEFAULT_MAPLE_PARADE_SAVE: MapleParadeSave = {
   clearCount: 0,
 };
 
+function sanitizeMapleRules(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_MAPLE_RULE_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeMapleNotes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_MAPLE_NOTE_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeMapleClearCount(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
 export function loadMapleParadeSave(): MapleParadeSave {
   try {
     const raw = localStorage.getItem(MAPLE_PARADE_SAVE_KEY);
@@ -172,19 +198,15 @@ export function loadMapleParadeSave(): MapleParadeSave {
       return { ...DEFAULT_MAPLE_PARADE_SAVE, discoveredRules: [], collectedNotes: [] };
     }
     const parsed = JSON.parse(raw) as Partial<MapleParadeSave> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { ...DEFAULT_MAPLE_PARADE_SAVE, discoveredRules: [], collectedNotes: [] };
     }
     return {
       cleared: Boolean(parsed.cleared),
       rewardClaimed: Boolean(parsed.rewardClaimed),
-      discoveredRules: Array.isArray(parsed.discoveredRules)
-        ? parsed.discoveredRules.filter((v): v is string => typeof v === 'string')
-        : [],
-      collectedNotes: Array.isArray(parsed.collectedNotes)
-        ? parsed.collectedNotes.filter((v): v is string => typeof v === 'string')
-        : [],
-      clearCount: typeof parsed.clearCount === 'number' ? Math.max(0, parsed.clearCount) : 0,
+      discoveredRules: sanitizeMapleRules(parsed.discoveredRules),
+      collectedNotes: sanitizeMapleNotes(parsed.collectedNotes),
+      clearCount: sanitizeMapleClearCount(parsed.clearCount),
     };
   } catch {
     return { ...DEFAULT_MAPLE_PARADE_SAVE, discoveredRules: [], collectedNotes: [] };
@@ -192,13 +214,19 @@ export function loadMapleParadeSave(): MapleParadeSave {
 }
 
 export function saveMapleParadeSave(next: MapleParadeSave): MapleParadeSave {
+  const sanitized: MapleParadeSave = {
+    ...next,
+    discoveredRules: sanitizeMapleRules(next.discoveredRules),
+    collectedNotes: sanitizeMapleNotes(next.collectedNotes),
+    clearCount: sanitizeMapleClearCount(next.clearCount),
+  };
   try {
-    localStorage.setItem(MAPLE_PARADE_SAVE_KEY, JSON.stringify(next));
+    localStorage.setItem(MAPLE_PARADE_SAVE_KEY, JSON.stringify(sanitized));
     window.dispatchEvent(new Event('dongdong:maple-parade-changed'));
   } catch {
     // ignore storage errors
   }
-  return next;
+  return sanitized;
 }
 
 export function isMapleParadeCleared(): boolean {
@@ -207,6 +235,7 @@ export function isMapleParadeCleared(): boolean {
 
 export function recordMapleParadeRule(ruleId: string): MapleParadeSave {
   const cur = loadMapleParadeSave();
+  if (typeof ruleId !== 'string' || !VALID_MAPLE_RULE_IDS.has(ruleId)) return cur;
   if (cur.discoveredRules.includes(ruleId)) return cur;
   return saveMapleParadeSave({
     ...cur,
@@ -216,6 +245,7 @@ export function recordMapleParadeRule(ruleId: string): MapleParadeSave {
 
 export function recordMapleParadeNote(noteId: string): MapleParadeSave {
   const cur = loadMapleParadeSave();
+  if (typeof noteId !== 'string' || !VALID_MAPLE_NOTE_IDS.has(noteId)) return cur;
   if (cur.collectedNotes.includes(noteId)) return cur;
   return saveMapleParadeSave({
     ...cur,
@@ -428,6 +458,13 @@ export const MAPLE_FOLK_NOTES: MapleFolkNoteRecord[] = [
     whisper: '「九十九盏镇魂锚灯锁着赤枫古咒，今晚撕破现世的不是外魔，而是你当年遗留在山里的本影……快随我去重锚归途吧。」',
   },
 ];
+
+const VALID_MAPLE_RULE_IDS: ReadonlySet<string> = new Set(
+  MAPLE_RULES.map((r) => r.id)
+);
+const VALID_MAPLE_NOTE_IDS: ReadonlySet<string> = new Set(
+  MAPLE_FOLK_NOTES.map((n) => n.id)
+);
 
 // ============================================================================
 // ACT 1 OPENING — 红月鸟居与第一百盏无影灯 (6 Intense Beats)

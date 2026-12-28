@@ -666,9 +666,38 @@ export function PixelMapleTown({
     const syncGameSettings = () => {
       weatherParticlesEnabledRef.current = loadGameSettings().weatherParticlesEnabled;
     };
+    const onSlotChanged = () => {
+      onCoinsChanged();
+      syncGameSettings();
+      cameoDiscoveredRef.current = {
+        maple_mingsu_cap: isFriendCameoDiscovered('maple_mingsu_cap'),
+        maple_rfcui_lantern: isFriendCameoDiscovered('maple_rfcui_lantern'),
+        maple_shrine_lantern_tea: isFriendCameoDiscovered('maple_shrine_lantern_tea'),
+      };
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
+      keysRef.current.clear();
+      petBubbleRef.current = null;
+      emaWishAtRef.current = null;
+      vfxRef.current.clear();
+      clearPlayerActionRef.current();
+      setToastMsg(null);
+      setActivePanel(null);
+      setSelectedTaiyaki(null);
+      setSelectedUmbrella(MAPLE_UMBRELLA_WORKS[0]);
+      setNpcQuoteIdx(0);
+      setCameoResult(null);
+    };
     syncGameSettings();
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('focus', onCoinsChanged);
     window.addEventListener('storage', onCoinsChanged);
     window.addEventListener('storage', syncGameSettings);
@@ -677,11 +706,15 @@ export function PixelMapleTown({
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       window.removeEventListener('focus', onCoinsChanged);
       window.removeEventListener('storage', onCoinsChanged);
       window.removeEventListener('storage', syncGameSettings);
       window.clearInterval(interval);
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
     };
   }, []);
 

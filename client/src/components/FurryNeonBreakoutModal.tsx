@@ -3263,9 +3263,9 @@ export function FurryNeonBreakoutModal({
         className="px-modal max-h-[96dvh] w-full max-w-[960px] text-slate-100 h-[min(94dvh,720px)]"
       >
         {/* Top Header */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-7 !w-7 shrink-0" />
+            <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-6 !w-6 shrink-0 sm:!h-7 sm:!w-7" />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               福瑞霓虹像素打砖块
             </h2>
@@ -3277,8 +3277,8 @@ export function FurryNeonBreakoutModal({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="px-plate hidden py-1 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
@@ -3289,7 +3289,7 @@ export function FurryNeonBreakoutModal({
                 togglePause();
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
+              className="px-btn shrink-0 px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40"
               title="暂停 / 继续 (P)"
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -3301,7 +3301,7 @@ export function FurryNeonBreakoutModal({
                 e.currentTarget.blur();
                 startFreshRun(0);
               }}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-3.5 w-3.5" />

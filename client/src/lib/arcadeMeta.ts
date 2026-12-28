@@ -27,6 +27,10 @@ export const CANONICAL_ARCADE_ROSTER_ALL_IDS: readonly string[] = [
   'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
 ];
 
+const CANONICAL_ARCADE_ID_SET: ReadonlySet<string> = new Set<string>(
+  CANONICAL_ARCADE_ROSTER_ALL_IDS
+);
+
 const ARCADE_STUDY_GAME_IDS: ReadonlySet<string> = new Set([
   'gaokao',
   'csquiz',
@@ -126,6 +130,8 @@ function sanitizePlayedCounts(raw: unknown): Record<string, number> {
   const result: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof k !== 'string' || !k) continue;
+    if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
+    if (!CANONICAL_ARCADE_ID_SET.has(k)) continue;
     if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
       result[k] = Math.floor(v);
     }
@@ -140,7 +146,7 @@ function sanitizeRecentGameIds(raw: unknown): string[] {
   for (const item of raw) {
     if (typeof item !== 'string') continue;
     const trimmed = item.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
+    if (!trimmed || !CANONICAL_ARCADE_ID_SET.has(trimmed) || seen.has(trimmed)) continue;
     seen.add(trimmed);
     result.push(trimmed);
     if (result.length >= MAX_RECENT_ARCADE_GAMES) break;
@@ -216,7 +222,7 @@ export function loadArcadeMeta(
     const raw = window.localStorage.getItem(ARCADE_META_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<ArcadeMetaState> | null;
-    if (!parsed || typeof parsed !== 'object') return fallback;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
     return {
       playedCounts: sanitizePlayedCounts(parsed.playedCounts),
       dailyChallenge: normalizeDailyChallenge(parsed.dailyChallenge, allGameIds, today),
@@ -265,9 +271,11 @@ export function recordArcadeGameLaunch(
   const today = getLocalArcadeDateStr();
   const state = loadArcadeMeta(allGameIds, today);
   const safeId = typeof gameId === 'string' ? gameId.trim() : '';
-  if (!safeId) return state;
+  if (!safeId || !CANONICAL_ARCADE_ID_SET.has(safeId)) return state;
 
-  const prevCount = state.playedCounts[safeId] ?? 0;
+  const prevCount = Object.prototype.hasOwnProperty.call(state.playedCounts, safeId)
+    ? state.playedCounts[safeId]
+    : 0;
   const featuredId = state.dailyChallenge.gameId || getDailyFeaturedArcadeId(allGameIds, today);
   const nextRecentGameIds = [
     safeId,
@@ -391,7 +399,9 @@ export function getArcadeHubSummary(
   let totalStars = 0;
 
   for (const id of allGameIds) {
-    const count = state.playedCounts[id] ?? 0;
+    const count = Object.prototype.hasOwnProperty.call(state.playedCounts, id)
+      ? state.playedCounts[id]
+      : 0;
     if (count > 0) {
       playedGames += 1;
       totalLaunches += count;
@@ -452,7 +462,9 @@ export function computeArcadeCareerStats(
   let favoritePlays = 0;
 
   for (const id of uniqueRoster) {
-    const count = playedCounts[id] ?? 0;
+    const count = Object.prototype.hasOwnProperty.call(playedCounts, id)
+      ? playedCounts[id]
+      : 0;
     const tier = getArcadeMasteryTier(count);
     totalStars += tier.stars;
     if (tier.stars >= 3) {

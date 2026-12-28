@@ -472,6 +472,7 @@ export const MAP_MASTERY_FAST_SEC: Readonly<Record<DormMapId, number>> = {
 
 const DEFAULT_PAR_SEC = 135;
 const DEFAULT_FAST_SEC = 160;
+const VALID_DORM_MAP_IDS: ReadonlySet<string> = new Set<string>(DORM_MAPS.map((m) => m.id));
 
 export interface LyingFlatMapMasteryEntry {
   mapId: string;
@@ -569,7 +570,7 @@ function sanitizeMasteryEntry(
   mapId: string,
   raw: unknown
 ): LyingFlatMapMasteryEntry {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createEmptyMasteryEntry(mapId);
   }
   const obj = raw as Record<string, unknown>;
@@ -630,7 +631,7 @@ export function loadLyingFlatMapMastery(): Record<string, LyingFlatMapMasteryEnt
     }
     const obj = parsed as Record<string, unknown>;
     for (const [key, value] of Object.entries(obj)) {
-      if (!key || key.length > 64) continue;
+      if (!VALID_DORM_MAP_IDS.has(key)) continue;
       result[key] = sanitizeMasteryEntry(key, value);
     }
   } catch {
@@ -653,7 +654,7 @@ export function saveLyingFlatMapMastery(
   try {
     const sanitized: Record<string, LyingFlatMapMasteryEntry> = {};
     for (const [key, value] of Object.entries(entries)) {
-      if (!key || key.length > 64) continue;
+      if (!VALID_DORM_MAP_IDS.has(key)) continue;
       sanitized[key] = sanitizeMasteryEntry(key, value);
     }
     storage.setItem(LYING_FLAT_MAP_MASTERY_KEY, JSON.stringify(sanitized));
@@ -669,17 +670,19 @@ export function saveLyingFlatMapMastery(
 export function recordLyingFlatMatchResult(
   params: RecordLyingFlatMatchParams
 ): LyingFlatMapMasteryEntry {
-  const mapId =
-    typeof params.mapId === 'string' && params.mapId.trim().length > 0
-      ? params.mapId.trim()
-      : DORM_MAPS[0].id;
+  const mapId = typeof params.mapId === 'string' ? params.mapId.trim() : '';
+  if (!VALID_DORM_MAP_IDS.has(mapId)) {
+    return createEmptyMasteryEntry(mapId);
+  }
   const safeElapsedSec =
     Number.isFinite(params.elapsedSec) && params.elapsedSec > 0
       ? Math.max(1, Math.round(params.elapsedSec))
       : 0;
 
   const allEntries = loadLyingFlatMapMastery();
-  const prev = allEntries[mapId] ?? createEmptyMasteryEntry(mapId);
+  const prev = Object.prototype.hasOwnProperty.call(allEntries, mapId)
+    ? allEntries[mapId]
+    : createEmptyMasteryEntry(mapId);
 
   const plays = prev.plays + 1;
   const wins = params.won ? prev.wins + 1 : prev.wins;

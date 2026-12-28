@@ -941,8 +941,56 @@ export function PixelSeasideTown({
       );
     };
     const onSeasonChanged = () => setSeason(loadTownSeason());
+    const onSlotChanged = () => {
+      onCoinsChanged();
+      onSeasonChanged();
+      cameoDiscoveredRef.current = {
+        seaside_lingxun_windchime: isFriendCameoDiscovered('seaside_lingxun_windchime'),
+        seaside_xiaoyu_sketch: isFriendCameoDiscovered('seaside_xiaoyu_sketch'),
+        seaside_pier_sunset_banter: isFriendCameoDiscovered('seaside_pier_sunset_banter'),
+      };
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (biteTimerRef.current !== null) {
+        window.clearTimeout(biteTimerRef.current);
+        biteTimerRef.current = null;
+      }
+      if (pendingPanelTimerRef.current !== null) {
+        window.clearTimeout(pendingPanelTimerRef.current);
+        pendingPanelTimerRef.current = null;
+      }
+      if (poolDigTimerRef.current !== null) {
+        window.clearTimeout(poolDigTimerRef.current);
+        poolDigTimerRef.current = null;
+      }
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingCameoRef.current = null;
+      keysRef.current.clear();
+      petBubbleRef.current = null;
+      activeEmoteRef.current = null;
+      vfxRef.current.clear();
+      clearPlayerActionRef.current();
+      setToastMsg(null);
+      setActivePanel(null);
+      setMoreMenuOpen(false);
+      setEmoteBarOpen(false);
+      setK404LoungeOpen(false);
+      setCameoResult(null);
+      setTrainCutscene(null);
+      setDiggingPool(null);
+      setLastTreasure(null);
+      setFishPhase('idle');
+      setHookedFish(null);
+      setLastCatch(null);
+      setSelectedDish(null);
+      setWishBanner(null);
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('storage', onCoinsChanged);
     window.addEventListener('focus', onCoinsChanged);
     const interval = window.setInterval(onCoinsChanged, 2500);
@@ -950,13 +998,26 @@ export function PixelSeasideTown({
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('dongdong:season-changed', onSeasonChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       window.removeEventListener('storage', onCoinsChanged);
       window.removeEventListener('focus', onCoinsChanged);
       window.clearInterval(interval);
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-      if (biteTimerRef.current !== null) window.clearTimeout(biteTimerRef.current);
-      if (pendingPanelTimerRef.current !== null) window.clearTimeout(pendingPanelTimerRef.current);
-      if (poolDigTimerRef.current !== null) window.clearTimeout(poolDigTimerRef.current);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (biteTimerRef.current !== null) {
+        window.clearTimeout(biteTimerRef.current);
+        biteTimerRef.current = null;
+      }
+      if (pendingPanelTimerRef.current !== null) {
+        window.clearTimeout(pendingPanelTimerRef.current);
+        pendingPanelTimerRef.current = null;
+      }
+      if (poolDigTimerRef.current !== null) {
+        window.clearTimeout(poolDigTimerRef.current);
+        poolDigTimerRef.current = null;
+      }
     };
   }, []);
 

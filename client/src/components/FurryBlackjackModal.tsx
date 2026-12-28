@@ -1465,21 +1465,21 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         {/* 1. Cozy Tea-House Top Header Bar                                 */}
         {/* ================================================================ */}
-        <header className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5">
+        <header className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-1.5 sm:px-3.5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="blackjack" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
-              <span className="shrink-0">福瑞幸运 21 点</span>
+              <span className="truncate">福瑞幸运 21 点</span>
               <span className="hidden lg:inline shrink-0 text-xs font-bold opacity-85">
                 · 小镇茶馆牌局
               </span>
             </h2>
           </div>
 
-          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap sm:gap-1.5">
             {/* Consecutive Win Streak Badge */}
             <div
-              className={`px-plate inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-xs font-black whitespace-nowrap ${
+              className={`px-plate hidden shrink-0 items-center gap-1 px-2 py-0.5 text-xs font-black whitespace-nowrap sm:inline-flex ${
                 stats.currentStreak >= 2
                   ? 'border-yellow-300 bg-gradient-to-r from-amber-500/35 via-yellow-400/30 to-amber-500/35 text-yellow-200 shadow-[0_0_0_1px_rgba(253,224,71,0.45)]'
                   : 'text-[#fdba74]/90'
@@ -1503,7 +1503,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               }}
               disabled={isRoundActive}
               title={isRoundActive ? '牌局进行中不可洗牌' : '点击或按 [R] 手动重洗 6 副牌靴'}
-              className={`px-btn shrink-0 px-2 py-1 text-xs disabled:opacity-60 ${reshuffleFlash ? 'px-btn-accent' : ''}`}
+              className={`px-btn hidden shrink-0 px-2 py-1 text-xs disabled:opacity-60 sm:inline-flex ${reshuffleFlash ? 'px-btn-accent' : ''}`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">
@@ -1512,7 +1512,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </button>
 
             {/* Unified Honey Coin Balance Pill */}
-            <div className="px-plate inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-xs text-[#fde047]">
+            <div className="px-plate hidden shrink-0 items-center gap-1 px-2 py-0.5 text-xs text-[#fde047] min-[400px]:inline-flex">
               <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
             </div>

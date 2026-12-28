@@ -167,6 +167,48 @@ export const DEFAULT_SNOWSTORM_MANOR_SAVE: SnowstormManorSave = {
   clearCount: 0,
 };
 
+const VALID_MANOR_MINIGAME_IDS: ReadonlySet<string> = new Set([
+  'manor_radio_tuner',
+  'manor_clock_deduction',
+]);
+
+function sanitizeManorClues(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_MANOR_CLUE_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeManorTestimonies(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_MANOR_TESTIMONY_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeManorMinigames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_MANOR_MINIGAME_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeManorClearCount(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
 export function loadSnowstormManorSave(): SnowstormManorSave {
   try {
     const raw = localStorage.getItem(SNOWSTORM_MANOR_SAVE_KEY);
@@ -179,7 +221,7 @@ export function loadSnowstormManorSave(): SnowstormManorSave {
       };
     }
     const parsed = JSON.parse(raw) as Partial<SnowstormManorSave> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return {
         ...DEFAULT_SNOWSTORM_MANOR_SAVE,
         discoveredClues: [],
@@ -190,16 +232,10 @@ export function loadSnowstormManorSave(): SnowstormManorSave {
     return {
       cleared: Boolean(parsed.cleared),
       rewardClaimed: Boolean(parsed.rewardClaimed),
-      discoveredClues: Array.isArray(parsed.discoveredClues)
-        ? parsed.discoveredClues.filter((v): v is string => typeof v === 'string')
-        : [],
-      collectedTestimonies: Array.isArray(parsed.collectedTestimonies)
-        ? parsed.collectedTestimonies.filter((v): v is string => typeof v === 'string')
-        : [],
-      completedMinigames: Array.isArray(parsed.completedMinigames)
-        ? parsed.completedMinigames.filter((v): v is string => typeof v === 'string')
-        : [],
-      clearCount: typeof parsed.clearCount === 'number' ? Math.max(0, parsed.clearCount) : 0,
+      discoveredClues: sanitizeManorClues(parsed.discoveredClues),
+      collectedTestimonies: sanitizeManorTestimonies(parsed.collectedTestimonies),
+      completedMinigames: sanitizeManorMinigames(parsed.completedMinigames),
+      clearCount: sanitizeManorClearCount(parsed.clearCount),
     };
   } catch {
     return {
@@ -212,13 +248,20 @@ export function loadSnowstormManorSave(): SnowstormManorSave {
 }
 
 export function saveSnowstormManorSave(next: SnowstormManorSave): SnowstormManorSave {
+  const sanitized: SnowstormManorSave = {
+    ...next,
+    discoveredClues: sanitizeManorClues(next.discoveredClues),
+    collectedTestimonies: sanitizeManorTestimonies(next.collectedTestimonies),
+    completedMinigames: sanitizeManorMinigames(next.completedMinigames),
+    clearCount: sanitizeManorClearCount(next.clearCount),
+  };
   try {
-    localStorage.setItem(SNOWSTORM_MANOR_SAVE_KEY, JSON.stringify(next));
+    localStorage.setItem(SNOWSTORM_MANOR_SAVE_KEY, JSON.stringify(sanitized));
     window.dispatchEvent(new Event('dongdong:snowstorm-manor-changed'));
   } catch {
     // ignore storage errors
   }
-  return next;
+  return sanitized;
 }
 
 export function isSnowstormManorCleared(): boolean {
@@ -227,6 +270,7 @@ export function isSnowstormManorCleared(): boolean {
 
 export function recordSnowstormManorClue(clueId: string): SnowstormManorSave {
   const cur = loadSnowstormManorSave();
+  if (typeof clueId !== 'string' || !VALID_MANOR_CLUE_IDS.has(clueId)) return cur;
   if (cur.discoveredClues.includes(clueId)) return cur;
   return saveSnowstormManorSave({
     ...cur,
@@ -236,6 +280,7 @@ export function recordSnowstormManorClue(clueId: string): SnowstormManorSave {
 
 export function recordSnowstormManorTestimony(testimonyId: string): SnowstormManorSave {
   const cur = loadSnowstormManorSave();
+  if (typeof testimonyId !== 'string' || !VALID_MANOR_TESTIMONY_IDS.has(testimonyId)) return cur;
   if (cur.collectedTestimonies.includes(testimonyId)) return cur;
   return saveSnowstormManorSave({
     ...cur,
@@ -245,6 +290,7 @@ export function recordSnowstormManorTestimony(testimonyId: string): SnowstormMan
 
 export function recordSnowstormManorMinigame(gameId: string): SnowstormManorSave {
   const cur = loadSnowstormManorSave();
+  if (typeof gameId !== 'string' || !VALID_MANOR_MINIGAME_IDS.has(gameId)) return cur;
   if (cur.completedMinigames.includes(gameId)) return cur;
   return saveSnowstormManorSave({
     ...cur,
@@ -451,6 +497,13 @@ export const MANOR_TESTIMONIES: ManorTestimonyRecord[] = [
     testimony: '「晚宴前我撞见琥珀与白羽在楼梯暗角低语，23:20 又有个满身黑莓酒味的宽厚身影冲下阁楼！」',
   },
 ];
+
+const VALID_MANOR_CLUE_IDS: ReadonlySet<string> = new Set(
+  MANOR_CLUES.map((c) => c.id)
+);
+const VALID_MANOR_TESTIMONY_IDS: ReadonlySet<string> = new Set(
+  MANOR_TESTIMONIES.map((t) => t.id)
+);
 
 // ============================================================================
 // ACT 1 OPENING — Snapped Bridge, Venomous Motives & 23:17 Locked-Room Bell (10 Beats!)

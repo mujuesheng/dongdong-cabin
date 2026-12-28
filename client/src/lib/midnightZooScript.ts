@@ -172,6 +172,32 @@ export const DEFAULT_MIDNIGHT_ZOO_SAVE: MidnightZooSave = {
   clearCount: 0,
 };
 
+function sanitizeZooClues(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_ZOO_CLUE_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeZooTestimonies(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && VALID_ZOO_TESTIMONY_IDS.has(v)) {
+      seen.add(v);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeZooClearCount(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
 export function loadMidnightZooSave(): MidnightZooSave {
   try {
     const raw = localStorage.getItem(MIDNIGHT_ZOO_SAVE_KEY);
@@ -179,19 +205,15 @@ export function loadMidnightZooSave(): MidnightZooSave {
       return { ...DEFAULT_MIDNIGHT_ZOO_SAVE, discoveredClues: [], collectedTestimonies: [] };
     }
     const parsed = JSON.parse(raw) as Partial<MidnightZooSave> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { ...DEFAULT_MIDNIGHT_ZOO_SAVE, discoveredClues: [], collectedTestimonies: [] };
     }
     return {
       cleared: Boolean(parsed.cleared),
       rewardClaimed: Boolean(parsed.rewardClaimed),
-      discoveredClues: Array.isArray(parsed.discoveredClues)
-        ? parsed.discoveredClues.filter((v): v is string => typeof v === 'string')
-        : [],
-      collectedTestimonies: Array.isArray(parsed.collectedTestimonies)
-        ? parsed.collectedTestimonies.filter((v): v is string => typeof v === 'string')
-        : [],
-      clearCount: typeof parsed.clearCount === 'number' ? Math.max(0, parsed.clearCount) : 0,
+      discoveredClues: sanitizeZooClues(parsed.discoveredClues),
+      collectedTestimonies: sanitizeZooTestimonies(parsed.collectedTestimonies),
+      clearCount: sanitizeZooClearCount(parsed.clearCount),
     };
   } catch {
     return { ...DEFAULT_MIDNIGHT_ZOO_SAVE, discoveredClues: [], collectedTestimonies: [] };
@@ -199,13 +221,19 @@ export function loadMidnightZooSave(): MidnightZooSave {
 }
 
 export function saveMidnightZooSave(next: MidnightZooSave): MidnightZooSave {
+  const sanitized: MidnightZooSave = {
+    ...next,
+    discoveredClues: sanitizeZooClues(next.discoveredClues),
+    collectedTestimonies: sanitizeZooTestimonies(next.collectedTestimonies),
+    clearCount: sanitizeZooClearCount(next.clearCount),
+  };
   try {
-    localStorage.setItem(MIDNIGHT_ZOO_SAVE_KEY, JSON.stringify(next));
+    localStorage.setItem(MIDNIGHT_ZOO_SAVE_KEY, JSON.stringify(sanitized));
     window.dispatchEvent(new Event('dongdong:midnight-zoo-changed'));
   } catch {
     // ignore storage errors
   }
-  return next;
+  return sanitized;
 }
 
 export function isMidnightZooCleared(): boolean {
@@ -214,6 +242,7 @@ export function isMidnightZooCleared(): boolean {
 
 export function recordMidnightZooClue(clueId: string): MidnightZooSave {
   const cur = loadMidnightZooSave();
+  if (typeof clueId !== 'string' || !VALID_ZOO_CLUE_IDS.has(clueId)) return cur;
   if (cur.discoveredClues.includes(clueId)) return cur;
   return saveMidnightZooSave({
     ...cur,
@@ -223,6 +252,7 @@ export function recordMidnightZooClue(clueId: string): MidnightZooSave {
 
 export function recordMidnightZooTestimony(testimonyId: string): MidnightZooSave {
   const cur = loadMidnightZooSave();
+  if (typeof testimonyId !== 'string' || !VALID_ZOO_TESTIMONY_IDS.has(testimonyId)) return cur;
   if (cur.collectedTestimonies.includes(testimonyId)) return cur;
   return saveMidnightZooSave({
     ...cur,
@@ -484,6 +514,13 @@ export const ZOO_STAFF_RECORDS: ZooStaffRecord[] = [
       '「我自愿留在零点零四分的时间褶皱里，不是为了躲避黑夜，而是为了等一个敢撕破假守则的见证者，一起点亮天幕！」',
   },
 ];
+
+const VALID_ZOO_CLUE_IDS: ReadonlySet<string> = new Set(
+  ZOO_CLUES.map((c) => c.id)
+);
+const VALID_ZOO_TESTIMONY_IDS: ReadonlySet<string> = new Set(
+  ZOO_STAFF_RECORDS.map((s) => s.id)
+);
 
 // ============================================================================
 // Act 1 Opening Sequence (Played on Entering Gate Plaza — 5 Eerie Beats)

@@ -421,7 +421,9 @@ export function SnowstormManorGame({
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
   const caskRevealTimerRef = useRef<number | null>(null);
+  const pendingCaskActionRef = useRef<'finale' | 'hotspot' | null>(null);
   const queuedPostCaskActionRef = useRef<'finale' | 'hotspot' | null>(null);
+  const onSaveSlotChangedRef = useRef<() => void>(() => {});
   const windowBlurredRef = useRef(false);
   const documentHiddenRef = useRef(typeof document !== 'undefined' ? document.hidden : false);
   const showHintsRef = useRef(showHints);
@@ -518,6 +520,7 @@ export function SnowstormManorGame({
       window.clearTimeout(caskRevealTimerRef.current);
       caskRevealTimerRef.current = null;
     }
+    pendingCaskActionRef.current = null;
     queuedPostCaskActionRef.current = null;
   }, []);
 
@@ -589,6 +592,7 @@ export function SnowstormManorGame({
       window.clearTimeout(caskRevealTimerRef.current);
       caskRevealTimerRef.current = null;
     }
+    pendingCaskActionRef.current = null;
     queuedPostCaskActionRef.current = null;
     cancelCinematicShot(liveRef.current.cinematicCam);
     resetHorrorChase(liveRef.current.chase, false);
@@ -620,6 +624,7 @@ export function SnowstormManorGame({
       window.clearTimeout(caskRevealTimerRef.current);
       caskRevealTimerRef.current = null;
     }
+    pendingCaskActionRef.current = null;
     queuedPostCaskActionRef.current = null;
     cancelCinematicShot(s.cinematicCam);
     s.walkTargetX = null;
@@ -665,7 +670,12 @@ export function SnowstormManorGame({
       syncInstanceAmbientVolume(scaledAmbientVol);
       setInstanceAmbientMuted(ambientSilenced);
     });
+    const onSlotChanged = () => {
+      onSaveSlotChangedRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
       resetHorrorChase(liveRef.current.chase, false);
@@ -793,6 +803,16 @@ export function SnowstormManorGame({
       if (caskRevealTimerRef.current !== null) {
         window.clearTimeout(caskRevealTimerRef.current);
         caskRevealTimerRef.current = null;
+        if (pendingCaskActionRef.current !== null) {
+          const pending = pendingCaskActionRef.current;
+          pendingCaskActionRef.current = null;
+          if (
+            !(pending === 'finale' && origin === 'finale') &&
+            !(pending === 'hotspot' && hotspot?.id === 'hs_hollow_cask')
+          ) {
+            queuedPostCaskActionRef.current = pending;
+          }
+        }
       }
       setActiveHotspot(hotspot);
       setCutsceneOrigin(origin);
@@ -916,6 +936,7 @@ export function SnowstormManorGame({
         window.clearTimeout(caskRevealTimerRef.current);
         caskRevealTimerRef.current = null;
       }
+      pendingCaskActionRef.current = null;
       queuedPostCaskActionRef.current = null;
 
       let spawnX = target.defaultSpawnX;
@@ -1504,14 +1525,16 @@ export function SnowstormManorGame({
         window.clearTimeout(caskRevealTimerRef.current);
         caskRevealTimerRef.current = null;
       }
+      pendingCaskActionRef.current = afterAction === 'none' ? null : afterAction;
 
       if (afterAction === 'finale') {
         caskRevealTimerRef.current = window.setTimeout(() => {
           caskRevealTimerRef.current = null;
-          if (phaseRef.current !== 'playing' || stageModeRef.current === 'cutscene') {
+          pendingCaskActionRef.current = null;
+          if (phaseRef.current !== 'playing') {
             return;
           }
-          if (modalOpenRef.current) {
+          if (stageModeRef.current === 'cutscene' || modalOpenRef.current) {
             queuedPostCaskActionRef.current = 'finale';
             return;
           }
@@ -1520,10 +1543,11 @@ export function SnowstormManorGame({
       } else if (afterAction === 'hotspot') {
         caskRevealTimerRef.current = window.setTimeout(() => {
           caskRevealTimerRef.current = null;
-          if (phaseRef.current !== 'playing' || stageModeRef.current === 'cutscene') {
+          pendingCaskActionRef.current = null;
+          if (phaseRef.current !== 'playing') {
             return;
           }
-          if (modalOpenRef.current) {
+          if (stageModeRef.current === 'cutscene' || modalOpenRef.current) {
             queuedPostCaskActionRef.current = 'hotspot';
             return;
           }
@@ -1796,6 +1820,25 @@ export function SnowstormManorGame({
     setPhase('lobby');
   }, [clearTimers]);
 
+  onSaveSlotChangedRef.current = () => {
+    handleConfirmReturnToLobby();
+    disposeHorrorChaseAudio();
+    const freshSave = loadSnowstormManorSave();
+    setSave(freshSave);
+    setSessionClues(freshSave.discoveredClues);
+    sessionCluesRef.current = freshSave.discoveredClues;
+    setSessionTestimonies(freshSave.collectedTestimonies);
+    sessionTestimoniesRef.current = freshSave.collectedTestimonies;
+    setCompletedMinigames(freshSave.completedMinigames);
+    completedMinigamesRef.current = freshSave.completedMinigames;
+    const nextCaskPulled = freshSave.discoveredClues.includes('clue_hollow_cask');
+    setCaskPulled(nextCaskPulled);
+    caskPulledRef.current = nextCaskPulled;
+    setSavedManorDeaths(loadHorrorDeaths().filter((id) => MANOR_DEATH_IDS.includes(id)));
+    setEarnedFirstClearCoins(0);
+    setToast(null);
+  };
+
   // ---- Typewriter Effect ----
   useEffect(() => {
     if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
@@ -2036,6 +2079,12 @@ export function SnowstormManorGame({
       }
 
       const s = liveRef.current;
+      if (s.cinematicCam.active || caskRevealTimerRef.current !== null) {
+        if (!inInteractiveControl && (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault();
+        }
+        return;
+      }
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
         blurFocusedHudControl();
         s.keyLeft = true;
