@@ -1109,11 +1109,11 @@ const NPC_CONFIG_SCHOOL_BUNNY: CharacterConfig = {
 const NPC_CONFIG_SCHOOL_SQUIRREL: CharacterConfig = {
   nickname: '栗子',
   mode: 'procedural',
-  species: 'fox',
+  species: 'raccoon',
   hairStyle: 'short',
   hairColor: '#c2410c',
   skinColor: '#ffedd5',
-  outfitStyle: 'hoodie',
+  outfitStyle: 'sweater',
   outfitColor: '#1e3a5f',
   pantsColor: '#334155',
   accessory: 'scarf',
@@ -1424,6 +1424,25 @@ function renderSchoolPlaza(
     drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_2', 188, 233, 61, 60, fxTimeMs, { phase: 1.5, swayAmp: 0.032 });
     drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_3', 455.2, 233.5, 65.5, 59, fxTimeMs, { phase: 2.7, swayAmp: 0.032 });
     drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_4', 575.5, 233, 93, 70.5, fxTimeMs, { phase: 3.9, swayAmp: 0.03 });
+    // Crisp pixel-art BUS 404 lettering on the white bus-stop sign band (x:27..55, y:223..232) + gold timetable dash
+    ctx.save();
+    ctx.font = 'bold 6px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText('BUS 404', 41, 229.5);
+    ctx.restore();
+    fillR(ctx, 32, 236, 18, 1, '#facc15');
+    fillR(ctx, 35, 238, 12, 1, '#fde68a');
+    // Ground the floating bus-stop wooden plank (x:44..72, y:256..266) with crisp bench legs & contact shadow
+    fillR(ctx, 44, 273, 28, 2, 'rgba(15, 23, 42, 0.36)');
+    fillR(ctx, 45, 274, 26, 1, 'rgba(15, 23, 42, 0.24)');
+    fillR(ctx, 47, 265, 3, 9, '#1e293b');
+    fillR(ctx, 48, 266, 1, 7, '#475569');
+    fillR(ctx, 46, 273, 5, 1, '#0f172a');
+    fillR(ctx, 67, 265, 3, 9, '#1e293b');
+    fillR(ctx, 68, 266, 1, 7, '#475569');
+    fillR(ctx, 66, 273, 5, 1, '#0f172a');
     drawHdSceneLiveMotion(ctx, 'landmark_school', fxTimeMs, skyMode, { season });
   } else {
   const pal = getSeasonPalette(season, skyMode);

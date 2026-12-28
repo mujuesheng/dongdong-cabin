@@ -3264,7 +3264,7 @@ export function FurryBubbleShooterModal({
                     e.currentTarget.blur();
                     swapBubbles();
                   }}
-                  className="px-btn min-h-[20px] px-1.5 py-0.5 text-[10px] disabled:opacity-40"
+                  className="px-btn min-h-[36px] px-3 py-1 text-[11px] disabled:opacity-40"
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>

@@ -776,11 +776,14 @@ export function FurryArcadeHubModal({
   const [claimFlash, setClaimFlash] = useState<number | null>(null);
   const [canScrollToolbarLeft, setCanScrollToolbarLeft] = useState(false);
   const [canScrollToolbarRight, setCanScrollToolbarRight] = useState(false);
+  const [canScrollRecentLeft, setCanScrollRecentLeft] = useState(false);
+  const [canScrollRecentRight, setCanScrollRecentRight] = useState(false);
   const directLaunchRef = useRef(false);
   const backdropDownRef = useRef(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const recentStripRef = useRef<HTMLDivElement | null>(null);
 
   const availableGameIds = useMemo(
     () => getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures),
@@ -993,6 +996,34 @@ export function FurryArcadeHubModal({
       ro?.disconnect();
     };
   }, [open, activeMini, activeCat, masteryFilter, searchQuery]);
+
+  useEffect(() => {
+    if (!open || activeMini || recentGames.length === 0) {
+      setCanScrollRecentLeft(false);
+      setCanScrollRecentRight(false);
+      return;
+    }
+    const el = recentStripRef.current;
+    if (!el) return;
+    const updateScrollCues = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setCanScrollRecentLeft((prev) => (prev === left ? prev : left));
+      setCanScrollRecentRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    const rafId = window.requestAnimationFrame(updateScrollCues);
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    ro?.observe(el);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [open, activeMini, recentGames.length]);
 
   if (!open) return null;
 
@@ -1238,29 +1269,46 @@ export function FurryArcadeHubModal({
 
                 {/* Recent Games Inline Links (Only when populated) */}
                 {recentGames.length > 0 && (
-                  <div className="flex flex-nowrap items-center gap-2 overflow-x-auto border-t border-[#e3dac9] pt-1.5 text-xs">
-                    <span className="shrink-0 text-[11px] text-[#786c5c]">最近游玩</span>
-                    {recentGames.map((rg) => {
-                      const rgPlays = metaSummary.playedCounts[rg.id] ?? 0;
-                      const rgStars = getArcadeMasteryTier(rgPlays).stars;
-                      return (
-                        <button
-                          key={rg.id}
-                          type="button"
-                          onClick={() => handleCardClick(rg.id)}
-                          title={`快速启动：${rg.title}（已玩 ${rgPlays} 次）`}
-                          className="inline-flex max-w-[170px] shrink-0 items-center gap-1.5 border border-[#dfd6c5] bg-[#fffdf8] hover:border-[#1e6b52] px-2 py-0.5 text-[11px] font-medium text-[#2a251f] transition-colors cursor-pointer"
-                        >
-                          <PixelArcadeCartridgeIcon id={rg.id} size={14} />
-                          <span className="truncate">{rg.title}</span>
-                          {rgStars > 0 && (
-                            <span className="shrink-0 text-[10px] text-[#8c5a14]">
-                              {'★'.repeat(rgStars)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                  <div className="relative border-t border-[#e3dac9] pt-1.5">
+                    {canScrollRecentLeft && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1.5 bottom-0 left-0 z-10 w-6 bg-gradient-to-r from-[#f1eadc] via-[#f1eadc]/85 to-transparent"
+                      />
+                    )}
+                    {canScrollRecentRight && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1.5 right-0 bottom-0 z-10 w-8 bg-gradient-to-l from-[#f1eadc] via-[#f1eadc]/90 to-transparent"
+                      />
+                    )}
+                    <div
+                      ref={recentStripRef}
+                      className="no-scrollbar touch-pan-x-smooth flex flex-nowrap items-center gap-2 overflow-x-auto pr-6 text-xs"
+                    >
+                      <span className="shrink-0 text-[11px] text-[#786c5c]">最近游玩</span>
+                      {recentGames.map((rg) => {
+                        const rgPlays = metaSummary.playedCounts[rg.id] ?? 0;
+                        const rgStars = getArcadeMasteryTier(rgPlays).stars;
+                        return (
+                          <button
+                            key={rg.id}
+                            type="button"
+                            onClick={() => handleCardClick(rg.id)}
+                            title={`快速启动：${rg.title}（已玩 ${rgPlays} 次）`}
+                            className="inline-flex max-w-[170px] shrink-0 items-center gap-1.5 border border-[#dfd6c5] bg-[#fffdf8] hover:border-[#1e6b52] px-2 py-0.5 text-[11px] font-medium text-[#2a251f] transition-colors cursor-pointer"
+                          >
+                            <PixelArcadeCartridgeIcon id={rg.id} size={14} />
+                            <span className="truncate">{rg.title}</span>
+                            {rgStars > 0 && (
+                              <span className="shrink-0 text-[10px] text-[#8c5a14]">
+                                {'★'.repeat(rgStars)}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>

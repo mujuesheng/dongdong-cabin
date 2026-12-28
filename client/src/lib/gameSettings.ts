@@ -60,6 +60,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
 let cachedSettingsRaw: string | null | undefined = undefined;
 let cachedSettings: GameSettings | null = null;
 let memoryOverrideActive = false;
+let cacheInvalidationListenersBound = false;
 
 export function invalidateGameSettingsCache(): void {
   cachedSettingsRaw = undefined;
@@ -67,7 +68,29 @@ export function invalidateGameSettingsCache(): void {
   memoryOverrideActive = false;
 }
 
+function ensureCacheInvalidationListeners(): void {
+  if (
+    cacheInvalidationListenersBound ||
+    typeof window === 'undefined' ||
+    typeof window.addEventListener !== 'function'
+  ) {
+    return;
+  }
+  cacheInvalidationListenersBound = true;
+  window.addEventListener('storage', (ev: StorageEvent) => {
+    if (!ev.key || ev.key === GAME_SETTINGS_STORAGE_KEY) {
+      invalidateGameSettingsCache();
+    }
+  });
+  window.addEventListener('furrytown:save-slot-changed', () => {
+    invalidateGameSettingsCache();
+  });
+}
+
+ensureCacheInvalidationListeners();
+
 export function loadGameSettings(): GameSettings {
+  ensureCacheInvalidationListeners();
   if (memoryOverrideActive && cachedSettings) {
     return cachedSettings;
   }
@@ -127,6 +150,7 @@ export function loadGameSettings(): GameSettings {
 }
 
 export function updateGameSettings(patch: Partial<GameSettings>): GameSettings {
+  ensureCacheInvalidationListeners();
   const next: GameSettings = {
     ...loadGameSettings(),
     ...patch,

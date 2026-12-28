@@ -1061,6 +1061,7 @@ export function TownDailyNewsModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();

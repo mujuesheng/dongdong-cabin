@@ -2105,6 +2105,7 @@ export function GachaViewer3DModal({
     figurineMount: THREE.Group;
     activeFigurine: FigurineBuildResult | null;
     applyStudio: (preset: StudioPreset) => void;
+    renderNow: () => void;
   } | null>(null);
 
   useEffect(() => {
@@ -2116,6 +2117,7 @@ export function GachaViewer3DModal({
     saveLightingPreset(studioId);
     if (sceneCtxRef.current) {
       sceneCtxRef.current.applyStudio(STUDIO_PRESETS[studioId]);
+      sceneCtxRef.current.renderNow();
     }
   }, [studioId]);
 
@@ -2363,6 +2365,7 @@ export function GachaViewer3DModal({
 
     ctx.figurineMount.add(built.group);
     ctx.activeFigurine = built;
+    ctx.renderNow();
   }, [selectedId, activeItem, character, gachaOwned]);
 
   // Mount & manage the Three.js WebGL stage when modal is open
@@ -2375,6 +2378,7 @@ export function GachaViewer3DModal({
 
     const width = Math.max(container.clientWidth, 240);
     const height = Math.max(container.clientHeight, 160);
+    const initialDpr = Math.min(window.devicePixelRatio || 1, 2);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -2382,6 +2386,7 @@ export function GachaViewer3DModal({
         antialias: true,
         alpha: true,
         powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
       });
     } catch {
       setWebglError('当前浏览器环境暂不支持 WebGL 3D 渲染，请开启硬件加速后重试。');
@@ -2393,12 +2398,13 @@ export function GachaViewer3DModal({
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
     const lookTarget = new THREE.Vector3(0, 0.88, 0);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(initialDpr);
     renderer.setSize(width, height, false);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
+    renderer.domElement.setAttribute('data-webgl2-ignore', 'true');
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -2520,6 +2526,26 @@ export function GachaViewer3DModal({
     figurineMount.position.set(0, 0, 0);
     turntableGroup.add(figurineMount);
 
+    let destroyed = false;
+    let contextLost = false;
+
+    const updateCameraFromOrbit = () => {
+      const orb = orbitRef.current;
+      const horiz = Math.cos(orb.pitch) * orb.distance;
+      camera.position.set(
+        Math.sin(orb.yaw) * horiz,
+        lookTarget.y + Math.sin(orb.pitch) * orb.distance,
+        Math.cos(orb.yaw) * horiz
+      );
+      camera.lookAt(lookTarget);
+    };
+
+    const renderNow = () => {
+      if (destroyed || contextLost) return;
+      updateCameraFromOrbit();
+      renderer.render(scene, camera);
+    };
+
     const applyStudio = (preset: StudioPreset) => {
       ambientLight.color.setHex(preset.ambientColor);
       ambientLight.intensity = preset.ambientIntensity;
@@ -2550,12 +2576,14 @@ export function GachaViewer3DModal({
     };
 
     applyStudio(STUDIO_PRESETS[studioRef.current]);
+    renderNow();
 
     sceneCtxRef.current = {
       scene,
       figurineMount,
       activeFigurine: null,
       applyStudio,
+      renderNow,
     };
 
     // Pointer drag, 2-finger pinch zoom & wheel zoom handlers
@@ -2683,11 +2711,12 @@ export function GachaViewer3DModal({
 
     // Animation loop + Graceful WebGL Context Loss & Visibility Pause/Resume
     let rafId = 0;
-    let destroyed = false;
-    let contextLost = false;
     let pausedByVisibility = typeof document !== 'undefined' ? document.hidden : false;
     let lastTime = performance.now();
     let elapsed = 0;
+    let lastW = width;
+    let lastH = height;
+    let lastDpr = initialDpr;
 
     const syncViewportSize = (rawW: number, rawH: number) => {
       if (
@@ -2702,10 +2731,18 @@ export function GachaViewer3DModal({
       }
       const w = Math.max(Math.floor(rawW), 200);
       const h = Math.max(Math.floor(rawH), 140);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (w === lastW && h === lastH && dpr === lastDpr) {
+        return;
+      }
+      lastW = w;
+      lastH = h;
+      lastDpr = dpr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
+      renderNow();
     };
 
     const tick = (now: number) => {
@@ -2714,7 +2751,7 @@ export function GachaViewer3DModal({
         return;
       }
       rafId = window.requestAnimationFrame(tick);
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
       lastTime = now;
       elapsed += dt;
 
@@ -2729,13 +2766,7 @@ export function GachaViewer3DModal({
       orb.pitch += (orb.targetPitch - orb.pitch) * damp;
       orb.distance += (orb.targetDistance - orb.distance) * damp;
 
-      const horiz = Math.cos(orb.pitch) * orb.distance;
-      camera.position.set(
-        Math.sin(orb.yaw) * horiz,
-        lookTarget.y + Math.sin(orb.pitch) * orb.distance,
-        Math.cos(orb.yaw) * horiz
-      );
-      camera.lookAt(lookTarget);
+      updateCameraFromOrbit();
 
       // Gentle turntable pulse & orbiting sparkles
       trimMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 2.6) * 0.22;
@@ -2796,6 +2827,7 @@ export function GachaViewer3DModal({
       setWebglError(null);
       lastTime = performance.now();
       syncViewportSize(container.clientWidth, container.clientHeight);
+      renderNow();
       if (!pausedByVisibility && !rafId) {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -3099,6 +3131,7 @@ export function GachaViewer3DModal({
                 {/* Three.js Canvas Mount */}
                 <div
                   ref={stageRef}
+                  data-webgl2-ignore="true"
                   className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
                 />
 

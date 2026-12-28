@@ -172,15 +172,28 @@ export function FarmSeedBar({
       }
       setTownSeason(loadTownSeason());
     };
+    const onSlotChanged = () => {
+      setFreshCropStock(getFreshCropStock());
+      setTownSeason(loadTownSeason());
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setBatchToast(null);
+      setPickerOpen(false);
+      setHoveredSeedId(null);
+    };
     syncFreshCrops();
     syncSeason();
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncFreshCrops);
     window.addEventListener('dongdong:season-changed', syncSeason);
+    window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('storage', syncFreshCrops);
     window.addEventListener('storage', syncSeason);
     return () => {
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncFreshCrops);
       window.removeEventListener('dongdong:season-changed', syncSeason);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       window.removeEventListener('storage', syncFreshCrops);
       window.removeEventListener('storage', syncSeason);
     };

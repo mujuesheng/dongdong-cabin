@@ -1545,7 +1545,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      const cssSize = Math.max(280, Math.floor(rect.width));
+      const cssSize = Math.max(180, Math.floor(rect.width));
       const targetPx = Math.floor(cssSize * dpr);
 
       if (canvas.width !== targetPx || canvas.height !== targetPx) {

@@ -1665,9 +1665,16 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     syncHud();
   }, [muted, syncHud]);
 
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    pausedFrameDrawnRef.current = false;
+  }, [themeId]);
+
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== 'playing') return;
+    pausedFrameDrawnRef.current = false;
     s.phase = 'paused';
     s.leftFlipperPressed = false;
     s.rightFlipperPressed = false;
@@ -1680,6 +1687,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
   const togglePause = useCallback(() => {
     const s = stateRef.current;
+    pausedFrameDrawnRef.current = false;
     if (s.phase === 'playing') {
       pauseIfPlaying();
       if (!muted) soundEngine.playClick();
@@ -3449,7 +3457,31 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       ctx.restore();
     };
 
+    pausedFrameDrawnRef.current = false;
+    const handleResize = () => {
+      pausedFrameDrawnRef.current = false;
+    };
+    window.addEventListener('resize', handleResize);
+
     const loop = (now: number) => {
+      const s = stateRef.current;
+      if (s.phase === 'paused') {
+        lastTime = now;
+        if (!pausedFrameDrawnRef.current) {
+          const canvas = canvasRef.current;
+          if (canvas) {
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              drawTable(ctx, now);
+            }
+          }
+          pausedFrameDrawnRef.current = true;
+        }
+        rafRef.current = requestAnimationFrame(loop);
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+
       const rawDt = (now - lastTime) / 1000;
       lastTime = now;
       const dt = Math.min(0.05, Math.max(0, rawDt));
@@ -3475,6 +3507,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
     rafRef.current = requestAnimationFrame(loop);
     return () => {
+      window.removeEventListener('resize', handleResize);
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -3566,7 +3599,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               type="button"
               onClick={togglePause}
               disabled={hud.phase === 'gameover'}
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[32px] max-sm:px-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
@@ -4076,9 +4109,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
 
             {/* Interactive Controls Deck (Mouse / Touch + Live Keyboard Mirror) */}
-            <div className="px-card hidden p-1.5 sm:block">
+            <div className="px-card hidden p-1.5 sm:block [@media(max-height:500px)]:order-first [@media(max-height:500px)]:p-1">
               {/* Spring Plunger Launch Control + Tension Bar */}
-              <div className="mb-1">
+              <div className="mb-1 [@media(max-height:500px)]:mb-0.5">
                 <div className="mb-0.5 flex items-center justify-between text-[10px] font-bold">
                   <span className="inline-flex items-center gap-1 text-slate-300">
                     <PixelUiIcon name="firework" size={11} />
@@ -4109,7 +4142,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onPointerUp={() => releasePlunger()}
                   onPointerCancel={() => releasePlunger()}
                   onLostPointerCapture={() => releasePlunger()}
-                  className={`min-h-[40px] w-full touch-none select-none border-2 px-2.5 py-1.5 text-xs font-black transition active:scale-[0.98] ${
+                  className={`min-h-[40px] [@media(max-height:500px)]:min-h-[34px] [@media(max-height:500px)]:py-1 w-full touch-none select-none border-2 px-2.5 py-1.5 text-xs font-black transition active:scale-[0.98] ${
                     hud.waitingLaunch && hud.phase === 'playing'
                       ? 'border-amber-300 bg-gradient-to-r from-amber-500 to-rose-500 text-white hover:brightness-110 cursor-pointer'
                       : 'cursor-not-allowed border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-slate-500'
@@ -4127,7 +4160,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               </div>
 
               {/* Dual Flipper Buttons */}
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5 [@media(max-height:500px)]:gap-1">
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing'}
@@ -4143,7 +4176,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onPointerUp={() => setLeftFlipper(false)}
                   onPointerCancel={() => setLeftFlipper(false)}
                   onLostPointerCapture={() => setLeftFlipper(false)}
-                  className={`min-h-[40px] touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
+                  className={`min-h-[40px] [@media(max-height:500px)]:min-h-[36px] [@media(max-height:500px)]:py-1 touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.leftPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-cyan-400/75 bg-[#0e2a3a] text-cyan-100 hover:brightness-115'
@@ -4170,7 +4203,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onPointerUp={() => setRightFlipper(false)}
                   onPointerCancel={() => setRightFlipper(false)}
                   onLostPointerCapture={() => setRightFlipper(false)}
-                  className={`min-h-[40px] touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
+                  className={`min-h-[40px] [@media(max-height:500px)]:min-h-[36px] [@media(max-height:500px)]:py-1 touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.rightPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-fuchsia-400/75 bg-[#2d123d] text-fuchsia-100 hover:brightness-115'
@@ -4189,7 +4222,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 disabled={hud.phase !== 'playing' || hud.nudgeCooldown > 0 || hud.waitingLaunch}
                 onContextMenu={(e) => e.preventDefault()}
                 onClick={triggerNudge}
-                className={`mt-1 flex min-h-[40px] w-full touch-none select-none items-center justify-center gap-1.5 border-2 px-2.5 py-1 text-[11px] font-bold transition ${
+                className={`mt-1 flex min-h-[40px] [@media(max-height:500px)]:min-h-[32px] [@media(max-height:500px)]:py-0.5 w-full touch-none select-none items-center justify-center gap-1.5 border-2 px-2.5 py-1 text-[11px] font-bold transition ${
                   hud.nudgeCooldown <= 0 && !hud.waitingLaunch && hud.phase === 'playing'
                     ? 'border-sky-400/75 bg-[#0e263b] text-sky-200 hover:brightness-115 cursor-pointer'
                     : 'cursor-not-allowed border-[var(--px-ink)] bg-[#110c24] text-slate-500'

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-import { loadOrCreatePet, type PetConfig } from '../lib/character';
+import { loadOrCreatePet, markExplorationDone, type PetConfig } from '../lib/character';
 import { getActiveSlotId } from '../lib/saveSlotManager';
 import { drawWorldPet, getPetSpriteCanvas } from '../lib/pixelRenderer';
 import { drawNb3Sprite, resolvePetNb3SpriteId } from '../lib/nb3SpriteEngine';
@@ -1243,14 +1243,17 @@ export function PetCareModal({
       restoreCooked: consumed.decrementedCooked,
     };
 
-    const petSaveRes = trySavePetBondState({
-      ...current,
-      xp: nextXp,
-      level: nextLevelInfo.level,
-      feedsCount: current.feedsCount + 1,
-      lastCareDate: getTodayDateKey(),
-      mood: 'ecstatic',
-    });
+    const petSaveRes = trySavePetBondState(
+      {
+        ...current,
+        xp: nextXp,
+        level: nextLevelInfo.level,
+        feedsCount: current.feedsCount + 1,
+        lastCareDate: getTodayDateKey(),
+        mood: 'ecstatic',
+      },
+      { markExplored: false, emitEvent: false }
+    );
     if (!petSaveRes.ok) {
       restoreCooldown();
       restoreCookedPantryDish(dish.id, 1, restoreOpts);
@@ -1271,7 +1274,7 @@ export function PetCareModal({
       });
       if (!credit.ok) {
         restoreCooldown();
-        trySavePetBondState(current);
+        trySavePetBondState(current, { markExplored: false, emitEvent: false });
         restoreCookedPantryDish(dish.id, 1, restoreOpts);
         setBondState(loadPetBondState());
         setCookingState(loadCookingState());
@@ -1285,6 +1288,12 @@ export function PetCareModal({
         return;
       }
       nextCoins = credit.coins;
+    }
+
+    markExplorationDone('pet');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+      window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
     }
 
     setBondState(petSaveRes.state);
@@ -1412,12 +1421,19 @@ export function PetCareModal({
       data-px-theme="cabin"
       className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget) {
+        if (
+          startedOnBackdrop &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }

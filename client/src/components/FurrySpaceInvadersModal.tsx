@@ -1520,8 +1520,11 @@ export function FurrySpaceInvadersModal({
     playSfx('unlock');
   }, [loadWave, playSfx, spawnFloater]);
 
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+
   const togglePause = useCallback(() => {
     const s = stateRef.current;
+    pausedFrameDrawnRef.current = false;
     if (s.phase === 'playing') {
       s.phase = 'paused';
       s.keys.up = false;
@@ -1542,6 +1545,7 @@ export function FurrySpaceInvadersModal({
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== 'playing') return;
+    pausedFrameDrawnRef.current = false;
     s.phase = 'paused';
     s.keys.up = false;
     s.keys.down = false;
@@ -3030,7 +3034,25 @@ export function FurrySpaceInvadersModal({
       ctx.restore();
     };
 
+    pausedFrameDrawnRef.current = false;
+    const handleResize = () => {
+      pausedFrameDrawnRef.current = false;
+    };
+    window.addEventListener('resize', handleResize);
+
     const tick = (nowMs: number) => {
+      const s = stateRef.current;
+      if (s.phase === 'paused') {
+        lastTime = nowMs;
+        if (!pausedFrameDrawnRef.current) {
+          renderScene(nowMs);
+          pausedFrameDrawnRef.current = true;
+        }
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+
       const dt = Math.min(0.05, Math.max(0, (nowMs - lastTime) / 1000));
       lastTime = nowMs;
 
@@ -3039,7 +3061,6 @@ export function FurrySpaceInvadersModal({
       }
       renderScene(nowMs);
 
-      const s = stateRef.current;
       if (nowMs - s.lastHudSyncAt > 110) {
         s.lastHudSyncAt = nowMs;
         syncHudNow();
@@ -3050,6 +3071,7 @@ export function FurrySpaceInvadersModal({
 
     rafId = window.requestAnimationFrame(tick);
     return () => {
+      window.removeEventListener('resize', handleResize);
       window.cancelAnimationFrame(rafId);
     };
   }, [
@@ -3145,7 +3167,7 @@ export function FurrySpaceInvadersModal({
               data-active={autoFire ? 'true' : undefined}
               aria-pressed={autoFire}
               aria-label="自动连发"
-              className={`px-btn shrink-0 whitespace-nowrap text-[11px] max-sm:!h-[26px] max-sm:!w-[26px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0 ${autoFire ? 'px-btn-accent' : ''}`}
+              className={`px-btn shrink-0 whitespace-nowrap text-[11px] max-sm:!h-[32px] max-sm:!w-[32px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0 ${autoFire ? 'px-btn-accent' : ''}`}
               title="切换自动开火"
             >
               <Crosshair className="h-3.5 w-3.5" />
@@ -3158,7 +3180,7 @@ export function FurrySpaceInvadersModal({
                 togglePause();
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:!h-[26px] max-sm:!w-[26px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0 disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:!h-[32px] max-sm:!w-[32px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"
@@ -3192,7 +3214,7 @@ export function FurrySpaceInvadersModal({
                 e.currentTarget.blur();
                 setMuted((m) => !m);
               }}
-              className="px-btn px-btn-icon shrink-0 max-sm:!h-[26px] max-sm:!w-[26px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0"
+              className="px-btn px-btn-icon shrink-0 max-sm:!h-[32px] max-sm:!w-[32px] max-sm:!min-h-0 max-sm:!min-w-0 max-sm:!p-0"
               title={muted ? '开启音效' : '静音'}
               aria-label={muted ? '开启音效' : '静音'}
             >
@@ -3241,12 +3263,25 @@ export function FurrySpaceInvadersModal({
                   }}
                   onTouchStart={(e) => {
                     if (e.touches[0]) {
+                      if (stateRef.current.phase === 'playing') {
+                        stateRef.current.mouseDown = true;
+                      }
                       handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
                     }
                   }}
                   onTouchMove={(e) => {
                     if (e.touches[0]) {
                       handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                  }}
+                  onTouchEnd={(e) => {
+                    if (e.touches.length === 0) {
+                      stateRef.current.mouseDown = false;
+                    }
+                  }}
+                  onTouchCancel={(e) => {
+                    if (e.touches.length === 0) {
+                      stateRef.current.mouseDown = false;
                     }
                   }}
                   className="block h-full w-full cursor-crosshair select-none touch-none"
@@ -3576,7 +3611,7 @@ export function FurrySpaceInvadersModal({
                     e.currentTarget.blur();
                     triggerSmartBomb();
                   }}
-                  className="px-btn px-btn-accent min-h-[22px] px-2 py-0.5 text-[10px] disabled:opacity-40"
+                  className="px-btn px-btn-accent min-h-[36px] px-3 py-1 text-[10px] disabled:opacity-40"
                   title="Space / 右键释放清屏星爆弹"
                 >
                   <Zap className="h-3 w-3 fill-current" />

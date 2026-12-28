@@ -1201,9 +1201,11 @@ const ACHIEVEMENT_BY_ID: Readonly<Record<string, TownAchievementDef>> =
     Object.create(null) as Record<string, TownAchievementDef>
   );
 
-const VALID_ACHIEVEMENT_IDS = new Set<string>(
-  TOWN_ACHIEVEMENTS.map((def) => def.id)
-);
+const PERSISTED_ACHIEVEMENT_IDS = new Set<string>([
+  ...TOWN_ACHIEVEMENTS.map((def) => def.id),
+  'arcade_cipher_master',
+  'arcade_csquiz_scholar',
+]);
 
 // ---------------------------------------------------------------------------
 // 4. Persistent Claimed State & Reward Claiming API
@@ -1213,7 +1215,7 @@ function sanitizeClaimedAchievementIds(ids: readonly string[]): string[] {
   const seen = new Set<string>();
   const sanitized: string[] = [];
   for (const id of ids) {
-    if (typeof id === 'string' && VALID_ACHIEVEMENT_IDS.has(id) && !seen.has(id)) {
+    if (typeof id === 'string' && PERSISTED_ACHIEVEMENT_IDS.has(id) && !seen.has(id)) {
       seen.add(id);
       sanitized.push(id);
     }
@@ -1253,7 +1255,7 @@ export function loadClaimedAchievements(): string[] {
     for (const item of parsed) {
       if (
         typeof item === 'string' &&
-        VALID_ACHIEVEMENT_IDS.has(item) &&
+        PERSISTED_ACHIEVEMENT_IDS.has(item) &&
         !seen.has(item)
       ) {
         seen.add(item);

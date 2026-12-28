@@ -1603,8 +1603,11 @@ export function FurryWhackMoleModal({
     [playSfx]
   );
 
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+
   const togglePause = useCallback(() => {
     const eng = engineRef.current;
+    pausedFrameDrawnRef.current = false;
     if (eng.phase === 'playing') {
       eng.phase = 'paused';
       eng.hoverHole = -1;
@@ -1620,6 +1623,7 @@ export function FurryWhackMoleModal({
   const pauseIfPlaying = useCallback(() => {
     const eng = engineRef.current;
     if (eng.phase === 'playing') {
+      pausedFrameDrawnRef.current = false;
       eng.phase = 'paused';
       eng.hoverHole = -1;
       setHud(makeHudSnapshot(eng));
@@ -2161,6 +2165,11 @@ export function FurryWhackMoleModal({
     if (!open) return;
     let rafId = 0;
     let lastTs = performance.now();
+    pausedFrameDrawnRef.current = false;
+    const handleResize = () => {
+      pausedFrameDrawnRef.current = false;
+    };
+    window.addEventListener('resize', handleResize);
 
     const spawnOneCritter = (eng: EngineState, cfg: ModeConfig, progress01: number): boolean => {
       const available = eng.burrows.filter((b) => b.state === 'empty' && b.cooldown <= 0);
@@ -2201,11 +2210,22 @@ export function FurryWhackMoleModal({
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-
       const eng = engineRef.current;
       const cfg = MODE_CONFIGS[eng.mode];
+
+      if (eng.phase === 'paused') {
+        lastTs = now;
+        if (pausedFrameDrawnRef.current) {
+          rafId = window.requestAnimationFrame(tick);
+          return;
+        }
+        pausedFrameDrawnRef.current = true;
+      } else {
+        pausedFrameDrawnRef.current = false;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
 
       if (eng.phase !== 'paused') {
       eng.elapsed += dt;
@@ -2436,6 +2456,7 @@ export function FurryWhackMoleModal({
 
     rafId = window.requestAnimationFrame(tick);
     return () => {
+      window.removeEventListener('resize', handleResize);
       window.cancelAnimationFrame(rafId);
     };
   }, [finalizeRound, open]);
@@ -2554,7 +2575,7 @@ export function FurryWhackMoleModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[32px] max-sm:px-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"

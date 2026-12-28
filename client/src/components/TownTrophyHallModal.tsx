@@ -618,51 +618,64 @@ export function TownTrophyHallModal({
                   <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
                 </button>
               )}
-              <div
-                ref={tablistRef}
-                role="tablist"
-                aria-label="按成就分类筛选"
-                onKeyDown={(e) => {
-                  if (
-                    e.key !== 'ArrowLeft' &&
-                    e.key !== 'ArrowRight' &&
-                    e.key !== 'Home' &&
-                    e.key !== 'End'
-                  ) {
-                    return;
-                  }
-                  const tabIds: ReadonlyArray<'all' | AchievementCategory> = [
-                    'all',
-                    ...ACHIEVEMENT_CATEGORIES.map((c) => c.id),
-                  ];
-                  const tabs = Array.from(
-                    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                  );
-                  if (tabs.length === 0) return;
-                  const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
-                  const curIdx =
-                    focusedIdx >= 0 ? focusedIdx : Math.max(0, tabIds.indexOf(activeTab));
-                  let nextIdx = curIdx;
-                  if (e.key === 'ArrowRight') {
-                    nextIdx = (curIdx + 1) % tabIds.length;
-                  } else if (e.key === 'ArrowLeft') {
-                    nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
-                  } else if (e.key === 'Home') {
-                    nextIdx = 0;
-                  } else if (e.key === 'End') {
-                    nextIdx = tabIds.length - 1;
-                  }
-                  e.preventDefault();
-                  const nextId = tabIds[nextIdx];
-                  if (nextId !== undefined) {
-                    handleSelectTab(nextId);
-                    const target = tabs[nextIdx];
-                    target?.focus();
-                    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                  }
-                }}
-                className="flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
-              >
+              <div className="relative min-w-0 flex-1 overflow-hidden">
+                {canScrollTabsLeft && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[#f8f3e8] via-[#f8f3e8]/85 to-transparent"
+                  />
+                )}
+                {canScrollTabsRight && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 z-10 w-7 bg-gradient-to-l from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent"
+                  />
+                )}
+                <div
+                  ref={tablistRef}
+                  role="tablist"
+                  aria-label="按成就分类筛选"
+                  onKeyDown={(e) => {
+                    if (
+                      e.key !== 'ArrowLeft' &&
+                      e.key !== 'ArrowRight' &&
+                      e.key !== 'Home' &&
+                      e.key !== 'End'
+                    ) {
+                      return;
+                    }
+                    const tabIds: ReadonlyArray<'all' | AchievementCategory> = [
+                      'all',
+                      ...ACHIEVEMENT_CATEGORIES.map((c) => c.id),
+                    ];
+                    const tabs = Array.from(
+                      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                    );
+                    if (tabs.length === 0) return;
+                    const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                    const curIdx =
+                      focusedIdx >= 0 ? focusedIdx : Math.max(0, tabIds.indexOf(activeTab));
+                    let nextIdx = curIdx;
+                    if (e.key === 'ArrowRight') {
+                      nextIdx = (curIdx + 1) % tabIds.length;
+                    } else if (e.key === 'ArrowLeft') {
+                      nextIdx = (curIdx - 1 + tabIds.length) % tabIds.length;
+                    } else if (e.key === 'Home') {
+                      nextIdx = 0;
+                    } else if (e.key === 'End') {
+                      nextIdx = tabIds.length - 1;
+                    }
+                    e.preventDefault();
+                    const nextId = tabIds[nextIdx];
+                    if (nextId !== undefined) {
+                      handleSelectTab(nextId);
+                      const target = tabs[nextIdx];
+                      target?.focus();
+                      target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }
+                  }}
+                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
+                >
               {/* All Tab */}
               <button
                 type="button"
@@ -719,6 +732,7 @@ export function TownTrophyHallModal({
                   </button>
                 );
               })}
+                </div>
               </div>
               {(canScrollTabsLeft || canScrollTabsRight) && (
                 <button

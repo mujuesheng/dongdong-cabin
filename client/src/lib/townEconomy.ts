@@ -1557,7 +1557,7 @@ function addFreshFishStockDirect(qty: number): number {
       JSON.stringify({ ...base, freshFishStock: next })
     );
     window.dispatchEvent(new CustomEvent('furrytown:gameplay-loop-changed'));
-    return safeQty;
+    return Math.max(0, next - cur);
   } catch {
     return 0;
   }

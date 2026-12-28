@@ -333,7 +333,7 @@ function extractPetFromData(data: Record<string, string>): PetConfig | undefined
   return undefined;
 }
 
-function readLiveHoneyCoins(data: Record<string, string>): number {
+function parseHoneyCoinsFromData(data: Record<string, string>): number | undefined {
   const lyingFlat = parseJsonSafe<{ honeyCoins?: unknown }>(data['dongdong_lying_flat_v1']);
   if (
     lyingFlat &&
@@ -345,8 +345,23 @@ function readLiveHoneyCoins(data: Record<string, string>): number {
   }
   const legacyRaw = data[LEGACY_HONEY_COINS_KEY];
   if (legacyRaw !== undefined) {
-    const n = Number(legacyRaw);
-    if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+    const trimmed = legacyRaw.trim();
+    if (trimmed.length > 0) {
+      const n = Number(trimmed);
+      if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+    }
+  }
+  return undefined;
+}
+
+function extractHoneyCoinsFromData(data: Record<string, string>): number {
+  return parseHoneyCoinsFromData(data) ?? 0;
+}
+
+function readLiveHoneyCoins(data: Record<string, string>): number {
+  const fromData = parseHoneyCoinsFromData(data);
+  if (fromData !== undefined) {
+    return fromData;
   }
   try {
     const unified = getTownHoneyCoins();
@@ -492,7 +507,7 @@ function parseSlotEnvelopeRaw(slotId: SaveSlotId, raw: string | null): StoredSav
       honeyCoins:
         typeof rawMeta?.honeyCoins === 'number' && Number.isFinite(rawMeta.honeyCoins)
           ? Math.max(0, Math.floor(rawMeta.honeyCoins))
-          : 0,
+          : extractHoneyCoinsFromData(cleanData),
       achievementsUnlocked:
         typeof rawMeta?.achievementsUnlocked === 'number' &&
         Number.isFinite(rawMeta.achievementsUnlocked)

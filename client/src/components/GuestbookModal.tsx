@@ -553,6 +553,8 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   entriesRef.current = entries;
   const likedIdsRef = useRef<Set<number>>(likedIds);
   likedIdsRef.current = likedIds;
+  const openRef = useRef<boolean>(open);
+  openRef.current = open;
 
   const clearPinnedTimer = useCallback(() => {
     if (justPinnedTimerRef.current !== null) {
@@ -659,6 +661,36 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     }
   }, []);
 
+  // Always-active save-slot change sync: cancel in-flight requests, clear draft/filter state, reload slot-scoped state
+  useEffect(() => {
+    const onSaveSlotChanged = () => {
+      fetchSeqRef.current += 1;
+      fetchAbortRef.current?.abort();
+      fetchAbortRef.current = null;
+      clearPinnedTimer();
+      setMessage('');
+      setCardColor('cream');
+      setMoodStickerId('sparkle');
+      setColorFilter('all');
+      setSortMode('latest');
+      setSubmitError('');
+      setJustPinnedId(null);
+      const nextLiked = loadLikedIds();
+      likedIdsRef.current = nextLiked;
+      setLikedIds(nextLiked);
+      setEquippedTitle(getEquippedTitle());
+      if (openRef.current) {
+        void fetchEntries();
+      } else {
+        setLoading(false);
+      }
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [clearPinnedTimer, fetchEntries]);
+
   // Sync character info, equipped title, liked set, and fetch latest postcards when opened
   useEffect(() => {
     if (!open) {
@@ -713,6 +745,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();

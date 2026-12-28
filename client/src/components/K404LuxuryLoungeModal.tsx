@@ -1431,6 +1431,7 @@ export function K404LuxuryLoungeModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog()) return;
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         const fsModal =
           modalRef.current?.getAttribute('data-px-fullscreen') === 'true'
             ? modalRef.current
@@ -1445,6 +1446,7 @@ export function K404LuxuryLoungeModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();

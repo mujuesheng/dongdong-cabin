@@ -1448,14 +1448,18 @@ export function equipDungeonMealFromPantry(recipeId: string): {
     st.dishPantry[prevRecipeId] = Math.min(999, prevRecipeCount + 1);
   }
 
+  const todayKey = getLoopLocalDateKey();
   st.equippedMealBuffId = buff.id;
   st.equippedMealRecipeId = recipe.id;
   st.equippedMealRecipeName = recipe.name;
   st.equippedMealFromCookedPantry = nextFromCookedPantry;
-  if (!prevRecipeId && !prevSt.equippedMealBuffId) {
+  if (
+    (!prevRecipeId && !prevSt.equippedMealBuffId) ||
+    prevSt.lastMealEquippedDate !== todayKey
+  ) {
     st.mealsEquippedCount = (st.mealsEquippedCount ?? 0) + 1;
   }
-  st.lastMealEquippedDate = getLoopLocalDateKey();
+  st.lastMealEquippedDate = todayKey;
   if (!saveGameplayLoopState(st)) {
     return { ok: false };
   }

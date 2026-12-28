@@ -6,6 +6,7 @@
  * system (`./petBonding`).
  */
 
+import { markExplorationDone } from './character';
 import { EDITION } from './editionConfig';
 import {
   getTownHoneyCoins,
@@ -1376,14 +1377,17 @@ export function recordCookOutcome(
         ? 'ecstatic'
         : 'happy';
 
-  const petSaveRes = trySavePetBondState({
-    ...petState,
-    xp: nextPetXp,
-    level: nextPetLevelInfo.level,
-    feedsCount: petState.feedsCount + 1,
-    lastCareDate: getTodayDateKey(),
-    mood: nextMood,
-  });
+  const petSaveRes = trySavePetBondState(
+    {
+      ...petState,
+      xp: nextPetXp,
+      level: nextPetLevelInfo.level,
+      feedsCount: petState.feedsCount + 1,
+      lastCareDate: getTodayDateKey(),
+      mood: nextMood,
+    },
+    { markExplored: false, emitEvent: false }
+  );
   if (!petSaveRes.ok) {
     return buildSaveFailedResult();
   }
@@ -1399,7 +1403,7 @@ export function recordCookOutcome(
   });
   ensureLegacyPantryMigrationSettled();
   if (!saveCookingState(nextState)) {
-    trySavePetBondState(petState);
+    trySavePetBondState(petState, { markExplored: false, emitEvent: false });
     return buildSaveFailedResult();
   }
 
@@ -1410,11 +1414,25 @@ export function recordCookOutcome(
     const credit = tryAddTownHoneyCoins(totalBonusCoins, { skipArcadeMultiplier: true });
     if (!credit.ok) {
       saveCookingState(currentState);
-      trySavePetBondState(petState);
+      trySavePetBondState(petState, { markExplored: false, emitEvent: false });
       return buildSaveFailedResult();
     }
     coinsEarned = credit.appliedDelta;
     coinsTotal = credit.coins;
+  }
+
+  if (
+    petSaveRes.state.feedsCount +
+      petSaveRes.state.brushesCount +
+      petSaveRes.state.playsCount >
+      0 ||
+    petSaveRes.state.xp > 0
+  ) {
+    markExplorationDone('pet');
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+    window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
   }
 
   recordDailyLoopPillar('cooking');

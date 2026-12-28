@@ -646,9 +646,11 @@ export function performPetCareAction(
     };
   }
 
-  if (action.cost > 0) {
-    const spendRes = tryAddTownHoneyCoins(-action.cost, { skipArcadeMultiplier: true });
-    if (!spendRes.ok) {
+  const netCoinDelta = levelUpGiftCoins - action.cost;
+  let finalHoneyCoins = currentCoins;
+  if (netCoinDelta !== 0) {
+    const walletRes = tryAddTownHoneyCoins(netCoinDelta, { skipArcadeMultiplier: true });
+    if (!walletRes.ok) {
       trySavePetBondState(currentState, { markExplored: false, emitEvent: false });
       return {
         ok: false,
@@ -662,36 +664,12 @@ export function performPetCareAction(
         xpGained: 0,
         coinsSpent: 0,
         levelUpGiftCoins: 0,
-        coinsLeft: spendRes.coins,
+        coinsLeft: walletRes.coins,
         usedDailyFreeBrush: false,
-        reactionLine: '钱包存档写入失败，未扣除蜜罐币，请稍后重试～',
+        reactionLine: '钱包存档写入失败，已撤回本次操作，请稍后重试～',
       };
     }
-  }
-  if (levelUpGiftCoins > 0) {
-    const credit = tryAddTownHoneyCoins(levelUpGiftCoins, { skipArcadeMultiplier: true });
-    if (!credit.ok) {
-      trySavePetBondState(currentState, { markExplored: false, emitEvent: false });
-      if (action.cost > 0) {
-        tryAddTownHoneyCoins(action.cost, { skipArcadeMultiplier: true });
-      }
-      return {
-        ok: false,
-        reason: 'save_failed',
-        action,
-        state: currentState,
-        levelInfo: currentLevelInfo,
-        prevLevel: currentLevelInfo.level,
-        leveledUp: false,
-        levelsGained: 0,
-        xpGained: 0,
-        coinsSpent: 0,
-        levelUpGiftCoins: 0,
-        coinsLeft: getTownHoneyCoins(),
-        usedDailyFreeBrush: false,
-        reactionLine: '升级礼盒存档写入失败，已撤回本次操作，请稍后重试～',
-      };
-    }
+    finalHoneyCoins = walletRes.coins;
   }
 
   if (
@@ -721,7 +699,7 @@ export function performPetCareAction(
     xpGained,
     coinsSpent: action.cost,
     levelUpGiftCoins,
-    coinsLeft: getTownHoneyCoins(),
+    coinsLeft: finalHoneyCoins,
     usedDailyFreeBrush,
     reactionLine,
   };

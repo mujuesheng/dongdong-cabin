@@ -1868,6 +1868,7 @@ export function LyingFlatGame({
         window.clearTimeout(hotkeyToastTimerRef.current);
         hotkeyToastTimerRef.current = null;
       }
+      lyingFlatBgm.stop(0.25);
       resetPixelFx();
       simRef.current = createFreshSimulation(
         characterRef.current,
@@ -6939,7 +6940,7 @@ export function LyingFlatGame({
     >
       {/* Top Slim Pixel Stage Header Bar */}
       <div
-        className={`px-stage-header flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 px-2 py-1 sm:flex-nowrap sm:px-2.5 ${
+        className={`px-stage-header flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 pt-[max(0.25rem,var(--safe-top))] pb-1 pl-[max(0.5rem,var(--safe-left))] pr-[max(0.5rem,var(--safe-right))] sm:flex-nowrap sm:pl-[max(0.625rem,var(--safe-left))] sm:pr-[max(0.625rem,var(--safe-right))] ${
           topMenuOpen ? 'z-[75]' : 'z-30'
         }`}
       >
@@ -7373,7 +7374,7 @@ export function LyingFlatGame({
                 <span className="truncate">视角 · {hud.activeSpectateLabel}</span>
               </span>
               <div className="flex shrink-0 items-center gap-1">
-                <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] lg:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] lg:inline [@media(pointer:coarse)]:hidden">
                   拖拽/滚轮 · C
                 </span>
                 <button
@@ -7717,13 +7718,19 @@ export function LyingFlatGame({
 
         {/* Quick Claim Room Button + Live Flashlight Guide during Countdown if not yet in bed (Defender modes only) */}
         {hud.phase === 'playing' && !isHunterMode && !hud.inBed && (
-          <div className="absolute bottom-2.5 left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-4">
+          <div className="absolute bottom-[max(0.625rem,var(--safe-bottom))] left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-[max(1rem,var(--safe-bottom))]">
             <div className="px-plate pointer-events-none hidden text-[11px] text-amber-200 sm:inline-flex">
               <PixelUiIcon name="sparkle" size={13} />
               <span>
-                {hud.countdownSec > 0
-                  ? '走廊已熄灯！手电寻房 · WASD 走入空床关门躺平'
-                  : '猛鬼已出动！沿走廊全速跑进最近空宿舍关门！'}
+                {hud.countdownSec > 0 ? (
+                  <>
+                    走廊已熄灯！手电寻房 ·{' '}
+                    <span className="[@media(pointer:coarse)]:hidden">WASD 走入空床关门躺平</span>
+                    <span className="hidden [@media(pointer:coarse)]:inline">拖动摇杆走入空床关门躺平</span>
+                  </>
+                ) : (
+                  '猛鬼已出动！沿走廊全速跑进最近空宿舍关门！'
+                )}
               </span>
             </div>
             <button
@@ -7740,7 +7747,7 @@ export function LyingFlatGame({
 
         {/* Hunter Mode Crimson Boss Skill Bar */}
         {hud.phase === 'playing' && isHunterMode && (
-          <div className="absolute bottom-1.5 left-1/2 z-20 flex w-[96%] max-w-3xl -translate-x-1/2 flex-col items-center gap-1 sm:bottom-3 sm:gap-1.5">
+          <div className="absolute bottom-[max(0.375rem,var(--safe-bottom))] left-1/2 z-20 flex w-[min(96%,calc(100%-var(--safe-left)-var(--safe-right)))] max-w-3xl -translate-x-1/2 flex-col items-center gap-1 sm:bottom-[max(0.75rem,var(--safe-bottom))] sm:gap-1.5">
             <div className="px-hud-bar flex w-full flex-wrap items-center justify-between gap-1.5 px-1.5 py-1 sm:gap-2 sm:px-3 sm:py-2 [@media(max-height:460px)]:py-1">
               <div className="grid flex-1 grid-cols-3 gap-1.5 sm:gap-2">
                 {[
@@ -7900,7 +7907,7 @@ export function LyingFlatGame({
                 })}
               </div>
 
-              <div className="hidden text-right text-[10px] font-semibold text-rose-200/80 md:block">
+              <div className="hidden text-right text-[10px] font-semibold text-rose-200/80 md:block [@media(pointer:coarse)]:hidden">
                 <div>
                   <b className="text-amber-200">WASD / 左键</b> 移动追击
                 </div>
@@ -7914,7 +7921,7 @@ export function LyingFlatGame({
 
         {/* Contextual Bottom Build / Upgrade Dock when in bed (Defender modes only) */}
         {hud.phase === 'playing' && !isHunterMode && hud.inBed && (
-          <div className="absolute right-3 bottom-2.5 left-3 z-20 flex flex-col gap-1.5">
+          <div className="absolute right-[max(0.75rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-20 flex flex-col gap-1.5">
             {/* Crisp 1-Line Turret Onboarding Hint when player has >= 8 gold & 0 turrets */}
             {hud.needsFirstTurretHint && hud.selectedKind !== 'empty' && (
               <div className="px-plate pointer-events-none mx-auto inline-flex items-center gap-1.5 border-emerald-400/80 bg-emerald-950/92 px-3 py-1 text-[11px] font-black whitespace-nowrap text-emerald-200">
@@ -8440,7 +8447,7 @@ export function LyingFlatGame({
                           <span>升级铁门</span>
                           {doorLowHp && (
                             <span
-                              className={`ml-1 rounded-[2px] px-1 py-0.2 text-[11px] font-black ${
+                              className={`ml-1 hidden rounded-[2px] px-1 py-0.2 text-[11px] font-black sm:inline ${
                                 canUpgradeDoor
                                   ? 'bg-slate-950/20 text-slate-950'
                                   : 'bg-amber-400/25 text-amber-200'
@@ -8641,7 +8648,7 @@ export function LyingFlatGame({
 
         {/* Compact Right-Side Touch Spectate/Recenter Quick Dock when lying in bed on touch screens (no redundant thumbstick) */}
         {showInBedTouchQuickDock && (
-          <div className="absolute right-2.5 bottom-[92px] z-20 flex flex-col gap-1.5">
+          <div className="absolute right-[max(0.625rem,var(--safe-right))] bottom-[calc(92px+var(--safe-bottom))] z-20 flex flex-col gap-1.5">
             {inBedTouchActions.map((act) => (
               <button
                 key={act.id}

@@ -2253,7 +2253,11 @@ export function CabinPage() {
 
       {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (() => {
         const hasMobileBottomLeftDock =
-          zone === 'living' || zone === 'loft' || zone === 'sunroom' || zone === 'farm';
+          zone === 'living' ||
+          zone === 'loft' ||
+          zone === 'sunroom' ||
+          zone === 'farm' ||
+          zone === 'arcade';
         return (
           <div
             className={`pointer-events-none fixed left-[max(0.5rem,var(--safe-left))] z-20 flex items-center md:bottom-[max(0.75rem,var(--safe-bottom))] md:left-[max(0.75rem,var(--safe-left))] ${

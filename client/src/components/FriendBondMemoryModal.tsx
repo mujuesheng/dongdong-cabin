@@ -1238,9 +1238,9 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
           e.preventDefault();
           return;
         }
-        e.preventDefault();
-        e.stopPropagation();
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1248,6 +1248,9 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
+        e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
@@ -1345,13 +1348,20 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75"
       onMouseDown={(e) => {
         e.stopPropagation();
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         e.stopPropagation();
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) {
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }

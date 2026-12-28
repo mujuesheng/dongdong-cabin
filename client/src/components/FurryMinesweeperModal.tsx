@@ -566,7 +566,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 860, h: 360 });
   const [isNarrowViewport, setIsNarrowViewport] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+    typeof window !== 'undefined'
+      ? window.innerWidth < 640 ||
+        window.innerHeight < 500 ||
+        Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+      : false
   );
 
   const getCellOverlayPoint = useCallback(
@@ -692,7 +696,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       if (rect.width > 120 && rect.height > 120) {
         setStageSize({ w: rect.width, h: rect.height });
       }
-      setIsNarrowViewport(window.innerWidth < 640);
+      setIsNarrowViewport(
+        window.innerWidth < 640 ||
+          window.innerHeight < 500 ||
+          Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+      );
     };
     measure();
     window.addEventListener('resize', measure);
@@ -877,7 +885,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     const maxByH = Math.floor((availH - (config.rows - 1) * gap) / config.rows);
     const upperCap = Math.min(48, config.cellSizePx + 14);
     const fitted = Math.min(upperCap, maxByW, maxByH);
-    const minCell = isNarrowViewport ? 24 : 17;
+    const minCell = isNarrowViewport ? 26 : 17;
     const cellPx = Math.max(minCell, fitted);
     const gridTotalW = config.cols * cellPx + (config.cols - 1) * gap + 12;
     return {
@@ -1481,7 +1489,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         )}
 
         {/* Strictly Single-Line Header */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 [@media(max-height:500px)]:py-1 sm:px-4 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="minesweeper" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black text-[var(--px-head-fg)]">
@@ -1514,9 +1522,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         </div>
 
         {/* Main Body (Zero-scroll flex layout across 1280x610 & fullscreen) */}
-        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
+        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5 lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
           {/* Difficulty Selector Row */}
-          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:[[data-px-fullscreen=true]_&]:gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 lg:[[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
               const active = diff.id === difficultyId;
               const best = bestTimes[diff.id];
@@ -1528,7 +1536,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     soundEngine.playClick();
                     resetGame(diff.id);
                   }}
-                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
+                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
                     active
                       ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_2px_0_0_#3d2210]`
                       : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:bg-[#fff2ce]'
@@ -1571,7 +1579,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Arcade HUD Bar: Mine Counter | Mascot Instant-Restart | Timer + Best */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-3.5 lg:[[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3.5 lg:[[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
             {/* Left LED: Remaining Mines */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
@@ -1658,8 +1666,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Action Toolbar: Flag Mode Toggle + Safety Radar Hint + Dynamic Tip */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 [@media(max-height:500px)]:gap-1">
+            <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:500px)]:gap-1">
               {/* Toggleable Flag Mode Button */}
               <button
                 type="button"
@@ -1667,7 +1675,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   soundEngine.playClick();
                   setFlagMode((prev) => !prev);
                 }}
-                className={`flex items-center gap-1.5 border-2 px-2.5 py-1 text-xs font-black transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 border-2 px-2.5 py-1 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 text-xs font-black transition-all cursor-pointer ${
                   flagMode
                     ? 'border-[#991b1b] bg-gradient-to-b from-[#fb7185] to-[#e11d48] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_2px_0_0_#7f1d1d]'
                     : 'border-[#593318] bg-[#fff5d6] text-[#4c2c14] shadow-[0_2px_0_0_#593318] hover:bg-[#ffefc2]'
@@ -1685,7 +1693,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 type="button"
                 disabled={status === 'won' || status === 'lost'}
                 onClick={handleRadarHint}
-                className={`flex items-center gap-1.5 border-2 px-2.5 py-1 text-xs font-black transition-all ${
+                className={`flex items-center gap-1.5 border-2 px-2.5 py-1 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 text-xs font-black transition-all ${
                   status === 'won' || status === 'lost'
                     ? 'cursor-not-allowed border-[#b98344] bg-[#efe2c4] text-[#9b764e] opacity-60'
                     : freeHintsLeft > 0
@@ -1733,9 +1741,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             </div>
           </div>
 
-          {/* Subtle Mobile-Only Horizontal Scroll Hint when Hard/Nightmare overflows <sm */}
+          {/* Subtle Compact-Viewport Horizontal Scroll Hint when Hard/Nightmare overflows */}
           {gridOverflowsX && (
-            <div className="flex shrink-0 items-center justify-center sm:hidden">
+            <div className="flex shrink-0 items-center justify-center">
               <span className="inline-flex items-center gap-1 border border-[#c89454] bg-[#fff5d6] px-2 py-0.5 text-[10px] font-extrabold text-[#6b3e1b]">
                 <span>← 左右滑动查看全盘 →</span>
               </span>

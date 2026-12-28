@@ -527,9 +527,13 @@ export function PixelBuildingInterior({
   const onExitRef = useRef(onExit);
   onExitRef.current = onExit;
 
+  const visWorldXClippedRef = useRef<boolean>(false);
+  visWorldXClippedRef.current = visWorldX.clipped;
+
   const syncInteriorViewport = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el || el.scrollWidth <= el.clientWidth + 2) {
+      visWorldXClippedRef.current = false;
       setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
       setVisWorldX((prev) =>
         prev.clipped || prev.min !== 0 || prev.max !== INTERIOR_W
@@ -549,6 +553,7 @@ export function PixelBuildingInterior({
     const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * INTERIOR_W) * 2) / 2;
     const nextMax =
       Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * INTERIOR_W) * 2) / 2;
+    visWorldXClippedRef.current = true;
     setVisWorldX((prev) =>
       prev.clipped && prev.min === nextMin && prev.max === nextMax
         ? prev
@@ -559,15 +564,25 @@ export function PixelBuildingInterior({
   const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth) {
+    if (el.scrollWidth > el.clientWidth + 2) {
       const maxScroll = el.scrollWidth - el.clientWidth;
       const targetLeft = Math.round(
         (avatarRef.current.x / INTERIOR_W) * el.scrollWidth - el.clientWidth / 2
       );
-      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      try {
+        el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        el.scrollLeft = clamped;
+      }
     }
     syncInteriorViewport();
   }, [syncInteriorViewport]);
+
+  const syncInteriorViewportRef = useRef(syncInteriorViewport);
+  syncInteriorViewportRef.current = syncInteriorViewport;
+  const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
+  centerCameraOnPlayerRef.current = centerCameraOnPlayer;
 
   const panInteriorBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
@@ -583,7 +598,7 @@ export function PixelBuildingInterior({
       if (
         needsInteriorCameraSnapRef.current &&
         scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth
+        scrollEl.scrollWidth > scrollEl.clientWidth + 2
       ) {
         centerCameraOnPlayer();
         needsInteriorCameraSnapRef.current = false;
@@ -591,18 +606,28 @@ export function PixelBuildingInterior({
       }
       syncInteriorViewport();
     };
+    const cancelPendingSnap = () => {
+      needsInteriorCameraSnapRef.current = false;
+    };
     syncViewport();
     let ro: ResizeObserver | null = null;
     if (scrollEl && typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncViewport);
       ro.observe(scrollEl);
+      if (scrollEl.firstElementChild) {
+        ro.observe(scrollEl.firstElementChild);
+      }
     }
     window.addEventListener('resize', syncViewport, { passive: true });
-    scrollEl?.addEventListener('scroll', syncViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', syncInteriorViewport, { passive: true });
+    scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
+    scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', syncViewport);
-      scrollEl?.removeEventListener('scroll', syncViewport);
+      scrollEl?.removeEventListener('scroll', syncInteriorViewport);
+      scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
+      scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
     };
   }, [centerCameraOnPlayer, syncInteriorViewport]);
 
@@ -682,27 +707,39 @@ export function PixelBuildingInterior({
     window.addEventListener('furrytown:title-screen', syncBardForTitleScreen);
 
     needsInteriorCameraSnapRef.current = true;
-    centerCameraOnPlayer();
+    const trySnap = (allowClear: boolean) => {
+      if (!needsInteriorCameraSnapRef.current) return;
+      const el = stageScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth + 2) {
+        centerCameraOnPlayer();
+        if (allowClear) {
+          needsInteriorCameraSnapRef.current = false;
+        }
+      } else {
+        syncInteriorViewport();
+      }
+    };
+    trySnap(false);
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        centerCameraOnPlayer();
-        const el = stageScrollRef.current;
-        if (el && el.scrollWidth > el.clientWidth) {
-          needsInteriorCameraSnapRef.current = false;
-        }
+        trySnap(true);
       });
     });
+    const fallbackTimer = window.setTimeout(() => {
+      trySnap(true);
+    }, 120);
     return () => {
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
       window.removeEventListener('furrytown:title-screen-changed', syncBardForTitleScreen);
       window.removeEventListener('furrytown:title-screen', syncBardForTitleScreen);
       if (buildingId === 'magic_shop_interior') {
         stopMagicShopBardBgm();
       }
     };
-  }, [buildingId, showToast, clearPendingDialogTimer, centerCameraOnPlayer]);
+  }, [buildingId, showToast, clearPendingDialogTimer, centerCameraOnPlayer, syncInteriorViewport]);
 
   // Sync unified Honey Coins, save-slot changes & BGM state
   useEffect(() => {
@@ -1860,6 +1897,16 @@ export function PixelBuildingInterior({
         av.moving = false;
       }
 
+      const stageEl = stageScrollRef.current;
+      if (stageEl && stageEl.scrollWidth > stageEl.clientWidth + 2) {
+        if (needsInteriorCameraSnapRef.current) {
+          centerCameraOnPlayerRef.current();
+          needsInteriorCameraSnapRef.current = false;
+        } else if (!visWorldXClippedRef.current) {
+          syncInteriorViewportRef.current();
+        }
+      }
+
       if (av.moving) {
         needsInteriorCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
@@ -2163,6 +2210,7 @@ export function PixelBuildingInterior({
             ref={canvasRef}
             width={INTERIOR_W * 2}
             height={INTERIOR_H * 2}
+            data-webgl2-scene="cozy_indoor"
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -2334,6 +2382,7 @@ export function PixelBuildingInterior({
         !tavernBoardOpen &&
         !tavernGachaOpen &&
         !magicShopModalTab &&
+        !emoteBarOpen &&
         canPan.left && (
           <button
             type="button"
@@ -2354,6 +2403,7 @@ export function PixelBuildingInterior({
         !tavernBoardOpen &&
         !tavernGachaOpen &&
         !magicShopModalTab &&
+        !emoteBarOpen &&
         canPan.right && (
           <button
             type="button"

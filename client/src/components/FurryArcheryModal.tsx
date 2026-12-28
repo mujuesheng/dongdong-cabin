@@ -1850,8 +1850,11 @@ export function FurryArcheryModal({
     syncHudFromEngine(fresh);
   }, [playSfx, syncHudFromEngine]);
 
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+
   const togglePause = useCallback(() => {
     const st = engineRef.current;
+    pausedFrameDrawnRef.current = false;
     if (st.phase === 'playing') {
       st.phase = 'paused';
       st.isCharging = false;
@@ -1874,6 +1877,7 @@ export function FurryArcheryModal({
     st.drawPower = 0;
     st.chargeDir = 1;
     if (st.phase !== 'playing') return;
+    pausedFrameDrawnRef.current = false;
     st.phase = 'paused';
     syncHudFromEngine(st);
   }, [syncHudFromEngine]);
@@ -2128,6 +2132,11 @@ export function FurryArcheryModal({
     let rafId = 0;
     let lastTs = performance.now();
     let hudAccum = 0;
+    pausedFrameDrawnRef.current = false;
+    const handleResize = () => {
+      pausedFrameDrawnRef.current = false;
+    };
+    window.addEventListener('resize', handleResize);
 
     const finishMatch = (st: EngineState) => {
       const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
@@ -2170,11 +2179,22 @@ export function FurryArcheryModal({
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-
       const st = engineRef.current;
       const roundCfg = ROUNDS[clamp(st.roundIndex, 0, ROUNDS.length - 1)];
+
+      if (st.phase === 'paused') {
+        lastTs = now;
+        if (pausedFrameDrawnRef.current) {
+          rafId = window.requestAnimationFrame(tick);
+          return;
+        }
+        pausedFrameDrawnRef.current = true;
+      } else {
+        pausedFrameDrawnRef.current = false;
+      }
+
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
 
       if (st.phase !== 'paused') {
       st.elapsed += dt;
@@ -2877,6 +2897,7 @@ export function FurryArcheryModal({
 
     rafId = window.requestAnimationFrame(tick);
     return () => {
+      window.removeEventListener('resize', handleResize);
       window.cancelAnimationFrame(rafId);
     };
   }, [open, character, playSfx, pushParticles, pushPopup, pushVfx, syncHudFromEngine]);
@@ -3028,7 +3049,7 @@ export function FurryArcheryModal({
                 togglePause();
               }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[28px] max-sm:px-0 disabled:opacity-40 ${
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] max-sm:w-[32px] max-sm:px-0 disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
               }`}
               title="暂停 / 继续 (P)"

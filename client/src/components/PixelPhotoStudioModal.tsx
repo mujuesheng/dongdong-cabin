@@ -1744,6 +1744,14 @@ export function PixelPhotoStudioModal({
       setLightboxPhoto(null);
       setIsSavedCurrent(false);
       setSavedNotice(null);
+      setCaption(defaultCaption);
+      setStudioPose('none');
+      setCoStars([]);
+      setPoseFrozen(false);
+      animTimeMsRef.current = 0;
+      if (snapshotDataUrl) {
+        onClose();
+      }
     };
     window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener('storage', syncSeason);
@@ -1753,7 +1761,7 @@ export function PixelPhotoStudioModal({
       window.removeEventListener('storage', syncSeason);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
-  }, [open]);
+  }, [open, defaultCaption, snapshotDataUrl, onClose]);
 
   // Decode snapshotDataUrl into an HTMLImageElement whenever it changes
   useEffect(() => {
@@ -1983,6 +1991,13 @@ export function PixelPhotoStudioModal({
         activeEl.blur();
         return;
       }
+      if (lightboxPhoto) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setLightboxPhoto(null);
+        return;
+      }
       const modalEl = modalRef.current;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
@@ -1994,14 +2009,11 @@ export function PixelPhotoStudioModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
-      if (lightboxPhoto) {
-        setLightboxPhoto(null);
-      } else {
-        onClose();
-      }
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -2146,12 +2158,19 @@ export function PixelPhotoStudioModal({
       data-px-theme="cabin"
       className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget) {
+        if (
+          startedOnBackdrop &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }
@@ -2862,7 +2881,7 @@ export function PixelPhotoStudioModal({
           >
             <div
               data-no-fullscreen="true"
-              className="px-modal max-h-[90dvh] w-full max-w-2xl lg:h-[min(90dvh,640px)]"
+              className="px-modal max-h-full w-full max-w-2xl lg:h-[min(90dvh,640px)]"
             >
               <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2">
                 <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
@@ -2900,7 +2919,7 @@ export function PixelPhotoStudioModal({
                   <img
                     src={lightboxPhoto.imageDataUrl}
                     alt={lightboxPhoto.caption}
-                    className="block h-auto max-h-[58dvh] w-full max-w-[760px] object-contain border-2 border-[#2a170b] bg-black pixel-art lg:max-h-full lg:w-auto lg:max-w-full"
+                    className="block max-h-full w-auto max-w-full object-contain border-2 border-[#2a170b] bg-black pixel-art"
                   />
                 </div>
 
