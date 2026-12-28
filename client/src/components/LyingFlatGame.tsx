@@ -98,8 +98,10 @@ import {
   setInstanceAmbientMuted,
   startInstanceAmbient,
   stopInstanceAmbient,
+  syncInstanceAmbientVolume,
   unlockInstanceAmbient,
 } from '../lib/instanceAmbientAudio';
+import { worldBgmEngine } from '../lib/worldBgm';
 import {
   DungeonTouchControls,
   type DormQuickAction,
@@ -1405,6 +1407,7 @@ export function LyingFlatGame({
       unsub();
       lyingFlatBgm.stop(0.18);
       stopInstanceAmbient(0.3);
+      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
       pixelFxRef.current?.dispose();
       pixelFxRef.current = null;
       clearStaticDormMapCache();
@@ -1417,7 +1420,8 @@ export function LyingFlatGame({
     const ambientSilenced = Boolean(
       bgmStatus.muted || bgmStatus.externalMuted || bgmStatus.volume <= 0.001
     );
-    setInstanceAmbientMuted(ambientSilenced);
+    setInstanceAmbientMuted(Boolean(bgmStatus.muted));
+    syncInstanceAmbientVolume(bgmStatus.volume);
     if (ambientSilenced) {
       stopInstanceAmbient(0.15);
       return;

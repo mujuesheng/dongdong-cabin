@@ -1674,8 +1674,10 @@ export function FishingMiniGameModal({
                 aria-label="打开像素水族馆"
                 className="px-btn !px-2 sm:!px-3"
               >
-                <PixelUiIcon name="sparkle" size={14} />
-                <span className="hidden sm:inline">像素水族馆</span>
+                <PixelFishArt speciesId="stardew_koi" bodyColor="#38bdf8" finColor="#fef08a" size={16} />
+                <span className="text-[11px] sm:text-xs">
+                  <span className="hidden sm:inline">像素</span>水族馆
+                </span>
               </button>
             )}
             <div className="px-plate !px-2 text-xs sm:!px-2.5 sm:text-sm">
@@ -1931,11 +1933,19 @@ export function FishingMiniGameModal({
                           : 'bg-[#4ade80] text-[#052e16] shadow-[inset_0_3px_0_#bbf7d0,inset_0_-4px_0_#15803d,0_3px_0_0_var(--px-ink)] hover:brightness-105'
                       }`}
                     >
-                      {phase === 'bite'
-                        ? '▲ 咬钩提竿! (空格 / 回车)'
-                        : isHoldingInput
-                          ? '▲ 正在上浮！'
-                          : '▲ 按住上浮 (空格 / 回车)'}
+                      {phase === 'bite' ? (
+                        <>
+                          ▲ 咬钩提竿!
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (空格 / 回车)</span>
+                        </>
+                      ) : isHoldingInput ? (
+                        '▲ 正在上浮！'
+                      ) : (
+                        <>
+                          ▲ 按住上浮
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (空格 / 回车)</span>
+                        </>
+                      )}
                     </button>
                   ) : (
                     <button
@@ -1949,11 +1959,19 @@ export function FishingMiniGameModal({
                     >
                       <PixelUiIcon name={phase === 'waiting' ? 'clock' : 'play'} size={14} />
                       <span>
-                        {phase === 'waiting'
-                          ? '浮标漂荡中...'
-                          : phase === 'caught' || phase === 'escaped'
-                            ? '再来一竿! (空格)'
-                            : '抛竿垂钓! (空格)'}
+                        {phase === 'waiting' ? (
+                          '浮标漂荡中...'
+                        ) : phase === 'caught' || phase === 'escaped' ? (
+                          <>
+                            再来一竿!
+                            <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (空格)</span>
+                          </>
+                        ) : (
+                          <>
+                            抛竿垂钓!
+                            <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (空格)</span>
+                          </>
+                        )}
                       </span>
                     </button>
                   )}
@@ -1995,7 +2013,7 @@ export function FishingMiniGameModal({
                     </div>
                   </div>
                   <p
-                    className="mt-1 truncate text-[11px] font-medium text-[#0c4a6e]/85"
+                    className="mt-1 line-clamp-2 text-[11px] leading-snug font-medium text-[#0c4a6e]/85"
                     title={dailyForecast.description}
                   >
                     {dailyForecast.description}

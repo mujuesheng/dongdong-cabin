@@ -1970,6 +1970,7 @@ export function PixelOutdoorWorld({
   const [yardCharmToast, setYardCharmToast] = useState<{ text: string; coins: number } | null>(null);
   const yardCharmTimerRef = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const needsZoneCameraSnapRef = useRef(true);
   const stageSvgRef = useRef<SVGSVGElement | null>(null);
   const stageSvgRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
     left: 0,
@@ -1984,6 +1985,18 @@ export function PixelOutdoorWorld({
     const next = { left: r.left, top: r.top, width: r.width, height: r.height };
     stageSvgRectRef.current = next;
     return next;
+  };
+  const centerCameraOnPlayer = () => {
+    const el = stageScrollRef.current;
+    if (!el) return;
+    if (el.scrollWidth > el.clientWidth) {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const targetLeft = Math.round(
+        (avatarRef.current.x / 640) * el.scrollWidth - el.clientWidth / 2
+      );
+      el.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    }
+    refreshStageSvgRect();
   };
   const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const activeActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -2024,33 +2037,24 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
-  // Center the 16:9 panoramic stage on narrow portrait screens whenever the zone changes
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setYardCharmToast(null);
-    const el = stageScrollRef.current;
-    if (!el) return;
-    const raf = window.requestAnimationFrame(() => {
-      if (el.scrollWidth > el.clientWidth) {
-        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) / 2);
-      }
-      refreshStageSvgRect();
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [zone]);
-
   // Cache stage <svg> bounding rect via ResizeObserver + window resize + passive stage scroll to avoid getScreenCTM() layout thrash on mousemove
   useEffect(() => {
     const svgEl = stageSvgRef.current;
     const scrollEl = stageScrollRef.current;
     const syncRect = () => {
+      if (needsZoneCameraSnapRef.current && scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        centerCameraOnPlayer();
+        needsZoneCameraSnapRef.current = false;
+        return;
+      }
       refreshStageSvgRect(svgEl);
     };
     syncRect();
     let ro: ResizeObserver | null = null;
-    if (svgEl && typeof ResizeObserver !== 'undefined') {
+    if ((svgEl || scrollEl) && typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncRect);
-      ro.observe(svgEl);
+      if (svgEl) ro.observe(svgEl);
+      if (scrollEl) ro.observe(scrollEl);
     }
     window.addEventListener('resize', syncRect, { passive: true });
     scrollEl?.addEventListener('scroll', syncRect, { passive: true });
@@ -2653,6 +2657,8 @@ export function PixelOutdoorWorld({
 
   useEffect(() => {
     clearPendingOutdoorTimers();
+    setMobileMenuOpen(false);
+    setYardCharmToast(null);
     setEntering(false);
     pathQueueRef.current = [];
     pendingActionRef.current = null;
@@ -2769,6 +2775,22 @@ export function PixelOutdoorWorld({
       petRef.current.x = safePet ? safePet.x : fallbackPetX;
       petRef.current.y = safePet ? safePet.y : fallbackPetY;
     }
+    needsZoneCameraSnapRef.current = true;
+    centerCameraOnPlayer();
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        centerCameraOnPlayer();
+        const el = stageScrollRef.current;
+        if (el && el.scrollWidth > el.clientWidth) {
+          needsZoneCameraSnapRef.current = false;
+        }
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
   }, [zone]);
 
   // Clear held movement keys whenever any overlay/dialog opens so WASD never leaks in background
@@ -3418,6 +3440,20 @@ export function PixelOutdoorWorld({
       }
 
       if (av.moving) {
+        needsZoneCameraSnapRef.current = false;
+        const scrollEl = stageScrollRef.current;
+        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+          const targetLeft = Math.max(
+            0,
+            Math.min(maxScroll, (av.x / 640) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+          );
+          const diff = targetLeft - scrollEl.scrollLeft;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dtSec));
+            scrollEl.scrollLeft += diff * alpha;
+          }
+        }
         soundEngine.playFootstep(
           s.zone === 'hotspring' || s.zone === 'pond' ? 'stone' : 'grass'
         );

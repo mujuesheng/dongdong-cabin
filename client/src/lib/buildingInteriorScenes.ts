@@ -3015,27 +3015,13 @@ function drawBarnScene(
   // --- Animated Chewing Spotted Dairy Cow (left stall) ---
   const cowX = 204;
   const cowY = 178;
-  if (!drawNb3Sprite(ctx, 'animal_cow', cowX, cowY + 12, {
-    facing: 'right',
-    timeMs: tSec * 1000,
-    scale: 1.45,
-    drawShadow: false,
-  })) {
-    drawProceduralBarnCow(ctx, cowX, cowY, tSec);
-  }
+  drawProceduralBarnCow(ctx, cowX, cowY, tSec);
 
   // --- Animated Fluffy Bouncing Wool Sheep (right stall) ---
   const sheepX = 304;
   const sheepBounce = Math.abs(Math.sin(tSec * 2.8)) * 3.5;
   const sheepY = 186 - sheepBounce;
-  if (!drawNb3Sprite(ctx, 'animal_sheep', sheepX, sheepY + 8, {
-    facing: 'right',
-    timeMs: tSec * 1000,
-    scale: 1.15,
-    drawShadow: false,
-  })) {
-    drawProceduralBarnSheep(ctx, sheepX, sheepY, tSec);
-  }
+  drawProceduralBarnSheep(ctx, sheepX, sheepY, tSec);
 
   // Wooden livestock stall rail fence in front of cow & sheep
   for (let px0 = 148; px0 <= 348; px0 += 50) {
@@ -3062,14 +3048,7 @@ function drawBarnScene(
   const henBob = Math.sin(tSec * 3.8) * 1.4;
   const hx = 475;
   const hy = 148 + henBob;
-  if (!drawNb3Sprite(ctx, 'animal_hen', hx + 2, hy + 8, {
-    facing: 'right',
-    timeMs: tSec * 1000,
-    scale: 0.78,
-    drawShadow: false,
-  })) {
-    drawProceduralBarnHen(ctx, hx, hy);
-  }
+  drawProceduralBarnHen(ctx, hx, hy);
 
   // 6. Rustic Butter Churn & Fresh Milk Bucket on right floor
   const bx = 524;
@@ -6840,41 +6819,13 @@ export function renderBuildingInteriorScene(
   if (hdBuildingDrawn) {
     drawHdSceneLiveMotion(ctx, (`building_${buildingId}`) as HdSceneId, fxTimeMs, skyMode);
     // Restore live animated farm animals cleanly inside the HD Barn stalls & nest boxes
-    // (falls back to crisp procedural pixel-art livestock whenever NB3 animal sprites are absent)!
     if (buildingId === 'barn') {
       const cowBob = Math.round(Math.sin(fxTSec * 2.1) * 1);
       const sheepBounce = Math.abs(Math.round(Math.sin(fxTSec * 3.4) * 2));
       const henBob = Math.round(Math.sin(fxTSec * 5.0) * 1);
-      if (
-        !drawNb3Sprite(ctx, 'animal_cow', 206, 204 + cowBob, {
-          facing: 'right',
-          timeMs: fxTimeMs,
-          scale: 1.32,
-          drawShadow: false,
-        })
-      ) {
-        drawProceduralBarnCow(ctx, 206, 192 + cowBob, fxTSec);
-      }
-      if (
-        !drawNb3Sprite(ctx, 'animal_sheep', 304, 204 - sheepBounce, {
-          facing: 'right',
-          timeMs: fxTimeMs,
-          scale: 1.08,
-          drawShadow: false,
-        })
-      ) {
-        drawProceduralBarnSheep(ctx, 304, 196 - sheepBounce, fxTSec);
-      }
-      if (
-        !drawNb3Sprite(ctx, 'animal_hen', 474, 166 + henBob, {
-          facing: 'left',
-          timeMs: fxTimeMs,
-          scale: 0.78,
-          drawShadow: false,
-        })
-      ) {
-        drawProceduralBarnHen(ctx, 472, 158 + henBob);
-      }
+      drawProceduralBarnCow(ctx, 206, 192 + cowBob, fxTSec);
+      drawProceduralBarnSheep(ctx, 304, 196 - sheepBounce, fxTSec);
+      drawProceduralBarnHen(ctx, 472, 158 + henBob);
     }
     if (buildingId === 'school_interior' && chalkFoxDrawn) {
       drawSchoolChalkFox(ctx, 368, 142, true);
@@ -6914,60 +6865,67 @@ export function renderBuildingInteriorScene(
     }
   }
 
-  // 1b. Windwhisper Tavern Corner: Physical Vintage Lucky Gachapon Machine standing beneath the moonlit window!
-  if (buildingId === 'tavern_interior') {
-    const gx = 439;
-    const gBottomY = 242;
-    const gHovered = hoveredId === 'tavernGacha';
-    const lanternPulse = 0.55 + 0.45 * Math.sin(fxTSec * 3.1);
-
-    ctx.save();
-    // Warm grounded oak floor shadow directly under the claw feet
-    ctx.fillStyle = 'rgba(18, 9, 4, 0.48)';
-    ctx.beginPath();
-    ctx.ellipse(gx, gBottomY - 1, 20, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle warm golden aura behind the top brass lantern & marquee bulbs (cached unit radial gradient, zero per-frame allocs)
-    const glowRadius = gHovered ? 30 : 22;
-    ctx.save();
-    ctx.translate(gx, gBottomY - 68);
-    ctx.scale(glowRadius, glowRadius);
-    ctx.globalAlpha = gHovered ? 0.42 : 0.24 * lanternPulse;
-    ctx.fillStyle = getTavernGachaGlowGradient(ctx);
-    ctx.beginPath();
-    ctx.arc(0, 0, 1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Draw the crisp chroma-keyed HD pixel Gachapon Machine prop (101x240 aspect -> 36x84 fits beneath moon window)
-    const gachaDrawn = drawModularSpriteBottom(ctx, 'props', 'prop_tavern_gachapon', gx, gBottomY, 38, 84);
-    if (!gachaDrawn) {
-      // Crisp pixel fallback while the WebP finishes loading on very first frame
-      rect(ctx, gx - 14, gBottomY - 40, 28, 38, '#b91c1c');
-      rect(ctx, gx - 12, gBottomY - 68, 24, 28, '#bae6fd');
-      rect(ctx, gx - 10, gBottomY - 74, 20, 6, '#f59e0b');
-    }
-
-    // Subtle twinkling sparkle on the glass dome so players spot it effortlessly
-    if (lanternPulse > 0.72 || gHovered) {
-      const spA = gHovered ? 0.92 : (lanternPulse - 0.72) * 2.4;
-      const sx = gx - 7;
-      const sy = gBottomY - 58;
-      ctx.fillStyle = `rgba(255, 253, 224, ${Math.min(0.95, spA).toFixed(2)})`;
-      ctx.fillRect(sx - 2, sy, 5, 1);
-      ctx.fillRect(sx, sy - 2, 1, 5);
-    }
-    ctx.restore();
-  }
-
-  // 2. Depth-sort player, companion pet, interior-exclusive NPCs, and living tavern patrons by foot Y!
+  // 2. Depth-sort player, companion pet, interior-exclusive NPCs, living tavern patrons, and foreground props by foot Y!
   // Strictly honor `absentInteriorNpcs` and player-species deduplication so an NPC NEVER clones the player or duplicates across rooms!
   const playerCloneNpcId = getInteriorPlayerCloneNpcId(character.species);
   const npcs = BUILDING_INTERIOR_NPCS[buildingId].filter(
     (npc) => !absentInteriorNpcs?.has(npc.id) && npc.id !== playerCloneNpcId
   );
   const drawables: Array<{ y: number; draw: () => void }> = [];
+  const postActorOverlays: Array<() => void> = [];
+
+  // Windwhisper Tavern Corner: Physical Vintage Lucky Gachapon Machine standing beneath the moonlit window!
+  // Depth-sorted at y=242 so players/pets/patrons standing at 228 <= y < 242 properly walk behind the machine.
+  if (buildingId === 'tavern_interior') {
+    const gx = 439;
+    const gBottomY = 242;
+    const gHovered = hoveredId === 'tavernGacha';
+    const lanternPulse = 0.55 + 0.45 * Math.sin(fxTSec * 3.1);
+
+    drawables.push({
+      y: 242,
+      draw: () => {
+        ctx.save();
+        // Warm grounded oak floor shadow directly under the claw feet
+        ctx.fillStyle = 'rgba(18, 9, 4, 0.48)';
+        ctx.beginPath();
+        ctx.ellipse(gx, gBottomY - 1, 20, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle warm golden aura behind the top brass lantern & marquee bulbs (cached unit radial gradient, zero per-frame allocs)
+        const glowRadius = gHovered ? 30 : 22;
+        ctx.save();
+        ctx.translate(gx, gBottomY - 68);
+        ctx.scale(glowRadius, glowRadius);
+        ctx.globalAlpha = gHovered ? 0.42 : 0.24 * lanternPulse;
+        ctx.fillStyle = getTavernGachaGlowGradient(ctx);
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Draw the crisp chroma-keyed HD pixel Gachapon Machine prop (101x240 aspect -> 36x84 fits beneath moon window)
+        const gachaDrawn = drawModularSpriteBottom(ctx, 'props', 'prop_tavern_gachapon', gx, gBottomY, 38, 84);
+        if (!gachaDrawn) {
+          // Crisp pixel fallback while the WebP finishes loading on very first frame
+          rect(ctx, gx - 14, gBottomY - 40, 28, 38, '#b91c1c');
+          rect(ctx, gx - 12, gBottomY - 68, 24, 28, '#bae6fd');
+          rect(ctx, gx - 10, gBottomY - 74, 20, 6, '#f59e0b');
+        }
+
+        // Subtle twinkling sparkle on the glass dome so players spot it effortlessly
+        if (lanternPulse > 0.72 || gHovered) {
+          const spA = gHovered ? 0.92 : (lanternPulse - 0.72) * 2.4;
+          const sx = gx - 7;
+          const sy = gBottomY - 58;
+          ctx.fillStyle = `rgba(255, 253, 224, ${Math.min(0.95, spA).toFixed(2)})`;
+          ctx.fillRect(sx - 2, sy, 5, 1);
+          ctx.fillRect(sx, sy - 2, 1, 5);
+        }
+        ctx.restore();
+      },
+    });
+  }
 
   for (const npc of npcs) {
     drawables.push({
@@ -7004,7 +6962,9 @@ export function renderBuildingInteriorScene(
     draw: () => {
       drawWorldPet(ctx, petX, petY, pet, petFacing, petState, timeMs);
       if (petBubbleText) {
-        drawPetSpeechBubble(ctx, petX, petY, petBubbleText, timeMs, true);
+        postActorOverlays.push(() =>
+          drawPetSpeechBubble(ctx, petX, petY, petBubbleText, timeMs, true)
+        );
       }
     },
   });
@@ -7025,7 +6985,9 @@ export function renderBuildingInteriorScene(
       if (activeEmote) {
         const ax = playerAction ? playerAction.x : playerX;
         const ay = playerAction ? playerAction.y : playerY;
-        drawPlayerEmote(ctx, ax, ay, activeEmote, timeMs);
+        postActorOverlays.push(() =>
+          drawPlayerEmote(ctx, ax, ay, activeEmote, timeMs)
+        );
       }
     },
   });
@@ -7033,6 +6995,9 @@ export function renderBuildingInteriorScene(
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) {
     d.draw();
+  }
+  for (const overlay of postActorOverlays) {
+    overlay();
   }
 
   ctx.restore();

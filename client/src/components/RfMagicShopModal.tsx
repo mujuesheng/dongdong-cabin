@@ -370,6 +370,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
       };
     }
 
+    let subscriptionReady = false;
     bardWorldBgmUnsub = worldBgmEngine.subscribe((nextStat) => {
       if (activeBardAudio !== audio) return;
       const nextVol = computeBardAudioVolume(nextStat.volume);
@@ -382,7 +383,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
         audio.muted = activeBardMuted || duckedByOther || nextVol <= 0.001;
         if (activeBardMuted || duckedByOther || nextVol <= 0.001) {
           if (!audio.paused) audio.pause();
-        } else if (!isHidden && audio.paused) {
+        } else if (subscriptionReady && !isHidden && audio.paused) {
           audio
             .play()
             .then(() => {
@@ -399,7 +400,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
             audio.pause();
             broadcastBardStatus();
           }
-        } else if (!isHidden && nextVol > 0.001 && audio.paused) {
+        } else if (subscriptionReady && !isHidden && nextVol > 0.001 && audio.paused) {
           audio
             .play()
             .then(() => {
@@ -410,6 +411,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
         }
       }
     });
+    subscriptionReady = true;
 
     if (
       !activeBardMuted &&
@@ -461,6 +463,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
       }
     }
   } catch {
+    worldBgmEngine.setExternalMute(false, 'rf_bard');
     playBardHealingMelody(song.notes);
   }
   broadcastBardStatus();
@@ -620,6 +623,7 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
     const graph = getOrCreateBardMelodyAudioContext();
     if (!graph) return;
     const { ctx, master } = graph;
+    if (ctx.state !== 'running') return;
     const now = ctx.currentTime + 0.03;
     notes.forEach((freq, idx) => {
       const t = now + idx * 0.145;

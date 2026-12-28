@@ -1836,7 +1836,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             {/* Sleek On-Screen Directional Pad (mobile/touch) + Controls Hint */}
             <div className="px-card w-full max-w-[440px] shrink-0 flex items-center justify-between gap-2 px-3 py-1.5">
               <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-[var(--px-muted)]">
-                <span className="font-bold text-amber-100">WASD / 方向键 / 滑动</span>
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden font-bold text-amber-100">
+                  WASD / 方向键 / 滑动
+                </span>
+                <span className="inline md:hidden [@media(pointer:coarse)]:inline font-bold text-amber-100">
+                  滑动或点右侧方向键合并
+                </span>
                 <span className="inline-flex items-center gap-1 text-[10px] text-amber-300/85">
                   <span>400分起结算 +1~30</span>
                   <PixelUiIcon name="honey" size={11} />

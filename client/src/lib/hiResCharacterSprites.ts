@@ -1025,10 +1025,12 @@ function applyHiResOutline(src: HTMLCanvasElement, outlineHex = '#21130d'): HTML
 const MAX_HIRES_SPRITE_CACHE = 240;
 const MAX_UPLOADED_IMAGE_CACHE = 16;
 const MAX_FAILED_CUSTOM_IMG_URLS = 32;
+const MAX_CUSTOM_IMG_RETRIES = 3;
+const CUSTOM_IMG_RETRY_BASE_MS = 2000;
 
 const hiResSpriteCache = new Map<string, HTMLCanvasElement>();
 const uploadedImageCache = new Map<string, HTMLImageElement>();
-const failedCustomImgUrls = new Set<string>();
+const failedCustomImgUrls = new Map<string, { retries: number; retryAfterMs: number }>();
 
 function fnv1aHash(str: string): string {
   let h = 0x811c9dc5;
@@ -1062,47 +1064,86 @@ function setCachedHiResSprite(key: string, canvas: HTMLCanvasElement): void {
 }
 
 function markCustomImgFailed(url: string): void {
-  if (failedCustomImgUrls.has(url)) return;
-  if (failedCustomImgUrls.size >= MAX_FAILED_CUSTOM_IMG_URLS) {
-    const oldest = failedCustomImgUrls.values().next().value;
+  const prev = failedCustomImgUrls.get(url);
+  const retries = (prev?.retries ?? 0) + 1;
+  const retryAfterMs = Date.now() + CUSTOM_IMG_RETRY_BASE_MS * Math.pow(2, Math.max(0, retries - 1));
+  if (prev) {
+    failedCustomImgUrls.delete(url);
+  } else if (failedCustomImgUrls.size >= MAX_FAILED_CUSTOM_IMG_URLS) {
+    const oldest = failedCustomImgUrls.keys().next().value;
     if (oldest !== undefined) failedCustomImgUrls.delete(oldest);
   }
-  failedCustomImgUrls.add(url);
+  failedCustomImgUrls.set(url, { retries, retryAfterMs });
 }
 
 function getLoadedImage(url: string): HTMLImageElement | null {
-  if (failedCustomImgUrls.has(url)) return null;
+  const failed = failedCustomImgUrls.get(url);
+  if (failed && (failed.retries >= MAX_CUSTOM_IMG_RETRIES || Date.now() < failed.retryAfterMs)) {
+    return null;
+  }
   const existing = uploadedImageCache.get(url);
   if (existing) {
     uploadedImageCache.delete(url);
     uploadedImageCache.set(url, existing);
     if (existing.complete) {
-      if (existing.naturalWidth > 0) return existing;
+      if (existing.naturalWidth > 0) {
+        failedCustomImgUrls.delete(url);
+        return existing;
+      }
       uploadedImageCache.delete(url);
+      existing.onerror = null;
+      existing.onload = null;
+      existing.src = '';
       markCustomImgFailed(url);
       return null;
     }
     return null;
   }
   if (uploadedImageCache.size >= MAX_UPLOADED_IMAGE_CACHE) {
-    const oldestKey = uploadedImageCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      const evicted = uploadedImageCache.get(oldestKey);
-      uploadedImageCache.delete(oldestKey);
+    let evictKey: string | undefined;
+    for (const [k, candidate] of uploadedImageCache) {
+      if (candidate.complete) {
+        evictKey = k;
+        break;
+      }
+    }
+    if (evictKey !== undefined) {
+      const evicted = uploadedImageCache.get(evictKey);
+      uploadedImageCache.delete(evictKey);
       if (evicted) {
         evicted.onerror = null;
         evicted.onload = null;
+        evicted.src = '';
       }
     }
   }
   const img = new Image();
+  img.onload = () => {
+    if (img.naturalWidth > 0) {
+      failedCustomImgUrls.delete(url);
+    } else {
+      if (uploadedImageCache.get(url) === img) {
+        uploadedImageCache.delete(url);
+      }
+      img.onerror = null;
+      img.onload = null;
+      img.src = '';
+      markCustomImgFailed(url);
+    }
+  };
   img.onerror = () => {
-    uploadedImageCache.delete(url);
+    if (uploadedImageCache.get(url) === img) {
+      uploadedImageCache.delete(url);
+    }
     markCustomImgFailed(url);
   };
   img.src = url;
   uploadedImageCache.set(url, img);
-  return img.complete && img.naturalWidth > 0 ? img : null;
+  if (img.complete && img.naturalWidth > 0) {
+    failedCustomImgUrls.delete(url);
+    return img;
+  }
+  return null;
 }
 
 // ============================================================================

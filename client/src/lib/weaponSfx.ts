@@ -841,6 +841,9 @@ class WeaponSfxEngine {
   private readonly BASE_MASTER_GAIN = 0.42;
 
   private readonly handleSfxVolumeChanged = (): void => {
+    if (soundEngine.getEffectiveSfxVolume() > 0.001) {
+      this.localMuted = false;
+    }
     this.syncMasterGain();
   };
 

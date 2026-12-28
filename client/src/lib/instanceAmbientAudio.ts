@@ -908,7 +908,7 @@ class InstanceAmbientAudioEngine {
         const idx = graph.timers.indexOf(id);
         if (idx >= 0) graph.timers.splice(idx, 1);
         if (graph.disposed) return;
-        if (this.ctx && this.ctx.state === 'running' && !this.muted) {
+        if (this.ctx && this.ctx.state === 'running' && !this.isEffectivelyMuted()) {
           try {
             fn();
           } catch {
@@ -1347,7 +1347,7 @@ class InstanceAmbientAudioEngine {
     tickLp.connect(graph.busGain);
 
     const id = window.setInterval(() => {
-      if (graph.disposed || !this.ctx || this.ctx.state !== 'running' || this.muted) return;
+      if (graph.disposed || !this.ctx || this.ctx.state !== 'running' || this.isEffectivelyMuted()) return;
       const now = ctx.currentTime;
       const freq = isTick ? 740 : 610;
       isTick = !isTick;

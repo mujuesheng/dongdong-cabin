@@ -72,7 +72,7 @@ const QUIRK_META: Record<WeaponQuirkKind, WeaponQuirkInfo> = {
     kind: 'swiftBackstab',
     emoji: '×',
     label: '疾风背刺',
-    desc: '手持移速 +12%，从敌人背后发动攻击必定触发 1.5× 背刺暴击！',
+    desc: '手持移速 +12%，从敌人背后发动攻击必定触发背刺暴击（享暴伤加成）！',
   },
   sweetSnack: {
     kind: 'sweetSnack',

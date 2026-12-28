@@ -215,12 +215,6 @@ export function buildCutsceneStageEntities(opts: {
       const by = Math.round(actor.y);
       ctx.save();
 
-      // Ground contact shadow
-      ctx.fillStyle = 'rgba(12, 8, 5, 0.34)';
-      ctx.beginPath();
-      ctx.ellipse(cx, by, 12, 4.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-
       // Gentle golden highlight ring underfoot when this actor is currently speaking
       if (actor.isSpeaking) {
         const pulse = 0.65 + 0.35 * Math.sin(tSec * 5.2);

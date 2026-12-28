@@ -1202,7 +1202,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Clean Pixel Tab Rail */}
           <div
-            className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 sm:px-5"
+            className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:px-5"
             role="tablist"
             aria-label="存档工具切换"
             onKeyDown={(e) => {
@@ -1243,7 +1243,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('json');
               }}
-              className="px-tab !px-3 !py-1.5 text-xs"
+              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs"
             >
               <PixelUiIcon name="save" size={14} />
               <span className="truncate">JSON 存档</span>
@@ -1259,10 +1259,12 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('sync');
               }}
-              className="px-tab !px-3 !py-1.5 text-xs"
+              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs"
             >
               <PixelUiIcon name="backup" size={14} />
-              <span className="truncate">跨设备同步码</span>
+              <span className="truncate">
+                <span className="hidden sm:inline">跨设备</span>同步码
+              </span>
             </button>
 
             <button
@@ -1276,10 +1278,12 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 setActiveTab('card');
                 refreshHonorCard();
               }}
-              className="px-tab !px-3 !py-1.5 text-xs"
+              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs"
             >
               <PixelUiIcon name="passport" size={14} />
-              <span className="truncate">荣耀名片 PNG</span>
+              <span className="truncate">
+                荣耀名片<span className="hidden sm:inline"> PNG</span>
+              </span>
             </button>
           </div>
 
@@ -2101,8 +2105,8 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 text-xs text-[#6b6052] sm:px-5">
-            <span className="truncate">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 text-[11px] text-[#6b6052] sm:px-5 sm:py-2.5 sm:text-xs">
+            <span className="leading-snug">
               建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」载入全部进度
             </span>
             <span className="hidden shrink-0 font-mono text-[11px] text-[#786c5c] sm:inline">

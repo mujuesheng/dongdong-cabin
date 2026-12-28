@@ -339,6 +339,7 @@ class HorrorAudioEngine {
     if (effVol <= 0.001) return null;
     this.bindVisibilityListener();
     this.bindVolumeListener();
+    let createdCtx: AudioContext | null = null;
     try {
       if (this.ctx && this.ctx.state === 'closed') {
         this.ctx = null;
@@ -348,12 +349,13 @@ class HorrorAudioEngine {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return null;
-        const ctx = new AudioCtx();
-        const masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(effVol, ctx.currentTime);
-        masterGain.connect(ctx.destination);
-        this.ctx = ctx;
+        createdCtx = new AudioCtx();
+        const masterGain = createdCtx.createGain();
+        masterGain.gain.setValueAtTime(effVol, createdCtx.currentTime);
+        masterGain.connect(createdCtx.destination);
+        this.ctx = createdCtx;
         this.masterGain = masterGain;
+        createdCtx = null;
       } else {
         this.syncMasterGain(effVol);
       }
@@ -366,6 +368,16 @@ class HorrorAudioEngine {
       }
       return this.ctx;
     } catch {
+      if (createdCtx && createdCtx.state !== 'closed') {
+        try {
+          const closeRes = createdCtx.close();
+          if (closeRes && typeof closeRes.catch === 'function') {
+            void closeRes.catch(() => {});
+          }
+        } catch {
+          // Ignore partial-init close errors
+        }
+      }
       return null;
     }
   }

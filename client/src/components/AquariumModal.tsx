@@ -1518,6 +1518,7 @@ export function AquariumModal({
       ) {
         audioCtx.resume().catch(() => {});
       }
+      if (audioCtx.state !== 'running') return;
       const notes = [
         { startFreq: 340, endFreq: 540, delay: 0, dur: 0.13 },
         { startFreq: 460, endFreq: 720, delay: 0.08, dur: 0.14 },

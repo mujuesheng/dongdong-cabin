@@ -594,23 +594,47 @@ export function TownPassportModal({
 
   // Track horizontal overflow on narrow-viewport tablist bar for edge fades & chevrons
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
     const el = navTablistRef.current;
     if (!el) return;
+    let cancelled = false;
     const updateScrollCues = () => {
+      if (cancelled) return;
       const left = el.scrollLeft > 2;
       const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
       setCanScrollLeft((prev) => (prev === left ? prev : left));
       setCanScrollRight((prev) => (prev === right ? prev : right));
     };
     updateScrollCues();
-    const rafId = window.requestAnimationFrame(updateScrollCues);
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      updateScrollCues();
+      raf2 = window.requestAnimationFrame(updateScrollCues);
+    });
+    const timerId = window.setTimeout(updateScrollCues, 160);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) updateScrollCues();
+      });
+    }
     el.addEventListener('scroll', updateScrollCues, { passive: true });
     window.addEventListener('resize', updateScrollCues);
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
-    ro?.observe(el);
+    if (ro) {
+      ro.observe(el);
+      if (el.firstElementChild) {
+        ro.observe(el.firstElementChild);
+      }
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(timerId);
       el.removeEventListener('scroll', updateScrollCues);
       window.removeEventListener('resize', updateScrollCues);
       ro?.disconnect();
@@ -1016,7 +1040,7 @@ export function TownPassportModal({
         {/* ==================== Editorial Master-Detail Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16] lg:flex-row">
           {/* Left Navigation Sidebar on wide screens; single-row scrollable tab bar on narrow screens */}
-          <div className="flex shrink-0 items-stretch border-b border-[#dfd6c5] bg-[#f1eadc] lg:min-h-0 lg:border-b-0">
+          <div className="flex w-full min-w-0 shrink-0 items-stretch border-b border-[#dfd6c5] bg-[#f1eadc] lg:w-auto lg:min-h-0 lg:border-b-0">
           {(canScrollLeft || canScrollRight) && (
             <div className="flex shrink-0 items-center border-r border-[#dfd6c5]/80 bg-[#f1eadc] px-1 lg:hidden">
               <button
@@ -1031,6 +1055,19 @@ export function TownPassportModal({
                 <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
               </button>
             </div>
+          )}
+          <div className="relative flex min-w-0 flex-1 lg:min-h-0 lg:flex-none">
+          {canScrollLeft && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-gradient-to-r from-[#f1eadc] via-[#f1eadc]/80 to-transparent lg:hidden"
+            />
+          )}
+          {canScrollRight && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-gradient-to-l from-[#f1eadc] via-[#f1eadc]/80 to-transparent lg:hidden"
+            />
           )}
           <aside
             ref={navTablistRef}
@@ -1076,7 +1113,7 @@ export function TownPassportModal({
             }}
             className="no-scrollbar touch-pan-x-smooth flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-2 py-1.5 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-max flex-row flex-nowrap gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
+            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>
@@ -1235,6 +1272,7 @@ export function TownPassportModal({
               <div className="mt-1 text-[11px]">按 ESC 或 J 合上手账</div>
             </div>
           </aside>
+          </div>
           {(canScrollLeft || canScrollRight) && (
             <div className="flex shrink-0 items-center border-l border-[#dfd6c5]/80 bg-[#f1eadc] px-1 lg:hidden">
               <button
@@ -1287,7 +1325,7 @@ export function TownPassportModal({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
               {/* Tile 1: Main Story */}
               <button
                 type="button"
@@ -1296,35 +1334,37 @@ export function TownPassportModal({
                   setActiveTab('story');
                   setStorySubTab('arcs');
                 }}
-                className="flex min-w-0 cursor-pointer items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2 text-left transition-colors hover:border-[#1e6b52] hover:bg-[#f2f8f5]"
+                className="flex min-w-0 cursor-pointer items-center gap-2 border border-[#e3dac9] bg-[#f8f3e8] px-2 py-2 text-left transition-colors hover:border-[#1e6b52] hover:bg-[#f2f8f5] sm:gap-2.5 sm:px-3"
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="book" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
+                  <div className="text-[11px] leading-tight font-medium text-[#786c5c]">
                     主线剧情
                   </div>
-                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
+                  <div className="font-mono text-xs leading-tight font-bold text-[#1f1b16] tabular-nums sm:text-[13px]">
                     {profile.mastery.mainStoryActsCleared}/{profile.mastery.mainStoryTotalActs}
                   </div>
                 </div>
               </button>
 
               {/* Tile 2: Arcade Hall */}
-              <div className="flex min-w-0 items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2 border border-[#e3dac9] bg-[#f8f3e8] px-2 py-2 sm:gap-2.5 sm:px-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="arcade" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
+                  <div className="text-[11px] leading-tight font-medium text-[#786c5c]">
                     游艺厅
                   </div>
-                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
-                    <span className="text-[#8c5a14]">★</span>
-                    {profile.mastery.arcadeTotalStars}
+                  <div className="flex flex-wrap items-baseline gap-x-1 font-mono text-xs leading-tight font-bold text-[#1f1b16] tabular-nums sm:text-[13px]">
+                    <span>
+                      <span className="text-[#8c5a14]">★</span>
+                      {profile.mastery.arcadeTotalStars}
+                    </span>
                     {profile.mastery.arcadePlayedGames > 0 && (
-                      <span className="ml-1 text-[11px] font-medium text-[#786c5c]">
+                      <span className="text-[11px] font-medium text-[#786c5c]">
                         ({profile.mastery.arcadePlayedGames}款)
                       </span>
                     )}
@@ -1333,22 +1373,22 @@ export function TownPassportModal({
               </div>
 
               {/* Tile 3: Abyssal Dungeon */}
-              <div className="flex min-w-0 items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2 border border-[#e3dac9] bg-[#f8f3e8] px-2 py-2 sm:gap-2.5 sm:px-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="sword" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
+                  <div className="text-[11px] leading-tight font-medium text-[#786c5c]">
                     深渊地牢
                   </div>
-                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
-                    {profile.mastery.dungeonClearedCount}通
+                  <div className="flex flex-wrap items-baseline gap-x-1 font-mono text-xs leading-tight font-bold text-[#1f1b16] tabular-nums sm:text-[13px]">
+                    <span>{profile.mastery.dungeonClearedCount}通</span>
                     {profile.mastery.dungeonBestGrade ? (
-                      <span className="ml-1 text-[11px] font-semibold text-[#8c5a14]">
+                      <span className="text-[11px] font-semibold text-[#8c5a14]">
                         (最高 {profile.mastery.dungeonBestGrade})
                       </span>
                     ) : (
-                      <span className="ml-1 text-[11px] font-medium text-[#786c5c]">
+                      <span className="text-[11px] font-medium text-[#786c5c]">
                         (待通关)
                       </span>
                     )}
@@ -1357,15 +1397,15 @@ export function TownPassportModal({
               </div>
 
               {/* Tile 4: Fresh Crop Stock & Recipes */}
-              <div className="flex min-w-0 items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2 border border-[#e3dac9] bg-[#f8f3e8] px-2 py-2 sm:gap-2.5 sm:px-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="spring" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
-                    鲜蔬储备 / 菜谱
+                  <div className="text-[11px] leading-tight font-medium text-[#786c5c]">
+                    鲜蔬<span className="hidden sm:inline">储备</span> / 菜谱
                   </div>
-                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
+                  <div className="font-mono text-xs leading-tight font-bold text-[#1f1b16] tabular-nums sm:text-[13px]">
                     ×{profile.mastery.freshCropStock} / {profile.mastery.uniqueDishesCooked}道
                   </div>
                 </div>

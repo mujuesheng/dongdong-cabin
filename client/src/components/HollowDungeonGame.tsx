@@ -1852,7 +1852,7 @@ function createInitialSim() {
     slashEffects: [] as WeaponSlashVfx[],
     castSigils: [] as CastSigilVfx[],
     whipLashes: [] as WhipLashVfx[],
-    projectiles: [] as Array<ProjectileEntity & { isMinionShot?: boolean }>,
+    projectiles: [] as Array<ProjectileEntity & { isMinionShot?: boolean; poison?: boolean; frost?: boolean }>,
     meowCats: [] as MeowCatProjectile[],
     fallingStars: [] as FallingStarProjectile[],
     prismLasers: [] as PrismLaserBeam[],
@@ -2229,13 +2229,11 @@ export function HollowDungeonGame({
   const applyDungeonAudioMute = useCallback((nextMuted: boolean, _fromUser = true) => {
     if (nextMuted) {
       dungeonBgmEngine.setMuted(true);
-      weaponSfx.setMuted(true);
       soundEngine.setSfxMuted(true);
     } else {
       dungeonBgmEngine.unlock();
       weaponSfx.unlock();
       dungeonBgmEngine.setMuted(false);
-      weaponSfx.setMuted(false);
       soundEngine.setSfxMuted(false);
     }
   }, []);
@@ -2301,7 +2299,6 @@ export function HollowDungeonGame({
     isExitingRef.current = false;
     soundEngine.stopBgm();
     weaponSfx.preload();
-    weaponSfx.setMuted(soundEngine.isSfxMuted());
     const unsub = dungeonBgmEngine.subscribe(setBgmStatus);
     const unlockOnce = () => {
       if (!isExitingRef.current) {
@@ -2339,7 +2336,6 @@ export function HollowDungeonGame({
       window.removeEventListener('keydown', unlockOnce);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       dungeonBgmEngine.stop(0.18);
-      weaponSfx.setMuted(false);
       clearBiomeBackdropCache();
       disposeModularSpriteScratch();
       pixelFxRef.current.dispose();
@@ -4254,9 +4250,28 @@ export function HollowDungeonGame({
         .filter((e) => !sim.killedEnemyIds.has(e.id))
         .map((e) => {
           const savedHp = sim.enemyRemainingHp[e.id];
-          return savedHp !== undefined && savedHp > 0 && savedHp < e.maxHp
-            ? { ...e, hp: savedHp }
-            : e;
+          if (savedHp !== undefined && savedHp > 0 && savedHp < e.maxHp) {
+            if (e.kind === 'boss' && e.bossRuntime) {
+              const restoredPhase: 1 | 2 | 3 =
+                savedHp / Math.max(1, e.maxHp) <= 0.25
+                  ? 3
+                  : savedHp / Math.max(1, e.maxHp) <= 0.55
+                  ? 2
+                  : 1;
+              return {
+                ...e,
+                hp: savedHp,
+                bossRuntime: {
+                  ...e.bossRuntime,
+                  phase: restoredPhase,
+                  shieldUsedInP2: restoredPhase >= 2,
+                  shieldUsedInP3: restoredPhase >= 3,
+                },
+              };
+            }
+            return { ...e, hp: savedHp };
+          }
+          return e;
         });
     }
 
@@ -8128,7 +8143,7 @@ export function HollowDungeonGame({
           ) / 10;
 
       // Calamity Boss Phase-Gate Armor & Orbiting Shield Core (55% DR -> Shatter Stun + 1.6x Punish Window!)
-      if (en.kind === 'boss' && !options?.rawExact && en.bossRuntime) {
+      if (en.kind === 'boss' && en.bossRuntime) {
         if (en.bossRuntime.phaseTransitionMs > 0) {
           // 85% DR during brief phase-shift roar so mega-bursts cannot skip phases!
           dmg = Math.max(0.5, Math.round(dmg * 0.15 * 10) / 10);
@@ -8955,9 +8970,16 @@ export function HollowDungeonGame({
           maxDuration: 0.5,
           sfx: false,
         });
+        const bRules = getBindingRules();
+        const swRelic = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+        const scaledHoney = Math.max(1, Math.round(sw.rewardHoney * bRules.honeyMult));
+        const scaledGold = Math.max(
+          1,
+          Math.round(sw.rewardGold * swRelic.goldMult * runBonusesRef.current.bonusGoldMult)
+        );
         simRef.current.secretBanner = {
           title: '✦ 隐藏暗室发现! ✦',
-          subtitle: `隐藏宝藏已显露 · 走近拾取 +${sw.rewardGold}G & +${sw.rewardHoney}蜜罐币`,
+          subtitle: `隐藏宝藏已显露 · 走近拾取 +${scaledGold}G & +${scaledHoney}蜜罐币`,
           accentHex: '#f59e0b',
           secondaryHex: '#fef08a',
           elapsedMs: 0,
@@ -10208,7 +10230,7 @@ export function HollowDungeonGame({
           140,
           Math.round(
             420 *
-              Math.pow(0.85, agiLv) *
+              (1 - 0.15 * agiLv) *
               moveRelic.dashCdMult *
               runBonusesRef.current.bonusDashCdMult
           )
@@ -10477,7 +10499,8 @@ export function HollowDungeonGame({
         pogoDmg: number,
         pogoColor: string,
         pogoKnockDir: -1 | 1 = Math.cos(sim.aimAngle) >= 0 ? 1 : -1,
-        skipEnemies = false
+        skipEnemies = false,
+        forceCrit = false
       ) => {
         const pogoRarityMult =
           curWeapon.classId === 'warrior' ? getWarriorRarityRangeMult(curWeapon.rarity) : 1;
@@ -10552,6 +10575,9 @@ export function HollowDungeonGame({
             if (en.hp <= 0) continue;
             if (aabbOverlap(px0, py0, pw0, ph0, en.x - en.w / 2, en.y - en.h, en.w, en.h)) {
               damageEnemy(en, pogoDmg, pogoColor, pogoKnockDir, true, {
+                burn: curWeapon.burn,
+                lifestealChance: curWeapon.lifestealChance,
+                forceCrit,
                 skipPogoBounce: bounced,
               });
               bounced = true;
@@ -10652,11 +10678,11 @@ export function HollowDungeonGame({
             sim.attackBufferMs = 0;
             const chainClassCdMult =
               classRef.current === 'ranger'
-                ? Math.pow(0.84, clsMasteryLv)
+                ? 1 / (1 + 0.18 * clsMasteryLv)
                 : classRef.current === 'mage'
-                ? Math.pow(0.87, clsMasteryLv)
+                ? 1 / (1 + 0.15 * clsMasteryLv)
                 : classRef.current === 'student'
-                ? Math.pow(0.89, clsMasteryLv)
+                ? 1 / (1 + 0.12 * clsMasteryLv)
                 : 1;
             const chainWhipCdMult = sim.whipSpeedBuffMs > 0 ? 0.78 : 1;
             sim.chainTickCdMs = Math.max(
@@ -10870,11 +10896,11 @@ export function HollowDungeonGame({
         const slashAngle = isDownPogo ? Math.PI / 2 : aimAng;
         const classCdMult =
           classRef.current === 'ranger'
-            ? Math.pow(0.84, clsMasteryLv)
+            ? 1 / (1 + 0.18 * clsMasteryLv)
             : classRef.current === 'mage'
-            ? Math.pow(0.87, clsMasteryLv)
+            ? 1 / (1 + 0.15 * clsMasteryLv)
             : classRef.current === 'student'
-            ? Math.pow(0.89, clsMasteryLv)
+            ? 1 / (1 + 0.12 * clsMasteryLv)
             : 1;
         const whipCdMult = sim.whipSpeedBuffMs > 0 ? 0.78 : 1;
         sim.slashCooldownMs = Math.max(45, Math.round(curWeapon.cooldown * classCdMult * whipCdMult));
@@ -11098,7 +11124,7 @@ export function HollowDungeonGame({
 
             sim.swingAnimMs = 150;
             sim.meleeAnimKind = 'slash';
-            executeDownPogoCheck(dmg * surgeMult, colorOuter);
+            executeDownPogoCheck(dmg * surgeMult, colorOuter, undefined, false, hasParrySurge);
             return false;
           }
 
@@ -11618,7 +11644,7 @@ export function HollowDungeonGame({
 
           if (isDownPogo) {
             // Trick A: Walk-the-Dog Pogo Snap downward!
-            executeDownPogoCheck(Math.round(yoyoEffDmg * 0.95 * 10) / 10, curWeapon.colorOuter);
+            executeDownPogoCheck(Math.round(yoyoEffDmg * 0.95 * 10) / 10, curWeapon.colorOuter, undefined, false, hasYoyoParrySurge);
             for (let yi = 0; yi < yoyoCount; yi++) {
               const pogoSpread = (yi - (yoyoCount - 1) / 2) * 0.24;
               sim.activeYoyos.push({
@@ -12122,6 +12148,8 @@ export function HollowDungeonGame({
               bouncesLeft: curWeapon.bounces ?? 0,
               gravity: 0,
               burn: curWeapon.burn || el?.element === 'fire',
+              poison: el?.element === 'poison',
+              frost: el?.element === 'ice',
               homing: curWeapon.homing,
               hitIds: new Set(),
               trail: [{ x: handOriginX, y: handOriginY }],
@@ -14480,11 +14508,13 @@ export function HollowDungeonGame({
             const hitDmg = forcePrismCrit ? Math.round((p.damage + 1.8) * 10) / 10 : p.damage;
             damageEnemy(en, hitDmg, forcePrismCrit ? '#f472b6' : p.colorOuter, p.vx >= 0 ? 1 : -1, false, {
               burn: p.burn,
+              poison: p.poison,
               lightHit: !forcePrismCrit && (p.kind === 'gatling' || p.kind === 'confetti' || p.kind === 'pellet'),
               soulOrbs: 1,
               forceCrit: Boolean(p.forceCrit) || forcePrismCrit,
               isDirectPlayerHit: !p.isMinionShot,
             });
+            if (p.frost) en.frostRelicSlowMs = Math.max(en.frostRelicSlowMs ?? 0, 1200);
             if (isTaggedMinionHit && en.firecrackerReady) {
               en.firecrackerReady = false;
               explodeAt(en.x, en.y - en.h / 2, 56, hitDmg * 1.45, '#f97316', true);
@@ -14854,7 +14884,7 @@ export function HollowDungeonGame({
             star.explosionRadius ?? 52,
             star.damage,
             star.colorOuter || '#facc15',
-            star.burn ?? true
+            Boolean(star.burn)
           );
           star.life = 0;
         }
@@ -16482,7 +16512,14 @@ export function HollowDungeonGame({
           !sw.rewardClaimed &&
           Math.hypot(sim.px - (sw.x + sw.w * 0.5), sim.py - 18 - (sw.y + sw.h * 0.5)) < 58
         ) {
-          const credit = tryAddTownHoneyCoins(sw.rewardHoney, { skipArcadeMultiplier: true });
+          const bRules = getBindingRules();
+          const swRelic = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+          const scaledHoney = Math.max(1, Math.round(sw.rewardHoney * bRules.honeyMult));
+          const scaledGold = Math.max(
+            1,
+            Math.round(sw.rewardGold * swRelic.goldMult * runBonusesRef.current.bonusGoldMult)
+          );
+          const credit = tryAddTownHoneyCoins(scaledHoney, { skipArcadeMultiplier: true });
           if (!credit.ok) {
             const nowPerf = performance.now();
             if (nowPerf - secretWallFailToastAtRef.current > 2000) {
@@ -16503,7 +16540,7 @@ export function HollowDungeonGame({
           } else {
             sw.rewardClaimed = true;
             sim.claimedSecretWallRoomIds.add(room.id);
-            sim.gold += sw.rewardGold;
+            sim.gold += scaledGold;
             persistRunFnRef.current(false);
             soundEngine.playSecretUnlock();
             pixelFxRef.current.spawn('collect_burst', sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, {
@@ -16515,7 +16552,7 @@ export function HollowDungeonGame({
             spawnText(
               sw.x + (sw.side === 'left' ? 56 : -56),
               sw.y + 10,
-              `隐藏宝藏 +${sw.rewardGold}G & +${credit.appliedDelta}蜜罐币!`,
+              `隐藏宝藏 +${scaledGold}G & +${credit.appliedDelta}蜜罐币!`,
               '#fde047',
               true
             );

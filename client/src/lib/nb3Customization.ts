@@ -299,6 +299,13 @@ function ensurePetAccSheet(): LoadedSheet | null {
       if (entry.ready) {
         petAccRetryCount = 0;
         petAccRetryAfterMs = 0;
+      } else {
+        petAccRetryCount += 1;
+        petAccRetryAfterMs =
+          Date.now() + ACC_SHEET_RETRY_BASE_MS * Math.pow(2, Math.max(0, petAccRetryCount - 1));
+        if (petAccSheet === entry) {
+          petAccSheet = null;
+        }
       }
     };
     img.onerror = () => {
@@ -335,6 +342,13 @@ function ensureCharAccSheet(): LoadedSheet | null {
       if (entry.ready) {
         charAccRetryCount = 0;
         charAccRetryAfterMs = 0;
+      } else {
+        charAccRetryCount += 1;
+        charAccRetryAfterMs =
+          Date.now() + ACC_SHEET_RETRY_BASE_MS * Math.pow(2, Math.max(0, charAccRetryCount - 1));
+        if (charAccSheet === entry) {
+          charAccSheet = null;
+        }
       }
     };
     img.onerror = () => {

@@ -927,10 +927,9 @@ export function GhostShipMysteryGame({
       }
       const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
       const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
-      const ambientSilenced = effectiveMuted || status.volume <= 0.001;
       player.setMuted(effectiveMuted, 0.12);
       syncInstanceAmbientVolume(scaledAmbientVol);
-      setInstanceAmbientMuted(ambientSilenced);
+      setInstanceAmbientMuted(Boolean(mutedRef.current || status.muted));
     });
     const onSlotChanged = () => {
       onSaveSlotChangedRef.current();
@@ -943,8 +942,7 @@ export function GhostShipMysteryGame({
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
-      const st = worldBgmEngine.getStatus();
-      setInstanceAmbientMuted(Boolean(st.muted || st.externalMuted));
+      setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
     };
   }, [clearTimers]);
 
@@ -956,10 +954,9 @@ export function GhostShipMysteryGame({
     const status = worldBgmEngine.getStatus();
     const effectiveMuted = Boolean(muted || status.muted || status.externalMuted);
     const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
-    const ambientSilenced = effectiveMuted || status.volume <= 0.001;
     player.setMuted(effectiveMuted, 0.15);
     syncInstanceAmbientVolume(scaledAmbientVol);
-    setInstanceAmbientMuted(ambientSilenced);
+    setInstanceAmbientMuted(Boolean(muted || status.muted));
     if (phase === 'playing') {
       if (!effectiveMuted) {
         player.unlock();

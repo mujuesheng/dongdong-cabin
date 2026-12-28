@@ -299,7 +299,10 @@ class MinigameAudioSynth {
       }
     } else if (this.suspendedByVisibility) {
       this.suspendedByVisibility = false;
-      if (this.ctx.state === 'suspended') {
+      if (
+        this.ctx.state === 'suspended' ||
+        (this.ctx.state as string) === 'interrupted'
+      ) {
         this.ctx.resume().catch(() => {});
       }
     }
@@ -335,16 +338,24 @@ class MinigameAudioSynth {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
+      let createdCtx: AudioContext | null = null;
       try {
-        const ctx = new AudioCtx();
-        const master = ctx.createGain();
-        master.gain.setValueAtTime(this.getTargetMasterGain(), ctx.currentTime);
-        master.connect(ctx.destination);
-        this.ctx = ctx;
+        createdCtx = new AudioCtx();
+        const master = createdCtx.createGain();
+        master.gain.setValueAtTime(this.getTargetMasterGain(), createdCtx.currentTime);
+        master.connect(createdCtx.destination);
+        this.ctx = createdCtx;
         this.masterGain = master;
         this.bindVisibilityListener();
         this.bindSfxVolumeListener();
       } catch {
+        if (createdCtx) {
+          try {
+            void createdCtx.close();
+          } catch {
+            // ignore close cleanup errors
+          }
+        }
         this.ctx = null;
         this.masterGain = null;
         return null;
@@ -352,9 +363,15 @@ class MinigameAudioSynth {
     } else {
       this.syncMasterGain();
     }
-    if (this.ctx.state === 'suspended') {
+    if (
+      this.ctx.state === 'suspended' ||
+      (this.ctx.state as string) === 'interrupted'
+    ) {
       this.suspendedByVisibility = false;
       this.ctx.resume().catch(() => {});
+    }
+    if (this.ctx.state !== 'running') {
+      return null;
     }
     return this.ctx;
   }
@@ -422,21 +439,23 @@ class MinigameAudioSynth {
   public playNote(freq: number, duration = 0.16, type: OscillatorType = 'triangle'): void {
     const ctx = this.getCtx();
     if (!ctx) return;
+    const safeFreq = Math.max(20, Number.isFinite(freq) ? freq : 440);
+    const safeDur = Math.max(0.1, Number.isFinite(duration) ? duration : 0.42);
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.setValueAtTime(safeFreq, now);
       const v = this.vol(0.08);
       gain.gain.setValueAtTime(0.0005, now);
       gain.gain.linearRampToValueAtTime(v, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + safeDur);
       osc.connect(gain);
       gain.connect(this.getOutputNode(ctx));
       osc.onended = () => this.safeDisconnect(osc, gain);
       osc.start(now);
-      osc.stop(now + duration + 0.02);
+      osc.stop(now + safeDur + 0.02);
     } catch {
       // Ignore AudioContext scheduling errors during state transitions
     }
@@ -469,23 +488,25 @@ class MinigameAudioSynth {
   public playFluteNote(freq: number, duration = 0.42): void {
     const ctx = this.getCtx();
     if (!ctx) return;
+    const safeFreq = Math.max(20, Number.isFinite(freq) ? freq : 440);
+    const safeDur = Math.max(0.1, Number.isFinite(duration) ? duration : 0.42);
     try {
       const now = ctx.currentTime;
       const master = ctx.createGain();
       const v = this.vol(0.085);
       master.gain.setValueAtTime(0.0005, now);
       master.gain.linearRampToValueAtTime(v, now + 0.045);
-      master.gain.exponentialRampToValueAtTime(v * 0.65, now + duration * 0.65);
-      master.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+      master.gain.exponentialRampToValueAtTime(v * 0.65, now + safeDur * 0.65);
+      master.gain.exponentialRampToValueAtTime(0.0005, now + safeDur);
       master.connect(this.getOutputNode(ctx));
 
       const osc1 = ctx.createOscillator();
       osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(freq, now);
+      osc1.frequency.setValueAtTime(safeFreq, now);
 
       const osc2 = ctx.createOscillator();
       osc2.type = 'triangle';
-      osc2.frequency.setValueAtTime(freq * 2, now);
+      osc2.frequency.setValueAtTime(safeFreq * 2, now);
       const g2 = ctx.createGain();
       g2.gain.setValueAtTime(0.16, now);
 
@@ -505,8 +526,8 @@ class MinigameAudioSynth {
 
       osc1.start(now);
       osc2.start(now);
-      osc1.stop(now + duration + 0.03);
-      osc2.stop(now + duration + 0.03);
+      osc1.stop(now + safeDur + 0.03);
+      osc2.stop(now + safeDur + 0.03);
     } catch {
       // Ignore AudioContext scheduling errors during state transitions
     }

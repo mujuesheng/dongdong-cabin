@@ -64,6 +64,7 @@ interface BoardTileDef {
   readonly col: number; // 0..5 in 6x6 grid
   readonly name: string;
   readonly shortName: string;
+  readonly compactName: string;
   readonly icon: PixelUiIconName;
   readonly kind: TileKind;
   readonly district: DistrictId;
@@ -233,6 +234,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '起点小屋',
     shortName: '起点小屋',
+    compactName: '起点',
     icon: 'door',
     kind: 'start',
     district: 'special',
@@ -246,6 +248,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 1,
     name: '绒溪鱼塘',
     shortName: '绒溪鱼塘',
+    compactName: '鱼塘',
     icon: 'rain',
     kind: 'property',
     district: 'lakeside',
@@ -261,6 +264,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 2,
     name: '像素农场',
     shortName: '像素农场',
+    compactName: '农场',
     icon: 'sun',
     kind: 'property',
     district: 'lakeside',
@@ -276,6 +280,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 3,
     name: '命运卡',
     shortName: '命运卡',
+    compactName: '命运',
     icon: 'fortune',
     kind: 'fate',
     district: 'special',
@@ -289,6 +294,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 4,
     name: '森林车站',
     shortName: '森林车站',
+    compactName: '车站',
     icon: 'map',
     kind: 'property',
     district: 'station',
@@ -306,6 +312,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '樱花温泉',
     shortName: '樱花温泉',
+    compactName: '温泉',
     icon: 'spring',
     kind: 'property',
     district: 'sakura',
@@ -321,7 +328,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 1,
     col: 5,
     name: '草莓甜品屋',
-    shortName: '草莓甜品屋',
+    shortName: '草莓甜品',
+    compactName: '甜品屋',
     icon: 'summer',
     kind: 'property',
     district: 'sakura',
@@ -337,6 +345,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '机会卡',
     shortName: '机会卡',
+    compactName: '机会',
     icon: 'sparkle',
     kind: 'chance',
     district: 'special',
@@ -349,7 +358,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 3,
     col: 5,
     name: '狐狸拉面摊',
-    shortName: '狐狸拉面摊',
+    shortName: '狐狸拉面',
+    compactName: '拉面摊',
     icon: 'honey',
     kind: 'property',
     district: 'nightmarket',
@@ -364,7 +374,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 4,
     col: 5,
     name: '夜市扭蛋屋',
-    shortName: '夜市扭蛋屋',
+    shortName: '夜市扭蛋',
+    compactName: '扭蛋屋',
     icon: 'arcade',
     kind: 'property',
     district: 'nightmarket',
@@ -380,7 +391,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 5,
     col: 5,
     name: '温泉休息亭',
-    shortName: '温泉休息亭',
+    shortName: '温泉亭',
+    compactName: '休息亭',
     icon: 'sunset',
     kind: 'rest',
     district: 'special',
@@ -394,6 +406,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 4,
     name: '星穹茶室',
     shortName: '星穹茶室',
+    compactName: '茶室',
     icon: 'decor',
     kind: 'property',
     district: 'garden',
@@ -408,7 +421,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 5,
     col: 3,
     name: '八音盒工坊',
-    shortName: '八音盒工坊',
+    shortName: '八音工坊',
+    compactName: '八音盒',
     icon: 'musicbox',
     kind: 'property',
     district: 'garden',
@@ -424,6 +438,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 2,
     name: '命运卡',
     shortName: '命运卡',
+    compactName: '命运',
     icon: 'fortune',
     kind: 'fate',
     district: 'special',
@@ -436,7 +451,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 5,
     col: 1,
     name: '地牢秘境门',
-    shortName: '地牢秘境门',
+    shortName: '地牢秘境',
+    compactName: '秘境门',
     icon: 'sword',
     kind: 'property',
     district: 'cyber',
@@ -453,7 +469,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 5,
     col: 0,
     name: '午夜404塔',
-    shortName: '午夜404塔',
+    shortName: '午夜404',
+    compactName: '404塔',
     icon: 'star',
     kind: 'property',
     district: 'cyber',
@@ -469,7 +486,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 4,
     col: 0,
     name: '赛博电竞馆',
-    shortName: '赛博电竞馆',
+    shortName: '赛博电竞',
+    compactName: '电竞馆',
     icon: 'gamepad',
     kind: 'property',
     district: 'cyber',
@@ -485,6 +503,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '机会卡',
     shortName: '机会卡',
+    compactName: '机会',
     icon: 'sparkle',
     kind: 'chance',
     district: 'special',
@@ -497,7 +516,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 2,
     col: 0,
     name: '星穹观星台',
-    shortName: '星穹观星台',
+    shortName: '观星台',
+    compactName: '观星台',
     icon: 'compass',
     kind: 'property',
     district: 'royal',
@@ -514,7 +534,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     row: 1,
     col: 0,
     name: EDITION.isPureGame ? '福瑞黄金城堡' : '东东黄金城堡',
-    shortName: EDITION.isPureGame ? '福瑞黄金城堡' : '东东黄金城堡',
+    shortName: '黄金城堡',
+    compactName: '金城堡',
     icon: 'crown',
     kind: 'property',
     district: 'royal',
@@ -1284,14 +1305,21 @@ export function FurryMonopolyModal({
     if (!stage) return;
 
     const updateSize = () => {
-      const rect = stage.getBoundingClientRect();
-      const w = Math.floor(rect.width);
-      const h = Math.floor(rect.height);
+      const w = Math.floor(stage.clientWidth);
+      const h = Math.floor(stage.clientHeight);
       if (w <= 0 && h <= 0) return;
-      const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
-      // On medium/normal modals (~680-900px wide where board & sidebar stack), use generous ~460px square so 6x6 tiles & 4x4 courtyard never clip!
-      const minFloor = w >= 480 ? 448 : 340;
-      const clamped = w > 0 ? Math.min(w, Math.max(minFloor, avail)) : Math.max(minFloor, avail);
+      const vw = typeof window !== 'undefined' ? window.innerWidth : w;
+      let clamped: number;
+      if (vw < 640) {
+        clamped = w > 0 ? Math.max(280, Math.min(w, 540)) : 280;
+      } else if (vw >= 1024) {
+        const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
+        clamped = Math.max(448, avail);
+      } else {
+        const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
+        const minFloor = w >= 480 ? 448 : 340;
+        clamped = w > 0 ? Math.min(w, Math.max(minFloor, avail)) : Math.max(minFloor, avail);
+      }
       setBoardSide((prev) => (prev === clamped ? prev : clamped));
     };
 
@@ -2853,7 +2881,7 @@ export function FurryMonopolyModal({
                       : 'bg-[#18112e]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5 min-w-0 text-[10px] sm:text-[11px]">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-1.5 min-w-0 text-[10px] sm:text-[11px]">
                   <div className="flex items-center gap-1 min-w-0">
                     {isLeader ? (
                       <Crown className="w-3 h-3 text-amber-300 shrink-0" />
@@ -2872,7 +2900,7 @@ export function FurryMonopolyModal({
                       {p.name}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                  <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 tabular-nums">
                     <span className="hidden md:inline text-[10px] font-bold text-emerald-300">
                       现¥{p.cash}
                     </span>
@@ -2881,7 +2909,13 @@ export function FurryMonopolyModal({
                       <span>{propCount}</span>
                     </span>
                     <span className="font-black text-amber-200">
-                      {p.bankrupt ? '破产' : `总¥${netWorth}`}
+                      {p.bankrupt ? (
+                        '破产'
+                      ) : (
+                        <>
+                          <span className="hidden sm:inline">总</span>¥{netWorth}
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -2901,10 +2935,10 @@ export function FurryMonopolyModal({
           {/* Left: 20-Tile Square Ring Board */}
           <div
             ref={boardStageRef}
-            className="flex flex-1 min-w-0 min-h-[300px] sm:min-h-[420px] lg:min-h-0 items-center justify-center overflow-auto"
+            className="flex flex-1 min-w-0 min-h-[300px] sm:min-h-[420px] lg:min-h-0 items-center justify-center overflow-visible lg:overflow-hidden"
           >
             <div
-              className="relative grid grid-cols-6 grid-rows-6 gap-1 p-1.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
+              className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={boardSide ? { width: `${boardSide}px`, height: `${boardSide}px` } : undefined}
             >
               {/* 20 Perimeter Tiles */}
@@ -2944,13 +2978,13 @@ export function FurryMonopolyModal({
                             ? owner.color
                             : 'rgba(148,163,184,0.28)',
                     }}
-                    className={`relative flex flex-col justify-between overflow-hidden border-2 bg-gradient-to-b ${tile.tileBg} p-1 text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
+                    className={`relative flex flex-col justify-between overflow-hidden border-2 bg-gradient-to-b ${tile.tileBg} p-0.5 sm:p-1 text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
                       isActiveTarget ? 'ring-2 ring-amber-300/80 z-10' : ''
                     }`}
                   >
                     {/* Top District / Ownership Strip */}
                     <div
-                      className="flex items-center justify-between gap-0.5 px-1 py-0.5 text-[10px] font-extrabold leading-none"
+                      className="flex items-center justify-between gap-0.5 px-0.5 py-[1px] sm:px-1 sm:py-0.5 text-[8.5px] sm:text-[10px] font-extrabold leading-none"
                       style={{
                         backgroundColor: owner ? owner.color : `${tile.bandColor}38`,
                         color: owner ? '#1e1008' : '#fef3c7',
@@ -2969,13 +3003,13 @@ export function FurryMonopolyModal({
                                   ? '休整'
                                   : '事件'}
                       </span>
-                      <span className="opacity-75 shrink-0">#{tile.index}</span>
+                      <span className="hidden sm:inline opacity-75 shrink-0">#{tile.index}</span>
                     </div>
 
                     {/* Center Pixel Icon & Tile Name (when players occupy tile, tokens sit in top icon slot so title stays 100% readable!) */}
-                    <div className="flex flex-col items-center justify-center text-center my-auto px-0">
+                    <div className="flex w-full min-w-0 flex-col items-center justify-center text-center my-auto px-0">
                       {playersHere.length > 0 ? (
-                        <div className="flex items-center justify-center gap-0.5 min-h-[18px]">
+                        <div className="flex items-center justify-center -space-x-1 sm:space-x-0 sm:gap-0.5 min-h-[16px] sm:min-h-[18px]">
                           {playersHere.map((p) => {
                             const isTurn =
                               game.phase !== 'lobby' &&
@@ -2984,7 +3018,7 @@ export function FurryMonopolyModal({
                               <span
                                 key={p.id}
                                 style={{ backgroundColor: p.color }}
-                                className={`flex h-4 w-4 items-center justify-center rounded-full px-keep-circle border border-white text-[10px] font-black leading-none text-[#0f172a] shadow-sm ${
+                                className={`flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center rounded-full px-keep-circle border border-white text-[8px] sm:text-[10px] font-black leading-none text-[#0f172a] shadow-sm ${
                                   isTurn ? 'fmp-pawn-active scale-110 z-20' : 'opacity-95'
                                 }`}
                                 title={p.name}
@@ -2997,8 +3031,9 @@ export function FurryMonopolyModal({
                       ) : (
                         <PixelUiIcon name={tile.icon} size={15} />
                       )}
-                      <span className="mt-0.5 text-[10px] font-extrabold leading-none tracking-tight text-amber-50 whitespace-nowrap">
-                        {tile.shortName}
+                      <span className="mt-0.5 max-w-full truncate px-0.5 text-[8.5px] sm:text-[9.5px] md:text-[10px] font-extrabold leading-[1.1] tracking-tight text-amber-50">
+                        <span className="sm:hidden">{tile.compactName}</span>
+                        <span className="hidden sm:inline">{tile.shortName}</span>
                       </span>
                     </div>
 
@@ -3006,7 +3041,7 @@ export function FurryMonopolyModal({
                     <div className="flex items-center justify-center">
                       {tile.kind === 'property' ? (
                         <span
-                          className={`px-1 py-0.5 text-[10px] font-extrabold leading-none ${
+                          className={`px-0.5 py-[1px] text-[8px] sm:px-1 sm:py-0.5 sm:text-[10px] font-extrabold leading-none ${
                             rentInfo
                               ? 'bg-[#362208] text-amber-200 border border-amber-300/50'
                               : 'bg-[var(--px-bg-2)] text-amber-100/90 border border-amber-800/55'
@@ -3015,8 +3050,14 @@ export function FurryMonopolyModal({
                           {rentInfo ? `租¥${rentInfo.rent}` : `¥${tile.price}`}
                         </span>
                       ) : (
-                        <span className="bg-[var(--px-bg-2)] px-1 py-0.5 text-[10px] font-bold leading-none text-amber-200/90 whitespace-nowrap">
-                          {tile.kind === 'start' ? '经过+300' : tile.subtitle}
+                        <span className="max-w-full truncate bg-[var(--px-bg-2)] px-0.5 py-[1px] text-[8px] sm:px-1 sm:py-0.5 sm:text-[10px] font-bold leading-none text-amber-200/90 whitespace-nowrap">
+                          {tile.kind === 'start' ? (
+                            <>
+                              <span className="hidden sm:inline">经过</span>+300
+                            </>
+                          ) : (
+                            tile.subtitle
+                          )}
                         </span>
                       )}
                     </div>
@@ -3103,7 +3144,11 @@ export function FurryMonopolyModal({
                       className="w-full min-h-[32px] shrink-0 flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 px-2 py-1 text-xs font-black text-[#1e1008] whitespace-nowrap hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
                     >
                       <Dice5 className="w-3.5 h-3.5 shrink-0" />
-                      <span>立即出发 · 开始环游！(Space)</span>
+                      <span>
+                        立即出发
+                        <span className="hidden sm:inline"> · 开始环游！</span>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+                      </span>
                     </button>
                   </div>
                 ) : game.phase === 'gameover' ? (
@@ -3187,7 +3232,10 @@ export function FurryMonopolyModal({
                         className="flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-1.5 text-xs font-black text-[#1e1008] hover:brightness-110 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>再来一局 (Space)</span>
+                        <span>
+                          再来一局
+                          <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (Space)</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -3304,7 +3352,8 @@ export function FurryMonopolyModal({
                                 onClick={handleSkipDecision}
                                 className="px-btn py-2 text-xs"
                               >
-                                暂不需要 (S)
+                                暂不需要
+                                <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (S)</span>
                               </button>
                             </div>
                           </div>
@@ -3366,11 +3415,15 @@ export function FurryMonopolyModal({
                                       : '对手行动中'}
                               </span>
                             </button>
-                            <span className="text-[10px] text-slate-400">
-                              {isHumanRollReady
-                                ? '快捷键 Space / Enter'
-                                : '点击任意格子可查看地产详情'}
-                            </span>
+                            {isHumanRollReady ? (
+                              <span className="hidden md:inline [@media(pointer:coarse)]:hidden text-[10px] text-slate-400">
+                                快捷键 Space / Enter
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">
+                                点击任意格子可查看地产详情
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>

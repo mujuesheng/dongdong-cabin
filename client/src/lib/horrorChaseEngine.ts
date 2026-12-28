@@ -242,6 +242,7 @@ function getChaseAudioCtx(): AudioContext | null {
   if (effVol <= 0.001) return null;
   bindChaseVisibilityListener();
   bindChaseVolumeListener();
+  let createdCtx: AudioContext | null = null;
   try {
     if (chaseAudioCtx && chaseAudioCtx.state === 'closed') {
       chaseAudioCtx = null;
@@ -253,12 +254,13 @@ function getChaseAudioCtx(): AudioContext | null {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
-      const ctx = new AC();
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(effVol, ctx.currentTime);
-      masterGain.connect(ctx.destination);
-      chaseAudioCtx = ctx;
+      createdCtx = new AC();
+      const masterGain = createdCtx.createGain();
+      masterGain.gain.setValueAtTime(effVol, createdCtx.currentTime);
+      masterGain.connect(createdCtx.destination);
+      chaseAudioCtx = createdCtx;
       chaseMasterGain = masterGain;
+      createdCtx = null;
     } else {
       syncChaseMasterGain(effVol);
     }
@@ -271,6 +273,16 @@ function getChaseAudioCtx(): AudioContext | null {
     }
     return chaseAudioCtx;
   } catch {
+    if (createdCtx && createdCtx.state !== 'closed') {
+      try {
+        const closeRes = createdCtx.close();
+        if (closeRes && typeof closeRes.catch === 'function') {
+          void closeRes.catch(() => {});
+        }
+      } catch {
+        // Ignore partial-init close errors
+      }
+    }
     return null;
   }
 }

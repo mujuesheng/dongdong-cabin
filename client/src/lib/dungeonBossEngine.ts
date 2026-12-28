@@ -1001,7 +1001,8 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
       rt.subStep += 1;
       if (rt.subStep < beams) {
         quickRelocateAcrossArena(ctx, rt, bossCol);
-        rt.subTimerMs = (mv.telegraphMs ?? 580) + 920;
+        const beamActiveMs = Math.max(460, Math.round(920 / Math.max(0.5, mv.speed ?? 1)));
+        rt.subTimerMs = (mv.telegraphMs ?? 580) + beamActiveMs;
         spawnSweepBeamWave(ctx, mv, bossCol, accentCol, rt.subStep);
       } else {
         finishMove(rt, mv, tempo);
@@ -1573,7 +1574,8 @@ function beginMoveWindup(
     rt.subTimerMs = (mv.telegraphMs ?? 660) + 200;
     spawnLaserGridWave(ctx, rt, mv, bossCol, accentCol);
   } else if (mv.kind === 'sweep_beam') {
-    rt.subTimerMs = (mv.telegraphMs ?? 640) + 980;
+    const beamActiveMs = Math.max(460, Math.round(920 / Math.max(0.5, mv.speed ?? 1)));
+    rt.subTimerMs = (mv.telegraphMs ?? 640) + beamActiveMs + 60;
     spawnSweepBeamWave(ctx, mv, bossCol, accentCol, 0);
   } else if (mv.kind === 'pillar_barrage') {
     // Spawn pillars immediately during windup so their built-in telegraph handles warning cleanly!
@@ -1928,6 +1930,7 @@ function spawnSweepBeamWave(
   const aim = Math.atan2(py - 16 - (en.y - 28), px - en.x);
   const sweepArc = 1.48 * (waveIdx % 2 === 0 ? 1 : -1);
   const tel = mv.telegraphMs ?? 600;
+  const beamActiveMs = Math.max(460, Math.round(920 / Math.max(0.5, mv.speed ?? 1)));
   if (en.bossRuntime) {
     triggerDangerGlint(en.bossRuntime, 'laser', tel, px, py - 16);
   }
@@ -1942,7 +1945,7 @@ function spawnSweepBeamWave(
     color: bossCol,
     ageMs: 0,
     telegraphMs: tel,
-    activeMs: 920,
+    activeMs: beamActiveMs,
     followBossId: en.id,
   });
   if (mv.dualAxis || (en.bossRuntime?.phase ?? 1) >= 2) {
@@ -1957,7 +1960,7 @@ function spawnSweepBeamWave(
       color: accentCol,
       ageMs: 0,
       telegraphMs: tel,
-      activeMs: 920,
+      activeMs: beamActiveMs,
       followBossId: en.id,
     });
   }

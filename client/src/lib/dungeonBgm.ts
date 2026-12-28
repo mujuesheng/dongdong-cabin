@@ -22,6 +22,7 @@ import { IS_STATIC_MODE } from './api';
 import { EDITION } from './editionConfig';
 import {
   resolveDungeonBiomeAmbient,
+  setInstanceAmbientExternalMuted,
   setInstanceAmbientMuted,
   startInstanceAmbient,
   stopInstanceAmbient,
@@ -216,7 +217,8 @@ class DungeonBgmEngine {
       // Guard HTML5 audio errors
     }
     if (this.isRunning) {
-      setInstanceAmbientMuted(effectiveMuted);
+      setInstanceAmbientMuted(this.muted);
+      setInstanceAmbientExternalMuted(this.externalMuted);
       syncInstanceAmbientVolume(this.getAmbientScale());
     }
     this.emit();
@@ -545,7 +547,7 @@ class DungeonBgmEngine {
       // Guard HTML5 audio errors
     }
     if (this.isRunning) {
-      setInstanceAmbientMuted(effectiveMuted);
+      setInstanceAmbientExternalMuted(this.externalMuted);
     }
     if (!effectiveMuted && this.desiredBiome && !this.isRunning) {
       this.setTrack(this.desiredBiome, this.desiredMood);
@@ -577,7 +579,8 @@ class DungeonBgmEngine {
     }
     this.player.setMuted(effectiveMuted, 0.14);
     if (this.isRunning) {
-      setInstanceAmbientMuted(effectiveMuted);
+      setInstanceAmbientMuted(this.muted);
+      setInstanceAmbientExternalMuted(this.externalMuted);
     }
     if (!effectiveMuted && this.desiredBiome && !this.isRunning) {
       this.setTrack(this.desiredBiome, this.desiredMood);
@@ -670,7 +673,8 @@ class DungeonBgmEngine {
       safeCrossfade
     );
     this.applyPlaybackRateToPlayer(this.currentTempoMultiplier);
-    setInstanceAmbientMuted(effectiveMuted);
+    setInstanceAmbientMuted(this.muted);
+    setInstanceAmbientExternalMuted(this.externalMuted);
     startInstanceAmbient(resolveDungeonBiomeAmbient(biome), this.getAmbientScale());
     this.emit();
   }

@@ -1816,7 +1816,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               >
                 <PixelUiIcon name="sparkle" size={14} />
                 <span>要牌 (Hit)</span>
-                <kbd className="text-[10px] px-1.5 py-0.5 bg-[#022c22]/20 font-mono">H / Space</kbd>
+                <kbd className="hidden md:inline [@media(pointer:coarse)]:hidden text-[10px] px-1.5 py-0.5 bg-[#022c22]/20 font-mono">H / Space</kbd>
               </button>
 
               <button
@@ -1826,7 +1826,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               >
                 <PixelUiIcon name="shield" size={14} />
                 <span>停牌 (Stand)</span>
-                <kbd className="text-[10px] px-1.5 py-0.5 bg-[#2a150a]/20 font-mono">S</kbd>
+                <kbd className="hidden md:inline [@media(pointer:coarse)]:hidden text-[10px] px-1.5 py-0.5 bg-[#2a150a]/20 font-mono">S</kbd>
               </button>
 
               <button
@@ -1844,7 +1844,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               >
                 <Zap className="w-4 h-4 text-[#fde047]" />
                 <span>双倍下注</span>
-                <kbd className="text-[10px] px-1.5 py-0.5 bg-black/25 font-mono">D</kbd>
+                <kbd className="hidden md:inline [@media(pointer:coarse)]:hidden text-[10px] px-1.5 py-0.5 bg-black/25 font-mono">D</kbd>
               </button>
             </div>
           ) : phase === 'dealer_turn' ? (
@@ -1853,10 +1853,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               <span>狐狸荷官阿东正在亮牌补牌中，请稍候…</span>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
               {/* Friendly Ante Pills */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-[#fcd34d] mr-1">选择注码：</span>
+              <div className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-1.5">
+                <span className="hidden sm:inline text-xs font-bold text-[#fcd34d] mr-1">选择注码：</span>
                 {STAKE_OPTIONS.map((opt) => {
                   const affordable = opt.amount <= coins;
                   const active = selectedStake === opt.amount;
@@ -1869,7 +1869,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                         if (e.detail > 0) e.currentTarget.blur();
                         handleSelectStake(opt.amount);
                       }}
-                      className={`px-2.5 py-1.5 border-2 text-xs font-black transition-all flex items-center gap-1 cursor-pointer ${
+                      className={`px-1.5 sm:px-2.5 py-1.5 border-2 text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                         active
                           ? 'bg-[#f59e0b] text-[#2a150a] border-[#fef08a]'
                           : affordable
@@ -1877,7 +1877,16 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                             : 'bg-[#1f1008] text-[#78716c] border-[#442514] opacity-50 cursor-not-allowed'
                       }`}
                     >
-                      <span>{opt.amount === 0 ? opt.label : opt.amount}</span>
+                      <span>
+                        {opt.amount === 0 ? (
+                          <>
+                            <span className="sm:hidden">免费</span>
+                            <span className="hidden sm:inline">{opt.label}</span>
+                          </>
+                        ) : (
+                          opt.amount
+                        )}
+                      </span>
                       <PixelUiIcon name="honey" size={11} />
                     </button>
                   );
@@ -1888,11 +1897,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               <button
                 type="button"
                 onClick={handleDeal}
-                className="px-5 py-2 border-2 border-[#fef08a] bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center gap-2 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
+                className="w-full justify-center sm:w-auto px-5 py-2 border-2 border-[#fef08a] bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center gap-2 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
               >
                 <PixelUiIcon name="star" size={14} />
                 <span>{phase === 'settled' ? '再来一局' : '发牌开局'}</span>
-                <kbd className="text-[10px] px-1.5 py-0.5 bg-[#2a150a]/20 font-mono">
+                <kbd className="hidden md:inline [@media(pointer:coarse)]:hidden text-[10px] px-1.5 py-0.5 bg-[#2a150a]/20 font-mono">
                   Space
                 </kbd>
               </button>
