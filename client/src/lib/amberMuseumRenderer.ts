@@ -1473,6 +1473,7 @@ export function renderAmberMuseumRoom(
   ctx: CanvasRenderingContext2D,
   state: AmberMuseumRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   const reducedMotion = isPixelcoreReducedMotion();
   const timeMs = Math.round(state.time * 1000);
 

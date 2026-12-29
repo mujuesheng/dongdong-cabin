@@ -209,6 +209,32 @@ function getPresetById(id: TimerPresetId): TimerPresetDef {
   return TIMER_PRESETS.find((p) => p.id === id) ?? TIMER_PRESETS[0];
 }
 
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const getMonoNow = (): number =>
+  typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+
+function sanitizeDateKey(value: unknown): string {
+  return typeof value === 'string' && DATE_KEY_RE.test(value) ? value : '';
+}
+
+function isSameOrFutureDate(storedDate: string | undefined, todayKey: string): boolean {
+  return Boolean(storedDate && DATE_KEY_RE.test(storedDate) && storedDate >= todayKey);
+}
+
+function maxDateKey(storedDate: string | undefined, todayKey: string): string {
+  return storedDate && DATE_KEY_RE.test(storedDate) && storedDate > todayKey
+    ? storedDate
+    : todayKey;
+}
+
+function canClaimDailyReward(lastClaimDate: string | undefined, todayKey: string): boolean {
+  const validLast = sanitizeDateKey(lastClaimDate);
+  return !validLast || todayKey > validLast;
+}
+
 function getTodayDateKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -230,6 +256,7 @@ function loadPomodoroStats(
   fallbackQuickDemoDate = ''
 ): PomodoroStatsPersist {
   const todayKey = getTodayDateKey();
+  const cleanFallbackQuickDemo = sanitizeDateKey(fallbackQuickDemoDate);
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return {
@@ -237,7 +264,7 @@ function loadPomodoroStats(
         completedSessions: fallbackSessions,
         todayDate: todayKey,
         todaySessions: 0,
-        quickDemoRewardedDate: fallbackQuickDemoDate,
+        quickDemoRewardedDate: cleanFallbackQuickDemo,
       };
     }
     const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
@@ -247,7 +274,7 @@ function loadPomodoroStats(
         completedSessions: fallbackSessions,
         todayDate: todayKey,
         todaySessions: 0,
-        quickDemoRewardedDate: fallbackQuickDemoDate,
+        quickDemoRewardedDate: cleanFallbackQuickDemo,
       };
     }
     const parsed: unknown = JSON.parse(raw);
@@ -257,22 +284,26 @@ function loadPomodoroStats(
         completedSessions: fallbackSessions,
         todayDate: todayKey,
         todaySessions: 0,
-        quickDemoRewardedDate: fallbackQuickDemoDate,
+        quickDemoRewardedDate: cleanFallbackQuickDemo,
       };
     }
     const obj = parsed as Record<string, unknown>;
     const parsedMinutes = parseNonNegInt(obj.totalMinutes);
     const parsedSessions = parseNonNegInt(obj.completedSessions);
-    const sameDay = obj.todayDate === todayKey;
-    const parsedTodaySessions = sameDay ? (parseNonNegInt(obj.todaySessions) ?? 0) : 0;
+    const storedTodayDate = sanitizeDateKey(obj.todayDate);
+    const keepDaily = isSameOrFutureDate(storedTodayDate, todayKey);
+    const parsedTodaySessions = keepDaily ? (parseNonNegInt(obj.todaySessions) ?? 0) : 0;
+    const storedQuickDemoDate = sanitizeDateKey(obj.quickDemoRewardedDate);
     const parsedQuickDemoDate =
-      typeof obj.quickDemoRewardedDate === 'string'
-        ? obj.quickDemoRewardedDate
-        : fallbackQuickDemoDate;
+      storedQuickDemoDate && cleanFallbackQuickDemo
+        ? storedQuickDemoDate > cleanFallbackQuickDemo
+          ? storedQuickDemoDate
+          : cleanFallbackQuickDemo
+        : storedQuickDemoDate || cleanFallbackQuickDemo;
     return {
       totalMinutes: parsedMinutes ?? fallbackMinutes,
       completedSessions: parsedSessions ?? fallbackSessions,
-      todayDate: todayKey,
+      todayDate: maxDateKey(storedTodayDate, todayKey),
       todaySessions: parsedTodaySessions,
       quickDemoRewardedDate: parsedQuickDemoDate,
     };
@@ -282,7 +313,7 @@ function loadPomodoroStats(
       completedSessions: fallbackSessions,
       todayDate: todayKey,
       todaySessions: 0,
-      quickDemoRewardedDate: fallbackQuickDemoDate,
+      quickDemoRewardedDate: cleanFallbackQuickDemo,
     };
   }
 }
@@ -316,8 +347,7 @@ function loadPomodoroState(): PomodoroPersistState {
         const obj = parsed as Record<string, unknown>;
         legacyMinutes = parseNonNegInt(obj.totalMinutes) ?? 0;
         legacySessions = parseNonNegInt(obj.completedSessions) ?? 0;
-        legacyQuickDemoDate =
-          typeof obj.quickDemoRewardedDate === 'string' ? obj.quickDemoRewardedDate : '';
+        legacyQuickDemoDate = sanitizeDateKey(obj.quickDemoRewardedDate);
         ambientVolume =
           typeof obj.ambientVolume === 'number' && Number.isFinite(obj.ambientVolume)
             ? Math.max(0, Math.min(100, Math.round(obj.ambientVolume)))
@@ -347,10 +377,7 @@ function loadPomodoroState(): PomodoroPersistState {
       completedSessions: stats.completedSessions,
       todayDate: stats.todayDate,
       todaySessions: stats.todaySessions,
-      quickDemoRewardedDate:
-        stats.quickDemoRewardedDate === todayKey || legacyQuickDemoDate === todayKey
-          ? todayKey
-          : stats.quickDemoRewardedDate || legacyQuickDemoDate,
+      quickDemoRewardedDate: stats.quickDemoRewardedDate,
       todos,
       ambientVolume,
     };
@@ -1356,7 +1383,7 @@ export function PomodoroStudyModal({
       };
     } else {
       if (endAtRef.current !== null && !completedRef.current) {
-        remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+        remainingMsRef.current = Math.max(0, endAtRef.current - getMonoNow());
       }
       endAtRef.current = null;
       completedRef.current = false;
@@ -1427,7 +1454,7 @@ export function PomodoroStudyModal({
       const isQuickDemo = completedPreset.id === 'quick10s';
       const prev = persistedRef.current;
       const quickDemoAlreadyRewarded =
-        isQuickDemo && prev.quickDemoRewardedDate === todayKey;
+        isQuickDemo && !canClaimDailyReward(prev.quickDemoRewardedDate, todayKey);
 
       const coinsAwarded =
         !completedPreset.isBreak && !quickDemoAlreadyRewarded ? completedPreset.rewardCoins : 0;
@@ -1438,9 +1465,12 @@ export function PomodoroStudyModal({
           ...prev,
           totalMinutes: prev.totalMinutes + completedPreset.creditMinutes,
           completedSessions: prev.completedSessions + 1,
-          todayDate: todayKey,
-          todaySessions: (prev.todayDate === todayKey ? prev.todaySessions : 0) + 1,
-          quickDemoRewardedDate: isQuickDemo ? todayKey : prev.quickDemoRewardedDate,
+          todayDate: maxDateKey(prev.todayDate, todayKey),
+          todaySessions:
+            (isSameOrFutureDate(prev.todayDate, todayKey) ? prev.todaySessions : 0) + 1,
+          quickDemoRewardedDate: isQuickDemo
+            ? maxDateKey(prev.quickDemoRewardedDate, todayKey)
+            : sanitizeDateKey(prev.quickDemoRewardedDate),
         };
         if (!savePomodoroState(next)) {
           soundEngine.playHurt();
@@ -1521,7 +1551,7 @@ export function PomodoroStudyModal({
     [pet.name, spawnCelebrationBurst]
   );
 
-  // Countdown tick timer (pure wall-clock endAtRef + completedRef; triggers completion outside state updaters)
+  // Countdown tick timer (pure monotonic endAtRef + completedRef; triggers completion outside state updaters)
   const onCompleteRef = useRef(handleSessionComplete);
   useEffect(() => {
     onCompleteRef.current = handleSessionComplete;
@@ -1530,7 +1560,7 @@ export function PomodoroStudyModal({
   useEffect(() => {
     if (!open || !running) {
       if (endAtRef.current !== null && !completedRef.current) {
-        const rem = Math.max(0, endAtRef.current - Date.now());
+        const rem = Math.max(0, endAtRef.current - getMonoNow());
         remainingMsRef.current = rem;
         const nextSec = Math.ceil(rem / 1000);
         secondsLeftRef.current = nextSec;
@@ -1540,13 +1570,13 @@ export function PomodoroStudyModal({
       return;
     }
     const startMs = Math.max(0, remainingMsRef.current);
-    endAtRef.current = Date.now() + startMs;
+    endAtRef.current = getMonoNow() + startMs;
     completedRef.current = false;
 
     const tick = () => {
       const endAt = endAtRef.current;
       if (endAt === null || completedRef.current) return;
-      const remainingMs = endAt - Date.now();
+      const remainingMs = endAt - getMonoNow();
       if (remainingMs <= 0) {
         completedRef.current = true;
         endAtRef.current = null;
@@ -1569,7 +1599,7 @@ export function PomodoroStudyModal({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', tick);
       if (endAtRef.current !== null && !completedRef.current) {
-        remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+        remainingMsRef.current = Math.max(0, endAtRef.current - getMonoNow());
       }
       endAtRef.current = null;
     };
@@ -1579,7 +1609,7 @@ export function PomodoroStudyModal({
   const handleClose = useCallback(() => {
     soundEngine.playClick();
     if (endAtRef.current !== null && !completedRef.current) {
-      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
+      remainingMsRef.current = Math.max(0, endAtRef.current - getMonoNow());
     }
     endAtRef.current = null;
     completedRef.current = false;
@@ -2291,9 +2321,14 @@ export function PomodoroStudyModal({
     AMBIENT_OPTIONS.find((o) => o.id === ambientMode) ?? AMBIENT_OPTIONS[0];
 
   const todayDateKey = getTodayDateKey();
-  const quickDemoClaimedToday = persisted.quickDemoRewardedDate === todayDateKey;
+  const quickDemoClaimedToday = !canClaimDailyReward(
+    persisted.quickDemoRewardedDate,
+    todayDateKey,
+  );
   const quickDemoRewardSuppressed = presetId === 'quick10s' && quickDemoClaimedToday;
-  const todaySessionsCount = persisted.todayDate === todayDateKey ? persisted.todaySessions : 0;
+  const todaySessionsCount = isSameOrFutureDate(persisted.todayDate, todayDateKey)
+    ? persisted.todaySessions
+    : 0;
 
   return (
     <div

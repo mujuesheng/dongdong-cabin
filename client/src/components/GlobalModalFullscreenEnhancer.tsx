@@ -11,6 +11,45 @@ const MINIMIZE_SVG =
 const MODAL_OVERLAY_SELECTOR =
   '.px-modal, [role="dialog"][aria-modal="true"], [role="alertdialog"]';
 const TOPMOST_OVERLAY_SELECTOR = '.px-modal, [role="dialog"], [role="alertdialog"]';
+const RELEVANT_CHILD_SELECTOR =
+  '.px-modal, [role="dialog"], [role="alertdialog"], .px-modal-head, .px-close, [data-px-fullscreen-backdrop="true"]';
+
+function stripTransformDecls(cssText: string | null): string {
+  if (!cssText) return '';
+  return cssText
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part) return false;
+      const colon = part.indexOf(':');
+      if (colon === -1) return true;
+      const prop = part.slice(0, colon).trim().toLowerCase();
+      return (
+        prop !== 'transform' &&
+        prop !== '-webkit-transform' &&
+        prop !== 'translate' &&
+        prop !== 'scale' &&
+        prop !== 'rotate'
+      );
+    })
+    .join(';');
+}
+
+function isPureTransformStyleMutation(el: HTMLElement, oldValue: string | null): boolean {
+  const nextValue = el.getAttribute('style');
+  if (nextValue === oldValue) return true;
+  return stripTransformDecls(oldValue) === stripTransformDecls(nextValue);
+}
+
+function nodeMayAffectModals(node: Node): boolean {
+  if (!(node instanceof HTMLElement)) return false;
+  if (node.dataset.pxEnhancerInjected === 'true') return false;
+  if (node.matches(RELEVANT_CHILD_SELECTOR)) return true;
+  if (node.childElementCount > 0 && node.querySelector(RELEVANT_CHILD_SELECTOR) !== null) {
+    return true;
+  }
+  return false;
+}
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'area[href]',
@@ -369,6 +408,9 @@ export function GlobalModalFullscreenEnhancer() {
 
     const enhanceModalsInDom = () => {
       if (!active) return;
+      if (lastFocusedEl && !lastFocusedEl.isConnected) {
+        lastFocusedEl = null;
+      }
       // Prune detached buttons from tracking map and detach click listeners
       for (const [btn, onClick] of injectedButtons) {
         if (!btn.isConnected) {
@@ -441,6 +483,9 @@ export function GlobalModalFullscreenEnhancer() {
 
     const syncFocusStack = () => {
       if (!active) return;
+      if (lastFocusedEl && !lastFocusedEl.isConnected) {
+        lastFocusedEl = null;
+      }
       const currentModals = getActiveModalOverlays();
       const currentSet = new Set(currentModals);
 
@@ -609,6 +654,7 @@ export function GlobalModalFullscreenEnhancer() {
     };
 
     let mountedModalsCache: HTMLElement[] = [];
+    let pendingChildListSync = false;
     let pendingModalAttrSync = false;
 
     const refreshMountedModalsCache = () => {
@@ -621,8 +667,15 @@ export function GlobalModalFullscreenEnhancer() {
       if (enhanceRafId !== null) return;
       enhanceRafId = window.requestAnimationFrame(() => {
         enhanceRafId = null;
-        if (pendingModalAttrSync) {
-          pendingModalAttrSync = false;
+        if (!active) return;
+        const needChildListSync = pendingChildListSync;
+        const needAttrSync = pendingModalAttrSync;
+        pendingChildListSync = false;
+        pendingModalAttrSync = false;
+        if (needChildListSync) {
+          refreshMountedModalsCache();
+        }
+        if (needChildListSync || needAttrSync) {
           pruneStaleFullscreenBackdrops();
           syncFocusStack();
         }
@@ -631,6 +684,9 @@ export function GlobalModalFullscreenEnhancer() {
     };
 
     const onFocusIn = (e: FocusEvent) => {
+      if (lastFocusedEl && !lastFocusedEl.isConnected) {
+        lastFocusedEl = null;
+      }
       const target = e.target;
       if (!isFocusableDomElement(target)) return;
       const owningModal = target.closest<HTMLElement>(MODAL_OVERLAY_SELECTOR);
@@ -692,7 +748,35 @@ export function GlobalModalFullscreenEnhancer() {
 
       for (const m of mutations) {
         if (m.type === 'childList') {
-          hasChildListChange = true;
+          if (!hasChildListChange) {
+            for (let i = 0; i < m.addedNodes.length; i++) {
+              if (nodeMayAffectModals(m.addedNodes[i])) {
+                hasChildListChange = true;
+                break;
+              }
+            }
+            if (!hasChildListChange) {
+              for (let i = 0; i < m.removedNodes.length; i++) {
+                const removed = m.removedNodes[i];
+                if (
+                  nodeMayAffectModals(removed) ||
+                  (removed instanceof HTMLElement &&
+                    (mountedModalsCache.some(
+                      (modal) => !modal.isConnected || removed === modal || removed.contains(modal)
+                    ) ||
+                      focusStack.some(
+                        (entry) =>
+                          !entry.modal.isConnected ||
+                          removed === entry.modal ||
+                          removed.contains(entry.modal)
+                      )))
+                ) {
+                  hasChildListChange = true;
+                  break;
+                }
+              }
+            }
+          }
         } else if (m.type === 'attributes' && m.target instanceof HTMLElement) {
           if (m.attributeName === 'data-px-fullscreen') {
             const isFs = m.target.getAttribute('data-px-fullscreen') === 'true';
@@ -703,29 +787,32 @@ export function GlobalModalFullscreenEnhancer() {
             }
           } else if (!hasModalAttrChange && !hasChildListChange) {
             const target = m.target;
-            const isTrackedOrModal =
+            const isDirectModalOrBackdrop =
               target.matches(TOPMOST_OVERLAY_SELECTOR) ||
               target.getAttribute('data-px-fullscreen-backdrop') === 'true' ||
-              focusStack.some((entry) => target === entry.modal || target.contains(entry.modal));
-            if (isTrackedOrModal) {
+              focusStack.some((entry) => target === entry.modal);
+            if (isDirectModalOrBackdrop) {
               hasModalAttrChange = true;
-            } else if (target.childElementCount > 0 && mountedModalsCache.length > 0) {
-              for (let i = 0; i < mountedModalsCache.length; i++) {
-                const modal = mountedModalsCache[i];
-                if (modal.isConnected && target.contains(modal)) {
-                  hasModalAttrChange = true;
-                  break;
-                }
+            } else if (target.childElementCount > 0) {
+              const isStrictAncestorOfModal =
+                focusStack.some(
+                  (entry) => entry.modal.isConnected && target.contains(entry.modal)
+                ) ||
+                mountedModalsCache.some(
+                  (modal) => modal.isConnected && target.contains(modal)
+                );
+              if (
+                isStrictAncestorOfModal &&
+                (m.attributeName !== 'style' || !isPureTransformStyleMutation(target, m.oldValue))
+              ) {
+                hasModalAttrChange = true;
               }
             }
           }
         }
       }
       if (hasChildListChange) {
-        pendingModalAttrSync = false;
-        refreshMountedModalsCache();
-        pruneStaleFullscreenBackdrops();
-        syncFocusStack();
+        pendingChildListSync = true;
         scheduleEnhance();
       } else if (hasModalAttrChange) {
         pendingModalAttrSync = true;
@@ -736,6 +823,7 @@ export function GlobalModalFullscreenEnhancer() {
       childList: true,
       subtree: true,
       attributes: true,
+      attributeOldValue: true,
       attributeFilter: [
         'data-px-fullscreen',
         'hidden',

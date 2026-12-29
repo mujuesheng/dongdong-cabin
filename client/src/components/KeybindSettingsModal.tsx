@@ -359,6 +359,7 @@ export function KeybindSettingsModal({
       }
 
       if (e.key === 'Escape') {
+        e.preventDefault();
         setListening(null);
         playTactileSwitch(false);
         setNotice({ tone: 'info', text: '已取消本次按键绑定' });

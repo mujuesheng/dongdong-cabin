@@ -222,7 +222,7 @@ function createRoomLiveState(
 // Embedded Bespoke Minigame #1: 铜钟星盘齿轮调频锁 (`clock_gear_sync`)
 // ============================================================================
 
-const GEAR_TARGET: readonly [number, number, number] = [3, 0, 3]; // 06:00 resonance (3-6-9 harmonic)
+const GEAR_TARGET: readonly [number, number, number] = [3, 0, 3]; // 06:00 resonance (3-0-3 harmonic)
 const GEAR_INITIAL: readonly [number, number, number] = [1, 4, 0];
 
 interface GearSyncModalProps {
@@ -237,7 +237,13 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
     GEAR_INITIAL[1],
     GEAR_INITIAL[2],
   ]);
+  const ringsRef = useRef<[number, number, number]>([
+    GEAR_INITIAL[0],
+    GEAR_INITIAL[1],
+    GEAR_INITIAL[2],
+  ]);
   const [solved, setSolved] = useState(false);
+  const solvedRef = useRef(false);
   const solveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -250,36 +256,39 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
 
   const rotateRing = useCallback(
     (idx: 0 | 1 | 2, delta: 1 | -1) => {
-      if (solved) return;
+      if (solvedRef.current) return;
       if (!muted) horrorAudio.playMetalClank();
-      setRings((prev) => {
-        const next: [number, number, number] = [...prev] as [number, number, number];
-        next[idx] = (next[idx] + delta + 6) % 6;
-        // Coupled harmonic tooth: turning middle ring slightly nudges inner ring unless already near resonance?
-        // Keep direct crisp control for fair, satisfying puzzle clarity!
-        if (
-          next[0] === GEAR_TARGET[0] &&
-          next[1] === GEAR_TARGET[1] &&
-          next[2] === GEAR_TARGET[2]
-        ) {
-          setSolved(true);
-          if (!muted) {
-            horrorAudio.playLockUnlock();
-            soundEngine.playSecretUnlock();
-          }
-          solveTimerRef.current = window.setTimeout(() => {
-            onSolve();
-          }, 850);
+      const prev = ringsRef.current;
+      const next: [number, number, number] = [prev[0], prev[1], prev[2]];
+      next[idx] = (next[idx] + delta + 6) % 6;
+      ringsRef.current = next;
+      setRings(next);
+      if (
+        next[0] === GEAR_TARGET[0] &&
+        next[1] === GEAR_TARGET[1] &&
+        next[2] === GEAR_TARGET[2]
+      ) {
+        solvedRef.current = true;
+        setSolved(true);
+        if (!muted) {
+          horrorAudio.playLockUnlock();
+          soundEngine.playSecretUnlock();
         }
-        return next;
-      });
+        if (solveTimerRef.current !== null) {
+          window.clearTimeout(solveTimerRef.current);
+        }
+        solveTimerRef.current = window.setTimeout(() => {
+          solveTimerRef.current = null;
+          onSolve();
+        }, 850);
+      }
     },
-    [muted, onSolve, solved]
+    [muted, onSolve]
   );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || solved) return;
+      if (e.repeat || solvedRef.current) return;
       if (e.key === '1') {
         e.preventDefault();
         rotateRing(0, 1);
@@ -291,12 +300,14 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
         rotateRing(2, 1);
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        setRings([GEAR_INITIAL[0], GEAR_INITIAL[1], GEAR_INITIAL[2]]);
+        const reset: [number, number, number] = [GEAR_INITIAL[0], GEAR_INITIAL[1], GEAR_INITIAL[2]];
+        ringsRef.current = reset;
+        setRings(reset);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [rotateRing, solved]);
+  }, [rotateRing]);
 
   const matchCount =
     (rings[0] === GEAR_TARGET[0] ? 1 : 0) +
@@ -327,21 +338,22 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
           <button
             type="button"
             onClick={onClose}
+            aria-label="关闭"
             className="px-btn !min-h-[28px] !px-2 !py-1 !text-xs"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-          <p className="mb-2.5 rounded border border-amber-500/35 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-100">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 [@media(max-height:480px)]:p-2">
+          <p className="mb-2.5 rounded border border-amber-500/35 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-100 [@media(max-height:480px)]:mb-1.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
             依据云桥星夜齿比密码 <span className="font-black text-sky-300">「外 3 · 中 0 · 内 3」</span>，转动三层黄铜星盘将所有金标对齐至正上方共振指针（快捷键 1/2/3）。
           </p>
 
-          <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 [@media(max-height:480px)]:gap-2">
             {/* Interactive Concentric Brass Gear Visualizer */}
-            <div className="flex flex-col items-center justify-center rounded border-2 border-amber-500/40 bg-[#0b0910] p-2">
-              <svg viewBox="0 0 180 180" className="h-36 w-36 sm:h-44 sm:w-44">
+            <div className="flex flex-col items-center justify-center rounded border-2 border-amber-500/40 bg-[#0b0910] p-2 [@media(max-height:480px)]:p-1.5">
+              <svg viewBox="0 0 180 180" className="h-36 w-36 sm:h-44 sm:w-44 [@media(max-height:480px)]:h-28 [@media(max-height:480px)]:w-28">
                 {/* Top Resonance Pointer */}
                 <polygon
                   points="90,6 83,18 97,18"
@@ -415,31 +427,31 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
             </div>
 
             {/* Tactile Ring Controls */}
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1">
               {ringMeta.map((rm, idx) => {
                 const ringIdx = idx as 0 | 1 | 2;
                 const aligned = rings[ringIdx] === GEAR_TARGET[ringIdx];
                 return (
                   <div
                     key={rm.label}
-                    className={`rounded border-2 p-2 ${
+                    className={`rounded border-2 p-2 [@media(max-height:480px)]:p-1.5 ${
                       aligned
                         ? 'border-emerald-400/75 bg-emerald-950/35'
                         : 'border-amber-500/40 bg-[#1a130c]'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-xs font-black">
+                    <div className="flex items-center justify-between text-xs font-black [@media(max-height:480px)]:text-[11px]">
                       <span>{rm.label}</span>
                       <span className={aligned ? 'text-emerald-300' : 'text-amber-300'}>
                         当前 {rings[ringIdx]} / 目标 {GEAR_TARGET[ringIdx]}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-1.5">
+                    <div className="mt-1.5 flex items-center gap-1.5 [@media(max-height:480px)]:mt-1">
                       <button
                         type="button"
                         disabled={solved}
                         onClick={() => rotateRing(ringIdx, -1)}
-                        className="px-btn flex-1 !min-h-[30px] !py-1 !text-xs"
+                        className="px-btn flex-1 !min-h-[30px] !py-1 !text-xs [@media(max-height:480px)]:!min-h-[24px] [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>逆转</span>
@@ -448,7 +460,7 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
                         type="button"
                         disabled={solved}
                         onClick={() => rotateRing(ringIdx, 1)}
-                        className="px-btn px-btn-accent flex-1 !min-h-[30px] !py-1 !text-xs"
+                        className="px-btn px-btn-accent flex-1 !min-h-[30px] !py-1 !text-xs [@media(max-height:480px)]:!min-h-[24px] [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
                       >
                         <RotateCw className="h-3.5 w-3.5" />
                         <span>顺转</span>
@@ -504,7 +516,14 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
     PRISM_INITIAL[2],
     PRISM_INITIAL[3],
   ]);
+  const anglesRef = useRef<[number, number, number, number]>([
+    PRISM_INITIAL[0],
+    PRISM_INITIAL[1],
+    PRISM_INITIAL[2],
+    PRISM_INITIAL[3],
+  ]);
   const [solved, setSolved] = useState(false);
+  const solvedRef = useRef(false);
   const solveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -517,40 +536,40 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
 
   const rotateMirror = useCallback(
     (idx: 0 | 1 | 2 | 3) => {
-      if (solved) return;
+      if (solvedRef.current) return;
       if (!muted) horrorAudio.playGlassChime();
-      setAngles((prev) => {
-        const next: [number, number, number, number] = [...prev] as [
-          number,
-          number,
-          number,
-          number,
-        ];
-        next[idx] = (next[idx] + 1) % 4;
-        if (
-          next[0] === PRISM_TARGET[0] &&
-          next[1] === PRISM_TARGET[1] &&
-          next[2] === PRISM_TARGET[2] &&
-          next[3] === PRISM_TARGET[3]
-        ) {
-          setSolved(true);
-          if (!muted) {
-            soundEngine.playSecretUnlock();
-            horrorAudio.playLockUnlock();
-          }
-          solveTimerRef.current = window.setTimeout(() => {
-            onSolve();
-          }, 900);
+      const prev = anglesRef.current;
+      const next: [number, number, number, number] = [prev[0], prev[1], prev[2], prev[3]];
+      next[idx] = (next[idx] + 1) % 4;
+      anglesRef.current = next;
+      setAngles(next);
+      if (
+        next[0] === PRISM_TARGET[0] &&
+        next[1] === PRISM_TARGET[1] &&
+        next[2] === PRISM_TARGET[2] &&
+        next[3] === PRISM_TARGET[3]
+      ) {
+        solvedRef.current = true;
+        setSolved(true);
+        if (!muted) {
+          soundEngine.playSecretUnlock();
+          horrorAudio.playLockUnlock();
         }
-        return next;
-      });
+        if (solveTimerRef.current !== null) {
+          window.clearTimeout(solveTimerRef.current);
+        }
+        solveTimerRef.current = window.setTimeout(() => {
+          solveTimerRef.current = null;
+          onSolve();
+        }, 900);
+      }
     },
-    [muted, onSolve, solved]
+    [muted, onSolve]
   );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || solved) return;
+      if (e.repeat || solvedRef.current) return;
       if (e.key === '1') {
         e.preventDefault();
         rotateMirror(0);
@@ -567,7 +586,7 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [rotateMirror, solved]);
+  }, [rotateMirror]);
 
   // Compute live traced starlight segments!
   const beamPoints = useMemo(() => {
@@ -620,19 +639,20 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="关闭"
             className="px-btn !min-h-[28px] !px-2 !py-1 !text-xs"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-          <p className="mb-2 rounded border border-sky-400/35 bg-sky-950/45 px-2.5 py-1.5 text-[11px] leading-relaxed text-sky-100">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 [@media(max-height:480px)]:p-2">
+          <p className="mb-2 rounded border border-sky-400/35 bg-sky-950/45 px-2.5 py-1.5 text-[11px] leading-relaxed text-sky-100 [@media(max-height:480px)]:mb-1.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
             点击画面中的 <span className="font-black text-amber-300">1–4 号黄铜星镜</span>（或按数字键 1–4）旋转倾角，将左上星源光束依次接力导入右下角的「中央穹顶晶核」！
           </p>
 
-          <div className="flex flex-col items-center gap-2.5">
-            <div className="w-full max-w-[360px] rounded border-2 border-sky-400/45 bg-[#050b18] p-1.5">
+          <div className="flex flex-col items-center gap-2.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:items-start [@media(max-height:480px)_and_(min-width:520px)]:justify-center [@media(max-height:480px)]:gap-2">
+            <div className="w-full max-w-[360px] shrink-0 rounded border-2 border-sky-400/45 bg-[#050b18] p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:max-w-[205px] [@media(max-height:480px)]:p-1">
               <svg viewBox="0 0 320 264" className="h-auto w-full">
                 {/* Dome reference constellation grid */}
                 <circle cx="160" cy="134" r="118" fill="none" stroke="rgba(56,189,248,0.16)" strokeWidth="1.5" strokeDasharray="4 4" />
@@ -740,34 +760,36 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
               </svg>
             </div>
 
-            <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {MIRROR_COORDS.map((m, i) => {
-                const idx = i as 0 | 1 | 2 | 3;
-                const aligned = angles[idx] === PRISM_TARGET[idx];
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    disabled={solved}
-                    onClick={() => rotateMirror(idx)}
-                    className={`px-btn !min-h-[32px] !px-2 !py-1 !text-[11px] ${
-                      aligned ? '!border-emerald-400 !bg-emerald-950/70 !text-emerald-200' : ''
-                    }`}
-                  >
-                    <RotateCw className="h-3 w-3 shrink-0" />
-                    <span>
-                      {m.id}号 ({angleLabels[angles[idx]]})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {solved && (
-              <div className="w-full rounded border-2 border-emerald-400 bg-emerald-950/85 px-3 py-1.5 text-center text-xs font-black text-emerald-200">
-                ✦ 星穹四镜折射合拢！开锁光脉冲已送达「星台云巅」气闸！
+            <div className="flex w-full min-w-0 flex-col gap-2 [@media(max-height:480px)_and_(min-width:520px)]:flex-1">
+              <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2">
+                {MIRROR_COORDS.map((m, i) => {
+                  const idx = i as 0 | 1 | 2 | 3;
+                  const aligned = angles[idx] === PRISM_TARGET[idx];
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={solved}
+                      onClick={() => rotateMirror(idx)}
+                      className={`px-btn !min-h-[32px] !px-2 !py-1 !text-[11px] ${
+                        aligned ? '!border-emerald-400 !bg-emerald-950/70 !text-emerald-200' : ''
+                      }`}
+                    >
+                      <RotateCw className="h-3 w-3 shrink-0" />
+                      <span>
+                        {m.id}号 ({angleLabels[angles[idx]]})
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+
+              {solved && (
+                <div className="w-full rounded border-2 border-emerald-400 bg-emerald-950/85 px-3 py-1.5 text-center text-xs font-black text-emerald-200">
+                  ✦ 星穹四镜折射合拢！开锁光脉冲已送达「星台云巅」气闸！
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1121,6 +1143,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
       for (const a of s.actors) {
         a.isSpeaking = Boolean(beat && beat.speakerId === a.id);
+        if (!beat) {
+          a.emote = 'none';
+        }
       }
 
       if (!beat) {
@@ -1309,6 +1334,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     }
 
     if (origin === 'finale') {
+      if (finaleTimerRef.current !== null) return;
       liveRef.current.dawnAnimating = true;
       finaleTimerRef.current = window.setTimeout(() => {
         finaleTimerRef.current = null;
@@ -1341,7 +1367,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   // ---- Room Navigation & Hotspot Execution ----
   const enterRoom = useCallback(
     (nextRoomId: ObservatoryRoomId, opts?: { fromSide?: 'left' | 'right' | null }) => {
-      if (stageModeRef.current === 'cutscene') return;
+      if (stageModeRef.current === 'cutscene' || finaleTimerRef.current !== null) return;
       const targetDef = OBSERVATORY_ROOMS[nextRoomId];
       const spawnX =
         opts?.fromSide === 'left'
@@ -1350,22 +1376,27 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
             ? 94
             : targetDef.defaultSpawnX;
       const facing: 'left' | 'right' = opts?.fromSide === 'left' ? 'left' : 'right';
+      const hatchReady =
+        nextRoomId === 'star_terrace' &&
+        completedMinigamesRef.current.includes('clock_gear_sync') &&
+        completedMinigamesRef.current.includes('star_prism_align');
       liveRef.current = createRoomLiveState(
         targetDef,
         skyModeRef.current,
         spawnX,
         facing,
-        nextRoomId === 'star_terrace' && save.cleared
+        hatchReady
       );
       setRoomId(nextRoomId);
       setNearbyHotspotId(null);
       if (!mutedRef.current) horrorAudio.playWoodDoorCreak();
     },
-    [save.cleared]
+    []
   );
 
   const startHotspotInteraction = useCallback(
     (hs: ObservatoryHotspotDef) => {
+      if (finaleTimerRef.current !== null) return;
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingHotspotId = null;
@@ -1631,7 +1662,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           handleRequestHint();
           return;
         }
-        if ((e.key === 'l' || e.key === 'L') && !showNotebook && !mobileMenuOpen) {
+        if ((e.key === 'l' || e.key === 'L') && !showNotebook && !mobileMenuOpen && !exitConfirmOpen) {
           if (e.repeat) return;
           e.preventDefault();
           setShowBacklog((v) => !v);

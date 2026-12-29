@@ -2129,7 +2129,7 @@ export function PixelPhotoStudioModal({
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:460px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:460px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:460px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:460px)]:pl-[max(0.25rem,var(--safe-left))]"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2154,10 +2154,10 @@ export function PixelPhotoStudioModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,760px)] max-h-full w-full max-w-5xl"
+        className="px-modal h-[min(95dvh,760px)] max-h-full w-full max-w-5xl [@media(max-height:480px)]:h-full"
       >
         {/* ==================== Cozy Camera Studio Header (strictly single-line) ==================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:460px)]:py-1">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:480px)]:py-0.5">
           {/* Title */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
@@ -2194,7 +2194,7 @@ export function PixelPhotoStudioModal({
         </div>
 
         {/* Dedicated Tab Strip directly under header (prevents 375px portrait header clipping) */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4 [@media(max-height:460px)]:py-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4 [@media(max-height:480px)]:py-0.5">
           <div
             role="tablist"
             aria-label="像素拍立得分页切换"
@@ -2236,7 +2236,7 @@ export function PixelPhotoStudioModal({
                 soundEngine.playClick();
                 setActiveTab('studio');
               }}
-              className="px-tab [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5"
+              className="px-tab [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-0.5"
             >
               <PixelUiIcon name="camera" size={14} />
               <span>刚拍的留念</span>
@@ -2251,7 +2251,7 @@ export function PixelPhotoStudioModal({
                 soundEngine.playClick();
                 setActiveTab('album');
               }}
-              className="px-tab [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5"
+              className="px-tab [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-0.5"
             >
               <PixelUiIcon name="decor" size={14} />
               <span className="tabular-nums">
@@ -2266,7 +2266,7 @@ export function PixelPhotoStudioModal({
                 soundEngine.playClick();
                 setActiveTab('studio');
               }}
-              className="px-btn hidden [@media(max-height:460px)]:inline-flex !min-h-[26px] !px-2 !py-0.5 !text-[11px]"
+              className="px-btn hidden [@media(max-height:480px)]:inline-flex !min-h-[26px] !px-2 !py-0.5 !text-[11px]"
             >
               <PixelUiIcon name="camera" size={13} />
               <span>返回编辑刚拍的照片</span>
@@ -2296,19 +2296,19 @@ export function PixelPhotoStudioModal({
         <div
           className={
             activeTab === 'studio'
-              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 md:overflow-clip [@media(max-height:460px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-4'
-              : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [@media(max-height:460px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-5'
+              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 md:overflow-clip [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:overflow-clip [[data-px-fullscreen=true]_&]:lg:p-4'
+              : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-5'
           }
         >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [@media(max-height:460px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start md:h-full md:min-h-0 md:grid-rows-[minmax(0,1fr)] md:items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:grid-cols-[1.15fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start md:h-full md:min-h-0 md:grid-rows-[minmax(0,1fr)] md:items-stretch [@media(max-height:480px)_and_(min-width:520px)]:h-full [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)]:items-stretch">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
-              <div className="flex flex-col gap-2 [@media(max-height:460px)]:gap-1 md:h-full md:min-h-0">
-                <div className="relative flex flex-col p-2 [@media(max-height:460px)]:p-1 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] md:flex-1 md:min-h-0">
+              <div className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1 md:h-full md:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:h-full [@media(max-height:480px)_and_(min-width:520px)]:min-h-0">
+                <div className="relative flex flex-col p-2 [@media(max-height:480px)]:p-1 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] md:flex-1 md:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0">
                   {/* Crisp 760x520 Output Canvas (ResizeObserver Aspect-Contain, zero 0px collapse) */}
                   <div
                     ref={previewStageRef}
-                    className="relative flex min-h-[220px] w-full flex-1 items-center justify-center overflow-hidden md:min-h-0"
+                    className="relative flex min-h-[220px] w-full flex-1 items-center justify-center overflow-hidden md:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(max-width:519px)]:min-h-[160px]"
                   >
                     <div
                       className="px-fs-expand relative overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
@@ -2340,15 +2340,15 @@ export function PixelPhotoStudioModal({
                   </div>
 
                   {/* Preview Status Bar */}
-                  <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a] [@media(max-height:460px)]:mt-1 [@media(max-height:460px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:text-[10px]">
-                    <span className="px-plate min-w-0 max-w-full !py-0.5 !text-[10px] tabular-nums [@media(max-height:460px)]:truncate">
+                  <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a] [@media(max-height:480px)]:mt-1 [@media(max-height:480px)_and_(min-width:768px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:hidden [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:text-[10px]">
+                    <span className="px-plate min-w-0 max-w-full !py-0.5 !text-[10px] tabular-nums [@media(max-height:480px)]:truncate">
                       <PixelUiIcon name={townSeason} size={12} />
-                      <span className="min-w-0 [@media(max-height:460px)]:truncate">
+                      <span className="min-w-0 [@media(max-height:480px)]:truncate">
                         {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonMeta.label}
                         {showPostmark ? ' · 邮戳已开' : ''}
                       </span>
                     </span>
-                    <span className="min-w-0 text-[#fde59c] [@media(max-height:460px)]:truncate">
+                    <span className="min-w-0 text-[#fde59c] [@media(max-height:480px)]:truncate">
                       出镜：{[charName, petName, ...coStars.map((sp) =>
                         PHOTO_COSTAR_OPTIONS.find((c) => c.species === sp)?.name
                       )].join(' & ')}
@@ -2357,7 +2357,7 @@ export function PixelPhotoStudioModal({
                 </div>
 
                 {!snapshotDataUrl && (
-                  <div className="px-card shrink-0 px-3 py-1.5 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2 [@media(max-height:460px)]:hidden">
+                  <div className="px-card shrink-0 px-3 py-1.5 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2 [@media(max-height:480px)]:hidden">
                     <span className="inline-flex items-center gap-1.5">
                       <PixelUiIcon name="guide" size={14} />
                       <span>当前为预览示意画布。在小镇场景点击相机快门即可即时抓拍实景！</span>
@@ -2378,21 +2378,21 @@ export function PixelPhotoStudioModal({
                 )}
 
                 {/* Primary Export & Save Actions */}
-                <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-2 [@media(max-height:460px)]:gap-1.5">
+                <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 gap-2 [@media(max-height:480px)]:gap-1.5">
                   <button
                     type="button"
                     onClick={handleSaveToAlbum}
-                    className="px-btn px-btn-accent !py-2.5 !text-sm [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5 [@media(max-height:460px)]:!text-xs"
+                    className="px-btn px-btn-accent min-w-0 !py-2.5 !text-sm [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
                   >
                     {isSavedCurrent ? (
                       <>
-                        <PixelUiIcon name="check" size={15} />
-                        <span>再次保存至小镇相册</span>
+                        <PixelUiIcon name="check" size={14} />
+                        <span className="truncate">再次保存至小镇相册</span>
                       </>
                     ) : (
                       <>
-                        <PixelUiIcon name="save" size={15} />
-                        <span>保存至小镇相册</span>
+                        <PixelUiIcon name="save" size={14} />
+                        <span className="truncate">保存至小镇相册</span>
                       </>
                     )}
                   </button>
@@ -2400,16 +2400,16 @@ export function PixelPhotoStudioModal({
                   <button
                     type="button"
                     onClick={handleDownloadCurrentPng}
-                    className="px-btn !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5 [@media(max-height:460px)]:!text-xs"
+                    className="px-btn min-w-0 !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
                   >
-                    <Download className="w-4 h-4" />
-                    <span>下载高清 PNG 留念</span>
+                    <Download className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                    <span className="truncate">下载高清 PNG 留念</span>
                   </button>
                 </div>
               </div>
 
               {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
-              <div className="flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3 md:min-h-0 md:overflow-y-auto md:pr-0.5">
+              <div className="flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3 md:min-h-0 md:overflow-y-auto md:pr-0.5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5">
                 {/* 1. Frame Picker */}
                 <section className="px-card p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                   <div className="flex items-center justify-between mb-1 [[data-px-fullscreen=true]_&]:lg:mb-1.5">
@@ -2456,7 +2456,7 @@ export function PixelPhotoStudioModal({
                               ))}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[10px] leading-snug text-[#754a26] line-clamp-2">
+                          <p className="mt-0.5 text-[10px] leading-snug text-[#754a26] line-clamp-2 [@media(max-height:480px)_and_(max-width:767px)]:hidden">
                             {opt.desc}
                           </p>
                         </button>
@@ -2727,7 +2727,7 @@ export function PixelPhotoStudioModal({
                       soundEngine.playClick();
                       setActiveTab('studio');
                     }}
-                    className="px-btn [@media(max-height:460px)]:hidden"
+                    className="px-btn [@media(max-height:480px)]:hidden"
                   >
                     <PixelUiIcon name="camera" size={14} />
                     <span>返回编辑刚拍的照片</span>
@@ -2851,7 +2851,7 @@ export function PixelPhotoStudioModal({
             role="dialog"
             aria-modal="true"
             aria-label="拍立得大图预览"
-            className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 [@media(max-height:460px)]:p-1.5"
+            className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 [@media(max-height:480px)]:p-1.5"
             onMouseDown={(e) => {
               lightboxBackdropDownRef.current = e.target === e.currentTarget;
             }}
@@ -2870,7 +2870,7 @@ export function PixelPhotoStudioModal({
               data-no-fullscreen="true"
               className="px-modal max-h-full w-full max-w-2xl lg:h-[min(90dvh,640px)] [@media(max-height:560px)]:h-full"
             >
-              <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 [@media(max-height:460px)]:py-1">
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 [@media(max-height:480px)]:py-1">
                 <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <span className="px-plate !py-0.5 !text-[11px] shrink-0">
@@ -2901,12 +2901,12 @@ export function PixelPhotoStudioModal({
                 </button>
               </div>
 
-              <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-2.5 overflow-hidden [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:p-2">
+              <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-2.5 overflow-hidden [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-2">
                 <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
                   <img
                     src={lightboxPhoto.imageDataUrl}
                     alt={lightboxPhoto.caption}
-                    className="block max-h-full w-auto max-w-full object-contain border-2 border-[#2a170b] bg-black pixel-art [@media(min-height:461px)_and_(max-height:560px)]:max-h-[min(100%,calc(95dvh-112px))] [@media(max-height:460px)]:max-h-[min(100%,calc(95dvh-100px))]"
+                    className="block max-h-full w-auto max-w-full object-contain border-2 border-[#2a170b] bg-black pixel-art [@media(min-height:481px)_and_(max-height:560px)]:max-h-[min(100%,calc(95dvh-112px))] [@media(max-height:480px)]:max-h-[min(100%,calc(95dvh-100px))]"
                   />
                 </div>
 

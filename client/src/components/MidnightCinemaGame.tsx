@@ -354,6 +354,7 @@ const ReelSpliceMinigameModal: React.FC<{
   };
 
   const completeTimerRef = useRef<number | null>(null);
+  const submittedRef = useRef(false);
   useEffect(
     () => () => {
       if (completeTimerRef.current !== null) {
@@ -365,7 +366,8 @@ const ReelSpliceMinigameModal: React.FC<{
   );
 
   const handleLockSplice = () => {
-    if (!isCorrect || solved) return;
+    if (!isCorrect || solved || submittedRef.current) return;
+    submittedRef.current = true;
     setSolved(true);
     if (!muted) {
       horrorAudio.playLockUnlock();
@@ -398,8 +400,8 @@ const ReelSpliceMinigameModal: React.FC<{
           </button>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
-          <div className="px-card flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
+          <div className="px-card flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:text-[11px]">
             <p className="min-w-0 flex-1 leading-relaxed">
               点击任意两张胶片即可互换位置（或使用左右箭头微调），按「开场→坠影→迷途→折射→谢幕」复原 35mm 母带！
             </p>
@@ -413,15 +415,15 @@ const ReelSpliceMinigameModal: React.FC<{
           </div>
 
           {/* Perforated 35mm Film Strip Track */}
-          <div className="rounded border-2 border-[var(--px-ink)] bg-[#110b14] p-2.5">
+          <div className="rounded border-2 border-[var(--px-ink)] bg-[#110b14] p-2.5 [@media(max-height:480px)]:p-1.5">
             {/* Top Sprocket Holes */}
-            <div className="mb-2 flex justify-between px-1 opacity-75">
+            <div className="mb-2 flex justify-between px-1 opacity-75 [@media(max-height:480px)]:mb-1">
               {Array.from({ length: 14 }).map((_, i) => (
-                <span key={i} className="h-2 w-3 rounded-[1px] bg-amber-100/80" />
+                <span key={i} className="h-2 w-3 rounded-[1px] bg-amber-100/80 [@media(max-height:480px)]:h-1.5" />
               ))}
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-5 [@media(max-height:480px)]:gap-1.5">
               {order.map((frameId, slotIdx) => {
                 const frame = REEL_FRAMES[frameId]!;
                 const isSlotCorrect = frameId === slotIdx;
@@ -429,8 +431,18 @@ const ReelSpliceMinigameModal: React.FC<{
                 return (
                   <div
                     key={frame.id}
+                    role="button"
+                    tabIndex={solved ? -1 : 0}
+                    aria-pressed={isSelected}
                     onClick={() => handleCardClick(slotIdx)}
-                    className={`cursor-pointer border-2 p-2 transition-transform ${
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleCardClick(slotIdx);
+                      }
+                    }}
+                    className={`cursor-pointer border-2 p-2 transition-transform [@media(max-height:480px)]:p-1.5 ${
                       isSelected
                         ? 'scale-[1.02] border-amber-300 bg-amber-950/60'
                         : isSlotCorrect
@@ -443,7 +455,7 @@ const ReelSpliceMinigameModal: React.FC<{
                         #{slotIdx + 1}
                       </span>
                       <span
-                        className="rounded px-1 py-0.5 text-[9px]"
+                        className="rounded px-1 py-0.5 text-[10px] [@media(max-height:480px)]:hidden"
                         style={{
                           backgroundColor: `${frame.accent}24`,
                           color: frame.accent,
@@ -453,14 +465,14 @@ const ReelSpliceMinigameModal: React.FC<{
                       </span>
                     </div>
 
-                    <div className="mt-1.5 text-xs font-black text-amber-50">
+                    <div className="mt-1.5 text-xs font-black text-amber-50 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:text-[11px]">
                       {frame.title}
                     </div>
-                    <p className="mt-1 text-[10px] leading-snug text-slate-300">
+                    <p className="mt-1 text-[10px] leading-snug text-slate-300 [@media(max-height:480px)]:hidden">
                       {frame.clue}
                     </p>
 
-                    <div className="mt-2 flex items-center justify-between gap-1 border-t border-white/10 pt-1.5">
+                    <div className="mt-2 flex items-center justify-between gap-1 border-t border-white/10 pt-1.5 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:pt-1">
                       <button
                         type="button"
                         disabled={slotIdx === 0 || solved}
@@ -475,9 +487,9 @@ const ReelSpliceMinigameModal: React.FC<{
                       </button>
                       <span className="text-[10px] font-bold">
                         {isSlotCorrect ? (
-                          <span className="text-emerald-300">✓ 已对齐</span>
+                          <span className="text-emerald-300">✓</span>
                         ) : (
-                          <span className="text-slate-400">待调整</span>
+                          <span className="text-slate-400">待调</span>
                         )}
                       </span>
                       <button
@@ -499,9 +511,9 @@ const ReelSpliceMinigameModal: React.FC<{
             </div>
 
             {/* Bottom Sprocket Holes */}
-            <div className="mt-2 flex justify-between px-1 opacity-75">
+            <div className="mt-2 flex justify-between px-1 opacity-75 [@media(max-height:480px)]:mt-1">
               {Array.from({ length: 14 }).map((_, i) => (
-                <span key={i} className="h-2 w-3 rounded-[1px] bg-amber-100/80" />
+                <span key={i} className="h-2 w-3 rounded-[1px] bg-amber-100/80 [@media(max-height:480px)]:h-1.5" />
               ))}
             </div>
           </div>
@@ -509,12 +521,14 @@ const ReelSpliceMinigameModal: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
+              disabled={solved}
               onClick={() => {
+                if (solved) return;
                 if (!muted) horrorAudio.playButtonPress();
                 setOrder([...INITIAL_SCRAMBLED_REEL]);
                 setSelectedIdx(null);
               }}
-              className="px-btn !text-xs"
+              className="px-btn !text-xs disabled:opacity-50 [@media(max-height:480px)]:!min-h-[30px]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>重置胶片</span>
@@ -524,7 +538,7 @@ const ReelSpliceMinigameModal: React.FC<{
               type="button"
               disabled={!isCorrect || solved}
               onClick={handleLockSplice}
-              className={`px-btn !min-h-[38px] !px-4 !text-xs ${
+              className={`px-btn !min-h-[38px] !px-4 !text-xs [@media(max-height:480px)]:!min-h-[30px] ${
                 isCorrect ? 'px-btn-accent animate-pulse' : 'opacity-50'
               }`}
             >
@@ -583,6 +597,7 @@ const PrismSyncMinigameModal: React.FC<{
   };
 
   const syncTimerRef = useRef<number | null>(null);
+  const submittedRef = useRef(false);
   useEffect(
     () => () => {
       if (syncTimerRef.current !== null) {
@@ -594,7 +609,8 @@ const PrismSyncMinigameModal: React.FC<{
   );
 
   const handleConfirmSync = () => {
-    if (!allSynced || locked) return;
+    if (!allSynced || locked || submittedRef.current) return;
+    submittedRef.current = true;
     setLocked(true);
     if (!muted) {
       horrorAudio.playLockUnlock();
@@ -627,8 +643,8 @@ const PrismSyncMinigameModal: React.FC<{
           </button>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
-          <div className="px-card flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
+          <div className="px-card flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:text-[11px]">
             <p className="min-w-0 flex-1 leading-relaxed">
               调节三条胶片光轨的快门相位角，使发光游标精准落入金色校准槽（共振度达到 100% 即可解锁银幕后台！）。
             </p>
@@ -641,14 +657,14 @@ const PrismSyncMinigameModal: React.FC<{
             </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 [@media(max-height:480px)]:space-y-1.5">
             {trackStates.map((tr) => {
               const curPct = (tr.val / 72) * 100;
               const targetPct = (tr.targetPhase / 72) * 100;
               return (
                 <div
                   key={tr.id}
-                  className={`rounded border-2 p-2.5 ${
+                  className={`rounded border-2 p-2.5 [@media(max-height:480px)]:p-1.5 ${
                     tr.isSynced
                       ? 'border-emerald-400/85 bg-emerald-950/35'
                       : 'border-[var(--px-card-border)] bg-[#140c18]'
@@ -680,7 +696,7 @@ const PrismSyncMinigameModal: React.FC<{
                   </div>
 
                   {/* Crisp Optical Phase Rail */}
-                  <div className="relative mt-2 h-6 w-full overflow-hidden border-2 border-[var(--px-ink)] bg-[#09060e]">
+                  <div className="relative mt-2 h-6 w-full overflow-hidden border-2 border-[var(--px-ink)] bg-[#09060e] [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:h-4">
                     {/* Golden Target Notch */}
                     <div
                       className="absolute top-0 bottom-0 w-3 -translate-x-1/2 border-x-2 border-amber-300 bg-amber-400/25"
@@ -697,13 +713,13 @@ const PrismSyncMinigameModal: React.FC<{
                   </div>
 
                   {/* Tactile Step Controls */}
-                  <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="mt-2 flex items-center justify-between gap-2 [@media(max-height:480px)]:mt-1">
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={locked || tr.val <= 0}
                         onClick={() => adjustPhase(tr.id, -12)}
-                        className="px-btn !min-h-[28px] !px-2 !py-0.5 font-mono !text-[11px] disabled:opacity-35"
+                        className="px-btn !min-h-[28px] !px-2 !py-0.5 font-mono !text-[11px] disabled:opacity-35 [@media(max-height:480px)]:!min-h-[24px]"
                       >
                         -12°
                       </button>
@@ -711,7 +727,7 @@ const PrismSyncMinigameModal: React.FC<{
                         type="button"
                         disabled={locked || tr.val <= 0}
                         onClick={() => adjustPhase(tr.id, -6)}
-                        className="px-btn !min-h-[28px] !px-2.5 !py-0.5 font-mono !text-[11px] disabled:opacity-35"
+                        className="px-btn !min-h-[28px] !px-2.5 !py-0.5 font-mono !text-[11px] disabled:opacity-35 [@media(max-height:480px)]:!min-h-[24px]"
                       >
                         -6°
                       </button>
@@ -721,7 +737,7 @@ const PrismSyncMinigameModal: React.FC<{
                         type="button"
                         disabled={locked || tr.val >= 72}
                         onClick={() => adjustPhase(tr.id, 6)}
-                        className="px-btn !min-h-[28px] !px-2.5 !py-0.5 font-mono !text-[11px] disabled:opacity-35"
+                        className="px-btn !min-h-[28px] !px-2.5 !py-0.5 font-mono !text-[11px] disabled:opacity-35 [@media(max-height:480px)]:!min-h-[24px]"
                       >
                         +6°
                       </button>
@@ -729,7 +745,7 @@ const PrismSyncMinigameModal: React.FC<{
                         type="button"
                         disabled={locked || tr.val >= 72}
                         onClick={() => adjustPhase(tr.id, 12)}
-                        className="px-btn !min-h-[28px] !px-2 !py-0.5 font-mono !text-[11px] disabled:opacity-35"
+                        className="px-btn !min-h-[28px] !px-2 !py-0.5 font-mono !text-[11px] disabled:opacity-35 [@media(max-height:480px)]:!min-h-[24px]"
                       >
                         +12°
                       </button>
@@ -743,7 +759,9 @@ const PrismSyncMinigameModal: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
+              disabled={locked}
               onClick={() => {
+                if (locked) return;
                 if (!muted) horrorAudio.playButtonPress();
                 setPhases({
                   silent_bw: PRISM_TRACKS[0]!.initialPhase,
@@ -751,7 +769,7 @@ const PrismSyncMinigameModal: React.FC<{
                   storybook: PRISM_TRACKS[2]!.initialPhase,
                 });
               }}
-              className="px-btn !text-xs"
+              className="px-btn !text-xs disabled:opacity-50 [@media(max-height:480px)]:!min-h-[30px]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>重置棱镜</span>
@@ -761,7 +779,7 @@ const PrismSyncMinigameModal: React.FC<{
               type="button"
               disabled={!allSynced || locked}
               onClick={handleConfirmSync}
-              className={`px-btn !min-h-[38px] !px-4 !text-xs ${
+              className={`px-btn !min-h-[38px] !px-4 !text-xs [@media(max-height:480px)]:!min-h-[30px] ${
                 allSynced ? 'px-btn-accent animate-pulse' : 'opacity-50'
               }`}
             >
@@ -1283,6 +1301,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   // ---- Interact With Hotspot (Enforces Cross-Reality Filter Requirement!) ----
   const triggerHotspotInteraction = useCallback(
     (hs: CinemaHotspotDef) => {
+      if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) return;
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingHotspotId = null;
@@ -1432,6 +1451,9 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     applyBeatChoreography(null);
 
     if (finishedOrigin === 'finale') {
+      if (finaleTimerRef.current !== null) return;
+      stageModeRef.current = 'explore';
+      setStageMode('explore');
       finaleTimerRef.current = window.setTimeout(() => {
         finaleTimerRef.current = null;
         finalizeVictoryEnding();
@@ -2107,20 +2129,31 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     };
   };
 
+  const pickHitHotspot = (
+    hotspots: readonly CinemaHotspotDef[],
+    pt: { x: number; y: number },
+    pad: number
+  ): CinemaHotspotDef | null => {
+    let best: CinemaHotspotDef | null = null;
+    let bestScore = Infinity;
+    for (const hs of hotspots) {
+      const box = { x: hs.x - hs.w / 2, y: hs.y - hs.h / 2, w: hs.w, h: hs.h };
+      if (!hitTestCinemaRect(pt, box, pad)) continue;
+      const score = Math.hypot(pt.x - hs.x, pt.y - hs.y) - (hs.kind === 'suspect' ? 12 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = hs;
+      }
+    }
+    return best;
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
     const pt = getCanvasCoords(e);
     if (!pt) return;
     const room = CINEMA_ROOMS[liveRef.current.roomId];
-    let hitId: string | null = null;
-    for (const hs of room.hotspots) {
-      const box = { x: hs.x - hs.w / 2, y: hs.y - hs.h / 2, w: hs.w, h: hs.h };
-      if (hitTestCinemaRect(pt, box, 8)) {
-        hitId = hs.id;
-        break;
-      }
-    }
-    liveRef.current.hoveredHotspotId = hitId;
+    liveRef.current.hoveredHotspotId = pickHitHotspot(room.hotspots, pt, 8)?.id ?? null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2134,19 +2167,17 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     const s = liveRef.current;
     const room = CINEMA_ROOMS[s.roomId];
 
-    // 1. Check hotspots
-    for (const hs of room.hotspots) {
-      const box = { x: hs.x - hs.w / 2, y: hs.y - hs.h / 2, w: hs.w, h: hs.h };
-      if (hitTestCinemaRect(pt, box, 10)) {
-        if (Math.abs(s.playerX - hs.x) <= 78) {
-          triggerHotspotInteraction(hs);
-        } else {
-          s.walkTargetX = Math.max(76, Math.min(564, Math.round(hs.x)));
-          s.pendingHotspotId = hs.id;
-          s.pendingExitRoom = null;
-        }
-        return;
+    // 1. Check hotspots (preferring closest center / suspect NPC over backdrop triggers)
+    const hitHs = pickHitHotspot(room.hotspots, pt, 10);
+    if (hitHs) {
+      if (Math.abs(s.playerX - hitHs.x) <= 78) {
+        triggerHotspotInteraction(hitHs);
+      } else {
+        s.walkTargetX = Math.max(76, Math.min(564, Math.round(hitHs.x)));
+        s.pendingHotspotId = hitHs.id;
+        s.pendingExitRoom = null;
       }
+      return;
     }
 
     // 2. Check left/right exits
@@ -2226,7 +2257,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
             </span>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
             {notebookTab === 'clues'
               ? CINEMA_CLUES.map((clue) => {
                   const found = cluesSource.includes(clue.id);
@@ -2342,8 +2373,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
             {/* Marquee Banner */}
             <div className="mb-3 border-2 border-[var(--px-accent)] bg-gradient-to-r from-[#2b0912] via-[#4a1220] to-[#2b0912] p-3 text-center">
-              <div className="font-mono text-[10px] font-black tracking-widest text-amber-300">
-                ★ MIDNIGHT SCREENING · SEAT 13-13 · 35MM ★
+              <div className="font-mono text-[10px] font-black tracking-tight whitespace-nowrap text-amber-300 sm:tracking-widest">
+                {'★\u00A0MIDNIGHT SCREENING · SEAT 13-13 · 35MM\u00A0★'}
               </div>
               <div className="mt-1 text-xs font-bold text-amber-100 sm:text-sm">
                 {CINEMA_LOBBY_META.subtitle}
@@ -2475,8 +2506,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
             <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
-              <p className="text-xs font-black text-[var(--px-accent)]">
-                ★ {CINEMA_ENDING_META.subtitle} ★
+              <p className="text-[10px] font-black tracking-tight whitespace-nowrap text-[var(--px-accent)] sm:text-xs sm:tracking-widest">
+                {'★\u00A0'}{CINEMA_ENDING_META.subtitle}{'\u00A0★'}
               </p>
               {CINEMA_ENDING_META.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
@@ -2613,7 +2644,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               >
                 <span>{fm.badgeEmoji}</span>
                 <span>{fm.shortLabel}</span>
-                <span className="hidden font-mono text-[9px] opacity-75 lg:inline">
+                <span className="hidden font-mono text-[10px] opacity-75 lg:inline">
                   [{fm.hotkey}]
                 </span>
               </button>

@@ -2905,14 +2905,14 @@ export function FurryNeonSnakeModal({
         </div>
 
         {/* Main Body: 600x440 Canvas + Compact Side HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row sm:overflow-hidden [@media(max-height:480px)_and_(min-width:480px)]:flex-row [@media(max-height:480px)_and_(min-width:480px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Playfield Canvas Container */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 max-sm:flex-none">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 [@media(max-width:639px)_and_(min-height:481px)]:flex-none [@media(max-width:479px)_and_(max-height:480px)]:flex-none [@media(max-height:480px)_and_(min-width:480px)]:h-full">
             <div
-              className={`px-arcade-stage relative min-h-[240px] w-full max-sm:!flex-none sm:min-h-0 [@media(max-height:480px)]:min-h-[208px] ${
+              className={`px-arcade-stage relative w-full sm:min-h-0 [@media(max-width:639px)_and_(min-height:481px)]:!flex-none [@media(max-width:639px)_and_(min-height:481px)]:min-h-[240px] [@media(max-width:479px)_and_(max-height:480px)]:!flex-none [@media(min-width:480px)_and_(max-height:480px)]:flex-1 [@media(min-width:480px)_and_(max-height:480px)]:min-h-0 [@media(min-width:480px)_and_(max-height:480px)]:h-full ${
                 hud.phase === 'ready'
-                  ? 'max-sm:h-[min(58dvh,300px)]'
-                  : 'max-sm:h-[min(46dvh,360px)]'
+                  ? '[@media(max-width:639px)_and_(min-height:481px)]:h-[min(58dvh,300px)] [@media(max-width:479px)_and_(max-height:480px)]:min-h-[208px] [@media(max-width:479px)_and_(max-height:480px)]:h-[232px]'
+                  : '[@media(max-width:639px)_and_(min-height:481px)]:h-[min(46dvh,360px)] [@media(max-width:479px)_and_(max-height:480px)]:min-h-[168px] [@media(max-width:479px)_and_(max-height:480px)]:h-[180px]'
               }`}
             >
               <div
@@ -2970,7 +2970,7 @@ export function FurryNeonSnakeModal({
                               <PixelUiIcon name="honey" size={10} />
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[10px] text-slate-400 [@media(max-height:480px)]:truncate [@media(max-height:480px)]:text-[9.5px]">
+                          <div className="mt-0.5 text-[10px] text-slate-400 [@media(max-height:480px)]:truncate">
                             {ar.badge} · 最高 {rec.bestScore}分 / {rec.maxLength}节
                           </div>
                         </button>
@@ -3156,9 +3156,9 @@ export function FurryNeonSnakeModal({
           </div>
 
           {/* Right Compact Side Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-none max-sm:overflow-visible sm:w-[228px] md:w-[238px] [[data-px-fullscreen=true]_&]:md:w-[264px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 [@media(max-height:480px)]:gap-1 overflow-y-auto pr-0.5 [@media(max-width:639px)_and_(min-height:481px)]:max-h-none [@media(max-width:639px)_and_(min-height:481px)]:overflow-visible [@media(max-width:479px)_and_(max-height:480px)]:max-h-none [@media(max-width:479px)_and_(max-height:480px)]:overflow-visible [@media(max-height:480px)_and_(min-width:480px)_and_(max-width:639px)]:w-[206px] [@media(max-height:480px)_and_(min-width:480px)]:h-full [@media(max-height:480px)_and_(min-width:480px)]:overflow-y-auto sm:w-[228px] md:w-[238px] [[data-px-fullscreen=true]_&]:md:w-[264px]">
             {/* Score, Length, Stamina & Fever Card */}
-            <div className="px-card p-2">
+            <div className="px-card order-1 p-2 [@media(max-height:480px)]:p-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
@@ -3167,7 +3167,7 @@ export function FurryNeonSnakeModal({
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
-                <span className="font-mono text-xl font-black tracking-tight text-white">
+                <span className="font-mono text-xl [@media(max-height:480px)]:text-base font-black tracking-tight text-white">
                   {hud.score.toLocaleString()}
                 </span>
                 <span className="text-xs font-black text-emerald-300">
@@ -3179,7 +3179,7 @@ export function FurryNeonSnakeModal({
               </div>
 
               {/* Stamina / Turbo Dash Bar */}
-              <div className="mt-1.5 border-t-2 border-[var(--px-ink)] pt-1.5">
+              <div className="mt-1.5 [@media(max-height:480px)]:mt-1 border-t-2 border-[var(--px-ink)] pt-1.5 [@media(max-height:480px)]:pt-1">
                 <div className="flex items-center justify-between text-[10px] font-bold">
                   <span className={`inline-flex items-center gap-1 ${hud.boosting ? 'text-cyan-300' : 'text-slate-300'}`}>
                     <Zap className="h-3 w-3 text-amber-300" />
@@ -3187,7 +3187,7 @@ export function FurryNeonSnakeModal({
                   </span>
                   <span className="font-mono text-cyan-200">{hud.stamina}%</span>
                 </div>
-                <div className="px-bar mt-1 h-2">
+                <div className="px-bar mt-1 [@media(max-height:480px)]:mt-0.5 h-2 [@media(max-height:480px)]:h-1.5">
                   <div
                     className={`px-bar-fill transition-all duration-75 ${
                       hud.boosting
@@ -3200,7 +3200,11 @@ export function FurryNeonSnakeModal({
               </div>
 
               {/* Fever & Combo Badges */}
-              <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-bold">
+              <div
+                className={`mt-1.5 [@media(max-height:480px)]:mt-1 flex items-center justify-between gap-1 text-[10px] font-bold ${
+                  hud.feverTime === 0 && activeMultiplier === 1 ? '[@media(max-height:480px)]:hidden' : ''
+                }`}
+              >
                 <span
                   className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 tabular-nums ${
                     hud.feverTime > 0
@@ -3225,7 +3229,7 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* 4 Arena Quick Switcher */}
-            <div className={`px-card p-2 ${hud.phase === 'ready' ? 'hidden sm:block' : ''}`}>
+            <div className={`px-card order-3 p-2 ${hud.phase === 'ready' ? 'hidden sm:block' : ''}`}>
               <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
                   <PixelUiIcon name="map" size={12} />
@@ -3264,7 +3268,7 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* Special Fruits Legend */}
-            <div className="px-card p-2">
+            <div className="px-card order-4 p-2">
               <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-bold text-slate-300">
                 <PixelUiIcon name="treasure" size={12} />
                 <span>特殊果实与奖励</span>
@@ -3299,7 +3303,7 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* Desktop Clean 1-Line Keyboard Hint */}
-            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
+            <div className="px-card order-5 hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
               <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>WASD / 方向键转向</span>
@@ -3309,8 +3313,8 @@ export function FurryNeonSnakeModal({
 
             {/* Compact Touch / Click D-Pad + Turbo (Auto on mobile/coarse; toggleable on all viewports) */}
             {(hud.phase === 'playing' || hud.phase === 'paused') && showTouchPad && (
-              <div className="px-card order-first block p-2 sm:order-last [@media(max-height:520px)]:order-first">
-                <div className="flex items-center justify-between gap-2">
+              <div className="px-card order-2 block p-2 [@media(max-height:480px)]:p-1.5 [@media(min-width:640px)_and_(min-height:481px)]:order-last">
+                <div className="flex items-center justify-between gap-2 [@media(max-height:480px)]:gap-1.5">
                   <div className="grid grid-cols-3 gap-1">
                     <div />
                     <button
@@ -3320,7 +3324,7 @@ export function FurryNeonSnakeModal({
                         e.preventDefault();
                         queueDirection({ x: 0, y: -1 });
                       }}
-                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      className="px-btn h-10 w-10 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8 [@media(max-height:480px)]:!min-h-[32px] touch-none select-none p-0"
                       aria-label="向上"
                     >
                       <ArrowUp className="h-4 w-4" />
@@ -3333,7 +3337,7 @@ export function FurryNeonSnakeModal({
                         e.preventDefault();
                         queueDirection({ x: -1, y: 0 });
                       }}
-                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      className="px-btn h-10 w-10 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8 [@media(max-height:480px)]:!min-h-[32px] touch-none select-none p-0"
                       aria-label="向左"
                     >
                       <ArrowLeft className="h-4 w-4" />
@@ -3345,7 +3349,7 @@ export function FurryNeonSnakeModal({
                         e.preventDefault();
                         queueDirection({ x: 0, y: 1 });
                       }}
-                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      className="px-btn h-10 w-10 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8 [@media(max-height:480px)]:!min-h-[32px] touch-none select-none p-0"
                       aria-label="向下"
                     >
                       <ArrowDown className="h-4 w-4" />
@@ -3357,7 +3361,7 @@ export function FurryNeonSnakeModal({
                         e.preventDefault();
                         queueDirection({ x: 1, y: 0 });
                       }}
-                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      className="px-btn h-10 w-10 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8 [@media(max-height:480px)]:!min-h-[32px] touch-none select-none p-0"
                       aria-label="向右"
                     >
                       <ArrowRight className="h-4 w-4" />
@@ -3385,7 +3389,7 @@ export function FurryNeonSnakeModal({
                     onLostPointerCapture={() => {
                       stateRef.current.boostInputTouch = false;
                     }}
-                    className={`px-btn h-[84px] flex-1 flex-col touch-none select-none text-xs ${
+                    className={`px-btn h-[84px] [@media(max-height:480px)]:h-[68px] flex-1 flex-col touch-none select-none text-xs ${
                       hud.boosting ? 'px-btn-accent' : ''
                     }`}
                   >

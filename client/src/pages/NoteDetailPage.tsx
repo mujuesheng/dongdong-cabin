@@ -409,8 +409,10 @@ export function NoteDetailPage() {
 
   const [scrollProgress, setScrollProgress] = useState(0);
   const [activeHeadingId, setActiveHeadingId] = useState('');
+  const [showFloatingToc, setShowFloatingToc] = useState(false);
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const inlineTocRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const mountedRef = useRef(true);
 
@@ -435,6 +437,7 @@ export function NoteDetailPage() {
     setRelatedNotes([]);
     setScrollProgress(0);
     setActiveHeadingId('');
+    setShowFloatingToc(false);
     setMobileTocOpen(false);
     setMobileDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -507,6 +510,12 @@ export function NoteDetailPage() {
       const pct =
         scrollableHeight <= 0 ? 100 : Math.min(100, Math.max(0, (scrollTop / scrollableHeight) * 100));
       setScrollProgress(pct);
+
+      const inlineRect = inlineTocRef.current?.getBoundingClientRect();
+      const hasVisibleInlineToc = Boolean(
+        inlineRect && (inlineRect.width > 0 || inlineRect.height > 0)
+      );
+      setShowFloatingToc(hasVisibleInlineToc ? inlineRect!.bottom < 64 : scrollTop > 160);
 
       if (headings.length === 0) return;
 
@@ -706,11 +715,11 @@ export function NoteDetailPage() {
             </Link>
           </div>
 
-          <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleCopyLink}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 sm:min-h-0 sm:rounded-lg sm:px-3 sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <Share2 className="h-3.5 w-3.5" />
               分享链接
@@ -719,7 +728,7 @@ export function NoteDetailPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-900 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-amber-700 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-900 sm:min-h-0 sm:rounded-lg sm:px-3 sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-amber-700 dark:hover:bg-zinc-800"
             >
               🖨️ 打印/PDF
             </button>
@@ -730,7 +739,7 @@ export function NoteDetailPage() {
               onClick={() =>
                 setNote((prev) => (prev ? { ...prev, downloads: prev.downloads + 1 } : prev))
               }
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-indigo-500 sm:min-h-0 sm:rounded-lg sm:py-1.5"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-600 px-2.5 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-indigo-500 sm:min-h-0 sm:rounded-lg sm:px-3.5 sm:py-1.5"
             >
               <Download className="h-3.5 w-3.5" />
               下载 Markdown
@@ -739,7 +748,7 @@ export function NoteDetailPage() {
             {auth.authenticated && (
               <Link
                 to={`/admin/notes/${note.id}/edit`}
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-2.5 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 sm:min-h-0 sm:rounded-lg sm:px-3 sm:py-1.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
               >
                 <PenSquare className="h-3.5 w-3.5" />
                 编辑
@@ -750,7 +759,7 @@ export function NoteDetailPage() {
 
         {/* Mobile / tablet collapsible TOC */}
         {headings.length > 0 && (
-          <div className="no-print mb-5 lg:hidden">
+          <div ref={inlineTocRef} className="no-print mb-5 lg:hidden">
             <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
               <button
                 type="button"
@@ -1036,7 +1045,7 @@ export function NoteDetailPage() {
         </div>
 
         {/* Floating Mobile / Tablet TOC Trigger & Back-to-Top (< 1024px) */}
-        {(headings.length > 0 || scrollProgress > 12) && (
+        {((showFloatingToc && headings.length > 0) || scrollProgress > 12) && (
           <div className="no-print fixed right-3.5 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 lg:hidden">
             {scrollProgress > 12 && (
               <button
@@ -1048,7 +1057,7 @@ export function NoteDetailPage() {
                 <ArrowUp className="h-4 w-4" />
               </button>
             )}
-            {headings.length > 0 && (
+            {showFloatingToc && headings.length > 0 && (
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}

@@ -13,7 +13,11 @@ import {
   type EffectiveInputPromptStyle,
   type GameSettings,
 } from '../lib/gameSettings';
-import { compareDialogStackingOrder } from '../lib/externalDialogTracker';
+import {
+  compareDialogStackingOrder,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 type FocusableEl = HTMLElement | SVGElement;
@@ -208,6 +212,12 @@ function isElementVisible(el: FocusableEl, boundary?: HTMLElement | null): boole
 
 function isValidModalCandidate(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
+  if (
+    el.getAttribute('aria-modal') === 'false' &&
+    el.getAttribute('data-gamepad-scope') !== 'modal'
+  ) {
+    return false;
+  }
   if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
   const style = window.getComputedStyle(el);
   if (
@@ -291,8 +301,12 @@ function isOccludedByHigherModal(
   return false;
 }
 
-function getFocusableElements(scope: HTMLElement): FocusableEl[] {
-  const activeTop = findTopmostGamepadScope();
+function getFocusableElements(
+  scope: HTMLElement,
+  knownTopScope?: HTMLElement | null
+): FocusableEl[] {
+  const activeTop =
+    knownTopScope !== undefined ? knownTopScope : findTopmostGamepadScope();
   if (activeTop && activeTop !== scope && !activeTop.contains(scope)) {
     return [];
   }
@@ -494,6 +508,118 @@ export function GlobalGamepadFocusNavigator() {
   useEffect(() => {
     if (!connected) return;
     let active = true;
+    const CUSTOM_GAMEPAD_SCOPE_SELECTOR = '[data-gamepad-scope="modal"]';
+    const GAMEPAD_OWNED_SELECTOR = '[data-gamepad-owned="true"]';
+    let hasCustomGamepadScope =
+      typeof document !== 'undefined' &&
+      document.querySelector(CUSTOM_GAMEPAD_SCOPE_SELECTOR) !== null;
+    let scopeDirty = true;
+    let cancelFallbackRafId: number | null = null;
+
+    const refreshCustomGamepadScopeFlag = () => {
+      hasCustomGamepadScope =
+        typeof document !== 'undefined' &&
+        document.querySelector(CUSTOM_GAMEPAD_SCOPE_SELECTOR) !== null;
+    };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      scopeDirty = true;
+    });
+
+    const nodeTouchesGamepadScope = (node: Node): boolean => {
+      if (!(node instanceof HTMLElement)) return false;
+      if (
+        node.matches(CUSTOM_GAMEPAD_SCOPE_SELECTOR) ||
+        node.matches(GAMEPAD_OWNED_SELECTOR)
+      ) {
+        return true;
+      }
+      if (
+        node.childElementCount > 0 &&
+        (node.querySelector(CUSTOM_GAMEPAD_SCOPE_SELECTOR) !== null ||
+          node.querySelector(GAMEPAD_OWNED_SELECTOR) !== null)
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    let scopeObserver: MutationObserver | null = null;
+    if (
+      typeof MutationObserver !== 'undefined' &&
+      typeof document !== 'undefined' &&
+      document.body
+    ) {
+      scopeObserver = new MutationObserver((records) => {
+        let customChanged = false;
+        let dirty = false;
+        for (let i = 0; i < records.length; i++) {
+          const rec = records[i];
+          if (rec.type === 'attributes') {
+            if (rec.attributeName === 'data-gamepad-scope') {
+              customChanged = true;
+              dirty = true;
+            } else if (
+              rec.attributeName === 'data-gamepad-owned' ||
+              rec.attributeName === 'data-px-fullscreen' ||
+              rec.attributeName === 'aria-modal'
+            ) {
+              dirty = true;
+            } else if (
+              hasCustomGamepadScope &&
+              rec.target instanceof HTMLElement &&
+              nodeTouchesGamepadScope(rec.target)
+            ) {
+              dirty = true;
+            }
+          } else if (rec.type === 'childList') {
+            for (let j = 0; j < rec.addedNodes.length; j++) {
+              if (nodeTouchesGamepadScope(rec.addedNodes[j])) {
+                customChanged = true;
+                dirty = true;
+                break;
+              }
+            }
+            if (!dirty) {
+              for (let j = 0; j < rec.removedNodes.length; j++) {
+                const removed = rec.removedNodes[j];
+                if (
+                  nodeTouchesGamepadScope(removed) ||
+                  (lastScopeRef.current &&
+                    removed instanceof HTMLElement &&
+                    (removed === lastScopeRef.current || removed.contains(lastScopeRef.current)))
+                ) {
+                  customChanged = true;
+                  dirty = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (customChanged && dirty) break;
+        }
+        if (customChanged) {
+          refreshCustomGamepadScopeFlag();
+        }
+        if (dirty) {
+          scopeDirty = true;
+        }
+      });
+      scopeObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [
+          'data-gamepad-scope',
+          'data-gamepad-owned',
+          'data-px-fullscreen',
+          'aria-modal',
+          'hidden',
+          'aria-hidden',
+          'inert',
+        ],
+      });
+    }
 
     const applyFocus = (el: FocusableEl | null, scope?: HTMLElement | null) => {
       if (!active) return;
@@ -520,6 +646,7 @@ export function GlobalGamepadFocusNavigator() {
     // and keep tracked focus synced when a modal (e.g. CommandPaletteModal) autofocuses an inner control.
     const handleFocusIn = (e: FocusEvent) => {
       if (!active) return;
+      if (!hasCachedVisibleDialog({ includePxModal: true }) && !hasCustomGamepadScope) return;
       const scope = findTopmostGamepadScope();
       if (!scope) return;
       const target = e.target;
@@ -527,7 +654,7 @@ export function GlobalGamepadFocusNavigator() {
       if (scope.contains(target)) {
         const el: FocusableEl = target;
         if (isElementDisabledOrInert(el)) {
-          const fallback = pickPreferredInitialFocus(getFocusableElements(scope));
+          const fallback = pickPreferredInitialFocus(getFocusableElements(scope, scope));
           if (fallback && fallback !== el) {
             applyFocus(fallback, scope);
           }
@@ -550,7 +677,10 @@ export function GlobalGamepadFocusNavigator() {
         }
         return;
       }
-      const focusables = getFocusableElements(scope);
+      if (scope.getAttribute('aria-modal') === 'false') {
+        return;
+      }
+      const focusables = getFocusableElements(scope, scope);
       const fallback =
         focusedRef.current &&
         scope.contains(focusedRef.current) &&
@@ -566,7 +696,39 @@ export function GlobalGamepadFocusNavigator() {
     const handleFrame = (snap: GamepadSnapshot) => {
       if (!active || !snap.connected) return;
 
-      const scope = findTopmostGamepadScope();
+      const hasAnyDialog =
+        hasCachedVisibleDialog({ includePxModal: true }) || hasCustomGamepadScope;
+      if (!hasAnyDialog) {
+        if (lastScopeRef.current !== null) {
+          lastScopeRef.current = null;
+          clearFocusRing();
+          setHasModalScope(false);
+        }
+        scopeDirty = false;
+        return;
+      }
+
+      const hasGamepadInput = Boolean(
+        snap.navUp ||
+          snap.navDown ||
+          snap.navLeft ||
+          snap.navRight ||
+          snap.justPressed.confirm ||
+          snap.justPressed.cancel ||
+          snap.justPressed.lb ||
+          snap.justPressed.rb
+      );
+
+      const scopeNeedsRefresh =
+        scopeDirty ||
+        hasGamepadInput ||
+        (lastScopeRef.current !== null && !lastScopeRef.current.isConnected);
+
+      const scope = scopeNeedsRefresh ? findTopmostGamepadScope() : lastScopeRef.current;
+      if (scopeNeedsRefresh) {
+        scopeDirty = false;
+      }
+
       if (!scope) {
         if (lastScopeRef.current !== null) {
           lastScopeRef.current = null;
@@ -588,13 +750,11 @@ export function GlobalGamepadFocusNavigator() {
           focusedRef.current = document.activeElement;
           return;
         }
-        const focusables = getFocusableElements(scope);
+        const focusables = getFocusableElements(scope, scope);
         const preferred = pickPreferredInitialFocus(focusables);
         applyFocus(preferred, scope);
         return;
       }
-
-      const focusables = getFocusableElements(scope);
 
       const activeEditableInScope =
         document.activeElement instanceof HTMLElement &&
@@ -604,6 +764,32 @@ export function GlobalGamepadFocusNavigator() {
           : null;
 
       let current = focusedRef.current;
+      const focusDetached = Boolean(
+        current && (!current.isConnected || !scope.contains(current))
+      );
+
+      if (!hasGamepadInput && !focusDetached && !scopeNeedsRefresh) {
+        if (activeEditableInScope) {
+          if (current && current !== activeEditableInScope) {
+            current.removeAttribute('data-gp-focus');
+          }
+          focusedRef.current = activeEditableInScope;
+        } else if (
+          current &&
+          scope.getAttribute('aria-modal') !== 'false' &&
+          isFocusableDomEl(document.activeElement) &&
+          document.activeElement !== document.body &&
+          !scope.contains(document.activeElement)
+        ) {
+          applyFocus(current, scope);
+        }
+        return;
+      }
+
+      const needFocusScan =
+        hasGamepadInput || focusDetached || (!activeEditableInScope && !current);
+      const focusables = needFocusScan ? getFocusableElements(scope, scope) : null;
+
       if (activeEditableInScope) {
         // Keep focus on active editable inputs/textareas/selects/contentEditable inside the modal
         if (current && current !== activeEditableInScope) {
@@ -611,27 +797,32 @@ export function GlobalGamepadFocusNavigator() {
         }
         focusedRef.current = activeEditableInScope;
         current = activeEditableInScope;
-      } else if (focusables.length === 0) {
-        clearFocusRing();
-        current = null;
-      } else if (!current || !scope.contains(current) || !focusables.includes(current)) {
-        current = pickPreferredInitialFocus(focusables);
-        applyFocus(current, scope);
-      } else if (
-        isFocusableDomEl(document.activeElement) &&
-        document.activeElement !== document.body &&
-        !scope.contains(document.activeElement)
-      ) {
-        // Re-assert focus inside topmost modal so it never lingers on hidden background HUD controls
-        applyFocus(current, scope);
+      } else if (focusables) {
+        if (focusables.length === 0) {
+          clearFocusRing();
+          current = null;
+        } else if (!current || !scope.contains(current) || !focusables.includes(current)) {
+          current = pickPreferredInitialFocus(focusables);
+          applyFocus(current, scope);
+        } else if (
+          scope.getAttribute('aria-modal') !== 'false' &&
+          isFocusableDomEl(document.activeElement) &&
+          document.activeElement !== document.body &&
+          !scope.contains(document.activeElement)
+        ) {
+          // Re-assert focus inside topmost modal so it never lingers on hidden background HUD controls
+          applyFocus(current, scope);
+        }
       }
+
+      if (!hasGamepadInput) return;
 
       const isCapturingKeybind =
         scope.getAttribute('data-keybind-capturing') === 'true' ||
         Boolean(scope.closest('[data-keybind-capturing="true"]')) ||
         Boolean(document.querySelector('[data-keybind-capturing="true"]'));
 
-      if (!isCapturingKeybind && focusables.length > 0) {
+      if (!isCapturingKeybind && focusables && focusables.length > 0) {
         if (!activeEditableInScope) {
           if (snap.justPressed.lb) {
             if (cycleModalTab(scope, -1)) return;
@@ -723,31 +914,44 @@ export function GlobalGamepadFocusNavigator() {
           !hasEscSubstate &&
           scope.getAttribute('data-esc-substate') !== 'true'
         ) {
-          const findFallbackCloseBtn = (): FocusableEl | null => {
-            const primaryCandidates = [
-              ...Array.from(scope.querySelectorAll<Element>('.px-modal-head .px-close')),
-              ...Array.from(scope.querySelectorAll<Element>('.px-close')),
-            ];
-            for (const candidate of primaryCandidates) {
-              if (isFocusableDomEl(candidate) && isElementVisible(candidate, scope)) {
+          const targetScope = scope;
+          if (cancelFallbackRafId !== null) {
+            window.cancelAnimationFrame(cancelFallbackRafId);
+          }
+          // Defer fallback close to next rAF so Escape handlers that close via React state
+          // without calling e.preventDefault() never get double-closed by clicking .px-close.
+          cancelFallbackRafId = window.requestAnimationFrame(() => {
+            cancelFallbackRafId = null;
+            if (!active) return;
+            if (!targetScope.isConnected || !isValidModalCandidate(targetScope)) return;
+            if (targetScope.getAttribute('data-esc-substate') === 'true') return;
+            if (findTopmostGamepadScope() !== targetScope) return;
+            const findFallbackCloseBtn = (): FocusableEl | null => {
+              const primaryCandidates = [
+                ...Array.from(targetScope.querySelectorAll<Element>('.px-modal-head .px-close')),
+                ...Array.from(targetScope.querySelectorAll<Element>('.px-close')),
+              ];
+              for (const candidate of primaryCandidates) {
+                if (isFocusableDomEl(candidate) && isElementVisible(candidate, targetScope)) {
+                  return candidate;
+                }
+              }
+              const ariaCandidates = Array.from(
+                targetScope.querySelectorAll<Element>('[aria-label*="关闭"]')
+              );
+              for (const candidate of ariaCandidates) {
+                if (!isFocusableDomEl(candidate) || !isElementVisible(candidate, targetScope)) continue;
+                const label = candidate.getAttribute('aria-label') ?? '';
+                if (/(音效|音乐|声音|bgm|提示|侧栏|抽屉|详情)/i.test(label)) continue;
                 return candidate;
               }
+              return null;
+            };
+            const closeBtn = findFallbackCloseBtn();
+            if (closeBtn) {
+              activateFocusTarget(closeBtn);
             }
-            const ariaCandidates = Array.from(
-              scope.querySelectorAll<Element>('[aria-label*="关闭"]')
-            );
-            for (const candidate of ariaCandidates) {
-              if (!isFocusableDomEl(candidate) || !isElementVisible(candidate, scope)) continue;
-              const label = candidate.getAttribute('aria-label') ?? '';
-              if (/(音效|音乐|声音|bgm|提示|侧栏|抽屉|详情)/i.test(label)) continue;
-              return candidate;
-            }
-            return null;
-          };
-          const closeBtn = findFallbackCloseBtn();
-          if (closeBtn) {
-            activateFocusTarget(closeBtn);
-          }
+          });
         }
       }
     };
@@ -756,6 +960,12 @@ export function GlobalGamepadFocusNavigator() {
     return () => {
       active = false;
       unsub();
+      unsubDialogs();
+      scopeObserver?.disconnect();
+      if (cancelFallbackRafId !== null) {
+        window.cancelAnimationFrame(cancelFallbackRafId);
+        cancelFallbackRafId = null;
+      }
       document.removeEventListener('focusin', handleFocusIn, true);
       clearFocusRing();
       lastScopeRef.current = null;

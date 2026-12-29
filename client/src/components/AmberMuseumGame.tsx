@@ -246,6 +246,7 @@ const AmberSonarTuneModal: React.FC<{
   const [phaseDeg, setPhaseDeg] = useState(40);
   const [feedback, setFeedback] = useState<string | null>(null);
   const oscCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const submittedRef = useRef(false);
 
   const freqDiff = Math.abs(freqHz - SONAR_TARGET_SPEC.targetFreqHz);
   const rawPhaseDiff = Math.abs(phaseDeg - SONAR_TARGET_SPEC.targetPhaseDeg) % 360;
@@ -328,6 +329,8 @@ const AmberSonarTuneModal: React.FC<{
 
   const handleConfirm = () => {
     if (isLocked) {
+      if (submittedRef.current) return;
+      submittedRef.current = true;
       if (!muted) soundEngine.playSecretUnlock();
       onSolved();
       return;
@@ -488,7 +491,7 @@ const AmberSonarTuneModal: React.FC<{
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-2">
           <button type="button" onClick={onClose} className="px-btn">
             暂离仪器
           </button>
@@ -518,6 +521,7 @@ const AmberForgeryAuditModal: React.FC<{
   const [lampMode, setLampMode] = useState<FlashlightMode>('warm');
   const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const submittedRef = useRef(false);
 
   const toggleFlag = (id: string) => {
     if (!muted) horrorAudio.playButtonPress();
@@ -532,6 +536,7 @@ const AmberForgeryAuditModal: React.FC<{
   };
 
   const handleSubmit = () => {
+    if (submittedRef.current) return;
     if (flaggedIds.length !== 2) {
       if (!muted) horrorAudio.playTabooWarning();
       setErrorMsg('请先勾选恰好 2 件违反夜班守则的拟态伪展品，再加盖蓝晶封存令！');
@@ -543,6 +548,7 @@ const AmberForgeryAuditModal: React.FC<{
       targetIds.every((id) => flaggedIds.includes(id));
 
     if (allCorrect) {
+      submittedRef.current = true;
       if (!muted) soundEngine.playSecretUnlock();
       onSolved();
       return;
@@ -685,7 +691,7 @@ const AmberForgeryAuditModal: React.FC<{
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-2">
           <span className="text-[11px] font-bold text-slate-300 tabular-nums">
             已勾选伪品：{flaggedIds.length}/2
           </span>
@@ -715,7 +721,6 @@ const AmberDeathOverlay: React.FC<{
   onRetry: () => void;
 }> = ({ deathId, discoveredCount, muted, onRetry }) => {
   const def = MUSEUM_DEATH_DEFS[deathId];
-  const reducedMotion = isPixelcoreReducedMotion();
 
   useEffect(() => {
     if (!muted) {
@@ -730,11 +735,7 @@ const AmberDeathOverlay: React.FC<{
       aria-modal="true"
       aria-label={`${def.code} ${def.title}`}
     >
-      <div
-        className={`flex max-h-full w-full max-w-lg flex-col overflow-hidden border-[3px] border-rose-500 bg-[#12040a] text-rose-50 shadow-[0_0_42px_rgba(225,29,72,0.45)] ${
-          reducedMotion ? '' : 'animate-[pulse_2.2s_ease-in-out_infinite]'
-        }`}
-      >
+      <div className="flex max-h-full w-full max-w-lg flex-col overflow-hidden border-[3px] border-rose-500 bg-[#12040a] text-rose-50 shadow-[0_0_42px_rgba(225,29,72,0.45)]">
         <div className="flex items-center justify-between border-b-2 border-rose-500/60 bg-rose-950/80 px-3.5 py-2">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
@@ -978,6 +979,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       worldBgmEngine.setMuted(nextMuted);
     }
     setInstanceAmbientMuted(nextMuted);
+    if (!nextMuted) unlockInstanceAmbient();
   }, []);
 
   // ---- Audio & Renderer Cache Lifecycle ----
@@ -993,10 +995,6 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       syncInstanceAmbientVolume(scaledVol);
     };
     syncAudioFromWorld();
-    startInstanceAmbient(
-      'dungeon_cavern',
-      Math.max(0, Math.min(1, worldBgmEngine.getStatus().volume * 0.95))
-    );
 
     let lastGlobalMuted = worldBgmEngine.getStatus().muted;
     const unsubBgm = worldBgmEngine.subscribe((status) => {
@@ -1023,6 +1021,20 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       disposeAmberMuseumRendererCaches();
     };
   }, [clearTimers]);
+
+  useEffect(() => {
+    const status = worldBgmEngine.getStatus();
+    const effectiveMuted = Boolean(muted || status.muted);
+    const vol = Math.max(0, Math.min(1, status.volume * 0.95));
+    syncInstanceAmbientVolume(vol);
+    setInstanceAmbientMuted(effectiveMuted);
+    if (phase === 'playing') {
+      if (!effectiveMuted) unlockInstanceAmbient();
+      startInstanceAmbient('dungeon_cavern', vol);
+    } else {
+      stopInstanceAmbient(0.35);
+    }
+  }, [muted, phase]);
 
   // Save-slot switch resets ALL transient state cleanly
   onSaveSlotChangedRef.current = () => {
@@ -1163,7 +1175,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   const startInvestigation = useCallback(
     (resetProgress: boolean) => {
       clearTimers();
-      unlockInstanceAmbient();
+      if (!mutedRef.current) unlockInstanceAmbient();
       const loaded = loadAmberMuseumSave();
       setSave(loaded);
 
@@ -1188,12 +1200,25 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       setFlashlightMode('warm');
       flashlightRef.current = 'warm';
 
-      liveRef.current = createRoomLiveState(MUSEUM_ROOMS.sub_platform);
-      setRoomId('sub_platform');
+      const isResume = !resetProgress && (initClues.length > 0 || initMinigames.length > 0);
+      const startRoomId: MuseumRoomId = isResume
+        ? MUSEUM_ACTS[computeMuseumAct(initClues, initMinigames)].targetRoom
+        : 'sub_platform';
+
+      liveRef.current = createRoomLiveState(MUSEUM_ROOMS[startRoomId]);
+      setRoomId(startRoomId);
       setPhase('playing');
-      launchCutscene(MUSEUM_INTRO_BEATS, 'intro', null);
+      if (isResume) {
+        setStageMode('explore');
+        setActiveBeats([]);
+        setBeatIndex(0);
+        setActiveHotspot(null);
+        applyBeatChoreography(null);
+      } else {
+        launchCutscene(MUSEUM_INTRO_BEATS, 'intro', null);
+      }
     },
-    [clearTimers, launchCutscene]
+    [applyBeatChoreography, clearTimers, launchCutscene]
   );
 
   // ---- Finalize True Ending (STRICT Persist-Before-Reward!) ----
@@ -1581,6 +1606,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
       if (phaseRef.current !== 'playing' || inInput) return;
       if (modalOpenRef.current) return;
+      const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
 
       if (!e.repeat && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
@@ -1597,6 +1623,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
       if (stageModeRef.current === 'cutscene') {
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
+          if ((e.key === ' ' || e.key === 'Enter') && inBtn) return;
           e.preventDefault();
           if (e.repeat) return;
           advanceBeat();
@@ -1618,6 +1645,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         s.pendingTrapId = null;
         s.pendingExitRoom = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && inBtn) return;
         e.preventDefault();
         if (e.repeat) return;
         const room = MUSEUM_ROOMS[s.roomId];
@@ -2083,7 +2111,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
             </button>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('rules')}
@@ -2214,6 +2242,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     return (
       <div
         ref={rootRef}
+        data-px-theme="dungeon"
         className="safe-modal-pad relative flex h-full w-full items-center justify-center bg-[#040711]/95 text-slate-100"
       >
         <div className="px-modal flex max-h-full w-full max-w-2xl flex-col overflow-hidden border-2 border-sky-400/60 !bg-[#0b1120] !text-slate-100">
@@ -2335,6 +2364,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     return (
       <div
         ref={rootRef}
+        data-px-theme="dungeon"
         className="safe-modal-pad relative flex h-full w-full items-center justify-center bg-[#060814]/95 text-slate-100"
       >
         <div className="px-modal flex max-h-full w-full max-w-xl flex-col overflow-hidden border-2 border-amber-400/75 !bg-[#101426] !text-slate-100">
@@ -2407,6 +2437,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   return (
     <div
       ref={rootRef}
+      data-px-theme="dungeon"
       className="game-no-select relative flex h-full w-full flex-col overflow-hidden bg-[#050814] text-slate-100"
     >
       {/* DESKTOP / TABLET TOP HUD HEADER */}

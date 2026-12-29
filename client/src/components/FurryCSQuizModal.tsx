@@ -1788,6 +1788,27 @@ function createEmptyMastery(): Record<CoreSubjectId, SubjectMasterySave> {
   };
 }
 
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const getMonoNow = (): number =>
+  typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+
+function sanitizeDateKey(value: unknown): string {
+  return typeof value === 'string' && DATE_KEY_RE.test(value) ? value : '';
+}
+
+function isSameOrFutureDate(storedDate: string | undefined, todayKey: string): boolean {
+  return Boolean(storedDate && DATE_KEY_RE.test(storedDate) && storedDate >= todayKey);
+}
+
+function maxDateKey(storedDate: string | undefined, todayKey: string): string {
+  return storedDate && DATE_KEY_RE.test(storedDate) && storedDate > todayKey
+    ? storedDate
+    : todayKey;
+}
+
 function getLocalDateKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -1840,7 +1861,8 @@ function loadQuizSave(): CSQuizBestSave {
     }
 
     const todayKey = getLocalDateKey();
-    const sameDay = parsed.rewardedDate === todayKey;
+    const storedDate = sanitizeDateKey(parsed.rewardedDate);
+    const keepDaily = isSameOrFutureDate(storedDate, todayKey);
     const totalAnswered = toSafeInt(parsed.totalAnswered, 0);
 
     return {
@@ -1849,8 +1871,8 @@ function loadQuizSave(): CSQuizBestSave {
       bestScore: toSafeInt(parsed.bestScore, 0),
       bestStreak: toSafeInt(parsed.bestStreak, 0),
       matchesPlayed: toSafeInt(parsed.matchesPlayed, 0),
-      rewardedDate: todayKey,
-      rewardedRunsToday: sameDay ? toSafeInt(parsed.rewardedRunsToday, 0) : 0,
+      rewardedDate: maxDateKey(storedDate, todayKey),
+      rewardedRunsToday: keepDaily ? toSafeInt(parsed.rewardedRunsToday, 0) : 0,
       subjectMastery: baseMastery,
     };
   } catch {
@@ -2211,7 +2233,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     const deck = buildMatchQuestions(subject);
     const curSave = loadQuizSave();
     const todayKey = getLocalDateKey();
-    const runsToday = curSave.rewardedDate === todayKey ? curSave.rewardedRunsToday : 0;
+    const runsToday = isSameOrFutureDate(curSave.rewardedDate, todayKey)
+      ? curSave.rewardedRunsToday
+      : 0;
     const eligibleForReward = runsToday < DAILY_REWARDED_RUN_CAP;
     matchRewardGrantedRef.current = false;
     questionAnsweredRef.current = false;
@@ -2255,7 +2279,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
       const prev = loadQuizSave();
       const todayKey = getLocalDateKey();
-      const runsToday = prev.rewardedDate === todayKey ? prev.rewardedRunsToday : 0;
+      const runsToday = isSameOrFutureDate(prev.rewardedDate, todayKey)
+        ? prev.rewardedRunsToday
+        : 0;
       const underCap =
         matchRewardEligibleRef.current &&
         (runSlotConsumedRef.current || runsToday < DAILY_REWARDED_RUN_CAP);
@@ -2304,7 +2330,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         bestScore: Math.max(prev.bestScore, finalScore),
         bestStreak: Math.max(prev.bestStreak, finalMaxStreak),
         matchesPlayed: prev.matchesPlayed + 1,
-        rewardedDate: todayKey,
+        rewardedDate: maxDateKey(prev.rewardedDate, todayKey),
         rewardedRunsToday:
           canGrantReward && !runSlotConsumedRef.current ? runsToday + 1 : runsToday,
         subjectMastery: nextMastery,
@@ -2382,7 +2408,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         if (instantDrop > 0 && !runSlotConsumedRef.current) {
           const curSave = loadQuizSave();
           const todayKey = getLocalDateKey();
-          const runsToday = curSave.rewardedDate === todayKey ? curSave.rewardedRunsToday : 0;
+          const runsToday = isSameOrFutureDate(curSave.rewardedDate, todayKey)
+            ? curSave.rewardedRunsToday
+            : 0;
           if (runsToday >= DAILY_REWARDED_RUN_CAP) {
             matchRewardEligibleRef.current = false;
             setMatchRewardCapped(true);
@@ -2390,7 +2418,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           } else {
             const consumedSave: CSQuizBestSave = {
               ...curSave,
-              rewardedDate: todayKey,
+              rewardedDate: maxDateKey(curSave.rewardedDate, todayKey),
               rewardedRunsToday: runsToday + 1,
             };
             if (!saveQuizSave(consumedSave)) {
@@ -2499,7 +2527,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       pausedAtRef.current = null;
       return;
     }
-    deadlineRef.current = Date.now() + timeLeftMsRef.current;
+    deadlineRef.current = getMonoNow() + timeLeftMsRef.current;
 
     let windowBlurred = typeof document !== 'undefined' ? !document.hasFocus() : false;
 
@@ -2514,10 +2542,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     const syncPauseState = () => {
       if (isTimerBlocked()) {
         if (pausedAtRef.current === null) {
-          pausedAtRef.current = Date.now();
+          pausedAtRef.current = getMonoNow();
         }
       } else if (pausedAtRef.current !== null) {
-        const pausedDur = Math.max(0, Date.now() - pausedAtRef.current);
+        const pausedDur = Math.max(0, getMonoNow() - pausedAtRef.current);
         pausedAtRef.current = null;
         if (pausedDur > 0) {
           deadlineRef.current += pausedDur;
@@ -2525,7 +2553,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       }
     };
 
-    pausedAtRef.current = isTimerBlocked() ? Date.now() : null;
+    pausedAtRef.current = isTimerBlocked() ? getMonoNow() : null;
 
     const onVisibilityChange = () => syncPauseState();
     const onWindowBlur = () => {
@@ -2548,7 +2576,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       if (pausedAtRef.current !== null || isTimerBlocked()) {
         return;
       }
-      const remaining = Math.max(0, deadlineRef.current - Date.now());
+      const remaining = Math.max(0, deadlineRef.current - getMonoNow());
       setTimeLeftMs(remaining);
       if (remaining <= 0) {
         window.clearInterval(timer);
@@ -2562,7 +2590,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       window.removeEventListener('focus', onWindowFocus);
       unsubDialogs();
       if (pausedAtRef.current !== null) {
-        const pausedDur = Math.max(0, Date.now() - pausedAtRef.current);
+        const pausedDur = Math.max(0, getMonoNow() - pausedAtRef.current);
         pausedAtRef.current = null;
         if (pausedDur > 0) {
           deadlineRef.current += pausedDur;
@@ -2691,8 +2719,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const sessionAccuracyPct =
     sessionAnswered > 0 ? Math.round((sessionCorrect / sessionAnswered) * 100) : 0;
 
-  const todayRewardedRuns =
-    saveData.rewardedDate === getLocalDateKey() ? saveData.rewardedRunsToday : 0;
+  const todayRewardedRuns = isSameOrFutureDate(saveData.rewardedDate, getLocalDateKey())
+    ? saveData.rewardedRunsToday
+    : 0;
   const remainingRewardRuns = Math.max(0, DAILY_REWARDED_RUN_CAP - todayRewardedRuns);
 
   return (

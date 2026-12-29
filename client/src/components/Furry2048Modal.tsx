@@ -1293,7 +1293,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   return (
     <div
       data-px-theme="arcade"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1373,9 +1373,14 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           width: min(100%, 360px, calc(94dvh - 148px));
           aspect-ratio: 1 / 1;
         }
+        @media (max-height: 480px) and (max-width: 519px) {
+          .f2048-board-box {
+            width: min(100%, 304px, calc(100dvh - 168px));
+          }
+        }
         @media (max-height: 480px) and (min-width: 520px) and (max-width: 767px) {
           .f2048-board-box {
-            width: min(100%, 360px, calc(100dvh - 96px));
+            width: min(100%, 360px, calc(100dvh - 142px));
           }
         }
         @media (min-width: 768px) {
@@ -1439,7 +1444,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         )}
 
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-4 py-2 [@media(max-height:500px)]:py-1">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-4 py-2 [@media(min-height:481px)_and_(max-height:500px)]:py-1 [@media(max-height:480px)]:py-0.5">
           <div className="flex items-center gap-2 min-w-0">
             <PixelArcadeCartridgeIcon id="furry2048" size={24} className="!h-7 !w-7 shrink-0" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
@@ -1485,14 +1490,14 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           {/* Left Column: HUD + 4x4 Board + D-Pad */}
           <div className="min-w-0 w-full flex flex-col items-center gap-2 [@media(max-height:500px)]:gap-1 md:h-full md:min-h-0">
             {/* Compact HUD & Action Row */}
-            <div className="w-full max-w-[440px] shrink-0 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="w-full max-w-[440px] shrink-0 flex flex-wrap [@media(max-height:500px)]:flex-nowrap items-center justify-between gap-2 [@media(max-height:500px)]:gap-1">
+              <div className="flex items-center gap-2 [@media(max-height:500px)]:gap-1 min-w-0">
                 {/* Score Card */}
-                <div className="relative border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] px-3 py-1.5 min-w-[84px]">
+                <div className="relative border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] px-3 py-1.5 min-w-[84px] [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 [@media(max-height:500px)]:min-w-[60px] shrink-0">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300/85">
                     当前得分
                   </div>
-                  <div className="text-base sm:text-lg font-black leading-tight text-amber-100 tabular-nums">
+                  <div className="text-base sm:text-lg [@media(max-height:500px)]:text-sm font-black leading-tight text-amber-100 tabular-nums">
                     {score}
                   </div>
                   {lastScoreGain && (
@@ -1506,12 +1511,15 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 </div>
 
                 {/* Current Max Furry & Run Coins */}
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] px-2.5 py-1.5 min-w-0">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] px-2.5 py-1.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 min-w-0">
                   <div className="flex items-center gap-1 text-[10px] font-bold text-violet-200/85">
                     <Flame className="w-3 h-3 text-amber-300 shrink-0" />
-                    <span className="truncate tabular-nums">本局最高 · {moves}步</span>
+                    <span className="truncate tabular-nums">
+                      <span className="[@media(max-height:500px)]:hidden">本局最高 · </span>
+                      {moves}步
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-100 truncate">
+                  <div className="flex items-center gap-1.5 [@media(max-height:500px)]:gap-1 text-xs sm:text-sm [@media(max-height:500px)]:text-xs font-extrabold text-amber-100 truncate">
                     <PixelUiIcon
                       name={highestTileInRun >= 2048 ? 'crown' : highestTileInRun >= 128 ? 'star' : 'paw'}
                       size={14}
@@ -1528,16 +1536,16 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
               </div>
 
               {/* Action Buttons: Undo (3x) & Restart */}
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1.5 [@media(max-height:500px)]:gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={handleUndo}
                   disabled={undosLeft <= 0 || history.length === 0}
-                  className="px-btn px-2.5 py-2 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-btn px-2.5 py-2 text-xs [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:!min-h-[26px] [@media(max-height:500px)]:text-[11px] disabled:opacity-40 disabled:cursor-not-allowed"
                   title="悔棋（每局最多 3 次）"
                 >
                   <Undo2 className="w-3.5 h-3.5 text-amber-300" />
-                  <span>悔棋</span>
+                  <span className="hidden [@media(min-width:420px)_and_(min-height:501px)]:inline [@media(min-width:640px)_and_(max-height:500px)]:inline">悔棋</span>
                   <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[10px] text-amber-200">
                     {undosLeft}
                   </span>
@@ -1545,7 +1553,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 <button
                   type="button"
                   onClick={handleRestart}
-                  className="px-btn px-btn-accent px-2.5 py-2 text-xs"
+                  className="px-btn px-btn-accent px-2.5 py-2 text-xs [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:!min-h-[26px] [@media(max-height:500px)]:text-[11px]"
                   title="重新开始一局"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -1608,7 +1616,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 {/* 16 Recessed Wooden Slots */}
                 <div className="grid grid-cols-4 grid-rows-4 w-full h-full">
                   {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, idx) => (
-                    <div key={idx} className="p-1 sm:p-1.5">
+                    <div key={idx} className="p-1 sm:p-1.5 [@media(max-height:480px)]:p-0.5">
                       <div
                         className="w-full h-full border-2 border-[#2a170b] bg-[#25150d]"
                         style={{
@@ -1627,7 +1635,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     return (
                       <div
                         key={tile.id}
-                        className="absolute top-0 left-0 w-1/4 h-1/4 p-1 sm:p-1.5"
+                        className="absolute top-0 left-0 w-1/4 h-1/4 p-1 sm:p-1.5 [@media(max-height:480px)]:p-0.5"
                         style={{
                           transform: `translate3d(${tile.col * 100}%, ${tile.row * 100}%, 0)`,
                           transition: 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -1635,7 +1643,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                         }}
                       >
                         <div
-                          className={`relative w-full h-full flex flex-col items-center justify-between py-0.5 px-0.5 overflow-hidden ${
+                          className={`relative w-full h-full flex flex-col items-center justify-between py-0.5 px-0.5 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:px-0 overflow-hidden ${
                             tile.isMerged ? 'f2048-merge' : tile.isNew ? 'f2048-spawn' : ''
                           }`}
                           style={{
@@ -1650,7 +1658,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                           {/* Top row: Value badge */}
                           <div className="w-full shrink-0 flex items-center justify-between px-0.5 leading-none">
                             <span
-                              className="px-1 py-[1px] text-[10px] font-black tabular-nums leading-none"
+                              className="px-1 py-[1px] [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0 text-[10px] font-black tabular-nums leading-none"
                               style={{
                                 backgroundColor: meta.badgeBg,
                                 color: meta.badgeText,
@@ -1669,12 +1677,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                           <div className="min-h-0 flex-1 flex items-center justify-center select-none">
                             <Furry2048PixelSprite
                               value={meta.value}
-                              className="h-6 w-6 sm:h-7 sm:w-7 lg:h-8 lg:w-8"
+                              className="h-6 w-6 sm:h-7 sm:w-7 lg:h-8 lg:w-8 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:h-3 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:w-3"
                             />
                           </div>
 
                           {/* Bottom: Crisp Chinese Furry Tier Name */}
-                          <div className="w-full shrink-0 pb-[1px] text-center text-[10px] font-extrabold leading-none tracking-tight truncate px-0.5">
+                          <div className="w-full shrink-0 pb-[1px] [@media(max-height:480px)]:pb-0 text-center text-[10px] font-extrabold leading-none tracking-tight truncate px-0.5">
                             {meta.name}
                           </div>
                         </div>
@@ -1813,15 +1821,15 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
 
             {/* Sleek On-Screen Directional Pad (mobile/touch) + Controls Hint */}
-            <div className="px-card w-full max-w-[440px] shrink-0 flex items-center justify-between gap-2 px-3 py-1.5">
-              <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-[var(--px-muted)]">
-                <span className="hidden md:inline [@media(pointer:coarse)]:hidden font-bold text-amber-100">
+            <div className="px-card w-full max-w-[440px] shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5">
+              <div className="min-w-0 flex flex-wrap [@media(max-height:500px)]:flex-nowrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-[var(--px-muted)]">
+                <span className="hidden md:inline [@media(pointer:coarse)]:hidden font-bold text-amber-100 truncate">
                   WASD / 方向键 / 滑动
                 </span>
-                <span className="inline md:hidden [@media(pointer:coarse)]:inline font-bold text-amber-100">
+                <span className="inline md:hidden [@media(pointer:coarse)]:inline font-bold text-amber-100 truncate">
                   滑动或点右侧方向键合并
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] text-amber-300/85">
+                <span className="inline-flex [@media(max-height:500px)]:hidden items-center gap-1 text-[10px] text-amber-300/85">
                   <span>400分起结算 +1~30</span>
                   <PixelUiIcon name="honey" size={11} />
                 </span>
@@ -1831,47 +1839,47 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 <button
                   type="button"
                   onClick={() => handleMove('left')}
-                  className="px-btn h-9 w-9 p-0 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:w-7"
+                  className="px-btn h-9 w-9 p-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-6 [@media(max-height:500px)]:!min-h-[24px]"
                   aria-label="向左滑动"
                   title="向左 (A / ←)"
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ArrowLeft className="w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5" />
                 </button>
                 <div className="flex flex-col gap-1 [@media(max-height:500px)]:flex-row">
                   <button
                     type="button"
                     onClick={() => handleMove('up')}
-                    className="px-btn h-8 w-9 p-0 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:w-7"
+                    className="px-btn h-8 w-9 p-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-6 [@media(max-height:500px)]:!min-h-[24px]"
                     aria-label="向上滑动"
                     title="向上 (W / ↑)"
                   >
-                    <ArrowUp className="w-4 h-4" />
+                    <ArrowUp className="w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleMove('down')}
-                    className="px-btn h-8 w-9 p-0 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:w-7"
+                    className="px-btn h-8 w-9 p-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-6 [@media(max-height:500px)]:!min-h-[24px]"
                     aria-label="向下滑动"
                     title="向下 (S / ↓)"
                   >
-                    <ArrowDown className="w-4 h-4" />
+                    <ArrowDown className="w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5" />
                   </button>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleMove('right')}
-                  className="px-btn h-9 w-9 p-0 [@media(max-height:500px)]:h-7 [@media(max-height:500px)]:w-7"
+                  className="px-btn h-9 w-9 p-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-6 [@media(max-height:500px)]:!min-h-[24px]"
                   aria-label="向右滑动"
                   title="向右 (D / →)"
                 >
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5" />
                 </button>
               </div>
             </div>
           </div>
 
           {/* Right Column: Evolution Codex & Progress Bar */}
-          <div className="px-card min-w-0 w-full flex flex-col p-2.5 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:max-h-[calc(100dvh-56px)] md:h-full md:min-h-0">
+          <div className="px-card min-w-0 w-full flex flex-col p-2.5 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:max-h-[calc(100dvh-60px)] md:h-full md:min-h-0">
             {/* Codex Header + Progress Bar */}
             <div className="shrink-0 mb-1.5">
               <div className="flex items-center justify-between gap-2">

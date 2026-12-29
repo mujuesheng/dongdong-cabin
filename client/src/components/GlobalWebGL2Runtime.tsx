@@ -488,13 +488,21 @@ function getTopmostFullscreenOverlay(): HTMLElement | null {
   return topmost;
 }
 
+function hasVisibleOverlaySelector(selector: string): boolean {
+  const nodes = document.querySelectorAll<HTMLElement>(selector);
+  for (let i = 0; i < nodes.length; i++) {
+    if (isOverlayElementVisible(nodes[i])) return true;
+  }
+  return false;
+}
+
 function isBlockingOverlayOpen(): boolean {
   if (typeof document === 'undefined') return false;
   if (document.documentElement.dataset.titleScreenOpen === 'true') return true;
-  if (document.querySelector('[data-touch-edit-mode="true"]')) return true;
+  if (hasVisibleOverlaySelector('[data-touch-edit-mode="true"]')) return true;
   if (hasCachedVisibleDialog({ excludeAttr: 'data-webgl2-panel' })) return true;
-  if (document.querySelector('[data-title-screen]')) return true;
-  if (document.querySelector('[data-fullscreen-minigame="true"]')) return true;
+  if (hasVisibleOverlaySelector('[data-title-screen]')) return true;
+  if (hasVisibleOverlaySelector('[data-fullscreen-minigame="true"]')) return true;
   return false;
 }
 
@@ -1053,6 +1061,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       syncOverlayVisibility();
 
       if (!prefsRef.current.enabled) {
+        stopScanTimer();
         if (surfaces.size > 0) detachAll();
         ensureRenderLoop();
         return;
@@ -1110,7 +1119,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     let scanTimeout: number | null = null;
     let scanTimer: number | null = null;
     const startScanTimer = () => {
-      if (scanTimer !== null || unmounted || document.hidden) return;
+      if (scanTimer !== null || unmounted || document.hidden || !prefsRef.current.enabled) return;
       scanTimer = window.setInterval(scanDom, 900);
     };
     const stopScanTimer = () => {
@@ -1144,17 +1153,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         if (node.getAttribute('data-webgl2-output') === 'true') return false;
         if (
           node.hasAttribute('data-webgl2-scene') ||
-          node.hasAttribute('data-webgl2-ignore')
+          node.hasAttribute('data-webgl2-ignore') ||
+          node.hasAttribute('data-engine')
         ) {
           return true;
         }
         for (const [src, s] of surfaces.entries()) {
-          if (
-            node === src ||
-            node === s.parentEl ||
-            node.contains(src) ||
-            (s.parentEl && s.parentEl.contains(node))
-          ) {
+          if (node === src || node === s.parentEl || node.contains(src)) {
             return true;
           }
         }
@@ -1168,6 +1173,29 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       return false;
     };
 
+    const OVERLAY_ATTR_SELECTOR =
+      '[data-touch-edit-mode], [data-title-screen], [data-fullscreen-minigame], [role="dialog"], [role="alertdialog"]';
+
+    const nodeTouchesOverlayAttr = (node: Node | null): boolean => {
+      if (!(node instanceof HTMLElement)) return false;
+      if (node.getAttribute('data-webgl2-output') === 'true') return false;
+      if (
+        node.hasAttribute('data-touch-edit-mode') ||
+        node.hasAttribute('data-title-screen') ||
+        node.hasAttribute('data-fullscreen-minigame')
+      ) {
+        return true;
+      }
+      const role = node.getAttribute('role');
+      if (role === 'dialog' || role === 'alertdialog') {
+        return true;
+      }
+      if (node.childElementCount > 0 && node.querySelector(OVERLAY_ATTR_SELECTOR) !== null) {
+        return true;
+      }
+      return false;
+    };
+
     const onWindowResize = () => {
       markAllGeomDirty();
       scheduleScan();
@@ -1177,6 +1205,11 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       const detail = (e as CustomEvent<WebGL2UserPrefs>).detail;
       if (detail) {
         prefsRef.current = detail;
+      }
+      if (prefsRef.current.enabled) {
+        startScanTimer();
+      } else {
+        stopScanTimer();
       }
       scanDom();
       ensureRenderLoop();
@@ -1201,36 +1234,37 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     const mo = new MutationObserver((records) => {
       let shouldScan = false;
       let geomDirty = false;
+      const enabled = prefsRef.current.enabled;
       for (const rec of records) {
         const target = rec.target as HTMLElement | null;
         if (target?.getAttribute?.('data-webgl2-output') === 'true') continue;
-        shouldScan = true;
-        if (!geomDirty) {
-          if (rec.type === 'attributes') {
-            if (
-              rec.attributeName?.startsWith('data-webgl2-') ||
-              nodeTouchesCanvasOrSurface(target)
-            ) {
+        if (rec.type === 'attributes') {
+          shouldScan = true;
+          if (
+            enabled &&
+            !geomDirty &&
+            (rec.attributeName?.startsWith('data-webgl2-') ||
+              nodeTouchesCanvasOrSurface(target))
+          ) {
+            geomDirty = true;
+          }
+        } else if (rec.type === 'childList') {
+          for (let i = 0; i < rec.addedNodes.length; i++) {
+            const added = rec.addedNodes[i];
+            if (enabled && nodeTouchesCanvasOrSurface(added)) {
+              shouldScan = true;
               geomDirty = true;
+            } else if (nodeTouchesOverlayAttr(added)) {
+              shouldScan = true;
             }
-          } else if (rec.type === 'childList') {
-            if (nodeTouchesCanvasOrSurface(target)) {
+          }
+          for (let i = 0; i < rec.removedNodes.length; i++) {
+            const removed = rec.removedNodes[i];
+            if (enabled && nodeTouchesCanvasOrSurface(removed)) {
+              shouldScan = true;
               geomDirty = true;
-            } else {
-              for (let i = 0; i < rec.addedNodes.length; i++) {
-                if (nodeTouchesCanvasOrSurface(rec.addedNodes[i])) {
-                  geomDirty = true;
-                  break;
-                }
-              }
-              if (!geomDirty) {
-                for (let i = 0; i < rec.removedNodes.length; i++) {
-                  if (nodeTouchesCanvasOrSurface(rec.removedNodes[i])) {
-                    geomDirty = true;
-                    break;
-                  }
-                }
-              }
+            } else if (nodeTouchesOverlayAttr(removed)) {
+              shouldScan = true;
             }
           }
         }

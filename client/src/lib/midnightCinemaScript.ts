@@ -433,14 +433,16 @@ export function loadMidnightCinemaSave(): MidnightCinemaSave {
         discoveredDeadEnds: [],
       };
     }
+    const own = (k: string): unknown =>
+      Object.prototype.hasOwnProperty.call(parsed, k) ? parsed[k] : undefined;
     return {
-      cleared: Boolean(parsed.cleared),
-      rewardClaimed: Boolean(parsed.rewardClaimed),
-      discoveredClues: sanitizeStringArray(parsed.discoveredClues, VALID_CLUE_IDS),
-      collectedTestimonies: sanitizeStringArray(parsed.collectedTestimonies, VALID_TESTIMONY_IDS),
-      completedMinigames: sanitizeStringArray(parsed.completedMinigames, VALID_MINIGAME_IDS),
-      discoveredDeadEnds: sanitizeStringArray(parsed.discoveredDeadEnds, VALID_DEAD_END_IDS),
-      clearCount: sanitizeClearCount(parsed.clearCount),
+      cleared: own('cleared') === true,
+      rewardClaimed: own('rewardClaimed') === true,
+      discoveredClues: sanitizeStringArray(own('discoveredClues'), VALID_CLUE_IDS),
+      collectedTestimonies: sanitizeStringArray(own('collectedTestimonies'), VALID_TESTIMONY_IDS),
+      completedMinigames: sanitizeStringArray(own('completedMinigames'), VALID_MINIGAME_IDS),
+      discoveredDeadEnds: sanitizeStringArray(own('discoveredDeadEnds'), VALID_DEAD_END_IDS),
+      clearCount: sanitizeClearCount(own('clearCount')),
     };
   } catch {
     return {
@@ -1173,7 +1175,7 @@ export const CINEMA_ROOMS: Readonly<Record<CinemaRoomId, CinemaRoomDef>> = {
         roleTitle: '老黑猫放映员',
         species: 'fold_cat',
         spriteRole: 'mozhua_cat',
-        x: 378,
+        x: 416,
         y: 278,
         facing: 'left',
       },
@@ -1182,9 +1184,9 @@ export const CINEMA_ROOMS: Readonly<Record<CinemaRoomId, CinemaRoomDef>> = {
       {
         id: 'hs_silver_curtain',
         kind: 'clue',
-        x: 306,
+        x: 292,
         y: 196,
-        w: 112,
+        w: 84,
         h: 96,
         label: '金色谢幕绳与真结局拷贝',
         shortHint: '童话绘本滤镜下唤醒谢幕金光，迎接真结局',
@@ -1209,7 +1211,7 @@ export const CINEMA_ROOMS: Readonly<Record<CinemaRoomId, CinemaRoomDef>> = {
       {
         id: 'hs_talk_mozhua',
         kind: 'suspect',
-        x: 378,
+        x: 416,
         y: 236,
         w: 56,
         h: 84,

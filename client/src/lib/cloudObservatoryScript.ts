@@ -266,14 +266,16 @@ export function loadCloudObservatorySave(): CloudObservatorySave {
     if (!raw) return cloneDefaultSave();
     const parsed: unknown = JSON.parse(raw);
     if (!isPlainRecord(parsed)) return cloneDefaultSave();
+    const own = (key: string): unknown =>
+      Object.prototype.hasOwnProperty.call(parsed, key) ? parsed[key] : undefined;
     return {
-      cleared: parsed.cleared === true,
-      rewardClaimed: parsed.rewardClaimed === true,
-      discoveredClues: sanitizeIdList(parsed.discoveredClues, VALID_CLUE_IDS),
-      collectedTestimonies: sanitizeIdList(parsed.collectedTestimonies, VALID_TESTIMONY_IDS),
-      completedMinigames: sanitizeIdList(parsed.completedMinigames, VALID_MINIGAME_IDS),
-      discoveredDeaths: sanitizeDeathList(parsed.discoveredDeaths),
-      clearCount: sanitizeClearCount(parsed.clearCount),
+      cleared: own('cleared') === true,
+      rewardClaimed: own('rewardClaimed') === true,
+      discoveredClues: sanitizeIdList(own('discoveredClues'), VALID_CLUE_IDS),
+      collectedTestimonies: sanitizeIdList(own('collectedTestimonies'), VALID_TESTIMONY_IDS),
+      completedMinigames: sanitizeIdList(own('completedMinigames'), VALID_MINIGAME_IDS),
+      discoveredDeaths: sanitizeDeathList(own('discoveredDeaths')),
+      clearCount: sanitizeClearCount(own('clearCount')),
     };
   } catch {
     return cloneDefaultSave();
@@ -482,7 +484,7 @@ export const OBSERVATORY_CLUES: ObservatoryClueRecord[] = [
     skyHint: 'both',
     title: '云桥浮标铜铭与荧光航标',
     summary:
-      '白昼阳光照出黄铜锚柱刻字「04:04 非故障，乃避蚀位」；切至星夜模式后，锚柱底面浮现荧光齿比「3-6-9」。',
+      '白昼阳光照出黄铜锚柱刻字「04:04 非故障，乃避蚀位」；切至星夜模式后，锚柱底面浮现荧光齿比「3-0-3」（外 3 · 中 0 · 内 3）。',
     deductionNote: '云钟并非意外故障，而是有人在 04:04 主动实施了紧急避蚀制动！',
   },
   {
@@ -878,7 +880,7 @@ export const OBSERVATORY_ROOMS: Record<ObservatoryRoomId, ObservatoryRoomDef> = 
           {
             speakerId: 'narrator',
             speakerName: '卷宗收录',
-            text: '【线索 1/6】已记录「云桥浮标铜铭与荧光航标」——齿比密码「3-6-9」指向巨钟齿轮厅。',
+            text: '【线索 1/6】已记录「云桥浮标铜铭与荧光航标」——齿比密码「外 3 · 中 0 · 内 3」（3-0-3）指向巨钟齿轮厅。',
             sfxCue: 'paper',
           },
         ],
@@ -886,7 +888,7 @@ export const OBSERVATORY_ROOMS: Record<ObservatoryRoomId, ObservatoryRoomDef> = 
           {
             speakerId: 'player',
             speakerName: '调查员',
-            text: '星夜观测下，浮标底座发出幽蓝荧光：「齿比 3-6-9 / 目标破晓 06:00」！',
+            text: '星夜观测下，浮标底座发出幽蓝荧光：「齿比 3-0-3（外 3 · 中 0 · 内 3）/ 目标破晓 06:00」！',
             actions: [{ actorId: 'player', facing: 'right', hop: true }],
             stageCue: 'star_glimmer',
             sfxCue: 'chime',

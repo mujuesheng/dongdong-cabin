@@ -440,11 +440,13 @@ export const GAOKAO_CHEAT_CARDS_BY_CHAPTER: Readonly<Record<string, ChapterCheat
       acc[card.chapterId] = card;
       return acc;
     },
-    {} as Record<string, ChapterCheatCard>,
+    Object.create(null) as Record<string, ChapterCheatCard>,
   );
 
 export function getChapterCheatCard(chapterId: string): ChapterCheatCard | null {
-  return GAOKAO_CHEAT_CARDS_BY_CHAPTER[chapterId] ?? null;
+  return Object.prototype.hasOwnProperty.call(GAOKAO_CHEAT_CARDS_BY_CHAPTER, chapterId)
+    ? GAOKAO_CHEAT_CARDS_BY_CHAPTER[chapterId]
+    : null;
 }
 
 export function getQuestionsForChapter(

@@ -2152,7 +2152,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星穹机关密室"
@@ -2176,7 +2176,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     >
       <div
         ref={modalRef}
-        className="px-modal relative h-[min(95dvh,760px)] max-h-full w-full max-w-[980px] text-[var(--px-fg)]"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-full w-full max-w-[980px] text-[var(--px-fg)] [@media(max-height:480px)]:h-full"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
@@ -2219,7 +2219,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         </div>
 
         {/* 6-Chamber Selector Bar */}
-        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5 sm:grid-cols-6 sm:gap-1.5 sm:px-2.5 sm:py-1.5 [@media(min-width:560px)_and_(max-height:480px)]:!grid-cols-6 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5">
+        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5 sm:grid-cols-6 sm:gap-1.5 sm:px-2.5 sm:py-1.5 [@media(min-width:520px)_and_(max-height:480px)]:!grid-cols-6 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5">
           {CHAMBERS.map((ch) => {
             const cleared = vaultSave.clearedIds.includes(ch.id);
             const stars = vaultSave.bestStars[ch.id] ?? 0;
@@ -2284,9 +2284,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         )}
 
         {/* Main Workspace Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row sm:gap-2.5 sm:p-3 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row sm:gap-2.5 sm:p-3 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden">
           {/* Left / Center Puzzle Stage */}
-          <div className="px-card flex shrink-0 flex-col items-center !bg-[#efe0be] p-2 sm:min-h-0 sm:flex-1 sm:shrink sm:overflow-y-auto sm:p-3 [@media(max-height:480px)]:p-1.5">
+          <div className="px-card flex shrink-0 flex-col items-center !bg-[#efe0be] p-2 sm:min-h-0 sm:flex-1 sm:shrink sm:overflow-y-auto sm:p-3 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:shrink [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto">
             <div className="my-auto flex w-full flex-col items-center">
             {/* CHAMBER 1: Lights Out 3x3 */}
             {activeChamber === 1 && (
@@ -2294,7 +2294,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 <div className="text-xs font-bold text-[#6b3d1e]">
                   已点亮：{c1Grid.filter(Boolean).length} / 9 枚樱花符文
                 </div>
-                <div className="grid w-max grid-cols-3 gap-2 border-2 border-[#6b3d1e] bg-[#dfc596] p-2.5 shadow-[4px_4px_0_rgba(42,23,11,0.35)] sm:gap-2.5 sm:p-3 [@media(max-height:480px)]:!gap-1.5 [@media(max-height:480px)]:!p-1.5">
+                <div className="grid w-max grid-cols-3 gap-2 border-2 border-[#6b3d1e] bg-[#dfc596] p-2.5 shadow-[4px_4px_0_rgba(42,23,11,0.35)] sm:gap-2.5 sm:p-3 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!p-1">
                   {c1Grid.map((lit, idx) => {
                     const isHint = c1HintIdx === idx;
                     return (
@@ -2302,13 +2302,13 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                         key={idx}
                         type="button"
                         onClick={() => handleC1Click(idx)}
-                        className={`relative flex h-14 w-14 shrink-0 flex-col items-center justify-center border-2 transition-all duration-150 active:scale-95 cursor-pointer sm:h-[90px] sm:w-[90px] [@media(max-height:480px)]:!h-[54px] [@media(max-height:480px)]:!w-[54px] ${
+                        className={`relative flex h-14 w-14 shrink-0 flex-col items-center justify-center border-2 transition-all duration-150 active:scale-95 cursor-pointer sm:h-[90px] sm:w-[90px] [@media(max-height:480px)]:!h-[48px] [@media(max-height:480px)]:!w-[48px] ${
                           lit
                             ? 'border-[#b45309] bg-[#fef3c7] text-[#6e450d] shadow-[3px_3px_0_rgba(42,23,11,0.35)]'
                             : 'border-[#9c7a52] bg-[#f7ebd1] text-[#754a26] hover:border-[#6b3d1e]'
                         } ${isHint ? 'ring-4 ring-[#d97706]' : ''}`}
                       >
-                        <span className={`inline-flex items-center justify-center transition-transform [@media(max-height:480px)]:scale-75 ${lit ? 'scale-110' : 'opacity-40 grayscale'}`}>
+                        <span className={`inline-flex items-center justify-center transition-transform [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6 [@media(max-height:480px)]:scale-75 ${lit ? 'scale-110' : 'opacity-40 grayscale'}`}>
                           <PixelUiIcon name="spring" size={30} />
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold sm:mt-1 sm:text-[11px] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-none">
@@ -2717,7 +2717,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
           </div>
 
           {/* Right Info, Hint & Clear Panel */}
-          <div className="px-card flex w-full shrink-0 flex-col justify-between gap-2 p-2.5 sm:w-[286px] sm:p-3 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:overflow-y-auto [@media(max-height:480px)]:p-2">
+          <div className="px-card flex w-full shrink-0 flex-col justify-between gap-2 p-2.5 sm:w-[286px] sm:p-3 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:w-[236px] [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:overflow-y-auto [@media(max-height:480px)]:p-2">
             <div className="flex flex-col gap-2 sm:gap-2.5 [@media(max-height:480px)]:gap-1.5">
               {/* Chamber Title & Stats */}
               <div>

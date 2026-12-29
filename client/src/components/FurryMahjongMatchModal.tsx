@@ -2307,9 +2307,9 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Layout Selector + Live HUD Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:no-scrollbar [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 [@media(max-height:480px)_and_(min-width:520px)]:!flex-nowrap [@media(max-height:480px)_and_(min-width:520px)]:overflow-x-auto [@media(max-height:480px)_and_(min-width:520px)]:no-scrollbar [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           {/* 3 Progressive Layouts */}
-          <div className="flex flex-wrap items-center gap-1.5 max-sm:gap-1 [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:!gap-1">
+          <div className="flex flex-wrap items-center gap-1.5 max-sm:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:!flex-nowrap [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(max-width:519px)]:grid [@media(max-height:480px)_and_(max-width:519px)]:w-full [@media(max-height:480px)_and_(max-width:519px)]:grid-cols-3 [@media(max-height:480px)]:!gap-1">
             {LAYOUTS.map((layout) => {
               const active = layout.id === layoutId;
               const rec = bestSave[layout.id];
@@ -2318,18 +2318,18 @@ export function FurryMahjongMatchModal({
                   key={layout.id}
                   type="button"
                   onClick={() => startNewGame(layout.id)}
-                  className={`flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition cursor-pointer max-sm:gap-1 max-sm:px-1.5 max-sm:py-1 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 ${
+                  className={`flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition cursor-pointer max-sm:gap-1 max-sm:px-1.5 max-sm:py-1 [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:!px-1.5 [@media(max-height:480px)_and_(max-width:519px)]:min-w-0 [@media(max-height:480px)_and_(max-width:519px)]:justify-center [@media(max-height:480px)_and_(max-width:519px)]:!px-1 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!py-0.5 ${
                     active
                       ? `${layout.accentClass} font-black`
                       : 'border-[var(--px-ink)] bg-[#142c23] text-emerald-100 hover:border-amber-300/70 hover:bg-[#1a3a2e]'
                   }`}
                 >
-                  <PixelUiIcon name={layout.icon} size={16} className="max-sm:h-3.5 max-sm:w-3.5" />
-                  <div className="leading-tight">
-                    <div className="flex items-center gap-1 text-xs font-extrabold max-sm:text-[11px] [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!text-[11px]">
-                      <span>{layout.name}</span>
+                  <PixelUiIcon name={layout.icon} size={16} className="shrink-0 max-sm:h-3.5 max-sm:w-3.5" />
+                  <div className="min-w-0 leading-tight">
+                    <div className="flex items-center gap-1 max-sm:gap-0.5 text-xs font-extrabold max-sm:text-[11px] [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!text-[11px]">
+                      <span className="truncate">{layout.name}</span>
                       <span
-                        className={`px-1 text-[10px] font-bold max-sm:px-0.5 max-sm:text-[9px] ${
+                        className={`shrink-0 px-1 text-[10px] font-bold max-sm:px-0.5 ${
                           active
                             ? 'bg-[#0c251c]/20 text-[#0c251c]'
                             : 'bg-emerald-950 text-emerald-200'
@@ -2360,7 +2360,7 @@ export function FurryMahjongMatchModal({
           </div>
 
           {/* Live Counters */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs max-sm:gap-1 max-sm:text-[11px] [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs max-sm:gap-1 max-sm:text-[11px] [@media(max-height:480px)_and_(min-width:520px)]:!flex-nowrap [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(max-width:519px)]:w-full [@media(max-height:480px)_and_(max-width:519px)]:justify-between [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!text-[11px]">
             <div className="px-plate max-sm:!px-1.5 max-sm:!py-0.5 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
               <span className="text-emerald-300/80 max-sm:hidden [@media(max-height:480px)]:!hidden">剩余</span>
               <span className="font-mono font-black text-amber-100">

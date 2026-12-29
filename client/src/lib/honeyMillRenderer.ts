@@ -1290,6 +1290,7 @@ export function renderHoneyMillRoom(
   ctx: CanvasRenderingContext2D,
   state: HoneyMillRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   const reducedMotion = isPixelcoreReducedMotion();
   const timeMs = Math.max(0, state.time * 1000);
 

@@ -151,7 +151,11 @@ function getStarfieldCanvas(): HTMLCanvasElement | null {
   c.width = OBS_W;
   c.height = 240;
   const g = c.getContext('2d');
-  if (!g) return null;
+  if (!g) {
+    c.width = 0;
+    c.height = 0;
+    return null;
+  }
   g.imageSmoothingEnabled = false;
   for (let i = 0; i < 165; i++) {
     const sx = Math.floor(hash2d(i * 13, 7) * OBS_W);
@@ -567,12 +571,12 @@ function drawSkyBridgeRoom(ctx: CanvasRenderingContext2D, state: ObservatoryRend
   rect(ctx, 430, 204, 48, 28, isStar ? '#0f2744' : '#d6a44e');
   pixelFrame(ctx, 430, 204, 48, 28, '#2b1b0a', 1);
   if (isStar) {
-    // Glowing cyan starlight coordinates 3-6-9
+    // Glowing cyan starlight coordinates 3-0-3 (外 3 · 中 0 · 内 3)
     drawSteppedGlow(ctx, 454, 218, 32, 18, '56, 189, 248', 0.36, 3);
     ctx.fillStyle = '#67e8f9';
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('3-6-9 ✦', 454, 221);
+    ctx.fillText('3-0-3 ✦', 454, 221);
   } else {
     ctx.fillStyle = '#3b2009';
     ctx.font = 'bold 8px monospace';
@@ -1350,7 +1354,7 @@ export function renderCloudObservatoryRoom(
     // 7. Compact NPC Nameplates & Emote Bubbles
     for (const actor of visibleActors) {
       if (actor.emote && actor.emote !== 'none') {
-        drawEmoteBubble(ctx, actor.x + 14, actor.y - actor.hopOffset - 78, actor.emote, state.time);
+        drawEmoteBubble(ctx, actor.x + 24, actor.y - actor.hopOffset - 62, actor.emote, state.time);
       }
       const nameW = Math.max(38, actor.def.name.length * 10 + 12);
       const nx = Math.round(actor.x - nameW / 2);
@@ -1363,19 +1367,22 @@ export function renderCloudObservatoryRoom(
       ctx.fillText(actor.def.name, actor.x, ny + 9);
     }
 
-    // 8. Top-Left Ambient Sky Mode Watermark Pill on Canvas
+    // 8. Top-Center Ambient Sky Mode Watermark Pill on Canvas (clear of left/right HUD overlays)
     const modeText =
       state.dawnProgress > 0.3
         ? '破晓云海 06:00'
         : state.skyMode === 'starlight'
           ? '星夜观测 ✦ 04:04'
           : '白昼云海 ☀ 04:04';
-    rect(ctx, 10, 10, 104, 16, 'rgba(9, 13, 28, 0.76)');
+    const wmW = 104;
+    const wmX = Math.round(OBS_W / 2 - wmW / 2);
+    const wmY = 8;
+    rect(ctx, wmX, wmY, wmW, 16, 'rgba(9, 13, 28, 0.76)');
     pixelFrame(
       ctx,
-      10,
-      10,
-      104,
+      wmX,
+      wmY,
+      wmW,
       16,
       state.dawnProgress > 0.3
         ? '#fde047'
@@ -1387,7 +1394,7 @@ export function renderCloudObservatoryRoom(
     ctx.fillStyle = state.skyMode === 'starlight' ? '#bae6fd' : '#fef08a';
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(modeText, 62, 21);
+    ctx.fillText(modeText, wmX + Math.round(wmW / 2), wmY + 11);
   } finally {
     ctx.restore();
   }

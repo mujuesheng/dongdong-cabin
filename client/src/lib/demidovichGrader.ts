@@ -524,6 +524,9 @@ function normalizeLatexInput(raw: string): string {
   return s;
 }
 
+const GREEK_VAR_NAMES = ['varphi', 'alpha', 'theta', 'beta', 'phi'] as const;
+const GREEK_VAR_SET = new Set<string>(GREEK_VAR_NAMES);
+
 function tokenizeMath(raw: string): MathToken[] {
   const s = normalizeLatexInput(raw);
   const tokens: MathToken[] = [];
@@ -549,13 +552,22 @@ function tokenizeMath(raw: string): MathToken[] {
       continue;
     }
 
-    // Number literal
+    // Number literal (supports scientific notation like 1e-5, 2.5E+3 ONLY when [eE] is immediately
+    // followed by [+-]?[0-9], preserving implicit multiplication such as 2e^x and 2ex)
     if (/[0-9]/.test(ch) || (ch === '.' && i + 1 < n && /[0-9]/.test(s[i + 1]))) {
       let j = i;
       let hasDot = false;
       while (j < n && (/[0-9]/.test(s[j]) || (s[j] === '.' && !hasDot))) {
         if (s[j] === '.') hasDot = true;
         j++;
+      }
+      if (j < n && (s[j] === 'e' || s[j] === 'E')) {
+        let k = j + 1;
+        if (k < n && (s[k] === '+' || s[k] === '-')) k++;
+        if (k < n && /[0-9]/.test(s[k])) {
+          while (k < n && /[0-9]/.test(s[k])) k++;
+          j = k;
+        }
       }
       tokens.push({ kind: 'num', value: s.slice(i, j) });
       i = j;
@@ -634,10 +646,25 @@ function tokenizeMath(raw: string): MathToken[] {
         tokens.push({ kind: 'sqrt', value: 'sqrt' });
       } else if (KNOWN_FUNCTIONS.has(lower)) {
         tokens.push({ kind: 'func', value: lower });
+      } else if (GREEK_VAR_SET.has(lower)) {
+        tokens.push({ kind: 'var', value: lower });
       } else {
         // Handle implicit multiplication of concatenated symbols like "2xy", "ax", "nx", "ex"
         for (let k = 0; k < word.length; k++) {
           const remLower = word.slice(k).toLowerCase();
+          // Check unescaped Greek names before KNOWN_FUNCTIONS so "theta" isn't split into "th" + "e" + "t" + "a"
+          let matchedGreek = '';
+          for (const g of GREEK_VAR_NAMES) {
+            if (remLower.startsWith(g)) {
+              matchedGreek = g;
+              break;
+            }
+          }
+          if (matchedGreek) {
+            tokens.push({ kind: 'var', value: matchedGreek });
+            k += matchedGreek.length - 1;
+            continue;
+          }
           // Check if suffix starts a known function (e.g., xln or asinx)
           let matchedFunc = '';
           for (const fn of KNOWN_FUNCTIONS) {

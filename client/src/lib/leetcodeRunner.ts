@@ -80,6 +80,7 @@ const _ArrayPush = Array.prototype.push;
 const _ArrayPop = Array.prototype.pop;
 const _ArrayShift = Array.prototype.shift;
 const _NumberIsNaN = Number.isNaN;
+const _NumberIsFinite = Number.isFinite;
 const _MathAbs = Math.abs;
 const _MathMax = Math.max;
 const _MathRound = Math.round;
@@ -165,7 +166,7 @@ class _Node {
 }
 const Node = _Node;
 
-function buildList(arr) {
+function _buildList(arr) {
   if (!_ArrayIsArray(arr) || arr.length === 0) return null;
   const dummy = new ListNode(0);
   let cur = dummy;
@@ -176,21 +177,36 @@ function buildList(arr) {
   return dummy.next;
 }
 
-function listToArray(head, limit = 10000) {
+function _listToArray(head, limit = 10000) {
+  if (head === null) return { ok: true, value: [] };
+  if (typeof head !== 'object' || _ArrayIsArray(head)) {
+    return {
+      ok: false,
+      value: undefined,
+      display: head === undefined ? 'undefined' : '非链表节点(' + safeStringify(head) + ')',
+    };
+  }
   const out = [];
   let cur = head;
   let steps = 0;
-  while (cur) {
+  while (cur !== null && cur !== undefined) {
+    if (typeof cur !== 'object' || _ArrayIsArray(cur)) {
+      return {
+        ok: false,
+        value: undefined,
+        display: '链表中包含非节点元素(' + safeStringify(cur) + ')',
+      };
+    }
     if (++steps > limit) {
       throw new Error('链表疑似存在环或长度超过 ' + limit);
     }
     _ArrayPush.call(out, cur.val);
     cur = cur.next;
   }
-  return out;
+  return { ok: true, value: out };
 }
 
-function buildTree(arr) {
+function _buildTree(arr) {
   if (!_ArrayIsArray(arr) || arr.length === 0 || arr[0] === null || arr[0] === undefined) return null;
   const root = new TreeNode(arr[0]);
   const q = [root];
@@ -215,24 +231,38 @@ function buildTree(arr) {
   return root;
 }
 
-function treeToArray(root, limit = 10000) {
-  if (!root) return [];
+function _treeToArray(root, limit = 10000) {
+  if (root === null) return { ok: true, value: [] };
+  if (typeof root !== 'object' || _ArrayIsArray(root)) {
+    return {
+      ok: false,
+      value: undefined,
+      display: root === undefined ? 'undefined' : '非二叉树节点(' + safeStringify(root) + ')',
+    };
+  }
   const res = [];
   const q = [root];
   let count = 0;
   while (q.length) {
     const node = _ArrayShift.call(q);
-    if (node) {
+    if (node !== null && node !== undefined) {
+      if (typeof node !== 'object' || _ArrayIsArray(node)) {
+        return {
+          ok: false,
+          value: undefined,
+          display: '二叉树中包含非节点元素(' + safeStringify(node) + ')',
+        };
+      }
       if (++count > limit) throw new Error('树节点数超出限制或存在环');
       _ArrayPush.call(res, node.val);
-      _ArrayPush.call(q, node.left || null);
-      _ArrayPush.call(q, node.right || null);
+      _ArrayPush.call(q, node.left === undefined ? null : node.left);
+      _ArrayPush.call(q, node.right === undefined ? null : node.right);
     } else {
       _ArrayPush.call(res, null);
     }
   }
   while (res.length > 0 && res[res.length - 1] === null) _ArrayPop.call(res);
-  return res;
+  return { ok: true, value: res };
 }
 
 function deepClone(v) {
@@ -241,10 +271,25 @@ function deepClone(v) {
 
 function safeStringify(v) {
   if (v === undefined) return 'undefined';
+  if (typeof v === 'bigint') return _String(v) + 'n';
+  if (typeof v === 'number' && !_NumberIsFinite(v)) return _String(v);
   try {
-    return _JSONStringify(v);
+    const res = _JSONStringify(v, (_key, val) => {
+      if (typeof val === 'bigint') return _String(val) + 'n';
+      if (typeof val === 'number' && !_NumberIsFinite(val)) return _String(val);
+      return val;
+    });
+    return res === undefined ? _String(v) : res;
   } catch (err) {
-    if (err && (err instanceof _TypeError || err.name === 'TypeError')) {
+    const msg = err && typeof err.message === 'string' ? err.message : '';
+    if (
+      err &&
+      (err instanceof _TypeError || err.name === 'TypeError') &&
+      (_StringIncludes.call(msg, 'circular') ||
+        _StringIncludes.call(msg, 'Circular') ||
+        _StringIncludes.call(msg, 'cyclic') ||
+        _StringIncludes.call(msg, 'Cyclic'))
+    ) {
       return '[Circular]';
     }
     try {
@@ -371,20 +416,29 @@ function runJudgePayload(payload) {
 
   let userTarget;
   try {
+    if (typeof funcName !== 'string' || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(funcName)) {
+      throw new Error('无效的函数或类名称 "' + _String(funcName) + '"。');
+    }
+    const _unsetSentinel = {};
     const factory = new Function(
       'ListNode',
       'TreeNode',
       '_Node',
       'Node',
-      'buildList',
-      'listToArray',
-      'buildTree',
-      'treeToArray',
       'console',
-      code + '\\n;return (typeof ' + funcName + ' !== "undefined" ? ' + funcName + ' : undefined);'
+      '_unsetSentinel',
+      '"use strict";\\nreturn (function () {\\nconst ' +
+        funcName +
+        ' = _unsetSentinel;\\nreturn (function () {\\n' +
+        code +
+        '\\n;return (typeof ' +
+        funcName +
+        ' !== "undefined" ? ' +
+        funcName +
+        ' : undefined);\\n})();\\n})();'
     );
-    userTarget = factory(ListNode, TreeNode, _Node, Node, buildList, listToArray, buildTree, treeToArray, activeConsole);
-    if (typeof userTarget !== 'function') {
+    userTarget = factory(ListNode, TreeNode, _Node, Node, activeConsole, _unsetSentinel);
+    if (userTarget === _unsetSentinel || typeof userTarget !== 'function') {
       throw new Error('未找到函数或类 "' + funcName + '"，请保留默认签名。');
     }
   } catch (err) {
@@ -459,12 +513,25 @@ function runJudgePayload(payload) {
         const listIndices = judgeMeta.listArgIndices || [0];
         for (let k = 0; k < listIndices.length; k++) {
           const li = listIndices[k];
-          args[li] = buildList(args[li]);
+          args[li] = _buildList(args[li]);
         }
         const ret = _FunctionApply.call(userTarget, undefined, args);
-        actual = judgeMeta.returnsList ? listToArray(ret) : ret;
-        passed = deepEqual(actual, tc.expected, tol);
-        actualDisplay = safeStringify(actual);
+        if (judgeMeta.returnsList) {
+          const conv = _listToArray(ret);
+          if (conv.ok) {
+            actual = conv.value;
+            passed = deepEqual(actual, tc.expected, tol);
+            actualDisplay = safeStringify(actual);
+          } else {
+            actual = undefined;
+            passed = false;
+            actualDisplay = conv.display;
+          }
+        } else {
+          actual = ret;
+          passed = deepEqual(actual, tc.expected, tol);
+          actualDisplay = safeStringify(actual);
+        }
       } else if (judgeKind === 'linked-list-cycle') {
         const vals = args[0];
         const pos = args[1];
@@ -480,26 +547,44 @@ function runJudgePayload(payload) {
           passed = actual === tc.expected;
           actualDisplay = safeStringify(actual);
         } else {
-          if (ret === null || ret === undefined) {
+          if (ret === null) {
             actual = -1;
             actualDisplay = 'null (pos=-1)';
+            passed = actual === tc.expected;
+          } else if (ret === undefined) {
+            actual = undefined;
+            actualDisplay = 'undefined';
+            passed = false;
           } else {
             const foundIdx = _ArrayIndexOf.call(nodes, ret);
             actual = foundIdx;
             actualDisplay = foundIdx >= 0 ? '节点索引 ' + foundIdx + ' (val=' + ret.val + ')' : '非原链表节点引用';
+            passed = foundIdx >= 0 && actual === tc.expected;
           }
-          passed = actual === tc.expected;
         }
       } else if (judgeKind === 'binary-tree') {
         const treeIndices = judgeMeta.treeArgIndices || [];
         for (let k = 0; k < treeIndices.length; k++) {
           const ti = treeIndices[k];
-          args[ti] = buildTree(args[ti]);
+          args[ti] = _buildTree(args[ti]);
         }
         const ret = _FunctionApply.call(userTarget, undefined, args);
-        actual = judgeMeta.returnsTree ? treeToArray(ret) : ret;
-        passed = deepEqual(actual, tc.expected, tol);
-        actualDisplay = safeStringify(actual);
+        if (judgeMeta.returnsTree) {
+          const conv = _treeToArray(ret);
+          if (conv.ok) {
+            actual = conv.value;
+            passed = deepEqual(actual, tc.expected, tol);
+            actualDisplay = safeStringify(actual);
+          } else {
+            actual = undefined;
+            passed = false;
+            actualDisplay = conv.display;
+          }
+        } else {
+          actual = ret;
+          passed = deepEqual(actual, tc.expected, tol);
+          actualDisplay = safeStringify(actual);
+        }
       } else if (judgeKind === 'class-ops') {
         const spec = args[0];
         const ops = spec.ops;
@@ -530,9 +615,9 @@ function runJudgePayload(payload) {
         const mode = judgeMeta.customMode;
         if (mode === 'intersection-list') {
           const [arrA, arrB, skipA, skipB, intersectVal] = args;
-          const headA = buildList(_ArraySlice.call(arrA, 0, skipA));
-          const headB = buildList(_ArraySlice.call(arrB, 0, skipB));
-          const shared = intersectVal !== 0 ? buildList(_ArraySlice.call(arrA, skipA)) : null;
+          const headA = _buildList(_ArraySlice.call(arrA, 0, skipA));
+          const headB = _buildList(_ArraySlice.call(arrB, 0, skipB));
+          const shared = intersectVal !== 0 ? _buildList(_ArraySlice.call(arrA, skipA)) : null;
           let finalA = headA;
           if (finalA) {
             let p = finalA;
@@ -552,10 +637,24 @@ function runJudgePayload(payload) {
           const ret = userTarget(finalA, finalB);
           if (tc.expected === null) {
             passed = ret === null;
-            actualDisplay = ret === null ? 'null' : '节点(' + ret.val + ')';
+            actualDisplay =
+              ret === null
+                ? 'null'
+                : ret === undefined
+                  ? 'undefined'
+                  : typeof ret === 'object' && !_ArrayIsArray(ret)
+                    ? '节点(' + ret.val + ')'
+                    : safeStringify(ret);
           } else {
             passed = ret === shared && ret !== null && ret.val === tc.expected;
-            actualDisplay = ret ? (ret === shared ? _String(ret.val) : '非共享引用节点(' + ret.val + ')') : 'null';
+            actualDisplay =
+              ret === undefined
+                ? 'undefined'
+                : ret === null
+                  ? 'null'
+                  : typeof ret === 'object' && !_ArrayIsArray(ret)
+                    ? (ret === shared ? _String(ret.val) : '非共享引用节点(' + ret.val + ')')
+                    : safeStringify(ret);
           }
         } else if (mode === 'copy-random-list') {
           const pairs = args[0];
@@ -568,44 +667,72 @@ function runJudgePayload(payload) {
             origNodes[i].random = rIdx !== null && rIdx !== undefined ? origNodes[rIdx] : null;
           }
           const ret = userTarget(origNodes.length ? origNodes[0] : null);
-          const copied = [];
-          const copyIndex = new _Map();
-          let cur = ret;
-          let deepCopyOk = true;
-          while (cur) {
-            if (copied.length > 2000 || _MapHas.call(copyIndex, cur)) throw new Error('复制链表疑似存在环');
-            if (_SetHas.call(origSet, cur)) deepCopyOk = false;
-            _MapSet.call(copyIndex, cur, copied.length);
-            _ArrayPush.call(copied, cur);
-            cur = cur.next;
+          if (ret !== null && (typeof ret !== 'object' || _ArrayIsArray(ret))) {
+            passed = false;
+            actualDisplay = ret === undefined ? 'undefined' : '非链表节点(' + safeStringify(ret) + ')';
+          } else {
+            const copied = [];
+            const copyIndex = new _Map();
+            let cur = ret;
+            let deepCopyOk = true;
+            let validNodes = true;
+            while (cur !== null && cur !== undefined) {
+              if (typeof cur !== 'object' || _ArrayIsArray(cur)) {
+                validNodes = false;
+                break;
+              }
+              if (copied.length > 2000 || _MapHas.call(copyIndex, cur)) throw new Error('复制链表疑似存在环');
+              if (_SetHas.call(origSet, cur)) deepCopyOk = false;
+              _MapSet.call(copyIndex, cur, copied.length);
+              _ArrayPush.call(copied, cur);
+              cur = cur.next;
+            }
+            if (!validNodes) {
+              passed = false;
+              actualDisplay = '复制链表中包含非节点元素(' + safeStringify(cur) + ')';
+            } else {
+              const serialized = _ArrayMap.call(copied, (n) => [
+                n.val,
+                n.random ? (_MapHas.call(copyIndex, n.random) ? _MapGet.call(copyIndex, n.random) : -999) : null,
+              ]);
+              passed = deepCopyOk && deepEqual(serialized, tc.expected, 0);
+              actualDisplay = deepCopyOk ? safeStringify(serialized) : '浅拷贝错误(复用了原链表节点)';
+            }
           }
-          const serialized = _ArrayMap.call(copied, (n) => [
-            n.val,
-            n.random ? (_MapHas.call(copyIndex, n.random) ? _MapGet.call(copyIndex, n.random) : -999) : null,
-          ]);
-          passed = deepCopyOk && deepEqual(serialized, tc.expected, 0);
-          actualDisplay = deepCopyOk ? safeStringify(serialized) : '浅拷贝错误(复用了原链表节点)';
         } else if (mode === 'merge-k-lists') {
-          const heads = _ArrayMap.call(args[0], (a) => buildList(a));
+          const heads = _ArrayMap.call(args[0], (a) => _buildList(a));
           const ret = userTarget(heads);
-          actual = listToArray(ret);
-          passed = deepEqual(actual, tc.expected, 0);
-          actualDisplay = safeStringify(actual);
+          const conv = _listToArray(ret);
+          if (conv.ok) {
+            actual = conv.value;
+            passed = deepEqual(actual, tc.expected, 0);
+            actualDisplay = safeStringify(actual);
+          } else {
+            actual = undefined;
+            passed = false;
+            actualDisplay = conv.display;
+          }
         } else if (mode === 'sorted-array-to-bst') {
           const nums = args[0];
           const ret = userTarget(nums);
-          const check = verifyBalancedBST(ret, nums);
-          passed = check.ok;
-          actualDisplay =
-            '层序=' +
-            safeStringify(treeToArray(ret)) +
-            ' (BST:' +
-            check.validBst +
-            ', 平衡:' +
-            check.balanced +
-            ')';
+          const conv = _treeToArray(ret);
+          if (!conv.ok) {
+            passed = false;
+            actualDisplay = conv.display;
+          } else {
+            const check = verifyBalancedBST(ret, nums);
+            passed = check.ok;
+            actualDisplay =
+              '层序=' +
+              safeStringify(conv.value) +
+              ' (BST:' +
+              check.validBst +
+              ', 平衡:' +
+              check.balanced +
+              ')';
+          }
         } else if (mode === 'flatten-tree') {
-          const root = buildTree(args[0]);
+          const root = _buildTree(args[0]);
           userTarget(root);
           let hasLeft = false;
           let steps = 0;
@@ -616,12 +743,17 @@ function runJudgePayload(payload) {
               break;
             }
           }
-          actual = treeToArray(root);
-          passed = !hasLeft && deepEqual(actual, tc.expected, 0);
-          actualDisplay = hasLeft ? '存在非空 left 指针: ' + safeStringify(actual) : safeStringify(actual);
+          const conv = _treeToArray(root);
+          actual = conv.ok ? conv.value : undefined;
+          passed = conv.ok && !hasLeft && deepEqual(actual, tc.expected, 0);
+          actualDisplay = !conv.ok
+            ? conv.display
+            : hasLeft
+              ? '存在非空 left 指针: ' + safeStringify(actual)
+              : safeStringify(actual);
         } else if (mode === 'lca-tree') {
           const [treeArr, pVal, qVal] = args;
-          const root = buildTree(treeArr);
+          const root = _buildTree(treeArr);
           let pNode = null;
           let qNode = null;
           const nodeSet = new _Set();

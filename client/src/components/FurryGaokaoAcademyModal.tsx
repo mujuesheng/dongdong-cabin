@@ -149,6 +149,37 @@ interface GaokaoAcademySave {
   dailyRewardClaimedDate: string;
 }
 
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const VALID_CHAPTER_IDS = new Set<string>(
+  SUBJECT_LIST.flatMap((s) => s.chapters.map((c) => c.id)),
+);
+const VALID_QUESTION_IDS = new Set<string>(GAOKAO_QUIZ_BANK.map((q) => q.id));
+
+const getMonoNow = (): number =>
+  typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+
+function sanitizeDateKey(value: unknown): string {
+  return typeof value === 'string' && DATE_KEY_RE.test(value) ? value : '';
+}
+
+function isSameOrFutureDate(storedDate: string | undefined, todayKey: string): boolean {
+  return Boolean(storedDate && DATE_KEY_RE.test(storedDate) && storedDate >= todayKey);
+}
+
+function maxDateKey(storedDate: string | undefined, todayKey: string): string {
+  return storedDate && DATE_KEY_RE.test(storedDate) && storedDate > todayKey
+    ? storedDate
+    : todayKey;
+}
+
+function canClaimDailyReward(lastClaimDate: string | undefined, todayKey: string): boolean {
+  const validLast = sanitizeDateKey(lastClaimDate);
+  return !validLast || todayKey > validLast;
+}
+
 function getTodayKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -158,7 +189,7 @@ function getTodayKey(): string {
 }
 
 function getTodayRewardedRuns(s: GaokaoAcademySave): number {
-  return s.dailyDate === getTodayKey() ? s.dailyRewardedRunCount : 0;
+  return isSameOrFutureDate(s.dailyDate, getTodayKey()) ? s.dailyRewardedRunCount : 0;
 }
 
 function createDefaultSave(): GaokaoAcademySave {
@@ -193,14 +224,20 @@ function loadSave(): GaokaoAcademySave {
     if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) return base;
     const parsed = parsedRaw as Partial<GaokaoAcademySave>;
     const today = getTodayKey();
-    const sameDay = parsed.dailyDate === today;
+    const storedDailyDate = sanitizeDateKey(parsed.dailyDate);
+    const keepDaily = isSameOrFutureDate(storedDailyDate, today);
 
-    const sanitizeIdList = (val: unknown): string[] => {
+    const sanitizeIdList = (val: unknown, validSet?: ReadonlySet<string>): string[] => {
       if (!Array.isArray(val)) return [];
       const seen = new Set<string>();
       const out: string[] = [];
       for (const item of val) {
-        if (typeof item === 'string' && item.length > 0 && !seen.has(item)) {
+        if (
+          typeof item === 'string' &&
+          item.length > 0 &&
+          (!validSet || validSet.has(item)) &&
+          !seen.has(item)
+        ) {
           seen.add(item);
           out.push(item);
         }
@@ -214,10 +251,10 @@ function loadSave(): GaokaoAcademySave {
     const bestStreak = Math.max(streak, clampNonNegInt(parsed.bestStreak));
 
     return {
-      readChapterIds: sanitizeIdList(parsed.readChapterIds),
-      masteredQuestionIds: sanitizeIdList(parsed.masteredQuestionIds),
-      wrongQuestionIds: sanitizeIdList(parsed.wrongQuestionIds),
-      claimedChapterChestIds: sanitizeIdList(parsed.claimedChapterChestIds),
+      readChapterIds: sanitizeIdList(parsed.readChapterIds, VALID_CHAPTER_IDS),
+      masteredQuestionIds: sanitizeIdList(parsed.masteredQuestionIds, VALID_QUESTION_IDS),
+      wrongQuestionIds: sanitizeIdList(parsed.wrongQuestionIds, VALID_QUESTION_IDS),
+      claimedChapterChestIds: sanitizeIdList(parsed.claimedChapterChestIds, VALID_CHAPTER_IDS),
       xp: clampNonNegInt(parsed.xp),
       streak,
       bestStreak,
@@ -229,14 +266,15 @@ function loadSave(): GaokaoAcademySave {
         parsed.chosenPlan === 'plan90'
           ? parsed.chosenPlan
           : 'plan30',
-      dailyDate: today,
-      dailyReadCount: sameDay ? clampNonNegInt(parsed.dailyReadCount) : 0,
-      dailyQuizCount: sameDay ? clampNonNegInt(parsed.dailyQuizCount) : 0,
-      dailyReviewCount: sameDay ? clampNonNegInt(parsed.dailyReviewCount) : 0,
-      dailyRewardedRunCount: sameDay ? clampNonNegInt(parsed.dailyRewardedRunCount) : 0,
-      dailyReviewXpQuestionIds: sameDay ? sanitizeIdList(parsed.dailyReviewXpQuestionIds) : [],
-      dailyRewardClaimedDate:
-        typeof parsed.dailyRewardClaimedDate === 'string' ? parsed.dailyRewardClaimedDate : '',
+      dailyDate: maxDateKey(storedDailyDate, today),
+      dailyReadCount: keepDaily ? clampNonNegInt(parsed.dailyReadCount) : 0,
+      dailyQuizCount: keepDaily ? clampNonNegInt(parsed.dailyQuizCount) : 0,
+      dailyReviewCount: keepDaily ? clampNonNegInt(parsed.dailyReviewCount) : 0,
+      dailyRewardedRunCount: keepDaily ? clampNonNegInt(parsed.dailyRewardedRunCount) : 0,
+      dailyReviewXpQuestionIds: keepDaily
+        ? sanitizeIdList(parsed.dailyReviewXpQuestionIds, VALID_QUESTION_IDS)
+        : [],
+      dailyRewardClaimedDate: sanitizeDateKey(parsed.dailyRewardClaimedDate),
     };
   } catch {
     return base;
@@ -456,18 +494,21 @@ export function FurryGaokaoAcademyModal({
   const updateSave = useCallback((updater: (prev: GaokaoAcademySave) => GaokaoAcademySave) => {
     const prev = saveRef.current;
     const today = getTodayKey();
-    const base: GaokaoAcademySave =
-      prev.dailyDate === today
-        ? prev
-        : {
-            ...prev,
-            dailyDate: today,
-            dailyReadCount: 0,
-            dailyQuizCount: 0,
-            dailyReviewCount: 0,
-            dailyRewardedRunCount: 0,
-            dailyReviewXpQuestionIds: [],
-          };
+    const keepDaily = isSameOrFutureDate(prev.dailyDate, today);
+    const base: GaokaoAcademySave = keepDaily
+      ? {
+          ...prev,
+          dailyDate: maxDateKey(prev.dailyDate, today),
+        }
+      : {
+          ...prev,
+          dailyDate: maxDateKey(prev.dailyDate, today),
+          dailyReadCount: 0,
+          dailyQuizCount: 0,
+          dailyReviewCount: 0,
+          dailyRewardedRunCount: 0,
+          dailyReviewXpQuestionIds: [],
+        };
     const next = updater(base);
     saveRef.current = next;
     persistSave(next);
@@ -481,18 +522,21 @@ export function FurryGaokaoAcademyModal({
     ): { ok: boolean; coins: number; appliedDelta: number } => {
       const prev = saveRef.current;
       const today = getTodayKey();
-      const base: GaokaoAcademySave =
-        prev.dailyDate === today
-          ? prev
-          : {
-              ...prev,
-              dailyDate: today,
-              dailyReadCount: 0,
-              dailyQuizCount: 0,
-              dailyReviewCount: 0,
-              dailyRewardedRunCount: 0,
-              dailyReviewXpQuestionIds: [],
-            };
+      const keepDaily = isSameOrFutureDate(prev.dailyDate, today);
+      const base: GaokaoAcademySave = keepDaily
+        ? {
+            ...prev,
+            dailyDate: maxDateKey(prev.dailyDate, today),
+          }
+        : {
+            ...prev,
+            dailyDate: maxDateKey(prev.dailyDate, today),
+            dailyReadCount: 0,
+            dailyQuizCount: 0,
+            dailyReviewCount: 0,
+            dailyRewardedRunCount: 0,
+            dailyReviewXpQuestionIds: [],
+          };
       const next = updater(base);
       if (!persistSave(next)) {
         showToast('本地存档写入失败，蜜罐币奖励未发放，请检查浏览器存储空间');
@@ -736,7 +780,7 @@ export function FurryGaokaoAcademyModal({
     }
     if (activeTab !== 'blitz') {
       if (blitzPausedAtRef.current === null) {
-        blitzPausedAtRef.current = Date.now();
+        blitzPausedAtRef.current = getMonoNow();
       }
       return;
     }
@@ -750,21 +794,21 @@ export function FurryGaokaoAcademyModal({
 
     const pauseClock = () => {
       if (blitzPausedAtRef.current === null) {
-        blitzPausedAtRef.current = Date.now();
+        blitzPausedAtRef.current = getMonoNow();
       }
     };
 
     const resumeClock = () => {
       if (isBlocked()) return;
       if (blitzPausedAtRef.current !== null) {
-        const pausedMs = Math.max(0, Date.now() - blitzPausedAtRef.current);
+        const pausedMs = Math.max(0, getMonoNow() - blitzPausedAtRef.current);
         blitzPausedAtRef.current = null;
         if (pausedMs > 0) {
           effectiveStartTs += pausedMs;
           setBlitzStartTs(effectiveStartTs);
         }
       }
-      setBlitzElapsedSec(Math.max(0, Math.floor((Date.now() - effectiveStartTs) / 1000)));
+      setBlitzElapsedSec(Math.max(0, Math.floor((getMonoNow() - effectiveStartTs) / 1000)));
     };
 
     const syncClockPauseState = () => {
@@ -802,7 +846,7 @@ export function FurryGaokaoAcademyModal({
         resumeClock();
         return;
       }
-      setBlitzElapsedSec(Math.max(0, Math.floor((Date.now() - effectiveStartTs) / 1000)));
+      setBlitzElapsedSec(Math.max(0, Math.floor((getMonoNow() - effectiveStartTs) / 1000)));
     }, 500);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -986,8 +1030,9 @@ export function FurryGaokaoAcademyModal({
     const chapId = currentChapter.id;
     const alreadyRead = saveRef.current.readChapterIds.includes(chapId);
     const today = getTodayKey();
-    const effectiveDailyRead =
-      saveRef.current.dailyDate === today ? saveRef.current.dailyReadCount : 0;
+    const effectiveDailyRead = isSameOrFutureDate(saveRef.current.dailyDate, today)
+      ? saveRef.current.dailyReadCount
+      : 0;
     if (!alreadyRead) {
       // Synchronously persist lesson check-in & credit wallet transactionally
       const res = commitRewardedSave(
@@ -1298,7 +1343,7 @@ export function FurryGaokaoAcademyModal({
     setBlitzSelectedOpt(null);
     setBlitzInstantBonus(null);
     blitzPausedAtRef.current = null;
-    setBlitzStartTs(Date.now());
+    setBlitzStartTs(getMonoNow());
     setBlitzElapsedSec(0);
     setBlitzRewardCoins(0);
     setBlitzRewardXp(0);
@@ -1400,10 +1445,11 @@ export function FurryGaokaoAcademyModal({
     soundEngine.playClick();
     if (blitzIdx + 1 >= blitzDeck.length) {
       blitzSettledRef.current = true;
+      const monoNow = getMonoNow();
       const pausedMs =
-        blitzPausedAtRef.current !== null ? Math.max(0, Date.now() - blitzPausedAtRef.current) : 0;
+        blitzPausedAtRef.current !== null ? Math.max(0, monoNow - blitzPausedAtRef.current) : 0;
       blitzPausedAtRef.current = null;
-      const elapsed = Math.max(1, Math.floor((Date.now() - blitzStartTs - pausedMs) / 1000));
+      const elapsed = Math.max(1, Math.floor((monoNow - blitzStartTs - pausedMs) / 1000));
       setBlitzElapsedSec(elapsed);
       const total = Math.max(1, blitzDeck.length);
       const accuracy = blitzCorrect / total;
@@ -1589,7 +1635,7 @@ export function FurryGaokaoAcademyModal({
 
   // Daily 3-Step Check-in Claim
   const todayKey = getTodayKey();
-  const isSameDay = save.dailyDate === todayKey;
+  const isSameDay = isSameOrFutureDate(save.dailyDate, todayKey);
   const effectiveDailyReadCount = isSameDay ? save.dailyReadCount : 0;
   const effectiveDailyQuizCount = isSameDay ? save.dailyQuizCount : 0;
   const effectiveDailyReviewCount = isSameDay ? save.dailyReviewCount : 0;
@@ -1597,18 +1643,18 @@ export function FurryGaokaoAcademyModal({
   const dailyQuizDone = isSameDay && save.dailyQuizCount >= 1;
   const dailyReviewDone = isSameDay && save.dailyReviewCount >= 1;
   const dailyAllDone = dailyReadDone && dailyQuizDone && dailyReviewDone;
-  const dailyClaimed = save.dailyRewardClaimedDate === todayKey;
+  const dailyClaimed = !canClaimDailyReward(save.dailyRewardClaimedDate, todayKey);
 
   const handleClaimDailyReward = useCallback(() => {
     const s = saveRef.current;
     const today = getTodayKey();
-    const sameDay = s.dailyDate === today;
+    const sameDay = isSameOrFutureDate(s.dailyDate, today);
     const canClaim =
       sameDay &&
       s.dailyReadCount >= 1 &&
       s.dailyQuizCount >= 1 &&
       s.dailyReviewCount >= 1 &&
-      s.dailyRewardClaimedDate !== today;
+      canClaimDailyReward(s.dailyRewardClaimedDate, today);
     if (!canClaim) return;
 
     // Synchronously persist daily chest claim & credit wallet transactionally
@@ -1616,7 +1662,7 @@ export function FurryGaokaoAcademyModal({
       (prev) => ({
         ...prev,
         xp: prev.xp + DAILY_CHEST_XP,
-        dailyRewardClaimedDate: today,
+        dailyRewardClaimedDate: maxDateKey(prev.dailyRewardClaimedDate, today),
       }),
       DAILY_CHEST_COINS,
     );

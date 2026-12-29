@@ -1243,8 +1243,8 @@ export function loadAmberMuseumSave(): AmberMuseumSave {
       Object.prototype.hasOwnProperty.call(rec, key) ? rec[key] : undefined;
 
     return {
-      cleared: Boolean(own('cleared')),
-      rewardClaimed: Boolean(own('rewardClaimed')),
+      cleared: own('cleared') === true,
+      rewardClaimed: own('rewardClaimed') === true,
       discoveredClues: sanitizeStringList(own('discoveredClues'), VALID_CLUE_IDS),
       collectedTestimonies: sanitizeStringList(own('collectedTestimonies'), VALID_TESTIMONY_IDS),
       completedMinigames: sanitizeStringList(

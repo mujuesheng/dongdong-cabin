@@ -95,7 +95,6 @@ export interface CinemaRenderState {
 // ============================================================================
 
 const castSpriteCache = new Map<string, HTMLCanvasElement>();
-let scratchBwCanvas: HTMLCanvasElement | null = null;
 
 export function disposeMidnightCinemaRendererCaches(): void {
   castSpriteCache.forEach((canvas) => {
@@ -103,11 +102,6 @@ export function disposeMidnightCinemaRendererCaches(): void {
     canvas.height = 0;
   });
   castSpriteCache.clear();
-  if (scratchBwCanvas) {
-    scratchBwCanvas.width = 0;
-    scratchBwCanvas.height = 0;
-    scratchBwCanvas = null;
-  }
 }
 
 // ============================================================================
@@ -1424,6 +1418,7 @@ export function renderMidnightCinemaRoom(
   ctx: CanvasRenderingContext2D,
   state: CinemaRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   const reducedMotion = isPixelcoreReducedMotion();
   const pal = FILTER_PALETTES[state.filterId];
 

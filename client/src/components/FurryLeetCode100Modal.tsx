@@ -184,6 +184,27 @@ const ALGO_BOSS_MAP: Readonly<Record<LeetCodeCategoryId, AlgoBossMeta>> = {
   },
 };
 
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function sanitizeDateKey(value: unknown): string {
+  return typeof value === 'string' && DATE_KEY_RE.test(value) ? value : '';
+}
+
+function isSameOrFutureDate(storedDate: string | undefined, todayKey: string): boolean {
+  return Boolean(storedDate && DATE_KEY_RE.test(storedDate) && storedDate >= todayKey);
+}
+
+function maxDateKey(storedDate: string | undefined, todayKey: string): string {
+  return storedDate && DATE_KEY_RE.test(storedDate) && storedDate > todayKey
+    ? storedDate
+    : todayKey;
+}
+
+function canClaimDailyReward(lastClaimDate: string | undefined, todayKey: string): boolean {
+  const validLast = sanitizeDateKey(lastClaimDate);
+  return !validLast || todayKey > validLast;
+}
+
 function getLocalDateKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -312,6 +333,9 @@ function loadSave(): LC100SaveData {
       }
     }
 
+    const acStreak = clampNonNegInt(obj.acStreak);
+    const bestAcStreak = Math.max(acStreak, clampNonNegInt(obj.bestAcStreak));
+
     return {
       solvedIds: sanitizeIdList(obj.solvedIds),
       starredIds: sanitizeIdList(obj.starredIds),
@@ -322,20 +346,18 @@ function loadSave(): LC100SaveData {
         VALID_LC_IDS.has(obj.lastProblemId)
           ? obj.lastProblemId
           : undefined,
-      acStreak: clampNonNegInt(obj.acStreak),
-      bestAcStreak: clampNonNegInt(obj.bestAcStreak),
+      acStreak,
+      bestAcStreak,
       lastAcProblemId:
         typeof obj.lastAcProblemId === 'number' &&
         Number.isInteger(obj.lastAcProblemId) &&
         VALID_LC_IDS.has(obj.lastAcProblemId)
           ? obj.lastAcProblemId
           : undefined,
-      lastDailyAcDate:
-        typeof obj.lastDailyAcDate === 'string' ? obj.lastDailyAcDate : undefined,
-      repeatAcDate: typeof obj.repeatAcDate === 'string' ? obj.repeatAcDate : undefined,
+      lastDailyAcDate: sanitizeDateKey(obj.lastDailyAcDate) || undefined,
+      repeatAcDate: sanitizeDateKey(obj.repeatAcDate) || undefined,
       repeatAcCount: clampNonNegInt(obj.repeatAcCount),
-      dailySolvedDate:
-        typeof obj.dailySolvedDate === 'string' ? obj.dailySolvedDate : undefined,
+      dailySolvedDate: sanitizeDateKey(obj.dailySolvedDate) || undefined,
       dailySolvedProblemIds: sanitizeIdList(obj.dailySolvedProblemIds),
       reviewedIds: sanitizeIdList(obj.reviewedIds),
     };
@@ -800,15 +822,17 @@ export function FurryLeetCode100Modal({
 
       const prev = saveRef.current;
       const todayKey = getLocalDateKey();
-      const prevRepeatCount = prev.repeatAcDate === todayKey ? (prev.repeatAcCount ?? 0) : 0;
+      const keepRepeat = isSameOrFutureDate(prev.repeatAcDate, todayKey);
+      const prevRepeatCount = keepRepeat ? (prev.repeatAcCount ?? 0) : 0;
 
       if (result.status === 'AC') {
         soundEngine.playSecretUnlock();
         koiRef.current?.victoryShower(0.5, 0.25, 44, true);
 
         const isFirstAc = !prev.solvedIds.includes(currentProblem.id);
+        const keepDailySolved = isSameOrFutureDate(prev.dailySolvedDate, todayKey);
         const prevDailySolvedIds =
-          prev.dailySolvedDate === todayKey && Array.isArray(prev.dailySolvedProblemIds)
+          keepDailySolved && Array.isArray(prev.dailySolvedProblemIds)
             ? prev.dailySolvedProblemIds
             : [];
         const isNewDailySolve = !prevDailySolvedIds.includes(currentProblem.id);
@@ -816,16 +840,18 @@ export function FurryLeetCode100Modal({
           ? [...prevDailySolvedIds, currentProblem.id]
           : prevDailySolvedIds;
         let nextStreak = prev.acStreak ?? 0;
-        let nextBestStreak = prev.bestAcStreak ?? 0;
+        let nextBestStreak = Math.max(nextStreak, prev.bestAcStreak ?? 0);
         if (isFirstAc || isNewDailySolve) {
           nextStreak = nextStreak + 1;
           nextBestStreak = Math.max(nextBestStreak, nextStreak);
         }
 
         const rewardItems: CoinRewardItem[] = [];
-        let nextRepeatDate = prev.repeatAcDate === todayKey ? todayKey : prev.repeatAcDate;
+        let nextRepeatDate = keepRepeat
+          ? maxDateKey(prev.repeatAcDate, todayKey)
+          : sanitizeDateKey(prev.repeatAcDate) || undefined;
         let nextRepeatCount = prevRepeatCount;
-        let nextDailyDate = prev.lastDailyAcDate;
+        let nextDailyDate = sanitizeDateKey(prev.lastDailyAcDate) || undefined;
 
         if (isFirstAc) {
           rewardItems.push({
@@ -833,7 +859,7 @@ export function FurryLeetCode100Modal({
             amount: DIFF_REWARD[currentProblem.difficulty],
           });
         } else if (prevRepeatCount < REPEAT_AC_DAILY_LIMIT) {
-          nextRepeatDate = todayKey;
+          nextRepeatDate = maxDateKey(prev.repeatAcDate, todayKey);
           nextRepeatCount = prevRepeatCount + 1;
           rewardItems.push({
             label: `复刷巩固 (${nextRepeatCount}/${REPEAT_AC_DAILY_LIMIT})`,
@@ -852,7 +878,7 @@ export function FurryLeetCode100Modal({
           });
         }
 
-        if (prev.lastDailyAcDate !== todayKey) {
+        if (canClaimDailyReward(prev.lastDailyAcDate, todayKey)) {
           nextDailyDate = todayKey;
           rewardItems.push({
             label: '每日首 AC 打卡',
@@ -869,7 +895,7 @@ export function FurryLeetCode100Modal({
           lastDailyAcDate: nextDailyDate,
           repeatAcDate: nextRepeatDate,
           repeatAcCount: nextRepeatCount,
-          dailySolvedDate: todayKey,
+          dailySolvedDate: maxDateKey(prev.dailySolvedDate, todayKey),
           dailySolvedProblemIds: nextDailySolvedIds,
         };
         const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);

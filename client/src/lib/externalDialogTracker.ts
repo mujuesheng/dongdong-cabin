@@ -48,9 +48,18 @@ interface StackingLayer {
 
 function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
   const opacity = Number.parseFloat(style.opacity || '1');
+  const extStyle = style as CSSStyleDeclaration & {
+    translate?: string;
+    scale?: string;
+    rotate?: string;
+  };
   return (
     style.position === 'fixed' ||
+    style.position === 'sticky' ||
     (Boolean(style.transform) && style.transform !== 'none') ||
+    (Boolean(extStyle.translate) && extStyle.translate !== 'none') ||
+    (Boolean(extStyle.scale) && extStyle.scale !== 'none') ||
+    (Boolean(extStyle.rotate) && extStyle.rotate !== 'none') ||
     (Boolean(style.filter) && style.filter !== 'none') ||
     (Boolean(style.backdropFilter) && style.backdropFilter !== 'none') ||
     (Boolean(style.perspective) && style.perspective !== 'none') ||
@@ -174,7 +183,8 @@ export function isElementTopmostDialog(el: HTMLElement | null): boolean {
     el.contains(topmost) &&
     !el.classList.contains('px-modal') &&
     topmost.classList.contains('px-modal') &&
-    topmost.parentElement?.closest(MODAL_OR_DIALOG_SELECTOR) === el
+    topmost.parentElement?.closest(MODAL_OR_DIALOG_SELECTOR) === el &&
+    active.filter((n) => el.contains(n)).length === 1
   ) {
     return true;
   }
@@ -247,6 +257,33 @@ function scheduleRefresh(): void {
   });
 }
 
+function stripTransformDecls(cssText: string | null): string {
+  if (!cssText) return '';
+  return cssText
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part) return false;
+      const colon = part.indexOf(':');
+      if (colon === -1) return true;
+      const prop = part.slice(0, colon).trim().toLowerCase();
+      return (
+        prop !== 'transform' &&
+        prop !== '-webkit-transform' &&
+        prop !== 'translate' &&
+        prop !== 'scale' &&
+        prop !== 'rotate'
+      );
+    })
+    .join(';');
+}
+
+function isPureTransformStyleMutation(el: HTMLElement, oldValue: string | null): boolean {
+  const nextValue = el.getAttribute('style');
+  if (nextValue === oldValue) return true;
+  return stripTransformDecls(oldValue) === stripTransformDecls(nextValue);
+}
+
 function nodeMayAffectDialogs(node: Node): boolean {
   if (!(node instanceof HTMLElement)) return false;
   if (node.matches(MODAL_OR_DIALOG_SELECTOR)) return true;
@@ -286,16 +323,27 @@ function ensureInitialized(): void {
       } else if (m.type === 'attributes') {
         const t = m.target;
         if (t instanceof HTMLElement) {
+          const isDirectDialog =
+            t.matches(MODAL_OR_DIALOG_SELECTOR) || cachedAllMounted.includes(t);
           if (
             m.attributeName === 'role' ||
             m.attributeName === 'aria-modal' ||
-            t.matches(MODAL_OR_DIALOG_SELECTOR) ||
-            cachedAllMounted.some((d) => t === d || t.contains(d)) ||
-            (t.childElementCount > 0 &&
-              (m.attributeName === 'hidden' ||
-                m.attributeName === 'aria-hidden' ||
-                m.attributeName === 'inert') &&
-              t.querySelector(MODAL_OR_DIALOG_SELECTOR) !== null)
+            isDirectDialog
+          ) {
+            relevant = true;
+          } else if (cachedAllMounted.some((d) => t.contains(d))) {
+            if (
+              m.attributeName !== 'style' ||
+              !isPureTransformStyleMutation(t, m.oldValue)
+            ) {
+              relevant = true;
+            }
+          } else if (
+            t.childElementCount > 0 &&
+            (m.attributeName === 'hidden' ||
+              m.attributeName === 'aria-hidden' ||
+              m.attributeName === 'inert') &&
+            t.querySelector(MODAL_OR_DIALOG_SELECTOR) !== null
           ) {
             relevant = true;
           }
@@ -311,6 +359,7 @@ function ensureInitialized(): void {
     childList: true,
     subtree: true,
     attributes: true,
+    attributeOldValue: true,
     attributeFilter: ['role', 'aria-modal', 'hidden', 'aria-hidden', 'inert', 'class', 'style'],
   });
 }

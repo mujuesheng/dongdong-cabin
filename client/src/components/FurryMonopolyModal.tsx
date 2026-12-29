@@ -1320,7 +1320,7 @@ export function FurryMonopolyModal({
     let clamped: number;
     if (shortPortrait) {
       const splitH = Math.floor(splitContainerRef.current?.clientHeight ?? 0);
-      clamped = Math.max(176, Math.min(196, splitH > 0 ? Math.floor(splitH * 0.52) : 184));
+      clamped = Math.max(168, Math.min(186, splitH > 0 ? Math.floor(splitH * 0.49) : 178));
     } else if (isShortLandscape) {
       if (w <= 0 || h <= 0) return;
       clamped = Math.max(180, Math.min(w, h) - 2);
@@ -3067,7 +3067,7 @@ export function FurryMonopolyModal({
                   <PixelUiIcon name={game.banner.icon} size={14} />
                   <span>{game.banner.title}</span>
                 </div>
-                <div className="mt-0.5 text-[10px] sm:text-[11px] opacity-90 leading-snug [@media(max-height:480px)]:truncate">
+                <div className="mt-0.5 text-[10px] sm:text-[11px] opacity-90 leading-snug [@media(max-height:480px)_and_(min-width:480px)]:truncate [@media(max-height:480px)_and_(max-width:479px)]:hidden">
                   {isCompactBoard
                     ? game.banner.subtitle.replace(/（或按空格键）|或按空格键/g, '')
                     : game.banner.subtitle}
@@ -3076,14 +3076,14 @@ export function FurryMonopolyModal({
             )}
 
             {/* Pixel Dice + Roll CTA */}
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex items-center justify-center gap-3 [@media(max-height:480px)_and_(max-width:479px)]:gap-2">
               <PixelDice value={game.diceValue} rolling={game.phase === 'rolling'} fast={fastMode} />
               <div className="flex flex-col items-start gap-1">
                 <button
                   type="button"
                   disabled={!isHumanRollReady}
                   onClick={() => executeRoll(runIdRef.current)}
-                  className={`flex items-center gap-1.5 border-2 px-4 py-2 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1.5 text-xs sm:text-sm font-black transition-all ${
+                  className={`flex items-center gap-1.5 border-2 px-4 py-2 [@media(max-height:480px)_and_(min-width:480px)]:px-3 [@media(max-height:480px)_and_(min-width:480px)]:py-1.5 [@media(max-height:480px)_and_(max-width:479px)]:px-3 [@media(max-height:480px)_and_(max-width:479px)]:py-1 text-xs sm:text-sm font-black transition-all ${
                     isHumanRollReady
                       ? 'border-amber-200 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-[#1e1008] hover:brightness-110 active:scale-95 cursor-pointer shadow-[3px_3px_0_var(--px-ink)]'
                       : 'border-[#3d293e] bg-[#1b1224] text-amber-200/55 cursor-not-allowed'
@@ -3105,7 +3105,7 @@ export function FurryMonopolyModal({
                     快捷键 Space / Enter
                   </span>
                 ) : (
-                  <span className="text-[10px] text-slate-400">点击任意格子可查看地产详情</span>
+                  <span className="text-[10px] text-slate-400 [@media(max-height:480px)_and_(max-width:479px)]:hidden">点击任意格子可查看地产详情</span>
                 )}
               </div>
             </div>
@@ -3337,7 +3337,7 @@ export function FurryMonopolyModal({
                       : 'bg-[#18112e]'
                 }`}
               >
-                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-1.5 [@media(max-height:480px)_and_(min-width:480px)]:flex-row [@media(max-height:480px)_and_(min-width:480px)]:items-center [@media(max-height:480px)_and_(min-width:480px)]:justify-between [@media(max-height:480px)_and_(min-width:480px)]:gap-1 min-w-0 text-[10px] sm:text-[11px]">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-1.5 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-between [@media(max-height:480px)]:gap-1 min-w-0 text-[10px] sm:text-[11px]">
                   <div className="flex items-center gap-1 min-w-0">
                     {isLeader ? (
                       <Crown className="w-3 h-3 text-amber-300 shrink-0" />
@@ -3352,11 +3352,11 @@ export function FurryMonopolyModal({
                     >
                       {p.shortTag}
                     </span>
-                    <span className="font-extrabold text-amber-50 truncate">
+                    <span className="font-extrabold text-amber-50 truncate [@media(max-height:480px)_and_(max-width:479px)]:hidden">
                       {p.name}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between sm:justify-end [@media(max-height:480px)_and_(min-width:480px)]:justify-end gap-1.5 shrink-0 tabular-nums">
+                  <div className="flex items-center justify-between sm:justify-end [@media(max-height:480px)]:justify-end gap-1.5 [@media(max-height:480px)_and_(max-width:479px)]:gap-1 shrink-0 tabular-nums">
                     <span className="hidden md:inline text-[10px] font-bold text-emerald-300">
                       现¥{p.cash}
                     </span>
@@ -3389,7 +3389,7 @@ export function FurryMonopolyModal({
         {/* Main Content Split: Square 6x6 Perimeter Board + Right Info Sidebar */}
         <div
           ref={splitContainerRef}
-          className="flex-1 min-h-0 flex flex-col lg:flex-row [@media(max-height:520px)_and_(min-width:480px)]:flex-row gap-2 p-2 sm:p-2.5 [@media(min-height:481px)_and_(max-height:520px)_and_(min-width:480px)]:gap-1.5 [@media(min-height:481px)_and_(max-height:520px)_and_(min-width:480px)]:p-1.5 [@media(max-height:480px)]:p-1 [@media(max-height:480px)]:gap-1 overflow-y-auto lg:overflow-hidden [@media(max-height:520px)_and_(min-width:480px)]:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3"
+          className="flex-1 min-h-0 flex flex-col lg:flex-row [@media(max-height:520px)_and_(min-width:480px)]:flex-row gap-2 p-2 sm:p-2.5 [@media(min-height:481px)_and_(max-height:520px)_and_(min-width:480px)]:gap-1.5 [@media(min-height:481px)_and_(max-height:520px)_and_(min-width:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:480px)]:p-1 [@media(max-height:480px)_and_(max-width:479px)]:px-2.5 [@media(max-height:480px)_and_(max-width:479px)]:py-1 [@media(max-height:480px)]:gap-1 overflow-y-auto lg:overflow-hidden [@media(max-height:520px)_and_(min-width:480px)]:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3"
         >
           {/* Left: 20-Tile Square Ring Board */}
           <div
@@ -3397,7 +3397,7 @@ export function FurryMonopolyModal({
             className="shrink-0 lg:shrink lg:flex-1 [@media(max-height:520px)_and_(min-width:480px)]:shrink [@media(max-height:520px)_and_(min-width:480px)]:flex-1 min-w-0 lg:min-h-0 [@media(max-height:520px)_and_(min-width:480px)]:min-h-0 flex items-center justify-center overflow-hidden"
           >
             <div
-              className={`relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 [@media(max-height:520px)]:gap-0.5 [@media(max-height:520px)]:p-0.5 ${
+              className={`relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 [@media(max-height:520px)]:gap-0.5 [@media(max-height:520px)]:p-0.5 overflow-hidden box-border ${
                 isShortPortrait
                   ? 'min-w-0 w-full'
                   : 'aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] [@media(max-height:520px)]:min-w-[180px] [@media(max-height:520px)]:min-h-[180px]'
@@ -3447,106 +3447,175 @@ export function FurryMonopolyModal({
                             ? owner.color
                             : 'rgba(148,163,184,0.28)',
                     }}
-                    className={`relative flex flex-col justify-between overflow-hidden border-2 bg-gradient-to-b ${tile.tileBg} p-[1px] sm:p-1 [@media(max-height:520px)]:p-[1px] text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
+                    className={`relative flex min-w-0 min-h-0 flex-col justify-between overflow-hidden bg-gradient-to-b ${tile.tileBg} ${
+                      isShortPortrait
+                        ? 'border p-0'
+                        : 'border-2 p-[1px] sm:p-1 [@media(max-height:520px)]:p-[1px]'
+                    } text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
                       isActiveTarget ? 'ring-2 ring-amber-300/80 z-10' : ''
                     }`}
                   >
-                    {/* Top District / Ownership Strip */}
-                    <div
-                      className="flex items-center justify-between gap-0.5 px-0.5 py-0 sm:px-1 sm:py-0.5 [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 text-[7.5px] sm:text-[10px] [@media(max-height:520px)]:text-[7.5px] font-extrabold leading-none"
-                      style={{
-                        backgroundColor: owner ? owner.color : `${tile.bandColor}38`,
-                        color: owner ? '#1e1008' : '#fef3c7',
-                      }}
-                    >
-                      <span className="truncate">
-                        {owner
-                          ? `${owner.shortTag}${LEVEL_STARS[prop!.level]}`
-                          : tile.isLandmark
-                            ? '★地标'
-                            : tile.kind === 'property'
-                              ? '空地'
-                              : tile.kind === 'start'
-                                ? 'GO!'
-                                : tile.kind === 'rest'
-                                  ? '休整'
-                                  : '事件'}
-                      </span>
-                      {!isCompactBoard && (
-                        <span className="hidden sm:inline opacity-75 shrink-0">#{tile.index}</span>
-                      )}
-                    </div>
-
-                    {/* Center Pixel Icon & Tile Name (when players occupy tile, tokens sit in top icon slot so title stays 100% readable!) */}
-                    <div className="flex w-full min-w-0 flex-col items-center justify-center text-center my-auto px-0">
-                      {playersHere.length > 0 ? (
-                        <div className="flex items-center justify-center -space-x-1 sm:space-x-0 sm:gap-0.5 [@media(max-height:520px)]:-space-x-1 [@media(max-height:520px)]:gap-0 min-h-[12px] sm:min-h-[18px] [@media(max-height:520px)]:min-h-[12px]">
-                          {playersHere.map((p) => {
-                            const isTurn =
-                              game.phase !== 'lobby' &&
-                              game.players[game.turnIndex]?.id === p.id;
-                            return (
-                              <span
-                                key={p.id}
-                                style={{ backgroundColor: p.color }}
-                                className={`flex h-3 w-3 sm:h-4 sm:w-4 [@media(max-height:520px)]:h-3 [@media(max-height:520px)]:w-3 items-center justify-center rounded-full px-keep-circle border border-white text-[7.5px] sm:text-[10px] [@media(max-height:520px)]:text-[7.5px] font-black leading-none text-[#0f172a] shadow-sm ${
-                                  isTurn ? 'fmp-pawn-active scale-110 z-20' : 'opacity-95'
-                                }`}
-                                title={p.name}
-                              >
-                                {p.shortTag}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <PixelUiIcon
-                          name={tile.icon}
-                          size={15}
-                          className="max-sm:!h-3 max-sm:!w-3 [@media(max-height:520px)]:!h-3 [@media(max-height:520px)]:!w-3"
+                    {isShortPortrait ? (
+                      <>
+                        {/* 2px District / Ownership Top Accent Band */}
+                        <div
+                          className="h-[2px] w-full shrink-0"
+                          style={{
+                            backgroundColor: owner ? owner.color : tile.bandColor,
+                          }}
                         />
-                      )}
-                      <span className="mt-0 sm:mt-0.5 [@media(max-height:520px)]:mt-0 max-w-full truncate px-0.5 text-[8px] leading-[1.05] sm:text-[9.5px] md:text-[10px] [@media(max-height:520px)]:text-[8px] font-extrabold tracking-tight text-amber-50">
-                        {isCompactBoard ? (
-                          tile.compactName
-                        ) : (
-                          <>
-                            <span className="sm:hidden">{tile.compactName}</span>
-                            <span className="hidden sm:inline">{tile.shortName}</span>
-                          </>
-                        )}
-                      </span>
-                    </div>
-
-                    {/* Bottom Price / Rent Pill */}
-                    <div className="flex items-center justify-center">
-                      {tile.kind === 'property' ? (
-                        <span
-                          className={`px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 [@media(max-height:520px)]:text-[7.5px] font-extrabold ${
-                            rentInfo
-                              ? 'bg-[#362208] text-amber-200 border border-amber-300/50'
-                              : 'bg-[var(--px-bg-2)] text-amber-100/90 border border-amber-800/55'
-                          }`}
-                        >
-                          {rentInfo ? `租¥${rentInfo.rent}` : `¥${tile.price}`}
-                        </span>
-                      ) : (
-                        <span className="max-w-full truncate bg-[var(--px-bg-2)] px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 [@media(max-height:520px)]:text-[7.5px] font-bold text-amber-200/90 whitespace-nowrap">
-                          {tile.kind === 'start' ? (
-                            <>
-                              {!isCompactBoard && (
-                                <span className="hidden sm:inline [@media(max-height:520px)]:hidden">
-                                  经过
-                                </span>
-                              )}
-                              +300
-                            </>
-                          ) : (
-                            tile.subtitle
+                        {/* Compact Row 1: Pawns (when occupied) + Tile Name */}
+                        <div className="flex w-full min-w-0 items-center justify-center gap-0.5 px-0.5 leading-none">
+                          {playersHere.length > 0 && (
+                            <div className="flex shrink-0 items-center -space-x-1">
+                              {playersHere.map((p) => {
+                                const isTurn =
+                                  game.phase !== 'lobby' &&
+                                  game.players[game.turnIndex]?.id === p.id;
+                                return (
+                                  <span
+                                    key={p.id}
+                                    style={{ backgroundColor: p.color }}
+                                    className={`flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white text-[10px] font-black leading-none text-[#0f172a] ${
+                                      isTurn ? 'fmp-pawn-active z-20' : 'opacity-95'
+                                    }`}
+                                    title={p.name}
+                                  />
+                                );
+                              })}
+                            </div>
                           )}
-                        </span>
-                      )}
-                    </div>
+                          <span className="min-w-0 truncate text-[10px] font-extrabold leading-none tracking-tight text-amber-50">
+                            {tile.compactName}
+                          </span>
+                        </div>
+                        {/* Compact Row 2: Price / Owner+Rent / Compact Special Label */}
+                        <div className="flex w-full min-w-0 items-center justify-center px-0.5 pb-[1px] leading-none">
+                          {tile.kind === 'property' ? (
+                            <span
+                              className={`max-w-full truncate px-0.5 text-[10px] font-extrabold leading-none tabular-nums ${
+                                rentInfo
+                                  ? 'bg-[#362208] text-amber-200'
+                                  : 'text-amber-100/90'
+                              }`}
+                            >
+                              {rentInfo && owner
+                                ? `${owner.shortTag}¥${rentInfo.rent}`
+                                : `¥${tile.price}`}
+                            </span>
+                          ) : (
+                            <span className="max-w-full truncate text-[10px] font-bold leading-none text-amber-200/90 whitespace-nowrap">
+                              {tile.kind === 'start'
+                                ? '+300'
+                                : tile.kind === 'fate'
+                                  ? '命运'
+                                  : tile.kind === 'chance'
+                                    ? '机会'
+                                    : '+100'}
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {/* Top District / Ownership Strip */}
+                        <div
+                          className="flex items-center justify-between gap-0.5 px-0.5 py-0 sm:px-1 sm:py-0.5 [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 text-[7.5px] sm:text-[10px] [@media(max-height:520px)]:text-[7.5px] font-extrabold leading-none"
+                          style={{
+                            backgroundColor: owner ? owner.color : `${tile.bandColor}38`,
+                            color: owner ? '#1e1008' : '#fef3c7',
+                          }}
+                        >
+                          <span className="truncate">
+                            {owner
+                              ? `${owner.shortTag}${LEVEL_STARS[prop!.level]}`
+                              : tile.isLandmark
+                                ? '★地标'
+                                : tile.kind === 'property'
+                                  ? '空地'
+                                  : tile.kind === 'start'
+                                    ? 'GO!'
+                                    : tile.kind === 'rest'
+                                      ? '休整'
+                                      : '事件'}
+                          </span>
+                          {!isCompactBoard && (
+                            <span className="hidden sm:inline opacity-75 shrink-0">#{tile.index}</span>
+                          )}
+                        </div>
+
+                        {/* Center Pixel Icon & Tile Name (when players occupy tile, tokens sit in top icon slot so title stays 100% readable!) */}
+                        <div className="flex w-full min-w-0 flex-col items-center justify-center text-center my-auto px-0">
+                          {playersHere.length > 0 ? (
+                            <div className="flex items-center justify-center -space-x-1 sm:space-x-0 sm:gap-0.5 [@media(max-height:520px)]:-space-x-1 [@media(max-height:520px)]:gap-0 min-h-[12px] sm:min-h-[18px] [@media(max-height:520px)]:min-h-[12px]">
+                              {playersHere.map((p) => {
+                                const isTurn =
+                                  game.phase !== 'lobby' &&
+                                  game.players[game.turnIndex]?.id === p.id;
+                                return (
+                                  <span
+                                    key={p.id}
+                                    style={{ backgroundColor: p.color }}
+                                    className={`flex h-3 w-3 sm:h-4 sm:w-4 [@media(max-height:520px)]:h-3 [@media(max-height:520px)]:w-3 items-center justify-center rounded-full px-keep-circle border border-white text-[7.5px] sm:text-[10px] [@media(max-height:520px)]:text-[7.5px] font-black leading-none text-[#0f172a] shadow-sm ${
+                                      isTurn ? 'fmp-pawn-active scale-110 z-20' : 'opacity-95'
+                                    }`}
+                                    title={p.name}
+                                  >
+                                    {p.shortTag}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <PixelUiIcon
+                              name={tile.icon}
+                              size={15}
+                              className="max-sm:!h-3 max-sm:!w-3 [@media(max-height:520px)]:!h-3 [@media(max-height:520px)]:!w-3"
+                            />
+                          )}
+                          <span className="mt-0 sm:mt-0.5 [@media(max-height:520px)]:mt-0 max-w-full truncate px-0.5 text-[8px] leading-[1.05] sm:text-[9.5px] md:text-[10px] [@media(max-height:520px)]:text-[8px] font-extrabold tracking-tight text-amber-50">
+                            {isCompactBoard ? (
+                              tile.compactName
+                            ) : (
+                              <>
+                                <span className="sm:hidden">{tile.compactName}</span>
+                                <span className="hidden sm:inline">{tile.shortName}</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
+
+                        {/* Bottom Price / Rent Pill */}
+                        <div className="flex items-center justify-center">
+                          {tile.kind === 'property' ? (
+                            <span
+                              className={`px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 [@media(max-height:520px)]:text-[7.5px] font-extrabold ${
+                                rentInfo
+                                  ? 'bg-[#362208] text-amber-200 border border-amber-300/50'
+                                  : 'bg-[var(--px-bg-2)] text-amber-100/90 border border-amber-800/55'
+                              }`}
+                            >
+                              {rentInfo ? `租¥${rentInfo.rent}` : `¥${tile.price}`}
+                            </span>
+                          ) : (
+                            <span className="max-w-full truncate bg-[var(--px-bg-2)] px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 [@media(max-height:520px)]:text-[7.5px] font-bold text-amber-200/90 whitespace-nowrap">
+                              {tile.kind === 'start' ? (
+                                <>
+                                  {!isCompactBoard && (
+                                    <span className="hidden sm:inline [@media(max-height:520px)]:hidden">
+                                      经过
+                                    </span>
+                                  )}
+                                  +300
+                                </>
+                              ) : (
+                                tile.subtitle
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </button>
                 );
               })}

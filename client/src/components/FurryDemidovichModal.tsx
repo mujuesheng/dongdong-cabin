@@ -169,6 +169,28 @@ const REPEAT_PRACTICE_COIN = 4;
 const S_GRADE_BONUS_COIN = 10;
 const DAILY_CHECKIN_BONUS_COIN = 15;
 
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const VALID_DEMIDOVICH_IDS = new Set<string>(DEMIDOVICH_PROBLEMS.map((p) => p.id));
+
+function sanitizeDateKey(value: unknown): string {
+  return typeof value === 'string' && DATE_KEY_RE.test(value) ? value : '';
+}
+
+function isSameOrFutureDate(storedDate: string | undefined, todayKey: string): boolean {
+  return Boolean(storedDate && DATE_KEY_RE.test(storedDate) && storedDate >= todayKey);
+}
+
+function maxDateKey(storedDate: string | undefined, todayKey: string): string {
+  return storedDate && DATE_KEY_RE.test(storedDate) && storedDate > todayKey
+    ? storedDate
+    : todayKey;
+}
+
+function canClaimDailyReward(lastClaimDate: string | undefined, todayKey: string): boolean {
+  const validLast = sanitizeDateKey(lastClaimDate);
+  return !validLast || todayKey > validLast;
+}
+
 function getLocalDateKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -283,7 +305,11 @@ function loadProgressSave(): DemidovichProgressSave {
     if (obj.records && typeof obj.records === 'object' && !Array.isArray(obj.records)) {
       const rawRecords = obj.records as Record<string, unknown>;
       for (const key of Object.keys(rawRecords)) {
-        if (DANGEROUS_RECORD_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(rawRecords, key)) {
+        if (
+          DANGEROUS_RECORD_KEYS.has(key) ||
+          !Object.prototype.hasOwnProperty.call(rawRecords, key) ||
+          !VALID_DEMIDOVICH_IDS.has(key)
+        ) {
           continue;
         }
         const entry = rawRecords[key];
@@ -315,23 +341,34 @@ function loadProgressSave(): DemidovichProgressSave {
       }
     }
 
+    const streak = clampNonNegInt(obj.streak);
+    const bestStreak = Math.max(streak, clampNonNegInt(obj.bestStreak));
+    const cleanDailySolvedIds: string[] = [];
+    if (Array.isArray(obj.dailySolvedProblemIds)) {
+      const seen = new Set<string>();
+      for (const item of obj.dailySolvedProblemIds) {
+        if (typeof item === 'string' && VALID_DEMIDOVICH_IDS.has(item) && !seen.has(item)) {
+          seen.add(item);
+          cleanDailySolvedIds.push(item);
+        }
+      }
+    }
+
     return {
       records: cleanRecords,
       drafts: cleanDrafts,
-      streak: clampNonNegInt(obj.streak),
-      bestStreak: clampNonNegInt(obj.bestStreak),
+      streak,
+      bestStreak,
       lastPassedProblemId:
-        typeof obj.lastPassedProblemId === 'string' ? obj.lastPassedProblemId : undefined,
-      lastDailyCheckinDate:
-        typeof obj.lastDailyCheckinDate === 'string' ? obj.lastDailyCheckinDate : undefined,
-      repeatPracticeDate:
-        typeof obj.repeatPracticeDate === 'string' ? obj.repeatPracticeDate : undefined,
+        typeof obj.lastPassedProblemId === 'string' &&
+        VALID_DEMIDOVICH_IDS.has(obj.lastPassedProblemId)
+          ? obj.lastPassedProblemId
+          : undefined,
+      lastDailyCheckinDate: sanitizeDateKey(obj.lastDailyCheckinDate) || undefined,
+      repeatPracticeDate: sanitizeDateKey(obj.repeatPracticeDate) || undefined,
       repeatPracticeCount: clampNonNegInt(obj.repeatPracticeCount),
-      dailySolvedDate:
-        typeof obj.dailySolvedDate === 'string' ? obj.dailySolvedDate : undefined,
-      dailySolvedProblemIds: Array.isArray(obj.dailySolvedProblemIds)
-        ? obj.dailySolvedProblemIds.filter((x): x is string => typeof x === 'string')
-        : [],
+      dailySolvedDate: sanitizeDateKey(obj.dailySolvedDate) || undefined,
+      dailySolvedProblemIds: cleanDailySolvedIds,
     };
   } catch {
     return empty;
@@ -727,20 +764,26 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       const prev = progressRef.current;
       const old = prev.records[currentProblem.id];
       const todayKey = getLocalDateKey();
-      const prevRepeatCount = prev.repeatPracticeDate === todayKey ? (prev.repeatPracticeCount ?? 0) : 0;
+      const keepRepeat = isSameOrFutureDate(prev.repeatPracticeDate, todayKey);
+      const prevRepeatCount = keepRepeat ? (prev.repeatPracticeCount ?? 0) : 0;
+      const keepDailySolved = isSameOrFutureDate(prev.dailySolvedDate, todayKey);
       const prevDailySolvedIds =
-        prev.dailySolvedDate === todayKey && Array.isArray(prev.dailySolvedProblemIds)
+        keepDailySolved && Array.isArray(prev.dailySolvedProblemIds)
           ? prev.dailySolvedProblemIds
           : [];
 
       const rewardItems: CoinRewardItem[] = [];
       let nextStreak = prev.streak ?? 0;
-      let nextBestStreak = prev.bestStreak ?? 0;
+      let nextBestStreak = Math.max(nextStreak, prev.bestStreak ?? 0);
       let nextLastPassedId = prev.lastPassedProblemId;
-      let nextDailyDate = prev.lastDailyCheckinDate;
-      let nextRepeatDate = prev.repeatPracticeDate === todayKey ? todayKey : prev.repeatPracticeDate;
+      let nextDailyDate = sanitizeDateKey(prev.lastDailyCheckinDate) || undefined;
+      let nextRepeatDate = keepRepeat
+        ? maxDateKey(prev.repeatPracticeDate, todayKey)
+        : sanitizeDateKey(prev.repeatPracticeDate) || undefined;
       let nextRepeatCount = prevRepeatCount;
-      let nextDailySolvedDate = prev.dailySolvedDate === todayKey ? todayKey : prev.dailySolvedDate;
+      let nextDailySolvedDate = keepDailySolved
+        ? maxDateKey(prev.dailySolvedDate, todayKey)
+        : sanitizeDateKey(prev.dailySolvedDate) || undefined;
       let nextDailySolvedIds = prevDailySolvedIds;
 
       const isFirstPass = res.passed && !old?.rewarded;
@@ -753,7 +796,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           nextBestStreak = Math.max(nextBestStreak, nextStreak);
         }
         nextLastPassedId = currentProblem.id;
-        nextDailySolvedDate = todayKey;
+        nextDailySolvedDate = maxDateKey(prev.dailySolvedDate, todayKey);
         if (isNewDailySolve) {
           nextDailySolvedIds = [...prevDailySolvedIds, currentProblem.id];
         }
@@ -764,7 +807,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             amount: rewardCoinsForDifficulty(currentProblem.difficulty),
           });
         } else if (prevRepeatCount < REPEAT_PRACTICE_DAILY_LIMIT) {
-          nextRepeatDate = todayKey;
+          nextRepeatDate = maxDateKey(prev.repeatPracticeDate, todayKey);
           nextRepeatCount = prevRepeatCount + 1;
           rewardItems.push({
             label: `复习练习 (${nextRepeatCount}/${REPEAT_PRACTICE_DAILY_LIMIT})`,
@@ -790,7 +833,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           });
         }
 
-        if (prev.lastDailyCheckinDate !== todayKey) {
+        if (canClaimDailyReward(prev.lastDailyCheckinDate, todayKey)) {
           nextDailyDate = todayKey;
           rewardItems.push({
             label: '每日首通打卡',

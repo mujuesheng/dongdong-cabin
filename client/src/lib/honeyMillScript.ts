@@ -486,12 +486,16 @@ export function loadHoneyMillSave(): HoneyMillSave {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return cloneDefaultSave();
     }
+    const proto = Object.getPrototypeOf(parsed);
+    if (proto !== Object.prototype && proto !== null) {
+      return cloneDefaultSave();
+    }
     const rec = parsed as Record<string, unknown>;
     const own = (k: string): unknown =>
       Object.prototype.hasOwnProperty.call(rec, k) ? rec[k] : undefined;
     return {
-      cleared: Boolean(own('cleared')),
-      rewardClaimed: Boolean(own('rewardClaimed')),
+      cleared: own('cleared') === true,
+      rewardClaimed: own('rewardClaimed') === true,
       discoveredClues: sanitizeStringSet<string>(own('discoveredClues'), VALID_CLUE_IDS),
       collectedTestimonies: sanitizeStringSet<string>(
         own('collectedTestimonies'),
@@ -1264,13 +1268,28 @@ export const HONEY_MILL_ROOMS: Readonly<Record<HoneyMillRoomId, HoneyMillRoomDef
   },
 };
 
+export const HONEY_MILL_COURT_REQUIRED_CLUES = [
+  'clue_pollen_trail',
+  'clue_copper_thermometer',
+  'clue_creek_cooling_pot',
+] as const;
+
+export function hasAllHoneyMillCourtClues(clues: readonly string[]): boolean {
+  return HONEY_MILL_COURT_REQUIRED_CLUES.every((id) => clues.includes(id));
+}
+
 export function computeHoneyMillAct(
   clues: readonly string[],
   completedMinigames: readonly string[]
 ): 1 | 2 | 3 | 4 {
   const brewDone =
     completedMinigames.includes('honey_recipe_brew') || clues.includes('clue_golden_seal');
-  if (brewDone) return 4;
+  if (brewDone && hasAllHoneyMillCourtClues(clues)) return 4;
+  if (brewDone) {
+    if (!clues.includes('clue_pollen_trail')) return 1;
+    if (!clues.includes('clue_copper_thermometer')) return 3;
+    return 2;
+  }
   const hasLedger = clues.includes('clue_century_ledger');
   const hasCreek = clues.includes('clue_creek_cooling_pot');
   if (hasLedger && hasCreek) return 3;
@@ -1280,4 +1299,23 @@ export function computeHoneyMillAct(
     clues.includes('clue_cellar_cold_jar');
   if (hasEarly) return 2;
   return 1;
+}
+
+export function resolveHoneyMillTargetRoom(
+  clues: readonly string[],
+  completedMinigames: readonly string[]
+): HoneyMillRoomId {
+  const brewDone =
+    completedMinigames.includes('honey_recipe_brew') || clues.includes('clue_golden_seal');
+  if (brewDone && hasAllHoneyMillCourtClues(clues)) return 'windmill_plaza';
+  if (brewDone) {
+    if (!clues.includes('clue_pollen_trail')) return 'windmill_plaza';
+    if (!clues.includes('clue_copper_thermometer')) return 'brew_house';
+    if (!clues.includes('clue_creek_cooling_pot')) return 'creek_pavilion';
+  }
+  const act = computeHoneyMillAct(clues, completedMinigames);
+  if (act === 2 && clues.includes('clue_century_ledger') && !clues.includes('clue_creek_cooling_pot')) {
+    return 'creek_pavilion';
+  }
+  return HONEY_MILL_ACTS[act].targetRoom;
 }

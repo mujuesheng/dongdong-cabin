@@ -75,12 +75,14 @@ import {
   HONEY_MILL_ROOM_ORDER,
   HONEY_MILL_TESTIMONIES,
   computeHoneyMillAct,
+  hasAllHoneyMillCourtClues,
   loadHoneyMillSave,
   recordHoneyMillClear,
   recordHoneyMillClue,
   recordHoneyMillDetour,
   recordHoneyMillMinigame,
   recordHoneyMillTestimony,
+  resolveHoneyMillTargetRoom,
   saveHoneyMillSave,
   type HoneyMillDetourId,
   type HoneyMillHotspotDef,
@@ -285,13 +287,18 @@ const HoneyRecipeBrewModal: React.FC<HoneyRecipeBrewModalProps> = ({
     setTempC((v) => Math.max(28, Math.min(46, v + delta)));
   };
 
+  const submittedRef = useRef(false);
+
   const handleTestBrew = () => {
+    if (submittedRef.current) return;
     if (isOverheated) {
+      submittedRef.current = true;
       if (!muted) soundEngine.playHurt();
       onTriggerSourDetour();
       return;
     }
     if (isExactRatio && isGoldenTemp) {
+      submittedRef.current = true;
       if (!muted) soundEngine.playSecretUnlock();
       onComplete();
       return;
@@ -340,7 +347,7 @@ const HoneyRecipeBrewModal: React.FC<HoneyRecipeBrewModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
           {/* Live Vat Preview & Aroma Match Bar */}
           <div className="px-card flex items-center gap-3 p-2.5 [@media(max-height:480px)]:p-2">
             <div
@@ -348,7 +355,7 @@ const HoneyRecipeBrewModal: React.FC<HoneyRecipeBrewModalProps> = ({
               style={{ backgroundColor: vatColor }}
             >
               <PixelUiIcon name="honey" size={24} />
-              <span className="mt-0.5 rounded bg-[#2a170b]/85 px-1 text-[9px] font-black text-amber-200 tabular-nums">
+              <span className="mt-0.5 rounded bg-[#2a170b]/85 px-1 text-[10px] font-black text-amber-200 tabular-nums">
                 {tempC}°C
               </span>
             </div>
@@ -506,13 +513,13 @@ const HoneyRecipeBrewModal: React.FC<HoneyRecipeBrewModalProps> = ({
               当前配比：{acacia} : {sakura} : {tangerine}（总计 {acacia + sakura + tangerine} 份）
             </span>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={onClose} className="px-btn !min-h-[34px]">
+              <button type="button" onClick={onClose} className="px-btn !min-h-[34px] [@media(max-height:480px)]:!min-h-[28px]">
                 暂且离开
               </button>
               <button
                 type="button"
                 onClick={handleTestBrew}
-                className="px-btn px-btn-accent !min-h-[34px] !px-4 font-black"
+                className="px-btn px-btn-accent !min-h-[34px] !px-4 font-black [@media(max-height:480px)]:!min-h-[28px]"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>开盖试酿！</span>
@@ -551,11 +558,13 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
   const [roundIdx, setRoundIdx] = useState<0 | 1 | 2>(initialRound);
   const [selectedClueId, setSelectedClueId] = useState<string | null>(null);
   const [solvedBanner, setSolvedBanner] = useState(false);
+  const submittedRef = useRef(false);
 
   useEffect(() => {
     setRoundIdx(initialRound);
     setSelectedClueId(null);
     setSolvedBanner(false);
+    submittedRef.current = false;
   }, [initialRound]);
 
   const round = HONEY_MILL_COURT_ROUNDS[roundIdx];
@@ -565,17 +574,19 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
   );
 
   const handlePresentEvidence = () => {
-    if (!selectedClueId || solvedBanner) return;
+    if (!selectedClueId || solvedBanner || submittedRef.current) return;
     if (selectedClueId === round.correctClueId) {
       if (!muted) soundEngine.playSecretUnlock();
       setSolvedBanner(true);
       return;
     }
+    submittedRef.current = true;
     if (!muted) soundEngine.playHurt();
     onWrongAccusation(round.detourOnWrongId, roundIdx);
   };
 
   const handleContinueAfterSolved = () => {
+    if (submittedRef.current) return;
     if (!muted) soundEngine.playClick();
     if (roundIdx < 2) {
       const next = (roundIdx + 1) as 0 | 1 | 2;
@@ -584,6 +595,7 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
       setSolvedBanner(false);
       onRoundAdvance(next);
     } else {
+      submittedRef.current = true;
       onComplete();
     }
   };
@@ -615,7 +627,7 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
           {/* Witness Statement Card */}
           <div className="px-card flex items-start gap-3 p-2.5 [@media(max-height:480px)]:p-2">
             <StorySpeakerPortrait
@@ -675,7 +687,7 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
                 <span className="tabular-nums">已持证物 {availableClues.length}/6</span>
               </div>
 
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2">
                 {availableClues.map((clue) => {
                   const selected = selectedClueId === clue.id;
                   return (
@@ -687,7 +699,7 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
                         setSelectedClueId(clue.id);
                       }}
                       aria-pressed={selected}
-                      className={`px-card flex flex-col items-start gap-1 p-2 text-left transition-transform active:scale-[0.99] ${
+                      className={`px-card flex flex-col items-start gap-1 p-2 text-left transition-transform active:scale-[0.99] [@media(max-height:480px)]:p-1.5 ${
                         selected
                           ? '!border-2 !border-amber-600 !bg-amber-100 shadow-[2px_2px_0_0_#462410]'
                           : 'hover:brightness-[0.98]'
@@ -702,7 +714,7 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
                           {clue.roomLabel}
                         </span>
                       </div>
-                      <p className="line-clamp-2 text-[11px] leading-snug text-[var(--px-muted)]">
+                      <p className="line-clamp-2 text-[11px] leading-snug text-[var(--px-muted)] [@media(max-height:480px)]:line-clamp-1">
                         {clue.summary}
                       </p>
                     </button>
@@ -711,14 +723,14 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <button type="button" onClick={onClose} className="px-btn !min-h-[34px]">
+                <button type="button" onClick={onClose} className="px-btn !min-h-[34px] [@media(max-height:480px)]:!min-h-[28px]">
                   休庭再查查
                 </button>
                 <button
                   type="button"
                   disabled={!selectedClueId}
                   onClick={handlePresentEvidence}
-                  className="px-btn px-btn-accent !min-h-[36px] !px-4 font-black disabled:opacity-50"
+                  className="px-btn px-btn-accent !min-h-[36px] !px-4 font-black disabled:opacity-50 [@media(max-height:480px)]:!min-h-[28px]"
                 >
                   <Gavel className="h-3.5 w-3.5" />
                   <span>异议！出示证物！</span>
@@ -1681,8 +1693,21 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     }
     const act = computeHoneyMillAct(sessionCluesRef.current, completedMinigamesRef.current);
     const meta = HONEY_MILL_ACTS[act];
+    const targetRoomId = resolveHoneyMillTargetRoom(
+      sessionCluesRef.current,
+      completedMinigamesRef.current
+    );
     if (!aromaModeRef.current) {
       setAromaMode(true);
+    }
+    if (brewDoneRef.current && !hasAllHoneyMillCourtClues(sessionCluesRef.current)) {
+      const targetRoomName = HONEY_MILL_ROOMS[targetRoomId].fullTitle;
+      pushToast(
+        `提示（开庭筹备）：蜜酵试样已就绪！请先前往「${targetRoomName}」补齐法庭核心证物。`,
+        'clue',
+        4800
+      );
+      return;
     }
     pushToast(`提示（${meta.badge}）：${meta.cue}`, 'clue', 4800);
   }, [pushToast]);
@@ -1795,7 +1820,10 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         return;
       }
 
+      const inInteractive = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
+
       if (stageModeRef.current === 'cutscene') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractive) return;
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           if (e.repeat) return;
           e.preventDefault();
@@ -1816,6 +1844,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractive) return;
         if (e.repeat) return;
         e.preventDefault();
         const room = HONEY_MILL_ROOMS[s.roomId];
@@ -2012,12 +2041,11 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
             ctx.scale(2, 2);
             ctx.imageSmoothingEnabled = false;
 
-            const actLive = computeHoneyMillAct(
+            const targetRoomLive = resolveHoneyMillTargetRoom(
               sessionCluesRef.current,
               completedMinigamesRef.current
             );
-            const actMetaLive = HONEY_MILL_ACTS[actLive];
-            const recSide = resolveHoneyDoorSide(s.roomId, actMetaLive.targetRoom);
+            const recSide = resolveHoneyDoorSide(s.roomId, targetRoomLive);
 
             const doors: HoneyDoorIndicator[] = room.exits.map((ex) => ({
               side: ex.side,
@@ -2085,19 +2113,21 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
               let doorTarget: WayfinderDoorTarget | null = null;
               let propTarget: WayfinderPropTarget | null = null;
 
-              if (actMetaLive.targetRoom !== s.roomId) {
+              if (targetRoomLive !== s.roomId) {
                 if (recSide) {
                   const immediateExit = room.exits.find((ex) => ex.side === recSide);
                   doorTarget = {
                     side: recSide,
-                    targetRoomName: HONEY_MILL_ROOMS[actMetaLive.targetRoom].name,
+                    targetRoomName: HONEY_MILL_ROOMS[targetRoomLive].name,
                     immediateRoomName: immediateExit?.label,
                   };
                 }
               } else {
+                const courtReady =
+                  brewDoneRef.current && hasAllHoneyMillCourtClues(sessionCluesRef.current);
                 const nextObj = room.hotspots.find((h) => {
                   if (h.minigameId && !completedMinigamesRef.current.includes(h.minigameId)) {
-                    if (h.minigameId === 'honey_court_objection' && !brewDoneRef.current) {
+                    if (h.minigameId === 'honey_court_objection' && !courtReady) {
                       return false;
                     }
                     return true;
@@ -2331,7 +2361,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
             {notebookTab === 'clues'
               ? HONEY_MILL_CLUES.map((clue) => {
                   const found = displayClues.includes(clue.id);
@@ -2416,7 +2446,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
             <span className="px-plate shrink-0 !py-0.5 !text-[10px]">爆笑小乌龙</span>
           </div>
 
-          <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs">
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs">
             <div className="px-card space-y-2 p-3">
               <div className="text-sm font-black text-amber-900">{meta.subtitle}</div>
               <p className="leading-relaxed font-bold text-[var(--px-fg)]">{meta.epitaph}</p>
@@ -2468,17 +2498,21 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
           data-gamepad-scope="modal"
           className="px-modal flex max-h-full w-full max-w-2xl flex-col overflow-hidden"
         >
-          <div className="px-modal-head flex-nowrap">
-            <div className="flex min-w-0 items-center gap-2">
-              <button type="button" onClick={handleExitHoneyMill} className="px-btn shrink-0">
+          <div className="px-modal-head flex-nowrap gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={handleExitHoneyMill}
+                className="px-btn shrink-0 !px-2 sm:!px-3"
+              >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-8 !w-8 shrink-0 justify-center !p-0">
+              <div className="px-plate hidden !h-8 !w-8 shrink-0 justify-center !p-0 sm:inline-flex">
                 <PixelUiIcon name="honey" size={18} />
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-sm font-black sm:text-base">
+                <h1 className="truncate text-[12.5px] font-black sm:text-base">
                   {HONEY_MILL_LOBBY_META.title}
                 </h1>
               </div>
