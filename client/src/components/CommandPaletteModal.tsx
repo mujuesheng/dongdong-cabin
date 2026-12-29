@@ -29,6 +29,7 @@ export type CommandActionId =
   | 'mural'
   | 'backup'
   | 'settings'
+  | 'pause'
   | 'keybinds'
   | 'dailynews'
   | 'pomodoro'
@@ -345,6 +346,7 @@ function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
     case 'mural': return 'decor';
     case 'backup': return 'backup';
     case 'settings': return 'settings';
+    case 'pause': return 'settings';
     case 'keybinds': return 'keyboard';
     case 'pomodoro': return 'clock';
     case 'csquiz': return 'book';
@@ -662,6 +664,17 @@ const ACTION_ENTRIES: CommandEntry[] = [
     badge: 'F1/F2',
     primaryAliases: ['系统设置', '设置', '游戏设置', '偏好设置', 'settings', 'shezhi', 'xitongshezhi'],
     keywords: 'settings config options preferences volume audio display fps xitongshezhi shezhi youxishezhi yinliang xianshi 设置 系统设置 游戏设置 音量 显示 帧率 偏好 配置 选项',
+  },
+  {
+    id: 'action:pause',
+    kind: 'action',
+    actionId: 'pause',
+    title: '游戏暂停菜单',
+    subtitle: '打开游戏暂停菜单，随时继续冒险、管理存档、调节设置或返回标题（快捷键 Esc）',
+    category: '系统工具',
+    badge: 'Esc',
+    primaryAliases: ['暂停', '暂停菜单', '游戏暂停', '游戏暂停菜单', 'pause', 'zanting', 'esc'],
+    keywords: 'pause menu esc game resume save settings title zanting zantingcaidan youxizanting 暂停 暂停菜单 游戏暂停 游戏暂停菜单 继续 菜单 存档 设置 标题',
   },
   {
     id: 'action:keybinds',

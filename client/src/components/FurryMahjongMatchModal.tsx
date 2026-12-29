@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -1290,54 +1294,6 @@ function TileFaceArtwork({
   );
 }
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
-  const getEffectiveZ = (el: HTMLElement): number => {
-    let cur: HTMLElement | null = el;
-    let maxZ = 0;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const zStr = window.getComputedStyle(cur).zIndex;
-      if (zStr && zStr !== 'auto') {
-        const z = Number.parseInt(zStr, 10);
-        if (Number.isFinite(z) && z > maxZ) maxZ = z;
-      }
-      cur = cur.parentElement;
-    }
-    return maxZ;
-  };
-  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden) return false;
-      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-      if (
-        el.classList.contains('px-modal') &&
-        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
-        el.closest(SEMANTIC_DIALOG_SELECTOR)
-      ) {
-        return false;
-      }
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return el.getClientRects().length > 0;
-    }
-  );
-  const ownIdx = allDialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveZ(ownDialog);
-  return !allDialogs.some((other, idx) => {
-    if (other === ownDialog) return false;
-    if (ownDialog.contains(other)) return false;
-    const otherZ = getEffectiveZ(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // 6. Main Component: FurryMahjongMatchModal
 // ---------------------------------------------------------------------------
@@ -1602,13 +1558,21 @@ export function FurryMahjongMatchModal({
     return () => window.removeEventListener('resize', measure);
   }, [open]);
 
-  // Pause elapsed time & combo window while tab is hidden or window loses focus
+  // Pause elapsed time & combo window while tab is hidden, window loses focus, or modal is occluded by another dialog
   useEffect(() => {
     if (!open || status !== 'playing') {
       hiddenAtRef.current = null;
       setIsTabHidden(typeof document !== 'undefined' ? document.hidden : false);
       return;
     }
+    let windowBlurred = false;
+    const isOccluded = (): boolean => {
+      const ownDialog =
+        modalCardRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalCardRef.current;
+      return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
+    };
+    const isBlocked = (): boolean => document.hidden || windowBlurred || isOccluded();
+
     const pauseClock = () => {
       if (hiddenAtRef.current === null) {
         hiddenAtRef.current = Date.now();
@@ -1616,7 +1580,7 @@ export function FurryMahjongMatchModal({
       setIsTabHidden(true);
     };
     const resumeClock = () => {
-      if (document.hidden) return;
+      if (isBlocked()) return;
       if (hiddenAtRef.current !== null) {
         const pausedDur = Math.max(0, Date.now() - hiddenAtRef.current);
         hiddenAtRef.current = null;
@@ -1627,25 +1591,32 @@ export function FurryMahjongMatchModal({
       }
       setIsTabHidden(false);
     };
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
+    const syncClockState = () => {
+      if (isBlocked()) {
         pauseClock();
       } else {
         resumeClock();
       }
     };
-    if (document.hidden) {
+    const handleVisibilityChange = () => syncClockState();
+    const handleWindowBlur = () => {
+      windowBlurred = true;
       pauseClock();
-    } else {
-      setIsTabHidden(false);
-    }
+    };
+    const handleWindowFocus = () => {
+      windowBlurred = false;
+      syncClockState();
+    };
+    syncClockState();
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', pauseClock);
-    window.addEventListener('focus', resumeClock);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
+    const unsubDialogs = subscribeVisibleDialogs(syncClockState);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', pauseClock);
-      window.removeEventListener('focus', resumeClock);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
+      unsubDialogs();
     };
   }, [open, status]);
 
@@ -2171,7 +2142,9 @@ export function FurryMahjongMatchModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalCardRef.current)) return;
+      const ownDialog =
+        modalCardRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalCardRef.current;
+      if (!isElementTopmostDialog(ownDialog)) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {

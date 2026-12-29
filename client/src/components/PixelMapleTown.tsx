@@ -502,6 +502,29 @@ export function PixelMapleTown({
   const pendingCameoRef = useRef<MapleCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const clearGamepadDirs = useCallback(() => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      keysRef.current.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      keysRef.current.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      keysRef.current.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      keysRef.current.delete('gp_down');
+    }
+    if (gp.sprint) {
+      gp.sprint = false;
+      keysRef.current.delete('gp_sprint');
+    }
+  }, []);
   const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
@@ -739,6 +762,7 @@ export function PixelMapleTown({
       pendingNpcRef.current = null;
       pendingCameoRef.current = null;
       keysRef.current.clear();
+      clearGamepadDirs();
       petBubbleRef.current = null;
       activeEmoteRef.current = null;
       emaWishAtRef.current = null;
@@ -1460,30 +1484,6 @@ export function PixelMapleTown({
 
   // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
   useEffect(() => {
-    const clearGamepadDirs = () => {
-      const gp = gamepadDirsRef.current;
-      if (gp.left) {
-        gp.left = false;
-        keysRef.current.delete('gp_left');
-      }
-      if (gp.right) {
-        gp.right = false;
-        keysRef.current.delete('gp_right');
-      }
-      if (gp.up) {
-        gp.up = false;
-        keysRef.current.delete('gp_up');
-      }
-      if (gp.down) {
-        gp.down = false;
-        keysRef.current.delete('gp_down');
-      }
-      if (gp.sprint) {
-        gp.sprint = false;
-        keysRef.current.delete('gp_sprint');
-      }
-    };
-
     const onBlur = () => clearGamepadDirs();
     const onVisibilityChange = () => {
       if (document.hidden) clearGamepadDirs();
@@ -2609,11 +2609,11 @@ export function PixelMapleTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
-          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
-            <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]">
+          <div className="px-hud-bar pointer-events-auto max-w-full min-w-0 flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="autumn" size={13} />
-              <span>{playerAction.label}</span>
+              <span className="min-w-0 truncate">{playerAction.label}</span>
             </span>
             {playerAction.secondaryLabel && (
               <button
@@ -2648,7 +2648,7 @@ export function PixelMapleTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[calc(100%-15rem)] ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
             playerAction && !activePanel
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
               : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'

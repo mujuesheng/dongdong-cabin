@@ -1969,6 +1969,39 @@ export function PixelOutdoorWorld({
   const dismissControlHintRef = useRef(dismissControlHint);
   dismissControlHintRef.current = dismissControlHint;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuScrollRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollMenuDown, setCanScrollMenuDown] = useState(false);
+  useEffect(() => {
+    if (!mobileMenuOpen) {
+      setCanScrollMenuDown(false);
+      return;
+    }
+    const updateScrollCue = () => {
+      const el = menuScrollRef.current;
+      if (!el) {
+        setCanScrollMenuDown(false);
+        return;
+      }
+      const hasMoreBelow = el.scrollHeight - el.clientHeight - el.scrollTop > 8;
+      setCanScrollMenuDown((prev) => (prev === hasMoreBelow ? prev : hasMoreBelow));
+    };
+    updateScrollCue();
+    const rafId = window.requestAnimationFrame(updateScrollCue);
+    const el = menuScrollRef.current;
+    el?.addEventListener('scroll', updateScrollCue, { passive: true });
+    window.addEventListener('resize', updateScrollCue, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateScrollCue);
+      ro.observe(el);
+    }
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el?.removeEventListener('scroll', updateScrollCue);
+      window.removeEventListener('resize', updateScrollCue);
+      ro?.disconnect();
+    };
+  }, [mobileMenuOpen, unclaimedAchievements, dailyFortuneReady, menuBadgeDismissed]);
   const [activeAction, setActiveAction] = useState<WorldPlayerActionState | null>(null);
   const [yardCharmToast, setYardCharmToast] = useState<{ text: string; coins: number } | null>(null);
   const yardCharmTimerRef = useRef<number | null>(null);
@@ -2419,6 +2452,8 @@ export function PixelOutdoorWorld({
       pendingActionRef.current = null;
       clearActiveActionRef.current(true);
       setSoaking(false);
+      setEntering(false);
+      wasInOnsenWaterRef.current = false;
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
@@ -4675,7 +4710,27 @@ export function PixelOutdoorWorld({
     }
   };
 
+  const isSceneClickBlocked = () =>
+    Boolean(
+      dialogue ||
+        emotePickerOpen ||
+        activeCameo ||
+        fishingModalOpen ||
+        stationBoardOpen ||
+        k404LoungeOpen ||
+        mobileMenuOpen ||
+        externalDialogOpen
+    ) ||
+    document.documentElement.dataset.titleScreenOpen === 'true' ||
+    getFreshVisibleDialogs(true).some((el) => !el.closest('[data-outdoor-inline-dialog]')) ||
+    getActiveStoryCutscene().active;
+
   const handleStageSvgClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (isSceneClickBlocked()) {
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
     const targetEl = e.target as Element | null;
     // Explicit clickable floating tag pills (e.g. "推门进红谷仓", "进星弦魔法铺") always keep top priority
     if (targetEl?.closest?.('[data-outdoor-tag="true"]')) return;
@@ -4743,6 +4798,7 @@ export function PixelOutdoorWorld({
   };
 
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
+    if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const pt = svg.createSVGPoint();
@@ -7192,7 +7248,7 @@ export function PixelOutdoorWorld({
             zone === 'farm'
               ? 'bottom-[calc(8.4rem+var(--safe-bottom))] md:bottom-[max(5.25rem,calc(var(--safe-bottom)+4.75rem))]'
               : 'bottom-[calc(6.75rem+var(--safe-bottom))] md:bottom-[max(5rem,calc(var(--safe-bottom)+4.5rem))]'
-          }`}
+          } [@media(max-height:460px)]:bottom-[calc(3.75rem+var(--safe-bottom))]`}
         >
           <svg
             viewBox="0 0 136 68"
@@ -7253,7 +7309,7 @@ export function PixelOutdoorWorld({
             zone === 'farm'
               ? 'bottom-[max(4.75rem,calc(var(--safe-bottom)+4.25rem))]'
               : 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.75rem))]'
-          }`}
+          } [@media(max-height:460px)]:bottom-[calc(3.75rem+var(--safe-bottom))]`}
         >
           <svg
             viewBox="0 0 136 68"
@@ -7544,9 +7600,23 @@ export function PixelOutdoorWorld({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto bg-[#f6e6c4] p-3 [@media(max-height:520px)]:p-2">
-              {hasMobileBadge && (
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-rose-400/70 bg-rose-50/95 px-2.5 py-2 text-[11px] font-black text-rose-950 shadow-xs">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f6e6c4]">
+              <div
+                ref={menuScrollRef}
+                style={
+                  canScrollMenuDown
+                    ? {
+                        maskImage:
+                          'linear-gradient(to bottom, black 0px, black calc(100% - 22px), transparent 100%)',
+                        WebkitMaskImage:
+                          'linear-gradient(to bottom, black 0px, black calc(100% - 22px), transparent 100%)',
+                      }
+                    : undefined
+                }
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#f6e6c4] p-3 [@media(max-height:520px)]:p-2"
+              >
+                {hasMobileBadge && (
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-rose-400/70 bg-rose-50/95 px-2.5 py-2 text-[11px] font-black text-rose-950 shadow-xs [@media(max-height:520px)]:mb-1.5 [@media(max-height:520px)]:py-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-2 w-2 rounded-full bg-rose-600 animate-pulse" />
                     <span>待领提醒：</span>
@@ -7594,7 +7664,7 @@ export function PixelOutdoorWorld({
                   )}
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-2 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-1.5">
+              <div className="grid grid-cols-3 gap-2 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:[&_.px-tile-btn]:min-h-[48px] [@media(max-height:520px)]:[&_.px-tile-btn]:py-1">
                 {onOpenArcade && (
                   <button
                     type="button"
@@ -7881,6 +7951,15 @@ export function PixelOutdoorWorld({
                   </button>
                 )}
               </div>
+              </div>
+              {canScrollMenuDown && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap border border-[#8c5a2b]/80 bg-[#fff7dc]/95 px-2 py-0.5 text-[10px] font-black text-[#5c3012] shadow-xs"
+                >
+                  ↓ 下滑查看更多
+                </div>
+              )}
             </div>
           </div>
         </div>,
@@ -8040,7 +8119,7 @@ export function PixelOutdoorWorld({
         <div
           role="status"
           aria-live="polite"
-          className="stardew-wood pointer-events-none fixed bottom-[calc(7.25rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] md:bottom-[max(3.5rem,calc(var(--safe-bottom)+3rem))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]"
+          className="stardew-wood pointer-events-none fixed bottom-[calc(7.25rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] md:bottom-[max(3.5rem,calc(var(--safe-bottom)+3rem))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]"
         >
           <PixelUiIcon name="sparkle" size={14} />
           <span className="truncate text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
@@ -8099,7 +8178,7 @@ export function PixelOutdoorWorld({
           activeAction.kind === 'dance_groove' ||
           activeAction.kind === 'telescope_peek') && (
           <div
-            className="stardew-wood fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]"
+            className="stardew-wood fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]"
           >
             <PixelUiIcon name="sparkle" size={12} />
             <span className="truncate text-xs font-black text-[var(--px-fg)]">
@@ -8188,7 +8267,7 @@ export function PixelOutdoorWorld({
 
       {/* Hot Spring Free-Wading Action Pill (Onsen Sakura Steam Banter Cameo + Step Out) */}
       {!dialogue && !activeAction && zone === 'hotspring' && soaking && (
-        <div className="stardew-wood fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
+        <div className="stardew-wood fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]">
           <PixelUiIcon name="spring" size={12} />
           <span className="truncate text-xs font-black text-[#451a03]">
             樱花露天泡汤中
@@ -8321,7 +8400,7 @@ export function PixelOutdoorWorld({
               setDialogue(null);
             }
           }}
-          className="stardew-wood fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.85rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-xl cursor-pointer px-3 py-2.5 sm:right-[max(1rem,var(--safe-right))] sm:bottom-[max(1.1rem,var(--safe-bottom))] sm:left-[max(1rem,var(--safe-left))] sm:px-4 sm:py-3 [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
+          className="stardew-wood fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.85rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-h-[calc(100dvh-56px)] max-w-xl cursor-pointer overflow-y-auto overscroll-contain px-3 py-2.5 sm:right-[max(1rem,var(--safe-right))] sm:bottom-[max(1.1rem,var(--safe-bottom))] sm:left-[max(1rem,var(--safe-left))] sm:px-4 sm:py-3 [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
         >
           <div className="flex items-start gap-3">
             <PixelPortrait

@@ -2490,11 +2490,11 @@ export function PixelBuildingInterior({
       {!activeNpcDialog && !activeCameo && !logbookModalOpen && playerAction && (
         <div
           data-gamepad-scope="modal"
-          className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]"
+          className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]"
         >
-          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
+          <div className="px-hud-bar pointer-events-auto max-w-full flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <PixelUiIcon name="sparkle" size={12} />
-            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+            <span className="min-w-0 max-w-full truncate text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {stripLeadingEmoji(playerAction.label)}
             </span>
             {buildingId === 'ramen_interior' &&
@@ -2562,7 +2562,7 @@ export function PixelBuildingInterior({
       {/* ========== WELCOME / FEEDBACK TOAST BANNER ========== */}
       {toastMsg && !activeNpcDialog && !logbookModalOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-15rem),440px)] ${
+          className={`pointer-events-none fixed left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
             playerAction && !activeCameo
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
               : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'

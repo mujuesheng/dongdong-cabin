@@ -1151,7 +1151,7 @@ export function CabinPage() {
 
     const canOpenPauseMenu = () => {
       const ui = uiStateRef.current;
-      if (!EDITION.isPureGame || ui.showTitleScreen || ui.pauseOpen) return false;
+      if (ui.showTitleScreen || ui.pauseOpen) return false;
       if (FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return false;
       if (ui.mapOpen || hasBlockingModalExcludingMap()) {
         return false;
@@ -1373,6 +1373,7 @@ export function CabinPage() {
       case 'mural': setMuralOpen(true); break;
       case 'backup': setBackupOpen(true); break;
       case 'settings': setShowGameSettings(true); break;
+      case 'pause': setPauseOpen(true); break;
       case 'keybinds': setKeybindsOpen(true); break;
       case 'dailynews': setDailyNewsOpen(true); break;
       case 'pomodoro': if (EDITION.hasStudyFeatures) setPomodoroOpen(true); break;

@@ -15,6 +15,7 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 const GACHA_ICON_MAP: Record<string, PixelUiIconName> = {
@@ -351,7 +352,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     };
   }, [clearAllTimers, clearSetBonusToastTimer]);
 
-  // Escape key closes modal (fullscreen-first, effective-z topmost check, bubble phase)
+  // Escape key closes modal (native-fullscreen-first, canonical topmost check, bubble phase)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -365,36 +366,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
           dialogRootRef.current ??
           modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
           null;
-        if (ownDialog) {
-          const getEffectiveZ = (el: HTMLElement): number => {
-            let cur: HTMLElement | null = el;
-            let maxZ = 0;
-            while (cur && cur !== document.body && cur !== document.documentElement) {
-              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-              if (Number.isFinite(z) && z > maxZ) maxZ = z;
-              cur = cur.parentElement;
-            }
-            return maxZ;
-          };
-          const allDialogs = Array.from(
-            document.querySelectorAll<HTMLElement>('[role="dialog"]')
-          ).filter(
-            (el) =>
-              !el.hidden &&
-              el.getAttribute('aria-hidden') !== 'true' &&
-              el.getClientRects().length > 0
-          );
-          const ownIdx = allDialogs.indexOf(ownDialog);
-          if (ownIdx >= 0) {
-            const ownZ = getEffectiveZ(ownDialog);
-            const hasHigherOrLater = allDialogs.some((other, idx) => {
-              if (other === ownDialog) return false;
-              const otherZ = getEffectiveZ(other);
-              return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-            });
-            if (hasHigherOrLater) return;
-          }
-        }
+        if (ownDialog && !isElementTopmostDialog(ownDialog)) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();

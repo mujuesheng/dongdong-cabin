@@ -2731,6 +2731,38 @@ export function HollowDungeonGame({
       setOwnedRelics([]);
       ownedRelicsRef.current = [];
       phoenixUsedRef.current = false;
+      parkourRewardClaimedFloorCodeRef.current = null;
+      if (bannerTimerRef.current !== null) {
+        window.clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = null;
+      }
+      setBanner(null);
+      if (lootTimerRef.current !== null) {
+        window.clearTimeout(lootTimerRef.current);
+        lootTimerRef.current = null;
+      }
+      setLootToast(null);
+      if (bossIntroTimerRef.current !== null) {
+        window.clearTimeout(bossIntroTimerRef.current);
+        bossIntroTimerRef.current = null;
+      }
+      setBossIntroBanner(null);
+      lastBossIntroSigRef.current = '';
+      if (bossDefeatTimerRef.current !== null) {
+        window.clearTimeout(bossDefeatTimerRef.current);
+        bossDefeatTimerRef.current = null;
+      }
+      setBossDefeatBanner(null);
+      if (bossShieldFlashTimerRef.current !== null) {
+        window.clearTimeout(bossShieldFlashTimerRef.current);
+        bossShieldFlashTimerRef.current = null;
+      }
+      setBossShieldBreakFlash(false);
+      if (soulRejectTimerRef.current !== null) {
+        window.clearTimeout(soulRejectTimerRef.current);
+        soulRejectTimerRef.current = null;
+      }
+      setSoulRejectPulse(null);
       if (selectedClassRef.current !== null) {
         // Abort the live run cleanly WITHOUT persisting cross-slot state
         clearAllInputsRef.current();
@@ -3253,7 +3285,7 @@ export function HollowDungeonGame({
     const handleEsc = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       if (e.key === 'Escape') {
-        if (e.repeat) return;
+        if (e.repeat || document.fullscreenElement) return;
         e.preventDefault();
         setMenuOpen(false);
       }
@@ -3773,48 +3805,7 @@ export function HollowDungeonGame({
       : rollClassChestWeapon(clsId, owned, tier, depth);
 
     if (rolled) {
-      let nextInv: FurryWeaponId[];
-      let newSlot: number;
-      let replacedOldDef: FurryWeaponDef | null = null;
-      if (owned.length < 6) {
-        nextInv = [...owned, rolled.id];
-        newSlot = nextInv.length - 1;
-      } else {
-        // Bag is full (6 weapons): replace CURRENTLY HELD weapon and drop the old one on the ground!
-        const heldIdx = Math.max(0, Math.min(owned.length - 1, activeSlotRef.current));
-        const oldWeaponId = owned[heldIdx];
-        replacedOldDef = getFurryWeaponDef(oldWeaponId);
-        const oldForgeLv = upgradesRef.current[oldWeaponId] ?? 0;
-
-        const list = sim.droppedWeaponsByRoom[sim.roomId] ?? [];
-        list.push({
-          id: `drop_${nextEntityUid++}`,
-          weaponId: oldWeaponId,
-          forgeLv: oldForgeLv,
-          x: sim.px,
-          y: sim.py - 16,
-          vx: -sim.facing * (1.4 + Math.random() * 0.8),
-          vy: -4.2,
-        });
-        sim.droppedWeaponsByRoom[sim.roomId] = list;
-
-        nextInv = owned.map((wid, idx) => (idx === heldIdx ? rolled.id : wid));
-        newSlot = heldIdx;
-      }
-      setInventory(nextInv);
-      inventoryRef.current = nextInv;
-      setActiveSlot(newSlot);
-      activeSlotRef.current = newSlot;
-
-      const rMeta = RARITY_META[rolled.rarity];
-      spawnText(fxX, fxY - 36, `[${rMeta.label}] ${rolled.name}`, rMeta.hex);
-      showLootBanner(
-        `${sourceTitle} 获得【${rMeta.label}】${rolled.name}`,
-        replacedOldDef
-          ? `武器栏已满（6/6），已替换手持的「${replacedOldDef.name}」并掉落在地，按交互键可随时拾起换回！`
-          : rolled.desc,
-        rolled
-      );
+      equipOrDropWeapon(rolled, sourceTitle, fxX, fxY);
       return rolled;
     } else {
       const bRules = getBindingRules();
@@ -4149,6 +4140,174 @@ export function HollowDungeonGame({
     return { x: px0, y: py0 };
   };
 
+  const spawnRoomClearChest = (room: RoguelikeRoomDef, hintX: number) => {
+    const sim = simRef.current;
+    if (sim.clearChestsByRoom[room.id]) return;
+    // Pick a safe solid platform near hintX or room center (never on bounce pads, spikes, traps, or sawblades!)
+    const targetX = Math.max(120, Math.min(room.width - 120, hintX));
+    const candidates = room.platforms.filter(
+      (p) => !p.bounce && p.w >= 76 && p.y >= 160 && p.y <= room.height - 20
+    );
+    const roomTraps = room.traps ?? [];
+    const roomSaws = room.sawblades ?? [];
+    let chosenPlat: DungeonPlatform | undefined;
+    let bestDist = Infinity;
+    for (const p of candidates) {
+      const cx = Math.max(p.x + 36, Math.min(p.x + p.w - 36, targetX));
+      const cy = p.y;
+      const hasSpike = room.spikes.some(
+        (sp) => cx + 22 > sp.x && cx - 22 < sp.x + sp.w && Math.abs(cy - (sp.y + sp.h)) < 18
+      );
+      if (hasSpike) continue;
+      // Never spawn clear chest where an upper platform would clip into it!
+      const blockedAbove = room.platforms.some(
+        (q) => q !== p && cx + 30 > q.x && cx - 30 < q.x + q.w && cy - 62 < q.y + q.h && cy - 2 > q.y
+      );
+      if (blockedAbove) continue;
+      // Never spawn clear chest inside active BiomeTrap envelopes or sawblade rails!
+      const safeFromTraps =
+        filterTrapsSafe(roomTraps, [{ x: cx - 52, y: cy - 64, w: 104, h: 80 }]).length === roomTraps.length;
+      if (!safeFromTraps) continue;
+      const hasSaw = roomSaws.some((saw) => {
+        const ex = saw.endX ?? saw.x;
+        const ey = saw.endY ?? saw.y;
+        return (
+          cx + 52 > Math.min(saw.x, ex) - saw.radius &&
+          cx - 52 < Math.max(saw.x, ex) + saw.radius &&
+          cy + 16 > Math.min(saw.y, ey) - saw.radius &&
+          cy - 64 < Math.max(saw.y, ey) + saw.radius
+        );
+      });
+      if (hasSaw) continue;
+      const d = Math.abs(cx - targetX) + (p.oneWay ? 90 : 0);
+      if (d < bestDist) {
+        bestDist = d;
+        chosenPlat = p;
+      }
+    }
+    const fallbackSpawn = !chosenPlat ? getSafeRoomTeleportSpawn(room) : null;
+    if (fallbackSpawn) {
+      chosenPlat = room.platforms.find(
+        (p) =>
+          !p.bounce &&
+          fallbackSpawn.x >= p.x + 12 &&
+          fallbackSpawn.x <= p.x + p.w - 12 &&
+          Math.abs(p.y - fallbackSpawn.y) <= 18
+      );
+    }
+    const cx = fallbackSpawn
+      ? Math.round(fallbackSpawn.x)
+      : chosenPlat
+        ? Math.round(Math.max(chosenPlat.x + 38, Math.min(chosenPlat.x + chosenPlat.w - 38, targetX)))
+        : Math.round(room.width * 0.5);
+    const cy = fallbackSpawn
+      ? Math.round(fallbackSpawn.y)
+      : chosenPlat
+        ? Math.round(chosenPlat.y)
+        : room.height - 48;
+    const isElite = room.kind === 'elite';
+    const depth = floorMapRef.current.floorDepth;
+    if (isElite) {
+      const wRarity = rollProgressChestRarity(depth, 'elite');
+      const gRarity = rollProgressChestRarity(depth, 'elite');
+      const platMinX = chosenPlat ? chosenPlat.x + 22 : 80;
+      const platMaxX = chosenPlat ? chosenPlat.x + chosenPlat.w - 22 : room.width - 80;
+      const halfSpan = Math.min(24, Math.max(16, Math.floor((platMaxX - platMinX) * 0.45)));
+      const midX = Math.round(Math.max(platMinX + halfSpan, Math.min(platMaxX - halfSpan, cx)));
+      const leftX = midX - halfSpan;
+      const rightX = midX + halfSpan;
+      const weaponChest: DungeonChest = {
+        id: `clear_chest_w_${room.id}`,
+        x: leftX,
+        y: cy,
+        tier: rarityToLegacyChestTier(wRarity),
+        kind: 'weapon',
+        rarity: wRarity,
+        label: formatChestLabel('weapon', wRarity, '精英'),
+      };
+      const goldChest: DungeonChest = {
+        id: `clear_chest_g_${room.id}`,
+        x: rightX,
+        y: cy,
+        tier: rarityToLegacyChestTier(gRarity),
+        kind: 'gold',
+        rarity: gRarity,
+        label: formatChestLabel('gold', gRarity, '精英'),
+      };
+      sim.clearChestsByRoom[room.id] = {
+        chest: weaponChest,
+        isElite: true,
+        opened: false,
+        secondChest: goldChest,
+        secondOpened: false,
+      };
+      syncUnopenedChestRooms();
+      soundEngine.playSecretUnlock();
+      spawnRing(leftX, cy - 16, 56, '#c084fc', 380);
+      spawnRing(rightX, cy - 16, 56, '#facc15', 380);
+      spawnRainbowConfetti(midX, cy - 22, 30, 4.0);
+      spawnText(midX, cy - 44, '精英双宝箱已降临!', '#fef08a', true);
+      showLootBanner(
+        '精英房肃清！武器箱 + 金币箱双双降临',
+        '左侧为本职业武器箱（按稀有度阶梯概率出货），右侧为金币宝箱（稀有度越高金币越丰厚）！'
+      );
+    } else {
+      const gRarity = rollProgressChestRarity(depth, 'combat');
+      const goldChest: DungeonChest = {
+        id: `clear_chest_${room.id}`,
+        x: cx,
+        y: cy,
+        tier: rarityToLegacyChestTier(gRarity),
+        kind: 'gold',
+        rarity: gRarity,
+        label: formatChestLabel('gold', gRarity, '肃清'),
+      };
+      sim.clearChestsByRoom[room.id] = { chest: goldChest, isElite: false, opened: false };
+      syncUnopenedChestRooms();
+      soundEngine.playSecretUnlock();
+      spawnRing(cx, cy - 16, 58, '#facc15', 380);
+      spawnRainbowConfetti(cx, cy - 20, 22, 3.6);
+      spawnText(cx, cy - 42, '肃清金币箱已出现!', '#fef08a', true);
+      showLootBanner(
+        '区域肃清！金币宝箱已出现',
+        '跟着屏幕边缘的宝箱箭头前往开启，稀有度越高开出的金币越丰厚！'
+      );
+    }
+
+    // Elite & Boss clears trigger a 3-choice Roguelike Relic Synergy Draft + Town Honey Coins!
+    if (isElite || room.kind === 'boss') {
+      const bRules = getBindingRules();
+      const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+      const baseHoney = (room.kind === 'boss' ? 42 : 20) + (rb.hasHoneyBonus ? 12 : 0);
+      const honeyReward = Math.round(baseHoney * bRules.honeyMult);
+      persistRunFnRef.current(false);
+      const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+      if (credit.ok) {
+        spawnText(
+          sim.px,
+          sim.py - 54,
+          `+${credit.appliedDelta} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+          '#fde047',
+          true
+        );
+      } else {
+        spawnText(sim.px, sim.py - 54, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+        showLootBanner('存档写入失败', '浏览器存储受限，本次全镇蜜罐币奖励未能写入钱包存档。');
+      }
+      if (bRules.noRelics) {
+        sim.gold += 30;
+        spawnText(sim.px, sim.py - 36, '无符之锁：遗物已封印 (+30G)', '#c084fc');
+      } else {
+        const choices = rollRelicChoices(ownedRelicsRef.current, 3);
+        if (choices.length > 0) {
+          clearAllInputsRef.current();
+          relicDraftRef.current = choices;
+          setRelicDraftChoices(choices);
+        }
+      }
+    }
+  };
+
   const enterRoom = (
     nextId: string,
     spawnX: number,
@@ -4169,6 +4328,29 @@ export function HollowDungeonGame({
       for (const prevEn of sim.enemies) {
         if (prevEn.hp > 0) {
           sim.enemyRemainingHp[prevEn.id] = prevEn.hp;
+        }
+      }
+      const prevRoom = !mapOverride ? map.rooms[sim.roomId] : undefined;
+      if (
+        prevRoom &&
+        sim.enemies.length > 0 &&
+        sim.enemies.every((e) => e.hp <= 0) &&
+        !sim.clearedCombatRooms.has(prevRoom.id)
+      ) {
+        sim.clearedCombatRooms.add(prevRoom.id);
+        if (
+          (prevRoom.kind === 'combat' || prevRoom.kind === 'elite') &&
+          !sim.clearChestsByRoom[prevRoom.id] &&
+          !endlessTowerRef.current.active &&
+          !bossRushRef.current.active &&
+          !hallOfGodsRef.current.active &&
+          !trainingModeRef.current &&
+          !isParkourModeRef.current
+        ) {
+          const lastDead = sim.enemies[sim.enemies.length - 1];
+          const lastDeadX =
+            lastDead && Number.isFinite(lastDead.x) ? lastDead.x : prevRoom.width * 0.5;
+          spawnRoomClearChest(prevRoom, lastDeadX);
         }
       }
     }
@@ -4385,6 +4567,22 @@ export function HollowDungeonGame({
           }
           return e;
         });
+      if (
+        (def.kind === 'combat' || def.kind === 'elite') &&
+        spawned.length > 0 &&
+        sim.enemies.length === 0 &&
+        !sim.clearedCombatRooms.has(def.id) &&
+        !endlessTowerRef.current.active &&
+        !bossRushRef.current.active &&
+        !hallOfGodsRef.current.active &&
+        !trainingModeRef.current &&
+        !isParkourModeRef.current
+      ) {
+        sim.clearedCombatRooms.add(def.id);
+        if (!sim.clearChestsByRoom[def.id]) {
+          spawnRoomClearChest(def, def.width * 0.5);
+        }
+      }
     }
 
     // Track single-boss encounter start time for accurate Hall of Gods bestTimeMs
@@ -4918,9 +5116,7 @@ export function HollowDungeonGame({
               : '继续你的地牢肉鸽冒险！',
         accentHex: shouldGrantReward ? '#facc15' : '#38bdf8',
         onSwap: () => {
-          if (persisted) {
-            resumeSavedRoguelikeRun();
-          } else {
+          if (!persisted || !resumeSavedRoguelikeRun()) {
             startNewRoguelikeRun(targetCls);
           }
           const curSim = simRef.current;
@@ -5041,6 +5237,8 @@ export function HollowDungeonGame({
       trainingModeRef.current ||
       bossRushRef.current.active ||
       hallOfGodsRef.current.active ||
+      hallOfGodsOpenRef.current ||
+      floorMapRef.current.floorCode === '众神殿堂' ||
       endlessTowerRef.current.active ||
       runVictoryClearedRef.current
     ) {
@@ -5232,379 +5430,507 @@ export function HollowDungeonGame({
   };
   persistRunFnRef.current = persistCurrentRoguelikeRun;
 
-  const resumeSavedRoguelikeRun = () => {
+  const resumeSavedRoguelikeRun = (): boolean => {
     const persisted = readPersistedRoguelikeRun();
     if (!persisted) {
       clearPersistedRoguelikeRun();
       setSavedRunSummary(null);
-      return;
+      return false;
     }
 
-    const clsId = persisted.classId;
-    const cls = getFurryClassDef(clsId);
-    const fallbackBiomes = rollRunBiomes();
-    const resolveStageBiome = (st: DungeonStage): BiomeDef => {
-      const bid = persisted.runBiomeIds?.[st];
-      return bid && VALID_BIOME_ID_SET.has(bid) ? getBiomeById(bid) : fallbackBiomes[st];
-    };
-    runBiomesRef.current = {
-      1: resolveStageBiome(1),
-      2: resolveStageBiome(2),
-      3: resolveStageBiome(3),
-    };
-    const restoredBiome = VALID_BIOME_ID_SET.has(persisted.biomeId)
-      ? getBiomeById(persisted.biomeId)
-      : runBiomesRef.current[persisted.stage];
-    const isVictoryHallSave =
-      persisted.summary?.floorLabel === '3-6' || persisted.roomId === 'victory_hall_3_6';
-    const restoredMap = isVictoryHallSave
-      ? generateVictoryHallFloor(restoredBiome)
-      : generateFloorMap(
-          persisted.stage,
-          persisted.subFloor,
-          persisted.floorSeed,
-          restoredBiome
-        );
+    try {
+      const clsId = persisted.classId;
+      const cls = getFurryClassDef(clsId);
+      const fallbackBiomes = rollRunBiomes();
+      const resolveStageBiome = (st: DungeonStage): BiomeDef => {
+        const bid = persisted.runBiomeIds?.[st];
+        return bid && VALID_BIOME_ID_SET.has(bid) ? getBiomeById(bid) : fallbackBiomes[st];
+      };
+      runBiomesRef.current = {
+        1: resolveStageBiome(1),
+        2: resolveStageBiome(2),
+        3: resolveStageBiome(3),
+      };
+      const restoredBiome = VALID_BIOME_ID_SET.has(persisted.biomeId)
+        ? getBiomeById(persisted.biomeId)
+        : runBiomesRef.current[persisted.stage];
+      const isVictoryHallSave =
+        persisted.summary?.floorLabel === '3-6' || persisted.roomId === 'victory_hall_3_6';
+      const restoredMap = isVictoryHallSave
+        ? generateVictoryHallFloor(restoredBiome)
+        : generateFloorMap(
+            persisted.stage,
+            persisted.subFloor,
+            persisted.floorSeed,
+            restoredBiome
+          );
 
-    const targetRoom =
-      restoredMap.rooms[persisted.roomId] ?? restoredMap.rooms[restoredMap.startRoomId];
-    const restoredProg: FloorProgress = {
-      visited:
-        Array.isArray(persisted.floorProgress?.visited) &&
-        persisted.floorProgress.visited.length > 0
-          ? [...persisted.floorProgress.visited]
-          : [targetRoom.id],
-      openedChests: Array.isArray(persisted.floorProgress?.openedChests)
-        ? [...persisted.floorProgress.openedChests]
-        : [],
-      usedEvents: Array.isArray(persisted.floorProgress?.usedEvents)
-        ? [...persisted.floorProgress.usedEvents]
-        : [],
-      cutscenesSeen: Array.isArray(persisted.floorProgress?.cutscenesSeen)
-        ? [...persisted.floorProgress.cutscenesSeen]
-        : [],
-      clearedBossRooms: Array.isArray(persisted.floorProgress?.clearedBossRooms)
-        ? [...persisted.floorProgress.clearedBossRooms]
-        : [],
-    };
-    const clearedSet = new Set<string>(
-      Array.isArray(persisted.clearedCombatRooms) ? persisted.clearedCombatRooms : []
-    );
-
-    // Guarantee safe ground spawn: never spawn inside spikes, sawblades, traps, or uncleared enemy packs!
-    const roomIsSafeOrCleared =
-      targetRoom.kind === 'start' ||
-      targetRoom.kind === 'treasure' ||
-      targetRoom.kind === 'event' ||
-      targetRoom.kind === 'portal' ||
-      clearedSet.has(targetRoom.id) ||
-      (targetRoom.kind === 'boss' && restoredProg.clearedBossRooms.includes(targetRoom.id));
-    const isPointSafeOnFloor = (rm: RoguelikeRoomDef, x: number, y: number): boolean => {
-      const onSolid = rm.platforms.some(
-        (p) => !p.bounce && x >= p.x + 14 && x <= p.x + p.w - 14 && Math.abs(p.y - y) <= 16
+      const targetRoom =
+        restoredMap.rooms[persisted.roomId] ?? restoredMap.rooms[restoredMap.startRoomId];
+      const restoredProg: FloorProgress = {
+        visited:
+          Array.isArray(persisted.floorProgress?.visited) &&
+          persisted.floorProgress.visited.length > 0
+            ? [...persisted.floorProgress.visited]
+            : [targetRoom.id],
+        openedChests: Array.isArray(persisted.floorProgress?.openedChests)
+          ? [...persisted.floorProgress.openedChests]
+          : [],
+        usedEvents: Array.isArray(persisted.floorProgress?.usedEvents)
+          ? [...persisted.floorProgress.usedEvents]
+          : [],
+        cutscenesSeen: Array.isArray(persisted.floorProgress?.cutscenesSeen)
+          ? [...persisted.floorProgress.cutscenesSeen]
+          : [],
+        clearedBossRooms: Array.isArray(persisted.floorProgress?.clearedBossRooms)
+          ? [...persisted.floorProgress.clearedBossRooms]
+          : [],
+      };
+      const clearedSet = new Set<string>(
+        Array.isArray(persisted.clearedCombatRooms) ? persisted.clearedCombatRooms : []
       );
-      if (!onSolid) return false;
-      for (const sp of rm.spikes) {
-        if (x + 26 > sp.x && x - 26 < sp.x + sp.w && y + 12 > sp.y - 28 && y - 38 < sp.y + sp.h) {
-          return false;
+
+      // Guarantee safe ground spawn: never spawn inside spikes, sawblades, traps, or uncleared enemy packs!
+      const roomIsSafeOrCleared =
+        targetRoom.kind === 'start' ||
+        targetRoom.kind === 'treasure' ||
+        targetRoom.kind === 'event' ||
+        targetRoom.kind === 'portal' ||
+        clearedSet.has(targetRoom.id) ||
+        (targetRoom.kind === 'boss' && restoredProg.clearedBossRooms.includes(targetRoom.id));
+      const isPointSafeOnFloor = (rm: RoguelikeRoomDef, x: number, y: number): boolean => {
+        const onSolid = rm.platforms.some(
+          (p) => !p.bounce && x >= p.x + 14 && x <= p.x + p.w - 14 && Math.abs(p.y - y) <= 16
+        );
+        if (!onSolid) return false;
+        for (const sp of rm.spikes) {
+          if (x + 26 > sp.x && x - 26 < sp.x + sp.w && y + 12 > sp.y - 28 && y - 38 < sp.y + sp.h) {
+            return false;
+          }
+        }
+        for (const saw of rm.sawblades) {
+          const ex = saw.endX ?? saw.x;
+          const ey = saw.endY ?? saw.y;
+          if (
+            x + 30 > Math.min(saw.x, ex) - saw.radius &&
+            x - 30 < Math.max(saw.x, ex) + saw.radius &&
+            y + 12 > Math.min(saw.y, ey) - saw.radius &&
+            y - 38 < Math.max(saw.y, ey) + saw.radius
+          ) {
+            return false;
+          }
+        }
+        return true;
+      };
+
+      let spawnPt = getSafeRoomTeleportSpawn(targetRoom);
+      if (roomIsSafeOrCleared && Number.isFinite(persisted.px) && Number.isFinite(persisted.py)) {
+        const cand = findSafeRoomPoint(targetRoom, persisted.px, persisted.py);
+        if (isPointSafeOnFloor(targetRoom, cand.x, cand.y)) {
+          spawnPt = cand;
         }
       }
-      for (const saw of rm.sawblades) {
-        const ex = saw.endX ?? saw.x;
-        const ey = saw.endY ?? saw.y;
-        if (
-          x + 30 > Math.min(saw.x, ex) - saw.radius &&
-          x - 30 < Math.max(saw.x, ex) + saw.radius &&
-          y + 12 > Math.min(saw.y, ey) - saw.radius &&
-          y - 38 < Math.max(saw.y, ey) + saw.radius
-        ) {
-          return false;
+
+      const validInv = (Array.isArray(persisted.inventory) ? persisted.inventory : []).filter(
+        (id): id is FurryWeaponId => typeof id === 'string' && VALID_WEAPON_ID_SET.has(id)
+      );
+      const restoredInv: FurryWeaponId[] =
+        validInv.length > 0
+          ? validInv
+          : cls.secondaryStarterWeaponId
+          ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
+          : [cls.starterWeaponId];
+      const restoredSlot = Math.max(
+        0,
+        Math.min(restoredInv.length - 1, Math.floor(Number(persisted.activeSlot) || 0))
+      );
+      const restoredTrials = (
+        Array.isArray(persisted.trialWeaponIds) ? persisted.trialWeaponIds : []
+      ).filter((id): id is FurryWeaponId => typeof id === 'string' && VALID_WEAPON_ID_SET.has(id));
+      const restoredRelics: DungeonRelicId[] = Array.isArray(persisted.ownedRelics)
+        ? persisted.ownedRelics.filter((rid) => Boolean(getRelicDef(rid)))
+        : [];
+      const rawTalents =
+        persisted.talents && typeof persisted.talents === 'object'
+          ? (persisted.talents as Partial<Record<TalentKey, unknown>>)
+          : {};
+      const restoredTalents: RunTalents = { ...INITIAL_RUN_TALENTS };
+      for (const k of Object.keys(INITIAL_RUN_TALENTS) as TalentKey[]) {
+        const rawVal = rawTalents[k];
+        const n =
+          typeof rawVal === 'number'
+            ? rawVal
+            : typeof rawVal === 'string' && rawVal.trim() !== ''
+              ? Number(rawVal)
+              : NaN;
+        restoredTalents[k] = Number.isFinite(n)
+          ? Math.max(0, Math.min(getTalentMaxLevel(k), Math.floor(n)))
+          : INITIAL_RUN_TALENTS[k];
+      }
+      const restoredUpgrades: Record<string, number> = {};
+      if (persisted.weaponUpgrades && typeof persisted.weaponUpgrades === 'object') {
+        for (const [wid, rawLv] of Object.entries(persisted.weaponUpgrades as Record<string, unknown>)) {
+          if (!VALID_WEAPON_ID_SET.has(wid)) continue;
+          const n =
+            typeof rawLv === 'number'
+              ? rawLv
+              : typeof rawLv === 'string' && rawLv.trim() !== ''
+                ? Number(rawLv)
+                : NaN;
+          if (Number.isFinite(n) && n >= 0) {
+            restoredUpgrades[wid] = Math.floor(n);
+          }
         }
       }
-      return true;
-    };
 
-    let spawnPt = getSafeRoomTeleportSpawn(targetRoom);
-    if (roomIsSafeOrCleared && Number.isFinite(persisted.px) && Number.isFinite(persisted.py)) {
-      const cand = findSafeRoomPoint(targetRoom, persisted.px, persisted.py);
-      if (isPointSafeOnFloor(targetRoom, cand.x, cand.y)) {
-        spawnPt = cand;
+      runVictoryClearedRef.current = false;
+      setIsParkourMode(false);
+      isParkourModeRef.current = false;
+      setTrainingMode(false);
+      trainingModeRef.current = false;
+      setTrainingPickerOpen(false);
+      trainingPickerOpenRef.current = false;
+      dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
+      setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
+      bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
+      hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
+      bossRushClearedRef.current = false;
+      setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+      setBossPostDraft(null);
+      resetEndlessTower();
+      savedRunRef.current = null;
+      setSavedFloorCode(null);
+      setRelicDraftChoices(null);
+      relicDraftRef.current = null;
+      phoenixUsedRef.current = Boolean(persisted.phoenixUsed);
+      parkourRewardClaimedFloorCodeRef.current =
+        typeof persisted.parkourRewardClaimedFloorCode === 'string' &&
+        persisted.parkourRewardClaimedFloorCode.trim().length > 0
+          ? persisted.parkourRewardClaimedFloorCode.trim()
+          : null;
+
+      const restoredBindings = normalizeBindings(persisted.activeBindings);
+      setActiveBindings(restoredBindings);
+      activeBindingsRef.current = restoredBindings;
+      const restoredBindRules = resolveBindingRules(restoredBindings);
+
+      setOwnedRelics(restoredBindRules.noRelics ? [] : restoredRelics);
+      ownedRelicsRef.current = restoredBindRules.noRelics ? [] : restoredRelics;
+      setTrialWeaponIds(restoredTrials);
+      trialWeaponIdsRef.current = restoredTrials;
+      setSelectedClass(clsId);
+      classRef.current = clsId;
+      showClassSelectRef.current = false;
+      setInventory(restoredInv);
+      inventoryRef.current = restoredInv;
+      setWeaponUpgrades(restoredBindRules.lockStarterWeapon ? {} : restoredUpgrades);
+      upgradesRef.current = restoredBindRules.lockStarterWeapon ? {} : restoredUpgrades;
+      setTalents(restoredTalents);
+      talentsRef.current = restoredTalents;
+      setActiveSlot(restoredSlot);
+      activeSlotRef.current = restoredSlot;
+      setFloorMap(restoredMap);
+      floorMapRef.current = restoredMap;
+      setFloorProgress(restoredProg);
+      floorProgressRef.current = restoredProg;
+      setShowInstructor(false);
+      setPopup(null);
+      setLootToast(null);
+      setMapExpanded(false);
+
+      const sim = simRef.current;
+      resetTransientFloorAndRunState(sim);
+      const clampFinite = (
+        raw: unknown,
+        min: number,
+        max: number,
+        fallback: number
+      ): number => {
+        if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') {
+          return fallback;
+        }
+        const n = Number(raw);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+      };
+      const restoredBonuses: ActiveRunBonuses = persisted.runBonuses
+        ? {
+            mealName:
+              typeof persisted.runBonuses.mealName === 'string'
+                ? persisted.runBonuses.mealName
+                : null,
+            bonusMaxHp: Math.round(clampFinite(persisted.runBonuses.bonusMaxHp, 0, 6, 0)),
+            bonusCritChance: clampFinite(persisted.runBonuses.bonusCritChance, 0, 0.75, 0),
+            bonusDamageMult: clampFinite(persisted.runBonuses.bonusDamageMult, 0.5, 5, 1),
+            bonusShields: Math.round(clampFinite(persisted.runBonuses.bonusShields, 0, 6, 0)),
+            bonusGoldMult: clampFinite(persisted.runBonuses.bonusGoldMult, 0.5, 5, 1),
+            bonusDashCdMult: clampFinite(persisted.runBonuses.bonusDashCdMult, 0.3, 2, 1),
+            bonusMoveSpeedMult: clampFinite(persisted.runBonuses.bonusMoveSpeedMult, 0.5, 2, 1),
+          }
+        : { ...DEFAULT_RUN_BONUSES };
+      runBonusesRef.current = restoredBonuses;
+      const hpUpper = restoredBindRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
+      const safeMaxHp = Math.max(1, Math.min(hpUpper, Math.round(persisted.maxHp || 6)));
+      const safeHp = Math.max(1, Math.min(safeMaxHp, Math.round(persisted.hp || safeMaxHp)));
+      sim.maxHp = safeMaxHp;
+      sim.hp = safeHp;
+      sim.shieldCharges = restoredBindRules.isRadiant
+        ? 0
+        : Math.max(0, Math.min(6, Math.round(Number(persisted.shieldCharges) || 0)));
+      sim.soul = Math.max(0, Math.min(restoredBindRules.maxSoulCap, Number(persisted.soul) || 0));
+      sim.gold = Math.round(clampFinite(persisted.gold, 0, 999999, 0));
+      sim.maxSummonSlots = Math.max(2, Math.min(MAX_SUMMON_SLOTS, persisted.maxSummonSlots || 2));
+      sim.minionTrackRange = Math.max(210, persisted.minionTrackRange || 210);
+      sim.whipSpeedBuffMs = 0;
+      sim.whipCritBonusMs = 0;
+      sim.whipCritBonus = 0;
+      sim.critChance = Math.max(0.05, Math.min(0.85, Number(persisted.critChance) || 0.08));
+      sim.totalChestsOpened = Math.max(0, persisted.totalChestsOpened || 0);
+      sim.runElapsedMs = Math.max(0, Number(persisted.runElapsedMs) || 0);
+      sim.enemiesDefeated = Math.max(0, Math.round(Number(persisted.enemiesDefeated) || 0));
+      sim.maxCombo = Math.max(0, Math.round(Number(persisted.maxCombo) || 0));
+      sim.totalRoomsVisited = Math.max(
+        restoredProg.visited.length,
+        Math.round(Number(persisted.totalRoomsVisited) || restoredProg.visited.length || 1)
+      );
+      sim.comboCount = 0;
+      sim.comboTimerMs = 0;
+      sim.comboRankPopSeq = 0;
+      sim.comboMilestoneReached = 0;
+      sim.comboCallout = null;
+      sim.bossPhaseCutIn = null;
+      sim.secretBanner = null;
+      sim.synergyBanner = null;
+      sim.impactFlashRings = [];
+      sim.clearedCombatRooms = clearedSet;
+      sim.killedEnemyIds = new Set(
+        Array.isArray(persisted.killedEnemyIds) ? persisted.killedEnemyIds : []
+      );
+      sim.enemyRemainingHp = {};
+      if (persisted.enemyRemainingHp && typeof persisted.enemyRemainingHp === 'object') {
+        for (const [eid, rawHp] of Object.entries(persisted.enemyRemainingHp)) {
+          if (typeof rawHp === 'number' && Number.isFinite(rawHp) && rawHp > 0) {
+            sim.enemyRemainingHp[eid] = rawHp;
+          }
+        }
       }
-    }
-
-    const validInv = (Array.isArray(persisted.inventory) ? persisted.inventory : []).filter(
-      (id): id is FurryWeaponId => typeof id === 'string' && VALID_WEAPON_ID_SET.has(id)
-    );
-    const restoredInv: FurryWeaponId[] =
-      validInv.length > 0
-        ? validInv
-        : cls.secondaryStarterWeaponId
-        ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
-        : [cls.starterWeaponId];
-    const restoredSlot = Math.max(
-      0,
-      Math.min(restoredInv.length - 1, Math.floor(persisted.activeSlot || 0))
-    );
-    const restoredTrials = (
-      Array.isArray(persisted.trialWeaponIds) ? persisted.trialWeaponIds : []
-    ).filter((id): id is FurryWeaponId => typeof id === 'string' && VALID_WEAPON_ID_SET.has(id));
-    const restoredRelics: DungeonRelicId[] = Array.isArray(persisted.ownedRelics)
-      ? persisted.ownedRelics.filter((rid) => Boolean(getRelicDef(rid)))
-      : [];
-    const restoredTalents: RunTalents = {
-      ...INITIAL_RUN_TALENTS,
-      ...(persisted.talents ?? {}),
-    };
-    const restoredUpgrades: Record<string, number> = { ...(persisted.weaponUpgrades ?? {}) };
-
-    runVictoryClearedRef.current = false;
-    setIsParkourMode(false);
-    isParkourModeRef.current = false;
-    setTrainingMode(false);
-    trainingModeRef.current = false;
-    setTrainingPickerOpen(false);
-    trainingPickerOpenRef.current = false;
-    dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
-    setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
-    bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
-    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
-    bossRushClearedRef.current = false;
-    setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
-    setBossPostDraft(null);
-    resetEndlessTower();
-    savedRunRef.current = null;
-    setSavedFloorCode(null);
-    setRelicDraftChoices(null);
-    relicDraftRef.current = null;
-    phoenixUsedRef.current = Boolean(persisted.phoenixUsed);
-    parkourRewardClaimedFloorCodeRef.current =
-      typeof persisted.parkourRewardClaimedFloorCode === 'string' &&
-      persisted.parkourRewardClaimedFloorCode.trim().length > 0
-        ? persisted.parkourRewardClaimedFloorCode.trim()
+      sim.brokenDestructibleIds = new Set(
+        Array.isArray(persisted.brokenDestructibleIds) ? persisted.brokenDestructibleIds : []
+      );
+      sim.claimedSecretWallRoomIds = new Set(
+        Array.isArray(persisted.claimedSecretWallRoomIds) ? persisted.claimedSecretWallRoomIds : []
+      );
+      sim.droppedWeaponsByRoom = {};
+      if (
+        persisted.droppedWeaponsByRoom &&
+        typeof persisted.droppedWeaponsByRoom === 'object'
+      ) {
+        for (const [rid, list] of Object.entries(persisted.droppedWeaponsByRoom)) {
+          if (!Array.isArray(list)) continue;
+          const safeDrops: DroppedWeapon[] = [];
+          for (const d of list) {
+            if (
+              !d ||
+              typeof d !== 'object' ||
+              typeof d.weaponId !== 'string' ||
+              !VALID_WEAPON_ID_SET.has(d.weaponId)
+            ) {
+              continue;
+            }
+            safeDrops.push({
+              id: typeof d.id === 'string' && d.id ? d.id : `drop_${nextEntityUid++}`,
+              weaponId: d.weaponId,
+              forgeLv:
+                typeof d.forgeLv === 'number' && Number.isFinite(d.forgeLv) && d.forgeLv >= 0
+                  ? Math.floor(d.forgeLv)
+                  : 0,
+              x: typeof d.x === 'number' && Number.isFinite(d.x) ? d.x : spawnPt.x,
+              y: typeof d.y === 'number' && Number.isFinite(d.y) ? d.y : spawnPt.y,
+              vx: typeof d.vx === 'number' && Number.isFinite(d.vx) ? d.vx : 0,
+              vy: typeof d.vy === 'number' && Number.isFinite(d.vy) ? d.vy : 0,
+            });
+          }
+          sim.droppedWeaponsByRoom[rid] = safeDrops;
+        }
+      }
+      sim.clearChestsByRoom = {};
+      if (persisted.clearChestsByRoom && typeof persisted.clearChestsByRoom === 'object') {
+        const isValidChestObj = (c: unknown): c is DungeonChest => {
+          if (!c || typeof c !== 'object') return false;
+          const obj = c as Record<string, unknown>;
+          return (
+            typeof obj.id === 'string' &&
+            typeof obj.x === 'number' &&
+            Number.isFinite(obj.x) &&
+            typeof obj.y === 'number' &&
+            Number.isFinite(obj.y)
+          );
+        };
+        for (const [rid, entry] of Object.entries(persisted.clearChestsByRoom)) {
+          if (!entry || typeof entry !== 'object' || !isValidChestObj(entry.chest)) continue;
+          sim.clearChestsByRoom[rid] = {
+            chest: { ...entry.chest },
+            isElite: Boolean(entry.isElite),
+            opened: Boolean(entry.opened),
+            secondChest: isValidChestObj(entry.secondChest)
+              ? { ...entry.secondChest }
+              : undefined,
+            secondOpened:
+              entry.secondOpened !== undefined ? Boolean(entry.secondOpened) : undefined,
+          };
+        }
+      }
+      sim.pedestalOffersByRoom = {};
+      if (persisted.pedestalOffersByRoom && typeof persisted.pedestalOffersByRoom === 'object') {
+        for (const [rid, entry] of Object.entries(persisted.pedestalOffersByRoom)) {
+          if (!entry || typeof entry !== 'object' || !Array.isArray(entry.weaponIds)) continue;
+          const validIds = entry.weaponIds.filter(
+            (id): id is FurryWeaponId => typeof id === 'string' && VALID_WEAPON_ID_SET.has(id)
+          );
+          if (validIds.length > 0) {
+            sim.pedestalOffersByRoom[rid] = {
+              weaponIds: validIds,
+              claimed: Boolean(entry.claimed),
+            };
+          }
+        }
+      }
+      const hasPersistedCkRoom = Boolean(restoredMap.rooms[persisted.checkpointRoom]);
+      const ckRoom = hasPersistedCkRoom
+        ? persisted.checkpointRoom
+        : restoredMap.startRoomId;
+      const ckDef = restoredMap.rooms[ckRoom];
+      const ckSafe = getSafeRoomTeleportSpawn(ckDef);
+      const ckPt =
+        hasPersistedCkRoom &&
+        Number.isFinite(persisted.checkpointX) &&
+        Number.isFinite(persisted.checkpointY)
+          ? findSafeRoomPoint(ckDef, persisted.checkpointX, persisted.checkpointY)
+          : ckSafe;
+      sim.checkpointRoom = ckRoom;
+      sim.checkpointX = ckPt.x;
+      sim.checkpointY = ckPt.y;
+      sim.hiredMercenary = persisted.hasHiredMercenary
+        ? {
+            x: spawnPt.x - 28,
+            y: spawnPt.y,
+            vx: 0,
+            vy: 0,
+            facing: 1,
+            attackCdMs: 0,
+            swingMs: 0,
+          }
         : null;
 
-    const restoredBindings = normalizeBindings(persisted.activeBindings);
-    setActiveBindings(restoredBindings);
-    activeBindingsRef.current = restoredBindings;
-    const restoredBindRules = resolveBindingRules(restoredBindings);
+      const nowPerf = performance.now();
+      const rawMinions = Array.isArray(persisted.minions) ? persisted.minions : [];
+      sim.minions = rawMinions
+        .filter(
+          (ms): ms is PersistedMinionSnapshot =>
+            Boolean(ms) &&
+            typeof ms === 'object' &&
+            typeof ms.kind === 'string' &&
+            ms.kind.length > 0
+        )
+        .map((ms) => {
+          const mUid = nextEntityUid++;
+          const safeSlotCost =
+            typeof ms.slotCost === 'number' && Number.isFinite(ms.slotCost) && ms.slotCost >= 1
+              ? Math.floor(ms.slotCost)
+              : 1;
+          const safeDamage =
+            typeof ms.damage === 'number' && Number.isFinite(ms.damage) && ms.damage >= 1
+              ? ms.damage
+              : 2;
+          const rawSegCount =
+            typeof ms.segmentCount === 'number' && Number.isFinite(ms.segmentCount)
+              ? Math.floor(ms.segmentCount)
+              : safeSlotCost;
+          const segCount =
+            ms.kind === 'stardustDragon' ? Math.min(10, Math.max(2, rawSegCount)) : undefined;
+          return {
+            id: `m_${mUid}`,
+            kind: ms.kind,
+            x: spawnPt.x - 20,
+            y: spawnPt.y - 26,
+            vx: 0,
+            vy: 0,
+            angle: 0,
+            slotCost: safeSlotCost,
+            damage: safeDamage,
+            attackCdMs: 0,
+            state: 'idle',
+            dashTimerMs: 0,
+            segmentCount: segCount,
+            segments: segCount
+              ? Array.from({ length: segCount }, (_, idx) => ({
+                  x: spawnPt.x - 20 - idx * 10,
+                  y: spawnPt.y - 26,
+                }))
+              : undefined,
+            trail: [],
+            hueOffset: mUid,
+            colorA: typeof ms.colorA === 'string' ? ms.colorA : undefined,
+            colorB: typeof ms.colorB === 'string' ? ms.colorB : undefined,
+            burn: typeof ms.burn === 'boolean' ? ms.burn : undefined,
+            speciesSkin: typeof ms.speciesSkin === 'string' ? ms.speciesSkin : undefined,
+            weaponId:
+              typeof ms.weaponId === 'string' && VALID_WEAPON_ID_SET.has(ms.weaponId)
+                ? ms.weaponId
+                : undefined,
+            hitUntilMap: ms.kind === 'stardustDragon' ? new Map() : undefined,
+            createdAt: nowPerf,
+          };
+        });
 
-    setOwnedRelics(restoredBindRules.noRelics ? [] : restoredRelics);
-    ownedRelicsRef.current = restoredBindRules.noRelics ? [] : restoredRelics;
-    setTrialWeaponIds(restoredTrials);
-    trialWeaponIdsRef.current = restoredTrials;
-    setSelectedClass(clsId);
-    classRef.current = clsId;
-    showClassSelectRef.current = false;
-    setInventory(restoredInv);
-    inventoryRef.current = restoredInv;
-    setWeaponUpgrades(restoredBindRules.lockStarterWeapon ? {} : restoredUpgrades);
-    upgradesRef.current = restoredBindRules.lockStarterWeapon ? {} : restoredUpgrades;
-    setTalents(restoredTalents);
-    talentsRef.current = restoredTalents;
-    setActiveSlot(restoredSlot);
-    activeSlotRef.current = restoredSlot;
-    setFloorMap(restoredMap);
-    floorMapRef.current = restoredMap;
-    setFloorProgress(restoredProg);
-    floorProgressRef.current = restoredProg;
-    setShowInstructor(false);
-    setPopup(null);
-    setLootToast(null);
-    setMapExpanded(false);
+      clearAllInputs();
+      sim.arrivalBeamMs = 520;
+      syncUnopenedChestRooms();
 
-    const sim = simRef.current;
-    resetTransientFloorAndRunState(sim);
-    const clampFinite = (
-      raw: unknown,
-      min: number,
-      max: number,
-      fallback: number
-    ): number => {
-      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') {
-        return fallback;
-      }
-      const n = Number(raw);
-      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
-    };
-    const restoredBonuses: ActiveRunBonuses = persisted.runBonuses
-      ? {
-          mealName:
-            typeof persisted.runBonuses.mealName === 'string'
-              ? persisted.runBonuses.mealName
-              : null,
-          bonusMaxHp: Math.round(clampFinite(persisted.runBonuses.bonusMaxHp, 0, 6, 0)),
-          bonusCritChance: clampFinite(persisted.runBonuses.bonusCritChance, 0, 0.75, 0),
-          bonusDamageMult: clampFinite(persisted.runBonuses.bonusDamageMult, 0.5, 5, 1),
-          bonusShields: Math.round(clampFinite(persisted.runBonuses.bonusShields, 0, 6, 0)),
-          bonusGoldMult: clampFinite(persisted.runBonuses.bonusGoldMult, 0.5, 5, 1),
-          bonusDashCdMult: clampFinite(persisted.runBonuses.bonusDashCdMult, 0.3, 2, 1),
-          bonusMoveSpeedMult: clampFinite(persisted.runBonuses.bonusMoveSpeedMult, 0.5, 2, 1),
-        }
-      : { ...DEFAULT_RUN_BONUSES };
-    runBonusesRef.current = restoredBonuses;
-    const hpUpper = restoredBindRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
-    const safeMaxHp = Math.max(1, Math.min(hpUpper, Math.round(persisted.maxHp || 6)));
-    const safeHp = Math.max(1, Math.min(safeMaxHp, Math.round(persisted.hp || safeMaxHp)));
-    sim.maxHp = safeMaxHp;
-    sim.hp = safeHp;
-    sim.shieldCharges = restoredBindRules.isRadiant
-      ? 0
-      : Math.max(0, Math.min(6, Math.round(Number(persisted.shieldCharges) || 0)));
-    sim.soul = Math.max(0, Math.min(restoredBindRules.maxSoulCap, Number(persisted.soul) || 0));
-    sim.gold = Math.round(clampFinite(persisted.gold, 0, 999999, 0));
-    sim.maxSummonSlots = Math.max(2, Math.min(MAX_SUMMON_SLOTS, persisted.maxSummonSlots || 2));
-    sim.minionTrackRange = Math.max(210, persisted.minionTrackRange || 210);
-    sim.whipSpeedBuffMs = 0;
-    sim.whipCritBonusMs = 0;
-    sim.whipCritBonus = 0;
-    sim.critChance = Math.max(0.05, Math.min(0.85, Number(persisted.critChance) || 0.08));
-    sim.totalChestsOpened = Math.max(0, persisted.totalChestsOpened || 0);
-    sim.runElapsedMs = Math.max(0, Number(persisted.runElapsedMs) || 0);
-    sim.enemiesDefeated = Math.max(0, Math.round(Number(persisted.enemiesDefeated) || 0));
-    sim.maxCombo = Math.max(0, Math.round(Number(persisted.maxCombo) || 0));
-    sim.totalRoomsVisited = Math.max(
-      restoredProg.visited.length,
-      Math.round(Number(persisted.totalRoomsVisited) || restoredProg.visited.length || 1)
-    );
-    sim.comboCount = 0;
-    sim.comboTimerMs = 0;
-    sim.comboRankPopSeq = 0;
-    sim.comboMilestoneReached = 0;
-    sim.comboCallout = null;
-    sim.bossPhaseCutIn = null;
-    sim.secretBanner = null;
-    sim.synergyBanner = null;
-    sim.impactFlashRings = [];
-    sim.clearedCombatRooms = clearedSet;
-    sim.killedEnemyIds = new Set(
-      Array.isArray(persisted.killedEnemyIds) ? persisted.killedEnemyIds : []
-    );
-    sim.enemyRemainingHp = { ...(persisted.enemyRemainingHp ?? {}) };
-    sim.brokenDestructibleIds = new Set(
-      Array.isArray(persisted.brokenDestructibleIds) ? persisted.brokenDestructibleIds : []
-    );
-    sim.claimedSecretWallRoomIds = new Set(
-      Array.isArray(persisted.claimedSecretWallRoomIds) ? persisted.claimedSecretWallRoomIds : []
-    );
-    sim.droppedWeaponsByRoom = {};
-    for (const [rid, list] of Object.entries(persisted.droppedWeaponsByRoom ?? {})) {
-      sim.droppedWeaponsByRoom[rid] = list
-        .filter((d) => VALID_WEAPON_ID_SET.has(d.weaponId))
-        .map((d) => ({ ...d }));
-    }
-    sim.clearChestsByRoom = {};
-    for (const [rid, entry] of Object.entries(persisted.clearChestsByRoom ?? {})) {
-      sim.clearChestsByRoom[rid] = {
-        ...entry,
-        chest: { ...entry.chest },
-        secondChest: entry.secondChest ? { ...entry.secondChest } : undefined,
-        secondOpened: entry.secondOpened,
-      };
-    }
-    sim.pedestalOffersByRoom = {};
-    for (const [rid, entry] of Object.entries(persisted.pedestalOffersByRoom ?? {})) {
-      const validIds = (entry.weaponIds ?? []).filter((id): id is FurryWeaponId =>
-        VALID_WEAPON_ID_SET.has(id)
+      enterRoom(targetRoom.id, spawnPt.x, spawnPt.y, 0, 0, restoredMap, restoredProg);
+      setHud({
+        hp: sim.hp,
+        maxHp: sim.maxHp,
+        shields: sim.shieldCharges,
+        soul: Math.round(sim.soul),
+        gold: sim.gold,
+        bossHp: 0,
+        bossMaxHp: 0,
+        bossTitle: '',
+        bossCombatBadge: '',
+        bossPhase: 1,
+        bossShieldHp: 0,
+        bossShieldMaxHp: 0,
+        bossStaggered: false,
+        summonSlotsUsed: sim.minions.reduce((sum, m) => sum + m.slotCost, 0),
+        maxSummonSlots: sim.maxSummonSlots,
+        totalChests: sim.totalChestsOpened,
+        critPct: Math.min(100, Math.round((sim.critChance + runBonusesRef.current.bonusCritChance) * 100)),
+        combo: 0,
+        comboTimerPct: 0,
+        comboPopSeq: 0,
+      });
+      showLootBanner(
+        `已继续第 ${restoredMap.floorCode} 层冒险 · ${restoredMap.biome.name}`,
+        `${cls.name} · ${sim.hp}/${sim.maxHp} · ${sim.gold}G · ${restoredInv.length}把武器已完整恢复！`
       );
-      if (validIds.length > 0) {
-        sim.pedestalOffersByRoom[rid] = { weaponIds: validIds, claimed: Boolean(entry.claimed) };
-      }
+      return true;
+    } catch {
+      clearPersistedRoguelikeRun();
+      setSavedRunSummary(null);
+      setIsParkourMode(false);
+      isParkourModeRef.current = false;
+      setTrainingMode(false);
+      trainingModeRef.current = false;
+      setTrainingPickerOpen(false);
+      trainingPickerOpenRef.current = false;
+      bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
+      hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
+      setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+      resetEndlessTower();
+      showClassSelectRef.current = true;
+      setSelectedClass(null);
+      return false;
     }
-    const hasPersistedCkRoom = Boolean(restoredMap.rooms[persisted.checkpointRoom]);
-    const ckRoom = hasPersistedCkRoom
-      ? persisted.checkpointRoom
-      : restoredMap.startRoomId;
-    const ckDef = restoredMap.rooms[ckRoom];
-    const ckSafe = getSafeRoomTeleportSpawn(ckDef);
-    const ckPt =
-      hasPersistedCkRoom &&
-      Number.isFinite(persisted.checkpointX) &&
-      Number.isFinite(persisted.checkpointY)
-        ? findSafeRoomPoint(ckDef, persisted.checkpointX, persisted.checkpointY)
-        : ckSafe;
-    sim.checkpointRoom = ckRoom;
-    sim.checkpointX = ckPt.x;
-    sim.checkpointY = ckPt.y;
-    sim.hiredMercenary = persisted.hasHiredMercenary
-      ? {
-          x: spawnPt.x - 28,
-          y: spawnPt.y,
-          vx: 0,
-          vy: 0,
-          facing: 1,
-          attackCdMs: 0,
-          swingMs: 0,
-        }
-      : null;
-
-    const nowPerf = performance.now();
-    sim.minions = (Array.isArray(persisted.minions) ? persisted.minions : []).map((ms) => {
-      const mUid = nextEntityUid++;
-      const segCount =
-        ms.kind === 'stardustDragon' ? Math.min(10, Math.max(2, ms.segmentCount ?? ms.slotCost)) : undefined;
-      return {
-        id: `m_${mUid}`,
-        kind: ms.kind,
-        x: spawnPt.x - 20,
-        y: spawnPt.y - 26,
-        vx: 0,
-        vy: 0,
-        angle: 0,
-        slotCost: Math.max(1, ms.slotCost || 1),
-        damage: Math.max(1, ms.damage || 2),
-        attackCdMs: 0,
-        state: 'idle',
-        dashTimerMs: 0,
-        segmentCount: segCount,
-        segments: segCount
-          ? Array.from({ length: segCount }, (_, idx) => ({
-              x: spawnPt.x - 20 - idx * 10,
-              y: spawnPt.y - 26,
-            }))
-          : undefined,
-        trail: [],
-        hueOffset: mUid,
-        colorA: ms.colorA,
-        colorB: ms.colorB,
-        burn: ms.burn,
-        speciesSkin: ms.speciesSkin,
-        weaponId: ms.weaponId && VALID_WEAPON_ID_SET.has(ms.weaponId) ? ms.weaponId : undefined,
-        hitUntilMap: ms.kind === 'stardustDragon' ? new Map() : undefined,
-        createdAt: nowPerf,
-      };
-    });
-
-    clearAllInputs();
-    sim.arrivalBeamMs = 520;
-    syncUnopenedChestRooms();
-
-    enterRoom(targetRoom.id, spawnPt.x, spawnPt.y, 0, 0, restoredMap, restoredProg);
-    setHud({
-      hp: sim.hp,
-      maxHp: sim.maxHp,
-      shields: sim.shieldCharges,
-      soul: Math.round(sim.soul),
-      gold: sim.gold,
-      bossHp: 0,
-      bossMaxHp: 0,
-      bossTitle: '',
-      bossCombatBadge: '',
-      bossPhase: 1,
-      bossShieldHp: 0,
-      bossShieldMaxHp: 0,
-      bossStaggered: false,
-      summonSlotsUsed: sim.minions.reduce((sum, m) => sum + m.slotCost, 0),
-      maxSummonSlots: sim.maxSummonSlots,
-      totalChests: sim.totalChestsOpened,
-      critPct: Math.min(100, Math.round((sim.critChance + runBonusesRef.current.bonusCritChance) * 100)),
-      combo: 0,
-      comboTimerPct: 0,
-      comboPopSeq: 0,
-    });
-    showLootBanner(
-      `已继续第 ${restoredMap.floorCode} 层冒险 · ${restoredMap.biome.name}`,
-      `${cls.name} · ${sim.hp}/${sim.maxHp} · ${sim.gold}G · ${restoredInv.length}把武器已完整恢复！`
-    );
   };
 
   const startNewRoguelikeRun = (clsId: FurryClassId, bindingsArg?: DungeonBindingId[]) => {
@@ -5821,6 +6147,7 @@ export function HollowDungeonGame({
     setBossPostDraft(null);
     resetEndlessTower();
     if (!preserveSavedRun) {
+      parkourRewardClaimedFloorCodeRef.current = null;
       setOwnedRelics([]);
       ownedRelicsRef.current = [];
       setRelicDraftChoices(null);
@@ -6360,7 +6687,13 @@ export function HollowDungeonGame({
     bindingsArg?: DungeonBindingId[],
     retry?: DuelSetup
   ) => {
-    if (!retry) persistRunFnRef.current(false);
+    if (
+      !retry &&
+      !hallOfGodsRef.current.active &&
+      floorMapRef.current.floorCode !== '众神殿堂'
+    ) {
+      persistRunFnRef.current(false);
+    }
     const biome = resolveHallOfGodsBiome(biomeId) ?? getBiomeById('forest');
     const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
     setActiveBindings(nextBindings);
@@ -7432,6 +7765,7 @@ export function HollowDungeonGame({
       }
       if (trainingPickerOpenRef.current) {
         if (e.key === 'Escape') {
+          if (document.fullscreenElement) return;
           if (e.repeat) {
             e.preventDefault();
             return;
@@ -7456,6 +7790,7 @@ export function HollowDungeonGame({
       if (popupRef.current !== null) {
         const pk = e.key.toLowerCase();
         if (pk === 'enter' || pk === ' ' || pk === 'escape') {
+          if (pk === 'escape' && document.fullscreenElement) return;
           if (e.repeat) {
             e.preventDefault();
             return;
@@ -7495,12 +7830,19 @@ export function HollowDungeonGame({
           e.preventDefault();
           return;
         }
+        if (
+          simRef.current.deathSequence ||
+          simRef.current.floorTransition ||
+          simRef.current.hp <= 0
+        ) {
+          return;
+        }
         setMapExpanded((v) => !v);
         soundEngine.playClick();
         return;
       }
       if (k === 'escape') {
-        if (e.repeat) return;
+        if (e.repeat || document.fullscreenElement) return;
         if (inspectedWeaponIdxRef.current !== null) {
           e.preventDefault();
           setInspectedWeaponIdx(null);
@@ -8031,174 +8373,6 @@ export function HollowDungeonGame({
           value: share,
           life: 4500,
         });
-      }
-    };
-
-    const spawnRoomClearChest = (room: RoguelikeRoomDef, hintX: number) => {
-      const sim = simRef.current;
-      if (sim.clearChestsByRoom[room.id]) return;
-      // Pick a safe solid platform near hintX or room center (never on bounce pads, spikes, traps, or sawblades!)
-      const targetX = Math.max(120, Math.min(room.width - 120, hintX));
-      const candidates = room.platforms.filter(
-        (p) => !p.bounce && p.w >= 76 && p.y >= 160 && p.y <= room.height - 20
-      );
-      const roomTraps = room.traps ?? [];
-      const roomSaws = room.sawblades ?? [];
-      let chosenPlat: DungeonPlatform | undefined;
-      let bestDist = Infinity;
-      for (const p of candidates) {
-        const cx = Math.max(p.x + 36, Math.min(p.x + p.w - 36, targetX));
-        const cy = p.y;
-        const hasSpike = room.spikes.some(
-          (sp) => cx + 22 > sp.x && cx - 22 < sp.x + sp.w && Math.abs(cy - (sp.y + sp.h)) < 18
-        );
-        if (hasSpike) continue;
-        // Never spawn clear chest where an upper platform would clip into it!
-        const blockedAbove = room.platforms.some(
-          (q) => q !== p && cx + 30 > q.x && cx - 30 < q.x + q.w && cy - 62 < q.y + q.h && cy - 2 > q.y
-        );
-        if (blockedAbove) continue;
-        // Never spawn clear chest inside active BiomeTrap envelopes or sawblade rails!
-        const safeFromTraps =
-          filterTrapsSafe(roomTraps, [{ x: cx - 52, y: cy - 64, w: 104, h: 80 }]).length === roomTraps.length;
-        if (!safeFromTraps) continue;
-        const hasSaw = roomSaws.some((saw) => {
-          const ex = saw.endX ?? saw.x;
-          const ey = saw.endY ?? saw.y;
-          return (
-            cx + 52 > Math.min(saw.x, ex) - saw.radius &&
-            cx - 52 < Math.max(saw.x, ex) + saw.radius &&
-            cy + 16 > Math.min(saw.y, ey) - saw.radius &&
-            cy - 64 < Math.max(saw.y, ey) + saw.radius
-          );
-        });
-        if (hasSaw) continue;
-        const d = Math.abs(cx - targetX) + (p.oneWay ? 90 : 0);
-        if (d < bestDist) {
-          bestDist = d;
-          chosenPlat = p;
-        }
-      }
-      const fallbackSpawn = !chosenPlat ? getSafeRoomTeleportSpawn(room) : null;
-      if (fallbackSpawn) {
-        chosenPlat = room.platforms.find(
-          (p) =>
-            !p.bounce &&
-            fallbackSpawn.x >= p.x + 12 &&
-            fallbackSpawn.x <= p.x + p.w - 12 &&
-            Math.abs(p.y - fallbackSpawn.y) <= 18
-        );
-      }
-      const cx = fallbackSpawn
-        ? Math.round(fallbackSpawn.x)
-        : chosenPlat
-          ? Math.round(Math.max(chosenPlat.x + 38, Math.min(chosenPlat.x + chosenPlat.w - 38, targetX)))
-          : Math.round(room.width * 0.5);
-      const cy = fallbackSpawn
-        ? Math.round(fallbackSpawn.y)
-        : chosenPlat
-          ? Math.round(chosenPlat.y)
-          : room.height - 48;
-      const isElite = room.kind === 'elite';
-      const depth = floorMapRef.current.floorDepth;
-      if (isElite) {
-        const wRarity = rollProgressChestRarity(depth, 'elite');
-        const gRarity = rollProgressChestRarity(depth, 'elite');
-        const platMinX = chosenPlat ? chosenPlat.x + 22 : 80;
-        const platMaxX = chosenPlat ? chosenPlat.x + chosenPlat.w - 22 : room.width - 80;
-        const halfSpan = Math.min(24, Math.max(16, Math.floor((platMaxX - platMinX) * 0.45)));
-        const midX = Math.round(Math.max(platMinX + halfSpan, Math.min(platMaxX - halfSpan, cx)));
-        const leftX = midX - halfSpan;
-        const rightX = midX + halfSpan;
-        const weaponChest: DungeonChest = {
-          id: `clear_chest_w_${room.id}`,
-          x: leftX,
-          y: cy,
-          tier: rarityToLegacyChestTier(wRarity),
-          kind: 'weapon',
-          rarity: wRarity,
-          label: formatChestLabel('weapon', wRarity, '精英'),
-        };
-        const goldChest: DungeonChest = {
-          id: `clear_chest_g_${room.id}`,
-          x: rightX,
-          y: cy,
-          tier: rarityToLegacyChestTier(gRarity),
-          kind: 'gold',
-          rarity: gRarity,
-          label: formatChestLabel('gold', gRarity, '精英'),
-        };
-        sim.clearChestsByRoom[room.id] = {
-          chest: weaponChest,
-          isElite: true,
-          opened: false,
-          secondChest: goldChest,
-          secondOpened: false,
-        };
-        syncUnopenedChestRooms();
-        soundEngine.playSecretUnlock();
-        spawnRing(leftX, cy - 16, 56, '#c084fc', 380);
-        spawnRing(rightX, cy - 16, 56, '#facc15', 380);
-        spawnRainbowConfetti(midX, cy - 22, 30, 4.0);
-        spawnText(midX, cy - 44, '精英双宝箱已降临!', '#fef08a', true);
-        showLootBanner(
-          '精英房肃清！武器箱 + 金币箱双双降临',
-          '左侧为本职业武器箱（按稀有度阶梯概率出货），右侧为金币宝箱（稀有度越高金币越丰厚）！'
-        );
-      } else {
-        const gRarity = rollProgressChestRarity(depth, 'combat');
-        const goldChest: DungeonChest = {
-          id: `clear_chest_${room.id}`,
-          x: cx,
-          y: cy,
-          tier: rarityToLegacyChestTier(gRarity),
-          kind: 'gold',
-          rarity: gRarity,
-          label: formatChestLabel('gold', gRarity, '肃清'),
-        };
-        sim.clearChestsByRoom[room.id] = { chest: goldChest, isElite: false, opened: false };
-        syncUnopenedChestRooms();
-        soundEngine.playSecretUnlock();
-        spawnRing(cx, cy - 16, 58, '#facc15', 380);
-        spawnRainbowConfetti(cx, cy - 20, 22, 3.6);
-        spawnText(cx, cy - 42, '肃清金币箱已出现!', '#fef08a', true);
-        showLootBanner(
-          '区域肃清！金币宝箱已出现',
-          '跟着屏幕边缘的宝箱箭头前往开启，稀有度越高开出的金币越丰厚！'
-        );
-      }
-
-      // Elite & Boss clears trigger a 3-choice Roguelike Relic Synergy Draft + Town Honey Coins!
-      if (isElite || room.kind === 'boss') {
-        const bRules = getBindingRules();
-        const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
-        const baseHoney = (room.kind === 'boss' ? 42 : 20) + (rb.hasHoneyBonus ? 12 : 0);
-        const honeyReward = Math.round(baseHoney * bRules.honeyMult);
-        persistRunFnRef.current(false);
-        const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
-        if (credit.ok) {
-          spawnText(
-            sim.px,
-            sim.py - 54,
-            `+${credit.appliedDelta} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
-            '#fde047',
-            true
-          );
-        } else {
-          spawnText(sim.px, sim.py - 54, '存档写入失败：蜜罐币未能入账', '#f87171', true);
-          showLootBanner('存档写入失败', '浏览器存储受限，本次全镇蜜罐币奖励未能写入钱包存档。');
-        }
-        if (bRules.noRelics) {
-          sim.gold += 30;
-          spawnText(sim.px, sim.py - 36, '无符之锁：遗物已封印 (+30G)', '#c084fc');
-        } else {
-          const choices = rollRelicChoices(ownedRelicsRef.current, 3);
-          if (choices.length > 0) {
-            clearAllInputsRef.current();
-            relicDraftRef.current = choices;
-            setRelicDraftChoices(choices);
-          }
-        }
       }
     };
 
@@ -20475,9 +20649,7 @@ export function HollowDungeonGame({
                         soundEngine.playClick();
                         setMenuOpen(false);
                         clearAllInputs();
-                        if (readPersistedRoguelikeRun()) {
-                          resumeSavedRoguelikeRun();
-                        } else if (selectedClass) {
+                        if (!(readPersistedRoguelikeRun() && resumeSavedRoguelikeRun()) && selectedClass) {
                           startNewRoguelikeRun(selectedClass);
                         }
                       }}
@@ -20911,6 +21083,13 @@ export function HollowDungeonGame({
           onToggleExpand={() => setMapExpanded(false)}
           onFastTravel={(rm) => {
             setMapExpanded(false);
+            if (
+              simRef.current.deathSequence ||
+              simRef.current.floorTransition ||
+              simRef.current.hp <= 0
+            ) {
+              return;
+            }
             if (isParkourModeRef.current) {
               soundEngine.playLampSwitch(false);
               spawnText(
@@ -21486,9 +21665,7 @@ export function HollowDungeonGame({
                 onClick={() => {
                   soundEngine.playClick();
                   clearAllInputs();
-                  if (readPersistedRoguelikeRun()) {
-                    resumeSavedRoguelikeRun();
-                  } else if (selectedClass) {
+                  if (!(readPersistedRoguelikeRun() && resumeSavedRoguelikeRun()) && selectedClass) {
                     startNewRoguelikeRun(selectedClass);
                   }
                 }}

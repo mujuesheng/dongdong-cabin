@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -805,53 +809,6 @@ function computeComboMultiplier(streak: number): number {
   return Math.min(4, 1 + (streak - 1) * 0.5);
 }
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
-  const getEffectiveZ = (el: HTMLElement): number => {
-    let cur: HTMLElement | null = el;
-    let maxZ = 0;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const zStr = window.getComputedStyle(cur).zIndex;
-      if (zStr && zStr !== 'auto') {
-        const z = Number.parseInt(zStr, 10);
-        if (Number.isFinite(z) && z > maxZ) maxZ = z;
-      }
-      cur = cur.parentElement;
-    }
-    return maxZ;
-  };
-  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden) return false;
-      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-      if (
-        el.classList.contains('px-modal') &&
-        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
-        el.closest(SEMANTIC_DIALOG_SELECTOR)
-      ) {
-        return false;
-      }
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return el.getClientRects().length > 0;
-    }
-  );
-  const ownIdx = allDialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveZ(ownDialog);
-  return !allDialogs.some((other, idx) => {
-    if (other === ownDialog) return false;
-    const otherZ = getEffectiveZ(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
-}
-
 export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryMatchModalProps) {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('cozy');
   const difficultyIdRef = useRef<DifficultyId>(difficultyId);
@@ -1131,13 +1088,21 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     startPeekTimers(rem);
   }, [startPeekTimers]);
 
-  // Pause elapsed time & active peek timer on tab hidden or window blur without double-pausing
+  // Pause elapsed time & active peek timer on tab hidden, window blur, or occlusion by another dialog without double-pausing
   useEffect(() => {
     if (!open || status !== 'playing') {
       isPausedRef.current = typeof document !== 'undefined' ? document.hidden : false;
       setIsClockPaused(isPausedRef.current);
       return;
     }
+
+    let windowBlurred = false;
+    const isOccluded = (): boolean => {
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
+    };
+    const isBlocked = (): boolean => document.hidden || windowBlurred || isOccluded();
 
     const pauseAll = () => {
       if (isPausedRef.current) return;
@@ -1147,22 +1112,32 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     };
 
     const resumeAll = () => {
-      if (document.hidden) return;
+      if (isBlocked()) return;
       if (!isPausedRef.current) return;
       isPausedRef.current = false;
       setIsClockPaused(false);
       resumePeekIfPaused();
     };
 
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
+    const syncPauseState = () => {
+      if (isBlocked()) {
         pauseAll();
       } else {
         resumeAll();
       }
     };
 
-    if (document.hidden) {
+    const handleVisibilityChange = () => syncPauseState();
+    const handleWindowBlur = () => {
+      windowBlurred = true;
+      pauseAll();
+    };
+    const handleWindowFocus = () => {
+      windowBlurred = false;
+      syncPauseState();
+    };
+
+    if (isBlocked()) {
       pauseAll();
     } else {
       isPausedRef.current = false;
@@ -1170,12 +1145,14 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', pauseAll);
-    window.addEventListener('focus', resumeAll);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
+    const unsubDialogs = subscribeVisibleDialogs(syncPauseState);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', pauseAll);
-      window.removeEventListener('focus', resumeAll);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
+      unsubDialogs();
     };
   }, [open, status, pausePeekIfActive, resumePeekIfPaused]);
 
@@ -1213,7 +1190,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (!isElementTopmostDialog(ownDialog)) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {

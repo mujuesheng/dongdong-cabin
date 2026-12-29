@@ -285,7 +285,7 @@ function GamepadGlyphLegendStrip({
     <div
       aria-label="按键提示图例"
       data-prompt-style={effectiveStyle}
-      className="border border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2.5"
+      className="min-w-0 max-w-full border border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2.5"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1f1b16]">
@@ -899,7 +899,7 @@ export function GameSettingsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75 safe-modal-pad [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
+      className="fixed inset-0 z-[85] flex items-center justify-center overflow-hidden bg-[#18120c]/75 safe-modal-pad [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="game-settings-center-title"
@@ -924,7 +924,7 @@ export function GameSettingsModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-[min(92dvh,680px)] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        className="px-modal flex h-[min(100%,680px)] max-h-full w-full min-w-0 max-w-[min(100%,48rem)] flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full"
       >
         {/* ==================== Warm Oak Outer Header ==================== */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2.5 px-4 py-2 sm:px-5 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:!px-3">
@@ -958,7 +958,7 @@ export function GameSettingsModal({
         </div>
 
         {/* ==================== Editorial Cream Paper Interior ==================== */}
-        <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
+        <div className="editorial-surface flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Clean Underline Tab Rail */}
           <div
             role="tablist"
@@ -1012,8 +1012,8 @@ export function GameSettingsModal({
           </div>
 
           {/* Scrollable Studio Control Sheet */}
-          <div className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 [@media(max-height:480px)]:!p-2">
-            <div className="mx-auto w-full max-w-5xl space-y-4 [@media(max-height:480px)]:space-y-2.5">
+          <div className="relative z-0 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-5 [@media(max-height:480px)]:!p-2">
+            <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 [@media(max-height:480px)]:space-y-2.5">
               {activeTab === 'settings' ? (
                 <>
                   {/* SECTION 1: 3-Track Real-Time Audio Mixer */}
@@ -1637,7 +1637,7 @@ export function GameSettingsModal({
               ) : (
                 <>
                   {/* TAB 2: Single-Focus Unified Keyboard + Xbox + PlayStation Table */}
-                  <section className="space-y-3.5">
+                  <section className="min-w-0 space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-2">
                       <div className="flex items-center gap-2 text-sm font-semibold text-[#1f1b16]">
                         <PixelUiIcon name="gamepad" size={16} />
@@ -1654,19 +1654,20 @@ export function GameSettingsModal({
                     />
 
                     <div
+                      className="min-w-0"
                       data-effective-prompt-style={effectiveInputPromptStyle}
                       data-active-controls-column={activeControlsColumn}
                     >
-                      <div className="hidden overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8] sm:block">
+                      <div className="hidden w-full max-w-full min-w-0 overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8] sm:block">
                         <table className="w-full border-collapse text-left text-xs">
                           <thead>
                             <tr className="border-b border-[#dfd6c5] bg-[#f1eadc] text-[#1f1b16]">
-                              <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">操作功能</th>
+                              <th className="whitespace-nowrap px-2.5 py-2 font-semibold">操作功能</th>
                               <th
                                 data-active-column={
                                   activeControlsColumn === 'keyboard' ? 'true' : undefined
                                 }
-                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                className={`whitespace-nowrap px-2.5 py-2 font-semibold transition-colors ${
                                   activeControlsColumn === 'keyboard'
                                     ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                                     : ''
@@ -1683,7 +1684,7 @@ export function GameSettingsModal({
                                 data-active-column={
                                   activeControlsColumn === 'xbox' ? 'true' : undefined
                                 }
-                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                className={`whitespace-nowrap px-2.5 py-2 font-semibold transition-colors ${
                                   activeControlsColumn === 'xbox'
                                     ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                                     : ''
@@ -1700,7 +1701,7 @@ export function GameSettingsModal({
                                 data-active-column={
                                   activeControlsColumn === 'playstation' ? 'true' : undefined
                                 }
-                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                className={`whitespace-nowrap px-2.5 py-2 font-semibold transition-colors ${
                                   activeControlsColumn === 'playstation'
                                     ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                                     : ''
@@ -1717,7 +1718,7 @@ export function GameSettingsModal({
                                 data-active-column={
                                   activeControlsColumn === 'switch' ? 'true' : undefined
                                 }
-                                className={`whitespace-nowrap px-3.5 py-2.5 font-semibold transition-colors ${
+                                className={`whitespace-nowrap px-2.5 py-2 font-semibold transition-colors ${
                                   activeControlsColumn === 'switch'
                                     ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                                     : ''
@@ -1741,14 +1742,14 @@ export function GameSettingsModal({
                                   key={row.action}
                                   className={isOdd ? 'bg-[#faf6ee]' : 'bg-[#fffdf8]'}
                                 >
-                                  <td className="px-3.5 py-2 font-medium text-[#1f1b16]">
+                                  <td className="px-2.5 py-2 font-medium text-[#1f1b16]">
                                     {row.action}
                                   </td>
                                   <td
                                     data-active-column={
                                       activeControlsColumn === 'keyboard' ? 'true' : undefined
                                     }
-                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    className={`px-2.5 py-2 font-mono text-xs transition-colors ${
                                       activeControlsColumn === 'keyboard'
                                         ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
                                         : 'text-[#4a4238]'
@@ -1760,7 +1761,7 @@ export function GameSettingsModal({
                                     data-active-column={
                                       activeControlsColumn === 'xbox' ? 'true' : undefined
                                     }
-                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    className={`px-2.5 py-2 font-mono text-xs transition-colors ${
                                       activeControlsColumn === 'xbox'
                                         ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
                                         : 'font-medium text-[#1e6b52]'
@@ -1772,7 +1773,7 @@ export function GameSettingsModal({
                                     data-active-column={
                                       activeControlsColumn === 'playstation' ? 'true' : undefined
                                     }
-                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    className={`px-2.5 py-2 font-mono text-xs transition-colors ${
                                       activeControlsColumn === 'playstation'
                                         ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
                                         : 'font-medium text-[#2f5d7c]'
@@ -1784,7 +1785,7 @@ export function GameSettingsModal({
                                     data-active-column={
                                       activeControlsColumn === 'switch' ? 'true' : undefined
                                     }
-                                    className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    className={`px-2.5 py-2 font-mono text-xs transition-colors ${
                                       activeControlsColumn === 'switch'
                                         ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
                                         : 'font-medium text-[#a63434]'
@@ -1799,7 +1800,7 @@ export function GameSettingsModal({
                         </table>
                       </div>
 
-                      <div className="space-y-2 sm:hidden">
+                      <div className="min-w-0 space-y-2 sm:hidden">
                         {unifiedControlsTable.map((row) => {
                           const platforms: ReadonlyArray<{
                             id: 'keyboard' | 'xbox' | 'playstation' | 'switch';
@@ -1815,7 +1816,7 @@ export function GameSettingsModal({
                           return (
                             <div
                               key={row.action}
-                              className="border border-[#dfd6c5] bg-[#fffdf8] p-2.5"
+                              className="min-w-0 overflow-hidden border border-[#dfd6c5] bg-[#fffdf8] p-2.5"
                             >
                               <div className="mb-1.5 border-b border-[#ebe3d5] pb-1.5 text-xs font-semibold text-[#1f1b16]">
                                 {row.action}
@@ -1827,7 +1828,7 @@ export function GameSettingsModal({
                                     <div
                                       key={p.id}
                                       data-active-column={isActive ? 'true' : undefined}
-                                      className={`border px-2 py-1.5 ${
+                                      className={`min-w-0 overflow-hidden border px-2 py-1.5 ${
                                         isActive
                                           ? 'border-[#1e6b52] bg-[#e6f2ec]'
                                           : 'border-[#ebe3d5] bg-[#faf6ee]'

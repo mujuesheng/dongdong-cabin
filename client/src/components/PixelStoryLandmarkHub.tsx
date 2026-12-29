@@ -424,6 +424,29 @@ export function PixelStoryLandmarkHub({
   const pendingHotspotRef = useRef<LandmarkHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const clearGamepadDirs = useCallback(() => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      keysRef.current.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      keysRef.current.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      keysRef.current.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      keysRef.current.delete('gp_down');
+    }
+    if (gp.sprint) {
+      gp.sprint = false;
+      keysRef.current.delete('gp_sprint');
+    }
+  }, []);
   const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
@@ -793,6 +816,7 @@ export function PixelStoryLandmarkHub({
       setMoreMenuOpen(false);
       setEmoteBarOpen(false);
       keysRef.current.clear();
+      clearGamepadDirs();
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
     };
@@ -1429,30 +1453,6 @@ export function PixelStoryLandmarkHub({
 
   // Native Gamepad walk, sprint, interact (A) & stand-up / close inline modals (B)
   useEffect(() => {
-    const clearGamepadDirs = () => {
-      const gp = gamepadDirsRef.current;
-      if (gp.left) {
-        gp.left = false;
-        keysRef.current.delete('gp_left');
-      }
-      if (gp.right) {
-        gp.right = false;
-        keysRef.current.delete('gp_right');
-      }
-      if (gp.up) {
-        gp.up = false;
-        keysRef.current.delete('gp_up');
-      }
-      if (gp.down) {
-        gp.down = false;
-        keysRef.current.delete('gp_down');
-      }
-      if (gp.sprint) {
-        gp.sprint = false;
-        keysRef.current.delete('gp_sprint');
-      }
-    };
-
     const onBlur = () => clearGamepadDirs();
     const onVisibilityChange = () => {
       if (document.hidden) clearGamepadDirs();
@@ -2396,11 +2396,11 @@ export function PixelStoryLandmarkHub({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!theaterOpen && !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt)) && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
-          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
-            <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]">
+          <div className="px-hud-bar pointer-events-auto max-w-full min-w-0 flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="sparkle" size={13} />
-              <span>{playerAction ? stripLandmarkUiEmoji(playerAction.label) : '昭盛星晶喷泉许愿涌动中'}</span>
+              <span className="min-w-0 truncate">{playerAction ? stripLandmarkUiEmoji(playerAction.label) : '昭盛星晶喷泉许愿涌动中'}</span>
             </span>
             {playerAction?.secondaryLabel && (
               <button
@@ -2464,7 +2464,7 @@ export function PixelStoryLandmarkHub({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-15rem),440px)] ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
               : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'

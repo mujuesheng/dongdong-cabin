@@ -5922,6 +5922,7 @@ export function LyingFlatGame({
       if (hasFreshExternalDialog()) return;
 
       if (e.key === 'Escape') {
+        if (document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;

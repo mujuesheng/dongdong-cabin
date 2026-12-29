@@ -41,6 +41,7 @@ import {
   type JudgeResult,
 } from '../lib/leetcodeRunner';
 import { soundEngine } from '../lib/sound';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -1096,54 +1097,15 @@ export function FurryLeetCode100Modal({
     [currentCode, updateCode, handleRunJudge],
   );
 
-  // Fullscreen-first Escape handling (topmost effective-z dialog guard, IME & editable inputs)
+  // Fullscreen-first Escape handling (canonical topmost dialog guard, IME & editable inputs)
   useEffect(() => {
     if (!open) return;
-
-    const getEffectiveZ = (el: HTMLElement): number => {
-      let cur: HTMLElement | null = el;
-      let outerZ = 0;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-        if (Number.isFinite(z)) outerZ = z;
-        cur = cur.parentElement;
-      }
-      return outerZ;
-    };
-
-    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
-      if (!ownDialog) return true;
-      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-        (el) => {
-          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-            return false;
-          }
-          const style = window.getComputedStyle(el);
-          return (
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-          );
-        },
-      );
-      if (dialogs.length <= 1) return true;
-      let topDialog = dialogs[0];
-      let topZ = getEffectiveZ(topDialog);
-      for (let i = 1; i < dialogs.length; i += 1) {
-        const z = getEffectiveZ(dialogs[i]);
-        if (z >= topZ) {
-          topZ = z;
-          topDialog = dialogs[i];
-        }
-      }
-      return topDialog === ownDialog || ownDialog.contains(topDialog);
-    };
 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (!isTopmostDialog(ownDialog)) return;
+      if (!isElementTopmostDialog(ownDialog)) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -1464,7 +1426,7 @@ export function FurryLeetCode100Modal({
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1494,13 +1456,13 @@ export function FurryLeetCode100Modal({
         role="dialog"
         aria-modal="true"
         aria-label="力扣热题 100 · 在线刷题与自动判题工坊"
-        className="px-modal relative h-[min(95dvh,760px)] max-h-full w-full max-w-[1440px] !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-full w-full max-w-[1440px] !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
         {/* ==================== HANDCRAFTED OAK HEADER (Game World Identity) ==================== */}
-        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
+        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 [[data-px-fullscreen=true]_&]:lg:py-2">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
@@ -1623,12 +1585,12 @@ export function FurryLeetCode100Modal({
         <div className="editorial-surface min-h-0 flex-1 flex flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ==================== MOBILE WORKSPACE TABS (< 1024px) ==================== */}
           <div
-            className="flex lg:hidden shrink-0 items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-1.5"
+            className="flex lg:hidden shrink-0 items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-1.5 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5"
             onClick={() => {
               if (sidebarOpenMobile) setSidebarOpenMobile(false);
             }}
           >
-            <div className="inline-flex border border-[#d8cebc] bg-[#fffdf8] text-xs">
+            <div className="inline-flex border border-[#d8cebc] bg-[#fffdf8] text-xs [@media(max-height:480px)]:text-[11px]">
               <button
                 type="button"
                 aria-pressed={mobilePane === 'problem'}
@@ -1637,13 +1599,13 @@ export function FurryLeetCode100Modal({
                   setMobilePane('problem');
                   setSidebarOpenMobile(false);
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium transition-colors cursor-pointer [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 ${
                   mobilePane === 'problem'
                     ? 'bg-[#1e6b52] text-[#faf6ee]'
                     : 'text-[#5c5346] hover:text-[#1f1b16]'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5" />
+                <BookOpen className="h-3.5 w-3.5 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                 题目与题解
               </button>
               <button
@@ -1654,13 +1616,13 @@ export function FurryLeetCode100Modal({
                   setMobilePane('editor');
                   setSidebarOpenMobile(false);
                 }}
-                className={`inline-flex items-center gap-1 border-l border-[#d8cebc] px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 border-l border-[#d8cebc] px-2.5 py-1 font-medium transition-colors cursor-pointer [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 ${
                   mobilePane === 'editor'
                     ? 'bg-[#1e6b52] text-[#faf6ee]'
                     : 'text-[#5c5346] hover:text-[#1f1b16]'
                 }`}
               >
-                <Code2 className="h-3.5 w-3.5" />
+                <Code2 className="h-3.5 w-3.5 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                 代码与判题
               </button>
             </div>
@@ -1721,14 +1683,14 @@ export function FurryLeetCode100Modal({
             {/* Right Split Workspace */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               {/* Quiet Topic Progress & Coach Strip */}
-              <div className="shrink-0 border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 [@media(max-height:500px)]:py-1 space-y-1.5 [[data-px-fullscreen=true]_&]:lg:px-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <div className="shrink-0 border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:space-y-0.5 space-y-1.5 [[data-px-fullscreen=true]_&]:lg:px-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1.5">
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1.5">
                     <PixelUiIcon name={algoBoss.icon} size={15} />
-                    <span className="text-xs sm:text-[13px] font-bold text-[#1f1b16] truncate">
+                    <span className="text-xs sm:text-[13px] font-bold text-[#1f1b16] truncate [@media(max-height:480px)]:text-[11px]">
                       {algoBoss.name}
                     </span>
-                    <span className="text-[11px] text-[#786c5c] tabular-nums">
+                    <span className="text-[11px] text-[#786c5c] tabular-nums [@media(max-height:480px)]:hidden">
                       {currentProblem.categoryName} · {catStats.done}/{catStats.total}
                     </span>
                     {judgeResult !== null ? (
@@ -1754,7 +1716,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Clean Hairline Progress Bar */}
-                  <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[190px] [[data-px-fullscreen=true]_&]:lg:min-w-[230px]">
+                  <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[190px] [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:min-w-[120px] [@media(max-height:480px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:min-w-[230px]">
                     <span className="text-[11px] font-medium text-[#786c5c] shrink-0">
                       守关 HP
                     </span>
@@ -1795,13 +1757,13 @@ export function FurryLeetCode100Modal({
                   } lg:flex lg:col-span-5 min-h-0 min-w-0 flex-col border-r border-[#dfd6c5] bg-[#f8f3e8]`}
                 >
                   {/* Problem Sub-header */}
-                  <div className="flex items-start justify-between gap-2 border-b border-[#dfd6c5] px-4 py-2.5 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+                  <div className="flex items-start justify-between gap-2 border-b border-[#dfd6c5] px-4 py-2.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-semibold tabular-nums text-[#786c5c]">
+                      <div className="flex items-center gap-2 flex-wrap [@media(max-height:480px)]:gap-1.5">
+                        <span className="font-mono text-xs font-semibold tabular-nums text-[#786c5c] [@media(max-height:480px)]:text-[11px]">
                           #{currentProblem.id}
                         </span>
-                        <h3 className="text-[15px] sm:text-base font-bold text-[#1f1b16] truncate">
+                        <h3 className="text-[15px] sm:text-base font-bold text-[#1f1b16] truncate [@media(max-height:480px)]:text-xs">
                           {currentProblem.title}
                         </h3>
                         {isSolved && (
@@ -1810,7 +1772,7 @@ export function FurryLeetCode100Modal({
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex items-center gap-2 flex-wrap text-xs text-[#6b6052]">
+                      <div className="mt-1 flex items-center gap-2 flex-wrap text-xs text-[#6b6052] [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:text-[11px]">
                         <span className="font-medium">{currentProblem.enTitle}</span>
                         <span className="text-[#c5b9a5]">·</span>
                         <span
@@ -1892,7 +1854,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Scrollable Problem Content */}
-                  <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5 space-y-4 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-4">
+                  <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5 space-y-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-2 [@media(max-height:480px)]:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-4">
                     {/* Statement (directly on warm cream paper) */}
                     <div>
                       <div className="mb-2 border-l-[3px] border-[#1e6b52] pl-2.5 text-xs font-bold text-[#1f1b16]">
@@ -2042,13 +2004,13 @@ export function FurryLeetCode100Modal({
                   } lg:flex lg:col-span-7 min-h-0 min-w-0 flex-col bg-[#f8f3e8] [@media(max-height:500px)]:overflow-y-auto`}
                 >
                   {/* Editor Toolbar */}
-                  <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 [[data-px-fullscreen=true]_&]:lg:px-4">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-4">
+                    <div className="flex items-center gap-1.5 flex-wrap [@media(max-height:480px)]:gap-1">
                       <select
                         value={language}
                         onChange={(e) => handleLanguageChange(e.target.value as CodeLanguage)}
                         aria-label="选择编程语言"
-                        className="border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1 text-xs font-semibold text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
+                        className="border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1 text-xs font-semibold text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
                       >
                         {LANG_OPTIONS.map((opt) => (
                           <option key={opt.id} value={opt.id}>
@@ -2060,37 +2022,37 @@ export function FurryLeetCode100Modal({
                       <button
                         type="button"
                         onClick={handleResetTemplate}
-                        className="inline-flex items-center gap-1 border border-[#cfc4b0] bg-[#fffdf8] hover:border-[#1e6b52] px-2.5 py-1 text-xs font-medium text-[#2a251f] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 border border-[#cfc4b0] bg-[#fffdf8] hover:border-[#1e6b52] px-2.5 py-1 text-xs font-medium text-[#2a251f] transition-colors cursor-pointer [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
                         title="重置为初始函数模板"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" />
+                        <RotateCcw className="h-3.5 w-3.5 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                         <span className="hidden sm:inline">重置模板</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleFillSolution}
-                        className="inline-flex items-center gap-1 border border-[#cfc4b0] bg-[#fffdf8] hover:border-[#1e6b52] px-2.5 py-1 text-xs font-medium text-[#2a251f] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 border border-[#cfc4b0] bg-[#fffdf8] hover:border-[#1e6b52] px-2.5 py-1 text-xs font-medium text-[#2a251f] transition-colors cursor-pointer [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
                         title="快速填入当前语言官方参考题解，便于学习或自测"
                       >
-                        <Wand2 className="h-3.5 w-3.5" />
+                        <Wand2 className="h-3.5 w-3.5 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                         <span>填入参考题解</span>
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 [@media(max-height:480px)]:gap-1">
                       <button
                         type="button"
                         disabled={reviewing}
                         onClick={handleAiReview}
-                        className="inline-flex items-center gap-1.5 border border-[#8c5a14]/60 bg-[#f6ebd4] hover:bg-[#efe0be] px-3 py-1 text-xs font-semibold text-[#6e450d] transition-colors disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 border border-[#8c5a14]/60 bg-[#f6ebd4] hover:bg-[#efe0be] px-3 py-1 text-xs font-semibold text-[#6e450d] transition-colors disabled:opacity-50 cursor-pointer [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
                         title={
                           hasConfiguredAiKey()
                             ? '已检测到共享 AI Key，将调用大模型深度点评'
                             : '离线本地启发式点评（在吉米多维奇中配置 Key 后自动升级为大模型）'
                         }
                       >
-                        <Bot className="h-3.5 w-3.5" />
+                        <Bot className="h-3.5 w-3.5 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                         <span>{reviewing ? '点评中...' : 'AI 代码点评'}</span>
                       </button>
 
@@ -2098,10 +2060,10 @@ export function FurryLeetCode100Modal({
                         type="button"
                         disabled={running}
                         onClick={handleRunJudge}
-                        className="inline-flex items-center gap-1.5 bg-[#1e6b52] hover:bg-[#175440] px-3.5 py-1 text-xs font-semibold text-[#faf6ee] transition-colors disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 bg-[#1e6b52] hover:bg-[#175440] px-3.5 py-1 text-xs font-semibold text-[#faf6ee] transition-colors disabled:opacity-50 cursor-pointer [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
                         title="在独立 Web Worker 沙箱中运行全部测试用例 (Ctrl+Enter)"
                       >
-                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <Play className="h-3.5 w-3.5 fill-current [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                         <span>{running ? '判题中...' : '运行判题'}</span>
                         <span className="hidden xl:inline text-[11px] opacity-80">Ctrl+↵</span>
                       </button>
@@ -2109,7 +2071,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Warm-Charcoal Code Editor */}
-                  <div className="relative flex min-h-[145px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[100px] [@media(max-height:500px)]:min-h-[84px] [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:h-[148px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] flex-1 flex-col overflow-hidden border-b border-[#3d372f] bg-[#1f1d1a]">
+                  <div className="relative flex min-h-[145px] [@media(min-height:481px)_and_(max-height:540px)]:min-h-[100px] [@media(max-height:480px)]:min-h-[76px] [@media(max-height:480px)]:flex-none [@media(max-height:480px)]:h-[118px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] flex-1 flex-col overflow-hidden border-b border-[#3d372f] bg-[#1f1d1a]">
                     <textarea
                       ref={editorRef}
                       value={currentCode}
@@ -2120,10 +2082,10 @@ export function FurryLeetCode100Modal({
                       autoCapitalize="off"
                       autoComplete="off"
                       autoCorrect="off"
-                      className="lc-code-editor h-full w-full flex-1 resize-none border-0 bg-[#1f1d1a] p-3.5 [@media(max-height:540px)]:p-2.5 [[data-px-fullscreen=true]_&]:lg:p-4 [[data-px-fullscreen=true]_&]:lg:text-sm font-mono text-xs sm:text-[13px] leading-relaxed text-[#f4efe6] placeholder:text-[#8b8275] focus:outline-none"
+                      className="lc-code-editor h-full w-full flex-1 resize-none border-0 bg-[#1f1d1a] p-3.5 [@media(min-height:481px)_and_(max-height:540px)]:p-2.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:leading-snug [[data-px-fullscreen=true]_&]:lg:p-4 [[data-px-fullscreen=true]_&]:lg:text-sm font-mono text-xs sm:text-[13px] leading-relaxed text-[#f4efe6] placeholder:text-[#8b8275] focus:outline-none"
                       placeholder="// 在此编写你的算法实现，支持 Tab 2 空格缩进、Ctrl+Enter 一键判题..."
                     />
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#3d372f] bg-[#26231f] px-3.5 py-1.5 text-[11px] tabular-nums text-[#b8ae9e]">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#3d372f] bg-[#26231f] px-3.5 py-1.5 text-[11px] tabular-nums text-[#b8ae9e] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]">
                       <span className="min-w-0 break-all">
                         函数/类入口：<code className="font-mono text-[#e8c589]">{currentProblem.funcName}</code> ·
                         测试用例数：<strong className="text-[#f4efe6]">{currentProblem.testCases.length}</strong>
@@ -2133,7 +2095,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Bottom Panel: Non-JS notice / Judge Result / AI Review */}
-                  <div className="max-h-[45%] min-h-[135px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[105px] [@media(max-height:500px)]:min-h-[84px] [@media(max-height:500px)]:max-h-none [@media(max-height:500px)]:shrink-0 [@media(max-height:500px)]:overflow-visible [[data-px-fullscreen=true]_&]:lg:max-h-[48%] [[data-px-fullscreen=true]_&]:lg:min-h-[195px] overflow-y-auto bg-[#faf6ee] p-3 [@media(max-height:540px)]:p-2 [[data-px-fullscreen=true]_&]:lg:p-4 space-y-2.5">
+                  <div className="max-h-[45%] min-h-[135px] [@media(min-height:481px)_and_(max-height:540px)]:min-h-[105px] [@media(min-height:481px)_and_(max-height:540px)]:p-2 [@media(max-height:480px)]:min-h-[72px] [@media(max-height:480px)]:max-h-none [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:overflow-visible [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:space-y-1.5 [[data-px-fullscreen=true]_&]:lg:max-h-[48%] [[data-px-fullscreen=true]_&]:lg:min-h-[195px] overflow-y-auto bg-[#faf6ee] p-3 [[data-px-fullscreen=true]_&]:lg:p-4 space-y-2.5">
                     {nonJsNotice && (
                       <div className="flex flex-wrap items-center justify-between gap-2 border border-[#d9c193] bg-[#f6ebd4] px-3 py-2 text-xs text-[#57360a]">
                         <span className="inline-flex items-center gap-1.5 flex-wrap">
@@ -2335,7 +2297,7 @@ export function FurryLeetCode100Modal({
                         )}
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center border border-dashed border-[#cfc4b0] bg-[#fffdf8] py-4 text-center [[data-px-fullscreen=true]_&]:lg:py-7">
+                      <div className="flex flex-col items-center justify-center border border-dashed border-[#cfc4b0] bg-[#fffdf8] py-4 text-center [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-2 [[data-px-fullscreen=true]_&]:lg:py-7">
                         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2a251f]">
                           <PixelUiIcon name="play" size={13} />
                           <span>

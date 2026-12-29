@@ -464,7 +464,7 @@ export function FarmSeedBar({
       <div
         className={`pointer-events-none fixed top-[calc(max(0.45rem,var(--safe-top))+46px)] left-[max(0.5rem,var(--safe-left))] right-[calc(max(0.5rem,var(--safe-right))+42px)] ${
           pickerOpen ? 'z-30' : 'z-20'
-        } flex flex-col items-center gap-1 md:left-1/2 md:right-auto md:w-max md:max-w-[calc(100%-16px)] md:-translate-x-1/2 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(min-width:1180px)_and_(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(min-width:1536px)_and_(min-height:860px)]:top-3`}
+        } flex flex-col items-center gap-1 md:left-1/2 md:right-auto md:w-max md:max-w-[calc(100%-16px)] md:-translate-x-1/2 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(max-height:460px)]:top-[calc(max(0.45rem,var(--safe-top))+42px)] [@media(max-height:460px)]:gap-0.5 [@media(min-width:1180px)_and_(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(min-width:1536px)_and_(min-height:860px)]:top-3`}
         aria-label="像素农场选种与一键耕作栏"
       >
       {/* Row 1: Compact Seed Picker + Live 鲜蔬入厨 Plate + Auto-Farm + Sprinkler */}

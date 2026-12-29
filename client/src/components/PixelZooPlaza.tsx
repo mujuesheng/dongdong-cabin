@@ -1518,6 +1518,30 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     pendingEnterZoo: false,
   });
 
+  const clearGamepadDirs = useCallback(() => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      liveRef.current.keys.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      liveRef.current.keys.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      liveRef.current.keys.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      liveRef.current.keys.delete('gp_down');
+    }
+    if (gp.sprint) {
+      gp.sprint = false;
+      liveRef.current.keys.delete('gp_sprint');
+    }
+  }, []);
+
   const syncStagePan = useCallback(() => {
     refreshStageRect();
     const el = stageScrollRef.current;
@@ -1655,6 +1679,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       liveRef.current.pathQueue = [];
       liveRef.current.pendingEnterZoo = false;
       liveRef.current.keys.clear();
+      clearGamepadDirs();
       triviaIdxRef.current = 0;
       hoverPtRef.current = null;
       setHovered(null);
@@ -1844,30 +1869,6 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   // Native Gamepad walk, sprint, interact (A) & cancel autopilot (B)
   useEffect(() => {
-    const clearGamepadDirs = () => {
-      const gp = gamepadDirsRef.current;
-      if (gp.left) {
-        gp.left = false;
-        liveRef.current.keys.delete('gp_left');
-      }
-      if (gp.right) {
-        gp.right = false;
-        liveRef.current.keys.delete('gp_right');
-      }
-      if (gp.up) {
-        gp.up = false;
-        liveRef.current.keys.delete('gp_up');
-      }
-      if (gp.down) {
-        gp.down = false;
-        liveRef.current.keys.delete('gp_down');
-      }
-      if (gp.sprint) {
-        gp.sprint = false;
-        liveRef.current.keys.delete('gp_sprint');
-      }
-    };
-
     const onBlur = () => clearGamepadDirs();
     const onVisibilityChange = () => {
       if (document.hidden) clearGamepadDirs();
@@ -2382,7 +2383,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       {/* Floating Notice Toast */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-[max(4.5rem,calc(var(--safe-bottom)+3.75rem))] left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
+        <div className="pointer-events-none fixed bottom-[max(4.5rem,calc(var(--safe-bottom)+3.75rem))] left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]">
           <div className="px-hud-bar w-full justify-center px-3.5 py-1.5 text-center text-xs font-bold text-[var(--px-fg)]">
             {toast}
           </div>
@@ -2390,7 +2391,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       )}
 
       {/* Floating Bottom Quick-Action Pill */}
-      <div className="pointer-events-none fixed bottom-[max(0.85rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(4rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
+      <div className="pointer-events-none fixed bottom-[max(0.85rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(4rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]">
         <div className="px-hud-bar pointer-events-auto flex min-w-0 max-w-full items-center gap-2 px-3 py-1.5 text-xs">
           <span className="min-w-0 flex-1 truncate text-[var(--px-muted)]">
             {zooCleared

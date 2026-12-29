@@ -736,6 +736,29 @@ export function PixelSeasideTown({
   const pendingCameoRef = useRef<SeasideCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const clearGamepadDirs = useCallback(() => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      keysRef.current.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      keysRef.current.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      keysRef.current.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      keysRef.current.delete('gp_down');
+    }
+    if (gp.sprint) {
+      gp.sprint = false;
+      keysRef.current.delete('gp_sprint');
+    }
+  }, []);
   const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
@@ -1010,6 +1033,7 @@ export function PixelSeasideTown({
       pendingHotspotRef.current = null;
       pendingCameoRef.current = null;
       keysRef.current.clear();
+      clearGamepadDirs();
       petBubbleRef.current = null;
       activeEmoteRef.current = null;
       vfxRef.current.clear();
@@ -1803,30 +1827,6 @@ export function PixelSeasideTown({
 
   // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
   useEffect(() => {
-    const clearGamepadDirs = () => {
-      const gp = gamepadDirsRef.current;
-      if (gp.left) {
-        gp.left = false;
-        keysRef.current.delete('gp_left');
-      }
-      if (gp.right) {
-        gp.right = false;
-        keysRef.current.delete('gp_right');
-      }
-      if (gp.up) {
-        gp.up = false;
-        keysRef.current.delete('gp_up');
-      }
-      if (gp.down) {
-        gp.down = false;
-        keysRef.current.delete('gp_down');
-      }
-      if (gp.sprint) {
-        gp.sprint = false;
-        keysRef.current.delete('gp_sprint');
-      }
-    };
-
     const onBlur = () => clearGamepadDirs();
     const onVisibilityChange = () => {
       if (document.hidden) clearGamepadDirs();
@@ -3378,9 +3378,9 @@ export function PixelSeasideTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !trainCutscene && !activePanel && !k404LoungeOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
-          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
-            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]">
+          <div className="px-hud-bar pointer-events-auto max-w-full min-w-0 flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <span className="max-w-full min-w-0 truncate text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction.label}
             </span>
             {playerAction.secondaryLabel && (
@@ -3430,7 +3430,7 @@ export function PixelSeasideTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !trainCutscene && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[calc(100%-15rem)] ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
             playerAction
               ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
               : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'

@@ -505,6 +505,7 @@ export function DungeonMiniMap({
     const handleKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key !== 'Escape') return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+      if (document.fullscreenElement) return;
       if (!isTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();

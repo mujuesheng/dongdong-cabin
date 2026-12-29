@@ -1127,6 +1127,7 @@ export function FurryTownTitleScreen({
       }
 
       if (e.key === 'Escape') {
+        if (document.fullscreenElement) return;
         if (e.repeat) return;
         if (inInput && target) {
           e.preventDefault();
@@ -1497,9 +1498,9 @@ export function FurryTownTitleScreen({
             </h1>
             <PixelUiIcon name="paw" size={24} />
           </div>
-          <div className="mt-1.5 inline-flex flex-col items-center gap-0.5 border-2 border-[#2a170b] bg-[#462410] px-2.5 py-0.5 text-[10px] font-black tracking-[0.12em] text-[#fde59c] sm:flex-row sm:gap-2 sm:px-3 sm:text-[11px] [@media(max-height:460px)]:mt-1">
+          <div className="mt-1.5 inline-flex flex-col items-center gap-0.5 border-2 border-[#2a170b] bg-[#462410] px-2.5 py-0.5 text-[10px] font-black tracking-[0.12em] text-[#fde59c] sm:flex-row sm:gap-2 sm:px-3 sm:text-[11px] [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-row [@media(max-height:460px)]:gap-1.5">
             <span className="whitespace-nowrap">{EDITION.appEnTitle}</span>
-            <span className="hidden sm:inline" aria-hidden="true">·</span>
+            <span className="hidden sm:inline [@media(max-height:460px)]:inline" aria-hidden="true">·</span>
             <span className="whitespace-nowrap">治愈小镇 × 动作肉鸽 × 怪谈物语</span>
           </div>
         </div>
@@ -1511,9 +1512,9 @@ export function FurryTownTitleScreen({
             <section
               data-testid="title-live-save-plaque"
               aria-label="当前存档进度摘要"
-              className="stardew-wood w-full max-w-[324px] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1.5"
+              className="stardew-wood w-full max-w-[324px] px-2.5 py-2 [@media(max-height:460px)]:flex [@media(max-height:460px)]:max-w-full [@media(max-height:460px)]:items-center [@media(max-height:460px)]:justify-between [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-[#c79557]/85 pb-1.5">
+              <div className="flex items-center justify-between gap-2 border-b border-[#c79557]/85 pb-1.5 [@media(max-height:460px)]:min-w-0 [@media(max-height:460px)]:shrink [@media(max-height:460px)]:border-b-0 [@media(max-height:460px)]:pb-0">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <PixelUiIcon name="paw" size={13} />
                   <span
@@ -1528,7 +1529,7 @@ export function FurryTownTitleScreen({
                 </span>
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:shrink-0">
                 <span
                   data-testid="save-plaque-coins"
                   title="蜜罐币余额"
@@ -1596,7 +1597,7 @@ export function FurryTownTitleScreen({
                   onMouseEnter={() => setFocusedIdx(idx)}
                   onFocus={() => setFocusedIdx(idx)}
                   onClick={item.run}
-                  className={`px-touch-pill flex w-full items-center justify-between !px-2.5 !py-[7px] text-left transition-transform duration-75 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:min-w-[152px] [@media(max-height:460px)]:flex-1 [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-1.5 ${
+                  className={`px-touch-pill flex w-full items-center justify-between !px-2.5 !py-[7px] text-left transition-transform duration-75 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:min-w-[116px] [@media(max-height:460px)]:flex-1 [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-1.5 ${
                     isPrimary ? 'px-touch-honey' : 'px-touch-parchment'
                   } ${focused ? '-translate-x-0.5' : ''}`}
                   style={

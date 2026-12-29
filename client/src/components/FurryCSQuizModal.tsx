@@ -17,6 +17,10 @@ import {
 import { type CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -2135,6 +2139,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const liveCoinsEarnedRef = useRef<number>(0);
   const bossHpRef = useRef<number>(100);
   const deadlineRef = useRef<number>(0);
+  const pausedAtRef = useRef<number | null>(null);
   const timeLeftMsRef = useRef<number>(timeLeftMs);
   timeLeftMsRef.current = timeLeftMs;
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -2163,6 +2168,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     const onSaveSlotChanged = () => {
       matchRewardGrantedRef.current = false;
       questionAnsweredRef.current = false;
+      pausedAtRef.current = null;
       matchRewardEligibleRef.current = true;
       runSlotConsumedRef.current = false;
       liveCoinsEarnedRef.current = 0;
@@ -2209,6 +2215,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     const eligibleForReward = runsToday < DAILY_REWARDED_RUN_CAP;
     matchRewardGrantedRef.current = false;
     questionAnsweredRef.current = false;
+    pausedAtRef.current = null;
     matchRewardEligibleRef.current = eligibleForReward;
     runSlotConsumedRef.current = false;
     liveCoinsEarnedRef.current = 0;
@@ -2456,6 +2463,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const handleNextQuestion = useCallback(() => {
     if (currentAnswer === null || !questionAnsweredRef.current) return;
     questionAnsweredRef.current = false;
+    pausedAtRef.current = null;
     soundEngine.playClick();
     if (currentIndex + 1 >= questions.length) {
       finalizeMatch(records, score, maxStreak);
@@ -2485,14 +2493,61 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setFiftyFiftyLeft((prev) => Math.max(0, prev - 1));
   }, [phase, currentQuestion, currentAnswer, fiftyFiftyLeft, eliminatedIndices.length]);
 
-  // Countdown timer effect (wall-clock deadline prevents background-tab throttling drift)
+  // Countdown timer effect with pause/resume time-compensation on visibilitychange, window blur, and dialog occlusion
   useEffect(() => {
     if (!open || phase !== 'playing' || untimedMode || currentAnswer !== null || !currentQuestion) {
+      pausedAtRef.current = null;
       return;
     }
     deadlineRef.current = Date.now() + timeLeftMsRef.current;
+
+    let windowBlurred = typeof document !== 'undefined' ? !document.hasFocus() : false;
+
+    const isTimerBlocked = (): boolean => {
+      if (typeof document === 'undefined') return false;
+      if (document.hidden || windowBlurred || !document.hasFocus()) return true;
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
+    };
+
+    const syncPauseState = () => {
+      if (isTimerBlocked()) {
+        if (pausedAtRef.current === null) {
+          pausedAtRef.current = Date.now();
+        }
+      } else if (pausedAtRef.current !== null) {
+        const pausedDur = Math.max(0, Date.now() - pausedAtRef.current);
+        pausedAtRef.current = null;
+        if (pausedDur > 0) {
+          deadlineRef.current += pausedDur;
+        }
+      }
+    };
+
+    pausedAtRef.current = isTimerBlocked() ? Date.now() : null;
+
+    const onVisibilityChange = () => syncPauseState();
+    const onWindowBlur = () => {
+      windowBlurred = true;
+      syncPauseState();
+    };
+    const onWindowFocus = () => {
+      windowBlurred = false;
+      syncPauseState();
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('focus', onWindowFocus);
+    const unsubDialogs = subscribeVisibleDialogs(syncPauseState);
+
     const tickMs = 100;
     const timer = window.setInterval(() => {
+      syncPauseState();
+      if (pausedAtRef.current !== null || isTimerBlocked()) {
+        return;
+      }
       const remaining = Math.max(0, deadlineRef.current - Date.now());
       setTimeLeftMs(remaining);
       if (remaining <= 0) {
@@ -2500,7 +2555,20 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       }
     }, tickMs);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('focus', onWindowFocus);
+      unsubDialogs();
+      if (pausedAtRef.current !== null) {
+        const pausedDur = Math.max(0, Date.now() - pausedAtRef.current);
+        pausedAtRef.current = null;
+        if (pausedDur > 0) {
+          deadlineRef.current += pausedDur;
+        }
+      }
+    };
   }, [open, phase, untimedMode, currentAnswer, currentQuestion]);
 
   // Trigger timeout when timer hits 0
@@ -2517,50 +2585,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   useEffect(() => {
     if (!open || demidovichOpen || leetcodeOpen || gaokaoOpen) return;
 
-    const getEffectiveZ = (el: HTMLElement): number => {
-      let cur: HTMLElement | null = el;
-      let outerZ = 0;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-        if (Number.isFinite(z)) outerZ = z;
-        cur = cur.parentElement;
-      }
-      return outerZ;
-    };
-
-    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
-      if (!ownDialog) return true;
-      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-        (el) => {
-          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-            return false;
-          }
-          const style = window.getComputedStyle(el);
-          return (
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-          );
-        }
-      );
-      if (dialogs.length <= 1) return true;
-      let topDialog = dialogs[0];
-      let topZ = getEffectiveZ(topDialog);
-      for (let i = 1; i < dialogs.length; i += 1) {
-        const z = getEffectiveZ(dialogs[i]);
-        if (z >= topZ) {
-          topZ = z;
-          topDialog = dialogs[i];
-        }
-      }
-      return topDialog === ownDialog || ownDialog.contains(topDialog);
-    };
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (!isTopmostDialog(ownDialog)) return;
+      if (!isElementTopmostDialog(ownDialog)) return;
 
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
@@ -2711,7 +2740,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Handcrafted Oak Header */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:!py-1">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:gap-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <PixelUiIcon name="arcade" size={18} />
             <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
@@ -2772,8 +2801,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           {phase === 'lobby' && (
             <>
               {/* Clean Single-Row Career Stats + Mode Toggle Strip */}
-              <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums">
+              <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums [@media(max-height:480px)]:gap-x-2.5 [@media(max-height:480px)]:gap-y-0.5 [@media(max-height:480px)]:text-[11px]">
                   <span className="text-[#5c5346]">
                     累计刷题{' '}
                     <strong className="font-semibold text-[#1f1b16]">{saveData.totalAnswered}</strong>
@@ -2798,13 +2827,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     soundEngine.playClick();
                     setUntimedMode((v) => !v);
                   }}
-                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 border px-3 py-1.5 text-xs transition-colors cursor-pointer ${
+                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 border px-3 py-1.5 text-xs transition-colors cursor-pointer [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
                     untimedMode
                       ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440] font-semibold'
                       : 'border-[#d8cebc] bg-[#fffdf8] text-[#2a251f] hover:border-[#1e6b52] font-medium'
                   }`}
                 >
-                  <Clock className="h-3.5 w-3.5" />
+                  <Clock className="h-3.5 w-3.5 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                   <span>
                     {untimedMode ? '无时限刷题：已开启' : '20 秒计时模式（切换无时限）'}
                   </span>
@@ -2812,7 +2841,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               </div>
 
               {/* Scrollable Lobby Content */}
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-5 lg:[[data-px-fullscreen=true]_&]:px-6 lg:[[data-px-fullscreen=true]_&]:py-5 csquiz-pop-in">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-2 [@media(max-height:480px)]:space-y-2.5 lg:[[data-px-fullscreen=true]_&]:px-6 lg:[[data-px-fullscreen=true]_&]:py-5 csquiz-pop-in">
                 {/* Featured All-Subjects Comprehensive Challenge */}
                 <button
                   type="button"
@@ -3093,13 +3122,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           {phase === 'playing' && currentQuestion && (
             <>
               {/* Clean Single-Row Arena Status Strip */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5">
+                <div className="flex items-center gap-2.5 flex-wrap [@media(max-height:480px)]:gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1f1b16] [@media(max-height:480px)]:text-[11px]">
                     <PixelUiIcon name={activeSubjectIcon} size={14} />
                     <span>{activeSubjectLabel}</span>
                   </span>
-                  <span className="text-xs font-semibold tabular-nums text-[#5c5346]">
+                  <span className="text-xs font-semibold tabular-nums text-[#5c5346] [@media(max-height:480px)]:text-[11px]">
                     第 <strong className="text-[#1f1b16]">{currentIndex + 1}</strong> / {questions.length} 题
                   </span>
 
@@ -3123,7 +3152,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap tabular-nums text-xs">
+                <div className="flex items-center gap-2 flex-wrap tabular-nums text-xs [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:text-[11px]">
                   {/* Score */}
                   <span className="inline-flex items-center gap-1 font-semibold text-[#1f1b16]">
                     <Trophy className="h-3.5 w-3.5 text-[#8c5a14]" />
@@ -3145,7 +3174,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
                   {/* Combo Multiplier */}
                   <span
-                    className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold ${
+                    className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 ${
                       streak >= 2
                         ? 'border-[#d4b886] bg-[#fdf7ea] text-[#8c5a14]'
                         : 'border-[#dfd6c5] bg-[#fffdf8] text-[#5c5346]'
@@ -3163,7 +3192,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       fiftyFiftyLeft <= 0 || currentAnswer !== null || eliminatedIndices.length > 0
                     }
                     onClick={handleUseFiftyFifty}
-                    className={`inline-flex items-center gap-1 border px-2.5 py-0.5 font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1 border px-2.5 py-0.5 font-medium transition-colors [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 ${
                       fiftyFiftyLeft > 0 && currentAnswer === null && eliminatedIndices.length === 0
                         ? 'border-[#d8cebc] bg-[#fffdf8] text-[#1f1b16] hover:border-[#1e6b52] hover:text-[#1e6b52] cursor-pointer'
                         : 'border-[#e5ddd0] bg-[#f4eee2] text-[#a39887] cursor-not-allowed'
@@ -3181,7 +3210,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       soundEngine.playClick();
                       setUntimedMode((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 ${
                       untimedMode
                         ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440] font-semibold'
                         : 'border-[#d8cebc] bg-[#fffdf8] text-[#5c5346] hover:border-[#1e6b52]'
@@ -3322,17 +3351,17 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   )}
 
                   {/* Question Prompt Sheet */}
-                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5 [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1.5">
-                    <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap [@media(max-height:480px)]:mb-1">
-                      <div className="flex items-center gap-2 flex-wrap text-xs">
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1">
+                    <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap [@media(max-height:480px)]:mb-0.5 [@media(max-height:480px)]:gap-1">
+                      <div className="flex items-center gap-2 flex-wrap text-xs [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:text-[11px]">
                         <span
-                          className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
+                          className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
                         >
                           <PixelUiIcon name={SUBJECT_MAP[currentQuestion.subject].icon} size={12} />
                           <span>{SUBJECT_MAP[currentQuestion.subject].name}</span>
                         </span>
                         <span className="inline-flex items-center gap-1 text-[#5c5346]">
-                          <HelpCircle className="h-3.5 w-3.5 text-[#8c5a14]" />
+                          <HelpCircle className="h-3.5 w-3.5 text-[#8c5a14] [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
                           <span>考点：{currentQuestion.topic}</span>
                         </span>
                       </div>
@@ -3341,13 +3370,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       </span>
                     </div>
 
-                    <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16] [@media(max-height:480px)]:!text-[13px] [@media(max-height:480px)]:!leading-snug">
+                    <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16] [@media(max-height:480px)]:!text-[12.5px] [@media(max-height:480px)]:!leading-snug">
                       {renderInlineCodeText(currentQuestion.prompt)}
                     </h3>
                   </div>
 
                   {/* 4 Clean Tactile Paper Options */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)]:gap-1.5 lg:[[data-px-fullscreen=true]_&]:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-1 lg:[[data-px-fullscreen=true]_&]:gap-3">
                     {currentQuestion.options.map((optText, idx) => {
                       const isEliminated = eliminatedIndices.includes(idx);
                       const isCorrectOpt = idx === currentQuestion.correctIndex;
@@ -3384,7 +3413,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           type="button"
                           disabled={revealed || isEliminated}
                           onClick={() => submitAnswer(idx, false)}
-                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 ${cardClass}`}
+                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 ${cardClass}`}
                         >
                           <span
                             className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-semibold [@media(max-height:480px)]:h-5 [@media(max-height:480px)]:w-5 [@media(max-height:480px)]:text-[11px] ${keycapClass}`}
@@ -3421,21 +3450,21 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                 );
                 return (
                   <div
-                    className={`shrink-0 border-t-2 px-4 py-2.5 sm:px-6 [@media(max-height:480px)]:py-1.5 csquiz-pop-in ${
+                    className={`shrink-0 border-t-2 px-4 py-2.5 sm:px-6 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 csquiz-pop-in ${
                       currentAnswer.isCorrect
                         ? 'border-[#1e6b52] bg-[#eef6f2]'
                         : 'border-[#b83b3b] bg-[#fbf1f0]'
                     }`}
                   >
-                    <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                      <div className="space-y-1 flex-1 min-w-0">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-[#1f1b16]">
+                    <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
+                      <div className="space-y-1 flex-1 min-w-0 [@media(max-height:480px)]:space-y-0.5">
+                        <div className="flex items-center gap-2.5 flex-wrap [@media(max-height:480px)]:gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-[#1f1b16] [@media(max-height:480px)]:text-[11px]">
                             <PixelUiIcon name={reaction.icon} size={14} />
                             <span>{reaction.headline}</span>
                           </span>
                           {currentAnswer.isCorrect ? (
-                            <span className="text-xs font-semibold tabular-nums text-[#175440]">
+                            <span className="text-xs font-semibold tabular-nums text-[#175440] [@media(max-height:480px)]:text-[11px]">
                               +{currentAnswer.earnedPoints} 分（×
                               {currentAnswer.multiplierUsed.toFixed(
                                 currentAnswer.multiplierUsed % 1 === 0 ? 1 : 2
@@ -3443,12 +3472,12 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                               ）
                             </span>
                           ) : (
-                            <span className="text-xs font-semibold text-[#8f2d2d]">
+                            <span className="text-xs font-semibold text-[#8f2d2d] [@media(max-height:480px)]:text-[11px]">
                               正确答案：{OPTION_LETTERS[currentQuestion.correctIndex]}
                             </span>
                           )}
                         </div>
-                        <p className="max-h-16 [@media(max-height:480px)]:max-h-10 overflow-y-auto text-xs leading-relaxed text-[#2a251f]">
+                        <p className="max-h-16 [@media(max-height:480px)]:max-h-9 [@media(max-height:480px)]:text-[11px] [@media(max-height:480px)]:leading-snug overflow-y-auto text-xs leading-relaxed text-[#2a251f]">
                           <strong className="font-semibold text-[#1f1b16] mr-1">
                             考点精析：
                           </strong>
@@ -3459,7 +3488,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       <button
                         type="button"
                         onClick={handleNextQuestion}
-                        className="shrink-0 inline-flex items-center gap-2 bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer self-end sm:self-center"
+                        className="shrink-0 inline-flex items-center gap-2 bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer self-end sm:self-center [@media(max-height:480px)]:self-center [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1.5"
                       >
                         <span>
                           {currentIndex + 1 >= questions.length ? '查看本轮成绩单' : '下一题 →'}

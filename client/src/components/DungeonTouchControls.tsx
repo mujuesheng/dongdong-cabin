@@ -887,6 +887,7 @@ export function DungeonTouchControls({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (document.fullscreenElement) return;
         if (!isElementTopmostDialog(editorDialogRef.current ?? rootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();

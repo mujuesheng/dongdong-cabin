@@ -1469,7 +1469,7 @@ export function PixelArcadeHall({
       className="relative h-full w-full overflow-hidden bg-[#120c1a]"
     >
       {kioskToast && (
-        <div className="pointer-events-none fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
+        <div className="pointer-events-none fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(min-width:768px)_and_(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)]">
           <PixelUiIcon name="crown" size={14} />
           <span>{kioskToast}</span>
         </div>

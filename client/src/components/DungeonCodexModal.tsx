@@ -965,6 +965,7 @@ export function DungeonCodexModal({
 
   const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+      if (e.repeat || document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       e.currentTarget.blur();

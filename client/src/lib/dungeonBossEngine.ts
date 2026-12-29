@@ -478,6 +478,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     rt.phaseTransitionMs = 520;
     rt.phaseBannerMs = PHASE_BANNER_DURATION_MS;
     rt.subTimerMs = 520;
+    rt.staggerMs = 0;
     rt.closeCampMs = 0;
     rt.farKiteMs = 0;
     rt.antiKiteStage = 0;

@@ -16,6 +16,10 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   emitKoiBurst,
@@ -732,43 +736,13 @@ export function FishingMiniGameModal({
   useEffect(() => {
     if (!open) return;
 
-    const isTopmostDialog = (): boolean => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog =
         dialogRootRef.current ??
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
-        null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
-        let cur: HTMLElement | null = el;
-        let effectiveZ = 0;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z)) effectiveZ = z;
-          cur = cur.parentElement;
-        }
-        return effectiveZ;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter(
-        (el) =>
-          !el.hidden &&
-          el.getAttribute('aria-hidden') !== 'true' &&
-          el.getClientRects().length > 0
-      );
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-      });
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog()) return;
+        modalRef.current;
+      if (!isElementTopmostDialog(ownDialog)) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -1227,11 +1201,20 @@ export function FishingMiniGameModal({
       ctx.restore();
     };
 
+    const isOccludedByDialog = () => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        modalRef.current;
+      return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
+    };
+
     let pausedByBlur = false;
+    let pausedByOcclusion = isOccludedByDialog();
 
     const tick = (now: number) => {
       rafRef.current = null;
-      if (finished || document.hidden || pausedByBlur) return;
+      if (finished || document.hidden || pausedByBlur || pausedByOcclusion) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const t = now / 1000;
@@ -1583,13 +1566,21 @@ export function FishingMiniGameModal({
         return;
       }
 
-      if (!finished && !document.hidden && !pausedByBlur) {
+      if (!finished && !document.hidden && !pausedByBlur && !pausedByOcclusion) {
         rafRef.current = window.requestAnimationFrame(tick);
       }
     };
 
     const startReelLoop = () => {
-      if (finished || rafRef.current !== null || document.hidden || pausedByBlur) return;
+      if (
+        finished ||
+        rafRef.current !== null ||
+        document.hidden ||
+        pausedByBlur ||
+        pausedByOcclusion
+      ) {
+        return;
+      }
       lastTime = performance.now();
       rafRef.current = window.requestAnimationFrame(tick);
     };
@@ -1602,7 +1593,7 @@ export function FishingMiniGameModal({
     const onVisibilityChange = () => {
       if (document.hidden) {
         pauseReelLoop();
-      } else if (!pausedByBlur) {
+      } else if (!pausedByBlur && !pausedByOcclusion) {
         startReelLoop();
       }
     };
@@ -1614,7 +1605,18 @@ export function FishingMiniGameModal({
 
     const onWindowFocus = () => {
       pausedByBlur = false;
-      if (!document.hidden) {
+      if (!document.hidden && !pausedByOcclusion) {
+        startReelLoop();
+      }
+    };
+
+    const onVisibleDialogsChange = () => {
+      const occluded = isOccludedByDialog();
+      if (occluded === pausedByOcclusion) return;
+      pausedByOcclusion = occluded;
+      if (pausedByOcclusion) {
+        pauseReelLoop();
+      } else if (!document.hidden && !pausedByBlur) {
         startReelLoop();
       }
     };
@@ -1622,12 +1624,14 @@ export function FishingMiniGameModal({
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('blur', onWindowBlur);
     window.addEventListener('focus', onWindowFocus);
+    const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
     startReelLoop();
     return () => {
       finished = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', onWindowBlur);
       window.removeEventListener('focus', onWindowFocus);
+      unsubDialogs();
       stopLoop();
     };
   }, [open, tab, phase, activeFish, stopLoop, clearAllHoldStates]);

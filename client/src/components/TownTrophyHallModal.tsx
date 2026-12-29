@@ -507,11 +507,11 @@ export function TownTrophyHallModal({
 
   const tabMaskImage =
     canScrollTabsLeft && canScrollTabsRight
-      ? 'linear-gradient(to right, transparent 0px, black 14px, black calc(100% - 14px), transparent 100%)'
+      ? 'linear-gradient(to right, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)'
       : canScrollTabsLeft
-        ? 'linear-gradient(to right, transparent 0px, black 14px, black 100%)'
+        ? 'linear-gradient(to right, transparent 0px, black 28px, black 100%)'
         : canScrollTabsRight
-          ? 'linear-gradient(to right, black 0px, black calc(100% - 14px), transparent 100%)'
+          ? 'linear-gradient(to right, black 0px, black calc(100% - 28px), transparent 100%)'
           : undefined;
 
   return (
@@ -697,7 +697,7 @@ export function TownTrophyHallModal({
                       target?.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }
                   }}
-                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 pr-5 scroll-px-6 snap-x snap-proximity no-scrollbar [@media(max-height:480px)]:py-1"
+                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 pr-2 scroll-px-6 snap-x snap-proximity no-scrollbar [@media(max-height:480px)]:py-1"
                 >
               {/* All Tab */}
               <button

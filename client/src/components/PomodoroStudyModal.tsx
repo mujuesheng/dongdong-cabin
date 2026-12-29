@@ -2386,11 +2386,11 @@ export function PomodoroStudyModal({
         </div>
 
         {/* Main 2-Column Compact Study Body (Zero Vertical Scroll at 1280x610) */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto bg-[#ebd1a1] p-2.5 text-[var(--px-fg)] md:grid-cols-12">
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-[#ebd1a1] p-2.5 text-[var(--px-fg)] md:grid md:grid-cols-12 md:content-start [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5">
           {/* LEFT COLUMN (6 cols): Study Desk Canvas + Pomodoro Timer */}
-          <div className="flex min-h-0 flex-col gap-2 md:col-span-6">
+          <div className="flex shrink-0 flex-col gap-2 md:min-h-0 md:col-span-6">
             {/* Cozy Pixel Study Desk Companion Canvas (340 x 168) */}
-            <div className="overflow-hidden border-2 border-[var(--px-ink)] bg-[#2a170e] p-1 shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_rgba(42,23,11,0.45)]">
+            <div className="shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#2a170e] p-1 shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_rgba(42,23,11,0.45)]">
               <div className="relative overflow-hidden border-2 border-[#1a0d07]">
                 <canvas
                   ref={canvasRef}
@@ -2398,7 +2398,7 @@ export function PomodoroStudyModal({
                   height={CANVAS_H}
                   onClick={handleCanvasInteract}
                   title="点击和桌面宠物互动加油！"
-                  className="block h-auto w-full cursor-pointer select-none"
+                  className="block h-auto w-full cursor-pointer select-none [@media(max-height:480px)]:mx-auto [@media(max-height:480px)]:max-h-[112px] [@media(max-height:480px)]:w-auto"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
@@ -2459,7 +2459,7 @@ export function PomodoroStudyModal({
             )}
 
             {/* Timer Card: Presets + Segmented Pixel Progress Ring + Controls */}
-            <div className="px-card flex flex-1 flex-col justify-between gap-2 p-2.5">
+            <div className="px-card flex shrink-0 flex-col justify-between gap-2 p-2.5 md:flex-1">
               {/* 4 Preset Mode Pills */}
               <div className="grid grid-cols-2 gap-1.5">
                 {TIMER_PRESETS.map((preset) => {
@@ -2605,7 +2605,7 @@ export function PomodoroStudyModal({
           </div>
 
           {/* RIGHT COLUMN (6 cols): Web Audio Ambient Synth + Study To-Do Checklist */}
-          <div className="flex min-h-0 flex-col gap-2 md:col-span-6">
+          <div className="flex shrink-0 flex-col gap-2 md:min-h-0 md:col-span-6">
             {/* Web Audio Procedural White-Noise Synthesizer */}
             <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -2690,7 +2690,7 @@ export function PomodoroStudyModal({
             </div>
 
             {/* Study Session To-Do Checklist */}
-            <div className="px-card flex min-h-0 flex-1 flex-col p-2.5">
+            <div className="px-card flex shrink-0 flex-col p-2.5 md:min-h-0 md:flex-1">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <h3 className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                   <PixelUiIcon name="notes" size={14} />

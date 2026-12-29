@@ -1205,6 +1205,16 @@ export function PixelRoomInterior({
       setActiveModal(null);
       setEmotePickerOpen(false);
       setMobileMenuOpen(false);
+      if (cozyToastTimerRef.current !== null) {
+        window.clearTimeout(cozyToastTimerRef.current);
+        cozyToastTimerRef.current = null;
+      }
+      if (chestShakeTimerRef.current !== null) {
+        window.clearTimeout(chestShakeTimerRef.current);
+        chestShakeTimerRef.current = null;
+      }
+      setCozyToast(null);
+      setChestShake(false);
       setResting(false);
       clearActiveAction();
       keysRef.current.clear();
@@ -2159,23 +2169,28 @@ export function PixelRoomInterior({
         h.csDialogOpen ||
         h.ddDialogOpen ||
         h.mobileMenuOpen ||
+        h.emotePickerOpen ||
         hasExternalDialog()
       ) {
+        keysRef.current.clear();
         return;
       }
       const k = e.key.toLowerCase();
-      if (h.dialogue && (k === ' ' || k === 'enter' || k === 'e')) {
-        if (
-          (k === ' ' || k === 'enter') &&
-          targetEl &&
-          Boolean(targetEl.closest('button, a, [role="button"]'))
-        ) {
-          return;
-        }
-        e.preventDefault();
-        if (!e.repeat) {
-          soundEngine.playClick();
-          setDialogue(null);
+      if (h.dialogue) {
+        keysRef.current.clear();
+        if (k === ' ' || k === 'enter' || k === 'e') {
+          if (
+            (k === ' ' || k === 'enter') &&
+            targetEl &&
+            Boolean(targetEl.closest('button, a, [role="button"]'))
+          ) {
+            return;
+          }
+          e.preventDefault();
+          if (!e.repeat) {
+            soundEngine.playClick();
+            setDialogue(null);
+          }
         }
         return;
       }
@@ -4488,7 +4503,7 @@ export function PixelRoomInterior({
 
       {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
       {activeAction && !activeAction.durationMs && !resting && !dialogue && (
-        <div className="stardew-wood fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] md:flex-nowrap md:gap-2 md:max-lg:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),560px)] [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
+        <div className="stardew-wood fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] md:flex-nowrap md:gap-2 md:max-lg:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(min-width:768px)_and_(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),560px)] [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
           <PixelUiIcon name="sparkle" size={12} />
           <span className="shrink-0 whitespace-nowrap text-xs font-black text-[#3d2210] max-sm:truncate">
             {stripLeadingEmoji(activeAction.label)}
@@ -4527,10 +4542,10 @@ export function PixelRoomInterior({
       {/* Cozy Daily Indoor Warmth Pixel Toast (non-blocking, bottom-center above dock & sit-bar) */}
       {cozyToast && !dialogue && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-15rem),440px)] ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
             activeAction && !activeAction.durationMs && !resting
-              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] md:max-lg:bottom-[calc(6.75rem+var(--safe-bottom))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
-              : 'bottom-[max(1rem,var(--safe-bottom))] md:max-lg:bottom-[calc(3.5rem+var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
+              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] md:max-lg:bottom-[calc(6.75rem+var(--safe-bottom))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(min-width:768px)_and_(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))] md:max-lg:bottom-[calc(3.5rem+var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(min-width:768px)_and_(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center gap-1.5 px-3 py-1.5 text-center text-xs font-black text-[#3d2210] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">
@@ -4549,7 +4564,7 @@ export function PixelRoomInterior({
           data-gamepad-scope="modal"
           data-room-inline-dialog="dialogue"
           onClick={() => setDialogue(null)}
-          className="stardew-wood fixed top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-3.5 sm:py-2.5"
+          className="stardew-wood fixed top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-h-[calc(100dvh-104px)] max-w-lg cursor-pointer overflow-y-auto overscroll-contain px-3 py-2 sm:top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-3.5 sm:py-2.5"
         >
           <div className="flex items-start gap-2.5">
             <PixelPortrait

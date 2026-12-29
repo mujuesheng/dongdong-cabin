@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -451,67 +452,6 @@ function getTempoLabel(bpm: number): string {
   if (bpm < 116) return '暖阳漫步';
   if (bpm < 136) return '轻快田园';
   return '活力芯片';
-}
-
-function getEffectiveDialogZIndex(el: Element): number {
-  let maxZ = 0;
-  let cur: Element | null = el;
-  while (cur && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const selfDialog =
-    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
-    modalEl;
-  const rawDialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
-    )
-  );
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical =
-      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
-    if (
-      !dlg.isConnected ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
-      dlg.getClientRects().length === 0
-    ) {
-      continue;
-    }
-    const style = window.getComputedStyle(dlg);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
-  }
-  return !topDialog || topDialog === selfDialog;
 }
 
 // ============================================================================
@@ -1387,9 +1327,12 @@ export function PixelMusicBoxModal({
   const [flashingPitch, setFlashingPitch] = useState<number | null>(null);
   const [saveNotice, setSaveNotice] = useState<string>('已自动保存');
   const [worldBgmPausedByStudio, setWorldBgmPausedByStudio] = useState(false);
+  const [canScrollStepsLeft, setCanScrollStepsLeft] = useState(false);
+  const [canScrollStepsRight, setCanScrollStepsRight] = useState(false);
 
   // Modal ref for fullscreen-first Escape & safe backdrop click handling
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const seqScrollRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
   const instrumentTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -1834,12 +1777,43 @@ export function PixelMusicBoxModal({
     };
   }, [open]);
 
+  // Track horizontal overflow on 16-step sequencer for pure-alpha edge fades
+  useEffect(() => {
+    if (!open) return;
+    const el = seqScrollRef.current;
+    if (!el) return;
+    let cancelled = false;
+    const updateStepScrollCues = () => {
+      if (cancelled) return;
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setCanScrollStepsLeft((prev) => (prev === left ? prev : left));
+      setCanScrollStepsRight((prev) => (prev === right ? prev : right));
+    };
+    updateStepScrollCues();
+    const rafId = window.requestAnimationFrame(updateStepScrollCues);
+    el.addEventListener('scroll', updateStepScrollCues, { passive: true });
+    window.addEventListener('resize', updateStepScrollCues);
+    const ro =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateStepScrollCues) : null;
+    if (ro) {
+      ro.observe(el);
+    }
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('scroll', updateStepScrollCues);
+      window.removeEventListener('resize', updateStepScrollCues);
+      ro?.disconnect();
+    };
+  }, [open]);
+
   // Fullscreen-first ESC exit & Spacebar play/pause toggle (guarded by topmost-dialog check)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -2002,6 +1976,15 @@ export function PixelMusicBoxModal({
 
   const activeBeatGroup = isPlaying && activeStep >= 0 ? Math.floor(activeStep / 4) : -1;
 
+  const seqMaskImage =
+    canScrollStepsLeft && canScrollStepsRight
+      ? 'linear-gradient(to right, transparent 0px, black 24px, black calc(100% - 24px), transparent 100%)'
+      : canScrollStepsLeft
+        ? 'linear-gradient(to right, transparent 0px, black 24px, black 100%)'
+        : canScrollStepsRight
+          ? 'linear-gradient(to right, black 0px, black calc(100% - 24px), transparent 100%)'
+          : undefined;
+
   return (
     <div
       data-px-theme="cabin"
@@ -2149,7 +2132,7 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* Row 1: Play/Stop + 4 Instruments + BPM Control */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 p-1.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+          <div className="px-card no-scrollbar flex shrink-0 flex-wrap items-center justify-between gap-1.5 p-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
             {/* Transport Button + Crisp Beat Indicator */}
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -2230,7 +2213,7 @@ export function PixelMusicBoxModal({
                 synth.playNote(nextInst.id, PITCHES[2].freq, undefined, 1); // Preview C5
                 instrumentTabRefs.current[nextIdx]?.focus({ preventScroll: true });
               }}
-              className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:gap-1"
+              className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1"
             >
               {INSTRUMENTS.map((inst, idx) => {
                 const selected = instrument === inst.id;
@@ -2288,8 +2271,8 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* Row 2: 5 Cozy Presets + Randomize + Clear */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:py-2">
-            <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:gap-1">
+          <div className="px-card no-scrollbar flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:py-2">
+            <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1">
               <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)] [@media(max-height:480px)]:hidden">
                 <PixelUiIcon name="music" size={13} />
                 <span>精选乐谱:</span>
@@ -2344,15 +2327,23 @@ export function PixelMusicBoxModal({
               boxShadow: 'inset 0 2px 0 rgba(0,0,0,0.45), 3px 3px 0 0 rgba(10,6,4,0.35)',
             }}
           >
-            <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-[#e8cca3]/90 sm:hidden [@media(max-height:480px)]:hidden">
+            <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-[#e8cca3]/90 min-[560px]:hidden">
               <span>16 步音序 · 左右滑动编辑 →</span>
             </div>
-            <div className="overflow-x-auto overflow-y-hidden pb-1.5 [touch-action:pan-x_pan-y] lg:min-h-0 lg:flex-1 lg:pb-0 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:pb-0">
+            <div
+              ref={seqScrollRef}
+              style={
+                seqMaskImage
+                  ? { maskImage: seqMaskImage, WebkitMaskImage: seqMaskImage }
+                  : undefined
+              }
+              className="overflow-x-auto overflow-y-hidden pb-1.5 [touch-action:pan-x_pan-y] lg:min-h-0 lg:flex-1 lg:pb-0 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:pb-0"
+            >
               <div className="flex min-w-[510px] flex-col sm:min-w-[540px] lg:h-full [@media(max-height:480px)]:h-full">
             {/* Beat Ruler & Glowing Playhead Strip */}
             <div className="mb-1.5 flex shrink-0 items-center [@media(max-height:480px)]:mb-0.5 [[data-px-fullscreen=true]_&]:lg:mb-2">
-              <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [@media(max-height:480px)]:mr-1 [@media(max-height:480px)]:w-12 [@media(max-height:480px)]:pr-1 [[data-px-fullscreen=true]_&]:lg:w-[88px]">
-                <span className="text-[10px] font-bold tracking-wider text-[#e8cca3]">
+              <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [@media(max-height:480px)]:mr-1 [@media(max-height:480px)]:w-[54px] [@media(max-height:480px)]:pr-1 [[data-px-fullscreen=true]_&]:lg:w-[88px]">
+                <span className="whitespace-nowrap text-[10px] font-bold tracking-wider text-[#e8cca3] [@media(max-height:480px)]:tracking-normal">
                   音高 \ 步
                 </span>
               </div>
@@ -2403,7 +2394,7 @@ export function PixelMusicBoxModal({
                     <button
                       type="button"
                       onClick={() => auditionPitch(pitch.index)}
-                      className={`mr-2 flex h-full min-h-[34px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:min-h-[26px] sm:w-[74px] lg:min-h-[24px] [@media(max-height:480px)]:mr-1 [@media(max-height:480px)]:!min-h-[15px] [@media(max-height:480px)]:w-12 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:text-[10px] [[data-px-fullscreen=true]_&]:lg:w-[88px] [[data-px-fullscreen=true]_&]:lg:text-sm ${
+                      className={`mr-2 flex h-full min-h-[34px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:min-h-[26px] sm:w-[74px] lg:min-h-[24px] [@media(max-height:480px)]:mr-1 [@media(max-height:480px)]:!min-h-[15px] [@media(max-height:480px)]:w-[54px] [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:text-[10px] [[data-px-fullscreen=true]_&]:lg:w-[88px] [[data-px-fullscreen=true]_&]:lg:text-sm ${
                         isRowTriggered ? 'scale-105 brightness-110' : 'hover:brightness-105'
                       }`}
                       style={{

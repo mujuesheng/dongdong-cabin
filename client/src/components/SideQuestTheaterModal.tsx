@@ -28,6 +28,7 @@ import {
   useStoryBacklog,
 } from './StoryBacklogModal';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 
 export interface SideQuestTheaterModalProps {
   open: boolean;
@@ -41,73 +42,6 @@ const OS_EMOJI_STRIP_RE = /[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu;
 
 function sanitizeStoryText(text: string): string {
   return text.replace(OS_EMOJI_STRIP_RE, '');
-}
-
-const TOPMOST_DIALOG_SELECTOR =
-  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function getDialogZChain(el: HTMLElement): number[] {
-  const chain: number[] = [];
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z)) {
-      chain.push(z);
-    }
-    cur = cur.parentElement;
-  }
-  if (chain.length === 0) return [0];
-  chain.reverse();
-  return chain;
-}
-
-function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const av = a[i] ?? 0;
-    const bv = b[i] ?? 0;
-    if (av !== bv) return av - bv;
-  }
-  return 0;
-}
-
-function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
-  if (!ownDialog || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const dialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
-  ).filter((el) => {
-    if (!el.isConnected || el.hidden) return false;
-    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-    if (el.getClientRects().length === 0) return false;
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity) === 0
-    ) {
-      return false;
-    }
-    return true;
-  });
-  if (
-    dialogs.some(
-      (other) => other !== ownDialog && other.getAttribute('aria-modal') === 'true',
-    )
-  ) {
-    return false;
-  }
-  const ownIdx = dialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownChain = getDialogZChain(ownDialog);
-  return !dialogs.some((other, idx) => {
-    if (other === ownDialog || other.contains(ownDialog)) return false;
-    if (ownDialog.contains(other)) return true;
-    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
-    return cmp > 0 || (cmp === 0 && idx > ownIdx);
-  });
 }
 
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
@@ -574,7 +508,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) {
         return;
       }
-      if (!isTopmostDialog(dialogRootRef.current)) {
+      if (!isElementTopmostDialog(dialogRootRef.current)) {
         return;
       }
       const target = ev.target as HTMLElement | null;
@@ -633,13 +567,13 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         return;
       }
       if (ev.key === 'Escape') {
+        if (document.fullscreenElement) {
+          return;
+        }
         if (exitActiveModalFullscreen()) {
           ev.preventDefault();
           ev.stopPropagation();
           ev.stopImmediatePropagation();
-          return;
-        }
-        if (document.fullscreenElement) {
           return;
         }
         ev.preventDefault();
@@ -713,7 +647,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       if (!snap.connected) return;
       const st = gamepadStateRef.current;
       if (st.backlogOpen || st.puzzleOpen) return;
-      if (!isTopmostDialog(dialogRootRef.current)) return;
+      if (!isElementTopmostDialog(dialogRootRef.current)) return;
       if (isEditableKeyboardTarget(document.activeElement)) return;
 
       if (snap.justPressed.cancel) {
