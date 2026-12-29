@@ -1052,7 +1052,8 @@ export function getHunterLevelStats(level: number): HunterLevelStats {
 // ---------------------------------------------------------------------------
 
 export function getBedSpec(level: number): BedLevelSpec {
-  const idx = Math.max(0, Math.min(BED_LEVELS.length - 1, Math.floor(level) - 1));
+  const safe = Number.isFinite(level) ? Math.floor(level) : 1;
+  const idx = Math.max(0, Math.min(BED_LEVELS.length - 1, safe - 1));
   return BED_LEVELS[idx];
 }
 
@@ -1062,7 +1063,8 @@ export function getNextBedSpec(currentLevel: number): BedLevelSpec | null {
 }
 
 export function getDoorSpec(level: number): DoorLevelSpec {
-  const idx = Math.max(0, Math.min(DOOR_LEVELS.length - 1, Math.floor(level) - 1));
+  const safe = Number.isFinite(level) ? Math.floor(level) : 1;
+  const idx = Math.max(0, Math.min(DOOR_LEVELS.length - 1, safe - 1));
   return DOOR_LEVELS[idx];
 }
 
@@ -1072,7 +1074,8 @@ export function getNextDoorSpec(currentLevel: number): DoorLevelSpec | null {
 }
 
 export function getTurretSpec(level: number): TurretLevelSpec {
-  const idx = Math.max(0, Math.min(TURRET_LEVELS.length - 1, Math.floor(level) - 1));
+  const safe = Number.isFinite(level) ? Math.floor(level) : 1;
+  const idx = Math.max(0, Math.min(TURRET_LEVELS.length - 1, safe - 1));
   return TURRET_LEVELS[idx];
 }
 
@@ -1082,7 +1085,8 @@ export function getNextTurretSpec(currentLevel: number): TurretLevelSpec | null 
 }
 
 export function getConsoleSpec(level: number): ConsoleLevelSpec {
-  const idx = Math.max(0, Math.min(CONSOLE_LEVELS.length - 1, Math.floor(level) - 1));
+  const safe = Number.isFinite(level) ? Math.floor(level) : 1;
+  const idx = Math.max(0, Math.min(CONSOLE_LEVELS.length - 1, safe - 1));
   return CONSOLE_LEVELS[idx];
 }
 
@@ -1095,12 +1099,17 @@ export function getSpecialUpgradeCost(
   kind: SpecialBuildingKind,
   nextLevel: number
 ): { gold: number; power: number } | null {
+  if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(SPECIAL_BUILDINGS, kind)) {
+    return null;
+  }
+  if (!Number.isFinite(nextLevel)) return null;
+  const lv = Math.floor(nextLevel);
   const spec = SPECIAL_BUILDINGS[kind];
-  if (nextLevel < 1 || nextLevel > spec.maxLevel) return null;
-  if (nextLevel === 1) {
+  if (lv < 1 || lv > spec.maxLevel) return null;
+  if (lv === 1) {
     return { gold: spec.costGold, power: spec.costPower };
   }
-  const exp = nextLevel - 1;
+  const exp = lv - 1;
   return {
     gold: Math.round(spec.costGold * Math.pow(spec.upgradeGoldMult, exp)),
     power: Math.round(spec.costPower * Math.pow(spec.upgradePowerMult, exp)),
@@ -1183,7 +1192,8 @@ export function getDormSkinSpec(id: DormSkinId): DormSkinSpec {
 export const FIRST_SHIELD_DURATION_MS: readonly number[] = [0, 2500, 4500, 6500] as const;
 
 export function getFirstShieldDurationMs(level: number): number {
-  const idx = Math.max(0, Math.min(FIRST_SHIELD_DURATION_MS.length - 1, Math.floor(level)));
+  const safe = Number.isFinite(level) ? Math.max(0, Math.floor(level)) : 0;
+  const idx = Math.max(0, Math.min(FIRST_SHIELD_DURATION_MS.length - 1, safe));
   return FIRST_SHIELD_DURATION_MS[idx];
 }
 
@@ -1300,8 +1310,10 @@ export const DEFAULT_LYING_FLAT_SAVE: Readonly<LyingFlatShopState> = {
 };
 
 export function getHoneyUpgradeCost(spec: HoneyUpgradeSpec, currentLevel: number): number | null {
-  if (currentLevel >= spec.maxLevel) return null;
-  return spec.baseCost + currentLevel * spec.costStep;
+  if (!Number.isFinite(currentLevel)) return null;
+  const lv = Math.max(0, Math.floor(currentLevel));
+  if (lv >= spec.maxLevel) return null;
+  return spec.baseCost + lv * spec.costStep;
 }
 
 function toSafeNonNegInt(value: unknown, fallback: number, max?: number): number {

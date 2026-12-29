@@ -192,8 +192,37 @@ function bindFireworkVisibilityListener(): void {
   const onVisibilityChange = () => {
     if (document.hidden) {
       if (audioCtx && audioCtx.state === 'running') {
+        const ctx = audioCtx;
         hiddenSuspendedCtx = true;
-        audioCtx.suspend().catch(() => {});
+        try {
+          const res = ctx.suspend();
+          if (res && typeof res.then === 'function') {
+            res
+              .then(() => {
+                const isResumable =
+                  (ctx.state as string) === 'suspended' ||
+                  (ctx.state as string) === 'interrupted';
+                if (
+                  typeof document !== 'undefined' &&
+                  !document.hidden &&
+                  ctx === audioCtx &&
+                  isResumable
+                ) {
+                  hiddenSuspendedCtx = false;
+                  if (getFireworkMasterGainValue() > 0.001) {
+                    try {
+                      ctx.resume().catch(() => {});
+                    } catch {
+                      // Ignore resume errors
+                    }
+                  }
+                }
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Ignore suspend errors
+        }
       }
       return;
     }

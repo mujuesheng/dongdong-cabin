@@ -220,7 +220,10 @@ export function loadMidnightZooSave(): MidnightZooSave {
   }
 }
 
-export function saveMidnightZooSave(next: MidnightZooSave): MidnightZooSave {
+export function trySaveMidnightZooSave(next: MidnightZooSave): {
+  save: MidnightZooSave;
+  persisted: boolean;
+} {
   const sanitized: MidnightZooSave = {
     ...next,
     discoveredClues: sanitizeZooClues(next.discoveredClues),
@@ -229,11 +232,17 @@ export function saveMidnightZooSave(next: MidnightZooSave): MidnightZooSave {
   };
   try {
     localStorage.setItem(MIDNIGHT_ZOO_SAVE_KEY, JSON.stringify(sanitized));
-    window.dispatchEvent(new Event('dongdong:midnight-zoo-changed'));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('dongdong:midnight-zoo-changed'));
+    }
+    return { save: sanitized, persisted: true };
   } catch {
-    // ignore storage errors
+    return { save: sanitized, persisted: false };
   }
-  return sanitized;
+}
+
+export function saveMidnightZooSave(next: MidnightZooSave): MidnightZooSave {
+  return trySaveMidnightZooSave(next).save;
 }
 
 export function isMidnightZooCleared(): boolean {
@@ -263,17 +272,22 @@ export function recordMidnightZooTestimony(testimonyId: string): MidnightZooSave
 export function recordMidnightZooClear(): {
   save: MidnightZooSave;
   isFirstClear: boolean;
+  persisted: boolean;
 } {
   const cur = loadMidnightZooSave();
-  const isFirstClear = !cur.rewardClaimed;
-  const next = saveMidnightZooSave({
+  const wouldBeFirstClear = !cur.rewardClaimed;
+  const { save: saved, persisted } = trySaveMidnightZooSave({
     ...cur,
     cleared: true,
     rewardClaimed: true,
     discoveredClues: ZOO_CLUES.map((c) => c.id),
     clearCount: cur.clearCount + 1,
   });
-  return { save: next, isFirstClear };
+  return {
+    save: persisted ? saved : cur,
+    isFirstClear: persisted && wouldBeFirstClear,
+    persisted,
+  };
 }
 
 // ============================================================================

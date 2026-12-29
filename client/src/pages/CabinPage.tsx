@@ -1702,6 +1702,17 @@ export function CabinPage() {
       arcadeOpen
     ) {
       worldBgmEngine.stop(0.65);
+      if (
+        zone === 'dorm' ||
+        zone === 'train' ||
+        zone === 'snowstorm_manor' ||
+        zone === 'lighthouse_mystery' ||
+        zone === 'maple_parade' ||
+        zone === 'midnight_zoo' ||
+        zone === 'ghost_ship'
+      ) {
+        soundEngine.stopBgm();
+      }
     } else if (zone === 'magic_shop_interior') {
       worldBgmEngine.stop(0.4);
     } else if (zone === 'school' || zone === 'school_interior') {
@@ -2323,7 +2334,11 @@ export function CabinPage() {
               {autoSaveFlash && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-[calc(100%+4px)] left-0 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+                  className={`pointer-events-none absolute bottom-[calc(100%+4px)] left-0 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712] ${
+                    zone !== 'farm'
+                      ? '[@media(max-height:460px)]:bottom-auto [@media(max-height:460px)]:top-1/2 [@media(max-height:460px)]:-translate-y-1/2 [@media(max-height:460px)]:left-[calc(100%+6px)]'
+                      : ''
+                  }`}
                 >
                   <PixelUiIcon name="save" size={12} />
                   <span>已自动存档</span>

@@ -145,8 +145,36 @@ function bindOtherworldVisibilityListener(): void {
   const onVisibilityChange = () => {
     if (document.hidden) {
       if (owAudioCtx && owAudioCtx.state === 'running') {
+        const ctx = owAudioCtx;
         owHiddenSuspended = true;
-        owAudioCtx.suspend().catch(() => {});
+        try {
+          const res = ctx.suspend();
+          if (res && typeof res.then === 'function') {
+            res
+              .then(() => {
+                const isResumable =
+                  ctx.state === 'suspended' || (ctx.state as string) === 'interrupted';
+                if (
+                  typeof document !== 'undefined' &&
+                  !document.hidden &&
+                  ctx === owAudioCtx &&
+                  isResumable
+                ) {
+                  owHiddenSuspended = false;
+                  if (getOtherworldMasterGainValue() > 0.001) {
+                    try {
+                      ctx.resume().catch(() => {});
+                    } catch {
+                      // Ignore resume errors
+                    }
+                  }
+                }
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Ignore suspend errors
+        }
       }
       return;
     }

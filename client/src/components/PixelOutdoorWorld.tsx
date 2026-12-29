@@ -70,7 +70,7 @@ import {
   type PlayerEmoteId,
 } from '../lib/playerEmotes';
 import { discoverTreasureClue } from '../lib/townTreasureHunt';
-import { renderOutdoorScene } from '../lib/terrariaScenes';
+import { clearFarmSpriteBlendCache, renderOutdoorScene } from '../lib/terrariaScenes';
 import {
   applyPixelcoreSceneLighting,
   isPixelcoreReducedMotion,
@@ -2135,6 +2135,7 @@ export function PixelOutdoorWorld({
       disposeFoliageCache();
       disposeSteppedWaterCache();
       clearPondRimCache();
+      clearFarmSpriteBlendCache();
     };
   }, []);
 
@@ -8301,7 +8302,7 @@ export function PixelOutdoorWorld({
       )}
 
       {/* Share the picker across keyboard and touch layouts. */}
-      {!dialogue && emotePickerOpen && (
+      {!dialogue && !storyCutsceneActive && emotePickerOpen && (
         <div
           role="dialog"
           aria-modal="true"
@@ -8342,7 +8343,7 @@ export function PixelOutdoorWorld({
           ))}
         </div>
       )}
-      {!dialogue && (
+      {!dialogue && !storyCutsceneActive && (
         <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
           <div className={soaking || fishingModalOpen ? 'relative hidden md:block' : 'relative'}>
             <button

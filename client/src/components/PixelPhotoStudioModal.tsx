@@ -548,6 +548,10 @@ async function downloadDataUrlAsPng(dataUrl: string, filename: string) {
     el.onerror = () => reject(new Error('Image load failed'));
     el.src = dataUrl;
   });
+  if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+    triggerPngDownload(dataUrl, filename);
+    return;
+  }
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;

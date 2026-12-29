@@ -1455,6 +1455,7 @@ function drawWashroomCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
   const gh = mh - 12;
 
   ctx.save();
+  try {
   ctx.beginPath();
   ctx.rect(gx, gy, gw, gh);
   ctx.closePath();
@@ -1485,39 +1486,42 @@ function drawWashroomCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     const drawH = 48;
 
     ctx.save();
-    ctx.globalAlpha = 0.72;
-    ctx.imageSmoothingEnabled = false;
-    // Slight uncanny tilt during flicker
-    if (state.flickerIntensity > 0.15 || state.san < 50) {
-      ctx.translate(Math.round(reflX), Math.round(reflY - drawH / 2));
-      ctx.rotate(Math.sin(t * 1.5) * 0.075);
-      ctx.translate(-Math.round(reflX), -Math.round(reflY - drawH / 2));
-    }
-    // Mirror reflection faces opposite or eerily stares back during flicker
-    const mirrorFlip = state.facing === 'right';
-    const drewNb3Refl =
-      state.character.mode !== 'imageSprite' &&
-      drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(state.character), reflX, reflY - 2, {
-        facing: mirrorFlip ? 'left' : 'right',
-        moving: state.walking,
-        timeMs: t * 1000,
-        scale: 1.0,
-        drawShadow: false,
-        alpha: 0.72,
-        entityKey: 'train_mirror_refl',
-        characterConfig: state.character,
-      });
-
-    if (!drewNb3Refl) {
-      if (mirrorFlip) {
-        ctx.translate(Math.round(reflX + drawW / 2), Math.round(reflY - drawH));
-        ctx.scale(-1, 1);
-        ctx.drawImage(sprite, 0, 0, drawW, drawH);
-      } else {
-        ctx.drawImage(sprite, Math.round(reflX - drawW / 2), Math.round(reflY - drawH), drawW, drawH);
+    try {
+      ctx.globalAlpha = 0.72;
+      ctx.imageSmoothingEnabled = false;
+      // Slight uncanny tilt during flicker
+      if (state.flickerIntensity > 0.15 || state.san < 50) {
+        ctx.translate(Math.round(reflX), Math.round(reflY - drawH / 2));
+        ctx.rotate(Math.sin(t * 1.5) * 0.075);
+        ctx.translate(-Math.round(reflX), -Math.round(reflY - drawH / 2));
       }
+      // Mirror reflection faces opposite or eerily stares back during flicker
+      const mirrorFlip = state.facing === 'right';
+      const drewNb3Refl =
+        state.character.mode !== 'imageSprite' &&
+        drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(state.character), reflX, reflY - 2, {
+          facing: mirrorFlip ? 'left' : 'right',
+          moving: state.walking,
+          timeMs: t * 1000,
+          scale: 1.0,
+          drawShadow: false,
+          alpha: 0.72,
+          entityKey: 'train_mirror_refl',
+          characterConfig: state.character,
+        });
+
+      if (!drewNb3Refl && sprite.width > 0 && sprite.height > 0) {
+        if (mirrorFlip) {
+          ctx.translate(Math.round(reflX + drawW / 2), Math.round(reflY - drawH));
+          ctx.scale(-1, 1);
+          ctx.drawImage(sprite, 0, 0, drawW, drawH);
+        } else {
+          ctx.drawImage(sprite, Math.round(reflX - drawW / 2), Math.round(reflY - drawH), drawW, drawH);
+        }
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // Aged mirror glass sheen & subtle patina overlay
@@ -1526,8 +1530,9 @@ function drawWashroomCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
   ctx.fillStyle = 'rgba(226, 245, 240, 0.14)';
   ctx.fillRect(gx + 6, gy + 4, 3, gh - 12);
   ctx.fillRect(gx + 12, gy + 10, 1, gh - 26);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawLuggageCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
@@ -3462,52 +3467,58 @@ function drawTrainHdInteractiveMechanisms(
       const gw = 66;
       const gh = 130;
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(gx, gy, gw, gh);
-      ctx.closePath();
-      ctx.clip();
-      const mirrorCenterX = 455;
-      const relX = state.playerX - mirrorCenterX;
-      if (Math.abs(relX) < 130) {
-        const eerieLag =
-          state.flickerIntensity > 0.12 || state.san < 58
-            ? Math.sin(t * 1.9) * 6 + (state.walking ? (state.facing === 'right' ? -7 : 7) : 0)
-            : 0;
-        const reflX = mirrorCenterX + relX * 0.55 + eerieLag;
-        const reflY = gy + gh + 14;
-        const phase = state.walking ? Math.floor((t * 1000) / 150) % 4 : 0;
-        const sprite = getCharacterSpriteCanvas(state.character, phase, false);
-        const mirrorFlip = state.facing === 'right';
-        const drewNb3 =
-          state.character.mode !== 'imageSprite' &&
-          drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(state.character), reflX, reflY - 2, {
-            facing: mirrorFlip ? 'left' : 'right',
-            moving: state.walking,
-            timeMs: t * 1000,
-            scale: 1.0,
-            drawShadow: false,
-            alpha: 0.58,
-            entityKey: 'train_hd_mirror_refl',
-            characterConfig: state.character,
-          });
-        if (!drewNb3) {
-          ctx.save();
-          ctx.globalAlpha = 0.58;
-          if (mirrorFlip) {
-            ctx.translate(Math.round(reflX + 18), Math.round(reflY - 48));
-            ctx.scale(-1, 1);
-            ctx.drawImage(sprite, 0, 0, 36, 48);
-          } else {
-            ctx.drawImage(sprite, Math.round(reflX - 18), Math.round(reflY - 48), 36, 48);
+      try {
+        ctx.beginPath();
+        ctx.rect(gx, gy, gw, gh);
+        ctx.closePath();
+        ctx.clip();
+        const mirrorCenterX = 455;
+        const relX = state.playerX - mirrorCenterX;
+        if (Math.abs(relX) < 130) {
+          const eerieLag =
+            state.flickerIntensity > 0.12 || state.san < 58
+              ? Math.sin(t * 1.9) * 6 + (state.walking ? (state.facing === 'right' ? -7 : 7) : 0)
+              : 0;
+          const reflX = mirrorCenterX + relX * 0.55 + eerieLag;
+          const reflY = gy + gh + 14;
+          const phase = state.walking ? Math.floor((t * 1000) / 150) % 4 : 0;
+          const sprite = getCharacterSpriteCanvas(state.character, phase, false);
+          const mirrorFlip = state.facing === 'right';
+          const drewNb3 =
+            state.character.mode !== 'imageSprite' &&
+            drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(state.character), reflX, reflY - 2, {
+              facing: mirrorFlip ? 'left' : 'right',
+              moving: state.walking,
+              timeMs: t * 1000,
+              scale: 1.0,
+              drawShadow: false,
+              alpha: 0.58,
+              entityKey: 'train_hd_mirror_refl',
+              characterConfig: state.character,
+            });
+          if (!drewNb3 && sprite.width > 0 && sprite.height > 0) {
+            ctx.save();
+            try {
+              ctx.globalAlpha = 0.58;
+              if (mirrorFlip) {
+                ctx.translate(Math.round(reflX + 18), Math.round(reflY - 48));
+                ctx.scale(-1, 1);
+                ctx.drawImage(sprite, 0, 0, 36, 48);
+              } else {
+                ctx.drawImage(sprite, Math.round(reflX - 18), Math.round(reflY - 48), 36, 48);
+              }
+            } finally {
+              ctx.restore();
+            }
           }
-          ctx.restore();
         }
+        // Subtle mirror condensation shimmer streak
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = `rgba(204, 251, 241, ${(0.12 + 0.06 * Math.sin(t * 2.2)).toFixed(2)})`;
+        ctx.fillRect(gx + 6, gy + 4, 3, gh - 12);
+      } finally {
+        ctx.restore();
       }
-      // Subtle mirror condensation shimmer streak
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = `rgba(204, 251, 241, ${(0.12 + 0.06 * Math.sin(t * 2.2)).toFixed(2)})`;
-      ctx.fillRect(gx + 6, gy + 4, 3, gh - 12);
-      ctx.restore();
 
       // Crimson fake emergency brake handle (x:204, y:132)
       drawFakeEmergencyBrakeWallUnit(ctx, state);

@@ -1435,6 +1435,7 @@ function getCachedNpcSprite(key: string): HTMLCanvasElement | undefined {
 }
 
 function setCachedNpcSprite(key: string, canvas: HTMLCanvasElement): void {
+  if (canvas.width <= 0 || canvas.height <= 0) return;
   if (npcSpriteCache.has(key)) {
     const prev = npcSpriteCache.get(key);
     npcSpriteCache.delete(key);
@@ -1634,11 +1635,28 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HT
   const w = src.width;
   const h = src.height;
   const out = document.createElement('canvas');
+  if (w <= 0 || h <= 0) {
+    out.width = 0;
+    out.height = 0;
+    return out;
+  }
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  const oCtx = out.getContext('2d');
+  const sCtx = src.getContext('2d');
+  if (!oCtx || !sCtx) {
+    out.width = 0;
+    out.height = 0;
+    return out;
+  }
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    out.width = 0;
+    out.height = 0;
+    return out;
+  }
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
   const dData = dImg.data;
@@ -1675,11 +1693,16 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HT
 
 type NpcPose = 'walk0' | 'walk1' | 'walk2' | 'walk3' | 'idle0' | 'idle1';
 
-function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
   const raw = document.createElement('canvas');
   raw.width = NPC_SPRITE_W;
   raw.height = NPC_SPRITE_H;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return [raw, null];
+  }
   c.imageSmoothingEnabled = false;
   return [raw, c];
 }
@@ -1694,6 +1717,7 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 37;
   const isWave = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -1997,6 +2021,7 @@ function buildCalicoGardenerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEle
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 36;
   const isHoldFlower = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -2256,6 +2281,7 @@ function buildBeaverAnglerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 37;
   const isCast = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -2484,6 +2510,7 @@ function buildOtterPainterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 37;
   const isPaint = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -2693,6 +2720,7 @@ function buildCorgiFarmerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 36;
   const isHarvest = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -2927,6 +2955,7 @@ function buildCollieHerderSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 37;
   const isWave = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -3129,6 +3158,7 @@ function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 36;
   const isSalute = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -3393,6 +3423,7 @@ function buildBunnyNewsieSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 36;
   const isHawk = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -3599,6 +3630,7 @@ function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 36;
   const isFlexScrub = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -3824,6 +3856,7 @@ function buildRedfoxOkamiSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 37;
   const isFan = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -4040,6 +4073,7 @@ function buildRaccoonGachaSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 37;
   const isTossCapsule = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -4227,6 +4261,7 @@ function buildSnowleopardGamerSprite(pose: NpcPose, blink: boolean): HTMLCanvasE
   if (cached) return cached;
 
   const [raw, c] = createRawSpriteCanvas();
+  if (!c) return raw;
   const cx = 37;
   const isPlay = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -4551,26 +4586,31 @@ export function drawTownNpc(
     const blink =
       (timeMs + profile.blinkOffsetMs) % profile.blinkCycleMs > profile.blinkCycleMs - 160;
     const sprite = getNpcSprite(npc.id, pose, blink);
-    const gentleIdleBounce = isPaused && Math.floor(timeMs / 560) % 2 === 1 ? -1 : 0;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (npc.facing === 'left') {
-      ctx.translate(
-        Math.round(drawX + NPC_WORLD_W / 2),
-        Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce)
-      );
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
-    } else {
-      ctx.drawImage(
-        sprite,
-        Math.round(drawX - NPC_WORLD_W / 2),
-        Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce),
-        NPC_WORLD_W,
-        NPC_WORLD_H
-      );
+    if (sprite && sprite.width > 0 && sprite.height > 0) {
+      const gentleIdleBounce = isPaused && Math.floor(timeMs / 560) % 2 === 1 ? -1 : 0;
+      ctx.save();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        if (npc.facing === 'left') {
+          ctx.translate(
+            Math.round(drawX + NPC_WORLD_W / 2),
+            Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce)
+          );
+          ctx.scale(-1, 1);
+          ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
+        } else {
+          ctx.drawImage(
+            sprite,
+            Math.round(drawX - NPC_WORLD_W / 2),
+            Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce),
+            NPC_WORLD_W,
+            NPC_WORLD_H
+          );
+        }
+      } finally {
+        ctx.restore();
+      }
     }
-    ctx.restore();
   }
 
   // 4. Compact, non-obstructive wood/parchment nameplate badge (clamped inside [38, 602])
@@ -4639,7 +4679,11 @@ function tryClaimDailyNpcGift(): { coins: number; prevDate: string | null } | un
   try {
     const today = getLocalCalendarDateKey();
     const lastClaimed = window.localStorage.getItem(DAILY_GIFT_STORAGE_KEY);
-    if (lastClaimed === today) {
+    if (
+      typeof lastClaimed === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(lastClaimed) &&
+      lastClaimed >= today
+    ) {
       return undefined;
     }
     window.localStorage.setItem(DAILY_GIFT_STORAGE_KEY, today);

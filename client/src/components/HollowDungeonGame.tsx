@@ -2307,6 +2307,8 @@ export function HollowDungeonGame({
     weaponSfx.preload();
     const unsub = dungeonBgmEngine.subscribe(setBgmStatus);
     const unlockOnce = () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
       if (!isExitingRef.current) {
         dungeonBgmEngine.unlock();
         weaponSfx.unlock();
@@ -2315,8 +2317,8 @@ export function HollowDungeonGame({
     const handleBeforeUnload = () => {
       persistRunFnRef.current(false);
     };
-    window.addEventListener('pointerdown', unlockOnce, { passive: true });
-    window.addEventListener('keydown', unlockOnce, { passive: true });
+    window.addEventListener('pointerdown', unlockOnce, { passive: true, once: true });
+    window.addEventListener('keydown', unlockOnce, { passive: true, once: true });
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => {
       persistRunFnRef.current(false);

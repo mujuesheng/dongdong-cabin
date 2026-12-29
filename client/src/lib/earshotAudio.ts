@@ -324,7 +324,7 @@ class EarshotAudioEngine {
     return this.cachedSfxVolume;
   }
 
-  private ensureContext(): AudioContext | null {
+  private ensureContext(resumeIfSuspended = true): AudioContext | null {
     if (this.disposed || typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
@@ -381,6 +381,8 @@ class EarshotAudioEngine {
       }
     }
     if (
+      resumeIfSuspended &&
+      this.getEffectiveSfxVolume() > 0.001 &&
       !(typeof document !== 'undefined' && document.hidden) &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
     ) {
@@ -419,7 +421,7 @@ class EarshotAudioEngine {
           this.loading.delete(id);
           return null;
         }
-        const ctx = this.ensureContext();
+        const ctx = this.ensureContext(false);
         if (!ctx) {
           this.loading.delete(id);
           return null;

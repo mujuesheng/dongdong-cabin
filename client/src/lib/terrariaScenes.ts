@@ -1352,7 +1352,6 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
             if (slotTheme === s.decor.wallFloor) continue;
             const slotSceneId = getLivingThemeSceneId(slotTheme);
             if (!getLoadedHdSceneImage(slotSceneId)) {
-              drawHdSceneBackdrop(ctx, slotSceneId, 0, 0, s.skyMode, { isIndoor: true });
               allSlotsReady = false;
             }
           }
@@ -1439,8 +1438,6 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
           const sh = Math.round((rh / WORLD_H) * slotImg.naturalHeight);
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
-        } else {
-          drawHdSceneBackdrop(ctx, slotSceneId, 0, 0, s.skyMode, { isIndoor: true, deferTimeTint: true });
         }
       }
       applyIndoorSkyGlaze(ctx, WORLD_W, WORLD_H, s.skyMode);

@@ -261,10 +261,27 @@ export const PET_CARE_ACTIONS: readonly PetCareActionDef[] = [
 // 2. Date & Sanitization Helpers
 // ---------------------------------------------------------------------------
 
+const PET_BOND_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isActiveOrFuturePetDate(storedDate: string | undefined, todayKey: string): boolean {
+  return (
+    typeof storedDate === 'string' &&
+    PET_BOND_DATE_RE.test(storedDate) &&
+    storedDate >= todayKey
+  );
+}
+
+function preserveFuturePetDate(storedDate: string | undefined, todayKey: string): string {
+  return isActiveOrFuturePetDate(storedDate, todayKey) && storedDate! > todayKey
+    ? storedDate!
+    : todayKey;
+}
+
 export function getTodayDateKey(now: Date = new Date()): string {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const year = safeNow.getFullYear();
+  const month = String(safeNow.getMonth() + 1).padStart(2, '0');
+  const day = String(safeNow.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
@@ -297,7 +314,10 @@ export function getTierMetaForLevel(level: number): PetLevelTierMeta {
 }
 
 export function getLevelGiftCoins(level: number): number {
-  return PET_LEVEL_UP_GIFTS[level] ?? 0;
+  return Number.isInteger(level) &&
+    Object.prototype.hasOwnProperty.call(PET_LEVEL_UP_GIFTS, level)
+    ? PET_LEVEL_UP_GIFTS[level]
+    : 0;
 }
 
 /**
@@ -376,7 +396,8 @@ export function isDailyFreeBrushAvailable(
   state: PetBondState,
   now: Date = new Date()
 ): boolean {
-  return state.lastFreeBrushDate !== getTodayDateKey(now);
+  const todayKey = getTodayDateKey(now);
+  return !isActiveOrFuturePetDate(state.lastFreeBrushDate, todayKey);
 }
 
 // ---------------------------------------------------------------------------
@@ -561,14 +582,14 @@ export function performPetCareAction(
 
   const todayKey = getTodayDateKey();
   const isBrushAction = action.id === 'brush';
-  const prevDailyBrushCount =
-    currentState.lastBrushDate === todayKey
-      ? toSafeNonNegInt(currentState.dailyBrushXpCount, 0)
-      : currentState.lastFreeBrushDate === todayKey
-        ? 1
-        : 0;
-  const usedDailyFreeBrush =
-    isBrushAction && currentState.lastFreeBrushDate !== todayKey;
+  const brushDateActive = isActiveOrFuturePetDate(currentState.lastBrushDate, todayKey);
+  const freeBrushDateActive = isActiveOrFuturePetDate(currentState.lastFreeBrushDate, todayKey);
+  const prevDailyBrushCount = brushDateActive
+    ? toSafeNonNegInt(currentState.dailyBrushXpCount, 0)
+    : freeBrushDateActive
+      ? 1
+      : 0;
+  const usedDailyFreeBrush = isBrushAction && !freeBrushDateActive;
   const brushXpCapReached =
     isBrushAction && prevDailyBrushCount >= DAILY_FREE_BRUSH_XP_CAP;
   const xpGained = brushXpCapReached
@@ -601,7 +622,7 @@ export function performPetCareAction(
     ? Math.min(DAILY_FREE_BRUSH_XP_CAP, prevDailyBrushCount + (xpGained > 0 ? 1 : 0))
     : toSafeNonNegInt(currentState.dailyBrushXpCount, 0);
   const nextLastBrushDate = isBrushAction
-    ? todayKey
+    ? preserveFuturePetDate(currentState.lastBrushDate, todayKey)
     : (currentState.lastBrushDate ?? '');
 
   const saveRes = trySavePetBondState(
@@ -622,7 +643,7 @@ export function performPetCareAction(
         : currentState.lastFreeBrushDate,
       dailyBrushXpCount: nextDailyBrushXpCount,
       lastBrushDate: nextLastBrushDate,
-      lastCareDate: todayKey,
+      lastCareDate: preserveFuturePetDate(currentState.lastCareDate, todayKey),
       mood: nextMood,
     },
     { markExplored: false, emitEvent: false }
@@ -952,7 +973,7 @@ export function getPetTrickStatus(
   const tricks: PetTrickStatusEntry[] = PET_UNLOCKABLE_TRICKS.map((trick) => {
     const unlocked = level >= trick.unlockLevel;
     const lastPracticedDate = tricksState.lastPracticedDateByTrick[trick.id] ?? '';
-    const practicedToday = lastPracticedDate === dateKey;
+    const practicedToday = isActiveOrFuturePetDate(lastPracticedDate, dateKey);
     return {
       trick,
       unlocked,
@@ -1036,8 +1057,10 @@ export function performPetTrick(
 
   const todayKey = getTodayDateKey();
   const tricksState = loadPetTricksState();
-  const alreadyPracticedToday =
-    tricksState.lastPracticedDateByTrick[trick.id] === todayKey;
+  const alreadyPracticedToday = isActiveOrFuturePetDate(
+    tricksState.lastPracticedDateByTrick[trick.id],
+    todayKey
+  );
 
   const reactionLine = pickRandom(trick.reactions);
 
@@ -1067,7 +1090,7 @@ export function performPetTrick(
     const bondSave = trySavePetBondState({
       ...currentState,
       playsCount: currentState.playsCount + 1,
-      lastCareDate: todayKey,
+      lastCareDate: preserveFuturePetDate(currentState.lastCareDate, todayKey),
     });
     if (!bondSave.ok) {
       savePetTricksState(tricksState);
@@ -1156,7 +1179,7 @@ export function performPetTrick(
       xp: nextXp,
       level: nextLevelInfo.level,
       playsCount: currentState.playsCount + 1,
-      lastCareDate: todayKey,
+      lastCareDate: preserveFuturePetDate(currentState.lastCareDate, todayKey),
       mood: nextMood,
     },
     { markExplored: false, emitEvent: false }

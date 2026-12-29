@@ -371,7 +371,14 @@ export const SPECIES_BESPOKE_OUTFITS: Readonly<Record<Exclude<CharacterSpecies, 
 
 export function getSpeciesOutfitMeta(species: CharacterSpecies, outfitStyle: OutfitStyle): BespokeOutfitMeta {
   const key = (species === 'human' ? 'fox' : species) as Exclude<CharacterSpecies, 'human'>;
-  return SPECIES_BESPOKE_OUTFITS[key]?.[outfitStyle] ?? SPECIES_BESPOKE_OUTFITS.fox[outfitStyle];
+  const speciesOutfits =
+    typeof key === 'string' && Object.prototype.hasOwnProperty.call(SPECIES_BESPOKE_OUTFITS, key)
+      ? SPECIES_BESPOKE_OUTFITS[key]
+      : SPECIES_BESPOKE_OUTFITS.fox;
+  return typeof outfitStyle === 'string' &&
+    Object.prototype.hasOwnProperty.call(speciesOutfits, outfitStyle)
+    ? speciesOutfits[outfitStyle]
+    : SPECIES_BESPOKE_OUTFITS.fox.hoodie;
 }
 
 export const ACCESSORY_OPTIONS: { id: AccessoryType; label: string; emoji: string }[] = [
@@ -784,7 +791,15 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     'dongdong',
     'mingsu',
   ];
-  const species = preferredSpecies || pick(speciesPool);
+  const validPreferred =
+    typeof preferredSpecies === 'string' &&
+    Object.prototype.hasOwnProperty.call(SPECIES_DEFAULT_COLORS, preferredSpecies)
+      ? preferredSpecies
+      : undefined;
+  const species = validPreferred || pick(speciesPool);
+  const speciesPalette = Object.prototype.hasOwnProperty.call(SPECIES_DEFAULT_COLORS, species)
+    ? SPECIES_DEFAULT_COLORS[species]
+    : SPECIES_DEFAULT_COLORS.fox;
 
   const num = Math.floor(100 + Math.random() * 900);
   return {
@@ -792,8 +807,8 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     mode: 'procedural',
     species,
     hairStyle: 'short',
-    hairColor: SPECIES_DEFAULT_COLORS[species].fur[0],
-    skinColor: SPECIES_DEFAULT_COLORS[species].skin[0],
+    hairColor: speciesPalette.fur[0],
+    skinColor: speciesPalette.skin[0],
     outfitStyle: pick(['hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber'] as const),
     outfitColor: 'native',
     pantsColor: 'native',
@@ -848,17 +863,31 @@ export const DEFAULT_CHARACTER_NAMES: Readonly<Record<CharacterSpecies, string>>
 };
 
 export function isSpeciesNicknameLocked(species: CharacterSpecies): boolean {
-  return Boolean(LOCKED_CHARACTER_NAMES[species]);
+  return (
+    typeof species === 'string' &&
+    Object.prototype.hasOwnProperty.call(LOCKED_CHARACTER_NAMES, species) &&
+    Boolean(LOCKED_CHARACTER_NAMES[species])
+  );
 }
 
 export function resolveSpeciesNickname(
   species: CharacterSpecies,
   speciesNicknames?: Partial<Record<CharacterSpecies, string>>
 ): string {
-  const locked = LOCKED_CHARACTER_NAMES[species];
-  if (locked) return locked;
-  const custom = speciesNicknames?.[species]?.trim();
-  return custom || DEFAULT_CHARACTER_NAMES[species] || '小屋旅人';
+  if (typeof species !== 'string') return '小屋旅人';
+  if (Object.prototype.hasOwnProperty.call(LOCKED_CHARACTER_NAMES, species)) {
+    const locked = LOCKED_CHARACTER_NAMES[species];
+    if (locked) return locked;
+  }
+  const rawCustom =
+    speciesNicknames && Object.prototype.hasOwnProperty.call(speciesNicknames, species)
+      ? speciesNicknames[species]
+      : undefined;
+  const custom = typeof rawCustom === 'string' ? rawCustom.trim() : '';
+  const defaultName = Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, species)
+    ? DEFAULT_CHARACTER_NAMES[species]
+    : undefined;
+  return custom || defaultName || '小屋旅人';
 }
 
 export function applySpeciesSwitch(
@@ -866,11 +895,27 @@ export function applySpeciesSwitch(
   nextSpecies: CharacterSpecies,
   patch: Partial<CharacterConfig> = {}
 ): CharacterConfig {
-  const nextMap: Partial<Record<CharacterSpecies, string>> = {
-    ...(prev.speciesNicknames ?? {}),
-  };
+  const safeNextSpecies: CharacterSpecies =
+    typeof nextSpecies === 'string' &&
+    Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, nextSpecies)
+      ? nextSpecies
+      : 'fox';
+  const nextMap: Partial<Record<CharacterSpecies, string>> = {};
+  if (prev.speciesNicknames && typeof prev.speciesNicknames === 'object') {
+    for (const [key, val] of Object.entries(prev.speciesNicknames)) {
+      if (
+        Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, key) &&
+        typeof val === 'string'
+      ) {
+        nextMap[key as CharacterSpecies] = val;
+      }
+    }
+  }
+  const prevSpeciesValid =
+    typeof prev.species === 'string' &&
+    Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, prev.species);
   // Persist previous non-locked character's current custom name independently
-  if (!isSpeciesNicknameLocked(prev.species)) {
+  if (prevSpeciesValid && !isSpeciesNicknameLocked(prev.species)) {
     const prevTrimmed = (prev.nickname ?? '').trim();
     if (prevTrimmed && prevTrimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
       nextMap[prev.species] = prevTrimmed;
@@ -878,11 +923,11 @@ export function applySpeciesSwitch(
       delete nextMap[prev.species];
     }
   }
-  const nextNickname = resolveSpeciesNickname(nextSpecies, nextMap);
+  const nextNickname = resolveSpeciesNickname(safeNextSpecies, nextMap);
   return {
     ...prev,
     ...patch,
-    species: nextSpecies,
+    species: safeNextSpecies,
     speciesNicknames: nextMap,
     nickname: nextNickname,
   };
@@ -895,14 +940,27 @@ export function updateSpeciesNickname(prev: CharacterConfig, rawInput: string): 
       nickname: LOCKED_CHARACTER_NAMES[prev.species]!,
     };
   }
-  const nextMap: Partial<Record<CharacterSpecies, string>> = {
-    ...(prev.speciesNicknames ?? {}),
-  };
+  const nextMap: Partial<Record<CharacterSpecies, string>> = {};
+  if (prev.speciesNicknames && typeof prev.speciesNicknames === 'object') {
+    for (const [key, val] of Object.entries(prev.speciesNicknames)) {
+      if (
+        Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, key) &&
+        typeof val === 'string'
+      ) {
+        nextMap[key as CharacterSpecies] = val;
+      }
+    }
+  }
+  const prevSpeciesValid =
+    typeof prev.species === 'string' &&
+    Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, prev.species);
   const trimmed = rawInput.trim();
-  if (trimmed && trimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
-    nextMap[prev.species] = trimmed;
-  } else {
-    delete nextMap[prev.species];
+  if (prevSpeciesValid) {
+    if (trimmed && trimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
+      nextMap[prev.species] = trimmed;
+    } else {
+      delete nextMap[prev.species];
+    }
   }
   return {
     ...prev,
@@ -1084,14 +1142,10 @@ function sanitizePetConfig(raw: unknown): PetConfig {
   const outfit: PetOutfit = VALID_PET_OUTFIT_SET.has(rawOutfit) ? rawOutfit : 'scarf';
   const trimmedName = typeof obj?.name === 'string' ? obj.name.trim() : '';
   const name = trimmedName ? trimmedName.slice(0, 12) : speciesMeta.defaultName;
-  const furColor =
-    typeof obj?.furColor === 'string' && obj.furColor.trim().length > 0
-      ? obj.furColor.trim()
-      : speciesMeta.defaultFur;
-  const accentColor =
-    typeof obj?.accentColor === 'string' && obj.accentColor.trim().length > 0
-      ? obj.accentColor.trim()
-      : speciesMeta.defaultAccent;
+  const rawFur = typeof obj?.furColor === 'string' ? obj.furColor.trim() : '';
+  const furColor = HEX_COLOR_RE.test(rawFur) ? rawFur : speciesMeta.defaultFur;
+  const rawAccent = typeof obj?.accentColor === 'string' ? obj.accentColor.trim() : '';
+  const accentColor = HEX_COLOR_RE.test(rawAccent) ? rawAccent : speciesMeta.defaultAccent;
   return {
     name,
     species: speciesMeta.id,
@@ -1216,6 +1270,8 @@ export async function analyzeImageToPixelAvatar(
   pixelSpriteDataUrl: string;
 }> {
   const imgUrl = URL.createObjectURL(file);
+  let sampleCanvas: HTMLCanvasElement | null = null;
+  let pixCanvas: HTMLCanvasElement | null = null;
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
@@ -1224,18 +1280,27 @@ export async function analyzeImageToPixelAvatar(
       el.src = imgUrl;
     });
 
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const side = Math.min(iw, ih);
+    if (side <= 0) {
+      throw new Error('无法读取图片尺寸，请换一张 PNG/JPG 图片重试');
+    }
+
     // 1. Sample 32x32 grid for palette extraction
     const sampleSize = 32;
-    const sampleCanvas = document.createElement('canvas');
+    sampleCanvas = document.createElement('canvas');
     sampleCanvas.width = sampleSize;
     sampleCanvas.height = sampleSize;
-    const sCtx = sampleCanvas.getContext('2d')!;
+    const sCtx = sampleCanvas.getContext('2d');
+    if (!sCtx) {
+      throw new Error('无法读取图片画布上下文，请换一张 PNG/JPG 图片重试');
+    }
     sCtx.imageSmoothingEnabled = true;
 
     // Center-crop square
-    const side = Math.min(img.width, img.height);
-    const sx = (img.width - side) / 2;
-    const sy = (img.height - side) / 2;
+    const sx = (iw - side) / 2;
+    const sy = (ih - side) / 2;
     sCtx.drawImage(img, sx, sy, side, side, 0, 0, sampleSize, sampleSize);
 
     const imgData = sCtx.getImageData(0, 0, sampleSize, sampleSize).data;
@@ -1249,10 +1314,13 @@ export async function analyzeImageToPixelAvatar(
     // 2. Build crisp 20x22 pixel-art sprite with optional smart corner background transparency
     const pw = 20;
     const ph = 22;
-    const pixCanvas = document.createElement('canvas');
+    pixCanvas = document.createElement('canvas');
     pixCanvas.width = pw;
     pixCanvas.height = ph;
-    const pCtx = pixCanvas.getContext('2d')!;
+    const pCtx = pixCanvas.getContext('2d');
+    if (!pCtx) {
+      throw new Error('无法读取图片画布上下文，请换一张 PNG/JPG 图片重试');
+    }
     pCtx.imageSmoothingEnabled = false;
     pCtx.drawImage(img, sx, sy, side, side, 1, 1, pw - 2, ph - 2);
 
@@ -1310,6 +1378,14 @@ export async function analyzeImageToPixelAvatar(
 
     return { suggestedConfig, pixelSpriteDataUrl };
   } finally {
+    if (sampleCanvas) {
+      sampleCanvas.width = 0;
+      sampleCanvas.height = 0;
+    }
+    if (pixCanvas) {
+      pixCanvas.width = 0;
+      pixCanvas.height = 0;
+    }
     URL.revokeObjectURL(imgUrl);
   }
 }

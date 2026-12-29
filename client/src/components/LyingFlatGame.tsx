@@ -7466,7 +7466,11 @@ export function LyingFlatGame({
 
         {/* Live Camera Spectate Switcher + Free Zoom / Re-center Dock */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
-          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[216px] lg:max-w-[248px] [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:left-2 [@media(max-height:480px)]:max-w-[180px]">
+          <div
+            className={`px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[216px] lg:max-w-[248px] [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:left-2 [@media(max-height:480px)]:max-w-[180px] ${
+              hud.selectedKind === 'empty' ? 'max-lg:!hidden [@media(max-height:520px)]:!hidden' : ''
+            }`}
+          >
             <div className="flex items-center justify-between gap-1.5 px-1 text-[11px] font-black text-amber-200">
               <span className="inline-flex min-w-0 items-center gap-1 truncate">
                 <PixelUiIcon name="camera" size={12} />
@@ -7636,7 +7640,11 @@ export function LyingFlatGame({
 
         {/* Live Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
-          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:!top-2 [@media(max-height:480px)]:!right-2 [@media(max-height:480px)]:!p-1">
+          <div
+            className={`px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:!top-2 [@media(max-height:480px)]:!right-2 [@media(max-height:480px)]:!p-1 ${
+              hud.selectedKind === 'empty' ? 'max-lg:!hidden [@media(max-height:520px)]:!hidden' : ''
+            }`}
+          >
             <div className="mb-1 flex items-center justify-between gap-1.5 px-0.5 text-[11px] font-black text-violet-200">
               <span className="inline-flex items-center gap-1">
                 <PixelUiIcon name="map" size={12} />
@@ -8021,8 +8029,10 @@ export function LyingFlatGame({
         {/* Contextual Bottom Build / Upgrade Dock when in bed (Defender modes only) */}
         {hud.phase === 'playing' && !isHunterMode && hud.inBed && (
           <div
-            className={`absolute right-[max(0.75rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] flex max-h-[calc(100%-12px)] flex-col gap-1.5 ${
-              hud.selectedKind === 'empty' ? 'z-30' : 'z-20'
+            className={`absolute right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] flex flex-col gap-1.5 ${
+              hud.selectedKind === 'empty'
+                ? 'z-40 bottom-[max(0.375rem,var(--safe-bottom))] max-h-[calc(100%-8px)]'
+                : 'z-20 bottom-[max(0.625rem,var(--safe-bottom))] max-h-[calc(100%-12px)]'
             }`}
           >
             {/* Crisp 1-Line Turret Onboarding Hint when player has >= 8 gold & 0 turrets */}
@@ -8037,7 +8047,7 @@ export function LyingFlatGame({
             {hud.selectedKind === 'empty' && (
               <div
                 data-no-fullscreen="true"
-                className="px-modal flex min-h-0 flex-1 max-h-[min(46dvh,240px)] w-full flex-col overflow-hidden p-2 [@media(max-height:500px)]:max-h-[min(46dvh,calc(100dvh-210px))]"
+                className="px-modal flex min-h-0 flex-1 max-h-[min(280px,100%)] w-full flex-col overflow-hidden p-2 [@media(max-height:500px)]:p-1.5"
               >
                 {(() => {
                   const previewKind: BuildingKind = hoveredBuildKind ?? 'turret';
@@ -8424,7 +8434,7 @@ export function LyingFlatGame({
             )}
 
             {/* Always-Accessible Quick Upgrade Action Bar */}
-            {(() => {
+            {hud.selectedKind !== 'empty' && (() => {
               const doorHpPct =
                 hud.doorMaxHp > 0
                   ? Math.max(0, Math.min(100, Math.round((hud.doorHp / hud.doorMaxHp) * 100)))
@@ -8709,19 +8719,10 @@ export function LyingFlatGame({
 
                   <div className="hidden text-right text-[10px] font-semibold text-[var(--px-muted)] xl:block [@media(pointer:coarse)]:hidden">
                     <div>
-                      {hud.selectedKind === 'empty' ? (
-                        <>
-                          <b className="text-amber-300">[Q/E/R/F]</b> 空地速建 ·{' '}
-                          <b className="text-slate-200">[Esc]</b> 关闭并继续
-                        </>
-                      ) : (
-                        <>
-                          <b className="text-emerald-300">[1]</b> 升床 ·{' '}
-                          <b className="text-amber-300">[2]</b> 升门 ·{' '}
-                          <b className="text-teal-300">[3]</b> 修门 ·{' '}
-                          <b className="text-sky-300">[U]</b> 升选定
-                        </>
-                      )}
+                      <b className="text-emerald-300">[1]</b> 升床 ·{' '}
+                      <b className="text-amber-300">[2]</b> 升门 ·{' '}
+                      <b className="text-teal-300">[3]</b> 修门 ·{' '}
+                      <b className="text-sky-300">[U]</b> 升选定
                     </div>
                     <div>
                       <b className="text-rose-300">[X/Del]</b> 拆建筑 ·{' '}

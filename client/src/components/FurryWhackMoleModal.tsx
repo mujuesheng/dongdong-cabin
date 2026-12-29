@@ -2576,7 +2576,7 @@ export function FurryWhackMoleModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        className="px-modal max-h-full w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full"
       >
         {/* Header Bar */}
         <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 [@media(max-height:480px)]:py-1 sm:gap-2 sm:px-4">
@@ -2706,21 +2706,21 @@ export function FurryWhackMoleModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2 text-center sm:p-4 [@media(max-height:480px)]:p-2">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2 text-center sm:p-4 [@media(max-height:480px)]:p-1.5">
                   <div className="my-auto mx-auto flex w-full max-w-md flex-col items-center">
                   <div className="flex items-center justify-center gap-1.5 sm:flex-col sm:gap-0 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-1.5">
                     <PixelArcadeCartridgeIcon id="whack" size={32} className="!h-6 !w-6 sm:!h-8 sm:!w-8 sm:mb-1 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6 [@media(max-height:480px)]:mb-0" />
-                    <h3 className="text-base font-black text-amber-200 sm:mt-1 sm:text-xl [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-base">
+                    <h3 className="text-base font-black text-amber-200 sm:mt-1 sm:text-xl [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-sm">
                       福瑞像素疾风打地鼠
                     </h3>
                   </div>
-                  <p className="mt-0.5 max-w-md text-pretty text-[11px] leading-snug text-slate-200 sm:mt-1 sm:text-xs sm:leading-relaxed [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[11px] [@media(max-height:480px)]:leading-snug">
+                  <p className="mt-0.5 max-w-md text-pretty text-[11px] leading-snug text-slate-200 sm:mt-1 sm:text-xs sm:leading-relaxed [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight">
                     当前模式：
                     <strong className="text-amber-300">
                       <span className="sm:hidden">{currentModeCfg.name} · {currentModeCfg.shortSubtitle}</span>
                       <span className="hidden sm:inline">{currentModeCfg.fullLabel}</span>
-                    </strong>
-                    <br />
+                    </strong>{' '}
+                    <br className="[@media(max-height:480px)]:hidden" />
                     直接<strong className="text-emerald-300">点击地洞</strong>
                     <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                       或敲击键盘{' '}
@@ -2730,8 +2730,8 @@ export function FurryWhackMoleModal({
                     </span>
                     <span className="whitespace-nowrap">极速出锤！</span>
                   </p>
-                  <div className="mt-1.5 grid w-full max-w-md grid-cols-1 gap-0.5 text-[10px] sm:mt-3 sm:gap-1 lg:grid-cols-3 lg:gap-2 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-3 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
-                    <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
+                  <div className="mt-1.5 grid w-full max-w-md grid-cols-1 gap-0.5 text-[10px] sm:mt-3 sm:gap-1 lg:grid-cols-3 lg:gap-2 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-3">
+                    <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-[2px]">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-amber-200">
                         <PixelUiIcon name="paw" size={11} />
                         <span className="whitespace-nowrap">宝藏狐</span>
@@ -2744,14 +2744,14 @@ export function FurryWhackMoleModal({
                         <PixelUiIcon name="honey" size={11} />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
+                    <div className="flex items-center justify-between gap-2 border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-[2px]">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-sky-200">
                         <PixelUiIcon name="clock" size={11} />
                         <span>发条时钟兔</span>
                       </div>
                       <div className="whitespace-nowrap text-slate-300">延长 +4 秒时间</div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
+                    <div className="flex items-center justify-between gap-2 border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-[2px]">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-rose-200">
                         <PixelUiIcon name="warning" size={11} />
                         <span>避开炸弹哥布林</span>
@@ -2762,7 +2762,7 @@ export function FurryWhackMoleModal({
                   <button
                     type="button"
                     onClick={() => startRound()}
-                    className="px-btn px-btn-accent mt-2 px-5 py-1.5 text-xs sm:mt-4 sm:px-6 sm:py-2 sm:text-sm [@media(max-height:480px)]:mt-2 [@media(max-height:480px)]:px-5 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-xs"
+                    className="px-btn px-btn-accent mt-2 px-5 py-1.5 text-xs sm:mt-4 sm:px-6 sm:py-2 sm:text-sm [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:px-4 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>
@@ -2820,12 +2820,12 @@ export function FurryWhackMoleModal({
 
               {/* Finished Summary Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#120d26]/94 p-2 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#120d26]/94 p-2 text-center sm:p-4 [@media(max-height:480px)]:p-1.5">
                   <div className="my-auto mx-auto flex w-full max-w-md flex-col items-center">
-                  <div className="mb-0.5 hidden h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018] sm:mb-1 sm:flex">
+                  <div className="mb-0.5 hidden h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018] sm:mb-1 sm:flex [@media(max-height:480px)]:hidden">
                     <PixelUiIcon name={hud.rankIcon} size={26} />
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 sm:mt-1">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 sm:mt-1 [@media(max-height:480px)]:mt-0">
                     <div
                       className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
                     >
@@ -2844,14 +2844,14 @@ export function FurryWhackMoleModal({
                       </span>
                     )}
                   </div>
-                  <div className="px-plate mt-1 hidden items-center gap-1.5 border-amber-400/70 px-2.5 py-0.5 text-[11px] text-amber-200 sm:inline-flex">
+                  <div className="px-plate mt-1 hidden items-center gap-1.5 border-amber-400/70 px-2.5 py-0.5 text-[11px] text-amber-200 sm:inline-flex [@media(max-height:480px)]:hidden">
                     <Sparkles className="h-3 w-3" />
                     <span>{hud.rankTitle}</span>
                   </div>
-                  <h3 className="mt-1 text-xl font-black text-white sm:text-2xl">
+                  <h3 className="mt-1 text-xl font-black text-white sm:text-2xl [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:text-base">
                     最终得分 {hud.score.toLocaleString()}
                   </h3>
-                  <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-200 sm:mt-1.5 sm:gap-3 sm:text-xs">
+                  <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-200 sm:mt-1.5 sm:gap-3 sm:text-xs [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:text-[10.5px]">
                     <span className="inline-flex items-center gap-1">
                       <Flame className="h-3 w-3 text-orange-300" />
                       <span>最高连击</span>
@@ -2873,7 +2873,7 @@ export function FurryWhackMoleModal({
                       <strong className="text-amber-300">{hud.foxesCaught}</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-2.5 py-0.5 text-[11px] text-amber-200 sm:mt-2 sm:px-3.5 sm:py-1 sm:text-xs">
+                  <div className="px-plate mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-2.5 py-0.5 text-[11px] text-amber-200 sm:mt-2 sm:px-3.5 sm:py-1 sm:text-xs [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px]">
                     <PixelUiIcon name="honey" size={14} />
                     <span>
                       回合结算 +{hud.completionCoins} 蜜罐币
@@ -2882,11 +2882,11 @@ export function FurryWhackMoleModal({
                         : ''}
                     </span>
                   </div>
-                  <div className="mt-2 flex gap-2 sm:mt-3 sm:gap-2.5">
+                  <div className="mt-2 flex gap-2 sm:mt-3 sm:gap-2.5 [@media(max-height:480px)]:mt-1.5">
                     <button
                       type="button"
                       onClick={() => startRound()}
-                      className="px-btn px-btn-accent px-4 py-1.5 text-xs sm:px-5 sm:py-2"
+                      className="px-btn px-btn-accent px-4 py-1.5 text-xs sm:px-5 sm:py-2 [@media(max-height:480px)]:py-1"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>
@@ -2897,7 +2897,7 @@ export function FurryWhackMoleModal({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-btn px-3.5 py-1.5 text-xs sm:px-4 sm:py-2"
+                      className="px-btn px-3.5 py-1.5 text-xs sm:px-4 sm:py-2 [@media(max-height:480px)]:py-1"
                     >
                       <span>返回游艺厅</span>
                     </button>

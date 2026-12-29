@@ -2079,7 +2079,9 @@ function getStoryActorSprite72x96(
       const cfg = buildMammalCharacterConfig(species, outfitHex);
       const baseOutlined = getHiResCharacterSpriteCanvas(cfg, walkPhase, false);
       const baseClean = stripOuterOutline(baseOutlined);
-      c.drawImage(baseClean, 0, 0);
+      if (baseClean.width > 0 && baseClean.height > 0) {
+        c.drawImage(baseClean, 0, 0);
+      }
 
       // 3. Species & gender front craft overlays (lashes, spots, ears, outfits, jewelry)
       applyMammalFrontCraft72(c, species, outfitHex, walkPhase);
@@ -2333,6 +2335,7 @@ export function drawKoiActorBody(
 
   // 5. Composite NB3 Studio Sprite (or lazily bake 72x96 fallback) + Held Props at exact 1:1 Protagonist Scale!
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
   ctx.translate(kin.x, Math.round(kin.y - kin.totalLift));
   if (kin.lean !== 0) {
@@ -2371,11 +2374,16 @@ export function drawKoiActorBody(
     const footOff = FOOT_OFFSET_Y * kin.scaleMul;
 
     ctx.save();
-    if (actor.facing === 'left') {
-      ctx.scale(-1, 1);
+    try {
+      if (actor.facing === 'left') {
+        ctx.scale(-1, 1);
+      }
+      if (sprite.width > 0 && sprite.height > 0) {
+        ctx.drawImage(sprite, Math.round(-drawW / 2), Math.round(-drawH + footOff), drawW, drawH);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.drawImage(sprite, Math.round(-drawW / 2), Math.round(-drawH + footOff), drawW, drawH);
-    ctx.restore();
   }
 
   // Subtle cheek sweatdrop when emote === 'sweat'
@@ -2386,8 +2394,9 @@ export function drawKoiActorBody(
 
   // Facing-aware held props & pose accents
   drawHeldPoseProp(ctx, actor, kin.dir, time);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================

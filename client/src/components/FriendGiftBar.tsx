@@ -255,7 +255,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="mt-1.5 cursor-default border-2 border-[#7c4a1d]/75 bg-[#fff8e4]/95 px-2 py-1.5"
+      className="mt-1.5 cursor-default border-2 border-[#7c4a1d]/75 bg-[#fff8e4]/95 px-2 py-1.5 [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1"
     >
       {/* Top Bond Level & Progress Row */}
       <div className="flex flex-wrap items-center justify-between gap-1">
@@ -369,7 +369,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
       {friendPerk && (
         <div
           title={`专属被动：${friendPerk.perkTitle} | Lv.3: ${friendPerk.lv3Summary} | Lv.5: ${friendPerk.lv5Summary} | 最爱料理：${friendPerk.favoriteDishLabel}`}
-          className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 border px-1.5 py-0.5 text-[10px] font-black sm:flex-nowrap ${
+          className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 border px-1.5 py-0.5 text-[10px] font-black sm:flex-nowrap [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:py-0 ${
             perkActiveTier === 2
               ? 'border-[#d97706] bg-[#fef08a] text-[#78350f]'
               : perkActiveTier === 1
@@ -403,7 +403,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
       )}
 
       {/* 3 Compact Pixel-Icon Gift Buttons + Best Matching Cooked Dish Button (zero OS emojis) */}
-      <div className="mt-1 flex flex-wrap items-center gap-1">
+      <div className="mt-1 flex flex-wrap items-center gap-1 [@media(max-height:480px)]:mt-0.5">
         {FRIEND_GIFTS.map((gift) => {
           const isFreeTea = gift.id === 'warm_tea';
           const freeTeaExhausted = isFreeTea && info.freeTeaRemainingToday <= 0;

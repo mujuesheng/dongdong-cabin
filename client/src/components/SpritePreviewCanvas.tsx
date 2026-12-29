@@ -75,18 +75,19 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
       // Render at true 4x native HD backing resolution (256x288) so native 256x256 NB3 sprites
       // display at full crystal-clear in-game detail instead of being crushed to 64x72!
-      ctx.save();
-      ctx.scale(4, 4);
-      ctx.imageSmoothingEnabled = false;
-
-      const reducedMotion = isPixelcoreReducedMotion();
-      const isMoving = previewMode === 'walk';
-      const outfitSpriteId = resolvePlayerNb3SpriteId(config);
-      const actionSpriteId = resolvePlayerNb3ActionId(config);
-      const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
-      const baseActionId = `player_${config.species}`;
-      let drewNb3 = false;
       let primaryReady = config.mode === 'imageSprite';
+      ctx.save();
+      try {
+        ctx.scale(4, 4);
+        ctx.imageSmoothingEnabled = false;
+
+        const reducedMotion = isPixelcoreReducedMotion();
+        const isMoving = previewMode === 'walk';
+        const outfitSpriteId = resolvePlayerNb3SpriteId(config);
+        const actionSpriteId = resolvePlayerNb3ActionId(config);
+        const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
+        const baseActionId = `player_${config.species}`;
+        let drewNb3 = false;
 
       if (config.mode !== 'imageSprite') {
         if (previewMode === 'sleep') {
@@ -244,9 +245,13 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         const sprite = getCharacterSpriteCanvas(config, phase, previewMode === 'sleep');
         ctx.fillStyle = 'rgba(24, 14, 8, 0.25)';
         ctx.fillRect(18, 62, 28, 4);
-        ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
+        if (sprite.width > 0 && sprite.height > 0) {
+          ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
+        }
       }
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
       return primaryReady;
     };
 
@@ -386,14 +391,15 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, el.width, el.height);
 
-      ctx.save();
-      ctx.scale(4, 4);
-      ctx.imageSmoothingEnabled = false;
-
-      const reducedMotion = isPixelcoreReducedMotion();
-      const isMoving = previewMode === 'walk';
       const petSpriteId = resolvePetNb3SpriteId(config);
-      const petFallbackId = `pet_${config.species}`;
+      ctx.save();
+      try {
+        ctx.scale(4, 4);
+        ctx.imageSmoothingEnabled = false;
+
+        const reducedMotion = isPixelcoreReducedMotion();
+        const isMoving = previewMode === 'walk';
+        const petFallbackId = `pet_${config.species}`;
       const petOpts = {
         facing: 'right' as const,
         moving: isMoving,
@@ -414,9 +420,13 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         const sprite = getPetSpriteCanvas(config, isMoving ? 'walking' : 'idle', phase);
         ctx.fillStyle = 'rgba(24, 14, 8, 0.24)';
         ctx.fillRect(16, 52, 32, 4);
-        ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 8, 16, 48, 36);
+        if (sprite.width > 0 && sprite.height > 0) {
+          ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 8, 16, 48, 36);
+        }
       }
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
       return isNb3SpriteReady(petSpriteId);
     };
 

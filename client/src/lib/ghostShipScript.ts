@@ -271,7 +271,10 @@ export function loadGhostShipSave(): GhostShipSave {
   }
 }
 
-export function saveGhostShipSave(next: GhostShipSave): GhostShipSave {
+export function trySaveGhostShipSave(next: GhostShipSave): {
+  save: GhostShipSave;
+  persisted: boolean;
+} {
   const stamped: GhostShipSave = {
     ...next,
     saveVersion: CURRENT_SAVE_VERSION,
@@ -282,11 +285,17 @@ export function saveGhostShipSave(next: GhostShipSave): GhostShipSave {
   };
   try {
     localStorage.setItem(GHOST_SHIP_SAVE_KEY, JSON.stringify(stamped));
-    window.dispatchEvent(new Event('dongdong:ghost-ship-changed'));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('dongdong:ghost-ship-changed'));
+    }
+    return { save: stamped, persisted: true };
   } catch {
-    // ignore storage errors
+    return { save: stamped, persisted: false };
   }
-  return stamped;
+}
+
+export function saveGhostShipSave(next: GhostShipSave): GhostShipSave {
+  return trySaveGhostShipSave(next).save;
 }
 
 export function isGhostShipCleared(): boolean {
@@ -329,10 +338,11 @@ export function recordGhostShipMinigame(gameId: GhostShipMinigameKey): GhostShip
 export function recordGhostShipClear(): {
   save: GhostShipSave;
   isFirstClear: boolean;
+  persisted: boolean;
 } {
   const cur = loadGhostShipSave();
-  const isFirstClear = !cur.rewardClaimed;
-  const next = saveGhostShipSave({
+  const wouldBeFirstClear = !cur.rewardClaimed;
+  const { save: saved, persisted } = trySaveGhostShipSave({
     ...cur,
     cleared: true,
     rewardClaimed: true,
@@ -340,7 +350,11 @@ export function recordGhostShipClear(): {
     completedMinigames: ['ghost_helm_wheel', 'ghost_astrolabe_dial'],
     clearCount: cur.clearCount + 1,
   });
-  return { save: next, isFirstClear };
+  return {
+    save: persisted ? saved : cur,
+    isFirstClear: persisted && wouldBeFirstClear,
+    persisted,
+  };
 }
 
 // ============================================================================

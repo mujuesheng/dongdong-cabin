@@ -17,7 +17,7 @@ import {
   stepCompanionPetFollow,
   type CompanionPetActor,
 } from '../lib/companionFollow';
-import { drawCachedFoliageCanopy, type FoliagePalette } from '../lib/pixelFoliageEngine';
+import { disposeFoliageCache, drawCachedFoliageCanopy, type FoliagePalette } from '../lib/pixelFoliageEngine';
 import {
   applyPixelcoreSceneLighting,
   isPixelcoreReducedMotion,
@@ -2200,6 +2200,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      disposeFoliageCache();
     };
   }, []);
 

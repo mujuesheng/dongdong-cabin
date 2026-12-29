@@ -1217,8 +1217,16 @@ export function MapleNightParadeGame({
     if (finaleTimerRef.current !== null) return;
     resolveMapleOtherworldDawn(320, 162);
     const prevSave = loadMapleParadeSave();
-    const { save: updated, isFirstClear } = recordMapleParadeClear();
-    if (isFirstClear) {
+    const { save: updated, isFirstClear, persisted } = recordMapleParadeClear();
+    if (!persisted) {
+      setSave(updated);
+      setEarnedFirstClearCoins(0);
+      pushToast(
+        '存档写入失败（浏览器存储空间不足），本次通关进度与奖励暂未入账，请清理空间后重试。',
+        'info',
+        4800
+      );
+    } else if (isFirstClear) {
       const credit = tryAddTownHoneyCoins(MAPLE_LOBBY_META.firstClearReward, {
         skipArcadeMultiplier: true,
       });

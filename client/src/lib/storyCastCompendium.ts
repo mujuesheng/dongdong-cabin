@@ -333,8 +333,9 @@ interface SpeakerAccumulator {
   firstNodeOrder: number;
 }
 
-const CANONICAL_CAST_ORDER: Readonly<Record<string, number>> = Object.fromEntries(
-  STORY_CAST_COMPENDIUM.map((entry, idx) => [entry.id, idx]),
+const CANONICAL_CAST_ORDER: Readonly<Record<string, number>> = Object.assign(
+  Object.create(null) as Record<string, number>,
+  Object.fromEntries(STORY_CAST_COMPENDIUM.map((entry, idx) => [entry.id, idx])),
 );
 
 /**
@@ -463,7 +464,9 @@ export function computeStoryCastCompendium(
 
   const entries: CastCompendiumEntry[] = [];
   for (const acc of speakers.values()) {
-    const meta = STORY_CAST_MAP[acc.speakerId];
+    const meta = Object.prototype.hasOwnProperty.call(STORY_CAST_MAP, acc.speakerId)
+      ? STORY_CAST_MAP[acc.speakerId]
+      : undefined;
     if (meta) {
       acc.regions.add(meta.regionId);
     }
@@ -498,8 +501,12 @@ export function computeStoryCastCompendium(
   // Deterministic ordering: canonical 23-cast order first (7 core -> 16 regional),
   // then additional named story speakers ordered by primary region & lineCount desc.
   entries.sort((a, b) => {
-    const orderA = CANONICAL_CAST_ORDER[a.speakerId];
-    const orderB = CANONICAL_CAST_ORDER[b.speakerId];
+    const orderA = Object.prototype.hasOwnProperty.call(CANONICAL_CAST_ORDER, a.speakerId)
+      ? CANONICAL_CAST_ORDER[a.speakerId]
+      : undefined;
+    const orderB = Object.prototype.hasOwnProperty.call(CANONICAL_CAST_ORDER, b.speakerId)
+      ? CANONICAL_CAST_ORDER[b.speakerId]
+      : undefined;
     if (orderA !== undefined && orderB !== undefined) return orderA - orderB;
     if (orderA !== undefined) return -1;
     if (orderB !== undefined) return 1;

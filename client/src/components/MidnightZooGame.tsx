@@ -1208,8 +1208,16 @@ export function MidnightZooGame({
       bannerSub: '维度巨鲸退入晨曦海平线，血藻里世界彻底瓦解。',
     });
     const prevSave = loadMidnightZooSave();
-    const { save: updated, isFirstClear } = recordMidnightZooClear();
-    if (isFirstClear) {
+    const { save: updated, isFirstClear, persisted } = recordMidnightZooClear();
+    if (!persisted) {
+      setSave(updated);
+      setEarnedFirstClearCoins(0);
+      pushToast(
+        '存档写入失败（浏览器存储空间不足），本次通关进度与奖励暂未入账，请清理空间后重试。',
+        'info',
+        4800
+      );
+    } else if (isFirstClear) {
       const credit = tryAddTownHoneyCoins(ZOO_LOBBY_META.firstClearReward, {
         skipArcadeMultiplier: true,
       });

@@ -1260,18 +1260,10 @@ export function MidnightTrainGame({
       const before = loadAnomalyTrainSave();
       const prevRewardClaimed = runCoinRewardClaimedRef.current;
       const endingCfg = TRAIN_ENDINGS[endingId];
-      const newlyUnlocked = !before.unlockedEndings.includes(endingId);
-      const reward = newlyUnlocked
-        ? endingCfg.firstClearCoins
-        : !prevRewardClaimed
-          ? endingCfg.repeatClearCoins
-          : 0;
-
       const skipRunsClearedIncrement = runClearCountedRef.current;
-      if (endingCfg.unlocksRailway) {
-        runClearCountedRef.current = true;
-      }
-      const updated = recordTrainEnding(endingId, 100, { skipRunsClearedIncrement });
+      const { save: updated, isNewEnding, persisted } = recordTrainEnding(endingId, 100, {
+        skipRunsClearedIncrement,
+      });
       const ch = getK404Chapter(s.carriageIndex);
       backlog.pushEntry({
         speaker: '终章解锁',
@@ -1279,49 +1271,71 @@ export function MidnightTrainGame({
         chapter: `${ch.code} · ${ch.name}`,
         tag: 'system',
       });
-      let creditOk = true;
-      if (reward > 0) {
-        const credit = tryAddTownHoneyCoins(reward, { skipArcadeMultiplier: true });
-        creditOk = credit.ok;
-        if (credit.ok) {
-          runCoinRewardClaimedRef.current = true;
-          setSave(updated);
-          setEndingCoinsEarned(credit.appliedDelta);
-          setEndingNewlyUnlocked(newlyUnlocked);
-        } else {
-          runCoinRewardClaimedRef.current = prevRewardClaimed;
-          runClearCountedRef.current = skipRunsClearedIncrement;
-          const rolledBack: AnomalyTrainSave = newlyUnlocked
-            ? {
-                ...updated,
-                clearedTrueEnding: before.clearedTrueEnding,
-                equippedTrainSkin: before.equippedTrainSkin,
-                runsCleared: before.runsCleared,
-                bestSan: before.bestSan,
-                unlockedEndings: before.unlockedEndings,
-              }
-            : {
-                ...updated,
-                runsCleared: before.runsCleared,
-              };
-          saveAnomalyTrainSave(rolledBack);
-          setSave(rolledBack);
-          setEndingCoinsEarned(0);
-          setEndingNewlyUnlocked(false);
-          pushToast(
-            '钱包存档写入失败，本次结局奖励暂未入账（可清理存储空间后再次达成领取）！',
-            'info',
-            4600
-          );
-        }
-      } else {
-        runCoinRewardClaimedRef.current = true;
+      if (!persisted) {
+        runCoinRewardClaimedRef.current = prevRewardClaimed;
+        runClearCountedRef.current = skipRunsClearedIncrement;
         setSave(updated);
         setEndingCoinsEarned(0);
-        setEndingNewlyUnlocked(newlyUnlocked);
-      }
-      if (endingCfg.unlocksRailway && (creditOk || !newlyUnlocked) && onRailwayUnlocked) {
-        onRailwayUnlocked();
+        setEndingNewlyUnlocked(false);
+        pushToast(
+          '存档写入失败（浏览器存储空间不足），本次结局进度与奖励暂未入账，请清理空间后重试。',
+          'anomaly',
+          4800
+        );
+      } else {
+        if (endingCfg.unlocksRailway) {
+          runClearCountedRef.current = true;
+        }
+        const newlyUnlocked = isNewEnding;
+        const reward = newlyUnlocked
+          ? endingCfg.firstClearCoins
+          : !prevRewardClaimed
+            ? endingCfg.repeatClearCoins
+            : 0;
+        let creditOk = true;
+        if (reward > 0) {
+          const credit = tryAddTownHoneyCoins(reward, { skipArcadeMultiplier: true });
+          creditOk = credit.ok;
+          if (credit.ok) {
+            runCoinRewardClaimedRef.current = true;
+            setSave(updated);
+            setEndingCoinsEarned(credit.appliedDelta);
+            setEndingNewlyUnlocked(newlyUnlocked);
+          } else {
+            runCoinRewardClaimedRef.current = prevRewardClaimed;
+            runClearCountedRef.current = skipRunsClearedIncrement;
+            const rolledBack: AnomalyTrainSave = newlyUnlocked
+              ? {
+                  ...updated,
+                  clearedTrueEnding: before.clearedTrueEnding,
+                  equippedTrainSkin: before.equippedTrainSkin,
+                  runsCleared: before.runsCleared,
+                  bestSan: before.bestSan,
+                  unlockedEndings: before.unlockedEndings,
+                }
+              : {
+                  ...updated,
+                  runsCleared: before.runsCleared,
+                };
+            saveAnomalyTrainSave(rolledBack);
+            setSave(rolledBack);
+            setEndingCoinsEarned(0);
+            setEndingNewlyUnlocked(false);
+            pushToast(
+              '钱包存档写入失败，本次结局奖励暂未入账（可清理存储空间后再次达成领取）！',
+              'info',
+              4600
+            );
+          }
+        } else {
+          runCoinRewardClaimedRef.current = true;
+          setSave(updated);
+          setEndingCoinsEarned(0);
+          setEndingNewlyUnlocked(newlyUnlocked);
+        }
+        if (endingCfg.unlocksRailway && (creditOk || !newlyUnlocked) && onRailwayUnlocked) {
+          onRailwayUnlocked();
+        }
       }
 
       dawnTimerRef.current = window.setTimeout(() => {

@@ -360,18 +360,17 @@ class WorldBgmEngine {
         return;
       }
     }
-    if (
-      !this.isEffectivelyMuted() &&
-      !this.paused &&
-      this.isPlaying &&
-      (this.ambience !== 'off' || this.currentSky === 'night')
-    ) {
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
+      this.ensureAmbienceAudio();
       if (this.ctx && this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience(0.14);
           this.syncAmbienceLayer(0.14);
         });
       }
+    } else {
+      this.scheduleIdleAmbienceSuspend(0.14);
     }
     this.syncNightAmbience(0.14);
     this.syncAmbienceLayer(0.14);
@@ -427,7 +426,8 @@ class WorldBgmEngine {
                     this.isAmbienceContextResumable()
                   ) {
                     this.ambienceSuspendedByVisibility = false;
-                    if (this.isPlaying && !this.paused && !this.isEffectivelyMuted()) {
+                    if (this.hasAudibleWebAudioBed()) {
+                      this.clearPauseSuspendTimer();
                       this.safeResumeAmbienceContext(() => {
                         this.syncNightAmbience(0.18);
                         this.syncAmbienceLayer(0.18);
@@ -446,31 +446,20 @@ class WorldBgmEngine {
       }
       this.syncAutoAdvanceTimer();
       if (!this.ambienceSuspendedByVisibility) {
-        if (
-          this.isPlaying &&
-          !this.paused &&
-          !this.isEffectivelyMuted() &&
-          this.ctx &&
-          this.ctx.state === 'running'
-        ) {
+        if (this.hasAudibleWebAudioBed() && this.ctx && this.ctx.state === 'running') {
           this.activeAmbienceRig?.resumeTimers();
         }
         return;
       }
       this.ambienceSuspendedByVisibility = false;
-      if (this.isPlaying && !this.paused && !this.isEffectivelyMuted() && this.isAmbienceContextResumable()) {
+      if (this.hasAudibleWebAudioBed() && this.isAmbienceContextResumable()) {
+        this.clearPauseSuspendTimer();
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience(0.18);
           this.syncAmbienceLayer(0.18);
           this.activeAmbienceRig?.resumeTimers();
         });
-      } else if (
-        this.isPlaying &&
-        !this.paused &&
-        !this.isEffectivelyMuted() &&
-        this.ctx &&
-        this.ctx.state === 'running'
-      ) {
+      } else if (this.hasAudibleWebAudioBed() && this.ctx && this.ctx.state === 'running') {
         this.activeAmbienceRig?.resumeTimers();
       }
     };
@@ -553,6 +542,18 @@ class WorldBgmEngine {
         // Guard HTML5 audio volume errors
       }
       this.applyNightGain(0.08);
+      if (this.hasAudibleWebAudioBed()) {
+        this.clearPauseSuspendTimer();
+        this.ensureAmbienceAudio();
+        if (this.isAmbienceContextResumable()) {
+          this.safeResumeAmbienceContext(() => {
+            this.syncNightAmbience(0.08);
+            this.syncAmbienceLayer(0.08);
+          });
+        }
+      } else {
+        this.scheduleIdleAmbienceSuspend(0.08);
+      }
       this.syncNightAmbience(0.08);
     }
     if (patch.muted !== undefined) {
@@ -605,6 +606,16 @@ class WorldBgmEngine {
 
   private isEffectivelyMuted(): boolean {
     return this.muted || this.externalMuteSources.size > 0 || this.legacyBgmActive;
+  }
+
+  private hasAudibleWebAudioBed(): boolean {
+    return (
+      this.isPlaying &&
+      !this.paused &&
+      !this.isEffectivelyMuted() &&
+      ((this.ambience !== 'off' && this.ambienceVolume > 0.001) ||
+        (this.currentSky === 'night' && this.volume > 0.001))
+    );
   }
 
   public hasExternalMuteOtherThan(source: string): boolean {
@@ -683,6 +694,7 @@ class WorldBgmEngine {
     }
 
     try {
+      let loadedMuted = false;
       const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
@@ -694,6 +706,7 @@ class WorldBgmEngine {
         };
         if (typeof parsed.bgmMuted === 'boolean') {
           this.muted = parsed.bgmMuted;
+          loadedMuted = true;
         }
         if (typeof parsed.bgmVolume === 'number' && Number.isFinite(parsed.bgmVolume)) {
           this.volume = clamp(parsed.bgmVolume, 0, 1);
@@ -712,7 +725,7 @@ class WorldBgmEngine {
         ) {
           this.ambienceVolume = clamp(parsed.ambienceVolume, 0, 1);
         }
-        return false;
+        if (loadedMuted) return false;
       }
 
       const legacyRaw = storage.getItem(LEGACY_STORAGE_KEY);
@@ -1265,12 +1278,8 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio unlock errors
     }
-    if (
-      this.isPlaying &&
-      !this.paused &&
-      !this.isEffectivelyMuted() &&
-      (this.ambience !== 'off' || this.currentSky === 'night')
-    ) {
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
       if (this.ensureAmbienceAudio() && this.ctx) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience();
@@ -1386,6 +1395,24 @@ class WorldBgmEngine {
     }
   }
 
+  private scheduleIdleAmbienceSuspend(fadeSec = 0.2): void {
+    this.clearPauseSuspendTimer();
+    if (this.hasAudibleWebAudioBed()) return;
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.2;
+    const suspendCtx = () => {
+      this.pauseSuspendTimer = null;
+      if (!this.hasAudibleWebAudioBed() && this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    };
+    if (typeof window === 'undefined') {
+      suspendCtx();
+    } else {
+      this.pauseSuspendTimer = window.setTimeout(suspendCtx, Math.ceil((dur + 0.1) * 1000));
+    }
+  }
+
   public pause(fadeSec = 0.12): void {
     const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.12;
     this.paused = true;
@@ -1403,19 +1430,7 @@ class WorldBgmEngine {
     }
     this.syncNightAmbience(dur);
     this.syncAmbienceLayer(dur);
-    if (this.ctx && this.ctx.state === 'running') {
-      const suspendCtx = () => {
-        this.pauseSuspendTimer = null;
-        if (this.paused && this.ctx && this.ctx.state === 'running') {
-          this.ctx.suspend().catch(() => {});
-        }
-      };
-      if (typeof window === 'undefined') {
-        suspendCtx();
-      } else {
-        this.pauseSuspendTimer = window.setTimeout(suspendCtx, Math.ceil((dur + 0.1) * 1000));
-      }
-    }
+    this.scheduleIdleAmbienceSuspend(dur);
     this.emit();
   }
 
@@ -1433,11 +1448,7 @@ class WorldBgmEngine {
     } catch {
       // Guard external ambient resume sync
     }
-    if (
-      this.isPlaying &&
-      !this.isEffectivelyMuted() &&
-      (this.ambience !== 'off' || this.currentSky === 'night')
-    ) {
+    if (this.hasAudibleWebAudioBed()) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
@@ -1445,6 +1456,8 @@ class WorldBgmEngine {
           this.syncAmbienceLayer(dur);
         });
       }
+    } else {
+      this.scheduleIdleAmbienceSuspend(dur);
     }
     this.syncNightAmbience(dur);
     this.syncAmbienceLayer(dur);
@@ -1638,12 +1651,8 @@ class WorldBgmEngine {
       }
     }
 
-    if (
-      this.isPlaying &&
-      !this.paused &&
-      !this.isEffectivelyMuted() &&
-      (this.ambience !== 'off' || this.currentSky === 'night')
-    ) {
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.hookFirstUserGesture();
@@ -1652,6 +1661,8 @@ class WorldBgmEngine {
           this.syncAmbienceLayer();
         });
       }
+    } else {
+      this.scheduleIdleAmbienceSuspend(0.2);
     }
 
     this.syncNightAmbience();
@@ -1668,13 +1679,16 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio volume errors
     }
-    if (sky === 'night' && this.isPlaying && !this.paused && !this.isEffectivelyMuted()) {
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience();
         });
       }
+    } else {
+      this.scheduleIdleAmbienceSuspend(0.2);
     }
     this.syncNightAmbience();
     this.emit();
@@ -1715,6 +1729,7 @@ class WorldBgmEngine {
     }
     this.stopNightAmbience(dur);
     this.stopAmbienceLayer(dur);
+    this.scheduleIdleAmbienceSuspend(dur);
     this.emit();
   }
 
@@ -1835,12 +1850,8 @@ class WorldBgmEngine {
     } catch {
       // Guard external ambient mute sync
     }
-    if (
-      !effectiveMuted &&
-      !this.paused &&
-      this.isPlaying &&
-      (this.ambience !== 'off' || this.currentSky === 'night')
-    ) {
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
@@ -1848,6 +1859,8 @@ class WorldBgmEngine {
           this.syncAmbienceLayer(rampSec);
         });
       }
+    } else {
+      this.scheduleIdleAmbienceSuspend(rampSec);
     }
     this.syncNightAmbience(rampSec);
     this.syncAmbienceLayer(rampSec);
@@ -1900,6 +1913,18 @@ class WorldBgmEngine {
     }
     this.syncSubBgmEngines({ volume: this.volume });
     this.applyNightGain(0.08);
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
+      this.ensureAmbienceAudio();
+      if (this.isAmbienceContextResumable()) {
+        this.safeResumeAmbienceContext(() => {
+          this.syncNightAmbience(0.08);
+          this.syncAmbienceLayer(0.08);
+        });
+      }
+    } else {
+      this.scheduleIdleAmbienceSuspend(0.08);
+    }
     this.syncNightAmbience(0.08);
     this.syncAutoAdvanceTimer();
     this.emit();
@@ -1910,13 +1935,16 @@ class WorldBgmEngine {
     this.ambience = id;
     this.savePersistence();
 
-    if (id !== 'off' && this.isPlaying && !this.paused && !this.isEffectivelyMuted()) {
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncAmbienceLayer();
         });
       }
+    } else {
+      this.scheduleIdleAmbienceSuspend(0.18);
     }
 
     this.syncAmbienceLayer();
@@ -1936,6 +1964,17 @@ class WorldBgmEngine {
       // Guard external ambient volume sync
     }
     this.applyAmbienceGain(0.06);
+    if (this.hasAudibleWebAudioBed()) {
+      this.clearPauseSuspendTimer();
+      this.ensureAmbienceAudio();
+      if (this.isAmbienceContextResumable()) {
+        this.safeResumeAmbienceContext(() => {
+          this.syncAmbienceLayer(0.06);
+        });
+      }
+    } else {
+      this.scheduleIdleAmbienceSuspend(0.06);
+    }
     this.syncAmbienceLayer(0.06);
     this.emit();
   }

@@ -15,10 +15,21 @@ export const FRIEND_BOND_STORAGE_KEY = 'dongdong_friend_bonding_v1';
 export const FRIEND_BOND_CHANGED_EVENT = 'dongdong:friend-bond-changed';
 export const DAILY_FREE_WARM_TEA_LIMIT = 2;
 
+const FRIEND_BOND_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isActiveFriendBondDate(storedDate: string | undefined, todayKey: string): boolean {
+  return (
+    typeof storedDate === 'string' &&
+    FRIEND_BOND_DATE_RE.test(storedDate) &&
+    storedDate >= todayKey
+  );
+}
+
 function getFriendBondLocalDateKey(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const y = safeNow.getFullYear();
+  const m = String(safeNow.getMonth() + 1).padStart(2, '0');
+  const d = String(safeNow.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
@@ -734,7 +745,7 @@ export function getFriendDailyFreeTeaStatus(
   const todayKey = getFriendBondLocalDateKey(now);
   const progress = loadFriendBondState()[canonical];
   const usedToday =
-    progress && progress.freeTeaDate === todayKey
+    progress && isActiveFriendBondDate(progress.freeTeaDate, todayKey)
       ? Math.min(DAILY_FREE_WARM_TEA_LIMIT, Math.max(0, Math.floor(progress.freeTeaCount ?? 0)))
       : 0;
   return {
@@ -773,10 +784,9 @@ export function getFriendBondInfo(friendId: string): FriendBondInfo {
     : BASE_LEVEL_TITLES[Math.max(0, Math.min(BASE_LEVEL_TITLES.length - 1, level - 1))];
   const tierMilestoneQuote = getFriendBondMilestoneLine(canonical, level);
   const todayKey = getFriendBondLocalDateKey();
-  const freeTeaUsedToday =
-    progress.freeTeaDate === todayKey
-      ? Math.min(DAILY_FREE_WARM_TEA_LIMIT, Math.max(0, Math.floor(progress.freeTeaCount ?? 0)))
-      : 0;
+  const freeTeaUsedToday = isActiveFriendBondDate(progress.freeTeaDate, todayKey)
+    ? Math.min(DAILY_FREE_WARM_TEA_LIMIT, Math.max(0, Math.floor(progress.freeTeaCount ?? 0)))
+    : 0;
   const freeTeaRemainingToday = Math.max(0, DAILY_FREE_WARM_TEA_LIMIT - freeTeaUsedToday);
 
   return {
@@ -867,8 +877,10 @@ export function giveFriendGift(
 
   const currentCoins = getTownHoneyCoins();
   const todayKey = getFriendBondLocalDateKey();
-  const freeTeaUsedBefore =
-    prev.freeTeaDate === todayKey ? Math.max(0, Math.floor(prev.freeTeaCount ?? 0)) : 0;
+  const freeTeaDateActive = isActiveFriendBondDate(prev.freeTeaDate, todayKey);
+  const freeTeaUsedBefore = freeTeaDateActive
+    ? Math.max(0, Math.floor(prev.freeTeaCount ?? 0))
+    : 0;
 
   if (giftId === 'warm_tea' && freeTeaUsedBefore >= DAILY_FREE_WARM_TEA_LIMIT) {
     return {
@@ -903,13 +915,20 @@ export function giveFriendGift(
     ...(prev.giftCounts ?? {}),
     [giftId]: (prev.giftCounts?.[giftId] ?? 0) + 1,
   };
-  const nextFreeTeaDate = giftId === 'warm_tea' ? todayKey : prev.freeTeaDate;
+  const nextFreeTeaDate =
+    giftId === 'warm_tea'
+      ? freeTeaDateActive && prev.freeTeaDate! > todayKey
+        ? prev.freeTeaDate!
+        : todayKey
+      : prev.freeTeaDate;
   const nextFreeTeaCount =
     giftId === 'warm_tea' ? freeTeaUsedBefore + 1 : prev.freeTeaCount;
   const freeTeaRemainingToday = Math.max(
     0,
     DAILY_FREE_WARM_TEA_LIMIT -
-      (nextFreeTeaDate === todayKey ? Math.max(0, Math.floor(nextFreeTeaCount ?? 0)) : 0)
+      (isActiveFriendBondDate(nextFreeTeaDate, todayKey)
+        ? Math.max(0, Math.floor(nextFreeTeaCount ?? 0))
+        : 0)
   );
 
   const nextState: Record<string, FriendBondProgress> = {

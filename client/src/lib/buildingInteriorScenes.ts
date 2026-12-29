@@ -1763,6 +1763,7 @@ export function claimInteriorNpcDailyGift(
   }
 
   const today = getTodayStr();
+  let activeDate = today;
   const claimed: Record<string, boolean> = Object.create(null);
   let prevRaw: string | null = null;
   try {
@@ -1770,15 +1771,19 @@ export function claimInteriorNpcDailyGift(
       prevRaw = window.localStorage.getItem(INTERIOR_NPC_GIFT_KEY);
       if (prevRaw) {
         const parsed = JSON.parse(prevRaw) as { date?: unknown; claimed?: unknown };
+        const parsedDate = typeof parsed?.date === 'string' ? parsed.date : '';
+        const isActiveDate =
+          /^\d{4}-\d{2}-\d{2}$/.test(parsedDate) && parsedDate >= today;
         if (
           parsed &&
           typeof parsed === 'object' &&
           !Array.isArray(parsed) &&
-          parsed.date === today &&
+          isActiveDate &&
           parsed.claimed &&
           typeof parsed.claimed === 'object' &&
           !Array.isArray(parsed.claimed)
         ) {
+          activeDate = parsedDate;
           const src = parsed.claimed as Record<string, unknown>;
           for (const key of Object.keys(src)) {
             if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
@@ -1803,7 +1808,7 @@ export function claimInteriorNpcDailyGift(
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(
         INTERIOR_NPC_GIFT_KEY,
-        JSON.stringify({ date: today, claimed })
+        JSON.stringify({ date: activeDate, claimed })
       );
       persisted = true;
     }
@@ -2733,18 +2738,23 @@ function drawInteriorNpc(
     drawShadow: false,
   })) {
     const sprite = buildInteriorNpcSprite(npc.id, waveCycle, blinkCycle);
-    const drawW = 36;
-    const drawH = 48;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (npc.facing === 'left') {
-      ctx.translate(Math.round(npc.x + drawW / 2), Math.round(npc.y - drawH + 3 + breathY));
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    } else {
-      ctx.drawImage(sprite, Math.round(npc.x - drawW / 2), Math.round(npc.y - drawH + 3 + breathY), drawW, drawH);
+    if (sprite && sprite.width > 0 && sprite.height > 0) {
+      const drawW = 36;
+      const drawH = 48;
+      ctx.save();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        if (npc.facing === 'left') {
+          ctx.translate(Math.round(npc.x + drawW / 2), Math.round(npc.y - drawH + 3 + breathY));
+          ctx.scale(-1, 1);
+          ctx.drawImage(sprite, 0, 0, drawW, drawH);
+        } else {
+          ctx.drawImage(sprite, Math.round(npc.x - drawW / 2), Math.round(npc.y - drawH + 3 + breathY), drawW, drawH);
+        }
+      } finally {
+        ctx.restore();
+      }
     }
-    ctx.restore();
   }
 
   if (suppressNameplate) return;

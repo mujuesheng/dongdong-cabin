@@ -2565,7 +2565,7 @@ export function PixelBuildingInterior({
           className={`pointer-events-none fixed left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
             playerAction && !activeCameo
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
-              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.75rem+var(--safe-bottom))]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">
@@ -2767,17 +2767,17 @@ export function PixelBuildingInterior({
           aria-modal="true"
           aria-label={activeNpcDialog.npc.name}
           data-interior-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-[75] flex items-end justify-center bg-black/68 backdrop-blur-[2px] sm:items-center"
+          className="safe-modal-pad fixed inset-0 z-[75] flex items-end justify-center bg-black/68 backdrop-blur-[2px] sm:items-center [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setActiveNpcDialog(null);
           }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[calc(100%-16px)] w-full max-w-lg"
+            className="px-modal max-h-full w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head shrink-0 flex-nowrap items-start gap-2 sm:items-center">
+            <div className="px-modal-head shrink-0 flex-nowrap items-start gap-2 sm:items-center [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                   <PixelUiIcon name="paw" size={16} className="shrink-0" />
@@ -2802,9 +2802,9 @@ export function PixelBuildingInterior({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)] [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
               {activeNpcDialog.dailyGiftEarned > 0 && (
-                <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black">
+                <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]">
                   <PixelUiIcon name="sparkle" size={13} />
                   <span className="inline-flex items-center gap-1 tabular-nums">
                     <span>每日首次问候礼：获赠 +{activeNpcDialog.dailyGiftEarned}</span>
@@ -2814,7 +2814,7 @@ export function PixelBuildingInterior({
                 </div>
               )}
 
-              <div className="px-card flex items-start gap-3 p-3">
+              <div className="px-card flex items-start gap-3 p-3 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-1.5">
                 <PixelPortrait
                   npcId={activeNpcDialog.npc.id}
                   speakerName={activeNpcDialog.npc.name}
@@ -2822,8 +2822,9 @@ export function PixelBuildingInterior({
                   dialogueText={activeNpcDialog.text}
                   size="lg"
                   tone="wood"
+                  className="[@media(max-height:480px)]:!h-12 [@media(max-height:480px)]:!w-12"
                 />
-                <p className="min-w-0 flex-1 text-sm leading-relaxed font-bold">
+                <p className="min-w-0 flex-1 text-sm leading-relaxed font-bold [@media(max-height:480px)]:text-xs [@media(max-height:480px)]:leading-snug">
                   「<PixelTypewriterText text={activeNpcDialog.text} speakerId={activeNpcDialog.npc.id} />」
                 </p>
               </div>
@@ -2843,7 +2844,9 @@ export function PixelBuildingInterior({
                   );
                 }}
               />
+            </div>
 
+            <div className="shrink-0 border-t border-[var(--px-border)]/40 px-4 py-2.5 text-[var(--px-fg)] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {buildingId === 'ramen_interior' && (

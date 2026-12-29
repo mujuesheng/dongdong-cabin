@@ -247,6 +247,7 @@ class InstanceAmbientAudioEngine {
   private suspendedByVisibility = false;
   private visibilityCleanup: (() => void) | null = null;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
+  private idleSuspendTimer: number | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -282,6 +283,7 @@ class InstanceAmbientAudioEngine {
     this.applyMasterGain(MUTE_RAMP_SEC);
     if (
       !this.isEffectivelyMuted() &&
+      this.volumeScale > 0.001 &&
       this.desiredId &&
       !this.activeGraph &&
       this.canStartAudioContext()
@@ -581,11 +583,64 @@ class InstanceAmbientAudioEngine {
     }
   }
 
+  private clearIdleSuspendTimer(): void {
+    if (this.idleSuspendTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.idleSuspendTimer);
+      this.idleSuspendTimer = null;
+    }
+  }
+
   private applyMasterGain(rampSec = MUTE_RAMP_SEC): void {
-    if (!this.ctx || !this.masterGain) return;
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    this.clearIdleSuspendTimer();
     const now = this.ctx.currentTime;
     const target = this.computeTargetMasterGain();
     this.rampGainSmoothly(this.masterGain.gain, target, now, rampSec, 0.0001, MAX_MASTER_GAIN);
+
+    if (this.isEffectivelyMuted() || this.volumeScale <= 0.001) {
+      const delayMs = Math.ceil((Math.max(0.02, rampSec) + 0.08) * 1000);
+      const suspendIfSilent = () => {
+        this.idleSuspendTimer = null;
+        if (
+          this.ctx &&
+          this.ctx.state === 'running' &&
+          (this.isEffectivelyMuted() ||
+            this.volumeScale <= 0.001 ||
+            (!this.activeGraph && this.retiringGraphs.size === 0 && !this.desiredId))
+        ) {
+          this.pauseActiveGraphTimers();
+          this.ctx.suspend().catch(() => {});
+        }
+      };
+      if (typeof window === 'undefined') {
+        suspendIfSilent();
+      } else {
+        this.idleSuspendTimer = window.setTimeout(suspendIfSilent, delayMs);
+      }
+    } else if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      this.isResumableState(this.ctx) &&
+      this.canStartAudioContext() &&
+      this.activeGraph !== null
+    ) {
+      const ctx = this.ctx;
+      ctx
+        .resume()
+        .then(() => {
+          if (
+            typeof document !== 'undefined' &&
+            !document.hidden &&
+            this.ctx === ctx &&
+            ctx.state === 'running' &&
+            !this.isEffectivelyMuted() &&
+            this.volumeScale > 0.001 &&
+            this.activeGraph !== null
+          ) {
+            this.resumeActiveGraphTimers();
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   /**
@@ -594,6 +649,10 @@ class InstanceAmbientAudioEngine {
    */
   public unlock(): void {
     this.userGestureSeen = true;
+    this.clearIdleSuspendTimer();
+    if (!this.desiredId || this.isEffectivelyMuted() || this.volumeScale <= 0.001) {
+      return;
+    }
     const ctx = this.ensureContext(true);
     if (!ctx) return;
 
@@ -642,6 +701,7 @@ class InstanceAmbientAudioEngine {
     this.applyMasterGain(MUTE_RAMP_SEC);
     if (
       !this.isEffectivelyMuted() &&
+      this.volumeScale > 0.001 &&
       this.desiredId &&
       !this.activeGraph &&
       this.canStartAudioContext()
@@ -665,6 +725,7 @@ class InstanceAmbientAudioEngine {
     this.applyMasterGain(MUTE_RAMP_SEC);
     if (
       !this.isEffectivelyMuted() &&
+      this.volumeScale > 0.001 &&
       this.desiredId &&
       !this.activeGraph &&
       this.canStartAudioContext()
@@ -688,6 +749,7 @@ class InstanceAmbientAudioEngine {
     this.applyMasterGain(MUTE_RAMP_SEC);
     if (
       !this.isEffectivelyMuted() &&
+      this.volumeScale > 0.001 &&
       this.desiredId &&
       !this.activeGraph &&
       this.canStartAudioContext()
@@ -699,6 +761,16 @@ class InstanceAmbientAudioEngine {
   public syncVolume(volumeScale?: number): void {
     if (typeof volumeScale === 'number' && Number.isFinite(volumeScale)) {
       this.volumeScale = clamp(volumeScale, 0, 1.5);
+    }
+    if (
+      !this.isEffectivelyMuted() &&
+      this.volumeScale > 0.001 &&
+      this.desiredId &&
+      !this.activeGraph &&
+      (this.userGestureSeen || this.canStartAudioContext())
+    ) {
+      this.activateGraph(this.desiredId, DEFAULT_FADE_IN_SEC);
+      return;
     }
     this.applyMasterGain(MUTE_RAMP_SEC);
   }
@@ -713,6 +785,19 @@ class InstanceAmbientAudioEngine {
     const alreadyActiveSame =
       this.desiredId === id && this.activeGraph !== null && this.activeGraph.id === id;
     this.desiredId = id;
+
+    if (this.isEffectivelyMuted() || this.volumeScale <= 0.001) {
+      if (this.activeGraph && this.activeGraph.id !== id) {
+        this.retireGraph(this.activeGraph, DEFAULT_FADE_OUT_SEC);
+        this.activeGraph = null;
+      } else if (this.activeGraph) {
+        this.applyMasterGain(MUTE_RAMP_SEC);
+      }
+      if (!this.canStartAudioContext()) {
+        this.bindGestureListeners();
+      }
+      return;
+    }
 
     if (alreadyActiveSame) {
       this.applyMasterGain(MUTE_RAMP_SEC);
@@ -746,6 +831,7 @@ class InstanceAmbientAudioEngine {
     this.ducked = false;
     this.externalMuted = false;
     this.townMutedOverride = false;
+    this.clearIdleSuspendTimer();
     this.unbindGestureListeners();
     this.unbindVisibilityListener();
     if (this.reloadAudioPrefsCleanup) {
@@ -790,18 +876,19 @@ class InstanceAmbientAudioEngine {
   }
 
   private clearGraphTimers(graph: AmbientVoiceGraph): void {
-    for (const timerId of graph.timers) {
-      window.clearTimeout(timerId);
-      window.clearInterval(timerId);
+    if (typeof window !== 'undefined') {
+      for (const timerId of graph.timers) {
+        window.clearTimeout(timerId);
+        window.clearInterval(timerId);
+      }
+      if (graph.cleanupTimer !== null) {
+        window.clearTimeout(graph.cleanupTimer);
+      }
     }
     graph.timers.length = 0;
     graph.recurringPauseFns.length = 0;
     graph.recurringResumeFns.length = 0;
-
-    if (graph.cleanupTimer !== null) {
-      window.clearTimeout(graph.cleanupTimer);
-      graph.cleanupTimer = null;
-    }
+    graph.cleanupTimer = null;
   }
 
   private trackTransient(
@@ -824,6 +911,7 @@ class InstanceAmbientAudioEngine {
   }
 
   private activateGraph(id: InstanceAmbientId, fadeInSec: number): void {
+    this.clearIdleSuspendTimer();
     const ctx = this.ensureContext(false);
     if (!ctx || !this.masterGain) return;
 
@@ -878,16 +966,20 @@ class InstanceAmbientAudioEngine {
     const safeFade = Number.isFinite(fadeOutSec)
       ? Math.max(0.04, Math.min(30, fadeOutSec))
       : DEFAULT_FADE_OUT_SEC;
-    if (this.ctx) {
+    if (this.ctx && this.ctx.state !== 'closed') {
       const now = this.ctx.currentTime;
       this.rampGainSmoothly(graph.busGain.gain, 0.0001, now, safeFade, 0.0001, 1.0);
     }
 
     this.retiringGraphs.add(graph);
-    graph.cleanupTimer = window.setTimeout(() => {
-      graph.cleanupTimer = null;
+    if (typeof window === 'undefined') {
       this.finalizeGraphCleanup(graph);
-    }, Math.ceil((safeFade + 0.08) * 1000));
+    } else {
+      graph.cleanupTimer = window.setTimeout(() => {
+        graph.cleanupTimer = null;
+        this.finalizeGraphCleanup(graph);
+      }, Math.ceil((safeFade + 0.08) * 1000));
+    }
   }
 
   private finalizeGraphCleanup(graph: AmbientVoiceGraph): void {
@@ -933,6 +1025,16 @@ class InstanceAmbientAudioEngine {
       }
     }
     graph.nodes.length = 0;
+
+    if (
+      !this.activeGraph &&
+      this.retiringGraphs.size === 0 &&
+      (!this.desiredId || this.isEffectivelyMuted() || this.volumeScale <= 0.001) &&
+      this.ctx &&
+      this.ctx.state === 'running'
+    ) {
+      this.ctx.suspend().catch(() => {});
+    }
   }
 
   // --------------------------------------------------------------------------

@@ -5003,7 +5003,11 @@ function acquireStageBackdropEntry(stage: StoryStageTheme): StageBackdropCacheEn
   canvas.width = STAGE_W * 2;
   canvas.height = STAGE_H * 2;
   const bctx = canvas.getContext('2d');
-  if (!bctx) return null;
+  if (!bctx) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
   bctx.imageSmoothingEnabled = false;
   const entry: StageBackdropCacheEntry = {
     canvas,

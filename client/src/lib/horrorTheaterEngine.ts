@@ -252,12 +252,15 @@ export function loadHorrorDeaths(): HorrorDeathId[] {
 
 export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[]; isNew: boolean } {
   const existing = loadHorrorDeaths();
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(HORROR_DEATH_DEFS, id)) {
+    return { deaths: existing, isNew: false };
+  }
   const isNew = !existing.includes(id);
   const next = isNew ? [...existing, id] : existing;
   try {
     localStorage.setItem(DEATH_STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // ignore quota issues
+    return { deaths: existing, isNew: false };
   }
   return { deaths: next, isNew };
 }
@@ -920,7 +923,8 @@ class HorrorAudioEngine {
         const dest = this.getOutputNode(ctx);
         const scale = this.masterGain ? 1 : baseVol;
         const v = scale * 0.44;
-        const dur = Math.max(0.8, Math.min(3.2, durationSec));
+        const safeDuration = Number.isFinite(durationSec) ? durationSec : 1.8;
+        const dur = Math.max(0.8, Math.min(3.2, safeDuration));
 
         // 1. Filtered rolling noise bed (cached brown-noise rumble)
         const noiseRelease = this.tryAcquireVoice(dur + 0.05);
@@ -1003,7 +1007,10 @@ class HorrorAudioEngine {
   /** Metallic iron chain & portcullis gate grinding upward (`咔嚓——哗啦啦！`). */
   playMetalGateLift(durationSec = 1.7): void {
     if (this.shouldThrottle('metalGateLift')) return;
-    this.playHeavyStoneSlide(durationSec);
+    const safeDuration = Number.isFinite(durationSec)
+      ? Math.max(0.8, Math.min(3.2, durationSec))
+      : 1.7;
+    this.playHeavyStoneSlide(safeDuration);
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
@@ -1014,7 +1021,7 @@ class HorrorAudioEngine {
         const v = scale * 0.18;
         // Periodic iron chain link clinks while lifting
         for (let i = 0; i < 6; i++) {
-          const offset = 0.12 + i * (durationSec * 0.13);
+          const offset = 0.12 + i * (safeDuration * 0.13);
           const release = this.tryAcquireVoice(offset + 0.09);
           if (!release) break;
           try {
@@ -1169,7 +1176,8 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001 || this.shouldThrottle('staticBurst')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
-      const dur = Math.max(0.04, Math.min(2.0, durationSec));
+      const safeDuration = Number.isFinite(durationSec) ? durationSec : 0.28;
+      const dur = Math.max(0.04, Math.min(2.0, safeDuration));
       const release = this.tryAcquireVoice(dur + 0.04);
       if (!release) return;
       try {

@@ -213,7 +213,10 @@ export function loadMapleParadeSave(): MapleParadeSave {
   }
 }
 
-export function saveMapleParadeSave(next: MapleParadeSave): MapleParadeSave {
+export function trySaveMapleParadeSave(next: MapleParadeSave): {
+  save: MapleParadeSave;
+  persisted: boolean;
+} {
   const sanitized: MapleParadeSave = {
     ...next,
     discoveredRules: sanitizeMapleRules(next.discoveredRules),
@@ -222,11 +225,17 @@ export function saveMapleParadeSave(next: MapleParadeSave): MapleParadeSave {
   };
   try {
     localStorage.setItem(MAPLE_PARADE_SAVE_KEY, JSON.stringify(sanitized));
-    window.dispatchEvent(new Event('dongdong:maple-parade-changed'));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('dongdong:maple-parade-changed'));
+    }
+    return { save: sanitized, persisted: true };
   } catch {
-    // ignore storage errors
+    return { save: sanitized, persisted: false };
   }
-  return sanitized;
+}
+
+export function saveMapleParadeSave(next: MapleParadeSave): MapleParadeSave {
+  return trySaveMapleParadeSave(next).save;
 }
 
 export function isMapleParadeCleared(): boolean {
@@ -256,17 +265,22 @@ export function recordMapleParadeNote(noteId: string): MapleParadeSave {
 export function recordMapleParadeClear(): {
   save: MapleParadeSave;
   isFirstClear: boolean;
+  persisted: boolean;
 } {
   const cur = loadMapleParadeSave();
-  const isFirstClear = !cur.rewardClaimed;
-  const next = saveMapleParadeSave({
+  const wouldBeFirstClear = !cur.rewardClaimed;
+  const { save: saved, persisted } = trySaveMapleParadeSave({
     ...cur,
     cleared: true,
     rewardClaimed: true,
     discoveredRules: MAPLE_RULES.map((r) => r.id),
     clearCount: cur.clearCount + 1,
   });
-  return { save: next, isFirstClear };
+  return {
+    save: persisted ? saved : cur,
+    isFirstClear: persisted && wouldBeFirstClear,
+    persisted,
+  };
 }
 
 // ============================================================================

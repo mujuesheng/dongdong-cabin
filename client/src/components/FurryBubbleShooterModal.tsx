@@ -2368,6 +2368,7 @@ export function FurryBubbleShooterModal({
       const tSec = now * 0.001;
 
       ctx.save();
+      try {
       if (s.shakeTime > 0) {
         const sx = (Math.random() - 0.5) * 2 * s.shakeMag;
         const sy = (Math.random() - 0.5) * 2 * s.shakeMag;
@@ -2584,13 +2585,15 @@ export function FurryBubbleShooterModal({
             }));
       if (!drewNb3Mascot) {
         const sprite = getCharacterSpriteCanvas(character, walkPhase, false);
-        ctx.drawImage(
-          sprite,
-          Math.round(CANNON_X + 68),
-          Math.round(CANNON_Y - 12 - cheerJump),
-          46,
-          62
-        );
+        if (sprite.width > 0 && sprite.height > 0) {
+          ctx.drawImage(
+            sprite,
+            Math.round(CANNON_X + 68),
+            Math.round(CANNON_Y - 12 - cheerJump),
+            46,
+            62
+          );
+        }
       }
       if (s.mascotCheer > 0.25) {
         ctx.fillStyle = '#fef08a';
@@ -2651,8 +2654,9 @@ export function FurryBubbleShooterModal({
         ctx.fillText(lb.text, Math.round(lb.x), Math.round(lb.y));
       }
       ctx.globalAlpha = 1;
-
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     };
 
     const tick = (now: number) => {

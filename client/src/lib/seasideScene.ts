@@ -475,6 +475,12 @@ function sanitizeFishMap(raw: unknown): Record<string, SeasideFishRecord> {
   return out;
 }
 
+const SEASIDE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isActiveSeasideDate(storedDate: unknown, today: string): storedDate is string {
+  return typeof storedDate === 'string' && SEASIDE_DATE_RE.test(storedDate) && storedDate >= today;
+}
+
 export function loadSeasideSave(): SeasideSaveState {
   if (typeof window === 'undefined') return makeDefaultSeasideSave();
   try {
@@ -485,19 +491,19 @@ export function loadSeasideSave(): SeasideSaveState {
       return makeDefaultSeasideSave();
     }
     const today = getSeasideTodayKey();
-    const sameCafeDay = parsed.cafeTreatDate === today;
-    const sameBeachcombDay = parsed.beachcombDate === today;
+    const sameCafeDay = isActiveSeasideDate(parsed.cafeTreatDate, today);
+    const sameBeachcombDay = isActiveSeasideDate(parsed.beachcombDate, today);
     return {
       treasures: sanitizePositiveIntMap(parsed.treasures, VALID_TREASURE_IDS),
       caughtFish: sanitizeFishMap(parsed.caughtFish),
       lastWishDate: typeof parsed.lastWishDate === 'string' ? parsed.lastWishDate : null,
       lastWishFortune: typeof parsed.lastWishFortune === 'string' ? parsed.lastWishFortune : null,
-      cafeTreatDate: sameCafeDay ? today : null,
+      cafeTreatDate: sameCafeDay && typeof parsed.cafeTreatDate === 'string' ? parsed.cafeTreatDate : null,
       cafeTreatCountToday:
         sameCafeDay && typeof parsed.cafeTreatCountToday === 'number' && Number.isFinite(parsed.cafeTreatCountToday)
           ? Math.max(0, Math.floor(parsed.cafeTreatCountToday))
           : 0,
-      beachcombDate: sameBeachcombDay ? today : undefined,
+      beachcombDate: sameBeachcombDay ? parsed.beachcombDate : undefined,
       beachcombRewardedToday:
         sameBeachcombDay &&
         typeof parsed.beachcombRewardedToday === 'number' &&
@@ -543,7 +549,8 @@ export function recordBeachcombFind(treasureId: string): {
 } {
   const cur = loadSeasideSave();
   const today = getSeasideTodayKey();
-  const countToday = cur.beachcombDate === today ? (cur.beachcombRewardedToday ?? 0) : 0;
+  const isActiveBeachcombDay = isActiveSeasideDate(cur.beachcombDate, today);
+  const countToday = isActiveBeachcombDay ? (cur.beachcombRewardedToday ?? 0) : 0;
   const underCap = countToday < MAX_DAILY_BEACHCOMB_REWARDS;
   if (typeof treasureId !== 'string' || !VALID_TREASURE_IDS.has(treasureId)) {
     return {
@@ -568,7 +575,7 @@ export function recordBeachcombFind(treasureId: string): {
       [treasureId]: prevCount + 1,
     },
     totalBeachcombs: cur.totalBeachcombs + 1,
-    beachcombDate: today,
+    beachcombDate: isActiveBeachcombDay ? cur.beachcombDate : today,
     beachcombRewardedToday: nextRewardedToday,
   };
   if (!saveSeasideSave(next)) {
@@ -635,10 +642,11 @@ export function recordDailySeasideWish(
 ): { save: SeasideSaveState; saved: boolean; rewarded: boolean } {
   const cur = loadSeasideSave();
   const today = getSeasideTodayKey();
-  const rewarded = cur.lastWishDate !== today;
+  const isActiveWishDay = isActiveSeasideDate(cur.lastWishDate, today);
+  const rewarded = !isActiveWishDay;
   const next: SeasideSaveState = {
     ...cur,
-    lastWishDate: today,
+    lastWishDate: isActiveWishDay ? cur.lastWishDate : today,
     lastWishFortune: fortune,
   };
   if (!saveSeasideSave(next)) {
@@ -655,7 +663,8 @@ export function recordCafeTreat(dishId: string): {
 } {
   const cur = loadSeasideSave();
   const today = getSeasideTodayKey();
-  const countToday = cur.cafeTreatDate === today ? cur.cafeTreatCountToday : 0;
+  const isActiveCafeDay = isActiveSeasideDate(cur.cafeTreatDate, today);
+  const countToday = isActiveCafeDay ? cur.cafeTreatCountToday : 0;
   if (typeof dishId !== 'string' || !VALID_CAFE_DISH_IDS.has(dishId)) {
     return {
       save: cur,
@@ -671,7 +680,7 @@ export function recordCafeTreat(dishId: string): {
     : 0;
   const next: SeasideSaveState = {
     ...cur,
-    cafeTreatDate: today,
+    cafeTreatDate: isActiveCafeDay ? cur.cafeTreatDate : today,
     cafeTreatCountToday: nextCount,
     tastedDishes: {
       ...cur.tastedDishes,
@@ -3870,6 +3879,11 @@ function applyHiResSeasideOutline(src: HTMLCanvasElement, outlineHex = '#21130d'
   }
   const w = src.width;
   const h = src.height;
+  if (w <= 0 || h <= 0) {
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
@@ -3882,7 +3896,16 @@ function applyHiResSeasideOutline(src: HTMLCanvasElement, outlineHex = '#21130d'
     src.height = 0;
     return null;
   }
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    out.width = 0;
+    out.height = 0;
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const clean = outlineHex.replace('#', '');
   const n = parseInt(clean, 16);
   const or = (n >> 16) & 255;

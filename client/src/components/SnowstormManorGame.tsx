@@ -1129,13 +1129,23 @@ export function SnowstormManorGame({
   const finalizeVictoryEnding = useCallback(() => {
     if (finaleTimerRef.current !== null) return;
     const prevSave = loadSnowstormManorSave();
-    const { save: updated, isFirstClear } = recordSnowstormManorClear();
-    setSessionClues(updated.discoveredClues);
-    sessionCluesRef.current = updated.discoveredClues;
-    setCompletedMinigames(updated.completedMinigames);
-    completedMinigamesRef.current = updated.completedMinigames;
+    const { save: updated, isFirstClear, persisted } = recordSnowstormManorClear();
+    if (persisted) {
+      setSessionClues(updated.discoveredClues);
+      sessionCluesRef.current = updated.discoveredClues;
+      setCompletedMinigames(updated.completedMinigames);
+      completedMinigamesRef.current = updated.completedMinigames;
+    }
 
-    if (isFirstClear) {
+    if (!persisted) {
+      setSave(updated);
+      setEarnedFirstClearCoins(0);
+      pushToast(
+        '存档写入失败（浏览器存储空间不足），本次结案进度与奖励暂未入账，请清理空间后重试。',
+        'info',
+        4800
+      );
+    } else if (isFirstClear) {
       const credit = tryAddTownHoneyCoins(MANOR_LOBBY_META.firstClearReward, {
         skipArcadeMultiplier: true,
       });

@@ -1559,14 +1559,22 @@ export function GhostShipMysteryGame({
   const finalizeVictoryEnding = useCallback(() => {
     if (finaleTimerRef.current !== null) return;
     const prevSave = loadGhostShipSave();
-    const { save: updated, isFirstClear } = recordGhostShipClear();
+    const { save: updated, isFirstClear, persisted } = recordGhostShipClear();
     backlog.pushEntry({
       speaker: '终章解锁',
       text: `达成结局「${GHOST_SHIP_ENDING_META.title}」：${GHOST_SHIP_ENDING_META.subtitle}`,
       chapter: GHOST_SHIP_DECKS.compass_vault.name,
       tag: 'system',
     });
-    if (isFirstClear) {
+    if (!persisted) {
+      setSave(updated);
+      setEarnedFirstClearCoins(0);
+      pushToast(
+        '存档写入失败（浏览器存储空间不足），本次通关进度与奖励暂未入账，请清理空间后重试。',
+        'info',
+        4800
+      );
+    } else if (isFirstClear) {
       const credit = tryAddTownHoneyCoins(GHOST_SHIP_LOBBY_META.firstClearReward, {
         skipArcadeMultiplier: true,
       });

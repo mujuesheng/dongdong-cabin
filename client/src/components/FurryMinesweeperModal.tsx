@@ -852,19 +852,28 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   // Responsive dynamic cell size so all 4 difficulties fit 1280x610 zero-scroll & stay touch-friendly on mobile
   const { dynamicCellPx, gridOverflowsX } = useMemo(() => {
     const gap = 2;
+    const isShortLandscape =
+      typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth >= 520;
+    const isShortPortrait =
+      typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth < 520;
     const padAllowanceW = 30;
-    const padAllowanceH = 26;
+    const padAllowanceH = isShortLandscape || isShortPortrait ? 18 : 26;
     const availW = Math.max(200, stageSize.w - padAllowanceW);
     const availH = Math.max(120, stageSize.h - padAllowanceH);
     const maxByW = Math.floor((availW - (config.cols - 1) * gap) / config.cols);
     const maxByH = Math.floor((availH - (config.rows - 1) * gap) / config.rows);
     const upperCap = Math.min(48, config.cellSizePx + 14);
     const fitted = Math.min(upperCap, maxByW, maxByH);
-    const isShortLandscape =
-      typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth >= 520;
     const isPortraitNarrow =
       typeof window !== 'undefined' && window.innerWidth < 640 && !isShortLandscape;
-    const minCell = isPortraitNarrow ? 26 : isShortLandscape ? 20 : isNarrowViewport ? 26 : 17;
+    const minCell =
+      isShortPortrait || isShortLandscape
+        ? 20
+        : isPortraitNarrow
+          ? 26
+          : isNarrowViewport
+            ? 26
+            : 17;
     const cellPx = Math.max(minCell, fitted);
     const gridTotalW = config.cols * cellPx + (config.cols - 1) * gap + 12;
     return {
@@ -1440,7 +1449,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
       <div
         ref={modalCardRef}
-        className="px-modal relative h-[min(95dvh,720px)] max-h-[96dvh] w-full max-w-[960px] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        className="px-modal relative h-[min(95dvh,720px)] max-h-full w-full max-w-[960px] [@media(max-height:480px)]:h-full"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Confetti Particle Layer on Victory */}
@@ -1505,7 +1514,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         {/* Main Body (Zero-scroll flex layout across 1280x610 & fullscreen) */}
         <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:items-stretch lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
           {/* Controls Chrome (Stacked top bar normally; compact left sidebar on short landscape) */}
-          <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:w-[210px] [@media(max-height:480px)_and_(min-width:640px)]:w-[260px] [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5">
+          <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:w-[224px] [@media(max-height:480px)_and_(min-width:640px)]:w-[260px] [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5">
           {/* Difficulty Selector Row */}
           <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
@@ -1519,15 +1528,15 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     soundEngine.playClick();
                     resetGame(diff.id);
                   }}
-                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
+                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:!px-1 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
                     active
                       ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_2px_0_0_#3d2210]`
                       : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:bg-[#fff2ce]'
                   }`}
                 >
-                  <div className="flex w-full items-center justify-between gap-1">
-                    <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black sm:text-[13px] truncate [@media(max-height:480px)_and_(min-width:520px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:520px)]:text-[10.5px]">
-                      <PixelUiIcon name={diff.icon} size={13} className="shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:!h-[11px] [@media(max-height:480px)_and_(min-width:520px)]:!w-[11px]" />
+                  <div className="flex w-full items-center justify-between gap-1 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:gap-0.5">
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black sm:text-[13px] truncate [@media(max-height:480px)_and_(min-width:520px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[10.5px]">
+                      <PixelUiIcon name={diff.icon} size={13} className="shrink-0 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:hidden [@media(max-height:480px)_and_(min-width:640px)]:!h-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[11px]" />
                       <span>{diff.label}</span>
                     </span>
                     <span
@@ -1542,7 +1551,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     </span>
                   </div>
                   <div
-                    className={`mt-0.5 [@media(max-height:500px)]:mt-0 flex w-full items-center justify-between text-[10px] font-bold ${
+                    className={`mt-0.5 [@media(max-height:500px)]:mt-0 flex w-full items-center justify-between text-[10px] [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none font-bold ${
                       active ? 'opacity-90' : 'text-[#84552d]'
                     }`}
                   >
@@ -1619,7 +1628,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 <span className="text-xs font-black text-[#3d2210] sm:text-sm">
                   {mascotInfo.label}
                 </span>
-                <span className="flex items-center gap-0.5 text-[10px] font-bold text-[#7c4b22]">
+                <span className="flex items-center gap-0.5 text-[10px] font-bold text-[#7c4b22] [@media(max-height:480px)]:hidden">
                   <RotateCcw className="h-2.5 w-2.5" />
                   <span>
                     点我重开
@@ -1703,7 +1712,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             {/* Live Toast / Controls Hint */}
             <div
               className={`text-[11px] font-bold text-[#754822] ${
-                statusTip ? '' : '[@media(max-height:480px)_and_(min-width:520px)]:hidden'
+                statusTip ? '' : '[@media(max-height:480px)]:hidden'
               }`}
             >
               {statusTip ? (
@@ -1747,7 +1756,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             <div
               ref={boardFrameRef}
               key={boardShakeTick}
-              className={`flex h-full w-full overflow-auto touch-pan-x touch-pan-y border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-2 lg:[[data-px-fullscreen=true]_&]:p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_3px_0_0_rgba(40,20,8,0.4)] ${
+              className={`flex h-full w-full overflow-auto touch-pan-x touch-pan-y border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-2 [@media(max-height:480px)]:p-1 lg:[[data-px-fullscreen=true]_&]:p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_3px_0_0_rgba(40,20,8,0.4)] ${
                 status === 'lost' ? 'ms-board-shake' : ''
               }`}
               onContextMenu={(e) => e.preventDefault()}

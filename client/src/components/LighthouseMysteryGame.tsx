@@ -1115,14 +1115,23 @@ export function LighthouseMysteryGame({
     koiRef.current?.victoryShower(0.5, 0.42, 46);
 
     const prevSave = loadLighthouseMysterySave();
-    const { save: nextSave, firstClear } = recordLighthouseMysteryClear();
+    const { save: nextSave, firstClear, persisted } = recordLighthouseMysteryClear();
     backlog.pushEntry({
       speaker: '终章解锁',
       text: `达成结局「${LIGHTHOUSE_ENDING_META.title}」：${LIGHTHOUSE_ENDING_META.subtitle}`,
       chapter: '4F · 星穹灯台',
       tag: 'system',
     });
-    if (firstClear) {
+    if (!persisted) {
+      setSave(nextSave);
+      setEndingCoinsEarned(0);
+      setEndingFirstClear(false);
+      pushToast(
+        '存档写入失败（浏览器存储空间不足），本次通关进度与奖励暂未入账，请清理空间后重试。',
+        'info',
+        4800
+      );
+    } else if (firstClear) {
       const credit = tryAddTownHoneyCoins(LIGHTHOUSE_FIRST_CLEAR_COINS, {
         skipArcadeMultiplier: true,
       });
@@ -1144,12 +1153,13 @@ export function LighthouseMysteryGame({
           4600
         );
       }
+      onCleared?.();
     } else {
       setSave(nextSave);
       setEndingCoinsEarned(0);
       setEndingFirstClear(false);
+      onCleared?.();
     }
-    onCleared?.();
 
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;

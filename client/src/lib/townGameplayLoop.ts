@@ -661,19 +661,21 @@ export function getActiveDailyFortuneBlessing(
   const targetDate = resolveFortuneDateKey(dateStr);
   const st = loadGameplayLoopState();
   const rec = sanitizeDailyFortuneBlessing(st.dailyFortuneBlessing);
-  if (!rec || rec.date !== targetDate) return null;
+  if (!rec || rec.date < targetDate) return null;
   return DAILY_FORTUNE_BLESSINGS[rec.blessingId] ?? null;
 }
 
 function getLoopLocalDateKey(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const y = safeNow.getFullYear();
+  const m = String(safeNow.getMonth() + 1).padStart(2, '0');
+  const d = String(safeNow.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
 function getYesterdayLoopDateKey(now: Date = new Date()): string {
-  const prev = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const prev = new Date(safeNow.getFullYear(), safeNow.getMonth(), safeNow.getDate() - 1);
   return getLoopLocalDateKey(prev);
 }
 

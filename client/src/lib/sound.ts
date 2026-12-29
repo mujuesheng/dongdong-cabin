@@ -220,6 +220,9 @@ class PixelSoundEngine {
       if (typeof detail.externalMuted === 'boolean') {
         this.bgmExternalMuted = detail.externalMuted;
       }
+      if (this.isBgmAudible() && !(typeof document !== 'undefined' && document.hidden)) {
+        this.ensureContext();
+      }
       this.syncBgmBusGain(0.06);
     };
     window.addEventListener(WORLD_BGM_PREFS_EVENT, onWorldBgmPrefs);
@@ -559,6 +562,7 @@ class PixelSoundEngine {
       }
     }
     if (
+      (this.isAudible() || this.isBgmAudible()) &&
       !(typeof document !== 'undefined' && document.hidden) &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
     ) {
@@ -1375,9 +1379,11 @@ class PixelSoundEngine {
 
   public startBgm() {
     if (this.bgmPlaying) return;
-    this.ensureContext();
     this.bgmPlaying = true;
     this.bgmPausedByVisibility = false;
+    if (this.isBgmAudible()) {
+      this.ensureContext();
+    }
     this.syncBgmBusGain(0.03);
     this.dispatchLegacyBgmState(true);
     if (typeof document !== 'undefined' && document.hidden) {

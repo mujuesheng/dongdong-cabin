@@ -239,22 +239,30 @@ export function loadLighthouseMysterySave(): LighthouseMysterySave {
   }
 }
 
-export function saveLighthouseMysterySave(next: LighthouseMysterySave): LighthouseMysterySave {
+export function trySaveLighthouseMysterySave(next: LighthouseMysterySave): {
+  save: LighthouseMysterySave;
+  persisted: boolean;
+} {
   const sanitized: LighthouseMysterySave = {
     ...next,
     clearCount: sanitizeLighthouseClearCount(next.clearCount),
     discoveredClues: sanitizeLighthouseClues(next.discoveredClues),
     visitedFloors: sanitizeLighthouseFloors(next.visitedFloors),
   };
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(LIGHTHOUSE_SAVE_KEY, JSON.stringify(sanitized));
-      window.dispatchEvent(new Event('dongdong:lighthouse-mystery-changed'));
-    } catch {
-      // Ignore storage quota or private-mode errors
-    }
+  if (typeof window === 'undefined') {
+    return { save: sanitized, persisted: false };
   }
-  return sanitized;
+  try {
+    window.localStorage.setItem(LIGHTHOUSE_SAVE_KEY, JSON.stringify(sanitized));
+    window.dispatchEvent(new Event('dongdong:lighthouse-mystery-changed'));
+    return { save: sanitized, persisted: true };
+  } catch {
+    return { save: sanitized, persisted: false };
+  }
+}
+
+export function saveLighthouseMysterySave(next: LighthouseMysterySave): LighthouseMysterySave {
+  return trySaveLighthouseMysterySave(next).save;
 }
 
 export function isLighthouseMysteryCleared(): boolean {
@@ -284,12 +292,13 @@ export function recordLighthouseFloorVisited(floorId: LighthouseFloorId): Lighth
 export function recordLighthouseMysteryClear(): {
   save: LighthouseMysterySave;
   firstClear: boolean;
+  persisted: boolean;
 } {
   const cur = loadLighthouseMysterySave();
-  const firstClear = !cur.firstClearRewarded;
+  const wouldBeFirstClear = !cur.firstClearRewarded;
   const allClueIds = LIGHTHOUSE_CLUES.map((c) => c.id);
   const mergedClues = Array.from(new Set([...cur.discoveredClues, ...allClueIds]));
-  const next = saveLighthouseMysterySave({
+  const { save: saved, persisted } = trySaveLighthouseMysterySave({
     ...cur,
     cleared: true,
     firstClearRewarded: true,
@@ -298,7 +307,11 @@ export function recordLighthouseMysteryClear(): {
     visitedFloors: ['watchroom', 'logroom', 'clockwork', 'lantern_deck'],
     lastClearedAt: new Date().toISOString(),
   });
-  return { save: next, firstClear };
+  return {
+    save: persisted ? saved : cur,
+    firstClear: persisted && wouldBeFirstClear,
+    persisted,
+  };
 }
 
 // ============================================================================

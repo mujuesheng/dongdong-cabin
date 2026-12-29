@@ -384,6 +384,7 @@ const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, StructuredSaveShape>> 
   dongdong_spooky_pacman_best_v1: 'number-or-object',
   dongdong_k404_completed_minigames_v1: 'array',
   dongdong_seen_unlocked_ach_v1: 'array',
+  dongdong_local_guestbook_v1: 'array',
 };
 
 /**

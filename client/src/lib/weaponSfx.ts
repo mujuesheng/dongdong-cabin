@@ -1070,6 +1070,7 @@ class WeaponSfxEngine {
       }
     }
     if (
+      !this.isEffectiveMuted() &&
       !(typeof document !== 'undefined' && document.hidden) &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
     ) {

@@ -3269,6 +3269,11 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HT
   }
   const w = src.width;
   const h = src.height;
+  if (w <= 0 || h <= 0) {
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
@@ -3281,7 +3286,16 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HT
     src.height = 0;
     return null;
   }
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    out.width = 0;
+    out.height = 0;
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
   const dData = dImg.data;

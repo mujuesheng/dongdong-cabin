@@ -248,7 +248,10 @@ export function loadSnowstormManorSave(): SnowstormManorSave {
   }
 }
 
-export function saveSnowstormManorSave(next: SnowstormManorSave): SnowstormManorSave {
+export function trySaveSnowstormManorSave(next: SnowstormManorSave): {
+  save: SnowstormManorSave;
+  persisted: boolean;
+} {
   const sanitized: SnowstormManorSave = {
     ...next,
     discoveredClues: sanitizeManorClues(next.discoveredClues),
@@ -258,11 +261,17 @@ export function saveSnowstormManorSave(next: SnowstormManorSave): SnowstormManor
   };
   try {
     localStorage.setItem(SNOWSTORM_MANOR_SAVE_KEY, JSON.stringify(sanitized));
-    window.dispatchEvent(new Event('dongdong:snowstorm-manor-changed'));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('dongdong:snowstorm-manor-changed'));
+    }
+    return { save: sanitized, persisted: true };
   } catch {
-    // ignore storage errors
+    return { save: sanitized, persisted: false };
   }
-  return sanitized;
+}
+
+export function saveSnowstormManorSave(next: SnowstormManorSave): SnowstormManorSave {
+  return trySaveSnowstormManorSave(next).save;
 }
 
 export function isSnowstormManorCleared(): boolean {
@@ -302,10 +311,11 @@ export function recordSnowstormManorMinigame(gameId: string): SnowstormManorSave
 export function recordSnowstormManorClear(): {
   save: SnowstormManorSave;
   isFirstClear: boolean;
+  persisted: boolean;
 } {
   const cur = loadSnowstormManorSave();
-  const isFirstClear = !cur.rewardClaimed;
-  const next = saveSnowstormManorSave({
+  const wouldBeFirstClear = !cur.rewardClaimed;
+  const { save: saved, persisted } = trySaveSnowstormManorSave({
     ...cur,
     cleared: true,
     rewardClaimed: true,
@@ -317,7 +327,11 @@ export function recordSnowstormManorClear(): {
     ),
     clearCount: cur.clearCount + 1,
   });
-  return { save: next, isFirstClear };
+  return {
+    save: persisted ? saved : cur,
+    isFirstClear: persisted && wouldBeFirstClear,
+    persisted,
+  };
 }
 
 // ============================================================================

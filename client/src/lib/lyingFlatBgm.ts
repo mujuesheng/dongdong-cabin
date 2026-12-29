@@ -693,6 +693,7 @@ class LyingFlatBgmEngine {
   private activeSfxVoices = 0;
   private readonly maxSfxVoices = 16;
   private suspendTimer: number | null = null;
+  private sfxReleaseTimers = new Set<number>();
   private sfxVolumeListenerCleanup: (() => void) | null = null;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
@@ -857,10 +858,7 @@ class LyingFlatBgmEngine {
                     } catch {
                       sfxAudible = false;
                     }
-                    if (
-                      sfxAudible ||
-                      (this.isRunning && !this.isEffectivelyMuted() && this.volume > 0.001)
-                    ) {
+                    if (sfxAudible) {
                       try {
                         ctx.resume().catch(() => {});
                       } catch {
@@ -887,7 +885,7 @@ class LyingFlatBgmEngine {
         this.ctx &&
         this.isResumableContext(this.ctx) &&
         this.hiddenSuspendedCtx &&
-        (sfxAudible || (this.isRunning && !this.isEffectivelyMuted() && this.volume > 0.001))
+        sfxAudible
       ) {
         this.hiddenSuspendedCtx = false;
         try {
@@ -983,6 +981,8 @@ class LyingFlatBgmEngine {
   private ensureAudio(): boolean {
     if (typeof window === 'undefined') return false;
     if (this.ctx && this.ctx.state === 'closed') {
+      this.clearSfxReleaseTimers();
+      this.activeSfxVoices = 0;
       this.ctx = null;
       this.compressor = null;
       this.bgmMasterGain = null;
@@ -1005,7 +1005,7 @@ class LyingFlatBgmEngine {
         const ctx = new AudioCtx();
         createdCtx = ctx;
 
-        // Master studio dynamics compressor — keeps everything lush & non-clipping
+        // Master studio dynamics compressor — keeps SFX lush & non-clipping
         const compressor = ctx.createDynamicsCompressor();
         compressor.threshold.value = -16;
         compressor.knee.value = 20;
@@ -1013,20 +1013,10 @@ class LyingFlatBgmEngine {
         compressor.attack.value = 0.006;
         compressor.release.value = 0.16;
 
-        // Gentle master warmth shelf/cut so synthesis never becomes piercing
-        const masterWarmth = ctx.createBiquadFilter();
-        masterWarmth.type = 'lowpass';
-        masterWarmth.frequency.value = 10500;
-        masterWarmth.Q.value = 0.5;
-
-        const bgmMasterGain = ctx.createGain();
-        bgmMasterGain.gain.value =
-          this.isEffectivelyMuted() || this.volume <= 0.001 ? 0.0001 : this.volume;
-
         const sfxMasterGain = ctx.createGain();
         sfxMasterGain.gain.value = this.computeSfxGain();
 
-        // Warm Hall / Dormitory Echo Bus
+        // Warm Hall / Dormitory Echo Bus (for SFX tails)
         const echoDelay = ctx.createDelay(1.0);
         echoDelay.delayTime.value = 0.34;
 
@@ -1047,43 +1037,8 @@ class LyingFlatBgmEngine {
         echoFilter.connect(echoWet);
         echoWet.connect(sfxMasterGain);
 
-        bgmMasterGain.connect(masterWarmth);
         sfxMasterGain.connect(compressor);
-        masterWarmth.connect(compressor);
         compressor.connect(ctx.destination);
-
-        const createDeck = (): BgmDeck => {
-          const gain = ctx.createGain();
-          gain.gain.value = 0.0001;
-
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'lowpass';
-          filter.frequency.value = 3400;
-          filter.Q.value = 0.65;
-
-          const echoSend = ctx.createGain();
-          echoSend.gain.value = 0.35;
-
-          filter.connect(gain);
-          gain.connect(bgmMasterGain);
-          gain.connect(echoSend);
-          echoSend.connect(echoDelay);
-
-          return {
-            gain,
-            filter,
-            echoSend,
-            mood: null,
-            step: 0,
-            nextNoteTime: 0,
-            timer: null,
-            fadeOutTimer: null,
-            lastSectionStart: -1,
-            windRig: null,
-          };
-        };
-
-        const decks: [BgmDeck, BgmDeck] = [createDeck(), createDeck()];
 
         // 2-second White Noise buffer for snares, hi-hats, claws, & percussive clicks
         const sr = ctx.sampleRate;
@@ -1119,13 +1074,13 @@ class LyingFlatBgmEngine {
 
         this.ctx = ctx;
         this.compressor = compressor;
-        this.bgmMasterGain = bgmMasterGain;
+        this.bgmMasterGain = null;
         this.sfxMasterGain = sfxMasterGain;
         this.echoDelay = echoDelay;
         this.echoFilter = echoFilter;
         this.echoFeedback = echoFeedback;
         this.echoWet = echoWet;
-        this.decks = decks;
+        this.decks = null;
         this.whiteNoiseBuffer = whiteBuf;
         this.pinkNoiseBuffer = pinkBuf;
       } catch {
@@ -1151,7 +1106,17 @@ class LyingFlatBgmEngine {
       }
     }
 
-    if (!(typeof document !== 'undefined' && document.hidden) && this.isResumableContext(this.ctx)) {
+    let sfxAudible = false;
+    try {
+      sfxAudible = soundEngine.getEffectiveSfxVolume() > 0.001;
+    } catch {
+      sfxAudible = false;
+    }
+    if (
+      sfxAudible &&
+      !(typeof document !== 'undefined' && document.hidden) &&
+      this.isResumableContext(this.ctx)
+    ) {
       this.ctx.resume().catch(() => {});
     }
 
@@ -1194,13 +1159,20 @@ class LyingFlatBgmEngine {
   public unlock(): void {
     this.cancelSuspendTimer();
     this.studioPlayer.unlock();
-    if (!this.ensureAudio()) return;
-    if (
-      (typeof document === 'undefined' || !document.hidden) &&
-      this.ctx &&
-      this.isResumableContext(this.ctx)
-    ) {
-      this.ctx.resume().catch(() => {});
+    let sfxAudible = false;
+    try {
+      sfxAudible = soundEngine.getEffectiveSfxVolume() > 0.001;
+    } catch {
+      sfxAudible = false;
+    }
+    if (sfxAudible && this.ensureAudio()) {
+      if (
+        (typeof document === 'undefined' || !document.hidden) &&
+        this.ctx &&
+        this.isResumableContext(this.ctx)
+      ) {
+        this.ctx.resume().catch(() => {});
+      }
     }
     if (this.desiredMood && (!this.isRunning || this.currentMood !== this.desiredMood)) {
       this.setMood(this.desiredMood, 0.7);
@@ -1389,6 +1361,11 @@ class LyingFlatBgmEngine {
 
   public setMood(mood: LyingFlatBgmMood, crossfadeSec = 0.7): void {
     this.cancelSuspendTimer();
+    try {
+      soundEngine.stopBgm();
+    } catch {
+      // Guard legacy BGM stop errors
+    }
     this.desiredMood = mood;
 
     if (this.isRunning && this.currentMood === mood) {
@@ -1428,6 +1405,7 @@ class LyingFlatBgmEngine {
   /** Releases studio player, DOM listeners, timers, wind rigs, and closes the AudioContext. */
   public dispose(): void {
     this.cancelSuspendTimer();
+    this.clearSfxReleaseTimers();
     this.activeSfxVoices = 0;
     this.isRunning = false;
     this.desiredMood = null;
@@ -2586,23 +2564,35 @@ class LyingFlatBgmEngine {
     return { ctx: this.ctx, dest: this.sfxMasterGain, now: this.ctx.currentTime };
   }
 
-  private disconnectOnEnded(source: AudioScheduledSourceNode, nodes: AudioNode[]): void {
+  private clearSfxReleaseTimers(): void {
+    if (typeof window !== 'undefined') {
+      for (const id of this.sfxReleaseTimers) {
+        window.clearTimeout(id);
+      }
+    }
+    this.sfxReleaseTimers.clear();
+  }
+
+  private disconnectOnEnded(
+    source: AudioScheduledSourceNode,
+    nodes: AudioNode[],
+    fallbackMs = 4000
+  ): () => void {
     this.activeSfxVoices += 1;
     let released = false;
-    source.onended = () => {
-      if (!released) {
-        released = true;
-        this.activeSfxVoices = Math.max(0, this.activeSfxVoices - 1);
-        if (
-          !this.isRunning &&
-          this.activeSfxVoices === 0 &&
-          this.suspendTimer === null &&
-          this.ctx &&
-          this.ctx.state === 'running'
-        ) {
-          this.scheduleIdleSuspend(350);
+    let timerId: number | null = null;
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (timerId !== null) {
+        if (typeof window !== 'undefined') {
+          window.clearTimeout(timerId);
         }
+        this.sfxReleaseTimers.delete(timerId);
+        timerId = null;
       }
+      source.onended = null;
+      this.activeSfxVoices = Math.max(0, this.activeSfxVoices - 1);
       for (const node of nodes) {
         try {
           node.disconnect();
@@ -2610,7 +2600,64 @@ class LyingFlatBgmEngine {
           // Ignore disconnect errors
         }
       }
+      if (
+        !this.isRunning &&
+        this.activeSfxVoices === 0 &&
+        this.suspendTimer === null &&
+        this.ctx &&
+        this.ctx.state === 'running'
+      ) {
+        this.scheduleIdleSuspend(350);
+      }
     };
+    source.onended = release;
+    if (typeof window !== 'undefined') {
+      const safeMs = Math.max(150, Math.min(4000, Math.ceil(fallbackMs)));
+      timerId = window.setTimeout(() => {
+        const id = timerId;
+        timerId = null;
+        if (id !== null) this.sfxReleaseTimers.delete(id);
+        release();
+      }, safeMs);
+      this.sfxReleaseTimers.add(timerId);
+    }
+    return release;
+  }
+
+  private startTrackedOsc(
+    osc: OscillatorNode,
+    nodes: AudioNode[],
+    startTime: number,
+    stopTime: number,
+    now: number
+  ): void {
+    const fallbackMs = Math.max(200, (stopTime - now) * 1000 + 350);
+    const release = this.disconnectOnEnded(osc, nodes, fallbackMs);
+    try {
+      osc.start(startTime);
+      osc.stop(stopTime);
+    } catch (err) {
+      release();
+      throw err;
+    }
+  }
+
+  private startTrackedBuffer(
+    src: AudioBufferSourceNode,
+    nodes: AudioNode[],
+    startTime: number,
+    offset: number,
+    duration: number,
+    now: number
+  ): void {
+    const fallbackMs = Math.max(200, (startTime - now + duration) * 1000 + 350);
+    const release = this.disconnectOnEnded(src, nodes, fallbackMs);
+    try {
+      src.start(startTime, offset, duration);
+    } catch (err) {
+      release();
+      throw err;
+    }
   }
 
   /** Soft pleasant golden clink — rate-limited (140ms) so rapid coin ticks never spam. */
@@ -2643,9 +2690,7 @@ class LyingFlatBgmEngine {
 
         osc.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, gain]);
-        osc.start(now + t.delay);
-        osc.stop(now + t.delay + t.dur + 0.02);
+        this.startTrackedOsc(osc, [osc, gain], now + t.delay, now + t.delay + t.dur + 0.02, now);
       }
     } catch {
       // Guard Web Audio synthesis errors
@@ -2674,9 +2719,7 @@ class LyingFlatBgmEngine {
       clankGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
       clank.connect(clankGain);
       clankGain.connect(dest);
-      this.disconnectOnEnded(clank, [clank, clankGain]);
-      clank.start(now);
-      clank.stop(now + 0.13);
+      this.startTrackedOsc(clank, [clank, clankGain], now, now + 0.13, now);
 
       // 2. Sparkling ascending magical major-9th chime (C5 -> E5 -> G5 -> B5 -> D6)
       const notes = [72, 76, 79, 83, 86];
@@ -2704,12 +2747,8 @@ class LyingFlatBgmEngine {
         overG.connect(gain);
         gain.connect(dest);
 
-        this.disconnectOnEnded(over, [over]);
-        this.disconnectOnEnded(osc, [osc, over, overG, gain]);
-        osc.start(t);
-        over.start(t);
-        osc.stop(t + decay + 0.03);
-        over.stop(t + decay + 0.03);
+        this.startTrackedOsc(over, [over], t, t + decay + 0.03, now);
+        this.startTrackedOsc(osc, [osc, over, overG, gain], t, t + decay + 0.03, now);
       }
     } catch {
       // Guard Web Audio synthesis errors
@@ -2738,9 +2777,7 @@ class LyingFlatBgmEngine {
       thumpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
       thump.connect(thumpG);
       thumpG.connect(dest);
-      this.disconnectOnEnded(thump, [thump, thumpG]);
-      thump.start(now);
-      thump.stop(now + 0.11);
+      this.startTrackedOsc(thump, [thump, thumpG], now, now + 0.11, now);
 
       // 2. Crisp tactile snap click
       if (this.whiteNoiseBuffer) {
@@ -2757,8 +2794,7 @@ class LyingFlatBgmEngine {
         click.connect(bp);
         bp.connect(cG);
         cG.connect(dest);
-        this.disconnectOnEnded(click, [click, bp, cG]);
-        click.start(now, Math.random() * 0.4, 0.045);
+        this.startTrackedBuffer(click, [click, bp, cG], now, Math.random() * 0.4, 0.045, now);
       }
 
       // 3. Subtle tech confirmation harmonic ping
@@ -2771,9 +2807,7 @@ class LyingFlatBgmEngine {
       pingG.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
       ping.connect(pingG);
       pingG.connect(dest);
-      this.disconnectOnEnded(ping, [ping, pingG]);
-      ping.start(now + 0.025);
-      ping.stop(now + 0.13);
+      this.startTrackedOsc(ping, [ping, pingG], now + 0.025, now + 0.13, now);
     } catch {
       // Guard Web Audio synthesis errors
     }
@@ -2812,9 +2846,7 @@ class LyingFlatBgmEngine {
         osc.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, filter, gain]);
-        osc.start(now);
-        osc.stop(now + 0.09);
+        this.startTrackedOsc(osc, [osc, filter, gain], now, now + 0.09, now);
       } else if (kind === 'laser') {
         // Sleek crystalline sci-fi beam zap (smoothly filtered)
         const osc = ctx.createOscillator();
@@ -2832,9 +2864,7 @@ class LyingFlatBgmEngine {
         osc.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, filter, gain]);
-        osc.start(now);
-        osc.stop(now + 0.11);
+        this.startTrackedOsc(osc, [osc, filter, gain], now, now + 0.11, now);
       } else if (kind === 'ice') {
         // Delicate crystalline frost chime + chilly whisper
         const osc = ctx.createOscillator();
@@ -2847,9 +2877,7 @@ class LyingFlatBgmEngine {
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
         osc.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, gain]);
-        osc.start(now);
-        osc.stop(now + 0.125);
+        this.startTrackedOsc(osc, [osc, gain], now, now + 0.125, now);
 
         if (this.pinkNoiseBuffer) {
           const breath = ctx.createBufferSource();
@@ -2866,8 +2894,7 @@ class LyingFlatBgmEngine {
           breath.connect(bp);
           bp.connect(bG);
           bG.connect(dest);
-          this.disconnectOnEnded(breath, [breath, bp, bG]);
-          breath.start(now, Math.random() * 1.5, 0.12);
+          this.startTrackedBuffer(breath, [breath, bp, bG], now, Math.random() * 1.5, 0.12, now);
         }
       } else if (kind === 'lightning') {
         // Snappy muted electric arc-zap (non-harsh bandpass)
@@ -2881,9 +2908,7 @@ class LyingFlatBgmEngine {
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
         osc.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, gain]);
-        osc.start(now);
-        osc.stop(now + 0.095);
+        this.startTrackedOsc(osc, [osc, gain], now, now + 0.095, now);
 
         if (this.whiteNoiseBuffer) {
           const spark = ctx.createBufferSource();
@@ -2899,8 +2924,7 @@ class LyingFlatBgmEngine {
           spark.connect(bp);
           bp.connect(sG);
           sG.connect(dest);
-          this.disconnectOnEnded(spark, [spark, bp, sG]);
-          spark.start(now, Math.random() * 0.6, 0.08);
+          this.startTrackedBuffer(spark, [spark, bp, sG], now, Math.random() * 0.6, 0.08, now);
         }
       } else {
         // 'spell': mystical arcane dual-fifth chime-whoosh
@@ -2921,12 +2945,8 @@ class LyingFlatBgmEngine {
         o1.connect(gain);
         o2.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(o2, [o2]);
-        this.disconnectOnEnded(o1, [o1, o2, gain]);
-        o1.start(now);
-        o2.start(now);
-        o1.stop(now + 0.14);
-        o2.stop(now + 0.14);
+        this.startTrackedOsc(o2, [o2], now, now + 0.14, now);
+        this.startTrackedOsc(o1, [o1, o2, gain], now, now + 0.14, now);
       }
     } catch {
       // Guard Web Audio synthesis errors
@@ -2956,9 +2976,7 @@ class LyingFlatBgmEngine {
       thudG.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
       thud.connect(thudG);
       thudG.connect(dest);
-      this.disconnectOnEnded(thud, [thud, thudG]);
-      thud.start(now);
-      thud.stop(now + 0.21);
+      this.startTrackedOsc(thud, [thud, thudG], now, now + 0.21, now);
 
       // 2. Gritty claw scrape across wood/iron
       if (this.whiteNoiseBuffer) {
@@ -2980,8 +2998,7 @@ class LyingFlatBgmEngine {
         scrape.connect(bp);
         bp.connect(sG);
         sG.connect(dest);
-        this.disconnectOnEnded(scrape, [scrape, bp, sG]);
-        scrape.start(now, Math.random() * 0.5, 0.26);
+        this.startTrackedBuffer(scrape, [scrape, bp, sG], now, Math.random() * 0.5, 0.26, now);
       }
 
       // 3. Dark metallic/wooden groan resonance
@@ -3001,9 +3018,7 @@ class LyingFlatBgmEngine {
       creak.connect(creakFilter);
       creakFilter.connect(creakG);
       creakG.connect(dest);
-      this.disconnectOnEnded(creak, [creak, creakFilter, creakG]);
-      creak.start(now);
-      creak.stop(now + 0.22);
+      this.startTrackedOsc(creak, [creak, creakFilter, creakG], now, now + 0.22, now);
     } catch {
       // Guard Web Audio synthesis errors
     }
@@ -3056,15 +3071,9 @@ class LyingFlatBgmEngine {
       lp.connect(g1);
       g1.connect(dest);
 
-      this.disconnectOnEnded(sub, [sub]);
-      this.disconnectOnEnded(lfo, [lfo, lfoG]);
-      this.disconnectOnEnded(growl, [growl, sub, lfo, lfoG, lp, g1]);
-      growl.start(now);
-      sub.start(now);
-      lfo.start(now);
-      growl.stop(now + 0.85);
-      sub.stop(now + 0.85);
-      lfo.stop(now + 0.85);
+      this.startTrackedOsc(sub, [sub], now, now + 0.85, now);
+      this.startTrackedOsc(lfo, [lfo, lfoG], now, now + 0.85, now);
+      this.startTrackedOsc(growl, [growl, sub, lfo, lfoG, lp, g1], now, now + 0.85, now);
 
       // 2. Spectral ghostly howl layer (routed into hall echo if available!)
       if (this.pinkNoiseBuffer) {
@@ -3085,8 +3094,7 @@ class LyingFlatBgmEngine {
         bp.connect(hG);
         hG.connect(dest);
         if (this.echoDelay) hG.connect(this.echoDelay);
-        this.disconnectOnEnded(howl, [howl, bp, hG]);
-        howl.start(now, Math.random() * 1.2, 0.86);
+        this.startTrackedBuffer(howl, [howl, bp, hG], now, Math.random() * 1.2, 0.86, now);
       }
     } catch {
       // Guard Web Audio synthesis errors
@@ -3140,12 +3148,8 @@ class LyingFlatBgmEngine {
         gain.connect(dest);
         if (this.echoDelay) gain.connect(this.echoDelay);
 
-        this.disconnectOnEnded(mod, [mod, modG]);
-        this.disconnectOnEnded(osc, [osc, mod, modG, filter, gain]);
-        osc.start(t);
-        mod.start(t);
-        osc.stop(t + p.dur + 0.04);
-        mod.stop(t + p.dur + 0.04);
+        this.startTrackedOsc(mod, [mod, modG], t, t + p.dur + 0.04, now);
+        this.startTrackedOsc(osc, [osc, mod, modG, filter, gain], t, t + p.dur + 0.04, now);
       }
     } catch {
       // Guard Web Audio synthesis errors
@@ -3203,12 +3207,8 @@ class LyingFlatBgmEngine {
         gain.connect(dest);
         if (this.echoDelay) gain.connect(this.echoDelay);
 
-        this.disconnectOnEnded(o2, [o2, g2]);
-        this.disconnectOnEnded(o1, [o1, o2, g2, filter, gain]);
-        o1.start(t);
-        o2.start(t);
-        o1.stop(t + n.dur + 0.05);
-        o2.stop(t + n.dur + 0.05);
+        this.startTrackedOsc(o2, [o2, g2], t, t + n.dur + 0.05, now);
+        this.startTrackedOsc(o1, [o1, o2, g2, filter, gain], t, t + n.dur + 0.05, now);
       }
 
       // Warm resonant major chord pad underneath
@@ -3228,9 +3228,7 @@ class LyingFlatBgmEngine {
         osc.connect(lp);
         lp.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, lp, gain]);
-        osc.start(t);
-        osc.stop(t + 1.5);
+        this.startTrackedOsc(osc, [osc, lp, gain], t, t + 1.5, now);
       }
     } catch {
       // Guard Web Audio synthesis errors
@@ -3281,9 +3279,7 @@ class LyingFlatBgmEngine {
         gain.connect(dest);
         if (this.echoDelay) gain.connect(this.echoDelay);
 
-        this.disconnectOnEnded(osc, [osc, filter, gain]);
-        osc.start(t);
-        osc.stop(t + n.dur + 0.05);
+        this.startTrackedOsc(osc, [osc, filter, gain], t, t + n.dur + 0.05, now);
       }
 
       // Deep ominous low A minor organ/cello drone tail
@@ -3303,9 +3299,7 @@ class LyingFlatBgmEngine {
         osc.connect(lp);
         lp.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, lp, gain]);
-        osc.start(t);
-        osc.stop(t + 1.6);
+        this.startTrackedOsc(osc, [osc, lp, gain], t, t + 1.6, now);
       }
     } catch {
       // Guard Web Audio synthesis errors

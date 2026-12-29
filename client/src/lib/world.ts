@@ -271,31 +271,36 @@ export function applyCozyRoomPreset(
   };
 }
 
+function sanitizeRoomDecor(raw: unknown): RoomDecorConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return makeThemeDecor('stardew');
+  }
+  const record = raw as Record<string, unknown>;
+  const rawWallFloor = Object.prototype.hasOwnProperty.call(record, 'wallFloor')
+    ? record.wallFloor
+    : undefined;
+  const fallbackWallFloor: FurnitureStyleId =
+    typeof rawWallFloor === 'string' &&
+    VALID_FURNITURE_STYLES.includes(rawWallFloor as FurnitureStyleId)
+      ? (rawWallFloor as FurnitureStyleId)
+      : 'stardew';
+  const sanitized = makeThemeDecor(fallbackWallFloor);
+  for (const key of ROOM_DECOR_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+    const val = record[key];
+    if (typeof val === 'string' && VALID_FURNITURE_STYLES.includes(val as FurnitureStyleId)) {
+      sanitized[key] = val as FurnitureStyleId;
+    }
+  }
+  return sanitized;
+}
+
 export function loadRoomDecor(): RoomDecorConfig {
   try {
     const raw = localStorage.getItem(DECOR_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const record = parsed as Record<string, unknown>;
-        const rawWallFloor = Object.prototype.hasOwnProperty.call(record, 'wallFloor')
-          ? record.wallFloor
-          : undefined;
-        const fallbackWallFloor: FurnitureStyleId =
-          typeof rawWallFloor === 'string' &&
-          VALID_FURNITURE_STYLES.includes(rawWallFloor as FurnitureStyleId)
-            ? (rawWallFloor as FurnitureStyleId)
-            : 'stardew';
-        const sanitized = makeThemeDecor(fallbackWallFloor);
-        for (const key of ROOM_DECOR_KEYS) {
-          if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
-          const val = record[key];
-          if (typeof val === 'string' && VALID_FURNITURE_STYLES.includes(val as FurnitureStyleId)) {
-            sanitized[key] = val as FurnitureStyleId;
-          }
-        }
-        return sanitized;
-      }
+      return sanitizeRoomDecor(parsed);
     }
   } catch {
     // ignore
@@ -305,7 +310,8 @@ export function loadRoomDecor(): RoomDecorConfig {
 
 export function saveRoomDecor(decor: RoomDecorConfig) {
   try {
-    localStorage.setItem(DECOR_STORAGE_KEY, JSON.stringify(decor));
+    const sanitized = sanitizeRoomDecor(decor);
+    localStorage.setItem(DECOR_STORAGE_KEY, JSON.stringify(sanitized));
   } catch {
     // ignore
   }

@@ -437,24 +437,35 @@ function readPhotoAlbumSnapshot(todayKey: string): PhotoAlbumSnapshot {
       return { count: 0, latestCreatedAt: 0, todayPhotoCount: 0 };
     }
 
+    let validCount = 0;
     let latestCreatedAt = 0;
     let todayPhotoCount = 0;
     for (const item of parsed) {
-      if (!item || typeof item !== 'object') continue;
-      const createdAt = toSafeNonNegInt(
-        (item as { createdAt?: unknown }).createdAt,
-        0
-      );
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const rec = item as { id?: unknown; imageDataUrl?: unknown; createdAt?: unknown };
+      if (
+        typeof rec.id !== 'string' ||
+        rec.id.trim().length === 0 ||
+        typeof rec.imageDataUrl !== 'string' ||
+        rec.imageDataUrl.trim().length === 0
+      ) {
+        continue;
+      }
+      validCount += 1;
+      const createdAt = toSafeNonNegInt(rec.createdAt, 0);
       if (createdAt > latestCreatedAt) {
         latestCreatedAt = createdAt;
       }
-      if (createdAt > 0 && getTodayDateKey(new Date(createdAt)) === todayKey) {
-        todayPhotoCount += 1;
+      if (createdAt > 0) {
+        const photoDate = new Date(createdAt);
+        if (Number.isFinite(photoDate.getTime()) && getTodayDateKey(photoDate) === todayKey) {
+          todayPhotoCount += 1;
+        }
       }
     }
 
     return {
-      count: parsed.length,
+      count: validCount,
       latestCreatedAt,
       todayPhotoCount,
     };
@@ -697,8 +708,11 @@ function createFreshDailyRecord(todayKey: string, now: Date = new Date()): Store
   let todaySeafoodCooked = 0;
   for (const rid of SEAFOOD_RECIPE_IDS) {
     const rec = kitchenMastery[rid];
-    if (rec && rec.lastCookedAt > 0 && getTodayDateKey(new Date(rec.lastCookedAt)) === todayKey) {
-      todaySeafoodCooked += 1;
+    if (rec && rec.lastCookedAt > 0) {
+      const cookedDate = new Date(rec.lastCookedAt);
+      if (Number.isFinite(cookedDate.getTime()) && getTodayDateKey(cookedDate) === todayKey) {
+        todaySeafoodCooked += 1;
+      }
     }
   }
   const todayGachaSpins =
@@ -851,7 +865,10 @@ function loadOrCreateTodayRecord(
     }
 
     const obj = parsed as Record<string, unknown>;
-    if (obj.date !== todayKey) {
+    const rawStoredDate = typeof obj.date === 'string' ? obj.date : '';
+    const isActiveDate =
+      /^\d{4}-\d{2}-\d{2}$/.test(rawStoredDate) && rawStoredDate >= todayKey;
+    if (!isActiveDate) {
       const fresh = createFreshDailyRecord(todayKey, now);
       if (!readOnly) {
         saveDailyRecord(fresh);
@@ -859,7 +876,8 @@ function loadOrCreateTodayRecord(
       return fresh;
     }
 
-    const deterministicIds = pickDailyQuestIdsForDate(todayKey);
+    const activeDate = rawStoredDate;
+    const deterministicIds = pickDailyQuestIdsForDate(activeDate);
     const validQuestIds = Array.isArray(obj.questIds)
       ? Array.from(
           new Set(
@@ -923,7 +941,7 @@ function loadOrCreateTodayRecord(
         : undefined;
 
     return {
-      date: todayKey,
+      date: activeDate,
       questIds,
       baseline,
       claimedIds,

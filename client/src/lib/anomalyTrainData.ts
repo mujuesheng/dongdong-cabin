@@ -267,7 +267,7 @@ export function loadAnomalyTrainSave(): AnomalyTrainSave {
   }
 }
 
-export function saveAnomalyTrainSave(save: AnomalyTrainSave): void {
+export function trySaveAnomalyTrainSave(save: AnomalyTrainSave): boolean {
   ensureAnomalyTrainSaveListeners();
   const normalized: AnomalyTrainSave = {
     clearedTrueEnding: Boolean(save.clearedTrueEnding),
@@ -298,11 +298,17 @@ export function saveAnomalyTrainSave(save: AnomalyTrainSave): void {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('dongdong:anomaly-train-changed'));
     }
+    return true;
   } catch {
-    // Ignore quota or storage restriction errors silently; keep cache invalidated so next read re-syncs
+    // Invalidate cache on storage write failure so next read re-syncs from localStorage
     cachedAnomalyTrainRaw = undefined;
-    cachedAnomalyTrainSave = normalized;
+    cachedAnomalyTrainSave = null;
+    return false;
   }
+}
+
+export function saveAnomalyTrainSave(save: AnomalyTrainSave): void {
+  trySaveAnomalyTrainSave(save);
 }
 
 export function isRailwayUnlocked(): boolean {
@@ -330,15 +336,22 @@ export function recordTrainEnding(
   endingId: TrainEndingId,
   finalSan: number,
   opts?: { skipRunsClearedIncrement?: boolean }
-): AnomalyTrainSave {
+): {
+  save: AnomalyTrainSave;
+  isFirstClear: boolean;
+  isNewEnding: boolean;
+  persisted: boolean;
+} {
   const current = loadAnomalyTrainSave();
   if (!isValidTrainEndingId(endingId)) {
-    return current;
+    return { save: current, isFirstClear: false, isNewEnding: false, persisted: false };
   }
   const ending = TRAIN_ENDINGS[endingId];
-  const unlockedEndings = current.unlockedEndings.includes(endingId)
-    ? current.unlockedEndings
-    : [...current.unlockedEndings, endingId];
+  const wouldBeNewEnding = !current.unlockedEndings.includes(endingId);
+  const wouldBeFirstClear = !current.clearedTrueEnding && ending.unlocksRailway;
+  const unlockedEndings = wouldBeNewEnding
+    ? [...current.unlockedEndings, endingId]
+    : current.unlockedEndings;
   const clampedSan = sanitizeSan(finalSan);
   const clearedTrueEnding = current.clearedTrueEnding || ending.unlocksRailway;
   const updated: AnomalyTrainSave = {
@@ -353,8 +366,13 @@ export function recordTrainEnding(
         : current.runsCleared,
     checkpointCarriage: ending.unlocksRailway ? 0 : current.checkpointCarriage,
   };
-  saveAnomalyTrainSave(updated);
-  return updated;
+  const persisted = trySaveAnomalyTrainSave(updated);
+  return {
+    save: persisted ? updated : current,
+    isFirstClear: persisted && wouldBeFirstClear,
+    isNewEnding: persisted && wouldBeNewEnding,
+    persisted,
+  };
 }
 
 export function discoverTrainAnomaly(id: string): AnomalyTrainSave {

@@ -244,15 +244,41 @@ function fillSculptedShape(
   }
 }
 
-function applyPixelOutline(src: HTMLCanvasElement, outlineHex = OUTLINE_HEX): HTMLCanvasElement {
+function applyPixelOutline(src: HTMLCanvasElement, outlineHex = OUTLINE_HEX): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') {
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const w = src.width;
   const h = src.height;
+  if (w <= 0 || h <= 0) {
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  const oCtx = out.getContext('2d');
+  const sCtx = src.getContext('2d');
+  if (!oCtx || !sCtx) {
+    out.width = 0;
+    out.height = 0;
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    out.width = 0;
+    out.height = 0;
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
   const dData = dImg.data;
@@ -290,11 +316,17 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = OUTLINE_HEX): HT
   return out;
 }
 
-function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+  if (typeof document === 'undefined') return null;
   const raw = document.createElement('canvas');
   raw.width = SPRITE_W;
   raw.height = SPRITE_H;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
   return [raw, c];
 }
@@ -706,8 +738,10 @@ function drawCetaceanTailFluke(
 // 1..5: 404 MIDNIGHT ZOO CAST
 // =========================================================================
 
-function buildSlothClerk(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildSlothClerk(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -825,8 +859,10 @@ function buildSlothClerk(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildSikaDeer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildSikaDeer(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -953,9 +989,11 @@ function buildSikaDeer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildDolphinKeeper(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildDolphinKeeper(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // MARINE CETACEAN — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -1056,8 +1094,10 @@ function buildDolphinKeeper(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildWhiteLion(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildWhiteLion(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -1165,9 +1205,11 @@ function buildWhiteLion(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildOwlDirector(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildOwlDirector(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // AVIAN OWL — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -1278,9 +1320,11 @@ function buildOwlDirector(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 // 6..8: LIGHTHOUSE MYSTERY CAST
 // =========================================================================
 
-function buildSeagullCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildSeagullCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // AVIAN SEAGULL — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -1381,8 +1425,10 @@ function buildSeagullCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildOtterPostman(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildOtterPostman(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -1490,9 +1536,11 @@ function buildOtterPostman(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildBelugaOfficer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildBelugaOfficer(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // MARINE CETACEAN — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -1589,8 +1637,10 @@ function buildBelugaOfficer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 // 9..13: MAPLE NIGHT PARADE CAST
 // =========================================================================
 
-function buildFoxMiko(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildFoxMiko(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -1673,8 +1723,10 @@ function buildFoxMiko(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildTanukiTeller(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildTanukiTeller(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -1776,8 +1828,10 @@ function buildTanukiTeller(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildBlackcatCraft(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildBlackcatCraft(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -1879,9 +1933,11 @@ function buildBlackcatCraft(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildCraneFlutist(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildCraneFlutist(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // AVIAN RED-CROWNED CRANE — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -1971,8 +2027,10 @@ function buildCraneFlutist(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildNinetailsElder(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildNinetailsElder(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -1 : 0;
@@ -2066,9 +2124,11 @@ function buildNinetailsElder(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 // 14..18: GHOST SHIP MYSTERY CAST
 // =========================================================================
 
-function buildOrcaCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildOrcaCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // MARINE CETACEAN ORCA — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -2162,8 +2222,10 @@ function buildOrcaCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildRedfoxMate(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildRedfoxMate(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -2239,9 +2301,11 @@ function buildRedfoxMate(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildSnowowlNav(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildSnowowlNav(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // AVIAN SNOWY OWL — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -2332,8 +2396,10 @@ function buildSnowowlNav(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildBearBosun(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildBearBosun(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -2434,9 +2500,11 @@ function buildBearBosun(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildSealSpirit(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildSealSpirit(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // MARINE PINNIPED SEAL SPIRIT — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -2 : 0; // Gentle ethereal spirit float!
   const sway = frame === 1 ? -2 : 0;
@@ -2542,8 +2610,10 @@ function buildSealSpirit(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 // 19..24: SNOWSTORM MANOR CAST
 // =========================================================================
 
-function buildWolfButler(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildWolfButler(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -2638,9 +2708,11 @@ function buildWolfButler(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildOwlDoctor(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildOwlDoctor(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   // AVIAN SNOW/BARN OWL DOCTOR — STRICTLY ZERO MAMMAL EARS!
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -2720,8 +2792,10 @@ function buildOwlDoctor(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildCatHeiress(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildCatHeiress(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -2830,8 +2904,10 @@ function buildCatHeiress(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildBearDealer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildBearDealer(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
 
@@ -2931,8 +3007,10 @@ function buildBearDealer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   return applyPixelOutline(raw);
 }
 
-function buildSilverfoxPianist(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildSilverfoxPianist(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -2 : 0;
@@ -3014,8 +3092,10 @@ function buildSilverfoxPianist(frame: 0 | 1, blink: boolean): HTMLCanvasElement 
   return applyPixelOutline(raw);
 }
 
-function buildShibaLord(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
-  const [raw, c] = createRawSpriteCanvas();
+function buildShibaLord(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const sway = frame === 1 ? -1 : 0;
@@ -3136,7 +3216,7 @@ function buildShibaLord(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 // SPRITE DISPATCH & CACHE
 // =========================================================================
 
-function buildCastSprite(id: MysteryCastSpriteId, frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildCastSprite(id: MysteryCastSpriteId, frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   switch (id) {
     // 404 Midnight Zoo
     case 'sloth_clerk':
@@ -3198,7 +3278,7 @@ function getCachedMysteryCastSprite(
   id: MysteryCastSpriteId,
   frame: 0 | 1,
   blink: boolean
-): HTMLCanvasElement {
+): HTMLCanvasElement | null {
   const key = `${id}_${frame}_${blink ? 'b' : 'o'}`;
   const cached = castSpriteCache.get(key);
   if (cached) {
@@ -3207,6 +3287,7 @@ function getCachedMysteryCastSprite(
     return cached;
   }
   const built = buildCastSprite(id, frame, blink);
+  if (!built) return null;
   if (castSpriteCache.size >= MAX_CAST_SPRITE_CACHE) {
     const oldestKey = castSpriteCache.keys().next().value;
     if (oldestKey !== undefined) {
@@ -3311,6 +3392,7 @@ export function drawMysteryCastSprite(
     const blink = !speaking && phaseMs % blinkCycle > blinkCycle - 150;
 
     const sprite = getCachedMysteryCastSprite(id, frame, blink);
+    if (!sprite || sprite.width <= 0 || sprite.height <= 0) return;
     const drawW = Math.round(WORLD_BASE_W * scale);
     const drawH = Math.round(WORLD_BASE_H * scale);
     const footPad = Math.round(3 * scale);
@@ -3318,14 +3400,17 @@ export function drawMysteryCastSprite(
     const topY = Math.round(drawY - drawH + footPad + speakBounce + idleBounce);
 
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (facing === 'left') {
-      ctx.translate(Math.round(drawX + drawW / 2), topY);
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    } else {
-      ctx.drawImage(sprite, Math.round(drawX - drawW / 2), topY, drawW, drawH);
+    try {
+      ctx.imageSmoothingEnabled = false;
+      if (facing === 'left') {
+        ctx.translate(Math.round(drawX + drawW / 2), topY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprite, 0, 0, drawW, drawH);
+      } else {
+        ctx.drawImage(sprite, Math.round(drawX - drawW / 2), topY, drawW, drawH);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 }

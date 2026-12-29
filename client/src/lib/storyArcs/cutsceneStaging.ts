@@ -398,8 +398,12 @@ export function reportCutsceneSpeakerPositions(
   let diff = prevKeys.length !== nextKeys.length;
   if (!diff) {
     for (const k of nextKeys) {
-      const a = speakerPositions[k];
-      const b = nextPositions[k];
+      const a = Object.prototype.hasOwnProperty.call(speakerPositions, k)
+        ? speakerPositions[k]
+        : undefined;
+      const b = Object.prototype.hasOwnProperty.call(nextPositions, k)
+        ? nextPositions[k]
+        : undefined;
       if (!a || !b || Math.abs(a.x - b.x) > 1.5 || Math.abs(a.y - b.y) > 1.5) {
         diff = true;
         break;
@@ -423,7 +427,9 @@ export function reportCutsceneSpeakerPositions(
 export function getCutsceneSpeakerAnchor(
   speakerId: string | null | undefined,
 ): { xPct: number; yPct: number } | null {
-  if (!speakerId) return null;
+  if (!speakerId || !Object.prototype.hasOwnProperty.call(speakerPositions, speakerId)) {
+    return null;
+  }
   const pt = speakerPositions[speakerId];
   if (!pt) return null;
   return {

@@ -179,6 +179,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [toolbarBottom, setToolbarBottom] = useState(92);
   const [bannerHeight, setBannerHeight] = useState(0);
+  const [isShortViewport, setIsShortViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerHeight <= 460 : false,
+  );
   const completionCardRef = useRef<HTMLDivElement | null>(null);
   const choiceButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -1054,6 +1057,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const measureTopChrome = () => {
+      setIsShortViewport(window.innerHeight <= 460);
       const tb = toolbarRef.current;
       if (tb) {
         const rect = tb.getBoundingClientRect();
@@ -1537,33 +1541,35 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className={`pointer-events-auto fixed z-20 flex max-h-[calc(96%-62px)] cursor-pointer flex-col transition-all duration-200 ${
-            isNarratorBeat
-              ? '[@media(max-height:460px)]:!top-[var(--narrator-top,64px)] [@media(max-height:460px)]:!max-h-[calc(100%-var(--narrator-top,64px)-max(8px,var(--safe-bottom))-8px)]'
-              : '[@media(max-height:460px)]:!bottom-[max(8px,var(--safe-bottom))] [@media(max-height:460px)]:!max-h-[calc(100%-var(--narrator-top,64px)-max(8px,var(--safe-bottom))-8px)]'
-          }`}
+          className="pointer-events-auto fixed z-20 flex cursor-pointer flex-col transition-all duration-200"
           style={
             (isNarratorBeat
               ? {
                   '--narrator-top': `${narratorTopPx}px`,
                   left: '50%',
-                  top: `max(${narratorTopPx}px, ${hasTopBanner ? '22%' : '16%'})`,
+                  top: isShortViewport
+                    ? `${narratorTopPx}px`
+                    : `max(${narratorTopPx}px, ${hasTopBanner ? '22%' : '16%'})`,
                   transform: 'translateX(-50%)',
                   width: 'min(480px, 88%)',
                   maxHeight: `calc(100% - ${narratorTopPx + 16}px)`,
                 }
               : {
                   '--narrator-top': `${narratorTopPx}px`,
-                  left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,
-                  bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
+                  left: `clamp(calc(min(410px, calc(100vw - 24px)) / 2 + max(12px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, calc(100vw - 24px)) / 2 - max(12px, var(--safe-right))))`,
+                  bottom: isShortViewport
+                    ? 'max(8px, var(--safe-bottom))'
+                    : `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
-                  width: 'min(410px, 92vw)',
-                  maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
+                  width: 'min(410px, calc(100vw - 24px))',
+                  maxHeight: isShortViewport
+                    ? `calc(100% - ${narratorTopPx + 16}px)`
+                    : `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
                 }) as React.CSSProperties & Record<'--narrator-top', string>
           }
         >
           <div
-            className={`min-h-0 flex-1 overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
+            className={`min-h-0 flex-1 overflow-y-auto border-2 px-3 py-2.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
               beatPulse === 'shake'
                 ? 'translate-x-1.5 -translate-y-0.5'
                 : beatPulse === 'strike'
@@ -1613,6 +1619,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 isNarrator={isNarratorBeat}
                 size="sm"
                 tone={isNarratorBeat ? 'sky' : 'wood'}
+                className="[@media(max-height:480px)]:!h-10 [@media(max-height:480px)]:!w-10"
               />
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
@@ -1649,7 +1656,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                     </span>
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-[13px]">
+                <p className="text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-[13px] [@media(max-height:480px)]:leading-snug">
                   {visibleText}
                 </p>
               </div>

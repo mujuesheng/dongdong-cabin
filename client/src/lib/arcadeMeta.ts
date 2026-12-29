@@ -96,9 +96,10 @@ export interface ArcadeHubSummary {
 }
 
 export function getLocalArcadeDateStr(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const y = safeNow.getFullYear();
+  const m = String(safeNow.getMonth() + 1).padStart(2, '0');
+  const d = String(safeNow.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
@@ -170,19 +171,27 @@ function normalizeDailyChallenge(
     const storedPlayed = Boolean(obj.played);
     const storedClaimed = Boolean(obj.claimed);
 
-    if (storedDate === today) {
-      if (!featuredId) {
+    const isStoredDateActive =
+      /^\d{4}-\d{2}-\d{2}$/.test(storedDate) && storedDate >= today;
+
+    if (isStoredDateActive) {
+      const activeDate = storedDate;
+      const expectedGameId =
+        allGameIds && allGameIds.length > 0
+          ? getDailyFeaturedArcadeId(allGameIds, activeDate)
+          : '';
+      if (!expectedGameId) {
         return {
-          date: today,
+          date: activeDate,
           gameId: storedGameId,
           played: storedPlayed,
           claimed: storedClaimed && storedPlayed,
         };
       }
-      if (storedGameId === featuredId) {
+      if (storedGameId === expectedGameId) {
         return {
-          date: today,
-          gameId: featuredId,
+          date: activeDate,
+          gameId: expectedGameId,
           played: storedPlayed,
           claimed: storedClaimed && storedPlayed,
         };
@@ -276,7 +285,11 @@ export function recordArcadeGameLaunch(
   const prevCount = Object.prototype.hasOwnProperty.call(state.playedCounts, safeId)
     ? state.playedCounts[safeId]
     : 0;
-  const featuredId = state.dailyChallenge.gameId || getDailyFeaturedArcadeId(allGameIds, today);
+  const activeDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(state.dailyChallenge.date) && state.dailyChallenge.date >= today
+      ? state.dailyChallenge.date
+      : today;
+  const featuredId = state.dailyChallenge.gameId || getDailyFeaturedArcadeId(allGameIds, activeDate);
   const nextRecentGameIds = [
     safeId,
     ...sanitizeRecentGameIds(state.recentGameIds).filter((id) => id !== safeId),
@@ -288,7 +301,7 @@ export function recordArcadeGameLaunch(
       [safeId]: prevCount + 1,
     },
     dailyChallenge: {
-      date: today,
+      date: activeDate,
       gameId: featuredId,
       played: state.dailyChallenge.played || (Boolean(featuredId) && safeId === featuredId),
       claimed: state.dailyChallenge.claimed,

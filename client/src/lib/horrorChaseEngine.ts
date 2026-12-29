@@ -181,7 +181,48 @@ interface ActiveChaseVoice {
   nodes: AudioNode[];
 }
 
+const MAX_CHASE_VOICES = 12;
 const activeChaseVoices = new Set<ActiveChaseVoice>();
+
+function evictOldestChaseVoiceIfFull(): void {
+  while (activeChaseVoices.size >= MAX_CHASE_VOICES) {
+    const oldest = activeChaseVoices.values().next().value as ActiveChaseVoice | undefined;
+    if (!oldest) break;
+    activeChaseVoices.delete(oldest);
+    const ctx = chaseAudioCtx;
+    const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
+    try {
+      if (ctx && ctx.state !== 'closed') {
+        const param = oldest.gain.gain;
+        const current = Math.max(0.0001, Number.isFinite(param.value) ? param.value : 0.0001);
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(current, now);
+        param.linearRampToValueAtTime(0.0001, now + 0.015);
+      }
+    } catch {
+      // Ignore gain fade errors
+    }
+    for (const src of oldest.sources) {
+      src.onended = null;
+      try {
+        if (ctx && ctx.state !== 'closed') {
+          src.stop(now + 0.02);
+        } else {
+          src.stop();
+        }
+      } catch {
+        // Already stopped
+      }
+    }
+    for (const node of oldest.nodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+    }
+  }
+}
 
 function stopActiveChaseVoices(fadeSec = 0.03): void {
   if (activeChaseVoices.size === 0) return;
@@ -417,6 +458,7 @@ function disconnectChaseNodesOnEnded(
   trackedVoice?: ActiveChaseVoice
 ): void {
   if (trackedVoice) {
+    evictOldestChaseVoiceIfFull();
     activeChaseVoices.add(trackedVoice);
   }
   source.onended = () => {
@@ -581,12 +623,13 @@ export function playMonsterSpawnRoar(): void {
 function playProximityHeartbeat(proximity: number): void {
   const baseVol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (baseVol <= 0.001) return;
+  const safeProximity = Number.isFinite(proximity) ? Math.max(0, Math.min(1, proximity)) : 0;
   withRunningCtx(getChaseAudioCtx(), (ctx) => {
     try {
       const now = ctx.currentTime;
       const dest = chaseMasterGain ?? ctx.destination;
       const scale = chaseMasterGain ? 1 : baseVol;
-      const vol = scale * (0.26 + proximity * 0.36);
+      const vol = scale * (0.26 + safeProximity * 0.36);
 
       for (let i = 0; i < 2; i++) {
         const offset = i === 0 ? 0 : 0.14;
@@ -594,7 +637,7 @@ function playProximityHeartbeat(proximity: number): void {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(62 + proximity * 14, now + offset);
+        osc.frequency.setValueAtTime(62 + safeProximity * 14, now + offset);
         osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.13);
         g.gain.setValueAtTime(0.001, now + offset);
         g.gain.linearRampToValueAtTime(amp, now + offset + 0.015);
@@ -636,7 +679,12 @@ export function playChaseEscapeSlam(): void {
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
       thud.connect(g);
       g.connect(dest);
-      disconnectChaseNodesOnEnded(thud, [thud, g]);
+      const slamVoice: ActiveChaseVoice = {
+        sources: [thud],
+        gain: g,
+        nodes: [thud, g],
+      };
+      disconnectChaseNodesOnEnded(thud, slamVoice.nodes, slamVoice);
       thud.start(now);
       thud.stop(now + 0.28);
 
@@ -651,7 +699,12 @@ export function playChaseEscapeSlam(): void {
       cg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
       click.connect(cg);
       cg.connect(dest);
-      disconnectChaseNodesOnEnded(click, [click, cg]);
+      const clickVoice: ActiveChaseVoice = {
+        sources: [click],
+        gain: cg,
+        nodes: [click, cg],
+      };
+      disconnectChaseNodesOnEnded(click, clickVoice.nodes, clickVoice);
       click.start(now + 0.06);
       click.stop(now + 0.13);
     } catch {

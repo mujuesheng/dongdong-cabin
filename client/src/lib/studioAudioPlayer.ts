@@ -429,6 +429,23 @@ export class StudioAudioPlayer {
           this.pendingUnlock = true;
           this.hookFirstUserGesture();
           this.notify();
+        } else if (
+          name !== 'AbortError' &&
+          !deck.usingFallback &&
+          deck.fallbackUrl &&
+          deck.fallbackUrl !== deck.url &&
+          deck.trackId
+        ) {
+          this.usingFallback = true;
+          this.loadAndStartDeck(
+            deck,
+            deck.trackId,
+            deck.fallbackUrl,
+            undefined,
+            Math.min(Math.max(0.25, rampSec), 0.55),
+            true
+          );
+          this.notify();
         }
       });
     } else {
