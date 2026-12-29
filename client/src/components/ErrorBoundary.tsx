@@ -242,7 +242,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
       this.rescueGen += 1;
-      this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
+      resetFailedLazyComponents();
+      this.setState((prev) => ({
+        hasError: false,
+        error: null,
+        retryCount: prev.retryCount + 1,
+        rescueBusy: false,
+        rescueStatus: null,
+      }));
     }
     this.syncEscapeListener();
   }
@@ -401,7 +408,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           ? (errVal as { message: string }).message.trim()
           : '';
     const isChunkError =
-      /loading chunk|failed to fetch dynamically imported module|importing a module script failed/i.test(
+      /loading chunk|failed to fetch dynamically imported module|importing a module script failed|lazy chunk load timed out/i.test(
         rawMessage,
       );
     const isWebGLError = /webgl|three|context/i.test(rawMessage);

@@ -2230,25 +2230,51 @@ export function PixelStoryLandmarkHub({
               >
                 <title>进入教学楼教室（可按 E）</title>
                 <rect x="284" y="156" width="72" height="42" rx="4" fill="transparent" />
-                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') && (
-                  <>
-                    <rect
-                      x="286"
-                      y="150"
-                      width="68"
-                      height="11.5"
-                      rx="3"
-                      fill="#1e3a8a"
-                      fillOpacity="0.93"
-                      stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#93c5fd'}
-                      strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
-                    />
-                    <polygon points="293,153.8 295,155.8 293,157.8 291,155.8" fill="#93c5fd" />
-                    <text x="323" y="157.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef9c3" style={{ userSelect: 'none' }}>
-                      {nearbyId === 'door_interior' ? '[E] 进教学楼' : '进教学楼教室'}
-                    </text>
-                  </>
-                )}
+                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') &&
+                  (() => {
+                    const anchorX = 320;
+                    if (
+                      visWorldX.clipped &&
+                      (anchorX < visWorldX.min + 6 || anchorX > visWorldX.max - 6)
+                    ) {
+                      return null;
+                    }
+                    const boxW = 68;
+                    const baseRectX = 286;
+                    const rectX = visWorldX.clipped
+                      ? Math.max(visWorldX.min + 4, Math.min(visWorldX.max - boxW - 4, baseRectX))
+                      : baseRectX;
+                    return (
+                      <>
+                        <rect
+                          x={rectX}
+                          y="150"
+                          width={boxW}
+                          height="11.5"
+                          rx="3"
+                          fill="#1e3a8a"
+                          fillOpacity="0.93"
+                          stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#93c5fd'}
+                          strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
+                        />
+                        <polygon
+                          points={`${rectX + 7},153.8 ${rectX + 9},155.8 ${rectX + 7},157.8 ${rectX + 5},155.8`}
+                          fill="#93c5fd"
+                        />
+                        <text
+                          x={rectX + 37}
+                          y="157.6"
+                          textAnchor="middle"
+                          fontSize="5.3"
+                          fontWeight="800"
+                          fill="#fef9c3"
+                          style={{ userSelect: 'none' }}
+                        >
+                          {nearbyId === 'door_interior' ? '[E] 进教学楼' : '进教学楼教室'}
+                        </text>
+                      </>
+                    );
+                  })()}
               </g>
             )}
             {landmark === 'zhaosheng' && (
@@ -2266,25 +2292,51 @@ export function PixelStoryLandmarkHub({
               >
                 <title>步入晶辉大堂（可按 E）</title>
                 <rect x="282" y="168" width="76" height="58" rx="4" fill="transparent" />
-                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') && (
-                  <>
-                    <rect
-                      x="284"
-                      y="186"
-                      width="72"
-                      height="11.5"
-                      rx="3"
-                      fill="#312e81"
-                      fillOpacity="0.94"
-                      stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#fbbf24'}
-                      strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
-                    />
-                    <polygon points="291,189.8 293,191.8 291,193.8 289,191.8" fill="#fbbf24" />
-                    <text x="323" y="193.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
-                      {nearbyId === 'door_interior' ? '[E] 晶辉大堂' : '步入晶辉大堂'}
-                    </text>
-                  </>
-                )}
+                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') &&
+                  (() => {
+                    const anchorX = 320;
+                    if (
+                      visWorldX.clipped &&
+                      (anchorX < visWorldX.min + 6 || anchorX > visWorldX.max - 6)
+                    ) {
+                      return null;
+                    }
+                    const boxW = 72;
+                    const baseRectX = 284;
+                    const rectX = visWorldX.clipped
+                      ? Math.max(visWorldX.min + 4, Math.min(visWorldX.max - boxW - 4, baseRectX))
+                      : baseRectX;
+                    return (
+                      <>
+                        <rect
+                          x={rectX}
+                          y="186"
+                          width={boxW}
+                          height="11.5"
+                          rx="3"
+                          fill="#312e81"
+                          fillOpacity="0.94"
+                          stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#fbbf24'}
+                          strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
+                        />
+                        <polygon
+                          points={`${rectX + 7},189.8 ${rectX + 9},191.8 ${rectX + 7},193.8 ${rectX + 5},191.8`}
+                          fill="#fbbf24"
+                        />
+                        <text
+                          x={rectX + 39}
+                          y="193.6"
+                          textAnchor="middle"
+                          fontSize="5.3"
+                          fontWeight="800"
+                          fill="#fef08a"
+                          style={{ userSelect: 'none' }}
+                        >
+                          {nearbyId === 'door_interior' ? '[E] 晶辉大堂' : '步入晶辉大堂'}
+                        </text>
+                      </>
+                    );
+                  })()}
               </g>
             )}
             {landmark === 'fortress' && (
@@ -2302,25 +2354,51 @@ export function PixelStoryLandmarkHub({
               >
                 <title>进入安全屋内部（可按 E）</title>
                 <rect x="264" y="186" width="52" height="58" rx="4" fill="transparent" />
-                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') && (
-                  <>
-                    <rect
-                      x="256"
-                      y="172"
-                      width="68"
-                      height="11.5"
-                      rx="3"
-                      fill="#064e3b"
-                      fillOpacity="0.94"
-                      stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#34d399'}
-                      strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
-                    />
-                    <polygon points="263,175.8 265,177.8 263,179.8 261,177.8" fill="#34d399" />
-                    <text x="293" y="179.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#d1fae5" style={{ userSelect: 'none' }}>
-                      {nearbyId === 'door_interior' ? '[E] 进安全屋' : '进安全屋内部'}
-                    </text>
-                  </>
-                )}
+                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') &&
+                  (() => {
+                    const anchorX = 290;
+                    if (
+                      visWorldX.clipped &&
+                      (anchorX < visWorldX.min + 6 || anchorX > visWorldX.max - 6)
+                    ) {
+                      return null;
+                    }
+                    const boxW = 68;
+                    const baseRectX = 256;
+                    const rectX = visWorldX.clipped
+                      ? Math.max(visWorldX.min + 4, Math.min(visWorldX.max - boxW - 4, baseRectX))
+                      : baseRectX;
+                    return (
+                      <>
+                        <rect
+                          x={rectX}
+                          y="172"
+                          width={boxW}
+                          height="11.5"
+                          rx="3"
+                          fill="#064e3b"
+                          fillOpacity="0.94"
+                          stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#34d399'}
+                          strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
+                        />
+                        <polygon
+                          points={`${rectX + 7},175.8 ${rectX + 9},177.8 ${rectX + 7},179.8 ${rectX + 5},177.8`}
+                          fill="#34d399"
+                        />
+                        <text
+                          x={rectX + 37}
+                          y="179.6"
+                          textAnchor="middle"
+                          fontSize="5.3"
+                          fontWeight="800"
+                          fill="#d1fae5"
+                          style={{ userSelect: 'none' }}
+                        >
+                          {nearbyId === 'door_interior' ? '[E] 进安全屋' : '进安全屋内部'}
+                        </text>
+                      </>
+                    );
+                  })()}
               </g>
             )}
           </svg>
@@ -2340,7 +2418,7 @@ export function PixelStoryLandmarkHub({
             panLandmarkBy(-1);
           }}
           aria-label="向左滑动查看场景"
-          className="px-btn fixed top-1/2 left-[max(0.35rem,var(--safe-left))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+          className="px-btn fixed bottom-[calc(4.25rem+var(--safe-bottom))] left-[max(0.35rem,var(--safe-left))] z-20 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
         >
           ‹
         </button>
@@ -2354,7 +2432,7 @@ export function PixelStoryLandmarkHub({
             panLandmarkBy(1);
           }}
           aria-label="向右滑动查看场景"
-          className="px-btn fixed top-1/2 right-[max(0.35rem,var(--safe-right))] z-20 -translate-y-1/2 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
+          className="px-btn fixed bottom-[calc(4.25rem+var(--safe-bottom))] right-[max(0.35rem,var(--safe-right))] z-20 !min-h-[38px] !min-w-[30px] !px-1.5 text-lg leading-none font-black opacity-90 shadow-md md:hidden [@media(orientation:landscape)]:hidden"
         >
           ›
         </button>

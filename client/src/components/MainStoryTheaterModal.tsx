@@ -1058,11 +1058,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     if (!open) return;
     const measureTopChrome = () => {
       setIsShortViewport(window.innerHeight <= 460);
+      const rootTop = dialogRootRef.current?.getBoundingClientRect().top ?? 0;
       const tb = toolbarRef.current;
       if (tb) {
         const rect = tb.getBoundingClientRect();
         if (rect.height > 0) {
-          setToolbarBottom(Math.ceil(rect.bottom));
+          setToolbarBottom(Math.max(0, Math.ceil(rect.bottom - rootTop)));
         }
       }
       const bn = bannerRef.current;
@@ -1092,9 +1093,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   if (!open) return null;
 
   const hasTopBanner = Boolean(chapterBanner || consequenceToast);
-  const narratorTopPx = hasTopBanner
-    ? toolbarBottom + 8 + Math.max(36, bannerHeight) + 10
-    : toolbarBottom + 10;
+  const narratorTopPx = isShortViewport
+    ? toolbarBottom + 4 + (hasTopBanner ? Math.max(24, bannerHeight) + 4 : 0)
+    : hasTopBanner
+      ? toolbarBottom + 8 + Math.max(36, bannerHeight) + 10
+      : toolbarBottom + 10;
 
   const unlockedRegion = completionResult?.unlockedRegion ?? null;
   const nextNode = completionResult?.nextNode ?? null;
@@ -1154,7 +1157,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-50 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] lg:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-50 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] lg:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))] [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:overflow-x-auto [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5"
       >
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
@@ -1165,13 +1168,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         </span>
         <span
           title={node.title}
-          className="min-w-0 shrink max-w-[140px] truncate text-[11px] font-black md:max-w-[240px]"
+          className="min-w-0 shrink max-w-[140px] truncate text-[11px] font-black md:max-w-[240px] [@media(max-height:460px)]:max-w-[88px]"
         >
           {node.title}
         </span>
         {!finished && (
           <span
-            className={`inline-flex shrink-0 items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black ${
+            className={`inline-flex shrink-0 items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black [@media(max-height:460px)]:hidden ${
               wasNodeCompleted
                 ? 'border-emerald-400/70 bg-emerald-950/75 text-emerald-200'
                 : 'border-amber-300/70 bg-amber-950/70 text-amber-200'
@@ -1552,7 +1555,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                     : `max(${narratorTopPx}px, ${hasTopBanner ? '22%' : '16%'})`,
                   transform: 'translateX(-50%)',
                   width: 'min(480px, 88%)',
-                  maxHeight: `calc(100% - ${narratorTopPx + 16}px)`,
+                  maxHeight: isShortViewport
+                    ? `calc(100% - ${narratorTopPx + 10}px)`
+                    : `calc(100% - ${narratorTopPx + 16}px)`,
                 }
               : {
                   '--narrator-top': `${narratorTopPx}px`,
@@ -1569,7 +1574,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           }
         >
           <div
-            className={`min-h-0 flex-1 overflow-y-auto border-2 px-3 py-2.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
+            className={`min-h-0 shrink overflow-y-auto border-2 px-3 py-2.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
               beatPulse === 'shake'
                 ? 'translate-x-1.5 -translate-y-0.5'
                 : beatPulse === 'strike'
@@ -1721,7 +1726,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             handleAdvance();
           }}
           style={{ maxHeight: `calc(100% - ${narratorTopPx + 12}px)` }}
-          className="pointer-events-auto fixed inset-x-3 bottom-[max(0.75rem,var(--safe-bottom))] z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-[min(42rem,calc(100%-1.5rem))] cursor-pointer flex-col md:max-w-[min(42rem,calc(100%-240px))]"
+          className="pointer-events-auto fixed inset-x-3 bottom-[max(0.75rem,var(--safe-bottom))] [@media(max-height:480px)]:bottom-[max(0.375rem,var(--safe-bottom))] z-20 mx-auto flex max-w-[min(42rem,calc(100%-1.5rem))] cursor-pointer flex-col md:max-w-[min(42rem,calc(100%-240px))]"
         >
           {waitingForChoice && currentBeat.choices && (
             <div
@@ -1753,7 +1758,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             </div>
           )}
           <div
-            className={`min-h-0 overflow-y-auto border-2 px-3.5 py-2.5 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] ${
+            className={`min-h-0 overflow-y-auto border-2 px-3.5 py-2.5 [@media(max-height:480px)]:py-1.5 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] ${
               isStrikeReply
                 ? 'border-[#fde047] bg-[#2a1806]/95'
                 : isCrossExamBeat
@@ -1798,6 +1803,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 isNarrator={isNarratorBeat}
                 size="sm"
                 tone="amber"
+                className="[@media(max-height:480px)]:!h-10 [@media(max-height:480px)]:!w-10"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-amber-300">

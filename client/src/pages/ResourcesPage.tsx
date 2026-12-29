@@ -84,16 +84,18 @@ export function ResourcesPage() {
   }, [query]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     api
-      .getCategories({ publicOnly: true })
+      .getCategories({ publicOnly: true, signal: controller.signal })
       .then((cats) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setCategories(cats);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+      });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [reloadTick]);
 

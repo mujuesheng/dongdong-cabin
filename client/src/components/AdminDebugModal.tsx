@@ -478,9 +478,14 @@ export function AdminDebugModal({
         body: JSON.stringify({ password: entered }),
       });
       if (!isMountedRef.current) return;
+      const contentType = res.headers.get('content-type') || '';
+      const isJsonResponse = contentType.toLowerCase().includes('application/json');
       if (res.ok) {
         unlockNow();
-      } else if (res.status === 404 || res.status === 405 || res.status >= 500) {
+      } else if (
+        !isJsonResponse &&
+        (res.status === 404 || res.status === 405 || res.status >= 500)
+      ) {
         // Pure-static GitHub Pages / Offline Android APK fallback
         if (entered === 'admin123') {
           unlockNow();

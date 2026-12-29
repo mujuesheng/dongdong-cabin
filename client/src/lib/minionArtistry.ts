@@ -76,7 +76,9 @@ export interface MinionFlightParams {
   trailParticle: string;
 }
 
-const FLIGHT_PARAMS_BY_SKIN: Record<MinionSpeciesSkin, MinionFlightParams> = {
+const FLIGHT_PARAMS_BY_SKIN: Record<MinionSpeciesSkin, MinionFlightParams> = Object.assign(
+  Object.create(null),
+  {
   owl: {
     pattern: 'majesticGlide',
     bobAmp: 6.5,
@@ -517,10 +519,13 @@ const FLIGHT_PARAMS_BY_SKIN: Record<MinionSpeciesSkin, MinionFlightParams> = {
     wingFreq: 8.0,
     trailParticle: 'sparkle',
   },
-};
+  }
+);
 
 export function getMinionFlightParams(skin: MinionSpeciesSkin): MinionFlightParams {
-  return FLIGHT_PARAMS_BY_SKIN[skin] ?? FLIGHT_PARAMS_BY_SKIN.default;
+  return Object.prototype.hasOwnProperty.call(FLIGHT_PARAMS_BY_SKIN, skin)
+    ? FLIGHT_PARAMS_BY_SKIN[skin]
+    : FLIGHT_PARAMS_BY_SKIN.default;
 }
 
 // =============================================================================

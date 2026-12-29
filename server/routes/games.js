@@ -7,6 +7,57 @@ import { parsePositiveInt, parseSafeSortOrder, parseBooleanFlag } from '../utils
 
 const router = Router();
 
+const MAX_GAME_TITLE_LEN = 200;
+const MAX_GAME_DESC_LEN = 2000;
+const MAX_GAME_META_LEN = 500;
+
+function validateGameFieldLengths({ name, platform, account_id, server_info, description, body }) {
+  if (name.trim().length > MAX_GAME_TITLE_LEN) {
+    return `游戏名称不能超过 ${MAX_GAME_TITLE_LEN} 个字符`;
+  }
+  if (platform.trim().length > MAX_GAME_META_LEN) {
+    return `游戏平台不能超过 ${MAX_GAME_META_LEN} 个字符`;
+  }
+  if (account_id.trim().length > MAX_GAME_META_LEN) {
+    return `账号 ID 不能超过 ${MAX_GAME_META_LEN} 个字符`;
+  }
+  if (server_info.trim().length > MAX_GAME_META_LEN) {
+    return `区服信息不能超过 ${MAX_GAME_META_LEN} 个字符`;
+  }
+  if (description.trim().length > MAX_GAME_DESC_LEN) {
+    return `游戏简介不能超过 ${MAX_GAME_DESC_LEN} 个字符`;
+  }
+  if (body && body.title !== undefined && body.title !== null) {
+    if (typeof body.title !== 'string' || body.title.trim().length > MAX_GAME_TITLE_LEN) {
+      return `游戏标题不能超过 ${MAX_GAME_TITLE_LEN} 个字符`;
+    }
+  }
+  for (const field of ['url', 'slug', 'category']) {
+    if (body && body[field] !== undefined && body[field] !== null) {
+      if (typeof body[field] !== 'string' || body[field].trim().length > MAX_GAME_META_LEN) {
+        return `字段 ${field} 不能超过 ${MAX_GAME_META_LEN} 个字符`;
+      }
+    }
+  }
+  if (body && body.tags !== undefined && body.tags !== null) {
+    if (typeof body.tags === 'string') {
+      if (body.tags.trim().length > MAX_GAME_META_LEN) {
+        return `标签不能超过 ${MAX_GAME_META_LEN} 个字符`;
+      }
+    } else if (Array.isArray(body.tags)) {
+      if (
+        body.tags.some((t) => typeof t !== 'string') ||
+        JSON.stringify(body.tags).length > MAX_GAME_META_LEN
+      ) {
+        return `标签格式无效或超过 ${MAX_GAME_META_LEN} 个字符`;
+      }
+    } else {
+      return '标签格式无效';
+    }
+  }
+  return null;
+}
+
 function isForeignKeyError(err) {
   return Boolean(
     err &&
@@ -206,6 +257,17 @@ router.post('/', requireAdmin, (req, res) => {
   ) {
     return res.status(400).json({ error: '游戏字段格式无效' });
   }
+  const lengthError = validateGameFieldLengths({
+    name,
+    platform,
+    account_id,
+    server_info,
+    description,
+    body,
+  });
+  if (lengthError) {
+    return res.status(400).json({ error: lengthError });
+  }
 
   const screenshotParsed = parseOptionalPositiveId(screenshot_resource_id);
   if (!screenshotParsed.valid) {
@@ -290,6 +352,18 @@ router.put('/:id', requireAdmin, (req, res) => {
     ) {
       db.exec('ROLLBACK');
       return res.status(400).json({ error: '游戏字段格式无效' });
+    }
+    const lengthError = validateGameFieldLengths({
+      name,
+      platform,
+      account_id,
+      server_info,
+      description,
+      body,
+    });
+    if (lengthError) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: lengthError });
     }
 
     const screenshotParsed = parseOptionalPositiveId(screenshot_resource_id);

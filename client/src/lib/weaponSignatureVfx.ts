@@ -2199,7 +2199,9 @@ export interface WeaponVfxProfile {
   minionSkin?: string;
 }
 
-export const WEAPON_VFX_PROFILES: Record<string, WeaponVfxProfile> = {
+export const WEAPON_VFX_PROFILES: Record<string, WeaponVfxProfile> = Object.assign(
+  Object.create(null),
+  {
   // ==========================================================================
   // WARRIOR (27 weapons — 1-to-1 bespoke SlashMotif for every single blade!)
   // ==========================================================================
@@ -3661,7 +3663,8 @@ export const WEAPON_VFX_PROFILES: Record<string, WeaponVfxProfile> = {
   ...MAGE_EXTRA_VFX,
   ...SUMMONER_EXTRA_VFX,
   ...STUDENT_VFX,
-};
+  }
+);
 
 const DEFAULT_WEAPON_VFX_PROFILE: WeaponVfxProfile = {
   particleShape: 'spark',
@@ -3679,7 +3682,9 @@ const DEFAULT_WEAPON_VFX_PROFILE: WeaponVfxProfile = {
  * Returns the handcrafted signature VFX profile for any weapon ID, with a safe fallback.
  */
 export function getWeaponVfxProfile(weaponId: string): WeaponVfxProfile {
-  return WEAPON_VFX_PROFILES[weaponId] ?? DEFAULT_WEAPON_VFX_PROFILE;
+  return Object.prototype.hasOwnProperty.call(WEAPON_VFX_PROFILES, weaponId)
+    ? WEAPON_VFX_PROFILES[weaponId]
+    : DEFAULT_WEAPON_VFX_PROFILE;
 }
 
 // ============================================================================

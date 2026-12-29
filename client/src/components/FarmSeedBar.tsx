@@ -665,7 +665,7 @@ export function FarmSeedBar({
           data-farm-seed-popover="true"
           data-outdoor-inline-dialog="farm-seed"
           data-no-fullscreen="true"
-          className="px-modal pointer-events-auto mt-0.5 flex max-h-[calc(100dvh-140px)] w-[min(94vw,408px)] max-w-full flex-col overflow-hidden"
+          className="px-modal pointer-events-auto mt-0.5 flex max-h-[calc(100dvh-180px)] w-[min(94vw,408px)] max-w-full flex-col overflow-hidden"
         >
           <div className="px-modal-head shrink-0 px-2.5 py-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black">
@@ -692,7 +692,7 @@ export function FarmSeedBar({
           {/* Live Hovered / Selected Seed ROI & Seasonal Almanac Telemetry Strip */}
           {previewMetrics && (
             <div
-              className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[#78350f]/40 bg-[#fef9ec] px-2.5 py-1 text-[10px] font-bold text-[#2a170b]"
+              className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[#78350f]/40 bg-[#fef9ec] px-2.5 py-1 text-[10px] font-bold text-[#2a170b] [@media(max-height:460px)]:hidden"
               aria-live="polite"
             >
               <span className="inline-flex items-center gap-1 font-black">
@@ -722,8 +722,9 @@ export function FarmSeedBar({
             </div>
           )}
 
-          <div className="grid min-h-0 flex-1 grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain p-2">
-            {FARM_CROPS.map((crop) => {
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 sm:p-2">
+            <div className="grid grid-cols-2 auto-rows-max content-start gap-1.5">
+              {FARM_CROPS.map((crop) => {
               const isSelected = selectedId === crop.id;
               const metrics =
                 almanacById.get(crop.id) ?? computeCropAlmanacMetrics(crop.id, activeSeason);
@@ -756,7 +757,7 @@ export function FarmSeedBar({
                         }）`
                       : crop.name
                   }
-                  className={`px-btn flex-col items-start gap-1 px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
+                  className={`px-btn h-auto min-h-0 flex-col items-start gap-1 px-1.5 py-1 sm:px-2 sm:py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
                     isSelected ? 'px-btn-accent' : ''
                   } ${!canAfford && !isSelected ? 'opacity-75' : ''}`}
                 >
@@ -775,8 +776,10 @@ export function FarmSeedBar({
                     </span>
                   </div>
                   <div className="flex w-full items-center justify-between gap-1 font-mono text-[9.5px] font-bold tabular-nums opacity-95">
-                    <span>
-                      净利 +{profit} · 约 {cropGrowMinutes}分
+                    <span className="truncate">
+                      <span className="hidden sm:inline">净利 </span>+{profit} ·{' '}
+                      <span className="hidden sm:inline">约 </span>
+                      {cropGrowMinutes}分
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-0.5 opacity-85">
                       <PixelUiIcon name="honey" size={10} />
@@ -806,6 +809,7 @@ export function FarmSeedBar({
                 </button>
               );
             })}
+            </div>
           </div>
         </div>
       )}

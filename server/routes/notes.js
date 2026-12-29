@@ -13,6 +13,20 @@ import {
 
 const router = Router();
 
+const MAX_QUERY_LEN = 200;
+const MAX_TAG_QUERY_LEN = 64;
+const MAX_LIST_LIMIT = 500;
+const MAX_NOTE_TITLE_LEN = 200;
+const MAX_NOTE_SUMMARY_LEN = 500;
+const MAX_NOTE_TAGS_COUNT = 30;
+const MAX_NOTE_TAG_LEN = 40;
+
+function normalizeQueryParam(raw, fallback = '') {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === undefined || value === null) return fallback;
+  return String(value);
+}
+
 function isForeignKeyError(err) {
   return Boolean(
     err &&
@@ -43,20 +57,36 @@ function parseTags(raw) {
 }
 
 function normalizeTagsInput(tags) {
+  if (tags === undefined || tags === null) {
+    return { valid: true, value: [] };
+  }
+  let rawList;
   if (Array.isArray(tags)) {
-    return [...new Set(tags.map((t) => String(t).trim()).filter(Boolean))];
+    for (const item of tags) {
+      if (typeof item !== 'string') {
+        return { valid: false, error: '标签列表中只能包含字符串' };
+      }
+    }
+    rawList = tags.map((t) => t.trim()).filter(Boolean);
+  } else if (typeof tags === 'string') {
+    rawList = tags
+      .split(/[,，\n]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+  } else {
+    return { valid: false, error: '标签格式无效' };
   }
-  if (typeof tags === 'string') {
-    return [
-      ...new Set(
-        tags
-          .split(/[,，\n]/)
-          .map((t) => t.trim())
-          .filter(Boolean)
-      ),
-    ];
+
+  const unique = [...new Set(rawList)];
+  if (unique.length > MAX_NOTE_TAGS_COUNT) {
+    return { valid: false, error: `标签数量不能超过 ${MAX_NOTE_TAGS_COUNT} 个` };
   }
-  return [];
+  for (const tag of unique) {
+    if (tag.length > MAX_NOTE_TAG_LEN) {
+      return { valid: false, error: `单个标签长度不能超过 ${MAX_NOTE_TAG_LEN} 个字符` };
+    }
+  }
+  return { valid: true, value: unique };
 }
 
 function normalizeFileType(fileType) {
@@ -250,7 +280,7 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
 }
 
 router.get('/tags', (req, res) => {
-  const showPrivate = isAdminRequest(req) && req.query.publicOnly !== '1';
+  const showPrivate = isAdminRequest(req) && normalizeQueryParam(req.query.publicOnly) !== '1';
   const rows = db
     .prepare(showPrivate ? 'SELECT tags FROM notes' : 'SELECT tags FROM notes WHERE is_published = 1')
     .all();
@@ -271,7 +301,43 @@ router.get('/tags', (req, res) => {
 
 router.get('/', (req, res) => {
   const isAdmin = isAdminRequest(req);
-  const { q = '', category = '', tag = '', status = 'published' } = req.query;
+  const qRaw = normalizeQueryParam(req.query.q, '');
+  const category = normalizeQueryParam(req.query.category, '');
+  const tagRaw = normalizeQueryParam(req.query.tag, '');
+  const status = normalizeQueryParam(req.query.status, 'published');
+  const limitRaw = normalizeQueryParam(req.query.limit, '');
+  const offsetRaw = normalizeQueryParam(req.query.offset, '');
+
+  const trimmedQ = qRaw.trim();
+  if (trimmedQ.length > MAX_QUERY_LEN) {
+    return res.status(400).json({ error: `搜索关键词不能超过 ${MAX_QUERY_LEN} 个字符` });
+  }
+  const targetTag = tagRaw.trim();
+  if (targetTag.length > MAX_TAG_QUERY_LEN) {
+    return res.status(400).json({ error: `标签筛选长度不能超过 ${MAX_TAG_QUERY_LEN} 个字符` });
+  }
+
+  let limit = MAX_LIST_LIMIT;
+  if (limitRaw.trim() !== '') {
+    const parsedLimit = parsePositiveInt(limitRaw);
+    if (!parsedLimit) {
+      return res.status(400).json({ error: '无效的 limit 参数' });
+    }
+    limit = Math.min(parsedLimit, MAX_LIST_LIMIT);
+  }
+
+  let offset = 0;
+  if (offsetRaw.trim() !== '') {
+    const trimmedOffset = offsetRaw.trim();
+    if (!/^\d+$/.test(trimmedOffset)) {
+      return res.status(400).json({ error: '无效的 offset 参数' });
+    }
+    const parsedOffset = Number(trimmedOffset);
+    if (!Number.isSafeInteger(parsedOffset) || parsedOffset < 0) {
+      return res.status(400).json({ error: '无效的 offset 参数' });
+    }
+    offset = parsedOffset;
+  }
 
   const where = [];
   const params = [];
@@ -293,13 +359,20 @@ router.get('/', (req, res) => {
     params.push(categoryId);
   }
 
-  const escapedQ = escapeLikePattern(Array.isArray(q) ? q[0] : q);
+  const escapedQ = escapeLikePattern(trimmedQ);
   if (escapedQ) {
     const keyword = `%${escapedQ}%`;
     where.push(
       "(n.title LIKE ? ESCAPE '\\' OR n.summary LIKE ? ESCAPE '\\' OR n.content LIKE ? ESCAPE '\\' OR n.tags LIKE ? ESCAPE '\\')"
     );
     params.push(keyword, keyword, keyword, keyword);
+  }
+
+  if (targetTag) {
+    where.push(
+      'CASE WHEN json_valid(n.tags) THEN EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ?) ELSE 0 END'
+    );
+    params.push(targetTag);
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
@@ -325,12 +398,12 @@ router.get('/', (req, res) => {
       LEFT JOIN categories c ON c.id = n.category_id
       ${whereSql}
       ORDER BY n.is_pinned DESC, n.updated_at DESC, n.id DESC
+      LIMIT ? OFFSET ?
     `)
-    .all(...params);
+    .all(...params, limit, offset);
 
   let items = rows.map(formatNoteRow);
-  if (tag && String(tag).trim()) {
-    const targetTag = String(tag).trim();
+  if (targetTag) {
     items = items.filter((item) => item.tags.includes(targetTag));
   }
 
@@ -343,7 +416,7 @@ router.get('/:id', (req, res) => {
     return res.status(400).json({ error: '无效的笔记编号' });
   }
   const isAdmin = isAdminRequest(req);
-  const noView = req.query.noView === '1';
+  const noView = normalizeQueryParam(req.query.noView) === '1';
 
   const row = db
     .prepare(`
@@ -456,11 +529,21 @@ router.post('/', requireAdmin, (req, res) => {
   if (!title || typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '笔记标题不能为空' });
   }
+  if (title.trim().length > MAX_NOTE_TITLE_LEN) {
+    return res.status(400).json({ error: `笔记标题不能超过 ${MAX_NOTE_TITLE_LEN} 个字符` });
+  }
   if (typeof summary !== 'string' || typeof content !== 'string') {
     return res.status(400).json({ error: '笔记内容格式无效' });
   }
+  if (summary.trim().length > MAX_NOTE_SUMMARY_LEN) {
+    return res.status(400).json({ error: `笔记摘要不能超过 ${MAX_NOTE_SUMMARY_LEN} 个字符` });
+  }
 
-  const normalizedTags = normalizeTagsInput(tags);
+  const tagsResult = normalizeTagsInput(tags);
+  if (!tagsResult.valid) {
+    return res.status(400).json({ error: tagsResult.error });
+  }
+  const normalizedTags = tagsResult.value;
   const autoSummary =
     summary.trim() ||
     content
@@ -546,12 +629,25 @@ router.put('/:id', requireAdmin, (req, res) => {
       db.exec('ROLLBACK');
       return res.status(400).json({ error: '笔记标题不能为空' });
     }
+    if (title.trim().length > MAX_NOTE_TITLE_LEN) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: `笔记标题不能超过 ${MAX_NOTE_TITLE_LEN} 个字符` });
+    }
     if (typeof summary !== 'string' || typeof content !== 'string') {
       db.exec('ROLLBACK');
       return res.status(400).json({ error: '笔记内容格式无效' });
     }
+    if (summary.trim().length > MAX_NOTE_SUMMARY_LEN) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: `笔记摘要不能超过 ${MAX_NOTE_SUMMARY_LEN} 个字符` });
+    }
 
-    const normalizedTags = normalizeTagsInput(tags);
+    const tagsResult = normalizeTagsInput(tags);
+    if (!tagsResult.valid) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: tagsResult.error });
+    }
+    const normalizedTags = tagsResult.value;
     const autoSummary =
       summary.trim() ||
       content

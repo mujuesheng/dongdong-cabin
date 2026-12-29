@@ -87,7 +87,8 @@ export interface BiomeBossAIScript {
 // ============================================================================
 // Complete 24 Independent Biome Boss AI Scripts (Unique Rhythm + Mechanics!)
 // ============================================================================
-export const BOSS_AI_CATALOG_24: Readonly<Record<BiomeBackdropStyle, BiomeBossAIScript>> = {
+export const BOSS_AI_CATALOG_24: Readonly<Record<BiomeBackdropStyle, BiomeBossAIScript>> =
+  Object.assign(Object.create(null), {
   // 01. 绒森古林 — 回旋狼扑 + 花瓣绽放 + 藤蔓冲天柱
   forest: {
     biomeId: 'forest',
@@ -761,10 +762,12 @@ export const BOSS_AI_CATALOG_24: Readonly<Record<BiomeBackdropStyle, BiomeBossAI
       { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 260, recoverMs: 220 },
     ],
   },
-};
+  });
 
 // Direct mapping from ALL 55 named biomeBoss.id strings -> their exact Biome AI Script
-const BOSS_ID_TO_BIOME: Readonly<Record<string, BiomeBackdropStyle>> = {
+const BOSS_ID_TO_BIOME: Readonly<Record<string, BiomeBackdropStyle>> = Object.assign(
+  Object.create(null),
+  {
   // 01 forest
   easter_rabbit_king: 'forest',
   furious_treant: 'forest',
@@ -844,15 +847,19 @@ const BOSS_ID_TO_BIOME: Readonly<Record<string, BiomeBackdropStyle>> = {
   // 24 matrix
   ultimate_bug_behemoth: 'matrix',
   pixel_architect: 'matrix',
-};
+  }
+);
 
 /** Resolves the exact handcrafted Calamity AI script for ANY of the 55 named bosses or 3 fallback variants. */
 export function resolveBossAIScript(
   biomeBossId?: string,
   bossVariant?: BossVariant
 ): BiomeBossAIScript {
-  if (biomeBossId && BOSS_ID_TO_BIOME[biomeBossId]) {
-    return BOSS_AI_CATALOG_24[BOSS_ID_TO_BIOME[biomeBossId]];
+  if (biomeBossId && Object.prototype.hasOwnProperty.call(BOSS_ID_TO_BIOME, biomeBossId)) {
+    const biome = BOSS_ID_TO_BIOME[biomeBossId];
+    if (biome && Object.prototype.hasOwnProperty.call(BOSS_AI_CATALOG_24, biome)) {
+      return BOSS_AI_CATALOG_24[biome];
+    }
   }
   if (bossVariant === 'forestWolf') return BOSS_AI_CATALOG_24.forest;
   if (bossVariant === 'crystalQueen') return BOSS_AI_CATALOG_24.crystal;
@@ -893,7 +900,9 @@ export function getBossPhaseRoar(
   phase: 2 | 3 = 2
 ): string {
   const script = resolveBossAIScript(biomeBossId, bossVariant);
-  const pair = BOSS_PHASE_ROARS_24[script.biomeId];
+  const pair = Object.prototype.hasOwnProperty.call(BOSS_PHASE_ROARS_24, script.biomeId)
+    ? BOSS_PHASE_ROARS_24[script.biomeId]
+    : undefined;
   if (!pair) return phase === 3 ? '灾厄全开 · 极限闪避' : '攻势提速 · 狂暴觉醒';
   return phase === 3 ? pair[1] : pair[0];
 }

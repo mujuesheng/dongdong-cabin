@@ -38,6 +38,16 @@ const upload = multer({
 });
 
 const SAFE_MIME_RE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
+const MAX_QUERY_LEN = 200;
+const MAX_LIST_LIMIT = 500;
+const MAX_RESOURCE_TITLE_LEN = 200;
+const MAX_RESOURCE_DESC_LEN = 2000;
+
+function normalizeQueryParam(raw, fallback = '') {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === undefined || value === null) return fallback;
+  return String(value);
+}
 
 function sanitizeMimeType(raw) {
   if (typeof raw !== 'string') return 'application/octet-stream';
@@ -46,6 +56,74 @@ function sanitizeMimeType(raw) {
     return 'application/octet-stream';
   }
   return base;
+}
+
+const EXT_TO_ALLOWED_MIMES = {
+  '.pdf': ['application/pdf'],
+  '.png': ['image/png'],
+  '.jpg': ['image/jpeg'],
+  '.jpeg': ['image/jpeg'],
+  '.webp': ['image/webp'],
+  '.gif': ['image/gif'],
+  '.avif': ['image/avif'],
+  '.bmp': ['image/bmp', 'image/x-ms-bmp'],
+  '.ico': ['image/x-icon', 'image/vnd.microsoft.icon'],
+  '.svg': ['image/svg+xml'],
+  '.txt': ['text/plain'],
+  '.log': ['text/plain'],
+  '.ini': ['text/plain'],
+  '.conf': ['text/plain'],
+  '.md': ['text/markdown', 'text/plain'],
+  '.markdown': ['text/markdown', 'text/plain'],
+  '.json': ['application/json', 'text/json', 'text/plain'],
+  '.csv': ['text/csv', 'application/csv', 'application/vnd.ms-excel', 'text/plain'],
+  '.yaml': ['application/yaml', 'text/yaml', 'text/x-yaml', 'application/x-yaml', 'text/plain'],
+  '.yml': ['application/yaml', 'text/yaml', 'text/x-yaml', 'application/x-yaml', 'text/plain'],
+  '.xml': ['application/xml', 'text/xml', 'text/plain'],
+  '.doc': ['application/msword'],
+  '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  '.rtf': ['application/rtf', 'text/rtf'],
+  '.odt': ['application/vnd.oasis.opendocument.text'],
+  '.ppt': ['application/vnd.ms-powerpoint'],
+  '.pptx': ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  '.odp': ['application/vnd.oasis.opendocument.presentation'],
+  '.xls': ['application/vnd.ms-excel'],
+  '.xlsx': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  '.ods': ['application/vnd.oasis.opendocument.spreadsheet'],
+  '.zip': ['application/zip', 'application/x-zip-compressed', 'multipart/x-zip'],
+  '.rar': ['application/vnd.rar', 'application/x-rar-compressed'],
+  '.7z': ['application/x-7z-compressed'],
+  '.tar': ['application/x-tar'],
+  '.gz': ['application/gzip', 'application/x-gzip'],
+  '.bz2': ['application/x-bzip2'],
+  '.mp3': ['audio/mpeg'],
+  '.ogg': ['audio/ogg', 'video/ogg'],
+  '.wav': ['audio/wav', 'audio/x-wav', 'audio/wave'],
+  '.m4a': ['audio/mp4', 'audio/x-m4a'],
+  '.weba': ['audio/webm'],
+  '.flac': ['audio/flac', 'audio/x-flac'],
+  '.mp4': ['video/mp4', 'audio/mp4'],
+  '.webm': ['video/webm', 'audio/webm'],
+  '.ogv': ['video/ogg'],
+  '.mov': ['video/quicktime'],
+  '.mkv': ['video/x-matroska'],
+  '.avi': ['video/x-msvideo'],
+};
+
+function reconcileUploadedMime(ext, rawMime) {
+  const claimed = sanitizeMimeType(rawMime);
+  const normalizedExt = String(ext || '').toLowerCase();
+  const allowed = EXT_TO_ALLOWED_MIMES[normalizedExt];
+  if (!allowed || !allowed.includes(claimed)) {
+    return 'application/octet-stream';
+  }
+  if (claimed === 'audio/x-wav' || claimed === 'audio/wave') {
+    return 'audio/wav';
+  }
+  if (claimed === 'audio/x-m4a') {
+    return 'audio/mp4';
+  }
+  return claimed;
 }
 
 const SAFE_INLINE_MIMES = new Set([
@@ -59,6 +137,14 @@ const SAFE_INLINE_MIMES = new Set([
   'image/x-icon',
   'image/svg+xml',
   'text/plain',
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/wav',
+  'audio/mp4',
+  'audio/webm',
+  'video/mp4',
+  'video/webm',
+  'video/ogg',
 ]);
 
 const FORCE_ATTACHMENT_EXTS = new Set([
@@ -72,11 +158,7 @@ const FORCE_ATTACHMENT_EXTS = new Set([
 ]);
 
 function isSafeInlineMime(mime) {
-  return (
-    SAFE_INLINE_MIMES.has(mime) ||
-    mime.startsWith('audio/') ||
-    mime.startsWith('video/')
-  );
+  return SAFE_INLINE_MIMES.has(mime);
 }
 
 function isForeignKeyError(err) {
@@ -222,7 +304,39 @@ function canAccessResource(resource, isAdmin) {
 
 router.get('/', (req, res) => {
   const isAdmin = isAdminRequest(req);
-  const { q = '', category = '', type = '', noteId = '' } = req.query;
+  const qRaw = normalizeQueryParam(req.query.q, '');
+  const category = normalizeQueryParam(req.query.category, '');
+  const type = normalizeQueryParam(req.query.type, '');
+  const noteId = normalizeQueryParam(req.query.noteId, '');
+  const limitRaw = normalizeQueryParam(req.query.limit, '');
+  const offsetRaw = normalizeQueryParam(req.query.offset, '');
+
+  const trimmedQ = qRaw.trim();
+  if (trimmedQ.length > MAX_QUERY_LEN) {
+    return res.status(400).json({ error: `搜索关键词不能超过 ${MAX_QUERY_LEN} 个字符` });
+  }
+
+  let limit = MAX_LIST_LIMIT;
+  if (limitRaw.trim() !== '') {
+    const parsedLimit = parsePositiveInt(limitRaw);
+    if (!parsedLimit) {
+      return res.status(400).json({ error: '无效的 limit 参数' });
+    }
+    limit = Math.min(parsedLimit, MAX_LIST_LIMIT);
+  }
+
+  let offset = 0;
+  if (offsetRaw.trim() !== '') {
+    const trimmedOffset = offsetRaw.trim();
+    if (!/^\d+$/.test(trimmedOffset)) {
+      return res.status(400).json({ error: '无效的 offset 参数' });
+    }
+    const parsedOffset = Number(trimmedOffset);
+    if (!Number.isSafeInteger(parsedOffset) || parsedOffset < 0) {
+      return res.status(400).json({ error: '无效的 offset 参数' });
+    }
+    offset = parsedOffset;
+  }
 
   const where = ['r.is_inline_asset = 0'];
   const params = [];
@@ -266,7 +380,7 @@ router.get('/', (req, res) => {
     params.push(parsedNoteId);
   }
 
-  const escapedQ = escapeLikePattern(Array.isArray(q) ? q[0] : q);
+  const escapedQ = escapeLikePattern(trimmedQ);
   if (escapedQ) {
     const kw = `%${escapedQ}%`;
     where.push(
@@ -286,8 +400,9 @@ router.get('/', (req, res) => {
       LEFT JOIN notes n ON n.id = r.note_id
       WHERE ${where.join(' AND ')}
       ORDER BY r.created_at DESC, r.id DESC
+      LIMIT ? OFFSET ?
     `)
-    .all(...params);
+    .all(...params, limit, offset);
 
   res.json(rows.map(formatResource));
 });
@@ -298,14 +413,22 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
     return res.status(400).json({ error: '请选择要上传的文件' });
   }
 
-  const {
-    title = '',
-    description = '',
-    category_id = '',
-    note_id = '',
-    is_public = 'true',
-    is_inline_asset = 'false',
-  } = req.body || {};
+  const body = req.body || {};
+  const title = normalizeQueryParam(body.title, '');
+  const description = normalizeQueryParam(body.description, '');
+  const category_id = normalizeQueryParam(body.category_id, '');
+  const note_id = normalizeQueryParam(body.note_id, '');
+  const is_public = body.is_public ?? 'true';
+  const is_inline_asset = body.is_inline_asset ?? 'false';
+
+  if (title.trim().length > MAX_RESOURCE_TITLE_LEN) {
+    cleanupUploadedFiles(files);
+    return res.status(400).json({ error: `资源标题不能超过 ${MAX_RESOURCE_TITLE_LEN} 个字符` });
+  }
+  if (description.trim().length > MAX_RESOURCE_DESC_LEN) {
+    cleanupUploadedFiles(files);
+    return res.status(400).json({ error: `资源描述不能超过 ${MAX_RESOURCE_DESC_LEN} 个字符` });
+  }
 
   const categoryParsed = parseOptionalPositiveId(category_id);
   const noteParsed = parseOptionalPositiveId(note_id);
@@ -339,16 +462,17 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
     for (const file of files) {
       const originalName = fixUploadedFilename(file.originalname);
       const ext = getSafeExtension(originalName);
-      const safeMime = sanitizeMimeType(file.mimetype);
+      const safeMime = reconcileUploadedMime(ext, file.mimetype);
       const fileType = classifyFile(ext, safeMime);
-      const displayTitle =
-        files.length === 1 && String(title).trim()
-          ? String(title).trim()
-          : originalName.replace(/\.[^/.]+$/, '') || originalName;
+      const displayTitle = (
+        files.length === 1 && title.trim()
+          ? title.trim()
+          : originalName.replace(/\.[^/.]+$/, '') || originalName
+      ).slice(0, MAX_RESOURCE_TITLE_LEN);
 
       const result = insertStmt.run(
         displayTitle,
-        String(description).trim(),
+        description.trim(),
         originalName,
         file.filename,
         safeMime,
@@ -401,8 +525,14 @@ router.put('/:id', requireAdmin, (req, res) => {
   if (typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ error: '资源标题不能为空' });
   }
+  if (title.trim().length > MAX_RESOURCE_TITLE_LEN) {
+    return res.status(400).json({ error: `资源标题不能超过 ${MAX_RESOURCE_TITLE_LEN} 个字符` });
+  }
   if (typeof description !== 'string') {
     return res.status(400).json({ error: '资源描述格式无效' });
+  }
+  if (description.trim().length > MAX_RESOURCE_DESC_LEN) {
+    return res.status(400).json({ error: `资源描述不能超过 ${MAX_RESOURCE_DESC_LEN} 个字符` });
   }
 
   const categoryParsed = parseOptionalPositiveId(category_id);
@@ -538,7 +668,10 @@ router.get('/:id/view', (req, res, next) => {
     buildContentDisposition(isSafeInline ? 'inline' : 'attachment', resource.original_name)
   );
   const isPublicViewable = canAccessResource(resource, false);
-  res.setHeader('Cache-Control', isPublicViewable ? 'public, max-age=3600' : 'private, no-store');
+  res.setHeader(
+    'Cache-Control',
+    isPublicViewable ? 'private, max-age=60, must-revalidate' : 'private, no-store'
+  );
   res.sendFile(filePath, createSendFileCallback(res, next));
 });
 

@@ -84,6 +84,33 @@ function serializeFrontmatter(meta) {
   return lines.join('\n');
 }
 
+const UNSAFE_STATIC_UPLOAD_EXTS = new Set([
+  '.html',
+  '.htm',
+  '.xhtml',
+  '.xht',
+  '.shtml',
+  '.mhtml',
+  '.mht',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.svg',
+]);
+const DANGEROUS_SVG_RE =
+  /<(?:script|foreignobject|iframe|embed|object|animate|set)\b|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*text\/html|&#/i;
+
+function isSafeStaticUpload(filePath, ext) {
+  if (!UNSAFE_STATIC_UPLOAD_EXTS.has(ext)) return true;
+  if (ext !== '.svg') return false;
+  try {
+    const content = fs.readFileSync(filePath, 'utf8');
+    return !DANGEROUS_SVG_RE.test(content);
+  } catch {
+    return false;
+  }
+}
+
 const FORBIDDEN_FM_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function parseFrontmatter(rawText) {
@@ -109,7 +136,8 @@ function parseFrontmatter(rawText) {
     if (valRaw === 'true' || valRaw === 'false') {
       meta[key] = valRaw === 'true';
     } else if (/^-?\d+$/.test(valRaw)) {
-      meta[key] = Number(valRaw);
+      const parsedNum = Number(valRaw);
+      meta[key] = Number.isSafeInteger(parsedNum) ? parsedNum : valRaw;
     } else if (valRaw.startsWith('[') && valRaw.endsWith(']')) {
       try {
         meta[key] = JSON.parse(valRaw);
@@ -261,7 +289,7 @@ async function exportFromSqlite() {
              OR NOT EXISTS (SELECT 1 FROM games g1 WHERE g1.screenshot_resource_id = r.id)
              OR EXISTS (SELECT 1 FROM games g2 WHERE g2.screenshot_resource_id = r.id AND g2.is_public = 1)
            )
-         ORDER BY r.id DESC`
+         ORDER BY r.created_at DESC, r.id DESC`
       )
       .all()
       .map((r) => ({
@@ -279,7 +307,7 @@ async function exportFromSqlite() {
         `SELECT id, name, platform, account_id, server_info, description, screenshot_resource_id, sort_order, is_public, created_at
          FROM games
          WHERE is_public = 1
-         ORDER BY sort_order ASC, id ASC`
+         ORDER BY sort_order ASC, id DESC`
       )
       .all()
       .map((g) => {
@@ -343,7 +371,14 @@ function buildStaticDataFromContent() {
   };
 
   if (fs.existsSync(CONTENT_META_PATH)) {
-    const parsed = JSON.parse(fs.readFileSync(CONTENT_META_PATH, 'utf8'));
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(CONTENT_META_PATH, 'utf8'));
+    } catch (err) {
+      throw new Error(
+        `[build-static] Failed to parse ${CONTENT_META_PATH}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       meta = {
         ...defaultMeta,
@@ -358,7 +393,11 @@ function buildStaticDataFromContent() {
     }
   }
 
-  const categories = Array.isArray(meta.categories) ? meta.categories.map((c) => ({ ...c })) : [];
+  const categories = Array.isArray(meta.categories)
+    ? meta.categories
+        .filter((c) => c && typeof c === 'object' && !Array.isArray(c))
+        .map((c) => ({ ...c }))
+    : [];
   let maxCatId = categories.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0);
   const ensureCategory = (catName) => {
     const trimmed = String(catName || '').trim();
@@ -468,6 +507,11 @@ function buildStaticDataFromContent() {
               continue;
             }
             if (srcStat.isSymbolicLink() || !srcStat.isFile()) continue;
+            const ext = path.extname(safeBase).toLowerCase();
+            if (!isSafeStaticUpload(src, ext)) {
+              console.warn(`[build-static] Skipped unsafe static upload: ${safeBase}`);
+              continue;
+            }
             const dst = path.join(STATIC_UPLOADS_DIR, safeBase);
             const needsCopy =
               !fs.existsSync(dst) ||
@@ -496,25 +540,34 @@ function buildStaticDataFromContent() {
   const rawResources = Array.isArray(meta.resources)
     ? meta.resources.filter((r) => r && r.is_public !== false)
     : [];
-  const resources = rawResources.map((r) => {
-    const cat = r.category_id ? categories.find((c) => c.id === r.category_id) : null;
-    const storedName =
-      typeof r.stored_name === 'string' && r.stored_name.trim() ? r.stored_name.trim() : null;
-    const safeStoredName = storedName ? path.basename(storedName) : null;
-    const assetUrl =
-      doIncludeUploads && safeStoredName && copiedUploads.has(safeStoredName)
-        ? `uploads/${encodeURIComponent(safeStoredName)}`
-        : null;
-    return {
-      ...r,
-      file_type: normalizeFileType(r.file_type),
-      note_title: r.note_id ? (noteTitleById.get(r.note_id) ?? r.note_title ?? null) : null,
-      category_name: r.category_name ?? (cat ? cat.name : null),
-      // Relative path resolved with import.meta.env.BASE_URL on the client!
-      view_url: assetUrl,
-      download_url: assetUrl,
-    };
-  });
+  const resources = rawResources
+    .map((r) => {
+      const cat = r.category_id ? categories.find((c) => c.id === r.category_id) : null;
+      const storedName =
+        typeof r.stored_name === 'string' && r.stored_name.trim() ? r.stored_name.trim() : null;
+      const safeStoredName = storedName ? path.basename(storedName) : null;
+      const assetUrl =
+        doIncludeUploads && safeStoredName && copiedUploads.has(safeStoredName)
+          ? `uploads/${encodeURIComponent(safeStoredName)}`
+          : null;
+      const hasValidNote = r.note_id != null && noteTitleById.has(r.note_id);
+      return {
+        ...r,
+        file_type: normalizeFileType(r.file_type),
+        note_id: hasValidNote ? r.note_id : null,
+        note_title: hasValidNote ? noteTitleById.get(r.note_id) : null,
+        category_name: r.category_name ?? (cat ? cat.name : null),
+        // Relative path resolved with import.meta.env.BASE_URL on the client!
+        view_url: assetUrl,
+        download_url: assetUrl,
+      };
+    })
+    .sort((a, b) => {
+      const ca = String(a.created_at || '');
+      const cb = String(b.created_at || '');
+      if (ca !== cb) return cb.localeCompare(ca);
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
 
   const inlineUrlById = new Map();
   for (const r of resources) {
@@ -607,11 +660,17 @@ function buildStaticDataFromContent() {
     }
   }
 
-  const enrichedCategories = categories.map((c) => ({
-    ...c,
-    note_count: noteCountByCat.get(c.id) || 0,
-    resource_count: resourceCountByCat.get(c.id) || 0,
-  }));
+  const enrichedCategories = categories
+    .map((c) => ({
+      ...c,
+      note_count: noteCountByCat.get(c.id) || 0,
+      resource_count: resourceCountByCat.get(c.id) || 0,
+    }))
+    .sort(
+      (a, b) =>
+        (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) ||
+        (Number(a.id) || 0) - (Number(b.id) || 0)
+    );
 
   const tags = [...tagCounts.entries()]
     .map(([name, count]) => ({ name, count }))
@@ -620,20 +679,26 @@ function buildStaticDataFromContent() {
   const games = (Array.isArray(meta.games) ? meta.games : [])
     .filter((g) => g && g.is_public !== false)
     .map((g) => {
-    const shotName =
-      typeof g.screenshot_stored_name === 'string' && g.screenshot_stored_name.trim()
-        ? path.basename(g.screenshot_stored_name.trim())
-        : null;
-    const shotUrl =
-      doIncludeUploads && shotName && copiedUploads.has(shotName)
-        ? `uploads/${encodeURIComponent(shotName)}`
-        : null;
-    return {
-      ...g,
-      screenshot_url: shotUrl,
-      screenshot_download_url: shotUrl,
-    };
-  });
+      const shotName =
+        typeof g.screenshot_stored_name === 'string' && g.screenshot_stored_name.trim()
+          ? path.basename(g.screenshot_stored_name.trim())
+          : null;
+      const shotUrl =
+        doIncludeUploads && shotName && copiedUploads.has(shotName)
+          ? `uploads/${encodeURIComponent(shotName)}`
+          : null;
+      const { screenshot_stored_name: _ignoredScreenshotStoredName, ...publicGame } = g;
+      return {
+        ...publicGame,
+        screenshot_url: shotUrl,
+        screenshot_download_url: shotUrl,
+      };
+    })
+    .sort(
+      (a, b) =>
+        (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) ||
+        (Number(b.id) || 0) - (Number(a.id) || 0)
+    );
 
   const totalNoteViews = noteSummaries.reduce((s, n) => s + n.views, 0);
   const totalNoteDownloads = noteSummaries.reduce((s, n) => s + n.downloads, 0);

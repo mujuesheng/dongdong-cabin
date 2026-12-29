@@ -2316,7 +2316,7 @@ export function CabinPage() {
         active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
       />
 
-      {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (() => {
+      {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && storyTheaterState === null && sideQuestId === null && (() => {
         const hasMobileBottomLeftDock =
           zone === 'living' ||
           zone === 'loft' ||

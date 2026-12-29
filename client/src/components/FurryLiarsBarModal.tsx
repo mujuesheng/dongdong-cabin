@@ -516,8 +516,8 @@ function TavernPlayingCard({
     size === 'sm'
       ? 'w-11 h-16 text-xs'
       : size === 'lg'
-        ? 'w-[50px] h-[66px] sm:w-[56px] sm:h-[78px] [@media(min-height:381px)_and_(max-height:480px)]:w-[44px] [@media(min-height:381px)_and_(max-height:480px)]:h-[58px] [@media(max-height:380px)]:w-[38px] [@media(max-height:380px)]:h-[50px] [[data-px-fullscreen=true]_&]:lg:w-20 [[data-px-fullscreen=true]_&]:lg:h-28 text-xs sm:text-sm [@media(max-height:480px)]:text-[10px] [[data-px-fullscreen=true]_&]:lg:text-base'
-        : 'w-14 h-[80px] sm:w-[58px] sm:h-[84px] [@media(min-height:381px)_and_(max-height:480px)]:w-[42px] [@media(min-height:381px)_and_(max-height:480px)]:h-[56px] [@media(max-height:380px)]:w-[36px] [@media(max-height:380px)]:h-[48px] [[data-px-fullscreen=true]_&]:lg:w-16 [[data-px-fullscreen=true]_&]:lg:h-24 text-xs sm:text-sm [@media(max-height:480px)]:text-[10px]';
+        ? 'w-[50px] h-[66px] sm:w-[56px] sm:h-[78px] [@media(min-height:381px)_and_(max-height:480px)]:w-[44px] [@media(min-height:381px)_and_(max-height:480px)]:h-[58px] [@media(max-height:380px)]:w-[36px] [@media(max-height:380px)]:h-[46px] [[data-px-fullscreen=true]_&]:lg:w-20 [[data-px-fullscreen=true]_&]:lg:h-28 text-xs sm:text-sm [@media(max-height:480px)]:text-[10px] [[data-px-fullscreen=true]_&]:lg:text-base'
+        : 'w-14 h-[80px] sm:w-[58px] sm:h-[84px] [@media(min-height:381px)_and_(max-height:480px)]:w-[42px] [@media(min-height:381px)_and_(max-height:480px)]:h-[56px] [@media(max-height:380px)]:w-[30px] [@media(max-height:380px)]:h-[40px] [[data-px-fullscreen=true]_&]:lg:w-16 [[data-px-fullscreen=true]_&]:lg:h-24 text-xs sm:text-sm [@media(max-height:480px)]:text-[10px]';
 
   if (faceDown || !card) {
     return (
@@ -526,9 +526,9 @@ function TavernPlayingCard({
       >
         <div className="absolute inset-1 border border-amber-400/35 pointer-events-none" />
         <div className="flex flex-col items-center justify-center opacity-85">
-          <PixelUiIcon name="paw" size={size === 'sm' ? 14 : 18} />
+          <PixelUiIcon name="paw" size={size === 'sm' ? 14 : 18} className="[@media(max-height:380px)]:!h-3 [@media(max-height:380px)]:!w-3" />
           {size !== 'sm' && (
-            <span className="text-[10px] font-bold tracking-widest text-amber-300/80 uppercase mt-0.5">
+            <span className="text-[10px] [@media(max-height:380px)]:text-[8px] font-bold tracking-widest [@media(max-height:380px)]:tracking-normal text-amber-300/80 uppercase mt-0.5 [@media(max-height:380px)]:mt-0">
               LIAR
             </span>
           )}
@@ -717,7 +717,7 @@ function RivalSeatPanel({
       <div
         className={`relative min-w-0 ${
           compact
-            ? 'w-full px-1.5 py-1 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0.5'
+            ? 'w-full px-1.5 py-1 [@media(max-height:480px)]:px-1 [@media(min-height:381px)_and_(max-height:480px)]:py-0.5 [@media(max-height:380px)]:py-[1px]'
             : position === 'top'
               ? 'w-full sm:w-auto sm:min-w-[184px] md:min-w-[206px] px-2 py-1'
               : 'w-full lg:w-[178px] [[data-px-fullscreen=true]_&]:lg:w-[196px] px-2 py-1'
@@ -742,9 +742,9 @@ function RivalSeatPanel({
         )}
 
         {compact ? (
-          <>
+          <div className="[@media(max-height:380px)]:flex [@media(max-height:380px)]:items-center [@media(max-height:380px)]:justify-between [@media(max-height:380px)]:gap-1">
             {/* Row 1: Compact Avatar + Full 5-Char Name (zero clipping) */}
-            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 [@media(max-height:380px)]:flex-1">
               <div className="relative shrink-0">
                 <StorySpeakerPortrait
                   speakerId={
@@ -757,7 +757,7 @@ function RivalSeatPanel({
                   speakerName={seat.shortName}
                   size="xs"
                   tone="amber"
-                  className="!h-6 !w-6 sm:!h-10 sm:!w-10 [@media(max-height:480px)]:!h-5 [@media(max-height:480px)]:!w-5"
+                  className="!h-6 !w-6 sm:!h-10 sm:!w-10 [@media(min-height:381px)_and_(max-height:480px)]:!h-5 [@media(min-height:381px)_and_(max-height:480px)]:!w-5 [@media(max-height:380px)]:!h-[18px] [@media(max-height:380px)]:!w-[18px]"
                 />
                 {seat.eliminated && (
                   <span
@@ -768,19 +768,19 @@ function RivalSeatPanel({
                   </span>
                 )}
               </div>
-              <span className="min-w-0 flex-1 text-[10.5px] sm:text-xs font-extrabold leading-tight text-amber-100 whitespace-nowrap truncate">
+              <span className="min-w-0 flex-1 text-[10.5px] sm:text-xs [@media(max-height:380px)]:text-[10px] font-extrabold leading-tight text-amber-100 whitespace-nowrap truncate">
                 {seat.shortName}
               </span>
               {isTurn && !seat.eliminated && (
-                <span className="hidden [@media(max-height:480px)]:inline-block shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[9px] font-black leading-none whitespace-nowrap">
+                <span className="hidden [@media(min-height:381px)_and_(max-height:480px)]:inline-block shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[9px] font-black leading-none whitespace-nowrap">
                   思考中…
                 </span>
               )}
             </div>
 
-            {/* Row 2: Full-Width Compact Stats Strip */}
-            <div className="mt-1 [@media(max-height:480px)]:mt-0.5 flex items-center justify-between gap-1 text-[10px] whitespace-nowrap">
-              <div className="flex items-center gap-1 min-w-0">
+            {/* Row 2: Full-Width Compact Stats Strip (inline right-aligned at <=380px) */}
+            <div className="mt-1 [@media(min-height:381px)_and_(max-height:480px)]:mt-0.5 [@media(max-height:380px)]:mt-0 [@media(max-height:380px)]:shrink-0 flex items-center justify-between gap-1 text-[10px] [@media(max-height:380px)]:text-[9.5px] whitespace-nowrap">
+              <div className="flex items-center gap-1 [@media(max-height:380px)]:gap-0.5 min-w-0">
                 {seat.eliminated ? (
                   <span className="text-rose-300 font-bold whitespace-nowrap">已出局</span>
                 ) : seat.hand.length === 0 ? (
@@ -818,7 +818,7 @@ function RivalSeatPanel({
                 思考中…
               </div>
             )}
-          </>
+          </div>
         ) : (
           <div className="flex items-center gap-1.5">
             {/* Avatar */}
@@ -2386,7 +2386,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Single-Line Header Bar */}
-        <div className="px-modal-head relative z-20 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:py-0.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head relative z-20 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(min-height:381px)_and_(max-height:480px)]:py-0.5 [@media(max-height:380px)]:!py-0 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex items-center gap-2 min-w-0">
             <PixelArcadeCartridgeIcon id="liarsBar" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
@@ -2425,17 +2425,17 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               }}
               aria-label="查看牌桌规则"
               aria-pressed={showRules}
-              className={`px-btn px-btn-icon ${showRules ? 'px-btn-accent' : ''}`}
+              className={`px-btn px-btn-icon [@media(max-height:380px)]:!h-6 [@media(max-height:380px)]:!w-6 [@media(max-height:380px)]:!min-h-0 ${showRules ? 'px-btn-accent' : ''}`}
               title="查看牌桌规则"
             >
-              <HelpCircle className="w-4 h-4" />
+              <HelpCircle className="w-4 h-4 [@media(max-height:380px)]:w-3.5 [@media(max-height:380px)]:h-3.5" />
             </button>
 
             {phase !== 'lobby' && (
               <button
                 type="button"
                 onClick={handleBackToLobby}
-                className="px-btn text-xs whitespace-nowrap max-sm:!px-1.5 max-sm:text-[11px]"
+                className="px-btn text-xs whitespace-nowrap max-sm:!px-1.5 max-sm:text-[11px] [@media(max-height:380px)]:!h-6 [@media(max-height:380px)]:!min-h-0 [@media(max-height:380px)]:!py-0"
                 title="返回大厅选桌"
               >
                 大厅
@@ -2445,10 +2445,10 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             <button
               type="button"
               onClick={handleRequestClose}
-              className="px-close"
+              className="px-close [@media(max-height:380px)]:!h-6 [@media(max-height:380px)]:!w-6 [@media(max-height:380px)]:!min-h-0"
               aria-label="关闭酒馆"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 [@media(max-height:380px)]:w-3.5 [@media(max-height:380px)]:h-3.5" />
             </button>
           </div>
         </div>
@@ -2718,7 +2718,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             </div>
           ) : (
             /* ========================= ACTIVE TAVERN TABLE ========================= */
-            <div className="p-2 [@media(max-height:480px)]:p-1 [@media(max-height:480px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:p-3.5 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5 min-h-full">
+            <div className="p-2 [@media(min-height:381px)_and_(max-height:480px)]:p-1 [@media(min-height:381px)_and_(max-height:480px)]:gap-1 [@media(max-height:380px)]:p-0.5 [@media(max-height:380px)]:gap-0.5 [[data-px-fullscreen=true]_&]:lg:p-3.5 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5 min-h-full">
               {/* Top Seat: Corgi (seat 2) on wide desktop; compact 3-seat rival strip below lg so entire table fits above the fold! */}
               <div className="hidden lg:flex justify-center shrink-0">
                 {seats[2] && (
@@ -2733,7 +2733,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               </div>
 
               {/* Compact 3-rival single row below lg (bubbles embed cleanly inside each card — zero seat overlap!) */}
-              <div className="grid lg:hidden grid-cols-3 gap-1.5 shrink-0">
+              <div className="grid lg:hidden grid-cols-3 gap-1.5 [@media(max-height:380px)]:gap-1 shrink-0">
                 {[1, 2, 3].map((idx) =>
                   seats[idx] ? (
                     <RivalSeatPanel
@@ -2765,7 +2765,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                 </div>
 
                 {/* CENTER CANDLELIT FELT TABLE */}
-                <div className="relative overflow-hidden border-[4px] [@media(max-height:480px)]:border-2 border-[#6b3c1e] bg-gradient-to-b from-[#173f2d] via-[#123324] to-[#0d241a] p-1.5 sm:p-2 [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-3.5 w-full h-full min-h-[112px] sm:min-h-[144px] [@media(max-height:480px)]:min-h-0 flex flex-col items-center justify-between gap-1 [@media(max-height:480px)]:gap-0.5 shadow-[inset_0_0_0_2px_#2a170b,4px_4px_0_rgba(0,0,0,0.65)]">
+                <div className="relative overflow-hidden border-[4px] [@media(max-height:480px)]:border-2 border-[#6b3c1e] bg-gradient-to-b from-[#173f2d] via-[#123324] to-[#0d241a] p-1.5 sm:p-2 [@media(min-height:381px)_and_(max-height:480px)]:p-1 [@media(max-height:380px)]:p-0.5 [[data-px-fullscreen=true]_&]:lg:p-3.5 w-full h-full min-h-[112px] sm:min-h-[144px] [@media(max-height:480px)]:min-h-0 flex flex-col items-center justify-between gap-1 [@media(max-height:480px)]:gap-0.5 shadow-[inset_0_0_0_2px_#2a170b,4px_4px_0_rgba(0,0,0,0.65)]">
                   {/* Decorative Inner Gold Trim */}
                   <div className="pointer-events-none absolute inset-1.5 [@media(max-height:480px)]:inset-0.5 border-2 border-amber-400/25" />
 
@@ -2774,9 +2774,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   <PixelCandle className="hidden sm:block [@media(max-height:480px)]:!hidden pointer-events-none absolute top-1 right-1.5 scale-75 opacity-85" />
 
                   {/* Top Plaque: Round + Remaining Cards Cue + Target Card + Pot */}
-                  <div className="relative z-10 shrink-0 w-full flex flex-wrap items-center justify-between gap-1 sm:gap-1.5 px-1.5 sm:px-5 [@media(max-height:480px)]:px-1">
+                  <div className="relative z-10 shrink-0 w-full flex flex-wrap items-center justify-between gap-1 sm:gap-1.5 px-1.5 sm:px-5 [@media(max-height:480px)]:px-1 [@media(max-height:380px)]:py-0">
                     <div
-                      className={`px-plate inline-flex items-center gap-1.5 text-[11px] tabular-nums whitespace-nowrap ${
+                      className={`px-plate inline-flex items-center gap-1.5 text-[11px] [@media(max-height:380px)]:!py-0 [@media(max-height:380px)]:text-[10px] tabular-nums whitespace-nowrap ${
                         overMaxTruthAlert ? 'text-rose-200 border-rose-400/70' : 'text-amber-200'
                       }`}
                       title="本轮20张牌中含6张目标牌+2张王牌（真牌上限8张）"
@@ -2795,7 +2795,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
                     {/* Prominent Target Rank Banner */}
                     <div
-                      className="flex items-center gap-1.5 px-2.5 py-0.5 border-2 shadow-[3px_3px_0_rgba(0,0,0,0.65)] shrink-0"
+                      className="flex items-center gap-1.5 px-2.5 py-0.5 [@media(max-height:380px)]:px-1.5 [@media(max-height:380px)]:py-0 border-2 shadow-[3px_3px_0_rgba(0,0,0,0.65)] shrink-0"
                       style={{
                         background: targetMeta.bg,
                         borderColor: targetMeta.border,
@@ -2815,7 +2815,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                       </div>
                     </div>
 
-                    <div className="px-plate inline-flex items-center gap-1 text-[11px] text-emerald-300 whitespace-nowrap">
+                    <div className="px-plate inline-flex items-center gap-1 text-[11px] [@media(max-height:380px)]:!py-0 [@media(max-height:380px)]:text-[10px] text-emerald-300 whitespace-nowrap">
                       <PixelUiIcon name="trophy" size={12} />
                       <span>奖池 {isFreePractice ? '0' : activeTable.winReward}</span>
                       <PixelUiIcon name="honey" size={11} />
@@ -2823,7 +2823,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Center Stage: Round Intro / Table Pile / Reveal / Roulette / Match Over */}
-                  <div className="relative z-10 min-h-0 flex-1 w-full flex flex-col items-center justify-center py-0.5">
+                  <div className="relative z-10 min-h-0 flex-1 w-full flex flex-col items-center justify-center py-0.5 [@media(max-height:380px)]:py-0">
                     {phase === 'round_intro' && (
                       <div className="flex flex-col items-center gap-1.5 liars-pop-in">
                         <div className="flex h-10 w-10 items-center justify-center border-2 border-[#1c1018] bg-[#381c10] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -2842,25 +2842,25 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                     )}
 
                     {phase === 'playing' && (
-                      <div className="flex flex-col items-center gap-2">
+                      <div className="flex flex-col [@media(max-height:380px)]:flex-row items-center gap-2 [@media(max-height:380px)]:gap-1.5">
                         {lastPlay && lastActor ? (
                           <>
-                            <div className="text-xs font-bold text-amber-200 bg-[#0b1b14] px-3 py-0.5 border-2 border-amber-500/50">
+                            <div className="text-xs [@media(max-height:380px)]:text-[10.5px] font-bold text-amber-200 bg-[#0b1b14] px-3 py-0.5 [@media(max-height:380px)]:px-2 border-2 border-amber-500/50">
                               {lastActor.shortName} 扣下了{' '}
                               <span className="text-amber-300 font-black">
                                 {lastPlay.claimedCount} 张『{targetRank}』
                               </span>
                             </div>
-                            <div className="flex items-center justify-center gap-2 liars-pop-in">
+                            <div className="flex items-center justify-center gap-2 [@media(max-height:380px)]:gap-1 liars-pop-in">
                               {lastPlay.cards.map((c) => (
                                 <TavernPlayingCard key={c.id} faceDown size="md" />
                               ))}
                             </div>
                           </>
                         ) : (
-                          <div className="flex flex-col items-center gap-1 text-amber-200/75">
-                            <div className="w-13 h-18 [@media(max-height:480px)]:w-10 [@media(max-height:480px)]:h-12 border-2 border-dashed border-amber-400/45 flex items-center justify-center bg-black/25">
-                              <PixelUiIcon name="sparkle" size={20} />
+                          <div className="flex flex-col [@media(max-height:380px)]:flex-row items-center gap-1 [@media(max-height:380px)]:gap-1.5 text-amber-200/75">
+                            <div className="w-13 h-18 [@media(min-height:381px)_and_(max-height:480px)]:w-10 [@media(min-height:381px)_and_(max-height:480px)]:h-12 [@media(max-height:380px)]:w-7 [@media(max-height:380px)]:h-9 border-2 border-dashed border-amber-400/45 flex items-center justify-center bg-black/25">
+                              <PixelUiIcon name="sparkle" size={20} className="[@media(max-height:380px)]:!h-3.5 [@media(max-height:380px)]:!w-3.5" />
                             </div>
                             <span className="text-xs [@media(max-height:480px)]:text-[10px] font-semibold">
                               牌桌空置，等待先手扣牌…
@@ -3028,7 +3028,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Bottom Live Tavern Narration Strip */}
-                  <div className="relative z-10 shrink-0 w-full bg-[#0a1912] border-2 border-amber-500/40 px-2.5 py-1 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 text-center text-[11px] [@media(max-height:480px)]:text-[10px] font-semibold leading-snug [@media(max-height:480px)]:leading-tight [@media(max-height:480px)]:truncate text-amber-100">
+                  <div className="relative z-10 shrink-0 w-full bg-[#0a1912] border-2 border-amber-500/40 px-2.5 py-1 [@media(max-height:480px)]:px-1.5 [@media(min-height:381px)_and_(max-height:480px)]:py-0.5 [@media(max-height:380px)]:!py-0 text-center text-[11px] [@media(min-height:381px)_and_(max-height:480px)]:text-[10px] [@media(max-height:380px)]:text-[9.5px] font-semibold leading-snug [@media(max-height:480px)]:leading-tight [@media(max-height:480px)]:truncate text-amber-100">
                     {tableNotice}
                   </div>
                 </div>
@@ -3111,15 +3111,15 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               {/* ========================= PLAYER HAND & CONTROLS ========================= */}
               {playerSeat && (
                 <div
-                  className={`relative shrink-0 border-2 px-2 py-1 sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2.5 transition-all duration-200 ${
+                  className={`relative shrink-0 border-2 px-2 py-1 sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:px-1.5 [@media(min-height:381px)_and_(max-height:480px)]:py-1 [@media(max-height:380px)]:py-0.5 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2.5 transition-all duration-200 ${
                     isPlayerTurn
                       ? 'border-amber-400 bg-gradient-to-b from-[#341c10] to-[#221109] shadow-[4px_4px_0_rgba(0,0,0,0.65)]'
                       : 'border-amber-900/80 bg-[#1e100a]'
                   }`}
                 >
                   {/* Player Header Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2 mb-0.5 sm:mb-1 [@media(max-height:480px)]:mb-0.5 [[data-px-fullscreen=true]_&]:lg:mb-2">
-                    <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className="flex flex-wrap [@media(max-height:380px)]:flex-nowrap items-center justify-between gap-1 sm:gap-2 mb-0.5 sm:mb-1 [@media(min-height:381px)_and_(max-height:480px)]:mb-0.5 [@media(max-height:380px)]:mb-0 [[data-px-fullscreen=true]_&]:lg:mb-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <StorySpeakerPortrait
                         speakerId={resolvePlayerPortraitSpeakerId(character.species)}
                         speakerName={playerSeat.shortName}
@@ -3127,27 +3127,43 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         tone="amber"
                         className="!h-6 !w-6 sm:!h-10 sm:!w-10 [@media(max-height:480px)]:!h-5 [@media(max-height:480px)]:!w-5"
                       />
-                      <div>
-                        <div className="flex items-center gap-1.5 sm:gap-2">
-                          <span className="text-xs sm:text-sm font-black text-amber-100">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                          <span className="text-xs sm:text-sm font-black text-amber-100 whitespace-nowrap shrink-0">
                             {playerSeat.shortName}（你）
                           </span>
                           {isPlayerTurn && (
-                            <span className="px-1.5 sm:px-2 py-0.5 border border-[#281308] bg-amber-400 text-[#281308] text-[10px] font-black whitespace-nowrap">
+                            <span className="px-1.5 sm:px-2 py-0.5 border border-[#281308] bg-amber-400 text-[#281308] text-[10px] font-black whitespace-nowrap shrink-0">
                               轮到你行动！
                             </span>
                           )}
                           {playerSeat.hand.length === 0 && !playerSeat.eliminated && phase === 'playing' && (
-                            <span className="px-2 py-0.5 bg-emerald-950 border border-emerald-400/60 text-emerald-300 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 bg-emerald-950 border border-emerald-400/60 text-emerald-300 text-[10px] font-bold whitespace-nowrap shrink-0">
                               ✦ 手牌已出完（本轮安全）
                             </span>
                           )}
+                          {playerMustChallenge ? (
+                            <span className="hidden [@media(max-height:380px)]:inline-flex items-center gap-0.5 text-[9.5px] font-bold text-rose-300 truncate min-w-0">
+                              <PixelUiIcon name="warning" size={10} />
+                              <span className="truncate">请直接抓谎！</span>
+                            </span>
+                          ) : isPlayerTurn && selectedCards.length > 0 ? (
+                            <span
+                              className={`hidden [@media(max-height:380px)]:inline-block text-[9.5px] font-bold truncate min-w-0 ${
+                                selectedPlayIsBluff ? 'text-orange-300' : 'text-emerald-300'
+                              }`}
+                            >
+                              {selectedPlayIsBluff
+                                ? `◆ 选${selectedCards.length}张(含虚牌)`
+                                : `✓ 选${selectedCards.length}张(真牌)`}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                     </div>
 
                     {/* Player's 6-Chamber Roulette Status */}
-                    <div className="flex items-center gap-2 text-[11px] sm:text-xs">
+                    <div className="flex items-center gap-2 text-[11px] sm:text-xs shrink-0">
                       {playerSeat.bubble && (
                         <span className="hidden sm:inline-block px-2 py-0.5 bg-amber-950 border border-amber-500/60 text-amber-200 font-semibold">
                           {playerSeat.bubble}
@@ -3174,7 +3190,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   {/* Player Cards + Action Buttons */}
                   <div className="flex flex-col sm:flex-row [@media(max-height:480px)_and_(min-width:480px)]:flex-row items-center justify-between gap-1.5 sm:gap-2 [@media(max-height:480px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:gap-3">
                     {/* Hand Cards (single horizontal row on 640px+ so 5th card never wraps & clips CTA buttons!) */}
-                    <div className="flex items-end justify-center flex-wrap sm:flex-nowrap [@media(max-height:480px)_and_(min-width:480px)]:flex-nowrap gap-1 sm:gap-1.5 min-h-[68px] sm:min-h-[82px] [@media(max-height:480px)]:min-h-[52px] [[data-px-fullscreen=true]_&]:lg:min-h-[112px] pt-0.5 sm:pt-1 [@media(max-height:480px)]:pt-0">
+                    <div className="flex items-end justify-center flex-wrap sm:flex-nowrap [@media(max-height:480px)_and_(min-width:480px)]:flex-nowrap gap-1 sm:gap-1.5 min-h-[68px] sm:min-h-[82px] [@media(min-height:381px)_and_(max-height:480px)]:min-h-[52px] [@media(max-height:380px)]:min-h-[46px] [[data-px-fullscreen=true]_&]:lg:min-h-[112px] pt-0.5 sm:pt-1 [@media(max-height:480px)]:pt-0">
                       {playerSeat.hand.length > 0 ? (
                         playerSeat.hand.map((card) => (
                           <TavernPlayingCard
@@ -3198,15 +3214,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                     </div>
 
                     {/* Action Controls */}
-                    <div className="w-full sm:w-[244px] md:w-[280px] [@media(max-height:480px)_and_(min-width:480px)]:w-[168px] flex flex-col gap-1 shrink-0">
-                      {/* Hint for selected cards */}
-                      <div
-                        className={`text-[11px] [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight text-center min-h-[16px] [@media(max-height:480px)]:min-h-0 ${
-                          !playerMustChallenge && !(isPlayerTurn && selectedCards.length > 0)
-                            ? '[@media(max-height:380px)]:hidden'
-                            : ''
-                        }`}
-                      >
+                    <div className="w-full sm:w-[244px] md:w-[280px] [@media(max-height:480px)_and_(min-width:480px)]:w-[168px] flex flex-col gap-1 [@media(max-height:380px)]:gap-0.5 shrink-0">
+                      {/* Hint for selected cards (inline in header at <=380px so selecting adds 0px height) */}
+                      <div className="text-[11px] [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight text-center min-h-[16px] [@media(max-height:480px)]:min-h-0 [@media(max-height:380px)]:hidden">
                         {playerMustChallenge ? (
                           <span className="inline-flex items-center gap-1 text-rose-300 font-bold">
                             <PixelUiIcon name="warning" size={12} />
@@ -3234,13 +3244,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-1 [@media(max-height:480px)_and_(min-width:480px)]:flex [@media(max-height:480px)_and_(min-width:480px)]:flex-col [@media(max-height:480px)]:gap-1">
+                      <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-1 [@media(max-height:480px)_and_(min-width:480px)]:flex [@media(max-height:480px)_and_(min-width:480px)]:flex-col [@media(min-height:381px)_and_(max-height:480px)]:gap-1 [@media(max-height:380px)]:gap-0.5">
                         {/* Play Face-down Button */}
                         <button
                           type="button"
                           disabled={!isPlayerTurn || playerMustChallenge || selectedCards.length === 0}
                           onClick={handlePlayerPlay}
-                          className={`w-full py-1.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px] [[data-px-fullscreen=true]_&]:lg:py-2 px-2 sm:px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                          className={`w-full py-1.5 [@media(min-height:381px)_and_(max-height:480px)]:py-1 [@media(min-height:381px)_and_(max-height:480px)]:text-[11px] [@media(max-height:380px)]:py-0.5 [@media(max-height:380px)]:text-[10.5px] [@media(max-height:380px)]:leading-tight [[data-px-fullscreen=true]_&]:lg:py-2 px-2 sm:px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
                             isPlayerTurn && !playerMustChallenge && selectedCards.length > 0
                               ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5 cursor-pointer'
                               : 'bg-stone-800 text-stone-400 border-stone-700 cursor-not-allowed'
@@ -3260,7 +3270,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           type="button"
                           disabled={!canPlayerChallenge}
                           onClick={handlePlayerChallenge}
-                          className={`w-full py-1.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px] [[data-px-fullscreen=true]_&]:lg:py-2 px-2 sm:px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                          className={`w-full py-1.5 [@media(min-height:381px)_and_(max-height:480px)]:py-1 [@media(min-height:381px)_and_(max-height:480px)]:text-[11px] [@media(max-height:380px)]:py-0.5 [@media(max-height:380px)]:text-[10.5px] [@media(max-height:380px)]:leading-tight [[data-px-fullscreen=true]_&]:lg:py-2 px-2 sm:px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
                             canPlayerChallenge
                               ? `bg-gradient-to-b from-rose-500 to-red-700 hover:from-rose-400 hover:to-red-600 text-white border-rose-300/80 shadow-[0_3px_0_#4c0519] active:translate-y-0.5 cursor-pointer ${
                                   playerMustChallenge ? 'ring-2 ring-rose-300' : ''

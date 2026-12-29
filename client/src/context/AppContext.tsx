@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import { api } from '../lib/api';
+import { api, isAbortError } from '../lib/api';
 import { EDITION } from '../lib/editionConfig';
 import type { AuthState, SiteSettings } from '../types';
 
@@ -14,8 +14,8 @@ interface AppContextValue {
   auth: AuthState;
   darkMode: boolean;
   toggleDarkMode: () => void;
-  refreshSettings: () => Promise<void>;
-  refreshAuth: () => Promise<void>;
+  refreshSettings: (signal?: AbortSignal) => Promise<void>;
+  refreshAuth: (signal?: AbortSignal) => Promise<void>;
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
   registerNavigationGuard: (fn: (() => boolean) | null) => void;
   canNavigateAway: () => boolean;
@@ -82,22 +82,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [darkMode]);
 
-  const refreshSettings = useCallback(async () => {
+  const refreshSettings = useCallback(async (signal?: AbortSignal) => {
     if (EDITION.isPureGame) return;
     const seq = ++settingsSeqRef.current;
     try {
-      const data = await api.getSettings();
-      if (!mountedRef.current || seq !== settingsSeqRef.current) return;
+      const data = await api.getSettings({ signal });
+      if (!mountedRef.current || signal?.aborted || seq !== settingsSeqRef.current) return;
       setSettings(data);
       if (EDITION.isWeb) {
         document.title = data.site_title || '个人知识库';
       }
-    } catch {
+    } catch (err: unknown) {
+      if (isAbortError(err) || signal?.aborted) return;
       // Ignore initial load errors
     }
   }, []);
 
-  const refreshAuth = useCallback(async () => {
+  const refreshAuth = useCallback(async (signal?: AbortSignal) => {
     const seq = ++authSeqRef.current;
     if (EDITION.isPureGame) {
       if (mountedRef.current) {
@@ -106,11 +107,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const data = await api.getAuth();
-      if (!mountedRef.current || seq !== authSeqRef.current) return;
+      const data = await api.getAuth({ signal });
+      if (!mountedRef.current || signal?.aborted || seq !== authSeqRef.current) return;
       setAuth({ ...data, loading: false });
-    } catch {
-      if (!mountedRef.current || seq !== authSeqRef.current) return;
+    } catch (err: unknown) {
+      if (
+        isAbortError(err) ||
+        signal?.aborted ||
+        !mountedRef.current ||
+        seq !== authSeqRef.current
+      ) {
+        return;
+      }
       setAuth({ authenticated: false, isDefaultPassword: false, loading: false });
     }
   }, []);
@@ -120,8 +128,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAuth((prev) => (prev.loading ? { ...prev, loading: false } : prev));
       return;
     }
-    refreshAuth();
-    refreshSettings();
+    const controller = new AbortController();
+    void refreshAuth(controller.signal);
+    void refreshSettings(controller.signal);
+    return () => {
+      controller.abort();
+    };
   }, [refreshAuth, refreshSettings]);
 
   const notify = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {

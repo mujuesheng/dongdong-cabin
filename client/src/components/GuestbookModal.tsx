@@ -9,8 +9,9 @@ import {
 } from 'react';
 import {
   api,
-  ApiError,
   isAbortError,
+  isBackendOfflineFallbackActive,
+  isBackendUnreachableError,
   IS_STATIC_MODE,
   STARTER_GUESTBOOK_ENTRIES,
   type CreateGuestbookPayload,
@@ -123,29 +124,6 @@ function createLocalGuestbookEntry(
     likes: 0,
     created_at: formatLocalTimestamp(),
   };
-}
-
-function isOfflineOrUnreachable(err: unknown): boolean {
-  if (err instanceof ApiError) {
-    // 4xx validation / rate-limit / auth errors are real server responses — never treat as offline
-    if (err.status >= 400 && err.status < 500) {
-      return err.status === 404 && !err.isJson;
-    }
-    if (
-      !err.isJson &&
-      (err.status === 200 || err.status === 502 || err.status === 503 || err.status === 504)
-    ) {
-      return true;
-    }
-    return false;
-  }
-  if (err instanceof TypeError) {
-    return true;
-  }
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return true;
-  }
-  return false;
 }
 
 interface PaperTheme {
@@ -568,7 +546,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     try {
       const data = await api.getGuestbook({ signal: controller.signal });
       if (!isMountedRef.current || seq !== fetchSeqRef.current) return;
-      offlineFallbackRef.current = false;
+      offlineFallbackRef.current = isBackendOfflineFallbackActive();
       const valid = Array.isArray(data) ? data.filter(isValidGuestbookEntry) : [];
       entriesRef.current = valid;
       setEntries(valid);
@@ -581,7 +559,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       ) {
         return;
       }
-      if (isOfflineOrUnreachable(err)) {
+      if (isBackendUnreachableError(err)) {
         offlineFallbackRef.current = true;
         const localList = loadLocalGuestbookEntries();
         entriesRef.current = localList;
@@ -777,11 +755,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         setSubmitError('服务器返回的数据格式异常，请稍后重试');
         return;
       }
-      offlineFallbackRef.current = false;
+      offlineFallbackRef.current = isBackendOfflineFallbackActive();
       commitCreated(created, false);
     } catch (err: unknown) {
       if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
-      if (!IS_STATIC_MODE && isOfflineOrUnreachable(err)) {
+      if (!IS_STATIC_MODE && isBackendUnreachableError(err)) {
         offlineFallbackRef.current = true;
         const localCurrent =
           entriesRef.current.length > 0 ? entriesRef.current : loadLocalGuestbookEntries();
@@ -842,7 +820,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     try {
       const updated = await api.likeGuestbook(entryId);
       if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
-      offlineFallbackRef.current = false;
+      offlineFallbackRef.current = isBackendOfflineFallbackActive();
       if (isValidGuestbookEntry(updated)) {
         const syncedEntries = entriesRef.current.map((item) =>
           item.id === entryId ? updated : item
@@ -853,7 +831,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       persistLiked();
     } catch (err: unknown) {
       if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
-      if (isOfflineOrUnreachable(err) || offlineFallbackRef.current) {
+      if (isBackendUnreachableError(err) || offlineFallbackRef.current || isBackendOfflineFallbackActive()) {
         offlineFallbackRef.current = true;
         saveLocalGuestbookEntries(entriesRef.current);
         persistLiked();

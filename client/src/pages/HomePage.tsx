@@ -111,16 +111,21 @@ export function HomePage() {
   }, [query]);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([api.getCategories({ publicOnly: true }), api.getTags({ publicOnly: true })])
+    const controller = new AbortController();
+    Promise.all([
+      api.getCategories({ publicOnly: true, signal: controller.signal }),
+      api.getTags({ publicOnly: true, signal: controller.signal }),
+    ])
       .then(([cats, tagList]) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setCategories(cats);
         setTags(tagList);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || isAbortError(err)) return;
+      });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [reloadTick]);
 

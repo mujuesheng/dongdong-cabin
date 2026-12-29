@@ -65,12 +65,15 @@ export const WEAPON_SORT_OPTIONS: readonly { id: WeaponSortMode; label: string }
   { id: 'rarity', label: '按稀有度' },
 ] as const;
 
-const RARITY_RANK: Record<WeaponRarity, number> = {
-  common: 0,
-  fine: 1,
-  epic: 2,
-  legendary: 3,
-};
+const RARITY_RANK: Record<WeaponRarity, number> = Object.assign(
+  Object.create(null),
+  {
+    common: 0,
+    fine: 1,
+    epic: 2,
+    legendary: 3,
+  }
+);
 
 type QuirkKey =
   | 'cameraFlash'
@@ -131,7 +134,9 @@ const BEHAVIOR_TAG_MAP: Record<WeaponBehavior, string> = {
 };
 
 function getRarityRank(rarity: WeaponRarity): number {
-  return RARITY_RANK[rarity] ?? 0;
+  return Object.prototype.hasOwnProperty.call(RARITY_RANK, rarity)
+    ? RARITY_RANK[rarity]
+    : 0;
 }
 
 /** Matches getWarriorRarityRangeMult in furryWeapons.ts (1x / 1.5x / 2x / 2.5x). */

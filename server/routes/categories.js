@@ -5,6 +5,69 @@ import { parsePositiveInt, parseSafeSortOrder } from '../utils.js';
 
 const router = Router();
 
+const MAX_CATEGORY_NAME_LEN = 100;
+const MAX_CATEGORY_SLUG_LEN = 100;
+const MAX_CATEGORY_DESC_LEN = 500;
+const MAX_CATEGORY_META_LEN = 64;
+
+function isUniqueConstraintError(err) {
+  return Boolean(
+    err &&
+      (err.errcode === 2067 ||
+        err.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+        String(err.message || '').includes('UNIQUE'))
+  );
+}
+
+function validateCategoryFields(body) {
+  const { name, description = '', slug, icon, color } = body || {};
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    return '分类名称不能为空';
+  }
+  if (name.trim().length > MAX_CATEGORY_NAME_LEN) {
+    return `分类名称不能超过 ${MAX_CATEGORY_NAME_LEN} 个字符`;
+  }
+  if (typeof description !== 'string') {
+    return '分类描述格式无效';
+  }
+  if (description.trim().length > MAX_CATEGORY_DESC_LEN) {
+    return `分类描述不能超过 ${MAX_CATEGORY_DESC_LEN} 个字符`;
+  }
+  if (slug !== undefined && slug !== null) {
+    if (typeof slug !== 'string' || slug.trim().length > MAX_CATEGORY_SLUG_LEN) {
+      return `分类标识不能超过 ${MAX_CATEGORY_SLUG_LEN} 个字符`;
+    }
+  }
+  if (icon !== undefined && icon !== null) {
+    if (typeof icon !== 'string' || icon.trim().length > MAX_CATEGORY_META_LEN) {
+      return `分类图标不能超过 ${MAX_CATEGORY_META_LEN} 个字符`;
+    }
+  }
+  if (color !== undefined && color !== null) {
+    if (typeof color !== 'string' || color.trim().length > MAX_CATEGORY_META_LEN) {
+      return `分类颜色不能超过 ${MAX_CATEGORY_META_LEN} 个字符`;
+    }
+  }
+  return null;
+}
+
+function getCategoryWithCounts(id) {
+  return db
+    .prepare(`
+      SELECT
+        c.id,
+        c.name,
+        c.description,
+        c.sort_order,
+        c.created_at,
+        (SELECT COUNT(*) FROM notes n WHERE n.category_id = c.id) AS note_count,
+        (SELECT COUNT(*) FROM resources r WHERE r.category_id = c.id AND r.is_inline_asset = 0) AS resource_count
+      FROM categories c
+      WHERE c.id = ?
+    `)
+    .get(id);
+}
+
 router.get('/', (req, res) => {
   const showPrivate = isAdminRequest(req) && req.query.publicOnly !== '1';
   const noteCond = showPrivate ? '1=1' : 'n.is_published = 1';
@@ -32,20 +95,18 @@ router.get('/', (req, res) => {
 
 router.post('/', requireAdmin, (req, res) => {
   const { name, description = '', sort_order = 0 } = req.body || {};
-  if (!name || typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: '分类名称不能为空' });
-  }
-  if (typeof description !== 'string') {
-    return res.status(400).json({ error: '分类描述格式无效' });
+  const validationError = validateCategoryFields(req.body);
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
   }
   try {
     const result = db
       .prepare('INSERT INTO categories (name, description, sort_order) VALUES (?, ?, ?)')
       .run(name.trim(), description.trim(), parseSafeSortOrder(sort_order));
-    const created = db.prepare('SELECT * FROM categories WHERE id = ?').get(result.lastInsertRowid);
+    const created = getCategoryWithCounts(result.lastInsertRowid);
     return res.status(201).json(created);
   } catch (err) {
-    if (String(err.message).includes('UNIQUE')) {
+    if (isUniqueConstraintError(err)) {
       return res.status(409).json({ error: '该分类名称已存在' });
     }
     throw err;
@@ -58,11 +119,9 @@ router.put('/:id', requireAdmin, (req, res) => {
     return res.status(400).json({ error: '无效的分类编号' });
   }
   const { name, description = '', sort_order = 0 } = req.body || {};
-  if (!name || typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: '分类名称不能为空' });
-  }
-  if (typeof description !== 'string') {
-    return res.status(400).json({ error: '分类描述格式无效' });
+  const validationError = validateCategoryFields(req.body);
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
   }
   try {
     const result = db
@@ -71,10 +130,10 @@ router.put('/:id', requireAdmin, (req, res) => {
     if (result.changes === 0) {
       return res.status(404).json({ error: '分类不存在' });
     }
-    const updated = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+    const updated = getCategoryWithCounts(id);
     return res.json(updated);
   } catch (err) {
-    if (String(err.message).includes('UNIQUE')) {
+    if (isUniqueConstraintError(err)) {
       return res.status(409).json({ error: '该分类名称已存在' });
     }
     throw err;

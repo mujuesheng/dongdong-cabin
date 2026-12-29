@@ -421,17 +421,32 @@ function readonlyReject(): Promise<never> {
 
 export const staticApi = {
   // Auth (pure static mode: zero network calls)
-  getAuth: async (): Promise<Omit<AuthState, 'loading'>> => ({
-    authenticated: false,
-    isDefaultPassword: false,
-  }),
+  getAuth: async (
+    options?: AbortSignal | RequestSignalOptions
+  ): Promise<Omit<AuthState, 'loading'>> => {
+    const signal = resolveSignal(options);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    return {
+      authenticated: false,
+      isDefaultPassword: false,
+    };
+  },
   login: () => readonlyReject(),
   logout: async () => ({ ok: true }),
   changePassword: () => readonlyReject(),
 
   // Settings
-  getSettings: async (): Promise<SiteSettings> => {
-    const idx = await loadStaticIndex();
+  getSettings: async (options?: AbortSignal | RequestSignalOptions): Promise<SiteSettings> => {
+    const signal = resolveSignal(options);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    const idx = await awaitWithSignal(loadStaticIndex(), signal);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const localViews = Object.values(getLocalViewMap()).reduce((a, b) => a + b, 0);
     return {
       ...idx.settings,
@@ -444,8 +459,18 @@ export const staticApi = {
   updateSettings: () => readonlyReject(),
 
   // Categories
-  getCategories: async (): Promise<Category[]> => {
-    const idx = await loadStaticIndex();
+  getCategories: async (
+    opts?: { publicOnly?: boolean; signal?: AbortSignal },
+    options?: AbortSignal | RequestSignalOptions
+  ): Promise<Category[]> => {
+    const signal = resolveSignal(options) ?? opts?.signal;
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    const idx = await awaitWithSignal(loadStaticIndex(), signal);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     return Array.isArray(idx.categories) ? idx.categories.map((c) => ({ ...c })) : [];
   },
   createCategory: () => readonlyReject(),
@@ -453,8 +478,18 @@ export const staticApi = {
   deleteCategory: () => readonlyReject(),
 
   // Notes
-  getTags: async (): Promise<TagItem[]> => {
-    const idx = await loadStaticIndex();
+  getTags: async (
+    opts?: { publicOnly?: boolean; signal?: AbortSignal },
+    options?: AbortSignal | RequestSignalOptions
+  ): Promise<TagItem[]> => {
+    const signal = resolveSignal(options) ?? opts?.signal;
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    const idx = await awaitWithSignal(loadStaticIndex(), signal);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     return Array.isArray(idx.tags) ? idx.tags.map((t) => ({ ...t })) : [];
   },
   getNotes: async (
@@ -464,6 +499,9 @@ export const staticApi = {
     const signal = resolveSignal(options) ?? params.signal;
     if (signal?.aborted) {
       throw createAbortError();
+    }
+    if (params?.status === 'draft') {
+      return [];
     }
     const idx = await awaitWithSignal(loadStaticIndex(), signal);
     if (signal?.aborted) {

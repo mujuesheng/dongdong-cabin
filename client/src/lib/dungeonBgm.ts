@@ -18,7 +18,7 @@ import {
   STUDIO_DUNGEON_TRACKS,
   STUDIO_MUSIC_ATTRIBUTION,
 } from './studioMusicCatalog';
-import { IS_STATIC_MODE } from './api';
+import { IS_STATIC_MODE, isBackendOfflineFallbackActive } from './api';
 import { EDITION } from './editionConfig';
 import {
   resolveDungeonBiomeAmbient,
@@ -98,33 +98,15 @@ class DungeonBgmEngine {
   private tempoRampTimer: number | null = null;
   private bossPhaseListenerAttached = false;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
+  private customTrackDiscoveryAttempted = false;
+  private discoveryAbortController: AbortController | null = null;
+  private discoveryTimeoutId: number | null = null;
   private listeners = new Set<(info: ActiveBgmStatus) => void>();
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.loadPersistence();
       this.bindReloadAudioPrefsSync();
-
-      // Optional: discover user-dropped tracks in client/public/bgm/ (local server mode only)
-      if (!IS_STATIC_MODE) {
-        fetch('/api/bgm/list')
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (data && data.tracks && typeof data.tracks === 'object') {
-              this.customTrackMap = data.tracks as Record<string, string>;
-              if (this.desiredBiome && this.isRunning) {
-                const key = `${this.desiredBiome}_${this.desiredMood}`;
-                if (this.customTrackMap[key]) {
-                  const b = this.desiredBiome;
-                  const m = this.desiredMood;
-                  this.currentBiome = null;
-                  this.setTrack(b, m);
-                }
-              }
-            }
-          })
-          .catch(() => {});
-      }
     }
 
     this.player = new StudioAudioPlayer({
@@ -628,12 +610,80 @@ class DungeonBgmEngine {
     this.emit();
   }
 
+  private clearDiscoveryTimer(): void {
+    if (this.discoveryTimeoutId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.discoveryTimeoutId);
+    }
+    this.discoveryTimeoutId = null;
+  }
+
+  private abortCustomTrackDiscovery(): void {
+    this.clearDiscoveryTimer();
+    if (this.discoveryAbortController) {
+      this.discoveryAbortController.abort();
+      this.discoveryAbortController = null;
+    }
+  }
+
+  private ensureCustomTrackDiscovery(): void {
+    if (this.customTrackDiscoveryAttempted) return;
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    if (IS_STATIC_MODE || EDITION.isPureGame || isBackendOfflineFallbackActive()) {
+      this.customTrackDiscoveryAttempted = true;
+      return;
+    }
+    this.customTrackDiscoveryAttempted = true;
+
+    const controller = new AbortController();
+    this.discoveryAbortController = controller;
+    this.clearDiscoveryTimer();
+    this.discoveryTimeoutId = window.setTimeout(() => {
+      this.discoveryTimeoutId = null;
+      if (this.discoveryAbortController === controller) {
+        controller.abort();
+        this.discoveryAbortController = null;
+      }
+    }, 2500);
+
+    fetch('/api/bgm/list', { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) return null;
+        const contentType = r.headers.get('content-type') || '';
+        if (!contentType.toLowerCase().includes('application/json')) return null;
+        return r.json();
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (data && data.tracks && typeof data.tracks === 'object') {
+          this.customTrackMap = data.tracks as Record<string, string>;
+          if (this.desiredBiome && this.isRunning) {
+            const key = `${this.desiredBiome}_${this.desiredMood}`;
+            if (this.customTrackMap[key]) {
+              const b = this.desiredBiome;
+              const m = this.desiredMood;
+              this.currentBiome = null;
+              this.setTrack(b, m);
+            }
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (this.discoveryAbortController === controller) {
+          this.clearDiscoveryTimer();
+          this.discoveryAbortController = null;
+        }
+      });
+  }
+
   public setTrack(biome: BiomeBackdropStyle, mood: BgmMood, crossfadeSec = 0.85): void {
     this.desiredBiome = biome;
     this.desiredMood = mood;
 
     const studioTrack = STUDIO_DUNGEON_TRACKS[biome]?.[mood];
     if (!studioTrack) return;
+
+    this.ensureCustomTrackDiscovery();
 
     const key = `${biome}_${mood}`;
     if (this.isRunning && this.currentBiome === biome && this.currentMood === mood) {
@@ -695,6 +745,7 @@ class DungeonBgmEngine {
 
   public dispose(): void {
     this.externalMuted = false;
+    this.abortCustomTrackDiscovery();
     if (this.reloadAudioPrefsCleanup) {
       this.reloadAudioPrefsCleanup();
       this.reloadAudioPrefsCleanup = null;

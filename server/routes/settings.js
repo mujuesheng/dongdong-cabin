@@ -47,12 +47,37 @@ router.get('/', (req, res) => {
   res.json(buildSettingsResponse(isAdminRequest(req)));
 });
 
+const MAX_SETTING_VALUE_LEN = 2000;
+
 router.put('/', requireAdmin, (req, res) => {
   const allowed = ['site_title', 'site_subtitle', 'owner_name', 'footer_text'];
   const body = req.body || {};
+  const updates = [];
   for (const key of allowed) {
-    if (typeof body[key] === 'string') {
-      setSetting(key, body[key].trim());
+    if (body[key] === undefined || body[key] === null) continue;
+    if (typeof body[key] !== 'string') {
+      return res.status(400).json({ error: `设置项 ${key} 格式无效` });
+    }
+    const trimmed = body[key].trim();
+    if (trimmed.length > MAX_SETTING_VALUE_LEN) {
+      return res.status(400).json({ error: `设置项长度不能超过 ${MAX_SETTING_VALUE_LEN} 个字符` });
+    }
+    updates.push([key, trimmed]);
+  }
+  if (updates.length > 0) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const [key, value] of updates) {
+        setSetting(key, value);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Ignore rollback failure if transaction is already closed
+      }
+      throw err;
     }
   }
   res.json({

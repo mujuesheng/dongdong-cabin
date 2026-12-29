@@ -28,9 +28,27 @@ export const IS_STATIC_MODE =
   rawAppTarget === 'mobile-study' ||
   isNativeCapacitor;
 
+const BACKEND_OFFLINE_BREAKER_MS = 60_000;
+const UNREACHABLE_NON_JSON_STATUSES: ReadonlySet<number> = new Set([200, 404, 405, 500, 502, 503, 504]);
+
+let backendOfflineUntil = 0;
+let lastKnownAuthenticated = false;
+
+export function isBackendOfflineFallbackActive(): boolean {
+  return Date.now() < backendOfflineUntil;
+}
+
+export function markBackendOffline(durationMs: number = BACKEND_OFFLINE_BREAKER_MS): void {
+  backendOfflineUntil = Date.now() + durationMs;
+}
+
+export function clearBackendOffline(): void {
+  backendOfflineUntil = 0;
+}
+
 export function getNoteDownloadUrl(noteId: number | string): string {
   const safeId = parsePositiveNoteId(noteId);
-  if (IS_STATIC_MODE) {
+  if (IS_STATIC_MODE || isBackendOfflineFallbackActive()) {
     return resolveStaticAssetUrl(`static-data/notes/${safeId}.md`);
   }
   return `/api/notes/${safeId}/download`;
@@ -66,6 +84,48 @@ export function isAbortError(err: unknown): boolean {
       err.name === 'AbortError') ||
     (err instanceof Error && err.name === 'AbortError')
   );
+}
+
+export function isBackendUnreachableError(err: unknown): boolean {
+  if (isAbortError(err)) return false;
+  if (err instanceof ApiError) {
+    return !err.isJson && UNREACHABLE_NON_JSON_STATUSES.has(err.status);
+  }
+  if (err instanceof TypeError) return true;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return false;
+}
+
+async function withStaticFallback<T>(
+  liveFn: () => Promise<T>,
+  staticFn: () => Promise<T>
+): Promise<T> {
+  if (isBackendOfflineFallbackActive()) {
+    try {
+      return await staticFn();
+    } catch (staticErr) {
+      if (isAbortError(staticErr) || (staticErr instanceof ApiError && staticErr.isJson)) {
+        throw staticErr;
+      }
+      return await liveFn();
+    }
+  }
+  try {
+    return await liveFn();
+  } catch (err) {
+    if (!isBackendUnreachableError(err)) {
+      throw err;
+    }
+    markBackendOffline();
+    try {
+      return await staticFn();
+    } catch (staticErr) {
+      if (isAbortError(staticErr) || (staticErr instanceof ApiError && staticErr.isJson)) {
+        throw staticErr;
+      }
+      throw err;
+    }
+  }
 }
 
 export interface RequestSignalOptions {
@@ -109,6 +169,7 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   }
 
   if (res.status === 204) {
+    clearBackendOffline();
     return undefined as T;
   }
 
@@ -118,18 +179,47 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   } catch {
     throw new ApiError('服务器返回了无效的 JSON 响应', res.status, false);
   }
+  clearBackendOffline();
   return data as T;
 }
 
 const serverApi = {
   // Auth
-  getAuth: () => request<Omit<AuthState, 'loading'>>('/api/auth/me'),
-  login: (password: string) =>
-    request<Omit<AuthState, 'loading'>>('/api/auth/login', {
+  getAuth: async (
+    options?: AbortSignal | RequestSignalOptions
+  ): Promise<Omit<AuthState, 'loading'>> => {
+    const signal = resolveSignal(options);
+    if (isBackendOfflineFallbackActive()) {
+      lastKnownAuthenticated = false;
+      return staticApi.getAuth(signal);
+    }
+    try {
+      const res = await request<Omit<AuthState, 'loading'>>('/api/auth/me', { signal });
+      lastKnownAuthenticated = Boolean(res.authenticated);
+      return res;
+    } catch (err) {
+      if (isBackendUnreachableError(err)) {
+        markBackendOffline();
+        lastKnownAuthenticated = false;
+        return { authenticated: false, isDefaultPassword: false };
+      }
+      throw err;
+    }
+  },
+  login: async (password: string) => {
+    const res = await request<Omit<AuthState, 'loading'>>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ password }),
-    }),
-  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+    });
+    clearBackendOffline();
+    lastKnownAuthenticated = Boolean(res.authenticated);
+    return res;
+  },
+  logout: async () => {
+    const res = await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+    lastKnownAuthenticated = false;
+    return res;
+  },
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: boolean }>('/api/auth/change-password', {
       method: 'POST',
@@ -137,7 +227,13 @@ const serverApi = {
     }),
 
   // Settings
-  getSettings: () => request<SiteSettings>('/api/settings'),
+  getSettings: (options?: AbortSignal | RequestSignalOptions) => {
+    const liveFn = () => request<SiteSettings>('/api/settings', { signal: resolveSignal(options) });
+    if (!lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.getSettings(options));
+    }
+    return liveFn();
+  },
   updateSettings: (payload: Partial<Omit<SiteSettings, 'stats'>>) =>
     request<SiteSettings>('/api/settings', {
       method: 'PUT',
@@ -145,8 +241,18 @@ const serverApi = {
     }),
 
   // Categories
-  getCategories: (opts?: { publicOnly?: boolean }) =>
-    request<Category[]>(`/api/categories${opts?.publicOnly ? '?publicOnly=1' : ''}`),
+  getCategories: (
+    opts?: { publicOnly?: boolean; signal?: AbortSignal },
+    options?: AbortSignal | RequestSignalOptions
+  ) => {
+    const signal = resolveSignal(options) ?? opts?.signal;
+    const liveFn = () =>
+      request<Category[]>(`/api/categories${opts?.publicOnly ? '?publicOnly=1' : ''}`, { signal });
+    if (opts?.publicOnly || !lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.getCategories(opts, options));
+    }
+    return liveFn();
+  },
   createCategory: (payload: { name: string; description?: string; sort_order?: number }) =>
     request<Category>('/api/categories', {
       method: 'POST',
@@ -161,8 +267,18 @@ const serverApi = {
     request<{ ok: boolean }>(`/api/categories/${id}`, { method: 'DELETE' }),
 
   // Notes
-  getTags: (options?: { publicOnly?: boolean }) =>
-    request<TagItem[]>(`/api/notes/tags${options?.publicOnly ? '?publicOnly=1' : ''}`),
+  getTags: (
+    opts?: { publicOnly?: boolean; signal?: AbortSignal },
+    options?: AbortSignal | RequestSignalOptions
+  ) => {
+    const signal = resolveSignal(options) ?? opts?.signal;
+    const liveFn = () =>
+      request<TagItem[]>(`/api/notes/tags${opts?.publicOnly ? '?publicOnly=1' : ''}`, { signal });
+    if (opts?.publicOnly || !lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.getTags(opts, options));
+    }
+    return liveFn();
+  },
   getNotes: (
     params: { q?: string; category?: string; tag?: string; status?: string; signal?: AbortSignal } = {},
     options?: AbortSignal | RequestSignalOptions
@@ -174,7 +290,11 @@ const serverApi = {
     if (params.status) search.set('status', params.status);
     const qs = search.toString();
     const signal = resolveSignal(options) ?? params.signal;
-    return request<NoteSummary[]>(`/api/notes${qs ? `?${qs}` : ''}`, { signal });
+    const liveFn = () => request<NoteSummary[]>(`/api/notes${qs ? `?${qs}` : ''}`, { signal });
+    if (params.status !== 'all' && params.status !== 'draft') {
+      return withStaticFallback(liveFn, () => staticApi.getNotes(params, options));
+    }
+    return liveFn();
   },
   getNote: async (
     id: number | string,
@@ -185,7 +305,12 @@ const serverApi = {
     const noView = typeof options === 'boolean' ? options : Boolean(options?.noView);
     const signal =
       signalArg ?? (typeof options === 'object' && options !== null ? options.signal : undefined);
-    return request<NoteDetail>(`/api/notes/${safeId}${noView ? '?noView=1' : ''}`, { signal });
+    const liveFn = () =>
+      request<NoteDetail>(`/api/notes/${safeId}${noView ? '?noView=1' : ''}`, { signal });
+    if (!noView) {
+      return withStaticFallback(liveFn, () => staticApi.getNote(safeId, options, signalArg));
+    }
+    return liveFn();
   },
   createNote: (payload: {
     title: string;
@@ -235,7 +360,11 @@ const serverApi = {
     if (params.noteId) search.set('noteId', String(params.noteId));
     const qs = search.toString();
     const signal = resolveSignal(options) ?? params.signal;
-    return request<ResourceItem[]>(`/api/resources${qs ? `?${qs}` : ''}`, { signal });
+    const liveFn = () => request<ResourceItem[]>(`/api/resources${qs ? `?${qs}` : ''}`, { signal });
+    if (!lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.getResources(params, options));
+    }
+    return liveFn();
   },
   uploadResources: (
     files: File[],
@@ -283,8 +412,13 @@ const serverApi = {
     request<{ ok: boolean }>(`/api/resources/${id}`, { method: 'DELETE' }),
 
   // Games
-  getGames: (options?: AbortSignal | RequestSignalOptions) =>
-    request<GameItem[]>('/api/games', { signal: resolveSignal(options) }),
+  getGames: (options?: AbortSignal | RequestSignalOptions) => {
+    const liveFn = () => request<GameItem[]>('/api/games', { signal: resolveSignal(options) });
+    if (!lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.getGames(options));
+    }
+    return liveFn();
+  },
   createGame: (payload: {
     name: string;
     platform?: string;
@@ -320,17 +454,30 @@ const serverApi = {
     request<{ ok: boolean }>(`/api/games/${id}`, { method: 'DELETE' }),
 
   // Guestbook Postcard Wall
-  getGuestbook: (options?: AbortSignal | RequestSignalOptions) =>
-    request<GuestbookEntry[]>('/api/guestbook', { signal: resolveSignal(options) }),
+  getGuestbook: (options?: AbortSignal | RequestSignalOptions) => {
+    const liveFn = () => request<GuestbookEntry[]>('/api/guestbook', { signal: resolveSignal(options) });
+    if (!lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.getGuestbook(options));
+    }
+    return liveFn();
+  },
   postGuestbook: (payload: CreateGuestbookPayload) =>
-    request<GuestbookEntry>('/api/guestbook', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    withStaticFallback(
+      () =>
+        request<GuestbookEntry>('/api/guestbook', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
+      () => staticApi.postGuestbook(payload)
+    ),
   likeGuestbook: (id: number) =>
-    request<GuestbookEntry>(`/api/guestbook/${id}/like`, {
-      method: 'POST',
-    }),
+    withStaticFallback(
+      () =>
+        request<GuestbookEntry>(`/api/guestbook/${id}/like`, {
+          method: 'POST',
+        }),
+      () => staticApi.likeGuestbook(id)
+    ),
   deleteGuestbook: (id: number) =>
     request<{ ok: boolean }>(`/api/guestbook/${id}`, {
       method: 'DELETE',

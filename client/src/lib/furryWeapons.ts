@@ -277,16 +277,22 @@ export const ZENITH_BLADE_PALETTES = [
   { name: 'nights', outer: '#9333ea', blade: '#c084fc', core: '#f5d0fe', hilt: '#4ade80' },
 ] as const;
 
-export const RARITY_ORDER: Record<WeaponRarity, number> = {
-  common: 0,
-  fine: 1,
-  epic: 2,
-  legendary: 3,
-};
+export const RARITY_ORDER: Record<WeaponRarity, number> = Object.assign(
+  Object.create(null),
+  {
+    common: 0,
+    fine: 1,
+    epic: 2,
+    legendary: 3,
+  }
+);
 
 /** Warrior melee weapon range scales with rarity: each rarity tier adds +0.5x base range (1x / 1.5x / 2x / 2.5x). */
 export function getWarriorRarityRangeMult(rarity: WeaponRarity): number {
-  return 1 + (RARITY_ORDER[rarity] ?? 0) * 0.5;
+  const rank = Object.prototype.hasOwnProperty.call(RARITY_ORDER, rarity)
+    ? RARITY_ORDER[rarity]
+    : 0;
+  return 1 + rank * 0.5;
 }
 
 export const RARITY_META: Record<

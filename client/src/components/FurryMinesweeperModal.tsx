@@ -647,7 +647,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     if (!el) return;
     const measure = () => {
       const rect = el.getBoundingClientRect();
-      if (rect.width > 120 && rect.height > 120) {
+      if (rect.width > 80 && rect.height > 60) {
         setStageSize({ w: rect.width, h: rect.height });
       }
       setIsNarrowViewport(
@@ -856,8 +856,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth >= 520;
     const isShortPortrait =
       typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth < 520;
-    const padAllowanceW = 30;
-    const padAllowanceH = isShortLandscape || isShortPortrait ? 18 : 26;
+    const padAllowanceW = isShortPortrait ? 20 : 30;
+    const padAllowanceH = isShortPortrait ? 20 : isShortLandscape ? 18 : 26;
     const availW = Math.max(200, stageSize.w - padAllowanceW);
     const availH = Math.max(120, stageSize.h - padAllowanceH);
     const maxByW = Math.floor((availW - (config.cols - 1) * gap) / config.cols);
@@ -866,8 +866,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     const fitted = Math.min(upperCap, maxByW, maxByH);
     const isPortraitNarrow =
       typeof window !== 'undefined' && window.innerWidth < 640 && !isShortLandscape;
-    const minCell =
-      isShortPortrait || isShortLandscape
+    const minCell = isShortPortrait
+      ? 18
+      : isShortLandscape
         ? 20
         : isPortraitNarrow
           ? 26
@@ -1516,7 +1517,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           {/* Controls Chrome (Stacked top bar normally; compact left sidebar on short landscape) */}
           <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:w-[224px] [@media(max-height:480px)_and_(min-width:640px)]:w-[260px] [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5">
           {/* Difficulty Selector Row */}
-          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 [@media(max-height:480px)_and_(max-width:519px)]:grid-cols-4 lg:[[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
               const active = diff.id === difficultyId;
               const best = bestTimes[diff.id];
@@ -1528,19 +1529,19 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     soundEngine.playClick();
                     resetGame(diff.id);
                   }}
-                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:!px-1 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
+                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:!px-1 [@media(max-height:480px)_and_(max-width:519px)]:!px-1 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
                     active
                       ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_2px_0_0_#3d2210]`
                       : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:bg-[#fff2ce]'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:gap-0.5">
-                    <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black sm:text-[13px] truncate [@media(max-height:480px)_and_(min-width:520px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[10.5px]">
-                      <PixelUiIcon name={diff.icon} size={13} className="shrink-0 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:hidden [@media(max-height:480px)_and_(min-width:640px)]:!h-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[11px]" />
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black sm:text-[13px] truncate [@media(max-height:480px)_and_(min-width:520px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[10.5px] [@media(max-height:480px)_and_(max-width:519px)]:gap-0.5 [@media(max-height:480px)_and_(max-width:519px)]:text-[10px]">
+                      <PixelUiIcon name={diff.icon} size={13} className="shrink-0 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:hidden [@media(max-height:480px)_and_(max-width:519px)]:hidden [@media(max-height:480px)_and_(min-width:640px)]:!h-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[11px]" />
                       <span>{diff.label}</span>
                     </span>
                     <span
-                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums [@media(max-height:480px)_and_(min-width:520px)]:px-1 [@media(max-height:480px)_and_(min-width:520px)]:text-[9px] ${
+                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums [@media(max-height:480px)_and_(min-width:520px)]:px-1 [@media(max-height:480px)_and_(min-width:520px)]:text-[9px] [@media(max-height:480px)_and_(max-width:519px)]:hidden ${
                         active
                           ? 'bg-black/25 text-white'
                           : 'border border-[#d8ad72] bg-[#fef3c7] text-[#854d0e]'
@@ -1571,7 +1572,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Arcade HUD Bar: Mine Counter | Mascot Instant-Restart | Timer + Best */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 [@media(max-height:500px)]:gap-1 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3.5 lg:[[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
+          <div className="flex shrink-0 flex-wrap [@media(max-height:480px)_and_(max-width:519px)]:flex-nowrap items-center justify-between gap-2 [@media(max-height:500px)]:gap-1 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 [@media(min-height:481px)_and_(max-height:500px)]:px-2 [@media(max-height:480px)_and_(min-width:520px)]:px-2 [@media(max-height:480px)_and_(max-width:519px)]:px-1.5 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3.5 lg:[[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
             {/* Left LED: Remaining Mines */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
@@ -1608,7 +1609,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 resetGame();
               }}
               title="点击小狐狸立即重新开始 (快捷键 R)"
-              className={`stardew-btn flex items-center gap-2 px-3 py-1 [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 text-xs font-black sm:text-sm cursor-pointer ${
+              className={`stardew-btn flex items-center gap-2 px-3 py-1 [@media(min-height:481px)_and_(max-height:500px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [@media(max-height:480px)_and_(max-width:519px)]:gap-1 [@media(min-height:481px)_and_(max-height:500px)]:px-2 [@media(max-height:480px)_and_(min-width:520px)]:px-2 [@media(max-height:480px)_and_(max-width:519px)]:px-1.5 [@media(max-height:500px)]:py-0.5 text-xs font-black sm:text-sm cursor-pointer ${
                 status === 'won'
                   ? 'ring-2 ring-amber-300 ring-offset-1 ring-offset-[#e0bc7a]'
                   : status === 'lost'
@@ -1622,7 +1623,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 dialogueText={mascotInfo.dialogue}
                 size="xs"
                 tone="amber"
-                className="[@media(max-height:500px)]:!h-7 [@media(max-height:500px)]:!w-7"
+                className="[@media(min-height:481px)_and_(max-height:500px)]:!h-7 [@media(min-height:481px)_and_(max-height:500px)]:!w-7 [@media(max-height:480px)_and_(min-width:520px)]:!h-7 [@media(max-height:480px)_and_(min-width:520px)]:!w-7 [@media(max-height:480px)_and_(max-width:519px)]:!h-6 [@media(max-height:480px)_and_(max-width:519px)]:!w-6"
               />
               <div className="flex flex-col items-start leading-tight">
                 <span className="text-xs font-black text-[#3d2210] sm:text-sm">
@@ -1659,8 +1660,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Action Toolbar: Flag Mode Toggle + Safety Radar Hint + Dynamic Tip */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 [@media(max-height:500px)]:gap-1">
-            <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:500px)]:gap-1">
+          <div className="flex shrink-0 flex-wrap [@media(max-height:480px)_and_(max-width:519px)]:flex-nowrap items-center justify-between gap-1.5 [@media(max-height:500px)]:gap-1">
+            <div className="flex flex-wrap [@media(max-height:480px)_and_(max-width:519px)]:flex-nowrap items-center gap-1.5 [@media(max-height:500px)]:gap-1">
               {/* Toggleable Flag Mode Button */}
               <button
                 type="button"
@@ -1674,10 +1675,13 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     : 'border-[#593318] bg-[#fff5d6] text-[#4c2c14] shadow-[0_2px_0_0_#593318] hover:bg-[#ffefc2]'
                 }`}
               >
-                <Flag className="h-3.5 w-3.5" />
-                <span>
+                <Flag className="h-3.5 w-3.5 shrink-0" />
+                <span className="[@media(max-height:480px)_and_(max-width:519px)]:hidden">
                   {flagMode ? '插旗模式：开启' : '插旗模式'}
                   <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> (F)</span>
+                </span>
+                <span className="hidden [@media(max-height:480px)_and_(max-width:519px)]:inline whitespace-nowrap">
+                  {flagMode ? '插旗：开' : '插旗'}
                 </span>
               </button>
 
@@ -1694,13 +1698,24 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       : 'cursor-pointer border-[#593318] bg-gradient-to-b from-[#fde68a] to-[#f59e0b] text-[#451a03] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_#593318] hover:brightness-105'
                 }`}
               >
-                <Radar className="h-3.5 w-3.5" />
-                <span className="inline-flex items-center gap-0.5">
+                <Radar className="h-3.5 w-3.5 shrink-0" />
+                <span className="inline-flex items-center gap-0.5 [@media(max-height:480px)_and_(max-width:519px)]:hidden">
                   {freeHintsLeft > 0 ? (
                     `免费探测 1 格 (剩 ${freeHintsLeft} 次)`
                   ) : (
                     <>
                       <span>雷达探测 1 格 ({RADAR_HINT_COST}</span>
+                      <PixelUiIcon name="honey" size={11} />
+                      <span>)</span>
+                    </>
+                  )}
+                </span>
+                <span className="hidden [@media(max-height:480px)_and_(max-width:519px)]:inline-flex items-center gap-0.5 whitespace-nowrap">
+                  {freeHintsLeft > 0 ? (
+                    `探测 (${freeHintsLeft})`
+                  ) : (
+                    <>
+                      <span>雷达 ({RADAR_HINT_COST}</span>
                       <PixelUiIcon name="honey" size={11} />
                       <span>)</span>
                     </>

@@ -1378,15 +1378,19 @@ function updateEnemyAICore(params: {
         playDash();
       }
     } else if (en.aiState === 'jump') {
-      en.vy += 0.27 * step;
-      en.x += en.vx * step;
-      en.y += en.vy * step;
-      if (en.x <= en.patrolMin || en.x >= en.patrolMax) {
-        en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x));
-        en.vx = -en.vx * 0.45;
-        en.facing = en.vx >= 0 ? 1 : -1;
+      const landedOnTerrace =
+        Boolean(en.grounded) && en.y < en.homeFloorY && en.aiTimer < 1400 - 120;
+      if (!landedOnTerrace) {
+        en.vy += 0.27 * step;
+        en.x += en.vx * step;
+        en.y += en.vy * step;
+        if (en.x <= en.patrolMin || en.x >= en.patrolMax) {
+          en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x));
+          en.vx = -en.vx * 0.45;
+          en.facing = en.vx >= 0 ? 1 : -1;
+        }
       }
-      if ((en.vy >= 0 && en.y >= en.homeFloorY) || en.aiTimer <= 0) {
+      if ((en.vy >= 0 && en.y >= en.homeFloorY) || en.aiTimer <= 0 || landedOnTerrace) {
         if (en.grounded && en.y < en.homeFloorY) {
           const support = params.room.platforms.find(
             (p) =>

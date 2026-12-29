@@ -2132,7 +2132,7 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* Row 1: Play/Stop + 4 Instruments + BPM Control */}
-          <div className="px-card no-scrollbar flex shrink-0 flex-wrap items-center justify-between gap-1.5 p-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
             {/* Transport Button + Crisp Beat Indicator */}
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -2213,7 +2213,7 @@ export function PixelMusicBoxModal({
                 synth.playNote(nextInst.id, PITCHES[2].freq, undefined, 1); // Preview C5
                 instrumentTabRefs.current[nextIdx]?.focus({ preventScroll: true });
               }}
-              className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1"
+              className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-nowrap [@media(max-height:480px)]:gap-1"
             >
               {INSTRUMENTS.map((inst, idx) => {
                 const selected = instrument === inst.id;
@@ -2271,8 +2271,8 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* Row 2: 5 Cozy Presets + Randomize + Clear */}
-          <div className="px-card no-scrollbar flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:py-2">
-            <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1 [@media(max-height:480px)_and_(min-width:520px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:520px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:py-2">
+            <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5">
               <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)] [@media(max-height:480px)]:hidden">
                 <PixelUiIcon name="music" size={13} />
                 <span>精选乐谱:</span>

@@ -74,6 +74,9 @@ const changePasswordLimiter = createLoginRateLimiter({
 const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 function isLoopbackRequest(req) {
+  if (!req.app.get('trust proxy') && req.headers['x-forwarded-for'] !== undefined) {
+    return false;
+  }
   const ip = req.ip || req.socket?.remoteAddress || '';
   return LOOPBACK_IPS.has(ip);
 }
@@ -124,7 +127,7 @@ router.post('/change-password', changePasswordLimiter, requireAdmin, async (req,
     if (!currentPassword || typeof currentPassword !== 'string' || !newPassword) {
       return res.status(400).json({ error: '请填写当前密码和新密码' });
     }
-    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+    if (typeof newPassword !== 'string' || newPassword.trim().length < 6) {
       return res.status(400).json({ error: '新密码长度至少为 6 位' });
     }
     if (

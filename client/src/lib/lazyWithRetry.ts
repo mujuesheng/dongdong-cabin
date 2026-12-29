@@ -69,12 +69,16 @@ export function lazyWithRetry<T extends ComponentType<any>>(
 ): LazyExoticComponent<T> {
   let LazyComp: LazyExoticComponent<T> | null = null;
   let failedLazy: LazyExoticComponent<T> | null = null;
+  let activeResetter: (() => void) | null = null;
   let resetScheduled = false;
 
   const createLazy = (): LazyExoticComponent<T> => {
     let current: LazyExoticComponent<T> | null = null;
     const clearIfCurrent = () => {
       failedLazyResetters.delete(clearIfCurrent);
+      if (activeResetter === clearIfCurrent) {
+        activeResetter = null;
+      }
       if (LazyComp === current) {
         LazyComp = null;
         failedLazy = null;
@@ -94,6 +98,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
         }
       }
       failedLazy = current;
+      activeResetter = clearIfCurrent;
       failedLazyResetters.add(clearIfCurrent);
       throw lastError;
     });
@@ -112,6 +117,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
         queueMicrotask(() => {
           resetScheduled = false;
           if (LazyComp === stale) {
+            activeResetter?.();
             LazyComp = null;
             failedLazy = null;
           }

@@ -313,6 +313,7 @@ export function AdminPage() {
     }
     busyActionsRef.current.add('createGame');
     setSavingGame(true);
+    let uploadedScreenshotId: number | null = null;
     try {
       let screenshotId: number | null = null;
       if (gameScreenshot) {
@@ -321,8 +322,14 @@ export function AdminPage() {
           is_public: true,
           is_inline_asset: true,
         });
-        if (!mountedRef.current) return;
-        screenshotId = uploaded[0]?.id ?? null;
+        uploadedScreenshotId = uploaded[0]?.id ?? null;
+        if (!mountedRef.current) {
+          if (uploadedScreenshotId !== null) {
+            void api.deleteResource(uploadedScreenshotId).catch(() => {});
+          }
+          return;
+        }
+        screenshotId = uploadedScreenshotId;
       }
       await api.createGame({
         name: gameName.trim(),
@@ -333,6 +340,7 @@ export function AdminPage() {
         screenshot_resource_id: screenshotId,
         is_public: true,
       });
+      uploadedScreenshotId = null;
       if (!mountedRef.current) return;
       setGameName('');
       setGameAccount('');
@@ -348,6 +356,9 @@ export function AdminPage() {
       if (!mountedRef.current) return;
       notify('已添加游戏名片到游戏机！');
     } catch (err: unknown) {
+      if (uploadedScreenshotId !== null) {
+        void api.deleteResource(uploadedScreenshotId).catch(() => {});
+      }
       if (mountedRef.current) {
         notify(err instanceof Error ? err.message : '添加失败', 'error');
       }

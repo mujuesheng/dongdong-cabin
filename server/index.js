@@ -146,6 +146,11 @@ app.get('/api/bgm/list', (_req, res) => {
       for (const file of fs.readdirSync(dir)) {
         const ext = path.extname(file).toLowerCase();
         if (!audioExts.has(ext)) continue;
+        try {
+          if (!fs.statSync(path.join(dir, file)).isFile()) continue;
+        } catch {
+          continue;
+        }
         const base = path.basename(file, ext);
         if (!tracks[base]) {
           tracks[base] = `/bgm/${encodeURIComponent(file)}`;
@@ -465,6 +470,9 @@ app.use((err, req, res, next) => {
   }
   if (err?.code === 'LIMIT_UNEXPECTED_FILE') {
     return res.status(400).json({ error: '上传的文件字段无效或超出限制' });
+  }
+  if (err?.name === 'MulterError') {
+    return res.status(400).json({ error: '文件上传参数无效或超出限制' });
   }
   if (err?.code === 'ERR_SQLITE_ERROR' && (err.errcode === 5 || err.errcode === 6)) {
     res.setHeader('Retry-After', '1');

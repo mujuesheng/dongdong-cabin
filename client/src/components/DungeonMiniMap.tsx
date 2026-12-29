@@ -1219,7 +1219,7 @@ export function DungeonMiniMap({
 
   return (
     <div
-      className={`group px-float-drawer w-fit max-w-[244px] overflow-hidden p-1.5 transition-opacity duration-150 motion-reduce:transition-none [@media(max-height:480px)]:max-w-[144px] [@media(max-height:480px)]:p-1 ${
+      className={`group px-float-drawer w-fit max-w-[244px] overflow-hidden p-1.5 transition-opacity duration-150 motion-reduce:transition-none [@media(max-height:480px)]:max-w-[144px] [@media(max-height:480px)_and_(max-width:639px)]:max-w-[126px] [@media(max-height:480px)]:p-1 ${
         touchOpaque
           ? 'opacity-100'
           : 'opacity-65 hover:opacity-100 focus-within:opacity-100'

@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { IS_STATIC_MODE } from './lib/api';
@@ -49,10 +49,17 @@ function Footer() {
 
 function AppShell() {
   const location = useLocation();
+  const isFullscreenWorld = EDITION.isPureGame || location.pathname === '/';
+
+  useEffect(() => {
+    if (isFullscreenWorld) return;
+    if (location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [isFullscreenWorld, location.pathname, location.hash]);
+
   if (EDITION.isPureGame && location.pathname !== '/') {
     return <Navigate to="/" replace />;
   }
-  const isFullscreenWorld = EDITION.isPureGame || location.pathname === '/';
 
   if (isFullscreenWorld) {
     return (

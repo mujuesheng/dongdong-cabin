@@ -278,11 +278,13 @@ export function drawBiomeEnemyFrontLayer(
 // ============================================================================
 // Unified 24 Biomes × 20 Unique Enemies = 480 Biome-Native Enemy Catalog
 // ============================================================================
-export const BIOME_ENEMY_CATALOG: Record<BiomeBackdropStyle, readonly BiomeEnemySpec[]> = {
-  ...STAGE1_BIOME_ENEMIES,
-  ...STAGE2_BIOME_ENEMIES,
-  ...STAGE3_BIOME_ENEMIES,
-};
+export const BIOME_ENEMY_CATALOG: Record<BiomeBackdropStyle, readonly BiomeEnemySpec[]> =
+  Object.assign(
+    Object.create(null),
+    STAGE1_BIOME_ENEMIES,
+    STAGE2_BIOME_ENEMIES,
+    STAGE3_BIOME_ENEMIES
+  );
 
 export const ALL_BIOME_ENEMIES: readonly BiomeEnemySpec[] = (
   Object.values(BIOME_ENEMY_CATALOG) as readonly (readonly BiomeEnemySpec[])[]
@@ -290,14 +292,19 @@ export const ALL_BIOME_ENEMIES: readonly BiomeEnemySpec[] = (
 
 export const TOTAL_BIOME_ENEMY_COUNT = ALL_BIOME_ENEMIES.length;
 
-export const BIOME_ENEMY_BY_ID: Record<string, BiomeEnemySpec> = Object.fromEntries(
-  ALL_BIOME_ENEMIES.map((spec) => [spec.id, spec])
+export const BIOME_ENEMY_BY_ID: Record<string, BiomeEnemySpec> = Object.assign(
+  Object.create(null),
+  Object.fromEntries(ALL_BIOME_ENEMIES.map((spec) => [spec.id, spec]))
 );
 
 export function getBiomeEnemySpecById(id?: string): BiomeEnemySpec | undefined {
-  return id ? BIOME_ENEMY_BY_ID[id] : undefined;
+  return id && Object.prototype.hasOwnProperty.call(BIOME_ENEMY_BY_ID, id)
+    ? BIOME_ENEMY_BY_ID[id]
+    : undefined;
 }
 
 export function getBiomeEnemySpecs(biome: BiomeBackdropStyle): readonly BiomeEnemySpec[] {
-  return BIOME_ENEMY_CATALOG[biome];
+  return Object.prototype.hasOwnProperty.call(BIOME_ENEMY_CATALOG, biome)
+    ? BIOME_ENEMY_CATALOG[biome]
+    : [];
 }

@@ -663,14 +663,22 @@ function loadWindowState() {
 function saveWindowState(win) {
   if (!windowStateRestored) return;
   if (!win || win.isDestroyed()) return;
-  if (win.isMinimized()) return;
   if (saveStateTimer) {
     clearTimeout(saveStateTimer);
     saveStateTimer = null;
   }
+  if (win.isMinimized()) return;
   let tmpPath = '';
   try {
-    const isFullScreen = win.isFullScreen();
+    const nativeFullScreen = win.isFullScreen();
+    if (nativeFullScreen && restoringFullScreenUntil > 0) {
+      restoringFullScreenUntil = 0;
+    } else if (restoringFullScreenUntil > 0 && Date.now() >= restoringFullScreenUntil) {
+      restoringFullScreenUntil = 0;
+    }
+    const isFullScreen =
+      nativeFullScreen ||
+      (restoringFullScreenUntil > 0 && Date.now() < restoringFullScreenUntil);
     const isMaximized = win.isMaximized();
     const rawBounds =
       typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : win.getBounds();
@@ -734,6 +742,7 @@ let prepareQuitTimer = null;
 let isAppQuitting = false;
 let isShowingRecoveryDialog = false;
 let windowStateRestored = false;
+let restoringFullScreenUntil = 0;
 let rendererLoaded = false;
 
 const PREPARE_QUIT_TIMEOUT_MS = 3000;
@@ -1026,6 +1035,7 @@ function createMainWindow() {
   prepareQuitInFlight = false;
   isShowingRecoveryDialog = false;
   windowStateRestored = false;
+  restoringFullScreenUntil = 0;
   rendererLoaded = false;
   if (prepareQuitTimer) {
     clearTimeout(prepareQuitTimer);
@@ -1100,6 +1110,7 @@ function createMainWindow() {
       mainWindow.maximize();
     }
     if (savedState.isFullScreen) {
+      restoringFullScreenUntil = Date.now() + 1200;
       mainWindow.setFullScreen(true);
     }
     windowStateRestored = true;
@@ -1127,12 +1138,14 @@ function createMainWindow() {
   mainWindow.on('maximize', scheduleSaveWindowState);
   mainWindow.on('unmaximize', scheduleSaveWindowState);
   mainWindow.on('enter-full-screen', () => {
+    restoringFullScreenUntil = 0;
     scheduleSaveWindowState();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('desktop:fullscreenChanged', true);
     }
   });
   mainWindow.on('leave-full-screen', () => {
+    restoringFullScreenUntil = 0;
     scheduleSaveWindowState();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('desktop:fullscreenChanged', false);
@@ -1213,11 +1226,12 @@ function createMainWindow() {
   mainWindow.webContents.on(
     'did-fail-load',
     async (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-      if (isAppQuitting || allowWindowClose) return;
+      if (allowWindowClose) return;
       if (prepareQuitInFlight) {
         finalizeWindowClose();
         return;
       }
+      if (isAppQuitting) return;
       if (!isMainFrame || errorCode === -3) return; // Ignore subframes & ERR_ABORTED
       rendererLoaded = false;
       console.error(
@@ -1257,11 +1271,12 @@ function createMainWindow() {
 
   // Renderer crash recovery dialog
   mainWindow.webContents.on('render-process-gone', async (_event, details) => {
-    if (isAppQuitting || allowWindowClose) return;
+    if (allowWindowClose) return;
     if (prepareQuitInFlight) {
       finalizeWindowClose();
       return;
     }
+    if (isAppQuitting) return;
     rendererLoaded = false;
     const reason = details && details.reason ? details.reason : 'unknown';
     const exitCode = details && typeof details.exitCode === 'number' ? details.exitCode : -1;
@@ -1351,6 +1366,7 @@ function createMainWindow() {
     prepareQuitInFlight = false;
     isShowingRecoveryDialog = false;
     windowStateRestored = false;
+    restoringFullScreenUntil = 0;
     rendererLoaded = false;
     activeAllowedDevOrigin = '';
     mainWindow = null;
@@ -1530,8 +1546,24 @@ if (gotSingleInstanceLock) {
           );
           cb(isMain && ALLOWED_SESSION_PERMISSIONS.has(permission));
         });
-        session.defaultSession.setPermissionCheckHandler((_webContents, permission) =>
-          ALLOWED_SESSION_PERMISSIONS.has(permission)
+        session.defaultSession.setPermissionCheckHandler(
+          (webContents, permission, requestingOrigin) => {
+            if (!ALLOWED_SESSION_PERMISSIONS.has(permission)) return false;
+            if (
+              webContents &&
+              (!mainWindow || mainWindow.isDestroyed() || webContents !== mainWindow.webContents)
+            ) {
+              return false;
+            }
+            if (
+              typeof requestingOrigin === 'string' &&
+              requestingOrigin.length > 0 &&
+              !isAllowedNavigationUrl(requestingOrigin)
+            ) {
+              return false;
+            }
+            return true;
+          }
         );
       }
       registerAppProtocolHandler();

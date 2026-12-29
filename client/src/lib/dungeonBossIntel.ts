@@ -58,13 +58,16 @@ const CANONICAL_BIOME_ORDER: readonly BiomeBackdropStyle[] = [
 ] as const;
 
 /** Maps differing `BiomeDef.id` strings to their canonical `BiomeBackdropStyle` key. */
-const BIOME_ID_ALIASES: Readonly<Record<string, BiomeBackdropStyle>> = {
-  snowfield: 'snow',
-  mushroom: 'fungal',
-  secret_toybox: 'toybox',
-  secret_library: 'library',
-  secret_matrix: 'matrix',
-};
+const BIOME_ID_ALIASES: Readonly<Record<string, BiomeBackdropStyle>> = Object.assign(
+  Object.create(null),
+  {
+    snowfield: 'snow',
+    mushroom: 'fungal',
+    secret_toybox: 'toybox',
+    secret_library: 'library',
+    secret_matrix: 'matrix',
+  }
+);
 
 /** Hand-tuned 1-line tactical warnings & counter builds aligned with each Boss's real P1/P2/P3 moveset. */
 const BOSS_TACTICAL_GUIDANCE_24: Readonly<Record<BiomeBackdropStyle, BossTacticalGuidance>> = {
@@ -228,8 +231,9 @@ function resolveCanonicalBiome(rawBossId: string): BiomeBackdropStyle | null {
     return key as BiomeBackdropStyle;
   }
 
-  const alias = BIOME_ID_ALIASES[key];
-  if (alias) return alias;
+  if (Object.prototype.hasOwnProperty.call(BIOME_ID_ALIASES, key)) {
+    return BIOME_ID_ALIASES[key];
+  }
 
   // Probe `resolveBossAIScript` with two distinct fallback variants so named Boss IDs
   // (all 55 entries in `BOSS_ID_TO_BIOME`) match deterministically while unknown IDs

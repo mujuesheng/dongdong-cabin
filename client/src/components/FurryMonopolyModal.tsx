@@ -947,7 +947,7 @@ function PixelDice({
   const pips = DICE_PIPS[value] ?? DICE_PIPS[6];
   return (
     <div
-      className={`relative grid grid-cols-3 grid-rows-3 gap-1 p-2 w-14 h-14 [@media(max-height:480px)]:w-10 [@media(max-height:480px)]:h-10 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:gap-0.5 border-2 border-[#2a170b] bg-gradient-to-br from-amber-50 to-amber-200 shadow-[3px_3px_0_rgba(0,0,0,0.65)] select-none ${
+      className={`relative grid grid-cols-3 grid-rows-3 gap-1 p-2 w-14 h-14 [@media(max-height:480px)_and_(min-width:480px)]:w-10 [@media(max-height:480px)_and_(min-width:480px)]:h-10 [@media(max-height:480px)_and_(min-width:480px)]:p-1.5 [@media(max-height:480px)_and_(max-width:479px)]:w-8 [@media(max-height:480px)_and_(max-width:479px)]:h-8 [@media(max-height:480px)_and_(max-width:479px)]:p-1 [@media(max-height:480px)]:gap-0.5 border-2 border-[#2a170b] bg-gradient-to-br from-amber-50 to-amber-200 shadow-[3px_3px_0_rgba(0,0,0,0.65)] select-none ${
         rolling ? (fast ? 'fmp-dice-tumble-fast' : 'fmp-dice-tumble') : 'fmp-dice-settle'
       }`}
     >
@@ -960,8 +960,8 @@ function PixelDice({
               <span
                 className={`block rounded-full px-keep-circle ${
                   isCenterRed
-                    ? 'w-3 h-3 [@media(max-height:480px)]:w-2 [@media(max-height:480px)]:h-2 bg-rose-600'
-                    : 'w-2.5 h-2.5 [@media(max-height:480px)]:w-2 [@media(max-height:480px)]:h-2 bg-[#24140b]'
+                    ? 'w-3 h-3 [@media(max-height:480px)_and_(min-width:480px)]:w-2 [@media(max-height:480px)_and_(min-width:480px)]:h-2 [@media(max-height:480px)_and_(max-width:479px)]:w-1.5 [@media(max-height:480px)_and_(max-width:479px)]:h-1.5 bg-rose-600'
+                    : 'w-2.5 h-2.5 [@media(max-height:480px)_and_(min-width:480px)]:w-2 [@media(max-height:480px)_and_(min-width:480px)]:h-2 [@media(max-height:480px)_and_(max-width:479px)]:w-1.5 [@media(max-height:480px)_and_(max-width:479px)]:h-1.5 bg-[#24140b]'
                 }`}
               />
             )}
@@ -1016,6 +1016,9 @@ export function FurryMonopolyModal({
   const rightSidebarRef = useRef<HTMLDivElement | null>(null);
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const [boardSide, setBoardSide] = useState<number | null>(null);
+  const [isShortPortrait, setIsShortPortrait] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth < 480 && window.innerHeight <= 520
+  );
   const [isCompactBoard, setIsCompactBoard] = useState<boolean>(
     () =>
       typeof window !== 'undefined' &&
@@ -1313,14 +1316,11 @@ export function FurryMonopolyModal({
     const vw = typeof window !== 'undefined' ? window.innerWidth : w;
     const vh = typeof window !== 'undefined' ? window.innerHeight : h;
     const isShortLandscape = vw >= 480 && vw < 1024 && vh <= 520;
-    const isShortPortrait = vw < 480 && vh <= 520;
+    const shortPortrait = vw < 480 && vh <= 520;
     let clamped: number;
-    if (isShortPortrait) {
+    if (shortPortrait) {
       const splitH = Math.floor(splitContainerRef.current?.clientHeight ?? 0);
-      clamped = Math.max(
-        192,
-        Math.min(w > 0 ? w : 280, splitH > 0 ? Math.floor(splitH * 0.56) : 200, 200)
-      );
+      clamped = Math.max(176, Math.min(196, splitH > 0 ? Math.floor(splitH * 0.52) : 184));
     } else if (isShortLandscape) {
       if (w <= 0 || h <= 0) return;
       clamped = Math.max(180, Math.min(w, h) - 2);
@@ -1338,6 +1338,7 @@ export function FurryMonopolyModal({
     if (!compact && splitContainerRef.current && splitContainerRef.current.scrollTop !== 0) {
       splitContainerRef.current.scrollTop = 0;
     }
+    setIsShortPortrait((prev) => (prev === shortPortrait ? prev : shortPortrait));
     setIsCompactBoard((prev) => (prev === compact ? prev : compact));
     setBoardSide((prev) => (prev === clamped ? prev : clamped));
   }, []);
@@ -3046,11 +3047,11 @@ export function FurryMonopolyModal({
             );
           })()
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 text-center">
+          <div className="flex-1 flex flex-col items-center justify-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-2 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 text-center">
             {/* Event / Status Banner */}
             {game.banner && (
               <div
-                className={`w-full border-2 px-2.5 py-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 text-center ${
+                className={`w-full border-2 px-2.5 py-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 text-center ${
                   game.banner.tone === 'gold'
                     ? 'border-amber-300 bg-[#33200a] text-amber-100'
                     : game.banner.tone === 'emerald'
@@ -3142,7 +3143,7 @@ export function FurryMonopolyModal({
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-1.5 border-2 border-[var(--px-ink)] bg-[#140e26] px-2 py-1 [@media(max-height:480px)]:py-0.5 text-[10px] text-slate-300">
+          <div className="flex items-center justify-between gap-1.5 border-2 border-[var(--px-ink)] bg-[#140e26] px-2 py-1 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)_and_(max-width:479px)]:hidden text-[10px] text-slate-300">
             <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
               <Info className="w-3 h-3 text-amber-300 shrink-0" />
               <span className="truncate">起点+300 · 温泉+100 · 地标联运</span>
@@ -3303,7 +3304,7 @@ export function FurryMonopolyModal({
 
         {/* Compact Net Worth & Property Count Overview Bar */}
         <div
-          className="shrink-0 grid grid-cols-3 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#140e24] px-2.5 py-1 [@media(max-height:480px)]:py-0.5 sm:px-3 [[data-px-fullscreen=true]_&]:gap-2.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-1.5"
+          className="shrink-0 grid grid-cols-3 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#140e24] px-2.5 py-1 [@media(max-height:480px)_and_(min-width:480px)]:py-0.5 [@media(max-height:480px)_and_(max-width:479px)]:py-0 sm:px-3 [[data-px-fullscreen=true]_&]:gap-2.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-1.5"
           aria-label="地产资产概览条"
         >
           {rankings.map((p, rankIdx) => {
@@ -3328,7 +3329,7 @@ export function FurryMonopolyModal({
                       ? 'rgba(251,191,36,0.65)'
                       : 'rgba(71,85,105,0.55)',
                 }}
-                className={`relative overflow-hidden border px-2 py-0.5 [@media(max-height:480px)_and_(min-width:480px)]:px-1.5 transition-colors ${
+                className={`relative overflow-hidden border px-2 py-0.5 [@media(max-height:480px)_and_(min-width:480px)]:px-1.5 [@media(max-height:480px)_and_(max-width:479px)]:px-1.5 [@media(max-height:480px)_and_(max-width:479px)]:py-0 transition-colors ${
                   p.bankrupt
                     ? 'bg-[#100b1d] opacity-55'
                     : isTurn
@@ -3374,7 +3375,7 @@ export function FurryMonopolyModal({
                     </span>
                   </div>
                 </div>
-                <div className="mt-0.5 h-1 [@media(max-height:480px)_and_(min-width:480px)]:h-0.5 w-full bg-[#1b1224] overflow-hidden">
+                <div className="mt-0.5 h-1 [@media(max-height:480px)_and_(min-width:480px)]:h-0.5 [@media(max-height:480px)_and_(max-width:479px)]:hidden w-full bg-[#1b1224] overflow-hidden">
                   <div
                     className="h-full transition-all duration-300"
                     style={{ width: `${barPct}%`, backgroundColor: p.color }}
@@ -3396,8 +3397,18 @@ export function FurryMonopolyModal({
             className="shrink-0 lg:shrink lg:flex-1 [@media(max-height:520px)_and_(min-width:480px)]:shrink [@media(max-height:520px)_and_(min-width:480px)]:flex-1 min-w-0 lg:min-h-0 [@media(max-height:520px)_and_(min-width:480px)]:min-h-0 flex items-center justify-center overflow-hidden"
           >
             <div
-              className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 [@media(max-height:520px)]:gap-0.5 [@media(max-height:520px)]:p-0.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] [@media(max-height:520px)]:min-w-[180px] [@media(max-height:520px)]:min-h-[180px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
-              style={boardSide ? { width: `${boardSide}px`, height: `${boardSide}px` } : undefined}
+              className={`relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 [@media(max-height:520px)]:gap-0.5 [@media(max-height:520px)]:p-0.5 ${
+                isShortPortrait
+                  ? 'min-w-0 w-full'
+                  : 'aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] [@media(max-height:520px)]:min-w-[180px] [@media(max-height:520px)]:min-h-[180px]'
+              } shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]`}
+              style={
+                boardSide
+                  ? isShortPortrait
+                    ? { width: '100%', height: `${boardSide}px` }
+                    : { width: `${boardSide}px`, height: `${boardSide}px` }
+                  : undefined
+              }
             >
               {/* 20 Perimeter Tiles */}
               {BOARD_TILES.map((tile) => {
@@ -3598,7 +3609,7 @@ export function FurryMonopolyModal({
 
           {/* Mobile Compact Courtyard Controls Card (full width, zero vertical clipping) */}
           {isCompactBoard && (
-            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5 md:hidden [@media(max-height:520px)_and_(min-width:480px)]:hidden">
+            <div className="px-card shrink-0 p-2 [@media(max-height:480px)]:p-1 flex flex-col gap-1.5 [@media(max-height:480px)]:gap-1 md:hidden [@media(max-height:520px)_and_(min-width:480px)]:hidden">
               {courtyardControls}
             </div>
           )}

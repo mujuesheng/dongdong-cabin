@@ -2455,9 +2455,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
         {/* Main Lobby Body (my-auto avoids top-clipping overflow on short landscape viewports!) */}
         <main className="safe-pb relative flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(min-height:461px)_and_(max-height:660px)]:p-2.5 [@media(max-height:460px)]:p-2">
-          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96%] w-full max-w-4xl">
-            <div className="overflow-y-auto p-4 sm:p-5 [@media(min-height:461px)_and_(max-height:660px)]:p-3.5 [@media(max-height:460px)]:p-3">
-              <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[200px_1fr] md:gap-6 [@media(max-height:460px)]:gap-3 [@media(max-height:460px)]:md:grid-cols-[156px_1fr]">
+          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96%] w-full max-w-4xl [@media(max-height:460px)]:max-h-full">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(min-height:461px)_and_(max-height:660px)]:p-3.5 [@media(max-height:460px)]:p-2">
+              <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[200px_1fr] md:gap-6 [@media(max-height:460px)]:gap-2 [@media(max-height:460px)]:md:grid-cols-[156px_1fr]">
                 {/* Live Protagonist Pixel Furry Card */}
                 <div className="px-card flex flex-row items-center gap-3 p-3 md:flex-col md:text-center [@media(max-height:460px)]:gap-2 [@media(max-height:460px)]:p-2">
                   <canvas
@@ -2465,7 +2465,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     data-webgl2-ignore="true"
                     width={240}
                     height={240}
-                    className="h-24 w-24 shrink-0 rounded border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] md:h-36 md:w-36 [@media(max-height:460px)]:h-24 [@media(max-height:460px)]:w-24"
+                    className="h-24 w-24 shrink-0 rounded border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] md:h-36 md:w-36 [@media(max-height:460px)]:h-14 [@media(max-height:460px)]:w-14 [@media(max-height:460px)]:md:h-24 [@media(max-height:460px)]:md:w-24"
                     style={{ imageRendering: 'pixelated' }}
                   />
                   <div className="min-w-0">
@@ -2499,7 +2499,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         <span>{book.trophyTitle}</span>
                       </span>
                     </div>
-                    <h1 className="text-xl font-black tracking-wide text-[var(--px-fg)] sm:text-2xl [@media(max-height:460px)]:text-lg">
+                    <h1 className="text-xl font-black tracking-wide text-[var(--px-fg)] sm:text-2xl [@media(max-height:460px)]:text-base">
                       《{book.title}》
                     </h1>
                     <p className="mt-0.5 text-xs font-medium text-[var(--px-muted)] sm:text-sm [@media(max-height:460px)]:text-xs">
@@ -2507,12 +2507,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     </p>
                   </div>
 
-                  <p className="px-card p-3 text-xs leading-relaxed sm:text-sm [@media(max-height:460px)]:line-clamp-3 [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-xs">
-                    {book.brief}
-                  </p>
+                  <div className="px-card p-3 [@media(max-height:460px)]:p-1.5">
+                    <p className="text-xs leading-relaxed sm:text-sm [@media(max-height:460px)]:line-clamp-2 [@media(max-height:460px)]:leading-snug">
+                      {book.brief}
+                    </p>
+                  </div>
 
                   {/* Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1 [@media(max-height:460px)]:pt-0">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:pt-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -2522,9 +2524,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         backlog.clearEntries();
                         startAct(0);
                       }}
-                      className="px-btn px-btn-accent !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
+                      className="px-btn px-btn-accent !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-1 [@media(max-height:460px)]:!text-[11px]"
                     >
-                      <Play className="h-4 w-4 fill-current" />
+                      <Play className="h-4 w-4 fill-current [@media(max-height:460px)]:h-3.5 [@media(max-height:460px)]:w-3.5" />
                       从第 1 幕开演
                     </button>
 
@@ -2535,7 +2537,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                           if (!isAudioMuted()) soundEngine.playDoorOpen();
                           startAct(checkpointAct);
                         }}
-                        className="px-btn !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
+                        className="px-btn !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-1 [@media(max-height:460px)]:!text-[11px]"
                       >
                         <PixelUiIcon name="play" size={13} />
                         <span>从第 {checkpointAct + 1} 幕继续</span>
@@ -2548,9 +2550,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         if (!isAudioMuted()) soundEngine.playClick();
                         setShowActDrawer(true);
                       }}
-                      className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
+                      className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-1 [@media(max-height:460px)]:!text-[11px]"
                     >
-                      <BookOpen className="h-4 w-4" />
+                      <BookOpen className="h-4 w-4 [@media(max-height:460px)]:h-3.5 [@media(max-height:460px)]:w-3.5" />
                       选幕目录
                     </button>
 
@@ -2560,9 +2562,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         if (!isAudioMuted()) soundEngine.playClick();
                         setShowDeathGallery(true);
                       }}
-                      className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
+                      className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-1 [@media(max-height:460px)]:!text-[11px]"
                     >
-                      <Skull className="h-4 w-4 text-rose-300" />
+                      <Skull className="h-4 w-4 text-rose-300 [@media(max-height:460px)]:h-3.5 [@media(max-height:460px)]:w-3.5" />
                       死亡图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
                     </button>
                   </div>

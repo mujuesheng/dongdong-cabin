@@ -576,8 +576,11 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
   const playerDist = Math.hypot(dx, dy);
   const inCommittedDashOrSlam =
     rt.activeMove !== null &&
-    rt.moveStage === 'active' &&
-    (rt.activeMove.kind === 'chain_dash' || rt.activeMove.kind === 'slam_quake');
+    (rt.moveStage === 'active' || rt.moveStage === 'windup') &&
+    (rt.activeMove.kind === 'chain_dash' ||
+      rt.activeMove.kind === 'slam_quake' ||
+      rt.activeMove.kind === 'sweep_beam' ||
+      rt.activeMove.kind === 'teleport_ambush');
   if (playerDist < 108 && !inCommittedDashOrSlam) {
     rt.closeCampMs += dt;
     rt.farKiteMs = Math.max(0, rt.farKiteMs - dt * 1.4);
@@ -922,24 +925,26 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
       }
     } else if (rt.moveStage === 'active') {
       const slamBounds = getBossArenaBounds(en, room);
-      en.vy += 0.44 * step;
-      en.x = clampArenaX(room, en.x + en.vx * step, en);
-      en.y = Math.max(slamBounds.minY, en.y + en.vy * step);
-      if (en.y <= slamBounds.minY && en.vy < 0) en.vy = 0;
-      spawnAfterimage(en.x, en.y, bossCol);
-      // Downward plunge pre-impact danger glint so players can time jump / dash iframes cleanly!
-      if (en.vy > 1.8 && en.y < en.homeFloorY - 6) {
-        const estFallMs = Math.max(90, Math.min(340, ((en.homeFloorY - en.y) / Math.max(2, en.vy)) * 16.667));
-        if (rt.dangerGlintKind !== 'slam' || rt.dangerGlintMs <= 0) {
-          triggerDangerGlint(rt, 'slam', estFallMs, en.x, en.homeFloorY);
-        } else {
-          rt.dangerAimX = en.x;
-          rt.dangerAimY = en.homeFloorY;
-          rt.dangerGlintMs = Math.min(rt.dangerGlintMs, estFallMs);
-        }
-      }
       const landedOnTerrace =
         Boolean(en.grounded) && en.vy <= 0.05 && rt.subTimerMs < 1350 - 120;
+      if (!landedOnTerrace) {
+        en.vy += 0.44 * step;
+        en.x = clampArenaX(room, en.x + en.vx * step, en);
+        en.y = Math.max(slamBounds.minY, en.y + en.vy * step);
+        if (en.y <= slamBounds.minY && en.vy < 0) en.vy = 0;
+        spawnAfterimage(en.x, en.y, bossCol);
+        // Downward plunge pre-impact danger glint so players can time jump / dash iframes cleanly!
+        if (en.vy > 1.8 && en.y < en.homeFloorY - 6) {
+          const estFallMs = Math.max(90, Math.min(340, ((en.homeFloorY - en.y) / Math.max(2, en.vy)) * 16.667));
+          if (rt.dangerGlintKind !== 'slam' || rt.dangerGlintMs <= 0) {
+            triggerDangerGlint(rt, 'slam', estFallMs, en.x, en.homeFloorY);
+          } else {
+            rt.dangerAimX = en.x;
+            rt.dangerAimY = en.homeFloorY;
+            rt.dangerGlintMs = Math.min(rt.dangerGlintMs, estFallMs);
+          }
+        }
+      }
       if (en.y >= en.homeFloorY || rt.subTimerMs <= 0 || landedOnTerrace) {
         if (en.y >= en.homeFloorY) {
           en.y = en.homeFloorY;
@@ -1322,6 +1327,17 @@ function startAntiKitePunishCombo(
   accentCol: string
 ): void {
   const { en, room, px, py, hazards, spawnRing } = ctx;
+  for (let hi = hazards.length - 1; hi >= 0; hi--) {
+    const h = hazards[hi]!;
+    if (
+      h.kind === 'dash_rail' ||
+      h.kind === 'arc_rail' ||
+      (h.kind === 'rift_circle' && h.ageMs < h.telegraphMs) ||
+      (h.kind === 'sweep_beam' && h.followBossId === en.id)
+    ) {
+      hazards.splice(hi, 1);
+    }
+  }
   rt.farKiteMs = 0;
   rt.antiKiteCdMs = rt.phase === 3 ? 3200 : rt.phase === 2 ? 4100 : 5200;
   rt.activeMove = null;

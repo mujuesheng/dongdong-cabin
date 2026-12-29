@@ -336,8 +336,7 @@ process.on('SIGTERM', () => {
   void handleSignal('SIGTERM');
 });
 
-const needsStaticStudyData =
-  target === 'mobile-study' || (target === 'web' && env.VITE_STATIC_MODE === 'true');
+const needsStaticStudyData = target === 'mobile-study' || target === 'web';
 
 try {
   acquireStaticBuildLock();
@@ -353,7 +352,7 @@ try {
       await run(process.execPath, [tscBin, '-b']);
       await run(process.execPath, [viteBin, 'build']);
     } else {
-      // Ensure stale mobile-study/github static-data or uploads never leak into steam/mobile-game/web
+      // Ensure stale mobile-study/github/web static-data or uploads never leak into steam/mobile-game
       await run(process.execPath, [staticDataScript, '--clean']);
       await run(process.execPath, [tscBin, '-b']);
       await run(process.execPath, [viteBin, 'build']);

@@ -725,6 +725,14 @@ function ensureSharedPrepareQuitListener(api: FurryTownDesktopAPI): boolean {
   try {
     const unsub = api.onPrepareQuit(() => {
       if (prepareQuitDispatching) return;
+      if (prepareQuitCallbacks.size === 0) {
+        try {
+          getDesktopApi()?.notifyQuitReady?.();
+        } catch {
+          // Ignore IPC errors
+        }
+        return;
+      }
       prepareQuitDispatching = true;
       const hooks = Array.from(prepareQuitCallbacks);
       Promise.allSettled(
@@ -751,6 +759,11 @@ function ensureSharedPrepareQuitListener(api: FurryTownDesktopAPI): boolean {
   }
 }
 
+const initialDesktopApi = getDesktopApi();
+if (initialDesktopApi && typeof initialDesktopApi.onPrepareQuit === 'function') {
+  ensureSharedPrepareQuitListener(initialDesktopApi);
+}
+
 export function onDesktopPrepareQuit(
   cb: () => Promise<void> | void
 ): () => void {
@@ -769,15 +782,6 @@ export function onDesktopPrepareQuit(
     if (removed) return;
     removed = true;
     prepareQuitCallbacks.delete(cb);
-    if (prepareQuitCallbacks.size === 0 && sharedPrepareQuitUnsub) {
-      const unsub = sharedPrepareQuitUnsub;
-      sharedPrepareQuitUnsub = null;
-      try {
-        unsub();
-      } catch {
-        // Ignore unsubscribe errors
-      }
-    }
   };
 }
 

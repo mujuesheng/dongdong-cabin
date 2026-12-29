@@ -1380,7 +1380,7 @@ export function PixelCanvasStudioModal({
             {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Curated Palettes */}
             <div className="flex min-h-0 flex-col gap-2 lg:h-full [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(max-width:639px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:gap-3">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
-              <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:overflow-x-auto [@media(max-height:480px)_and_(min-width:640px)]:no-scrollbar [@media(max-height:480px)_and_(min-width:640px)]:p-1 [@media(max-height:480px)_and_(max-width:639px)]:flex-nowrap [@media(max-height:480px)_and_(max-width:639px)]:overflow-x-auto [@media(max-height:480px)_and_(max-width:639px)]:no-scrollbar [@media(max-height:480px)_and_(max-width:639px)]:p-1">
+              <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:overflow-x-auto [@media(max-height:480px)_and_(min-width:640px)]:p-1 [@media(max-height:480px)_and_(max-width:639px)]:flex-nowrap [@media(max-height:480px)_and_(max-width:639px)]:overflow-x-auto [@media(max-height:480px)_and_(max-width:639px)]:p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1596,9 +1596,9 @@ export function PixelCanvasStudioModal({
 
               {/* 4 Curated Retro Pixel Palettes Quick-Switcher + 16-Color Swatch Strip */}
               <div className="px-card shrink-0 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1 [@media(max-height:480px)_and_(max-width:639px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mb-1 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(max-width:639px)]:mb-1 [@media(max-height:480px)_and_(max-width:639px)]:flex-nowrap [@media(max-height:480px)_and_(max-width:639px)]:gap-1">
-                  <div className="flex flex-wrap items-center gap-1 [@media(max-height:480px)_and_(min-width:640px)]:min-w-0 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:overflow-x-auto [@media(max-height:480px)_and_(min-width:640px)]:no-scrollbar [@media(max-height:480px)_and_(max-width:639px)]:min-w-0 [@media(max-height:480px)_and_(max-width:639px)]:flex-nowrap [@media(max-height:480px)_and_(max-width:639px)]:overflow-x-auto [@media(max-height:480px)_and_(max-width:639px)]:no-scrollbar">
-                    <span className="mr-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#3b210e]">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mb-1 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(max-width:639px)]:mb-1 [@media(max-height:480px)_and_(max-width:639px)]:gap-1">
+                  <div className="flex flex-wrap items-center gap-1 [@media(max-height:480px)_and_(min-width:640px)]:min-w-0 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:overflow-x-auto [@media(max-height:480px)_and_(min-width:640px)]:no-scrollbar [@media(max-height:480px)_and_(max-width:639px)]:grid [@media(max-height:480px)_and_(max-width:639px)]:w-full [@media(max-height:480px)_and_(max-width:639px)]:grid-cols-4">
+                    <span className="mr-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#3b210e] [@media(max-width:420px)]:hidden [@media(max-height:480px)_and_(max-width:639px)]:hidden">
                       <Palette className="h-3.5 w-3.5 text-amber-800" />
                     </span>
                     {CURATED_PALETTES.map((pal) => {
@@ -1613,7 +1613,7 @@ export function PixelCanvasStudioModal({
                             setActivePaletteId(pal.id);
                             soundEngine.playClick();
                           }}
-                          className="px-tab shrink-0 whitespace-nowrap !px-2 !py-1 !text-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[22px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[10px] [@media(max-height:480px)_and_(max-width:639px)]:!min-h-[22px] [@media(max-height:480px)_and_(max-width:639px)]:!px-1.5 [@media(max-height:480px)_and_(max-width:639px)]:!py-0.5 [@media(max-height:480px)_and_(max-width:639px)]:!text-[10px]"
+                          className="px-tab shrink-0 whitespace-nowrap !px-2 !py-1 !text-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[22px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[10px] [@media(max-height:480px)_and_(max-width:639px)]:min-w-0 [@media(max-height:480px)_and_(max-width:639px)]:justify-center [@media(max-height:480px)_and_(max-width:639px)]:!min-h-[22px] [@media(max-height:480px)_and_(max-width:639px)]:!px-1 [@media(max-height:480px)_and_(max-width:639px)]:!py-0.5 [@media(max-height:480px)_and_(max-width:639px)]:!text-[10px]"
                         >
                           <PixelUiIcon name={pal.icon} size={11} />
                           <span>{pal.name}</span>

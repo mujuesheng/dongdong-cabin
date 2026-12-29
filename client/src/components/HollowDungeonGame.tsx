@@ -4282,19 +4282,24 @@ export function HollowDungeonGame({
       const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
       const baseHoney = (room.kind === 'boss' ? 42 : 20) + (rb.hasHoneyBonus ? 12 : 0);
       const honeyReward = Math.round(baseHoney * bRules.honeyMult);
-      persistRunFnRef.current(false);
-      const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
-      if (credit.ok) {
-        spawnText(
-          sim.px,
-          sim.py - 54,
-          `+${credit.appliedDelta} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
-          '#fde047',
-          true
-        );
-      } else {
+      const runSaved = persistRunFnRef.current(false);
+      if (!runSaved) {
         spawnText(sim.px, sim.py - 54, '存档写入失败：蜜罐币未能入账', '#f87171', true);
         showLootBanner('存档写入失败', '浏览器存储受限，本次全镇蜜罐币奖励未能写入钱包存档。');
+      } else {
+        const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+        if (credit.ok) {
+          spawnText(
+            sim.px,
+            sim.py - 54,
+            `+${credit.appliedDelta} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+            '#fde047',
+            true
+          );
+        } else {
+          spawnText(sim.px, sim.py - 54, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+          showLootBanner('存档写入失败', '浏览器存储受限，本次全镇蜜罐币奖励未能写入钱包存档。');
+        }
       }
       if (bRules.noRelics) {
         sim.gold += 30;
@@ -4499,7 +4504,15 @@ export function HollowDungeonGame({
       }
     }
     sim.destructibles = spawnRoomDestructibles(def, map.biome, map.seed, sim.brokenDestructibleIds);
-    if (!(def.id in sim.secretWallsByRoom)) {
+    const allowSecretWall =
+      !endlessTowerRef.current.active &&
+      !bossRushRef.current.active &&
+      !hallOfGodsRef.current.active &&
+      !trainingModeRef.current &&
+      !isParkourModeRef.current;
+    if (!allowSecretWall) {
+      sim.secretWallsByRoom[def.id] = null;
+    } else if (!(def.id in sim.secretWallsByRoom)) {
       const floorY = def.height - 44;
       const spawnedSw = spawnSecretWallForRoom(
         def.id,
@@ -9160,19 +9173,28 @@ export function HollowDungeonGame({
           const bRules = getBindingRules();
           const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
           const honeyReward = Math.round((42 + (rb.hasHoneyBonus ? 12 : 0)) * bRules.honeyMult);
-          persistRunFnRef.current(false);
-          const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
-          const appliedHoney = credit.ok ? credit.appliedDelta : 0;
-          if (credit.ok) {
-            spawnText(
-              sim.px,
-              sim.py - 56,
-              `+${appliedHoney} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
-              '#fde047',
-              true
-            );
-          } else {
+          const runSaved = persistRunFnRef.current(false);
+          let appliedHoney = 0;
+          let honeyCredited = false;
+          if (!runSaved) {
             spawnText(sim.px, sim.py - 56, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+            showLootBanner('存档写入失败', '浏览器存储受限，本次全镇蜜罐币奖励未能写入钱包存档。');
+          } else {
+            const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+            honeyCredited = credit.ok;
+            appliedHoney = credit.ok ? credit.appliedDelta : 0;
+            if (credit.ok) {
+              spawnText(
+                sim.px,
+                sim.py - 56,
+                `+${appliedHoney} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+                '#fde047',
+                true
+              );
+            } else {
+              spawnText(sim.px, sim.py - 56, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+              showLootBanner('存档写入失败', '浏览器存储受限，本次全镇蜜罐币奖励未能写入钱包存档。');
+            }
           }
           triggerBossDefeatSpectacle(bossName, en.x, en.y);
           if (!isFinalStageBoss) {
@@ -9195,7 +9217,7 @@ export function HollowDungeonGame({
             }
           }
           showLootBanner(
-            credit.ok
+            honeyCredited
               ? `击败 ${bossName}！获得 +${appliedHoney} 全镇蜜罐币 · 战利品与传送门已解锁`
               : `击败 ${bossName}！钱包写入失败（蜜罐币未入账）· 战利品与传送门已解锁`,
             map.stage < 3
@@ -16998,8 +17020,22 @@ export function HollowDungeonGame({
             1,
             Math.round(sw.rewardGold * swRelic.goldMult * runBonusesRef.current.bonusGoldMult)
           );
-          const credit = tryAddTownHoneyCoins(scaledHoney, { skipArcadeMultiplier: true });
-          if (!credit.ok) {
+          const hadClaimedRoom = sim.claimedSecretWallRoomIds.has(room.id);
+          sw.rewardClaimed = true;
+          sim.claimedSecretWallRoomIds.add(room.id);
+          const isPersistedRun =
+            !endlessTowerRef.current.active &&
+            !bossRushRef.current.active &&
+            !hallOfGodsRef.current.active &&
+            !trainingModeRef.current &&
+            !isParkourModeRef.current &&
+            !runVictoryClearedRef.current;
+          const runSaved = isPersistedRun ? persistRunFnRef.current(false) : true;
+          if (!runSaved) {
+            sw.rewardClaimed = false;
+            if (!hadClaimedRoom) {
+              sim.claimedSecretWallRoomIds.delete(room.id);
+            }
             const nowPerf = performance.now();
             if (nowPerf - secretWallFailToastAtRef.current > 2000) {
               secretWallFailToastAtRef.current = nowPerf;
@@ -17017,24 +17053,47 @@ export function HollowDungeonGame({
               );
             }
           } else {
-            sw.rewardClaimed = true;
-            sim.claimedSecretWallRoomIds.add(room.id);
-            sim.gold += scaledGold;
-            persistRunFnRef.current(false);
-            soundEngine.playSecretUnlock();
-            pixelFxRef.current.spawn('collect_burst', sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, {
-              scale: 0.72,
-              palette: 'gold',
-              speed: 1.1,
-            });
-            spawnRainbowConfetti(sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, 22, 3.6);
-            spawnText(
-              sw.x + (sw.side === 'left' ? 56 : -56),
-              sw.y + 10,
-              `隐藏宝藏 +${scaledGold}G & +${credit.appliedDelta}蜜罐币!`,
-              '#fde047',
-              true
-            );
+            const credit = tryAddTownHoneyCoins(scaledHoney, { skipArcadeMultiplier: true });
+            if (!credit.ok) {
+              sw.rewardClaimed = false;
+              if (!hadClaimedRoom) {
+                sim.claimedSecretWallRoomIds.delete(room.id);
+              }
+              persistRunFnRef.current(false);
+              const nowPerf = performance.now();
+              if (nowPerf - secretWallFailToastAtRef.current > 2000) {
+                secretWallFailToastAtRef.current = nowPerf;
+                soundEngine.playLampSwitch(false);
+                spawnText(
+                  sw.x + (sw.side === 'left' ? 56 : -56),
+                  sw.y + 10,
+                  '存档写入失败：隐藏宝藏蜜罐币未入账',
+                  '#f87171',
+                  true
+                );
+                showLootBanner(
+                  '存档写入失败',
+                  '浏览器存储受限，隐藏宝藏未能领取，请清理空间后再次靠近领取。'
+                );
+              }
+            } else {
+              sim.gold += scaledGold;
+              persistRunFnRef.current(false);
+              soundEngine.playSecretUnlock();
+              pixelFxRef.current.spawn('collect_burst', sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, {
+                scale: 0.72,
+                palette: 'gold',
+                speed: 1.1,
+              });
+              spawnRainbowConfetti(sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, 22, 3.6);
+              spawnText(
+                sw.x + (sw.side === 'left' ? 56 : -56),
+                sw.y + 10,
+                `隐藏宝藏 +${scaledGold}G & +${credit.appliedDelta}蜜罐币!`,
+                '#fde047',
+                true
+              );
+            }
           }
         }
       }
@@ -19850,8 +19909,8 @@ export function HollowDungeonGame({
             trainingMode
               ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-8.5rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-10.5rem)]'
               : isParkourMode
-                ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-12rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-18rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-25.5rem)]'
-                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-8.5rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-14.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-22rem)]'
+                ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-12rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-21rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-25.5rem)]'
+                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-10rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-18.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-22rem)]'
           }`}
         >
           <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-2.5 py-1.5 [@media(max-height:480px)]:!gap-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
@@ -20175,7 +20234,7 @@ export function HollowDungeonGame({
           </div>
 
           {/* Slim 4-Tier Rarity Weapon Hotbar */}
-          <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-wrap gap-1 !p-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:!p-1 [@media(max-width:639px)_and_(max-height:520px)]:max-w-[calc(100%-184px)]">
+          <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-wrap gap-1 !p-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:!p-1">
             {inventory.map((wid, idx) => {
               const w = getFurryWeaponDef(wid);
               const rMeta = RARITY_META[w.rarity];
@@ -20211,7 +20270,7 @@ export function HollowDungeonGame({
                         }
                       : undefined
                   }
-                  className={`flex items-center gap-1 rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[9.5px] ${
+                  className={`flex items-center gap-1 whitespace-nowrap rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[9.5px] ${
                     isTrialRelic
                       ? active
                         ? 'border-amber-300 bg-amber-950/90 text-amber-100'
@@ -20231,7 +20290,7 @@ export function HollowDungeonGame({
                     {idx + 1}
                   </span>
                   <PixelUiIcon name={getWeaponPixelIcon(w)} size={13} />
-                  <span className={active ? 'inline' : 'hidden lg:inline'}>{w.name}</span>
+                  <span className={active ? 'inline whitespace-nowrap' : 'hidden whitespace-nowrap lg:inline'}>{w.name}</span>
                   {isTrialRelic && (
                     <span className="inline-flex items-center gap-0.5 rounded-[2px] bg-amber-400/25 px-1 font-mono text-[11px] text-amber-200">
                       <PixelUiIcon name="clock" size={10} />
@@ -22114,14 +22173,16 @@ export function HollowDungeonGame({
                           const bRules = getBindingRules();
                           const hpDelta = nb.extraMaxHp - prevBonuses.extraMaxHp;
                           if (hpDelta !== 0) {
+                            const prevMaxHp = sim.maxHp;
                             const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
                             sim.maxHp =
                               hpDelta > 0 && bRules.maxHpCap === null
                                 ? Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + hpDelta))
                                 : Math.max(1, Math.min(hpCap, sim.maxHp + hpDelta));
+                            const actualHpGain = Math.max(0, sim.maxHp - prevMaxHp);
                             sim.hp = bRules.noHeal
                               ? Math.min(sim.maxHp, sim.hp)
-                              : Math.max(1, Math.min(sim.maxHp, sim.hp + Math.max(0, hpDelta)));
+                              : Math.max(1, Math.min(sim.maxHp, sim.hp + actualHpGain));
                           }
                           const summonDelta = nb.extraSummonSlots - prevBonuses.extraSummonSlots;
                           if (summonDelta > 0) {
@@ -23136,14 +23197,16 @@ export function HollowDungeonGame({
                         const bRules = getBindingRules();
                         const hpDelta = nb.extraMaxHp - prevBonuses.extraMaxHp;
                         if (hpDelta !== 0) {
+                          const prevMaxHp = sim.maxHp;
                           const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
                           sim.maxHp =
                             hpDelta > 0 && bRules.maxHpCap === null
                               ? Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + hpDelta))
                               : Math.max(1, Math.min(hpCap, sim.maxHp + hpDelta));
+                          const actualHpGain = Math.max(0, sim.maxHp - prevMaxHp);
                           sim.hp = bRules.noHeal
                             ? Math.min(sim.maxHp, sim.hp)
-                            : Math.max(1, Math.min(sim.maxHp, sim.hp + Math.max(0, hpDelta)));
+                            : Math.max(1, Math.min(sim.maxHp, sim.hp + actualHpGain));
                         }
                         const summonDelta = nb.extraSummonSlots - prevBonuses.extraSummonSlots;
                         if (summonDelta > 0) {
