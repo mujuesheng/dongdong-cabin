@@ -1086,7 +1086,7 @@ function getLoadedImage(url: string): HTMLImageElement | null {
     uploadedImageCache.delete(url);
     uploadedImageCache.set(url, existing);
     if (existing.complete) {
-      if (existing.naturalWidth > 0) {
+      if (existing.naturalWidth > 0 && existing.naturalHeight > 0) {
         failedCustomImgUrls.delete(url);
         return existing;
       }
@@ -1099,7 +1099,7 @@ function getLoadedImage(url: string): HTMLImageElement | null {
     }
     return null;
   }
-  if (uploadedImageCache.size >= MAX_UPLOADED_IMAGE_CACHE) {
+  while (uploadedImageCache.size >= MAX_UPLOADED_IMAGE_CACHE) {
     let evictKey: string | undefined;
     for (const [k, candidate] of uploadedImageCache) {
       if (candidate.complete) {
@@ -1107,19 +1107,18 @@ function getLoadedImage(url: string): HTMLImageElement | null {
         break;
       }
     }
-    if (evictKey !== undefined) {
-      const evicted = uploadedImageCache.get(evictKey);
-      uploadedImageCache.delete(evictKey);
-      if (evicted) {
-        evicted.onerror = null;
-        evicted.onload = null;
-        evicted.src = '';
-      }
+    if (evictKey === undefined) break;
+    const evicted = uploadedImageCache.get(evictKey);
+    uploadedImageCache.delete(evictKey);
+    if (evicted) {
+      evicted.onerror = null;
+      evicted.onload = null;
+      evicted.src = '';
     }
   }
   const img = new Image();
   img.onload = () => {
-    if (img.naturalWidth > 0) {
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       failedCustomImgUrls.delete(url);
     } else {
       if (uploadedImageCache.get(url) === img) {
@@ -1135,11 +1134,14 @@ function getLoadedImage(url: string): HTMLImageElement | null {
     if (uploadedImageCache.get(url) === img) {
       uploadedImageCache.delete(url);
     }
+    img.onload = null;
+    img.onerror = null;
+    img.src = '';
     markCustomImgFailed(url);
   };
   img.src = url;
   uploadedImageCache.set(url, img);
-  if (img.complete && img.naturalWidth > 0) {
+  if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
     failedCustomImgUrls.delete(url);
     return img;
   }
@@ -2772,6 +2774,7 @@ export function getHiResCharacterSpriteCanvas(
   walkPhase: number, // 0, 1, 2, 3
   sleepingHeadOnly = false
 ): HTMLCanvasElement {
+  const normPhase = Number.isFinite(walkPhase) ? ((Math.floor(walkPhase) % 4) + 4) % 4 : 0;
   const key = JSON.stringify({
     v: 2,
     m: config.mode,
@@ -2783,7 +2786,7 @@ export function getHiResCharacterSpriteCanvas(
     oc: config.outfitColor,
     pc: config.pantsColor,
     ac: config.accessory,
-    wp: walkPhase,
+    wp: normPhase,
     sl: sleepingHeadOnly,
     img:
       config.mode === 'imageSprite' && config.customSpriteDataUrl
@@ -2825,9 +2828,9 @@ export function getHiResCharacterSpriteCanvas(
   }
   c.imageSmoothingEnabled = false;
 
-  const bobY = walkPhase === 1 || walkPhase === 3 ? -2 : 0;
-  const leftLegY = walkPhase === 1 ? -2 : walkPhase === 3 ? 1 : 0;
-  const rightLegY = walkPhase === 3 ? -2 : walkPhase === 1 ? 1 : 0;
+  const bobY = normPhase === 1 || normPhase === 3 ? -2 : 0;
+  const leftLegY = normPhase === 1 ? -2 : normPhase === 3 ? 1 : 0;
+  const rightLegY = normPhase === 3 ? -2 : normPhase === 1 ? 1 : 0;
 
   // 1. Uploaded Image Direct Pixel Sprite Mode (crisp 72x96!)
   if (loadedCustomImg) {
@@ -2864,26 +2867,26 @@ export function getHiResCharacterSpriteCanvas(
   if (!sleepingHeadOnly) {
     // Back Angel Wings (if accessory === 'wings')
     if (config.accessory === 'wings') {
-      drawAngelWingsBack(c, cx, profile.torsoTop, profile.shoulderHalfW, bobY, walkPhase);
+      drawAngelWingsBack(c, cx, profile.torsoTop, profile.shoulderHalfW, bobY, normPhase);
     }
     // Dragon's innate sculpted folded pixel dragon wings (even with accessory === 'none'!)
     if (config.species === 'dragon') {
-      drawDragonWingsBack(c, cx, profile.torsoTop, profile.shoulderHalfW, bobY, walkPhase, fur, skin);
+      drawDragonWingsBack(c, cx, profile.torsoTop, profile.shoulderHalfW, bobY, normPhase, fur, skin);
     }
 
     // Back flowing cloak cape BEFORE legs & torso so it trails naturally behind the body (zero clipping!)
     if (config.outfitStyle === 'cloak') {
-      drawBackCloakCape(c, profile, cx, bobY, walkPhase, out);
+      drawBackCloakCape(c, profile, cx, bobY, normPhase, out);
     }
 
     // Species-specific tail behind body (fluffy tail peeks naturally alongside the trailing cape!)
-    drawSpeciesTail(c, config.species, cx, profile, bobY, walkPhase, fur, skin);
+    drawSpeciesTail(c, config.species, cx, profile, bobY, normPhase, fur, skin);
 
     // Legs & species feet/paws/hooves/boots (100% in front of the back cloak!)
     drawLegsAndFeet(c, config, profile, cx, leftLegY, rightLegY, fur, skin, pants, out);
 
     // Sculpted torso, species chest features, all 6 outfits, arms & hands/paws
-    drawTorsoAndOutfit(c, config, profile, cx, bobY, walkPhase, fur, skin, out, pants);
+    drawTorsoAndOutfit(c, config, profile, cx, bobY, normPhase, fur, skin, out, pants);
   }
 
   // Species ears / antlers / horns
@@ -2893,7 +2896,7 @@ export function getHiResCharacterSpriteCanvas(
   drawHeadAndFace(c, config, profile, cx, headY, sleepingHeadOnly, fur, skin);
 
   // All 11 dynamically fitted accessories
-  drawAccessory(c, config, profile, cx, headY, bobY, walkPhase, sleepingHeadOnly);
+  drawAccessory(c, config, profile, cx, headY, bobY, normPhase, sleepingHeadOnly);
 
   const outlined = applyHiResOutline(raw, '#21130d');
   if (outlined !== raw) {

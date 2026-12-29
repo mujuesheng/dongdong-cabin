@@ -154,10 +154,15 @@ function bindOtherworldVisibilityListener(): void {
       owAudioCtx &&
       owHiddenSuspended &&
       (owAudioCtx.state === 'suspended' ||
-        (owAudioCtx.state as string) === 'interrupted')
+        (owAudioCtx.state as string) === 'interrupted') &&
+      getOtherworldMasterGainValue() > 0.001
     ) {
       owHiddenSuspended = false;
-      owAudioCtx.resume().catch(() => {});
+      try {
+        owAudioCtx.resume().catch(() => {});
+      } catch {
+        // Ignore resume errors
+      }
     } else {
       owHiddenSuspended = false;
     }
@@ -386,10 +391,20 @@ export function triggerOtherworldShift(
   ow.active = cfg.toOtherworld;
   ow.targetLevel = nextTarget;
   ow.variant = cfg.variant;
-  ow.epicenterX = cfg.epicenterX ?? 320;
-  ow.epicenterY = cfg.epicenterY ?? 180;
+  ow.epicenterX =
+    typeof cfg.epicenterX === 'number' && Number.isFinite(cfg.epicenterX)
+      ? cfg.epicenterX
+      : 320;
+  ow.epicenterY =
+    typeof cfg.epicenterY === 'number' && Number.isFinite(cfg.epicenterY)
+      ? cfg.epicenterY
+      : 180;
   ow.transitionT = 0;
-  ow.transitionDur = Math.max(1.0, cfg.durationSec ?? 1.45);
+  const rawDuration =
+    typeof cfg.durationSec === 'number' && Number.isFinite(cfg.durationSec)
+      ? cfg.durationSec
+      : 1.45;
+  ow.transitionDur = Math.max(1.0, rawDuration);
   ow.bannerTitle =
     cfg.bannerTitle ??
     (cfg.toOtherworld ? '【里世界降临 · 血月侵蚀】' : '【表世界回归 · 空间稳固】');
@@ -565,6 +580,7 @@ export function renderOtherworldOverlay(
   ow: OtherworldState,
   opts?: { reducedMotion?: boolean }
 ): void {
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
   const lv = ow.level;
   const inTrans = ow.transitionT < ow.transitionDur;
   if (lv <= 0.004 && !inTrans && ow.bannerTimer <= 0 && ow.flashAlpha <= 0.004) {

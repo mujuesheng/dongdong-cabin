@@ -2437,7 +2437,7 @@ export function PixelStoryLandmarkHub({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-13.5rem),430px)] ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:right-[calc(max(0.5rem,var(--safe-right))+2.25rem)] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-15.5rem),410px)] ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))]'
               : 'bottom-[max(1rem,var(--safe-bottom))]'
@@ -3589,7 +3589,7 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96%] w-full max-w-xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head shrink-0 flex-nowrap [@media(max-height:660px)]:!py-1.5 [@media(max-height:520px)]:!py-1">
+            <div className="px-modal-head shrink-0 flex-nowrap [@media(min-height:521px)_and_(max-height:660px)]:!py-1.5 [@media(max-height:520px)]:!py-1">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="shield" size={16} className="shrink-0" />
                 <h3 className="truncate whitespace-nowrap text-sm font-black">林越与爷爷 · 《末世重生》</h3>

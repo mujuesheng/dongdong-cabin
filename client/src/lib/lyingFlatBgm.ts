@@ -837,13 +837,24 @@ class LyingFlatBgmEngine {
         }
         return;
       }
+      let sfxAudible = false;
+      try {
+        sfxAudible = soundEngine.getEffectiveSfxVolume() > 0.001;
+      } catch {
+        sfxAudible = false;
+      }
       if (
         this.ctx &&
         this.isResumableContext(this.ctx) &&
-        (this.hiddenSuspendedCtx || this.isRunning)
+        this.hiddenSuspendedCtx &&
+        (sfxAudible || (this.isRunning && !this.isEffectivelyMuted() && this.volume > 0.001))
       ) {
         this.hiddenSuspendedCtx = false;
-        this.ctx.resume().catch(() => {});
+        try {
+          this.ctx.resume().catch(() => {});
+        } catch {
+          // Ignore resume errors
+        }
       } else {
         this.hiddenSuspendedCtx = false;
       }
@@ -1317,25 +1328,26 @@ class LyingFlatBgmEngine {
 
     this.currentMood = mood;
     this.isRunning = true;
+    const safeCrossfade = Number.isFinite(crossfadeSec) ? Math.max(0.15, Math.min(30, crossfadeSec)) : 0.7;
     this.studioPlayer.setVolume(this.volume);
     this.studioPlayer.setMuted(this.isEffectivelyMuted());
-    this.studioPlayer.play(DORM_STUDIO_TRACKS[mood], Math.max(0.15, crossfadeSec));
+    this.studioPlayer.play(DORM_STUDIO_TRACKS[mood], safeCrossfade);
     this.emit();
   }
 
   public stop(fadeOutSec = 0.5): void {
     this.isRunning = false;
     this.desiredMood = null;
-    this.studioPlayer.stop(Math.max(0.05, fadeOutSec));
+    const safeFade = Number.isFinite(fadeOutSec) ? Math.max(0.05, Math.min(30, fadeOutSec)) : 0.5;
+    this.studioPlayer.stop(safeFade);
 
     if (this.ctx && this.decks) {
       const now = this.ctx.currentTime;
-      const fade = Math.max(0.05, fadeOutSec);
       for (const deck of this.decks) {
         this.clearDeckTimers(deck);
         this.stopWindOnDeck(deck);
         deck.mood = null;
-        this.rampParamSmooth(deck.gain.gain, now, 0, fade);
+        this.rampParamSmooth(deck.gain.gain, now, 0, safeFade);
       }
     }
     this.hiddenSuspendedCtx = false;

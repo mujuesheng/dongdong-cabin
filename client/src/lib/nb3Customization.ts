@@ -295,7 +295,7 @@ function ensurePetAccSheet(): LoadedSheet | null {
     img.decoding = 'async';
     const entry: LoadedSheet = { img, ready: false };
     img.onload = () => {
-      entry.ready = img.naturalWidth >= 1024;
+      entry.ready = img.naturalWidth >= 1024 && img.naturalHeight > 0;
       if (entry.ready) {
         petAccRetryCount = 0;
         petAccRetryAfterMs = 0;
@@ -338,7 +338,7 @@ function ensureCharAccSheet(): LoadedSheet | null {
     img.decoding = 'async';
     const entry: LoadedSheet = { img, ready: false };
     img.onload = () => {
-      entry.ready = img.naturalWidth >= 480;
+      entry.ready = img.naturalWidth >= 480 && img.naturalHeight > 0;
       if (entry.ready) {
         charAccRetryCount = 0;
         charAccRetryAfterMs = 0;
@@ -1686,7 +1686,7 @@ export function getCustomizedNb3PetCanvas(
     return null;
   }
 
-  const anchor = PET_NB3_ANCHORS[config.species];
+  const anchor = PET_NB3_ANCHORS[config.species] ?? PET_NB3_ANCHORS.cat;
   const accSheet = !bespokeBaked && config.outfit !== 'none' ? ensurePetAccSheet() : null;
   const accReady = Boolean(accSheet?.ready);
 

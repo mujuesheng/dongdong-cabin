@@ -2330,6 +2330,7 @@ export function PixelSeasideTown({
               playerSpecies: characterRef.current.species,
               existingActors: seasideExisting,
               timeMs: now,
+              currentZone: 'seaside',
             })) {
               overlayDrawables.push({
                 y: extra.y,

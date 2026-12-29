@@ -550,7 +550,8 @@ export const DUNGEON_BUILD_SYNERGIES: readonly DungeonBuildSynergyDef[] = [
  * Falls back gracefully if fewer than `count` unowned relics remain.
  */
 export function rollRelicChoices(owned: DungeonRelicId[], count = 3): DungeonRelicDef[] {
-  const ownedSet = new Set<DungeonRelicId>(owned);
+  const safeOwned = Array.isArray(owned) ? owned : [];
+  const ownedSet = new Set<DungeonRelicId>(safeOwned);
   const pool = DUNGEON_RELICS.filter((r) => !ownedSet.has(r.id));
   const picks: DungeonRelicDef[] = [];
   const target = Math.max(0, Math.min(count, pool.length));
@@ -626,8 +627,9 @@ export function computeActiveRelicSynergies(
 export function getActiveSynergyVisualProfiles(
   ownedRelicIds: readonly string[]
 ): SynergyVisualProfile[] {
-  if (!ownedRelicIds || ownedRelicIds.length === 0) return [];
-  const uniqueOwned = new Set<string>(ownedRelicIds);
+  const safeOwned = Array.isArray(ownedRelicIds) ? ownedRelicIds : [];
+  if (safeOwned.length === 0) return [];
+  const uniqueOwned = new Set<string>(safeOwned);
 
   const matched: Array<{
     profile: SynergyVisualProfile;
@@ -676,8 +678,10 @@ export function detectTriggeredSynergyProfiles(
   prevOwnedRelicIds: readonly string[],
   nextOwnedRelicIds: readonly string[]
 ): SynergyVisualProfile[] {
-  const prevProfiles = getActiveSynergyVisualProfiles(prevOwnedRelicIds);
-  const nextProfiles = getActiveSynergyVisualProfiles(nextOwnedRelicIds);
+  const safePrev = Array.isArray(prevOwnedRelicIds) ? prevOwnedRelicIds : [];
+  const safeNext = Array.isArray(nextOwnedRelicIds) ? nextOwnedRelicIds : [];
+  const prevProfiles = getActiveSynergyVisualProfiles(safePrev);
+  const nextProfiles = getActiveSynergyVisualProfiles(safeNext);
   const prevTierById = new Map<string, 2 | 4>();
   for (const p of prevProfiles) {
     prevTierById.set(p.synergyId, p.tier);
@@ -716,7 +720,8 @@ export function computeRelicBonuses(owned: DungeonRelicId[]): RelicBonuses {
     hasSecretCompass: false,
   };
 
-  const uniqueOwned = new Set<DungeonRelicId>(owned);
+  const safeOwned = Array.isArray(owned) ? owned : [];
+  const uniqueOwned = new Set<DungeonRelicId>(safeOwned);
 
   for (const id of uniqueOwned) {
     switch (id) {

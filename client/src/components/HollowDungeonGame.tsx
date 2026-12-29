@@ -5321,16 +5321,31 @@ export function HollowDungeonGame({
 
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
+    const clampFinite = (
+      raw: unknown,
+      min: number,
+      max: number,
+      fallback: number
+    ): number => {
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') {
+        return fallback;
+      }
+      const n = Number(raw);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+    };
     const restoredBonuses: ActiveRunBonuses = persisted.runBonuses
       ? {
-          mealName: persisted.runBonuses.mealName ?? null,
-          bonusMaxHp: Number(persisted.runBonuses.bonusMaxHp) || 0,
-          bonusCritChance: Number(persisted.runBonuses.bonusCritChance) || 0,
-          bonusDamageMult: Number(persisted.runBonuses.bonusDamageMult) || 1,
-          bonusShields: Number(persisted.runBonuses.bonusShields) || 0,
-          bonusGoldMult: Number(persisted.runBonuses.bonusGoldMult) || 1,
-          bonusDashCdMult: Number(persisted.runBonuses.bonusDashCdMult) || 1,
-          bonusMoveSpeedMult: Number(persisted.runBonuses.bonusMoveSpeedMult) || 1,
+          mealName:
+            typeof persisted.runBonuses.mealName === 'string'
+              ? persisted.runBonuses.mealName
+              : null,
+          bonusMaxHp: Math.round(clampFinite(persisted.runBonuses.bonusMaxHp, 0, 6, 0)),
+          bonusCritChance: clampFinite(persisted.runBonuses.bonusCritChance, 0, 0.75, 0),
+          bonusDamageMult: clampFinite(persisted.runBonuses.bonusDamageMult, 0.5, 5, 1),
+          bonusShields: Math.round(clampFinite(persisted.runBonuses.bonusShields, 0, 6, 0)),
+          bonusGoldMult: clampFinite(persisted.runBonuses.bonusGoldMult, 0.5, 5, 1),
+          bonusDashCdMult: clampFinite(persisted.runBonuses.bonusDashCdMult, 0.3, 2, 1),
+          bonusMoveSpeedMult: clampFinite(persisted.runBonuses.bonusMoveSpeedMult, 0.5, 2, 1),
         }
       : { ...DEFAULT_RUN_BONUSES };
     runBonusesRef.current = restoredBonuses;
@@ -5343,7 +5358,7 @@ export function HollowDungeonGame({
       ? 0
       : Math.max(0, Math.min(6, Math.round(Number(persisted.shieldCharges) || 0)));
     sim.soul = Math.max(0, Math.min(restoredBindRules.maxSoulCap, Number(persisted.soul) || 0));
-    sim.gold = Math.max(0, Math.round(Number(persisted.gold) || 0));
+    sim.gold = Math.round(clampFinite(persisted.gold, 0, 999999, 0));
     sim.maxSummonSlots = Math.max(2, Math.min(MAX_SUMMON_SLOTS, persisted.maxSummonSlots || 2));
     sim.minionTrackRange = Math.max(210, persisted.minionTrackRange || 210);
     sim.whipSpeedBuffMs = 0;

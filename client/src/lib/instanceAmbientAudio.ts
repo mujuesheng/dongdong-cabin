@@ -306,10 +306,17 @@ class InstanceAmbientAudioEngine {
       if (
         this.ctx &&
         this.isResumableState(this.ctx) &&
-        (this.suspendedByVisibility || this.activeGraph !== null)
+        this.suspendedByVisibility &&
+        !this.isEffectivelyMuted() &&
+        this.volumeScale > 0.001 &&
+        this.activeGraph !== null
       ) {
         this.suspendedByVisibility = false;
-        this.ctx.resume().catch(() => {});
+        try {
+          this.ctx.resume().catch(() => {});
+        } catch {
+          // Ignore resume errors
+        }
       } else {
         this.suspendedByVisibility = false;
       }
@@ -335,7 +342,9 @@ class InstanceAmbientAudioEngine {
     const onGesture = () => {
       this.userGestureSeen = true;
       this.unbindGestureListeners();
-      this.unlock();
+      if (this.desiredId !== null && !this.isEffectivelyMuted()) {
+        this.unlock();
+      }
     };
 
     this.gestureHandlerRef = onGesture;
@@ -766,7 +775,9 @@ class InstanceAmbientAudioEngine {
     // Immediately clear periodic transient schedulers so nothing new fires during fade-out
     this.clearGraphTimers(graph);
 
-    const safeFade = Math.max(0.04, fadeOutSec);
+    const safeFade = Number.isFinite(fadeOutSec)
+      ? Math.max(0.04, Math.min(30, fadeOutSec))
+      : DEFAULT_FADE_OUT_SEC;
     if (this.ctx) {
       const now = this.ctx.currentTime;
       this.rampGainSmoothly(graph.busGain.gain, 0.0001, now, safeFade, 0.0001, 1.0);
@@ -1347,24 +1358,46 @@ class InstanceAmbientAudioEngine {
     tickLp.connect(graph.busGain);
 
     const id = window.setInterval(() => {
-      if (graph.disposed || !this.ctx || this.ctx.state !== 'running' || this.isEffectivelyMuted()) return;
-      const now = ctx.currentTime;
-      const freq = isTick ? 740 : 610;
-      isTick = !isTick;
+      if (
+        graph.disposed ||
+        this.ctx !== ctx ||
+        ctx.state !== 'running' ||
+        this.isEffectivelyMuted()
+      ) {
+        return;
+      }
+      let osc: OscillatorNode | null = null;
+      let env: GainNode | null = null;
+      try {
+        const now = ctx.currentTime;
+        const freq = isTick ? 740 : 610;
+        isTick = !isTick;
 
-      const osc = ctx.createOscillator();
-      const env = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.028);
-      env.gain.setValueAtTime(0.0001, now);
-      env.gain.linearRampToValueAtTime(0.085, now + 0.003);
-      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
-      osc.connect(env);
-      env.connect(tickLp);
-      this.trackTransient(graph, osc, [osc, env]);
-      osc.start(now);
-      osc.stop(now + 0.045);
+        osc = ctx.createOscillator();
+        env = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.028);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.085, now + 0.003);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+        osc.connect(env);
+        env.connect(tickLp);
+        this.trackTransient(graph, osc, [osc, env]);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      } catch {
+        try {
+          osc?.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+        try {
+          env?.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      }
     }, 1050);
     graph.timers.push(id);
   }

@@ -271,8 +271,7 @@ class HorrorAudioEngine {
   private masterGain: GainNode | null = null;
   private hiddenSuspendedCtx = false;
   private disposeGen = 0;
-  private pendingResumeFn: ((ctx: AudioContext) => void) | null = null;
-  private pendingResumeAt = 0;
+  private pendingResumeFns: Array<{ fn: (ctx: AudioContext) => void; at: number }> = [];
   private resumePromiseActive = false;
   private visibilityCleanup: (() => void) | null = null;
   private volumeListenerCleanup: (() => void) | null = null;
@@ -328,10 +327,15 @@ class HorrorAudioEngine {
       if (
         this.ctx &&
         this.hiddenSuspendedCtx &&
-        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') &&
+        this.vol() > 0.001
       ) {
         this.hiddenSuspendedCtx = false;
-        this.ctx.resume().catch(() => {});
+        try {
+          this.ctx.resume().catch(() => {});
+        } catch {
+          // Ignore resume errors
+        }
       } else {
         this.hiddenSuspendedCtx = false;
       }
@@ -406,43 +410,51 @@ class HorrorAudioEngine {
       return;
     }
     if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
-      // Coalesce suspended calls so multiple queued SFX never fire in one clipping burst
-      this.pendingResumeFn = fn;
-      this.pendingResumeAt = Date.now();
+      // Keep a tiny capped queue (max 3) so synchronous composite SFX layers never overwrite each other on resume
+      this.pendingResumeFns.push({ fn, at: Date.now() });
+      if (this.pendingResumeFns.length > 3) {
+        this.pendingResumeFns.shift();
+      }
       if (this.resumePromiseActive) return;
       const gen = this.disposeGen;
       this.resumePromiseActive = true;
-      ctx
-        .resume()
-        .then(() => {
-          this.resumePromiseActive = false;
-          const queued = this.pendingResumeFn;
-          const queuedAt = this.pendingResumeAt;
-          this.pendingResumeFn = null;
-          if (
-            queued &&
-            Date.now() - queuedAt <= 300 &&
-            this.disposeGen === gen &&
-            this.ctx === ctx &&
-            this.masterGain !== null &&
-            !(typeof document !== 'undefined' && document.hidden) &&
-            ctx.state === 'running' &&
-            this.vol() > 0.001
-          ) {
-            queued(ctx);
-          }
-        })
-        .catch(() => {
-          this.resumePromiseActive = false;
-          this.pendingResumeFn = null;
-        });
+      try {
+        ctx
+          .resume()
+          .then(() => {
+            this.resumePromiseActive = false;
+            const queued = this.pendingResumeFns.splice(0);
+            if (
+              this.disposeGen === gen &&
+              this.ctx === ctx &&
+              this.masterGain !== null &&
+              !(typeof document !== 'undefined' && document.hidden) &&
+              ctx.state === 'running' &&
+              this.vol() > 0.001
+            ) {
+              const nowMs = Date.now();
+              for (const item of queued) {
+                if (nowMs - item.at <= 300) {
+                  item.fn(ctx);
+                }
+              }
+            }
+          })
+          .catch(() => {
+            this.resumePromiseActive = false;
+            this.pendingResumeFns.length = 0;
+          });
+      } catch {
+        this.resumePromiseActive = false;
+        this.pendingResumeFns.length = 0;
+      }
     }
   }
 
   /** Releases listeners, master bus, and closes the horror theater AudioContext. */
   public dispose(): void {
     this.disposeGen += 1;
-    this.pendingResumeFn = null;
+    this.pendingResumeFns.length = 0;
     this.resumePromiseActive = false;
     if (this.volumeListenerCleanup) {
       this.volumeListenerCleanup();

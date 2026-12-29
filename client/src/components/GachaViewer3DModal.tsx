@@ -43,6 +43,13 @@ const HERO_CAMERA_YAW = 0.42;
 const HERO_CAMERA_PITCH = 0.36;
 const HERO_CAMERA_DISTANCE = 4.5;
 
+function getHeroFraming(stageHeight: number): { lookTargetY: number; distance: number } {
+  if (stageHeight > 0 && stageHeight < 220) {
+    return { lookTargetY: 1.02, distance: 5.25 };
+  }
+  return { lookTargetY: 0.88, distance: HERO_CAMERA_DISTANCE };
+}
+
 const RARITY_FILTER_OPTIONS: ReadonlyArray<{ readonly id: RarityFilter; readonly label: string }> = [
   { id: 'all', label: '全部' },
   { id: 'common', label: '普通' },
@@ -2094,6 +2101,8 @@ export function GachaViewer3DModal({
     targetPitch: HERO_CAMERA_PITCH,
     distance: HERO_CAMERA_DISTANCE,
     targetDistance: HERO_CAMERA_DISTANCE,
+    lookTargetY: 0.88,
+    manualZoomed: false,
     dragging: false,
     lastX: 0,
     lastY: 0,
@@ -2124,18 +2133,22 @@ export function GachaViewer3DModal({
   // Smoothly snap figurine back to hero front angle along shortest rotational arc
   const handleResetView = useCallback(() => {
     soundEngine.playClick();
+    const framing = getHeroFraming(stageRef.current?.clientHeight ?? 0);
     const orb = orbitRef.current;
     const twoPi = Math.PI * 2;
     const delta = ((((orb.yaw - HERO_CAMERA_YAW) % twoPi) + twoPi + Math.PI) % twoPi) - Math.PI;
     orb.yaw = HERO_CAMERA_YAW + delta;
     orb.targetYaw = HERO_CAMERA_YAW;
     orb.targetPitch = HERO_CAMERA_PITCH;
-    orb.targetDistance = HERO_CAMERA_DISTANCE;
+    orb.targetDistance = framing.distance;
+    orb.lookTargetY = framing.lookTargetY;
+    orb.manualZoomed = false;
   }, []);
 
   const handleZoomStep = useCallback((deltaDistance: number) => {
     soundEngine.playClick();
     const orb = orbitRef.current;
+    orb.manualZoomed = true;
     orb.targetDistance = Math.max(3.2, Math.min(7.0, orb.targetDistance + deltaDistance));
   }, []);
 
@@ -2157,12 +2170,15 @@ export function GachaViewer3DModal({
     setHoneyCoins(getTownHoneyCoins());
     setSetBonusToast(null);
     setSelectedId(initialItemId || 'avatar');
+    const initialFraming = getHeroFraming(stageRef.current?.clientHeight ?? 0);
     orbitRef.current.yaw = HERO_CAMERA_YAW;
     orbitRef.current.targetYaw = HERO_CAMERA_YAW;
     orbitRef.current.pitch = HERO_CAMERA_PITCH;
     orbitRef.current.targetPitch = HERO_CAMERA_PITCH;
-    orbitRef.current.distance = HERO_CAMERA_DISTANCE;
-    orbitRef.current.targetDistance = HERO_CAMERA_DISTANCE;
+    orbitRef.current.distance = initialFraming.distance;
+    orbitRef.current.targetDistance = initialFraming.distance;
+    orbitRef.current.lookTargetY = initialFraming.lookTargetY;
+    orbitRef.current.manualZoomed = false;
     orbitRef.current.dragging = false;
 
     const onStorage = () => {
@@ -2396,7 +2412,13 @@ export function GachaViewer3DModal({
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
-    const lookTarget = new THREE.Vector3(0, 0.88, 0);
+    const mountFraming = getHeroFraming(height);
+    orbitRef.current.lookTargetY = mountFraming.lookTargetY;
+    if (!orbitRef.current.manualZoomed) {
+      orbitRef.current.distance = mountFraming.distance;
+      orbitRef.current.targetDistance = mountFraming.distance;
+    }
+    const lookTarget = new THREE.Vector3(0, mountFraming.lookTargetY, 0);
 
     renderer.setPixelRatio(initialDpr);
     renderer.setSize(width, height, false);
@@ -2531,6 +2553,7 @@ export function GachaViewer3DModal({
 
     const updateCameraFromOrbit = () => {
       const orb = orbitRef.current;
+      lookTarget.y = orb.lookTargetY;
       const horiz = Math.cos(orb.pitch) * orb.distance;
       camera.position.set(
         Math.sin(orb.yaw) * horiz,
@@ -2627,6 +2650,7 @@ export function GachaViewer3DModal({
         const curDist = getTwoPointerDistance();
         if (curDist !== null && pinchStartDist !== null) {
           const deltaDist = pinchStartDist - curDist;
+          orbitRef.current.manualZoomed = true;
           orbitRef.current.targetDistance = Math.max(
             3.2,
             Math.min(7.0, orbitRef.current.targetDistance + deltaDist * 0.012)
@@ -2693,6 +2717,7 @@ export function GachaViewer3DModal({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = e.deltaY * 0.0028;
+      orbitRef.current.manualZoomed = true;
       orbitRef.current.targetDistance = Math.max(
         3.2,
         Math.min(7.0, orbitRef.current.targetDistance + delta)
@@ -2738,6 +2763,12 @@ export function GachaViewer3DModal({
       lastW = w;
       lastH = h;
       lastDpr = dpr;
+      const framing = getHeroFraming(h);
+      orbitRef.current.lookTargetY = framing.lookTargetY;
+      if (!orbitRef.current.manualZoomed) {
+        orbitRef.current.distance = framing.distance;
+        orbitRef.current.targetDistance = framing.distance;
+      }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(dpr);
@@ -2997,7 +3028,7 @@ export function GachaViewer3DModal({
         className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden text-stone-100"
       >
         {/* Top Header: strictly single-line flex-nowrap, zero subtitle */}
-        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2">
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <div className="hidden h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b] sm:flex">
               <PixelUiIcon name="cube3d" size={16} />
@@ -3033,15 +3064,15 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#15121d] md:grid md:grid-cols-[minmax(0,1fr)_316px] [@media(min-width:768px)_and_(min-height:540px)]:grid-rows-[minmax(0,1fr)] [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#15121d] md:grid md:grid-cols-[minmax(0,1fr)_256px] lg:grid-cols-[minmax(0,1fr)_316px] [@media(min-width:768px)_and_(min-height:540px)]:grid-rows-[minmax(0,1fr)] [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
           <div className="flex shrink-0 flex-col border-b-2 border-[var(--px-ink)] md:shrink md:border-r-2 md:border-b-0 [@media(min-width:768px)_and_(min-height:540px)]:min-h-0 [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden">
-            {/* 3D Stage Container (controls docked outside viewport on <md, overlaid on md+) */}
-            <div className="relative flex flex-col md:min-h-0 md:flex-1">
+            {/* 3D Stage Container (controls docked outside viewport on <md or short landscape, overlaid on tall md+) */}
+            <div className="relative flex flex-col md:min-h-0 md:flex-1 [@media(max-height:480px)]:order-1 [@media(max-height:480px)]:!flex-none">
               {/* Top Stage Control Bar: Showroom Lighting Presets + Turntable Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#141020] px-2 py-1.5 md:pointer-events-none md:absolute md:inset-x-2.5 md:top-2.5 md:z-10 md:border-b-0 md:bg-transparent md:p-0">
+              <div className="no-scrollbar flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#141020] px-2 py-1.5 md:pointer-events-none md:absolute md:inset-x-2.5 md:top-2.5 md:z-10 md:border-b-0 md:bg-transparent md:p-0 [@media(max-height:480px)]:!static [@media(max-height:480px)]:!pointer-events-auto [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:!overflow-x-auto [@media(max-height:480px)]:!border-b-2 [@media(max-height:480px)]:!bg-[#141020] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:gap-1">
                 <div
-                  className="pointer-events-auto flex flex-wrap items-center gap-1.5"
+                  className="pointer-events-auto flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1"
                   role="group"
                   aria-label="展柜灯光氛围切换"
                 >
@@ -3058,7 +3089,7 @@ export function GachaViewer3DModal({
                         }}
                         aria-pressed={active}
                         data-active={active ? 'true' : undefined}
-                        className={`px-btn px-2 py-1 text-[11px] ${active ? 'px-btn-accent' : ''}`}
+                        className={`px-btn px-2 py-1 text-[11px] [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[10px] [@media(max-height:480px)]:whitespace-nowrap ${active ? 'px-btn-accent' : ''}`}
                       >
                         <PixelUiIcon name={p.icon} size={13} />
                         <span>{p.label}</span>
@@ -3068,7 +3099,7 @@ export function GachaViewer3DModal({
                 </div>
 
                 {/* Turntable Controls (Auto-Spin & Reset Hero View) */}
-                <div className="pointer-events-auto flex items-center gap-1.5">
+                <div className="pointer-events-auto flex items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -3078,7 +3109,7 @@ export function GachaViewer3DModal({
                     aria-pressed={autoSpin}
                     data-active={autoSpin ? 'true' : undefined}
                     title={autoSpin ? '点击暂停展台自动旋转' : '点击开启展台自动旋转'}
-                    className={`px-btn px-2 py-1 text-[11px] ${
+                    className={`px-btn px-2 py-1 text-[11px] [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[10px] [@media(max-height:480px)]:whitespace-nowrap ${
                       autoSpin ? '!border-emerald-300 !text-emerald-200' : ''
                     }`}
                   >
@@ -3094,7 +3125,7 @@ export function GachaViewer3DModal({
                     onClick={() => handleZoomStep(-0.55)}
                     title="放大视角"
                     aria-label="放大视角"
-                    className="px-btn px-2 py-1 text-[11px]"
+                    className="px-btn px-2 py-1 text-[11px] [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5"
                   >
                     <Plus className="h-3 w-3 shrink-0" />
                   </button>
@@ -3103,7 +3134,7 @@ export function GachaViewer3DModal({
                     onClick={() => handleZoomStep(0.55)}
                     title="缩小视角"
                     aria-label="缩小视角"
-                    className="px-btn px-2 py-1 text-[11px]"
+                    className="px-btn px-2 py-1 text-[11px] [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5"
                   >
                     <Minus className="h-3 w-3 shrink-0" />
                   </button>
@@ -3112,11 +3143,11 @@ export function GachaViewer3DModal({
                     onClick={handleResetView}
                     title="重置视角至正面展示角 (快捷键 R)"
                     aria-label="重置视角 (快捷键 R)"
-                    className="px-btn px-2 py-1 text-[11px]"
+                    className="px-btn px-2 py-1 text-[11px] [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[10px] [@media(max-height:480px)]:whitespace-nowrap"
                   >
                     <RotateCcw className="h-3 w-3 shrink-0" />
-                    <span className="hidden sm:inline">重置视角</span>
-                    <kbd className="hidden border border-current/35 bg-black/35 px-1 text-[10px] leading-tight font-bold md:inline [@media(pointer:coarse)]:hidden">
+                    <span className="hidden sm:inline [@media(max-height:480px)]:hidden">重置视角</span>
+                    <kbd className="hidden border border-current/35 bg-black/35 px-1 text-[10px] leading-tight font-bold md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)]:hidden">
                       R
                     </kbd>
                   </button>
@@ -3125,7 +3156,7 @@ export function GachaViewer3DModal({
 
               {/* WebGL Viewport */}
               <div
-                className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1"
+                className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1 [@media(max-height:480px)]:!h-[184px] [@media(max-height:480px)]:!flex-none"
                 style={{ background: activeStudio.bgStyle }}
               >
                 {/* Three.js Canvas Mount */}
@@ -3182,7 +3213,7 @@ export function GachaViewer3DModal({
               </div>
 
               {/* Bottom Interaction Hint (in-flow strip on <md, bottom-left overlay on md+) */}
-              <div className="border-t-2 border-[var(--px-ink)] bg-[#120d21] px-2.5 py-1 text-center text-[11px] font-bold text-stone-200 md:pointer-events-none md:absolute md:bottom-2 md:left-2.5 md:z-10 md:border-2 md:bg-[#120d21]/90 md:py-0.5 md:text-left">
+              <div className="border-t-2 border-[var(--px-ink)] bg-[#120d21] px-2.5 py-1 text-center text-[11px] font-bold text-stone-200 md:pointer-events-none md:absolute md:bottom-2 md:left-2.5 md:z-10 md:border-2 md:bg-[#120d21]/90 md:py-0.5 md:text-left [@media(max-height:480px)]:hidden">
                 <span className="md:hidden [@media(pointer:coarse)]:inline">拖拽旋转 · 双指缩放</span>
                 <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                   拖拽 360° 旋转 · 上下俯仰 · 滚轮/双指缩放 · R 重置视角
@@ -3192,7 +3223,7 @@ export function GachaViewer3DModal({
 
             {/* Curated Themed Figurine Collection Sets Compact Strip */}
             <div
-              className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#141020] px-3 py-1.5 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2"
+              className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#141020] px-3 py-1.5 [@media(max-height:480px)]:order-3 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2"
               aria-label="手办主题图鉴套装"
             >
               <div className="flex items-center justify-between gap-2 text-[10px] font-black">
@@ -3214,7 +3245,7 @@ export function GachaViewer3DModal({
                 )}
               </div>
 
-              <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
                 {collectionSetStatus.sets.map((entry) => {
                   const { set, ownedCount, totalCount, claimed, claimable } = entry;
                   const pct =
@@ -3280,11 +3311,11 @@ export function GachaViewer3DModal({
                           <span>+{set.rewardCoins} 蜜罐币</span>
                         </button>
                       ) : (
-                        <div className="flex items-center justify-between text-[10px] font-bold leading-none tabular-nums">
-                          <span className={claimed ? 'text-emerald-300' : 'text-stone-400'}>
+                        <div className="flex items-center justify-between gap-1 text-[10px] font-bold leading-none tabular-nums">
+                          <span className={`whitespace-nowrap shrink-0 ${claimed ? 'text-emerald-300' : 'text-stone-400'}`}>
                             {claimed ? '已领 ✓' : '集齐奖励'}
                           </span>
-                          <span className="inline-flex items-center gap-0.5 font-black text-amber-300">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-black text-amber-300">
                             <PixelUiIcon name="honey" size={9} />
                             <span>+{set.rewardCoins} 蜜罐币</span>
                           </span>
@@ -3297,23 +3328,23 @@ export function GachaViewer3DModal({
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2 [@media(max-height:480px)]:order-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
               {selectedId === 'avatar' || !activeItem ? (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 [@media(max-height:480px)]:gap-1.5">
                       <PixelUiIcon name={SPECIES_UI_ICON[character.species] ?? 'paw'} size={18} />
-                      <h3 className="truncate text-sm font-black text-amber-100">
+                      <h3 className="truncate text-sm font-black text-amber-100 [@media(max-height:480px)]:text-xs">
                         {character.nickname}
                       </h3>
-                      <span className="border-2 border-amber-400/60 bg-amber-950/75 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                      <span className="border-2 border-amber-400/60 bg-amber-950/75 px-2 py-0.5 text-[11px] font-bold text-amber-200 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px]">
                         专属 3D 角色
                       </span>
-                      <span className="border-2 border-[var(--px-ink)] bg-[#251e38] px-2 py-0.5 text-[11px] font-bold text-stone-200">
+                      <span className="border-2 border-[var(--px-ink)] bg-[#251e38] px-2 py-0.5 text-[11px] font-bold text-stone-200 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px]">
                         {speciesMeta.label}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300">
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300 [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:line-clamp-1 [@media(max-height:480px)]:text-[11px]">
                       根据你的角色工坊所选物种与 7 套专属时装实时生成的 3D 体素福瑞手办，拖拽即可全方位欣赏！
                     </p>
                   </div>

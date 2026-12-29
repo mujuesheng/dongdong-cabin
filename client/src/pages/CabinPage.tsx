@@ -13,6 +13,7 @@ import {
 } from '../lib/instanceAmbientAudio';
 import { clearFireworks, disposeFireworkAudio } from '../lib/townFireworks';
 import { disposeOtherworldAudio } from '../lib/otherworldShiftEngine';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
 import { horrorAudio } from '../lib/horrorTheaterEngine';
 import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
 import {
@@ -1692,6 +1693,7 @@ export function CabinPage() {
       clearFireworks();
       disposeFireworkAudio();
       disposeOtherworldAudio();
+      disposePixelcoreLightingResources();
       horrorAudio.dispose();
     };
   }, []);

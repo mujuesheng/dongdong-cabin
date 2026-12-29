@@ -30,6 +30,7 @@ const REMOTE_TIMEOUT_MS = 6500;
 const FADE_TICK_MS = 25;
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
 }
 
@@ -231,20 +232,26 @@ export class StudioAudioPlayer {
     pauseAtZero = false
   ): void {
     this.clearFade(deck);
-    const clampedTarget = clamp(targetVol, 0, 1);
-    const durMs = Math.max(0, Math.round(durationSec * 1000));
+    const safeTarget = Number.isFinite(targetVol) ? clamp(targetVol, 0, 1) : 0;
+    const safeDurSec = Number.isFinite(durationSec) ? Math.max(0, Math.min(30, durationSec)) : 0;
+    const durMs = Math.max(0, Math.round(safeDurSec * 1000));
 
     if (durMs <= FADE_TICK_MS) {
-      deck.audio.volume = clampedTarget;
-      if (stopAtZero && clampedTarget <= 0.001) {
+      try {
+        deck.audio.volume = safeTarget;
+      } catch {
+        this.clearFade(deck);
+      }
+      if (stopAtZero && safeTarget <= 0.001) {
         this.resetDeck(deck);
-      } else if (pauseAtZero && clampedTarget <= 0.001) {
+      } else if (pauseAtZero && safeTarget <= 0.001) {
         this.pauseDeckPreserveTime(deck);
       }
       return;
     }
 
-    const startVol = deck.audio.volume;
+    const rawStartVol = deck.audio.volume;
+    const startVol = Number.isFinite(rawStartVol) ? clamp(rawStartVol, 0, 1) : 0;
     const totalSteps = Math.max(2, Math.round(durMs / FADE_TICK_MS));
     let step = 0;
 
@@ -253,12 +260,17 @@ export class StudioAudioPlayer {
       const frac = Math.min(1, step / totalSteps);
       // Smooth ease-in-out curve for natural studio crossfades
       const eased = frac < 0.5 ? 2 * frac * frac : 1 - Math.pow(-2 * frac + 2, 2) / 2;
-      deck.audio.volume = clamp(startVol + (clampedTarget - startVol) * eased, 0, 1);
+      try {
+        deck.audio.volume = clamp(startVol + (safeTarget - startVol) * eased, 0, 1);
+      } catch {
+        this.clearFade(deck);
+        return;
+      }
       if (frac >= 1) {
         this.clearFade(deck);
-        if (stopAtZero && clampedTarget <= 0.001) {
+        if (stopAtZero && safeTarget <= 0.001) {
           this.resetDeck(deck);
-        } else if (pauseAtZero && clampedTarget <= 0.001) {
+        } else if (pauseAtZero && safeTarget <= 0.001) {
           this.pauseDeckPreserveTime(deck);
         }
       }
@@ -537,7 +549,8 @@ export class StudioAudioPlayer {
     const nextIdx: 0 | 1 = this.activeIdx === 0 ? 1 : 0;
     const outDeck = decks[this.activeIdx];
     const inDeck = decks[nextIdx];
-    const fadeSec = Math.max(0.05, crossfadeSec);
+    const safeCrossfade = Number.isFinite(crossfadeSec) ? crossfadeSec : DEFAULT_CROSSFADE_SEC;
+    const fadeSec = Math.max(0.05, Math.min(30, safeCrossfade));
 
     this.clearDeckHandlers(outDeck);
     if (outDeck.trackId !== null) {
@@ -750,12 +763,13 @@ export class StudioAudioPlayer {
     this.usingFallback = false;
     this.clearGestureHook();
 
+    const safeFade = Number.isFinite(fadeSec) ? Math.max(0.03, Math.min(30, fadeSec)) : 0.55;
     const decks = this.decks;
     if (decks) {
       for (const deck of decks) {
         this.clearDeckHandlers(deck);
         if (deck.trackId !== null || !deck.audio.paused) {
-          this.fadeDeck(deck, 0, Math.max(0.03, fadeSec), true);
+          this.fadeDeck(deck, 0, safeFade, true);
         } else {
           this.resetDeck(deck);
         }
@@ -794,6 +808,7 @@ export class StudioAudioPlayer {
 
   public setMuted(muted: boolean, rampSec = 0.16): void {
     this.muted = Boolean(muted);
+    const safeRamp = Number.isFinite(rampSec) ? Math.max(0, Math.min(30, rampSec)) : 0.16;
     const isHidden = typeof document !== 'undefined' && document.hidden;
     const decks = this.decks;
     if (decks) {
@@ -807,7 +822,7 @@ export class StudioAudioPlayer {
             deck.fadeTimer !== null ||
             deck.audio.volume > 0.001
           ) {
-            this.fadeDeck(deck, 0, rampSec, isInactive, !isInactive);
+            this.fadeDeck(deck, 0, safeRamp, isInactive, !isInactive);
           }
         }
       } else if (this.isPlaying && !this.paused) {
@@ -818,12 +833,12 @@ export class StudioAudioPlayer {
               this.pausedByVisibility = true;
             } else {
               this.pausedByVisibility = false;
-              this.fadeDeck(active, 0, rampSec, false, true);
+              this.fadeDeck(active, 0, safeRamp, false, true);
             }
           } else if (this.volume > 0.001) {
-            this.resumeActiveDeck(active, rampSec);
+            this.resumeActiveDeck(active, safeRamp);
           } else {
-            this.fadeDeck(active, 0, rampSec, false, true);
+            this.fadeDeck(active, 0, safeRamp, false, true);
           }
         }
       }
@@ -834,6 +849,7 @@ export class StudioAudioPlayer {
   public setVolume(vol: number, rampSec = 0.08): void {
     if (!Number.isFinite(vol)) return;
     this.volume = clamp(vol, 0, 1);
+    const safeRamp = Number.isFinite(rampSec) ? Math.max(0, Math.min(30, rampSec)) : 0.08;
     const isHidden = typeof document !== 'undefined' && document.hidden;
     const decks = this.decks;
     if (decks) {
@@ -847,7 +863,7 @@ export class StudioAudioPlayer {
             deck.fadeTimer !== null ||
             deck.audio.volume > 0.001
           ) {
-            this.fadeDeck(deck, 0, rampSec, isInactive, !isInactive);
+            this.fadeDeck(deck, 0, safeRamp, isInactive, !isInactive);
           }
         }
       } else if (this.isPlaying) {
@@ -856,7 +872,7 @@ export class StudioAudioPlayer {
           if (isHidden) {
             this.pausedByVisibility = true;
           } else {
-            this.resumeActiveDeck(active, rampSec);
+            this.resumeActiveDeck(active, safeRamp);
           }
         }
       }

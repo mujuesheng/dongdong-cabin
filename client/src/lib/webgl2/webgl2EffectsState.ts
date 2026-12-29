@@ -109,6 +109,13 @@ export function hexToRgb01(hex: string, fallback: [number, number, number] = [0.
   return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
 }
 
+function sanitizeOriginUv(originUv?: [number, number]): [number, number] {
+  if (!originUv) return [0.5, 0.5];
+  const ox = Number.isFinite(originUv[0]) ? Math.max(0, Math.min(1, originUv[0])) : 0.5;
+  const oy = Number.isFinite(originUv[1]) ? Math.max(0, Math.min(1, originUv[1])) : 0.5;
+  return [ox, oy];
+}
+
 /**
  * Trigger a crisp GPU retro pixel reveal wipe (progress 1.0 -> 0.0) on a scene canvas.
  * Ideal for room-to-room dungeon doors, minimap warps, and instant restarts.
@@ -132,7 +139,7 @@ export function triggerWebGL2Reveal(
     style: opts.style,
     startMs: performance.now(),
     durationMs: Math.max(140, rawDurationMs),
-    origin: opts.originUv ?? [0.5, 0.5],
+    origin: sanitizeOriginUv(opts.originUv),
     fillColor: hexToRgb01(opts.fillHex ?? '#050814', [0.02, 0.03, 0.08]),
     edgeColor: hexToRgb01(opts.accentHex ?? '#facc15', [0.98, 0.8, 0.25]),
   });
@@ -165,7 +172,7 @@ export function setWebGL2ManualTransition(
   manualTransitions.set(canvas, {
     typeId: WEBGL2_TRANSITION_TYPE_ID[opts.style],
     progress: Math.max(0, Math.min(1, opts.progress)),
-    origin: opts.originUv ?? [0.5, 0.5],
+    origin: sanitizeOriginUv(opts.originUv),
     fillColor: hexToRgb01(opts.fillHex ?? '#050814', [0.02, 0.03, 0.08]),
     edgeColor: hexToRgb01(opts.accentHex ?? '#facc15', [0.98, 0.8, 0.25]),
   });
@@ -183,7 +190,10 @@ export function setWebGL2LutOverride(
     lutOverrides.delete(canvas);
     return;
   }
-  lutOverrides.set(canvas, lut);
+  lutOverrides.set(canvas, {
+    ...lut,
+    strength: Math.max(0, Math.min(1, lut.strength)),
+  });
 }
 
 /**
@@ -262,7 +272,8 @@ export function resolveWebGL2Transition(
   const anim = revealAnims.get(canvas);
   if (!anim) return EMPTY_TRANSITION;
 
-  const t = (nowMs - anim.startMs) / anim.durationMs;
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : performance.now();
+  const t = (safeNowMs - anim.startMs) / anim.durationMs;
   if (t >= 1) {
     revealAnims.delete(canvas);
     return EMPTY_TRANSITION;

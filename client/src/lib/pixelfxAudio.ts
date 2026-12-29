@@ -235,10 +235,15 @@ class PixelFxAudioEngine {
       if (
         this.ctx &&
         this.hiddenSuspendedCtx &&
-        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') &&
+        this.getEffectiveSfxVolume() > 0.001
       ) {
         this.hiddenSuspendedCtx = false;
-        this.ctx.resume().catch(() => {});
+        try {
+          this.ctx.resume().catch(() => {});
+        } catch {
+          // Ignore resume errors
+        }
       } else {
         this.hiddenSuspendedCtx = false;
       }
@@ -343,9 +348,14 @@ class PixelFxAudioEngine {
     }
     if (
       !(typeof document !== 'undefined' && document.hidden) &&
+      this.getEffectiveSfxVolume() > 0.001 &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
     ) {
-      this.ctx.resume().catch(() => {});
+      try {
+        this.ctx.resume().catch(() => {});
+      } catch {
+        // Ignore resume errors
+      }
     }
     return this.ctx;
   }
@@ -477,14 +487,16 @@ class PixelFxAudioEngine {
     if (!ctx || ctx.state !== 'running') return false;
     this.syncMasterGain(master);
 
+    let src: AudioBufferSourceNode | null = null;
+    let gainNode: GainNode | null = null;
     try {
-      const src = ctx.createBufferSource();
+      src = ctx.createBufferSource();
       src.buffer = buf;
       const detuneRange = mix.detune ?? 0.05;
       const rate = detuneRange > 0 ? 1 + (Math.random() * 2 - 1) * detuneRange : 1;
       src.playbackRate.value = rate;
 
-      const gainNode = ctx.createGain();
+      gainNode = ctx.createGain();
       // Balanced slightly below BGM so repeated combat effects remain warm, dark & non-fatiguing
       const targetGain = this.masterGain
         ? Math.min(0.36, Math.max(0.008, mix.gain * 0.44 * volumeMultiplier))
@@ -504,6 +516,8 @@ class PixelFxAudioEngine {
 
       let released = false;
       let fallbackTimer: number | null = null;
+      const startedSrc = src;
+      const startedGain = gainNode;
       const releaseVoice = () => {
         if (released) return;
         released = true;
@@ -516,8 +530,8 @@ class PixelFxAudioEngine {
         }
         this.activeVoices = Math.max(0, this.activeVoices - 1);
         try {
-          src.disconnect();
-          gainNode.disconnect();
+          startedSrc.disconnect();
+          startedGain.disconnect();
         } catch {
           // Ignore cleanup errors
         }
@@ -538,6 +552,16 @@ class PixelFxAudioEngine {
       this.lastPlayedAt.set(id, nowMs);
       return true;
     } catch {
+      try {
+        src?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        gainNode?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
       return false;
     }
   }

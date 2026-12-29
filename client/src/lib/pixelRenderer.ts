@@ -145,6 +145,9 @@ export function drawWorldCharacter(
   timeMs: number,
   sleepingHeadOnly = false
 ) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeTimeMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
+
   if (!sleepingHeadOnly) {
     // Ground contact shadow (subtly tailored to species build width)
     const shadowHalfW =
@@ -166,7 +169,7 @@ export function drawWorldCharacter(
     const drewSleepNb3 =
       drawNb3SleepingHead(ctx, playerOutfitNb3Id, x, y - 18, {
         facing,
-        timeMs,
+        timeMs: safeTimeMs,
         scale: 1.0,
         tiltRad: 0.16,
         characterConfig: config,
@@ -174,7 +177,7 @@ export function drawWorldCharacter(
       (playerOutfitNb3Id !== playerBaseNb3Id &&
         drawNb3SleepingHead(ctx, playerBaseNb3Id, x, y - 18, {
           facing,
-          timeMs,
+          timeMs: safeTimeMs,
           scale: 1.0,
           tiltRad: 0.16,
           characterConfig: config,
@@ -188,7 +191,7 @@ export function drawWorldCharacter(
     (drawNb3Sprite(ctx, playerOutfitNb3Id, x, y, {
       facing,
       moving,
-      timeMs,
+      timeMs: safeTimeMs,
       drawShadow: false,
       scale: 1.0,
       entityKey: `player_${config.species}`,
@@ -198,7 +201,7 @@ export function drawWorldCharacter(
         drawNb3Sprite(ctx, playerBaseNb3Id, x, y, {
           facing,
           moving,
-          timeMs,
+          timeMs: safeTimeMs,
           drawShadow: false,
           scale: 1.0,
           entityKey: `player_${config.species}`,
@@ -206,21 +209,26 @@ export function drawWorldCharacter(
         })));
 
   if (!drewNb3) {
-    const phase = moving ? Math.floor(timeMs / 130) % 4 : 0;
+    const phase = moving ? Math.floor(safeTimeMs / 130) % 4 : 0;
     const sprite = getCharacterSpriteCanvas(config, phase, sleepingHeadOnly);
-    // Exact 36x48 world footprint preserves hitboxes, emotes & sleeping alignment at 2x native sharpness
-    const drawW = 36;
-    const drawH = 48;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (facing === 'left') {
-      ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 3));
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    } else {
-      ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 3), drawW, drawH);
+    if (sprite.width > 0 && sprite.height > 0) {
+      // Exact 36x48 world footprint preserves hitboxes, emotes & sleeping alignment at 2x native sharpness
+      const drawW = 36;
+      const drawH = 48;
+      ctx.save();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        if (facing === 'left') {
+          ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 3));
+          ctx.scale(-1, 1);
+          ctx.drawImage(sprite, 0, 0, drawW, drawH);
+        } else {
+          ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 3), drawW, drawH);
+        }
+      } finally {
+        ctx.restore();
+      }
     }
-    ctx.restore();
   }
 }
 
@@ -237,6 +245,9 @@ export function drawWorldPet(
   state: 'idle' | 'walking' | 'sleeping' | 'happy',
   timeMs: number
 ) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeTimeMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
+
   // Subtle species-tailored ground contact shadow
   const shadowHalfW =
     config.species === 'penguin'
@@ -251,11 +262,11 @@ export function drawWorldPet(
   const petDrawOpts = {
     facing,
     moving: state === 'walking' || state === 'happy',
-    timeMs,
+    timeMs: safeTimeMs,
     drawShadow: false,
     scale: 1.0,
     entityKey: `pet_${config.species}`,
-    offsetY: state === 'happy' ? -Math.round(Math.abs(Math.sin(timeMs / 160)) * 5) : 0,
+    offsetY: state === 'happy' ? -Math.round(Math.abs(Math.sin(safeTimeMs / 160)) * 5) : 0,
     petConfig: config,
   };
   const drewNb3Pet =
@@ -263,25 +274,30 @@ export function drawWorldPet(
     (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, x, y, petDrawOpts));
 
   if (!drewNb3Pet) {
-    const phase = state === 'walking' ? Math.floor(timeMs / 150) % 4 : Math.floor(timeMs / 450) % 2;
+    const phase = state === 'walking' ? Math.floor(safeTimeMs / 150) % 4 : Math.floor(safeTimeMs / 450) % 2;
     const sprite = getPetSpriteCanvas(config, state, phase);
-    // Exact 34x26 world footprint preserves natural companion scale at 2x native sharpness
-    const drawW = 34;
-    const drawH = 26;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (facing === 'right') {
-      ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 2));
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    } else {
-      ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 2), drawW, drawH);
+    if (sprite.width > 0 && sprite.height > 0) {
+      // Exact 34x26 world footprint preserves natural companion scale at 2x native sharpness
+      const drawW = 34;
+      const drawH = 26;
+      ctx.save();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        if (facing === 'right') {
+          ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 2));
+          ctx.scale(-1, 1);
+          ctx.drawImage(sprite, 0, 0, drawW, drawH);
+        } else {
+          ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 2), drawW, drawH);
+        }
+      } finally {
+        ctx.restore();
+      }
     }
-    ctx.restore();
   }
 
   if (state === 'sleeping') {
-    const floatY = (timeMs / 45) % 14;
+    const floatY = (safeTimeMs / 45) % 14;
     const gx = Math.round(x + 4);
     const gy = Math.round(y - 25 - floatY);
     for (let r = 0; r < PIXEL_Z_GLYPH.length; r++) {

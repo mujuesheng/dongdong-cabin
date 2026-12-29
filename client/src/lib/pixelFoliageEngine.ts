@@ -1165,6 +1165,7 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
   const margin = 18;
   const w = Math.max(24, Math.ceil(maxX - minX + margin * 2));
   const h = Math.max(24, Math.ceil(maxY - minY + margin * 2));
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w > 1024 || h > 1024) return null;
   const ox = Math.round(-minX + margin);
   const oy = Math.round(-minY + margin);
 
@@ -1179,7 +1180,13 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
       return null;
     }
     sctx.imageSmoothingEnabled = false;
-    return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, w, h) };
+    try {
+      return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, w, h) };
+    } catch {
+      canvas.width = 0;
+      canvas.height = 0;
+      return null;
+    }
   };
 
   const backL = makeLayer();
@@ -1412,12 +1419,69 @@ export function drawCachedFoliageCanopy(
   ctx: CanvasRenderingContext2D,
   opts: BotanicalCanopyOptions
 ): void {
+  if (!Number.isFinite(opts.cx) || !Number.isFinite(opts.cy) || !Number.isFinite(opts.seed)) {
+    return;
+  }
+  let validLobes: CanopyLobeSpec[] | undefined;
+  if (opts.lobes && opts.lobes.length > 0) {
+    validLobes = [];
+    for (const l of opts.lobes) {
+      if (
+        Number.isFinite(l.ox) &&
+        Number.isFinite(l.oy) &&
+        Number.isFinite(l.rx) &&
+        Number.isFinite(l.ry) &&
+        l.rx > 0 &&
+        l.ry > 0 &&
+        l.rx <= 512 &&
+        l.ry <= 512 &&
+        Math.abs(l.ox) <= 1024 &&
+        Math.abs(l.oy) <= 1024
+      ) {
+        validLobes.push({
+          ox: l.ox,
+          oy: l.oy,
+          rx: l.rx,
+          ry: l.ry,
+          seedOffset: l.seedOffset !== undefined && Number.isFinite(l.seedOffset) ? l.seedOffset : undefined,
+        });
+      }
+    }
+    if (validLobes.length === 0) return;
+  } else if (
+    !Number.isFinite(opts.rx) ||
+    !Number.isFinite(opts.ry) ||
+    opts.rx <= 0 ||
+    opts.ry <= 0 ||
+    opts.rx > 512 ||
+    opts.ry > 512
+  ) {
+    return;
+  }
+
+  const safeDensity =
+    opts.density !== undefined && Number.isFinite(opts.density)
+      ? Math.max(0.1, Math.min(4, opts.density))
+      : 1;
+  const safeBranchOrigin =
+    opts.branchOrigin &&
+    Number.isFinite(opts.branchOrigin.ox) &&
+    Number.isFinite(opts.branchOrigin.oy)
+      ? opts.branchOrigin
+      : undefined;
+  const buildOpts: BotanicalCanopyOptions = {
+    ...opts,
+    lobes: validLobes,
+    density: safeDensity,
+    branchOrigin: safeBranchOrigin,
+  };
+
   const pal = opts.palette;
-  const lobeSig = opts.lobes
-    ? opts.lobes.map((l) => `${Math.round(l.ox)},${Math.round(l.oy)},${Math.round(l.rx)},${Math.round(l.ry)}`).join(';')
+  const lobeSig = validLobes
+    ? validLobes.map((l) => `${Math.round(l.ox)},${Math.round(l.oy)},${Math.round(l.rx)},${Math.round(l.ry)}`).join(';')
     : `${Math.round(opts.rx)}x${Math.round(opts.ry)}`;
-  const branchOriginSig = opts.branchOrigin
-    ? `${Math.round(opts.branchOrigin.ox)},${Math.round(opts.branchOrigin.oy)}`
+  const branchOriginSig = safeBranchOrigin
+    ? `${Math.round(safeBranchOrigin.ox)},${Math.round(safeBranchOrigin.oy)}`
     : '';
   const key = [
     'canopy3d',
@@ -1439,12 +1503,12 @@ export function drawCachedFoliageCanopy(
     opts.accentDots
       ? `${opts.accentDots.color}:${opts.accentDots.hiColor}:${opts.accentDots.count}`
       : '',
-    Math.round((opts.density ?? 1) * 10),
+    Math.round(safeDensity * 10),
   ].join('|');
 
   let entry = getCachedEntry(key);
   if (!entry) {
-    const built = buildCanopySprite(opts);
+    const built = buildCanopySprite(buildOpts);
     if (!built) return;
     setCachedEntry(key, built);
     entry = built;
@@ -1490,8 +1554,19 @@ export function drawCachedCypressTree(
   seed: number,
   swayX = 0
 ): void {
-  const iw = Math.max(16, Math.round(w));
-  const ih = Math.max(32, Math.round(h));
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(baseY) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(seed) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return;
+  }
+  const iw = Math.min(980, Math.max(16, Math.round(w)));
+  const ih = Math.min(980, Math.max(32, Math.round(h)));
   const key = `cypress2|${iw}x${ih}|${Math.round(seed)}`;
   let entry = getCachedEntry(key);
 
@@ -1513,7 +1588,14 @@ export function drawCachedCypressTree(
     }
     sctx.imageSmoothingEnabled = false;
 
-    const buf = new PixelBuffer(sctx, cw, ch);
+    let buf: PixelBuffer;
+    try {
+      buf = new PixelBuffer(sctx, cw, ch);
+    } catch {
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
 
     // Gnarled cypress trunk base peeking below lowest needle skirts
     buf.fillRect(ox - 5, oy - 14, 10, 17, hexToRgb('#3d2515'));
@@ -1705,7 +1787,16 @@ export function drawCachedStylizedConifer(
   ctx: CanvasRenderingContext2D,
   opts: StylizedConiferOptions
 ): void {
-  const safeScale = Number.isFinite(opts.scale) ? Math.max(0.1, Math.min(8, opts.scale)) : 1;
+  if (
+    !Number.isFinite(opts.cx) ||
+    !Number.isFinite(opts.groundY) ||
+    !Number.isFinite(opts.scale) ||
+    !Number.isFinite(opts.seed) ||
+    opts.scale <= 0
+  ) {
+    return;
+  }
+  const safeScale = Math.max(0.1, Math.min(5, opts.scale));
   const sKey = Math.max(8, Math.round(safeScale * 20));
   const pal = opts.palette;
   const snowSig = opts.snow ? `${opts.snow.shadow}:${opts.snow.mid}:${opts.snow.hi}` : 'nosnow';
@@ -1726,8 +1817,8 @@ export function drawCachedStylizedConifer(
   let entry = getCachedEntry(key);
   if (!entry && typeof document !== 'undefined') {
     const s = sKey / 20;
-    const cw = Math.max(84, Math.ceil(176 * s));
-    const ch = Math.max(104, Math.ceil(196 * s));
+    const cw = Math.min(1024, Math.max(84, Math.ceil(176 * s)));
+    const ch = Math.min(1024, Math.max(104, Math.ceil(196 * s)));
     const ox = Math.floor(cw / 2);
     const oy = ch - 14;
 
@@ -1742,7 +1833,13 @@ export function drawCachedStylizedConifer(
         return null;
       }
       sctx.imageSmoothingEnabled = false;
-      return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, cw, ch) };
+      try {
+        return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, cw, ch) };
+      } catch {
+        canvas.width = 0;
+        canvas.height = 0;
+        return null;
+      }
     };
 
     const l0 = makeLayer(); // Trunk + lower/back boughs
@@ -1960,8 +2057,19 @@ export function drawCachedBotanicalHedge(
   baseHex: string,
   seed: number
 ): void {
-  const iw = Math.max(20, Math.round(w));
-  const ih = Math.max(16, Math.round(h));
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(seed) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return;
+  }
+  const iw = Math.min(1008, Math.max(20, Math.round(w)));
+  const ih = Math.min(1008, Math.max(16, Math.round(h)));
   const key = `hedge2|${iw}x${ih}|${baseHex}|${Math.round(seed)}`;
   let entry = getCachedEntry(key);
 
@@ -1980,7 +2088,14 @@ export function drawCachedBotanicalHedge(
     }
     sctx.imageSmoothingEnabled = false;
 
-    const buf = new PixelBuffer(sctx, cw, ch);
+    let buf: PixelBuffer;
+    try {
+      buf = new PixelBuffer(sctx, cw, ch);
+    } catch {
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
     const cDeep = hexToRgb(shadeHex(baseHex, -0.42));
     const cSh = hexToRgb(shadeHex(baseHex, -0.2));
     const cMid = hexToRgb(baseHex);

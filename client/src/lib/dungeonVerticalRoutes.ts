@@ -379,26 +379,28 @@ export function buildVerticalAscentArchitecture(input: VerticalRouteInput): Vert
     add(oppPerchX, y1 - 36, 136, 14, true);
   } else if (routeName === 'bounceGeyserRoute') {
     // HOLLOW KNIGHT FUNGAL WASTES BOUNCY MUSHROOM ASCENT:
-    // Offset bioluminescent spring mushrooms (STRICTLY >= 115px away from ANY shaft!)
+    // Offset bioluminescent spring mushrooms (STRICTLY >= SHAFT_BOUNCE_SAFE_DIST away from ANY shaft!)
+    // placed as standalone pads (never stacked < 48px above a pedestal so sanitizeRoomGeometry keeps 100% of them)
     // launching players onto soaring curved balconies + backup regular climbing ledges!
     const dir = primaryDir;
-    const pad1X = dir === -1 ? upShaft.minX - 210 : upShaft.maxX + 140;
-    const pad2X = dir === -1 ? upShaft.maxX + 135 : upShaft.minX - 205;
+    const pad1W = 68;
+    const pad2W = 62;
+    const pad1X = dir === -1 ? upShaft.minX - 140 - pad1W : upShaft.maxX + 140;
+    const pad2X = dir === -1 ? upShaft.maxX + 124 : upShaft.minX - 124 - pad2W;
 
-    // Low solid rock pedestal + offset spring mushroom pad on side 1
-    add(pad1X - 14, floorY - 56, 98, 56, false);
-    add(pad1X + 4, floorY - 74, 62, 16, false, true); // Bouncy mushroom! Launches ~220px up!
+    // Standalone spring mushroom pad #1 on side 1 (y = floorY - 68, h = 16 -> y + h <= floorY - 46!)
+    // Easy single jump from floor and launches ~220px straight onto the upper landing deck!
+    add(pad1X, floorY - 68, pad1W, 16, false, true);
 
     // High sweeping landing deck catching the mushroom launch
     const catch1X = dir === -1 ? pad1X - 40 : pad1X - 60;
     add(catch1X, y3, 188, 14, true);
 
-    // Second offset mushroom pad on the opposite mid-balcony for thrilling double-launch route!
-    add(pad2X - 28, y2, 136, 14, true);
-    add(pad2X + 12, y2 - 18, 58, 16, false, true);
+    // Standalone spring mushroom pad #2 on the opposite mid-tier for thrilling double-launch route!
+    add(pad2X, y2, pad2W, 16, false, true);
 
     // Regular stepping deck + top approach bridge so non-bounce climbing ALSO feels effortless!
-    add(shaftCx - 105, y2 + 32, 210, 14, true);
+    add(shaftCx - 105, y2 + 16, 210, 14, true);
     add(dir === -1 ? upShaft.minX - 142 : upShaft.maxX - 12, yApproach, 158, 14, true);
   } else if (routeName === 'splitMezzanineFortress') {
     // DEAD CELLS PRISONER'S QUARTERS TWO-STORY MEZZANINE BUNKER:

@@ -52,12 +52,15 @@ export function findNearestWalkable(
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
     return null;
   }
+  const safeMaxRadius = Number.isFinite(maxRadius)
+    ? Math.max(0, Math.min(2000, maxRadius))
+    : 120;
   const cx = Math.max(map.bounds.x + 1, Math.min(map.bounds.x + map.bounds.w - 1, x));
   const cy = Math.max(map.bounds.y + 1, Math.min(map.bounds.y + map.bounds.h - 1, y));
   if (isPositionWalkable(cx, cy, map)) {
     return { x: cx, y: cy };
   }
-  for (let r = 4; r <= maxRadius; r += 4) {
+  for (let r = 4; r <= safeMaxRadius; r += 4) {
     const steps = Math.max(12, Math.min(36, Math.round((Math.PI * 2 * r) / 8)));
     for (let i = 0; i < steps; i++) {
       const ang = (i / steps) * Math.PI * 2;
@@ -124,11 +127,15 @@ export function computeWalkPath(
     !Number.isFinite(startX) ||
     !Number.isFinite(startY) ||
     !Number.isFinite(goalX) ||
-    !Number.isFinite(goalY)
+    !Number.isFinite(goalY) ||
+    !Number.isFinite(map.bounds.w) ||
+    !Number.isFinite(map.bounds.h) ||
+    map.bounds.w <= 0 ||
+    map.bounds.h <= 0
   ) {
     return [];
   }
-  const safeCell = Number.isFinite(cellSize) && cellSize > 0 ? cellSize : 8;
+  const safeCell = Number.isFinite(cellSize) && cellSize >= 2 ? cellSize : 8;
 
   const safeGoal = findNearestWalkable(goalX, goalY, map);
   if (!safeGoal) return [];
@@ -366,7 +373,14 @@ export function moveWithCollision(
   map: ZoneCollisionMap
 ): { x: number; y: number; moved: boolean } {
   if (!Number.isFinite(curX) || !Number.isFinite(curY)) {
-    return { x: map.bounds.x + 1, y: map.bounds.y + 1, moved: false };
+    const fallback =
+      findNearestWalkable(
+        map.bounds.x + map.bounds.w * 0.5,
+        map.bounds.y + map.bounds.h * 0.5,
+        map,
+        Math.max(map.bounds.w, map.bounds.h)
+      ) ?? { x: map.bounds.x + 1, y: map.bounds.y + 1 };
+    return { x: fallback.x, y: fallback.y, moved: false };
   }
   dx = Number.isFinite(dx) ? dx : 0;
   dy = Number.isFinite(dy) ? dy : 0;

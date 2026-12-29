@@ -330,6 +330,19 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
   }
 
   const prevActive = currentCutscene.active;
+  const targetNpcIdsChanged =
+    currentCutscene.targetNpcIds.length !== normalized.targetNpcIds.length ||
+    currentCutscene.targetNpcIds.some((id, idx) => id !== normalized.targetNpcIds[idx]);
+  const castSpeakersChanged =
+    currentCutscene.castSpeakers.length !== normalized.castSpeakers.length ||
+    currentCutscene.castSpeakers.some((sp, idx) => {
+      const nextSp = normalized.castSpeakers[idx];
+      return !nextSp || sp.speakerId !== nextSp.speakerId || sp.name !== nextSp.name;
+    });
+  const shouldClearSpeakerPositions =
+    !normalized.active ||
+    currentCutscene.zone !== normalized.zone ||
+    currentCutscene.kind !== normalized.kind;
   const changed =
     currentCutscene.active !== normalized.active ||
     currentCutscene.kind !== normalized.kind ||
@@ -337,12 +350,19 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
     currentCutscene.triggerX !== normalized.triggerX ||
     currentCutscene.triggerY !== normalized.triggerY ||
     currentCutscene.activeSpeakerId !== normalized.activeSpeakerId ||
-    currentCutscene.castSpeakers.length !== normalized.castSpeakers.length;
+    targetNpcIdsChanged ||
+    castSpeakersChanged;
 
   currentCutscene = normalized;
 
-  if (!normalized.active) {
+  if (shouldClearSpeakerPositions) {
+    const hadSpeakerPositions = Object.keys(speakerPositions).length > 0;
     speakerPositions = {};
+    if (hadSpeakerPositions && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(STORY_SPEAKER_POSITIONS_EVENT, { detail: speakerPositions }),
+      );
+    }
   }
 
   if (prevActive !== normalized.active || !normalized.active) {

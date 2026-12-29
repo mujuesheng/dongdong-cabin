@@ -87,8 +87,18 @@ export function drawSwayingIndependentTree(
   timeMs: number,
   opts?: { phase?: number; swayAmp?: number; speed?: number; flipX?: boolean }
 ): boolean {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(bottomY) ||
+    !Number.isFinite(maxW) ||
+    !Number.isFinite(maxH) ||
+    maxW <= 0 ||
+    maxH <= 0
+  ) {
+    return false;
+  }
   const img = getModularImage(cat, spriteName);
-  if (!img) return false;
+  if (!img || img.naturalWidth <= 0 || img.naturalHeight <= 0) return false;
   const bbox = SINGLE_HD_BBOXES[`${cat}/${spriteName}`] ?? ([0, 0, img.naturalWidth, img.naturalHeight] as const);
   const [x0, y0, x1, y1] = bbox;
   const sw = Math.max(1, x1 - x0);
@@ -97,21 +107,25 @@ export function drawSwayingIndependentTree(
   const dw = Math.max(1, Math.round(sw * scale));
   const dh = Math.max(1, Math.round(sh * scale));
 
-  const phase = opts?.phase ?? 0;
-  const speed = opts?.speed ?? 0.0015;
-  const swayAmp = opts?.swayAmp ?? 0.032;
+  const safeTimeMs = Number.isFinite(timeMs) ? timeMs : 0;
+  const phase = opts?.phase !== undefined && Number.isFinite(opts.phase) ? opts.phase : 0;
+  const speed = opts?.speed !== undefined && Number.isFinite(opts.speed) ? opts.speed : 0.0015;
+  const swayAmp = opts?.swayAmp !== undefined && Number.isFinite(opts.swayAmp) ? opts.swayAmp : 0.032;
   // Compound gentle breeze wave so neighboring trees feel organic rather than robotic
   const skewX = isPixelcoreReducedMotion()
     ? 0
-    : (Math.sin(timeMs * speed + phase) * 0.72 + Math.sin(timeMs * speed * 2.1 + phase * 1.7) * 0.28) * swayAmp;
+    : (Math.sin(safeTimeMs * speed + phase) * 0.72 + Math.sin(safeTimeMs * speed * 2.1 + phase * 1.7) * 0.28) * swayAmp;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(Math.round(cx), Math.round(bottomY));
-  ctx.transform(1, 0, -skewX, 1, 0, 0);
-  if (opts?.flipX) ctx.scale(-1, 1);
-  ctx.drawImage(img, x0, y0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(cx), Math.round(bottomY));
+    ctx.transform(1, 0, -skewX, 1, 0, 0);
+    if (opts?.flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, x0, y0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -137,38 +151,55 @@ export function drawIndependentBobbingBoat(
     waterlineY?: number;
   }
 ): void {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(baseBottomY) ||
+    !Number.isFinite(maxW) ||
+    !Number.isFinite(maxH) ||
+    maxW <= 0 ||
+    maxH <= 0
+  ) {
+    return;
+  }
   const reducedMotion = isPixelcoreReducedMotion();
-  const phase = opts?.phase ?? 0;
-  const bobAmp = opts?.bobAmp ?? 1.6;
-  const tiltAmp = opts?.tiltAmp ?? 0.016;
-  const bobY = reducedMotion ? 0 : Math.round(Math.sin(timeMs * 0.0021 + phase) * bobAmp);
-  const tilt = reducedMotion ? 0 : Math.sin(timeMs * 0.0014 + phase + 0.9) * tiltAmp;
+  const safeTimeMs = Number.isFinite(timeMs) ? timeMs : 0;
+  const phase = opts?.phase !== undefined && Number.isFinite(opts.phase) ? opts.phase : 0;
+  const bobAmp = opts?.bobAmp !== undefined && Number.isFinite(opts.bobAmp) ? opts.bobAmp : 1.6;
+  const tiltAmp = opts?.tiltAmp !== undefined && Number.isFinite(opts.tiltAmp) ? opts.tiltAmp : 0.016;
+  const bobY = reducedMotion ? 0 : Math.round(Math.sin(safeTimeMs * 0.0021 + phase) * bobAmp);
+  const tilt = reducedMotion ? 0 : Math.sin(safeTimeMs * 0.0014 + phase + 0.9) * tiltAmp;
 
   const waterY = Math.round(opts?.waterlineY ?? opts?.clipBottomY ?? baseBottomY);
   const clipY = Math.round(opts?.clipBottomY ?? waterY);
 
   ctx.save();
-  // Always clip strictly horizontally at the sea waterline so the submerged keel rises & dips UNDER the ocean surface!
-  ctx.beginPath();
-  ctx.rect(Math.round(cx - maxW * 0.8), 0, Math.round(maxW * 1.6), clipY);
-  ctx.clip();
-  // Pivot gentle pitch around the true waterline (cx, waterY) — ZERO aspect-ratio floating lift!
-  ctx.translate(Math.round(cx), waterY);
-  if (Math.abs(tilt) > 0.001) {
-    ctx.rotate(tilt);
+  try {
+    // Always clip strictly horizontally at the sea waterline so the submerged keel rises & dips UNDER the ocean surface!
+    ctx.beginPath();
+    ctx.rect(Math.round(cx - maxW * 0.8), 0, Math.round(maxW * 1.6), clipY);
+    ctx.clip();
+    // Pivot gentle pitch around the true waterline (cx, waterY) — ZERO aspect-ratio floating lift!
+    ctx.translate(Math.round(cx), waterY);
+    if (Math.abs(tilt) > 0.001) {
+      ctx.rotate(tilt);
+    }
+    drawModularSpriteBottom(ctx, 'buildings', spriteName, 0, Math.round(baseBottomY + bobY - waterY), maxW, maxH);
+  } finally {
+    ctx.restore();
   }
-  drawModularSpriteBottom(ctx, 'buildings', spriteName, 0, Math.round(baseBottomY + bobY - waterY), maxW, maxH);
-  ctx.restore();
 
   // Crisp pixel waterline foam ripples kissing the submerged hull seam (zero 1px air gap!)
   const foamW = Math.round(opts?.foamWidth ?? maxW * 0.68);
-  const rippleShift = reducedMotion ? 0 : Math.round(Math.sin(timeMs * 0.0036 + phase) * 2.5);
+  const rippleShift = reducedMotion ? 0 : Math.round(Math.sin(safeTimeMs * 0.0036 + phase) * 2.5);
   ctx.save();
-  ctx.fillStyle = opts?.foamColor ?? 'rgba(224, 247, 255, 0.72)';
-  ctx.fillRect(Math.round(cx - foamW / 2 + rippleShift), waterY - 1, foamW, 1);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
-  ctx.fillRect(Math.round(cx - foamW * 0.35 - rippleShift), waterY + 1, Math.round(foamW * 0.7), 1);
-  ctx.restore();
+  try {
+    ctx.fillStyle = opts?.foamColor ?? 'rgba(224, 247, 255, 0.72)';
+    ctx.fillRect(Math.round(cx - foamW / 2 + rippleShift), waterY - 1, foamW, 1);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
+    ctx.fillRect(Math.round(cx - foamW * 0.35 - rippleShift), waterY + 1, Math.round(foamW * 0.7), 1);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -182,6 +213,7 @@ export function drawDancingPixelFire(
   timeMs: number,
   palette: 'warm' | 'magic' | 'cyber' = 'warm'
 ): void {
+  if (!Number.isFinite(cx) || !Number.isFinite(baseY) || !Number.isFinite(scale) || scale <= 0) return;
   const cols =
     palette === 'magic'
       ? { outer: '#9333ea', mid: '#f97316', inner: '#facc15', core: '#fef9c3', glow: 'rgba(192, 132, 252, 0.16)' }
@@ -189,17 +221,21 @@ export function drawDancingPixelFire(
       ? { outer: '#ec4899', mid: '#f97316', inner: '#fde047', core: '#ffffff', glow: 'rgba(244, 114, 182, 0.16)' }
       : { outer: '#dc2626', mid: '#f97316', inner: '#facc15', core: '#fef9c3', glow: 'rgba(251, 146, 60, 0.16)' };
 
-  const t = timeMs * 0.011;
+  const fxMs = isPixelcoreReducedMotion() || !Number.isFinite(timeMs) ? 0 : timeMs;
+  const t = fxMs * 0.011;
   const s = Math.max(0.6, scale);
 
   // Soft pulsing hearth glow (zero shadowBlur!)
-  const glowR = Math.round((16 + Math.sin(t * 0.9) * 2.5) * s);
+  const glowR = Math.max(0, Math.round((16 + Math.sin(t * 0.9) * 2.5) * s));
   ctx.save();
-  ctx.fillStyle = cols.glow;
-  ctx.beginPath();
-  ctx.arc(Math.round(cx), Math.round(baseY - 7 * s), glowR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.fillStyle = cols.glow;
+    ctx.beginPath();
+    ctx.arc(Math.round(cx), Math.round(baseY - 7 * s), glowR, 0, Math.PI * 2);
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 
   // 3 dancing pixel flame tongues (left, center tall, right)
   const tongues = [
@@ -225,13 +261,16 @@ export function drawDancingPixelFire(
 
   // Rising sparkling fire embers!
   for (let i = 0; i < 4; i++) {
-    const p = ((timeMs / 950) + i * 0.27) % 1;
+    const p = ((((fxMs / 950) + i * 0.27) % 1) + 1) % 1;
     const ex = Math.round(cx + Math.sin(p * 7 + i * 2.1) * 7 * s);
     const ey = Math.round(baseY - 6 * s - p * 22 * s);
     ctx.save();
-    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9;
-    px(ctx, ex, ey, i % 2 === 0 ? cols.core : cols.inner);
-    ctx.restore();
+    try {
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9;
+      px(ctx, ex, ey, i % 2 === 0 ? cols.core : cols.inner);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -241,17 +280,23 @@ export function drawFlickeringCandlePoints(
   timeMs: number,
   glowRadius = 7
 ): void {
+  const fxMs = isPixelcoreReducedMotion() || !Number.isFinite(timeMs) ? 0 : timeMs;
+  const safeGlowRadius = Number.isFinite(glowRadius) ? Math.max(0, glowRadius) : 7;
   for (let i = 0; i < points.length; i++) {
     const [x, y] = points[i]!;
-    const flk = Math.sin(timeMs * 0.015 + i * 2.3);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const flk = Math.sin(fxMs * 0.015 + i * 2.3);
     const sway = flk > 0.4 ? 1 : flk < -0.5 ? -1 : 0;
     const tall = flk > 0.1 ? 3 : 2;
     ctx.save();
-    ctx.fillStyle = `rgba(254, 240, 138, ${(0.15 + (flk + 1) * 0.04).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(x, y - 1, glowRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.15 + (flk + 1) * 0.04).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(x, y - 1, safeGlowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
     rect(ctx, x - 1, y - tall, 2, tall, '#f97316');
     px(ctx, x + sway, y - tall - 1, '#fef08a');
     px(ctx, x, y - 1, '#ffffff');
@@ -266,20 +311,35 @@ export function drawRisingSteamPlumes(
   sources: readonly { x: number; y: number; spreadX: number; riseH: number; count: number; color?: string; speed?: number }[],
   timeMs: number
 ): void {
+  const fxMs = isPixelcoreReducedMotion() || !Number.isFinite(timeMs) ? 0 : timeMs;
   for (let sIdx = 0; sIdx < sources.length; sIdx++) {
     const src = sources[sIdx]!;
-    const spd = src.speed ?? 0.00042;
+    if (
+      !Number.isFinite(src.x) ||
+      !Number.isFinite(src.y) ||
+      !Number.isFinite(src.spreadX) ||
+      !Number.isFinite(src.riseH) ||
+      !Number.isFinite(src.count) ||
+      src.count <= 0
+    ) {
+      continue;
+    }
+    const spd = src.speed !== undefined && Number.isFinite(src.speed) ? src.speed : 0.00042;
     const col = src.color ?? '#f8fafc';
-    for (let i = 0; i < src.count; i++) {
-      const p = (timeMs * spd + i / src.count + sIdx * 0.19) % 1;
+    const count = Math.min(64, Math.floor(src.count));
+    for (let i = 0; i < count; i++) {
+      const p = (((fxMs * spd + i / count + sIdx * 0.19) % 1) + 1) % 1;
       const wx = Math.round(src.x + Math.sin(p * 6 + i * 1.7 + sIdx) * src.spreadX);
       const wy = Math.round(src.y - p * src.riseH);
       const rw = Math.round(3 + p * 6);
       const rh = Math.round(2 + p * 3);
       ctx.save();
-      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.34;
-      rect(ctx, wx - Math.floor(rw / 2), wy - Math.floor(rh / 2), rw, rh, col);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = Math.sin(p * Math.PI) * 0.34;
+        rect(ctx, wx - Math.floor(rw / 2), wy - Math.floor(rh / 2), rw, rh, col);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 }
@@ -295,21 +355,37 @@ export function drawWaterSparkles(
   color = '#ffffff',
   seedOffset = 0
 ): void {
-  for (let i = 0; i < count; i++) {
-    const sx = Math.round(box.x + hash2d(i + seedOffset, 17) * box.w);
-    const sy = Math.round(box.y + hash2d(i + seedOffset, 43) * box.h);
-    const phase = Math.sin(timeMs * 0.0034 + i * 1.93 + seedOffset);
+  if (
+    !Number.isFinite(box.x) ||
+    !Number.isFinite(box.y) ||
+    !Number.isFinite(box.w) ||
+    !Number.isFinite(box.h) ||
+    !Number.isFinite(count) ||
+    count <= 0
+  ) {
+    return;
+  }
+  const fxMs = isPixelcoreReducedMotion() || !Number.isFinite(timeMs) ? 0 : timeMs;
+  const safeSeedOffset = Number.isFinite(seedOffset) ? seedOffset : 0;
+  const safeCount = Math.min(128, Math.floor(count));
+  for (let i = 0; i < safeCount; i++) {
+    const sx = Math.round(box.x + hash2d(i + safeSeedOffset, 17) * box.w);
+    const sy = Math.round(box.y + hash2d(i + safeSeedOffset, 43) * box.h);
+    const phase = Math.sin(fxMs * 0.0034 + i * 1.93 + safeSeedOffset);
     if (phase > 0.45) {
-      const drift = Math.round(Math.sin(timeMs * 0.0014 + i) * 2);
+      const drift = Math.round(Math.sin(fxMs * 0.0014 + i) * 2);
       const len = phase > 0.78 ? 5 : 3;
       ctx.save();
-      ctx.globalAlpha = (phase - 0.45) * 1.25;
-      rect(ctx, sx + drift, sy, len, 1, color);
-      if (phase > 0.85) {
-        px(ctx, sx + drift + 2, sy - 1, color);
-        px(ctx, sx + drift + 2, sy + 1, color);
+      try {
+        ctx.globalAlpha = (phase - 0.45) * 1.25;
+        rect(ctx, sx + drift, sy, len, 1, color);
+        if (phase > 0.85) {
+          px(ctx, sx + drift + 2, sy - 1, color);
+          px(ctx, sx + drift + 2, sy + 1, color);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
 }
@@ -322,25 +398,31 @@ export function drawAmbientSceneParticles(
   skyMode: SkyMode
 ): void {
   if (isPixelcoreReducedMotion() || !loadGameSettings().weatherParticlesEnabled) return;
-  for (let i = 0; i < count; i++) {
+  if (!Number.isFinite(count) || count <= 0) return;
+  const safeTimeMs = Number.isFinite(timeMs) ? timeMs : 0;
+  const safeCount = Math.min(128, Math.floor(count));
+  for (let i = 0; i < safeCount; i++) {
     const h1 = hash2d(i, 101);
     const h2 = hash2d(i, 211);
     const h3 = hash2d(i, 307);
     if (kind === 'firefly' || kind === 'magic') {
-      const fx = Math.round(40 + h1 * (WORLD_W - 80) + Math.sin(timeMs * (0.0008 + h3 * 0.0006) + i * 2) * 26);
-      const fy = Math.round(90 + h2 * 190 + Math.cos(timeMs * (0.001 + h3 * 0.0005) + i * 1.5) * 14);
-      const pulse = 0.25 + 0.75 * Math.max(0, Math.sin(timeMs * 0.004 + i * 2.1));
+      const fx = Math.round(40 + h1 * (WORLD_W - 80) + Math.sin(safeTimeMs * (0.0008 + h3 * 0.0006) + i * 2) * 26);
+      const fy = Math.round(90 + h2 * 190 + Math.cos(safeTimeMs * (0.001 + h3 * 0.0005) + i * 1.5) * 14);
+      const pulse = 0.25 + 0.75 * Math.max(0, Math.sin(safeTimeMs * 0.004 + i * 2.1));
       const col = kind === 'magic' ? (i % 2 === 0 ? '#c084fc' : '#67e8f9') : '#fef08a';
       ctx.save();
-      ctx.globalAlpha = pulse * (skyMode === 'day' ? 0.55 : 0.9);
-      rect(ctx, fx, fy, 2, 2, col);
-      if (pulse > 0.8) px(ctx, fx - 1, fy, '#ffffff');
-      ctx.restore();
+      try {
+        ctx.globalAlpha = pulse * (skyMode === 'day' ? 0.55 : 0.9);
+        rect(ctx, fx, fy, 2, 2, col);
+        if (pulse > 0.8) px(ctx, fx - 1, fy, '#ffffff');
+      } finally {
+        ctx.restore();
+      }
     } else {
       const fallSpd = kind === 'snow' ? 0.018 : 0.015;
       const windX = kind === 'snow' ? 0.008 : 0.022;
-      const pxPos = Math.round(((h1 * WORLD_W + timeMs * (windX + h3 * 0.01) + Math.sin(timeMs * 0.0018 + i) * 14) % WORLD_W + WORLD_W) % WORLD_W);
-      const pyPos = Math.round((h2 * WORLD_H + timeMs * (fallSpd + h3 * 0.008)) % WORLD_H);
+      const pxPos = Math.round(((h1 * WORLD_W + safeTimeMs * (windX + h3 * 0.01) + Math.sin(safeTimeMs * 0.0018 + i) * 14) % WORLD_W + WORLD_W) % WORLD_W);
+      const pyPos = Math.round(((h2 * WORLD_H + safeTimeMs * (fallSpd + h3 * 0.008)) % WORLD_H + WORLD_H) % WORLD_H);
       const col =
         kind === 'sakura'
           ? i % 3 === 0 ? '#fbcfe8' : i % 3 === 1 ? '#f9a8d4' : '#ffffff'
@@ -348,11 +430,14 @@ export function drawAmbientSceneParticles(
           ? i % 3 === 0 ? '#ef4444' : i % 3 === 1 ? '#f97316' : '#facc15'
           : i % 2 === 0 ? '#ffffff' : '#dbeafe';
       const w = kind === 'snow' ? (i % 3 === 0 ? 2 : 1) : 2;
-      const h = kind === 'snow' ? w : (Math.floor(timeMs / 240 + i) % 2 === 0 ? 1 : 2);
+      const h = kind === 'snow' ? w : (Math.floor(safeTimeMs / 240 + i) % 2 === 0 ? 1 : 2);
       ctx.save();
-      ctx.globalAlpha = kind === 'snow' ? 0.82 : 0.88;
-      rect(ctx, pxPos, pyPos, w, h, col);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = kind === 'snow' ? 0.82 : 0.88;
+        rect(ctx, pxPos, pyPos, w, h, col);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 }
@@ -367,7 +452,7 @@ export function drawHdSceneLiveMotion(
   skyMode: SkyMode,
   opts?: { fireOn?: boolean; livingTheme?: string; cursed?: boolean; season?: TownSeason }
 ): void {
-  const fxMs = isPixelcoreReducedMotion() ? 0 : timeMs;
+  const fxMs = isPixelcoreReducedMotion() || !Number.isFinite(timeMs) ? 0 : timeMs;
   const season: TownSeason =
     opts?.season ??
     (sceneId.endsWith('_winter')
@@ -459,13 +544,16 @@ export function drawHdSceneLiveMotion(
   // --- OUTER AURORA SNOW TOWN ---
   if (sceneId === 'outer_aurora' || sceneId === 'outer_aurora_cursed') {
     ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const ax = Math.round(60 + i * 96 + Math.sin(fxMs * 0.0007 + i) * 18);
-      const ah = Math.round(48 + Math.sin(fxMs * 0.0011 + i * 1.4) * 14);
-      ctx.globalAlpha = 0.07 + 0.04 * Math.sin(fxMs * 0.0018 + i);
-      rect(ctx, ax, 4, 28, ah, i % 2 === 0 ? '#34d399' : '#a855f7');
+    try {
+      for (let i = 0; i < 6; i++) {
+        const ax = Math.round(60 + i * 96 + Math.sin(fxMs * 0.0007 + i) * 18);
+        const ah = Math.round(48 + Math.sin(fxMs * 0.0011 + i * 1.4) * 14);
+        ctx.globalAlpha = 0.07 + 0.04 * Math.sin(fxMs * 0.0018 + i);
+        rect(ctx, ax, 4, 28, ah, i % 2 === 0 ? '#34d399' : '#a855f7');
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
     drawRisingSteamPlumes(ctx, [{ x: 212, y: 148, spreadX: 8, riseH: 40, count: 5, color: '#e2e8f0' }], fxMs);
     drawWaterSparkles(ctx, { x: 266, y: 218, w: 120, h: 44 }, 12, fxMs, '#bae6fd', 91);
     drawAmbientSceneParticles(ctx, 'snow', 22, fxMs, skyMode);

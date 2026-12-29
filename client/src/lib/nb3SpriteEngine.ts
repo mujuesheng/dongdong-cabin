@@ -810,32 +810,35 @@ export function drawNb3ActionPose(
         const squash = computeActionEntrySquash(`${id}_${skinKey}`, pose, tMs);
 
         ctx.save();
-        if (opts.alpha !== undefined && opts.alpha < 1) {
-          ctx.globalAlpha *= Math.max(0, opts.alpha);
+        try {
+          if (opts.alpha !== undefined && Number.isFinite(opts.alpha) && opts.alpha < 1) {
+            ctx.globalAlpha *= Math.max(0, opts.alpha);
+          }
+          if (opts.drawShadow !== false) {
+            const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
+            ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
+            ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
+            ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
+          }
+          applySpriteSmoothing(ctx, cell8, drawSize);
+          const srcX = fIdx * cell8;
+          // Anchor squash-and-stretch cleanly at feet `(drawX, drawY)` so feet stay glued to ground!
+          ctx.translate(drawX, drawY);
+          ctx.scale(needFlip ? -squash.sx : squash.sx, squash.sy);
+          ctx.drawImage(
+            cached8f.img,
+            srcX,
+            0,
+            cell8,
+            cell8,
+            -Math.round(drawSize / 2),
+            -footOffset,
+            drawSize,
+            drawSize
+          );
+        } finally {
+          ctx.restore();
         }
-        if (opts.drawShadow !== false) {
-          const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
-          ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
-          ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
-          ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
-        }
-        applySpriteSmoothing(ctx, cell8, drawSize);
-        const srcX = fIdx * cell8;
-        // Anchor squash-and-stretch cleanly at feet `(drawX, drawY)` so feet stay glued to ground!
-        ctx.translate(drawX, drawY);
-        ctx.scale(needFlip ? -squash.sx : squash.sx, squash.sy);
-        ctx.drawImage(
-          cached8f.img,
-          srcX,
-          0,
-          cell8,
-          cell8,
-          -Math.round(drawSize / 2),
-          -footOffset,
-          drawSize,
-          drawSize
-        );
-        ctx.restore();
         return true;
       }
     }
@@ -876,30 +879,33 @@ export function drawNb3ActionPose(
   const squash = computeActionEntrySquash(`${id}_static`, pose, tMs);
 
   ctx.save();
-  if (opts.alpha !== undefined && opts.alpha < 1) {
-    ctx.globalAlpha *= Math.max(0, opts.alpha);
+  try {
+    if (opts.alpha !== undefined && Number.isFinite(opts.alpha) && opts.alpha < 1) {
+      ctx.globalAlpha *= Math.max(0, opts.alpha);
+    }
+    if (opts.drawShadow !== false) {
+      const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
+      ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
+      ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
+      ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
+    }
+    applySpriteSmoothing(ctx, meta.cell, drawSize);
+    ctx.translate(drawX, drawY);
+    ctx.scale(needFlip ? -squash.sx : squash.sx, squash.sy);
+    ctx.drawImage(
+      sourceImg,
+      srcX,
+      0,
+      meta.cell,
+      meta.cell,
+      -Math.round(drawSize / 2),
+      -footOffset,
+      drawSize,
+      drawSize
+    );
+  } finally {
+    ctx.restore();
   }
-  if (opts.drawShadow !== false) {
-    const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
-    ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
-    ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
-    ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
-  }
-  applySpriteSmoothing(ctx, meta.cell, drawSize);
-  ctx.translate(drawX, drawY);
-  ctx.scale(needFlip ? -squash.sx : squash.sx, squash.sy);
-  ctx.drawImage(
-    sourceImg,
-    srcX,
-    0,
-    meta.cell,
-    meta.cell,
-    -Math.round(drawSize / 2),
-    -footOffset,
-    drawSize,
-    drawSize
-  );
-  ctx.restore();
   return true;
 }
 
@@ -943,21 +949,24 @@ export function drawNb3SleepingHead(
       const drawW = Math.round(meta.worldSize * scale);
       const drawH = drawW;
       ctx.save();
-      applySpriteSmoothing(ctx, cell8, drawW);
-      ctx.translate(Math.round(x), Math.round(y));
-      if (needFlip) ctx.scale(-1, 1);
-      ctx.drawImage(
-        cachedSleep.img,
-        fIdx * cell8,
-        0,
-        cell8,
-        cell8,
-        -Math.round(drawW / 2),
-        -Math.round(drawH * 0.44),
-        drawW,
-        drawH
-      );
-      ctx.restore();
+      try {
+        applySpriteSmoothing(ctx, cell8, drawW);
+        ctx.translate(Math.round(x), Math.round(y));
+        if (needFlip) ctx.scale(-1, 1);
+        ctx.drawImage(
+          cachedSleep.img,
+          fIdx * cell8,
+          0,
+          cell8,
+          cell8,
+          -Math.round(drawW / 2),
+          -Math.round(drawH * 0.44),
+          drawW,
+          drawH
+        );
+      } finally {
+        ctx.restore();
+      }
       return true;
     }
   }
@@ -973,21 +982,24 @@ export function drawNb3SleepingHead(
         const drawW = Math.round(meta.worldSize * scale);
         const drawH = drawW;
         ctx.save();
-        applySpriteSmoothing(ctx, meta.cell, drawW);
-        ctx.translate(Math.round(x), Math.round(y + breathe));
-        if (needFlip) ctx.scale(-1, 1);
-        ctx.drawImage(
-          actCached.img,
-          srcX,
-          0,
-          meta.cell,
-          meta.cell,
-          -Math.round(drawW / 2),
-          -Math.round(drawH * 0.44),
-          drawW,
-          drawH
-        );
-        ctx.restore();
+        try {
+          applySpriteSmoothing(ctx, meta.cell, drawW);
+          ctx.translate(Math.round(x), Math.round(y + breathe));
+          if (needFlip) ctx.scale(-1, 1);
+          ctx.drawImage(
+            actCached.img,
+            srcX,
+            0,
+            meta.cell,
+            meta.cell,
+            -Math.round(drawW / 2),
+            -Math.round(drawH * 0.44),
+            drawW,
+            drawH
+          );
+        } finally {
+          ctx.restore();
+        }
         return true;
       }
     }
@@ -1012,29 +1024,32 @@ export function drawNb3SleepingHead(
   const tilt = typeof opts.tiltRad === 'number' && Number.isFinite(opts.tiltRad) ? opts.tiltRad : 0.08;
 
   ctx.save();
-  applySpriteSmoothing(ctx, meta.cell, drawW);
-  ctx.translate(Math.round(x), Math.round(y + breathe));
-  if (tilt !== 0) ctx.rotate(needFlip ? -tilt : tilt);
-  if (needFlip) ctx.scale(-1, 1);
+  try {
+    applySpriteSmoothing(ctx, meta.cell, drawW);
+    ctx.translate(Math.round(x), Math.round(y + breathe));
+    if (tilt !== 0) ctx.rotate(needFlip ? -tilt : tilt);
+    if (needFlip) ctx.scale(-1, 1);
 
-  ctx.drawImage(
-    sourceImg,
-    srcX,
-    0,
-    meta.cell,
-    srcCropH,
-    -Math.round(drawW / 2),
-    -Math.round(drawH * 0.54),
-    drawW,
-    drawH
-  );
+    ctx.drawImage(
+      sourceImg,
+      srcX,
+      0,
+      meta.cell,
+      srcCropH,
+      -Math.round(drawW / 2),
+      -Math.round(drawH * 0.54),
+      drawW,
+      drawH
+    );
 
-  // Crisp peaceful closed-eye lash accent + cozy rosy snooze blush on cheeks
-  const lashY = Math.round(-drawH * 0.16);
-  ctx.fillStyle = 'rgba(251, 113, 133, 0.42)';
-  ctx.fillRect(-Math.round(drawW * 0.16), lashY + 2, 3, 2);
-  ctx.fillRect(Math.round(drawW * 0.09), lashY + 2, 3, 2);
-  ctx.restore();
+    // Crisp peaceful closed-eye lash accent + cozy rosy snooze blush on cheeks
+    const lashY = Math.round(-drawH * 0.16);
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.42)';
+    ctx.fillRect(-Math.round(drawW * 0.16), lashY + 2, 3, 2);
+    ctx.fillRect(Math.round(drawW * 0.09), lashY + 2, 3, 2);
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1155,12 +1170,23 @@ export function drawNb3Sprite(
 
   const timeMs =
     opts.timeMs !== undefined && Number.isFinite(opts.timeMs) ? Math.max(0, opts.timeMs) : 0;
-  const scale = opts.scale ?? 1;
+  const scale =
+    opts.scale !== undefined && Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1;
+  const safeOffsetY =
+    opts.offsetY !== undefined && Number.isFinite(opts.offsetY) ? opts.offsetY : 0;
+  const safeShadowHalfW =
+    opts.shadowHalfW !== undefined && Number.isFinite(opts.shadowHalfW) && opts.shadowHalfW > 0
+      ? opts.shadowHalfW
+      : undefined;
+  const safeAlpha =
+    opts.alpha !== undefined && Number.isFinite(opts.alpha)
+      ? Math.max(0, Math.min(1, opts.alpha))
+      : 1;
   const drawSize = Math.round(meta.worldSize * scale);
   const footRatio = meta.footY / meta.cell;
   const footOffset = Math.round(drawSize * footRatio);
   const drawX = Math.round(x);
-  const drawY = Math.round(y + (opts.offsetY ?? 0));
+  const drawY = Math.round(y + safeOffsetY);
 
   // Detect 12-frame unified sheet (F0..F7 Side Walk + F8..F11 Alive Front Idle!) or 9-frame / 6-frame pet sheet
   const totalCols = Math.max(1, Math.floor(cached.img.naturalWidth / meta.cell));
@@ -1176,7 +1202,8 @@ export function drawNb3Sprite(
 
   if (isDeterministicStatic) {
     if (opts.staticFrame !== undefined) {
-      frameIdx = Math.max(0, Math.min(totalCols - 1, Math.floor(opts.staticFrame)));
+      const safeStaticFrame = Number.isFinite(opts.staticFrame) ? Math.floor(opts.staticFrame) : 0;
+      frameIdx = Math.max(0, Math.min(totalCols - 1, safeStaticFrame));
     } else if (meta.frames === 8) {
       frameIdx = hasAliveIdle4 ? 8 : hasFrontIdleFrame ? 8 : 0;
     } else {
@@ -1353,78 +1380,80 @@ export function drawNb3Sprite(
   }
 
   ctx.save();
-  if (opts.alpha !== undefined && opts.alpha < 1) {
-    ctx.globalAlpha *= Math.max(0, opts.alpha);
-  }
+  try {
+    if (safeAlpha < 1) {
+      ctx.globalAlpha *= safeAlpha;
+    }
 
-  // 1. Crisp grounded pixel contact shadow (zero blur!)
-  if (opts.drawShadow !== false) {
-    const shW = Math.round(opts.shadowHalfW ?? Math.max(8, drawSize * 0.22));
-    ctx.fillStyle = 'rgba(20, 12, 8, 0.30)';
-    ctx.fillRect(drawX - shW, drawY - 2, shW * 2, 4);
-    ctx.fillRect(drawX - shW + 2, drawY - 3, (shW - 2) * 2, 6);
-  }
+    // 1. Crisp grounded pixel contact shadow (zero blur!)
+    if (opts.drawShadow !== false) {
+      const shW = Math.round(safeShadowHalfW ?? Math.max(8, drawSize * 0.22));
+      ctx.fillStyle = 'rgba(20, 12, 8, 0.30)';
+      ctx.fillRect(drawX - shW, drawY - 2, shW * 2, 4);
+      ctx.fillRect(drawX - shW + 2, drawY - 3, (shW - 2) * 2, 6);
+    }
 
-  // 2. Pulsing pixel hover brackets under feet (matching townNpcs.ts!)
-  if (opts.isHovered) {
-    const pulse = Math.floor(timeMs / 240) % 2;
-    const rx = Math.round((opts.shadowHalfW ?? Math.max(10, drawSize * 0.24)) + 3);
-    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
-    ctx.fillRect(drawX - rx, drawY - 3, 4, 1);
-    ctx.fillRect(drawX + rx - 4, drawY - 3, 4, 1);
-    ctx.fillRect(drawX - rx, drawY + 2, 4, 1);
-    ctx.fillRect(drawX + rx - 4, drawY + 2, 4, 1);
-    ctx.fillRect(drawX - rx - 1, drawY - 2, 1, 4);
-    ctx.fillRect(drawX + rx, drawY - 2, 1, 4);
-  }
+    // 2. Pulsing pixel hover brackets under feet (matching townNpcs.ts!)
+    if (opts.isHovered) {
+      const pulse = Math.floor(timeMs / 240) % 2;
+      const rx = Math.round((safeShadowHalfW ?? Math.max(10, drawSize * 0.24)) + 3);
+      ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+      ctx.fillRect(drawX - rx, drawY - 3, 4, 1);
+      ctx.fillRect(drawX + rx - 4, drawY - 3, 4, 1);
+      ctx.fillRect(drawX - rx, drawY + 2, 4, 1);
+      ctx.fillRect(drawX + rx - 4, drawY + 2, 4, 1);
+      ctx.fillRect(drawX - rx - 1, drawY - 2, 1, 4);
+      ctx.fillRect(drawX + rx, drawY - 2, 1, 4);
+    }
 
-  // 3. Supersampled anti-shimmer blit with snappy foot-anchored turn pivot & subtle stride weight!
-  applySpriteSmoothing(ctx, meta.cell, drawSize);
-  const srcX = frameIdx * meta.cell;
-  const needFlip = facingDir !== meta.nativeFacing;
+    // 3. Supersampled anti-shimmer blit with snappy foot-anchored turn pivot & subtle stride weight!
+    applySpriteSmoothing(ctx, meta.cell, drawSize);
+    const srcX = frameIdx * meta.cell;
+    const needFlip = facingDir !== meta.nativeFacing;
 
-  const bespokePetBaked = Boolean(
-    opts.petConfig &&
-      opts.petConfig.outfit !== 'none' &&
-      id === `pet_${opts.petConfig.species}_${opts.petConfig.outfit}`
-  );
-  const sourceImg: CanvasImageSource = opts.characterConfig
-    ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'walk') ?? cached.img)
-    : opts.petConfig
-      ? (getCustomizedNb3PetCanvas(cached.img, opts.petConfig, {
-          bespokeOutfitBaked: bespokePetBaked,
-        }) ?? cached.img)
-      : cached.img;
-
-  const footDrawY = Math.round(drawY + bobY);
-  if (needFlip || Math.abs(turnScaleX - 1) > 0.002 || Math.abs(scaleY - 1) > 0.002) {
-    ctx.translate(drawX, footDrawY);
-    ctx.scale(needFlip ? -turnScaleX : turnScaleX, scaleY);
-    ctx.drawImage(
-      sourceImg,
-      srcX,
-      0,
-      meta.cell,
-      meta.cell,
-      -Math.round(drawSize / 2),
-      -footOffset,
-      drawSize,
-      drawSize
+    const bespokePetBaked = Boolean(
+      opts.petConfig &&
+        opts.petConfig.outfit !== 'none' &&
+        id === `pet_${opts.petConfig.species}_${opts.petConfig.outfit}`
     );
-  } else {
-    ctx.drawImage(
-      sourceImg,
-      srcX,
-      0,
-      meta.cell,
-      meta.cell,
-      Math.round(drawX - drawSize / 2),
-      Math.round(footDrawY - footOffset),
-      drawSize,
-      drawSize
-    );
-  }
+    const sourceImg: CanvasImageSource = opts.characterConfig
+      ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'walk') ?? cached.img)
+      : opts.petConfig
+        ? (getCustomizedNb3PetCanvas(cached.img, opts.petConfig, {
+            bespokeOutfitBaked: bespokePetBaked,
+          }) ?? cached.img)
+        : cached.img;
 
-  ctx.restore();
+    const footDrawY = Math.round(drawY + bobY);
+    if (needFlip || Math.abs(turnScaleX - 1) > 0.002 || Math.abs(scaleY - 1) > 0.002) {
+      ctx.translate(drawX, footDrawY);
+      ctx.scale(needFlip ? -turnScaleX : turnScaleX, scaleY);
+      ctx.drawImage(
+        sourceImg,
+        srcX,
+        0,
+        meta.cell,
+        meta.cell,
+        -Math.round(drawSize / 2),
+        -footOffset,
+        drawSize,
+        drawSize
+      );
+    } else {
+      ctx.drawImage(
+        sourceImg,
+        srcX,
+        0,
+        meta.cell,
+        meta.cell,
+        Math.round(drawX - drawSize / 2),
+        Math.round(footDrawY - footOffset),
+        drawSize,
+        drawSize
+      );
+    }
+  } finally {
+    ctx.restore();
+  }
   return true;
 }

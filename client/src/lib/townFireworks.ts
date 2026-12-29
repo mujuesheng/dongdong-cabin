@@ -125,6 +125,16 @@ let lastAudioTimeMs = 0;
 let hiddenSuspendedCtx = false;
 let visibilityCleanup: (() => void) | null = null;
 let volumeCleanup: (() => void) | null = null;
+const voiceReleaseTimers = new Set<number>();
+
+function clearVoiceReleaseTimers(): void {
+  if (typeof window !== 'undefined') {
+    for (const id of voiceReleaseTimers) {
+      window.clearTimeout(id);
+    }
+  }
+  voiceReleaseTimers.clear();
+}
 
 function getFireworkMasterGainValue(): number {
   try {
@@ -191,10 +201,15 @@ function bindFireworkVisibilityListener(): void {
       audioCtx &&
       hiddenSuspendedCtx &&
       ((audioCtx.state as string) === 'suspended' ||
-        (audioCtx.state as string) === 'interrupted')
+        (audioCtx.state as string) === 'interrupted') &&
+      getFireworkMasterGainValue() > 0.001
     ) {
       hiddenSuspendedCtx = false;
-      audioCtx.resume().catch(() => {});
+      try {
+        audioCtx.resume().catch(() => {});
+      } catch {
+        // Ignore resume errors
+      }
     } else {
       hiddenSuspendedCtx = false;
     }
@@ -211,6 +226,7 @@ function ensureAudioContext(): AudioContext | null {
   bindFireworkVolumeListener();
   try {
     if (audioCtx && audioCtx.state === 'closed') {
+      clearVoiceReleaseTimers();
       audioCtx = null;
       fireworkMasterGain = null;
       cachedNoiseBuffer = null;
@@ -264,6 +280,7 @@ export function disposeFireworkAudio(): void {
     volumeCleanup = null;
   }
   hiddenSuspendedCtx = false;
+  clearVoiceReleaseTimers();
   cachedNoiseBuffer = null;
   activeVoices = 0;
   lastAudioTimeMs = 0;
@@ -324,12 +341,23 @@ function playLaunchWhoosh(withAudio: boolean): void {
   if (vol <= 0) return;
 
   let voiceReleased = true;
+  let fallbackTimer: number | null = null;
   const releaseVoice = () => {
+    if (fallbackTimer !== null) {
+      if (typeof window !== 'undefined') {
+        window.clearTimeout(fallbackTimer);
+      }
+      voiceReleaseTimers.delete(fallbackTimer);
+      fallbackTimer = null;
+    }
     if (voiceReleased) return;
     voiceReleased = true;
     activeVoices = Math.max(0, activeVoices - 1);
   };
 
+  let src: AudioBufferSourceNode | null = null;
+  let filter: BiquadFilterNode | null = null;
+  let gain: GainNode | null = null;
   try {
     const ctx = ensureAudioContext();
     if (!ctx || ctx.state !== 'running') return;
@@ -345,16 +373,16 @@ function playLaunchWhoosh(withAudio: boolean): void {
     activeVoices += 1;
     voiceReleased = false;
 
-    const src = ctx.createBufferSource();
+    src = ctx.createBufferSource();
     src.buffer = noiseBuf;
 
-    const filter = ctx.createBiquadFilter();
+    filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.Q.setValueAtTime(3.2, now);
     filter.frequency.setValueAtTime(480, now);
     filter.frequency.exponentialRampToValueAtTime(1650, now + dur);
 
-    const gain = ctx.createGain();
+    gain = ctx.createGain();
     const peak = 0.048 * voiceScale;
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(peak, now + 0.04);
@@ -364,20 +392,42 @@ function playLaunchWhoosh(withAudio: boolean): void {
     filter.connect(gain);
     gain.connect(dest);
 
+    const startedSrc = src;
+    const startedFilter = filter;
+    const startedGain = gain;
     src.onended = () => {
       releaseVoice();
       try {
-        src.disconnect();
-        filter.disconnect();
-        gain.disconnect();
+        startedSrc.disconnect();
+        startedFilter.disconnect();
+        startedGain.disconnect();
       } catch {
         // Ignore teardown issues
       }
     };
     src.start(now);
     src.stop(now + dur + 0.02);
+    if (!voiceReleased && typeof window !== 'undefined') {
+      fallbackTimer = window.setTimeout(releaseVoice, Math.ceil((dur + 0.25) * 1000));
+      voiceReleaseTimers.add(fallbackTimer);
+    }
   } catch {
     releaseVoice();
+    try {
+      src?.disconnect();
+    } catch {
+      // Ignore teardown issues
+    }
+    try {
+      filter?.disconnect();
+    } catch {
+      // Ignore teardown issues
+    }
+    try {
+      gain?.disconnect();
+    } catch {
+      // Ignore teardown issues
+    }
   }
 }
 
@@ -386,7 +436,15 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
   if (vol <= 0) return;
 
   let voiceReleased = true;
+  let fallbackTimer: number | null = null;
   const releaseVoice = () => {
+    if (fallbackTimer !== null) {
+      if (typeof window !== 'undefined') {
+        window.clearTimeout(fallbackTimer);
+      }
+      voiceReleaseTimers.delete(fallbackTimer);
+      fallbackTimer = null;
+    }
     if (voiceReleased) return;
     voiceReleased = true;
     activeVoices = Math.max(0, activeVoices - 1);
@@ -405,6 +463,7 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
     voiceReleased = false;
 
     let remainingSources = 0;
+    let maxEndSec = 0.15;
     const onSourceFinished = () => {
       remainingSources -= 1;
       if (remainingSources <= 0) {
@@ -452,6 +511,7 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
       for (let i = 0; i < crackleCount; i++) {
         const delay = 0.015 + i * 0.042 + Math.random() * 0.018;
         const crackDur = 0.075 + Math.random() * 0.04;
+        maxEndSec = Math.max(maxEndSec, delay + crackDur + 0.01);
         const nSrc = ctx.createBufferSource();
         nSrc.buffer = noiseBuf;
 
@@ -481,6 +541,11 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
         };
         nSrc.start(now + delay, Math.random() * 0.15, crackDur + 0.01);
       }
+    }
+
+    if (!voiceReleased && typeof window !== 'undefined') {
+      fallbackTimer = window.setTimeout(releaseVoice, Math.ceil((maxEndSec + 0.25) * 1000));
+      voiceReleaseTimers.add(fallbackTimer);
     }
   } catch {
     releaseVoice();

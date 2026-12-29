@@ -2140,6 +2140,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
                 playerSpecies: characterRef.current.species,
                 existingActors: [],
                 timeMs: now,
+                currentZone: 'zoo_plaza',
               })
             : EMPTY_CUTSCENE_STAGE_ENTITIES;
           drawMonumentalZooPlaza(

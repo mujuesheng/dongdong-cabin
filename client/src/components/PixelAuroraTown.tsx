@@ -2459,6 +2459,7 @@ export function PixelAuroraTown({
               playerSpecies: characterRef.current.species,
               existingActors: auroraExisting,
               timeMs: now,
+              currentZone: 'aurora',
             })) {
               drawables.push({
                 y: extra.y,

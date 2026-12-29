@@ -392,7 +392,7 @@ function createCachedSceneEntry(id: HdSceneId, retries: number): CachedSceneImg 
   img.decoding = 'async';
   const entry: CachedSceneImg = { img, status: 'loading', retries };
   img.onload = () => {
-    if (img.naturalWidth > 0) {
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       entry.status = 'ready';
       entry.retryAfterMs = undefined;
     } else {
@@ -474,13 +474,15 @@ if (typeof window !== 'undefined') {
 
 export function isHdSceneReady(id: HdSceneId): boolean {
   const cached = getOrLoadHdScene(id);
-  return cached !== null && cached.status === 'ready';
+  return cached !== null && cached.status === 'ready' && cached.img.naturalWidth > 0 && cached.img.naturalHeight > 0;
 }
 
 /** Exposes a loaded HD scene HTMLImageElement for clean foreground-layer re-blitting (e.g., station pavilion over rail train, bed quilt over sleeper). */
 export function getLoadedHdSceneImage(id: HdSceneId): HTMLImageElement | null {
   const cached = getOrLoadHdScene(id);
-  return cached !== null && cached.status === 'ready' ? cached.img : null;
+  return cached !== null && cached.status === 'ready' && cached.img.naturalWidth > 0 && cached.img.naturalHeight > 0
+    ? cached.img
+    : null;
 }
 
 /**
@@ -535,6 +537,7 @@ function getCompositedBackdropCanvas(
   deferTimeTint: boolean
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
+  if (mainImg.naturalWidth <= 0 || mainImg.naturalHeight <= 0) return null;
   const hit = compositedBackdropCache.get(key);
   if (hit) {
     // Refresh LRU recency
@@ -542,8 +545,8 @@ function getCompositedBackdropCanvas(
     compositedBackdropCache.set(key, hit);
     return hit;
   }
-  const cw = mainImg.naturalWidth || 1280;
-  const ch = mainImg.naturalHeight || 720;
+  const cw = mainImg.naturalWidth;
+  const ch = mainImg.naturalHeight;
   if (compositedBackdropCache.size >= MAX_COMPOSITED_BACKDROPS) {
     const oldest = compositedBackdropCache.keys().next().value;
     if (oldest !== undefined) {
@@ -567,7 +570,7 @@ function getCompositedBackdropCanvas(
   c.imageSmoothingEnabled = false;
 
   if (hasLiveSky) {
-    if (skyImg) {
+    if (skyImg && skyImg.naturalWidth > 0 && skyImg.naturalHeight > 0) {
       c.drawImage(skyImg, 0, 0, cw, ch);
     } else {
       c.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
@@ -614,8 +617,11 @@ export function drawHdSceneBackdrop(
   skyMode: SkyMode = 'day',
   opts?: { isIndoor?: boolean; deferTimeTint?: boolean }
 ): boolean {
+  if (!Number.isFinite(worldW) || !Number.isFinite(worldH) || worldW <= 0 || worldH <= 0) return false;
   const cached = getOrLoadHdScene(id);
-  if (!cached || cached.status !== 'ready') return false;
+  if (!cached || cached.status !== 'ready' || cached.img.naturalWidth <= 0 || cached.img.naturalHeight <= 0) {
+    return false;
+  }
 
   const hasLiveSky = SKY_SWAPPABLE_SCENES.has(id);
   const isIndoor = Boolean(opts?.isIndoor);
@@ -634,7 +640,12 @@ export function drawHdSceneBackdrop(
     const skyId: HdSceneId =
       skyMode === 'night' ? 'sky_valley_night' : skyMode === 'sunset' ? 'sky_valley_sunset' : 'sky_valley_day';
     const skyCached = getOrLoadHdScene(skyId);
-    if (skyCached && skyCached.status === 'ready') {
+    if (
+      skyCached &&
+      skyCached.status === 'ready' &&
+      skyCached.img.naturalWidth > 0 &&
+      skyCached.img.naturalHeight > 0
+    ) {
       skyImg = skyCached.img;
       skyReadyKey = '1';
     }
@@ -643,34 +654,37 @@ export function drawHdSceneBackdrop(
   // Skip inserting degraded fallback renders (sky still loading) into compositedBackdropCache
   if (hasLiveSky && skyReadyKey === '0') {
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
-    ctx.fillRect(0, 0, worldW, worldH);
-    ctx.drawImage(cached.img, 0, 0, worldW, worldH);
-    if (!deferTimeTint) {
-      if (skyMode === 'sunset') {
-        const g = getCachedBackdropGradient(ctx, `fallback-sunset|${worldH}`, () => {
-          const grad = ctx.createLinearGradient(0, worldH * 0.25, 0, worldH);
-          grad.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
-          grad.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
-          grad.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
-          return grad;
-        });
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, worldW, worldH);
-      } else if (skyMode === 'night') {
-        const g = getCachedBackdropGradient(ctx, `fallback-night|${worldH}`, () => {
-          const grad = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
-          grad.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
-          grad.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
-          grad.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
-          return grad;
-        });
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, worldW, worldH);
+    try {
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
+      ctx.fillRect(0, 0, worldW, worldH);
+      ctx.drawImage(cached.img, 0, 0, worldW, worldH);
+      if (!deferTimeTint) {
+        if (skyMode === 'sunset') {
+          const g = getCachedBackdropGradient(ctx, `fallback-sunset|${worldH}`, () => {
+            const grad = ctx.createLinearGradient(0, worldH * 0.25, 0, worldH);
+            grad.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+            grad.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
+            grad.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
+            return grad;
+          });
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, worldW, worldH);
+        } else if (skyMode === 'night') {
+          const g = getCachedBackdropGradient(ctx, `fallback-night|${worldH}`, () => {
+            const grad = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
+            grad.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+            grad.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
+            grad.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
+            return grad;
+          });
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, worldW, worldH);
+        }
       }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
     return true;
   }
 
@@ -691,9 +705,12 @@ export function drawHdSceneBackdrop(
   }
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(cached.img, 0, 0, worldW, worldH);
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cached.img, 0, 0, worldW, worldH);
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -704,11 +721,14 @@ export function applyIndoorSkyGlaze(
   h: number,
   skyMode: SkyMode
 ): void {
-  if (skyMode === 'day') return;
+  if (skyMode === 'day' || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
   ctx.save();
-  ctx.fillStyle = skyMode === 'sunset' ? 'rgba(251, 146, 60, 0.09)' : 'rgba(15, 23, 62, 0.14)';
-  ctx.fillRect(0, 0, w, h);
-  ctx.restore();
+  try {
+    ctx.fillStyle = skyMode === 'sunset' ? 'rgba(251, 146, 60, 0.09)' : 'rgba(15, 23, 62, 0.14)';
+    ctx.fillRect(0, 0, w, h);
+  } finally {
+    ctx.restore();
+  }
 }
 
 /** Applies consistent twilight / moonlight atmospheric grading over extracted terrain, buildings & trees BEFORE emissive lights/fire! */
@@ -718,30 +738,34 @@ export function applyOutdoorTerrainTimeGrade(
   worldH: number,
   skyMode: SkyMode
 ): void {
+  if (!Number.isFinite(worldW) || !Number.isFinite(worldH) || worldW <= 0 || worldH <= 0) return;
   if (skyMode === 'day') return;
   ctx.save();
-  if (skyMode === 'sunset') {
-    const g = getCachedBackdropGradient(ctx, `terrain-sunset|${worldH}`, () => {
-      const grad = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
-      grad.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
-      grad.addColorStop(0.26, 'rgba(249, 115, 22, 0.15)');
-      grad.addColorStop(1, 'rgba(180, 68, 36, 0.17)');
-      return grad;
-    });
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, worldW, worldH);
-  } else if (skyMode === 'night') {
-    const g = getCachedBackdropGradient(ctx, `terrain-night|${worldH}`, () => {
-      const grad = ctx.createLinearGradient(0, worldH * 0.20, 0, worldH);
-      grad.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
-      grad.addColorStop(0.24, 'rgba(12, 20, 56, 0.32)');
-      grad.addColorStop(1, 'rgba(8, 15, 44, 0.38)');
-      return grad;
-    });
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, worldW, worldH);
+  try {
+    if (skyMode === 'sunset') {
+      const g = getCachedBackdropGradient(ctx, `terrain-sunset|${worldH}`, () => {
+        const grad = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
+        grad.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+        grad.addColorStop(0.26, 'rgba(249, 115, 22, 0.15)');
+        grad.addColorStop(1, 'rgba(180, 68, 36, 0.17)');
+        return grad;
+      });
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, worldW, worldH);
+    } else if (skyMode === 'night') {
+      const g = getCachedBackdropGradient(ctx, `terrain-night|${worldH}`, () => {
+        const grad = ctx.createLinearGradient(0, worldH * 0.20, 0, worldH);
+        grad.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+        grad.addColorStop(0.24, 'rgba(12, 20, 56, 0.32)');
+        grad.addColorStop(1, 'rgba(8, 15, 44, 0.38)');
+        return grad;
+      });
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, worldW, worldH);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -764,60 +788,70 @@ export function drawHdInstanceBackdrop(
     otherworldAlpha?: number;
   }
 ): boolean {
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return false;
   if (!READY_HD_SCENES.has(sceneId)) return false;
   const cached = getOrLoadHdScene(sceneId);
-  if (!cached || cached.status !== 'ready') return false;
+  if (!cached || cached.status !== 'ready' || cached.img.naturalWidth <= 0 || cached.img.naturalHeight <= 0) {
+    return false;
+  }
 
-  const oy = Math.round(opts?.offsetY ?? 0);
-  const darken = Math.max(0, Math.min(0.75, opts?.darkenAlpha ?? 0));
-  const dawn = Math.max(0, Math.min(1, opts?.dawnProgress ?? 0));
-  const otherworld = Math.max(0, Math.min(1, opts?.otherworldAlpha ?? 0));
+  const rawOy = opts?.offsetY;
+  const oy = rawOy !== undefined && Number.isFinite(rawOy) ? Math.round(rawOy) : 0;
+  const rawDarken = opts?.darkenAlpha;
+  const darken = rawDarken !== undefined && Number.isFinite(rawDarken) ? Math.max(0, Math.min(0.75, rawDarken)) : 0;
+  const rawDawn = opts?.dawnProgress;
+  const dawn = rawDawn !== undefined && Number.isFinite(rawDawn) ? Math.max(0, Math.min(1, rawDawn)) : 0;
+  const rawOtherworld = opts?.otherworldAlpha;
+  const otherworld =
+    rawOtherworld !== undefined && Number.isFinite(rawOtherworld) ? Math.max(0, Math.min(1, rawOtherworld)) : 0;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  if (oy !== 0) {
-    ctx.fillStyle = '#0b0d14';
-    ctx.fillRect(0, 0, w, h);
+    if (oy !== 0) {
+      ctx.fillStyle = '#0b0d14';
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(cached.img, 0, oy, w, h);
+
+    if (darken > 0.005) {
+      ctx.fillStyle = `rgba(8, 12, 24, ${darken.toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    if (otherworld > 0.01) {
+      const g = getCachedBackdropGradient(ctx, `inst-otherworld|${h}`, () => {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, 'rgba(92, 12, 34, 0.24)');
+        grad.addColorStop(0.55, 'rgba(54, 10, 32, 0.16)');
+        grad.addColorStop(1, 'rgba(28, 6, 22, 0.22)');
+        return grad;
+      });
+      const prevAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = prevAlpha * otherworld;
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = prevAlpha;
+    }
+
+    if (dawn > 0.01) {
+      const g = getCachedBackdropGradient(ctx, `inst-dawn|${h}`, () => {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, 'rgba(255, 226, 152, 0.18)');
+        grad.addColorStop(0.52, 'rgba(251, 191, 96, 0.14)');
+        grad.addColorStop(1, 'rgba(249, 146, 72, 0.08)');
+        return grad;
+      });
+      const prevAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = prevAlpha * dawn;
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = prevAlpha;
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.drawImage(cached.img, 0, oy, w, h);
-
-  if (darken > 0.005) {
-    ctx.fillStyle = `rgba(8, 12, 24, ${darken.toFixed(3)})`;
-    ctx.fillRect(0, 0, w, h);
-  }
-
-  if (otherworld > 0.01) {
-    const g = getCachedBackdropGradient(ctx, `inst-otherworld|${h}`, () => {
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(92, 12, 34, 0.24)');
-      grad.addColorStop(0.55, 'rgba(54, 10, 32, 0.16)');
-      grad.addColorStop(1, 'rgba(28, 6, 22, 0.22)');
-      return grad;
-    });
-    const prevAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevAlpha * otherworld;
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.globalAlpha = prevAlpha;
-  }
-
-  if (dawn > 0.01) {
-    const g = getCachedBackdropGradient(ctx, `inst-dawn|${h}`, () => {
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(255, 226, 152, 0.18)');
-      grad.addColorStop(0.52, 'rgba(251, 191, 96, 0.14)');
-      grad.addColorStop(1, 'rgba(249, 146, 72, 0.08)');
-      return grad;
-    });
-    const prevAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevAlpha * dawn;
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.globalAlpha = prevAlpha;
-  }
-
-  ctx.restore();
   return true;
 }
 

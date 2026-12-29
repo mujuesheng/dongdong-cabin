@@ -117,7 +117,7 @@ export function getModularImage(cat: ModularCategory, name: string): HTMLImageEl
     createdImg.onload = () => {
       createdImg.onload = null;
       createdImg.onerror = null;
-      if (createdImg.naturalWidth > 0) {
+      if (createdImg.naturalWidth > 0 && createdImg.naturalHeight > 0) {
         failedRetryAt.delete(key);
       } else {
         recordModularFailure(key, nextRetries);
@@ -150,7 +150,7 @@ export function getModularImage(cat: ModularCategory, name: string): HTMLImageEl
       }
     }
   }
-  return img.complete && img.naturalWidth > 0 ? img : null;
+  return img.complete && img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null;
 }
 
 export function preloadModularAssets(entries: ReadonlyArray<readonly [ModularCategory, string]>): void {

@@ -107,7 +107,10 @@ import {
   type TriggerCameoResult,
 } from '../lib/friendCameoEvents';
 import { getFriendBondInfo, resolveFriendBondId } from '../lib/friendBonding';
-import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
+import {
+  disposeSteppedWaterCache,
+  drawSteppedPixelWaterSurface,
+} from '../lib/steppedPixelWater';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   getActiveDailyFortuneBlessing,
@@ -2094,6 +2097,7 @@ export function PixelOutdoorWorld({
       disposeFireworkAudio();
       disposeNewOutdoorSceneCaches();
       disposeFoliageCache();
+      disposeSteppedWaterCache();
       clearPondRimCache();
     };
   }, []);
@@ -4042,6 +4046,7 @@ export function PixelOutdoorWorld({
             playerSpecies: s.character.species,
             existingActors: npcsRef.current.map((n) => ({ id: n.id, x: n.x, y: n.y })),
             timeMs,
+            currentZone: s.zone,
           });
           for (const extra of stageExtras) {
             entities.push({

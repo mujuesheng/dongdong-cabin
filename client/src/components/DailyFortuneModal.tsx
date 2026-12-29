@@ -850,7 +850,7 @@ function PixelBambooCylinder({
         width="148"
         height="156"
         viewBox="0 0 148 156"
-        className={`pixel-art overflow-visible ${
+        className={`pixel-art overflow-visible [@media(max-height:480px)]:h-[82px] [@media(max-height:480px)]:w-[78px] ${
           isShaking ? 'fortune-bamboo-shake' : ''
         }`}
         aria-hidden="true"
@@ -2249,7 +2249,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       {/* Handcrafted 16-Bit Warm-Oak Shrine & Carnival Window (Fullscreenable .px-modal) */}
       <div ref={modalRef} className="px-modal max-h-full w-full max-w-4xl">
         {/* ==================== Single-Line Header ==================== */}
-        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
+        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="fortune" size={16} />
@@ -2288,12 +2288,12 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         </div>
 
         {/* ==================== Two-Column Cozy Content ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5 [[data-px-fullscreen=true]_&]:p-4">
-          <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2 sm:gap-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:gap-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-4">
+          <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2 sm:gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:gap-4">
             {/* ---------- LEFT PANEL: Daily Pixel Fortune Slip ---------- */}
-            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-3.5">
               <div>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-1.5">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-1.5 [@media(max-height:480px)]:pb-1">
                   <div className="flex items-center gap-1.5">
                     <PixelUiIcon name="fortune" size={16} />
                     <h3 className="text-sm font-black text-[#2a170b]">
@@ -2313,7 +2313,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                 </div>
 
                 {/* 5-Day Streak Bonus Bar */}
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-2 py-1">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-2 py-1 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5">
                   <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#593318]">
                     <span>签到奖励：+20</span>
                     <PixelUiIcon name="honey" size={12} />
@@ -2341,16 +2341,16 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
                 {/* Cylinder or Revealed Fortune Slip */}
                 {!activeSlip ? (
-                  <div className="mt-2 flex flex-col items-center justify-center border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-3 py-3 [[data-px-fullscreen=true]_&]:py-6">
+                  <div className="mt-2 flex flex-col items-center justify-center border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-3 py-3 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 [[data-px-fullscreen=true]_&]:py-6">
                     <PixelBambooCylinder
                       isShaking={isShaking}
                       hasDrawnToday={false}
                       poppedStickColor="#dc2626"
                     />
-                    <p className="mt-2 text-center text-xs font-black text-[#3b210e] sm:text-sm">
+                    <p className="mt-2 text-center text-xs font-black text-[#3b210e] sm:text-sm [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:text-xs">
                       {isShaking ? '竹签跳动中…' : '轻摇竹签筒，抽取今日灵签'}
                     </p>
-                    <div className="mt-1.5 inline-flex items-start gap-1 border border-[#ba8447] bg-[#fff8e1] px-2 py-0.5 text-left text-[10px] font-bold text-[#78350f]">
+                    <div className="mt-1.5 inline-flex items-start gap-1 border border-[#ba8447] bg-[#fff8e1] px-2 py-0.5 text-left text-[10px] font-bold text-[#78350f] [@media(max-height:480px)]:hidden">
                       <PixelUiIcon name="sparkle" size={11} className="mt-0.5 shrink-0" />
                       <span>
                         抽签即激活今日小镇实质运势加持<span className="whitespace-nowrap">（农场·垂钓·厨房·游艺）</span>
@@ -2532,13 +2532,13 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
               </div>
 
               {/* Draw Action Footer */}
-              <div className="pt-1">
+              <div className="pt-1 [@media(max-height:480px)]:pt-0.5">
                 {!hasDrawnToday ? (
                   <button
                     type="button"
                     disabled={isShaking}
                     onClick={handleDrawDailyFortune}
-                    className="px-btn px-btn-accent w-full py-2 px-4 text-sm disabled:opacity-65"
+                    className="px-btn px-btn-accent w-full py-2 px-4 text-sm disabled:opacity-65 [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-xs"
                   >
                     <PixelUiIcon name="sparkle" size={15} />
                     <span>
@@ -2561,9 +2561,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
             </section>
 
             {/* ---------- RIGHT PANEL: Pixel Lucky Wheel ---------- */}
-            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-3.5">
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#ba8447] pb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#ba8447] pb-1.5 [@media(max-height:480px)]:pb-1">
                   <div className="flex shrink-0 items-center gap-1.5">
                     <PixelUiIcon name="star" size={16} />
                     <h3 className="text-sm font-black text-[#2a170b]">
@@ -2592,27 +2592,27 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                 </div>
 
                 {/* Crisp 300×300 Zero-Blur Canvas Wheel */}
-                <div className="mt-2 flex flex-col items-center justify-center [[data-px-fullscreen=true]_&]:mt-4">
+                <div className="mt-2 flex flex-col items-center justify-center [@media(max-height:480px)]:mt-1 [[data-px-fullscreen=true]_&]:mt-4">
                   <div className="relative max-w-full border-[3px] border-[#2a170b] bg-[#462410] p-1 shadow-[inset_0_0_0_2px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.45)]">
                     <canvas
                       ref={canvasRef}
                       width={WHEEL_SIZE}
                       height={WHEEL_SIZE}
-                      className="pixel-art block aspect-square h-[196px] w-[196px] max-w-full md:h-[228px] md:w-[228px] [[data-px-fullscreen=true]_&]:!h-[296px] [[data-px-fullscreen=true]_&]:!w-[296px]"
+                      className="pixel-art block aspect-square h-[196px] w-[196px] max-w-full md:h-[228px] md:w-[228px] [@media(max-height:480px)]:!h-[138px] [@media(max-height:480px)]:!w-[138px] [[data-px-fullscreen=true]_&]:!h-[296px] [[data-px-fullscreen=true]_&]:!w-[296px]"
                     />
                   </div>
                 </div>
 
                 {/* Result Banner / Friendly Info */}
-                <div className="mt-2 flex min-h-[32px] items-center justify-center">
+                <div className="mt-2 flex min-h-[32px] items-center justify-center [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:min-h-[24px]">
                   {wheelNotice ? (
-                    <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#ffe4e6] px-3 py-1 text-center text-xs font-black text-[#991b1b]">
+                    <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#ffe4e6] px-3 py-1 text-center text-xs font-black text-[#991b1b] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]">
                       <PixelUiIcon name="warning" size={14} />
                       <span>{wheelNotice}</span>
                     </div>
                   ) : lastWheelWin ? (
                     <div
-                      className={`flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] px-3 py-1 text-center text-xs font-black ${
+                      className={`flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] px-3 py-1 text-center text-xs font-black [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
                         lastWheelWin.wedge.isJackpot
                           ? 'bg-[#fae094] text-[#991b1b]'
                           : 'bg-[#dcfce7] text-[#14532d]'
@@ -2630,7 +2630,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       <PixelUiIcon name="honey" size={13} />
                     </div>
                   ) : (
-                    <div className="flex w-full items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-3 py-1 text-center text-xs font-bold text-[#593318]">
+                    <div className="flex w-full items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-3 py-1 text-center text-xs font-bold text-[#593318] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]">
                       <span>最高</span>
                       <span className="inline-flex items-center gap-0.5 font-black text-[#b91c1c]">
                         <PixelUiIcon name="crown" size={12} />
@@ -2644,7 +2644,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
               </div>
 
               {/* Spin Button */}
-              <div className="pt-1">
+              <div className="pt-1 [@media(max-height:480px)]:pt-0.5">
                 <button
                   type="button"
                   disabled={
@@ -2652,7 +2652,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     (!hasFreeSpinToday && (!canExtraSpinToday || !canAffordExtraSpin))
                   }
                   onClick={handleSpinWheel}
-                  className={`px-btn w-full py-2 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-55 ${
+                  className={`px-btn w-full py-2 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-55 [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-xs ${
                     hasFreeSpinToday ? '' : 'px-btn-accent'
                   }`}
                   style={

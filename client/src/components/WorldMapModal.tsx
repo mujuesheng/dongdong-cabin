@@ -1264,9 +1264,9 @@ export function WorldMapModal({
     return {
       id,
       emoji: '◆',
-      title: `${title} · 迷雾封锁`,
+      title: title,
       desc: lockInfo.lockReason || '推进前章主线即可解除该地区迷雾封锁。',
-      badgeText: '迷雾封锁 · 推进主线解锁',
+      badgeText: '迷雾封锁',
       badgeTone: 'locked',
       actionLabel: routedUnlocked ? '前往当前主线' : undefined,
       onAction:
@@ -4610,8 +4610,8 @@ export function WorldMapModal({
               >
                 <PixelUiIcon name="star" size={12} className="shrink-0" />
                 <span className="sm:hidden">追踪主线</span>
-                <span className="hidden max-w-[230px] truncate sm:inline [@media(max-height:480px)]:max-w-[130px]">
-                  [!] 追踪主线 · 前往{activeStoryQuickJump.targetLabel}
+                <span className="hidden max-w-[230px] truncate sm:inline [@media(max-height:480px)]:max-w-[240px]">
+                  <span className="[@media(max-height:480px)]:hidden">[!] </span>追踪主线 · <span className="[@media(max-height:480px)]:hidden">前往</span>{activeStoryQuickJump.targetLabel}
                 </span>
               </button>
             )}
@@ -4890,12 +4890,12 @@ export function WorldMapModal({
                   )}
                 </div>
               )}
-              <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] md:inline">
+              <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] lg:inline">
                 {activeBottomInfo.desc}
               </span>
             </div>
             {activeBottomInfo.desc && (
-              <p className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-[#754822] sm:line-clamp-1 md:hidden">
+              <p className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-[#754822] lg:hidden">
                 {activeBottomInfo.desc}
               </p>
             )}

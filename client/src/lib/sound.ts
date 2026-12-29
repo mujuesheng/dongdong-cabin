@@ -574,6 +574,8 @@ class PixelSoundEngine {
     if (!ctx || ctx.state !== 'running') return;
 
     let releaseVoice: (() => void) | null = null;
+    let osc: OscillatorNode | null = null;
+    let gain: GainNode | null = null;
     try {
       const dest = targetBus ?? this.masterGain ?? ctx.destination;
       const voiceVol = Math.max(
@@ -584,8 +586,8 @@ class PixelSoundEngine {
       const safeDur = Math.max(0.018, Number.isFinite(duration) ? duration : 0.08);
       const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
       const now = ctx.currentTime + safeDelay;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      osc = ctx.createOscillator();
+      gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(safeFreq, now);
 
@@ -602,11 +604,13 @@ class PixelSoundEngine {
       gain.connect(dest);
       releaseVoice = this.acquireSynthVoice(safeDelay + safeDur + 0.12);
       const release = releaseVoice;
+      const startedOsc = osc;
+      const startedGain = gain;
       osc.onended = () => {
         release();
         try {
-          osc.disconnect();
-          gain.disconnect();
+          startedOsc.disconnect();
+          startedGain.disconnect();
         } catch {
           // Ignore cleanup errors
         }
@@ -615,6 +619,16 @@ class PixelSoundEngine {
       osc.stop(now + safeDur + 0.02);
     } catch {
       releaseVoice?.();
+      try {
+        osc?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        gain?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
       // Guard blocked or closed AudioContext races
     }
   }
@@ -653,6 +667,8 @@ class PixelSoundEngine {
     if (!ctx || ctx.state !== 'running') return;
 
     let releaseVoice: (() => void) | null = null;
+    let osc: OscillatorNode | null = null;
+    let gain: GainNode | null = null;
     try {
       const dest = this.masterGain ?? ctx.destination;
       const voiceVol = Math.max(0.0002, this.masterGain ? volume : volume * effectiveVol);
@@ -661,8 +677,8 @@ class PixelSoundEngine {
       const safeStart = Math.max(20, Math.min(20000, Number.isFinite(startFreq) ? startFreq : 440));
       const safeEnd = Math.max(20, Math.min(20000, Number.isFinite(endFreq) ? endFreq : 220));
       const now = ctx.currentTime + safeDelay;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      osc = ctx.createOscillator();
+      gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(safeStart, now);
       osc.frequency.exponentialRampToValueAtTime(safeEnd, now + safeDur);
@@ -679,11 +695,13 @@ class PixelSoundEngine {
       gain.connect(dest);
       releaseVoice = this.acquireSynthVoice(safeDelay + safeDur + 0.12);
       const release = releaseVoice;
+      const startedOsc = osc;
+      const startedGain = gain;
       osc.onended = () => {
         release();
         try {
-          osc.disconnect();
-          gain.disconnect();
+          startedOsc.disconnect();
+          startedGain.disconnect();
         } catch {
           // Ignore cleanup errors
         }
@@ -692,6 +710,16 @@ class PixelSoundEngine {
       osc.stop(now + safeDur + 0.02);
     } catch {
       releaseVoice?.();
+      try {
+        osc?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        gain?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
       // Guard blocked or closed AudioContext races
     }
   }
@@ -712,6 +740,9 @@ class PixelSoundEngine {
     if (!ctx || ctx.state !== 'running') return;
 
     let releaseVoice: (() => void) | null = null;
+    let src: AudioBufferSourceNode | null = null;
+    let filter: BiquadFilterNode | null = null;
+    let gain: GainNode | null = null;
     try {
       const buf = this.getNoiseBuffer(ctx);
       if (!buf) return;
@@ -722,14 +753,14 @@ class PixelSoundEngine {
       const safeFreq = Math.max(40, Math.min(18000, Number.isFinite(freq) ? freq : 1200));
       const safeQ = Math.max(0.1, Number.isFinite(q) ? q : 1.5);
       const now = ctx.currentTime + safeDelay;
-      const src = ctx.createBufferSource();
+      src = ctx.createBufferSource();
       src.buffer = buf;
-      const filter = ctx.createBiquadFilter();
+      filter = ctx.createBiquadFilter();
       filter.type = filterType;
       filter.frequency.setValueAtTime(safeFreq, now);
       filter.Q.setValueAtTime(safeQ, now);
 
-      const gain = ctx.createGain();
+      gain = ctx.createGain();
       const attack = Math.min(0.012, Math.max(0.004, safeDur * 0.2));
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
@@ -741,12 +772,15 @@ class PixelSoundEngine {
       gain.connect(dest);
       releaseVoice = this.acquireSynthVoice(safeDelay + safeDur + 0.12);
       const release = releaseVoice;
+      const startedSrc = src;
+      const startedFilter = filter;
+      const startedGain = gain;
       src.onended = () => {
         release();
         try {
-          src.disconnect();
-          filter.disconnect();
-          gain.disconnect();
+          startedSrc.disconnect();
+          startedFilter.disconnect();
+          startedGain.disconnect();
         } catch {
           // Ignore cleanup errors
         }
@@ -757,6 +791,21 @@ class PixelSoundEngine {
       src.stop(now + safeDur + 0.02);
     } catch {
       releaseVoice?.();
+      try {
+        src?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        filter?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        gain?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
       // Guard blocked or closed AudioContext races
     }
   }

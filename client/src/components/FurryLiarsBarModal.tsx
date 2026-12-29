@@ -2427,7 +2427,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Single-Line Header Bar */}
-        <div className="px-modal-head relative z-20 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head relative z-20 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex items-center gap-2 min-w-0">
             <PixelArcadeCartridgeIcon id="liarsBar" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
@@ -2569,24 +2569,24 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         <div className="relative z-10 flex-1 min-h-0 overflow-y-auto">
           {phase === 'lobby' ? (
             /* ========================= TAVERN LOBBY ========================= */
-            <div className="p-2.5 sm:p-3 flex flex-col gap-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:p-5 [[data-px-fullscreen=true]_&]:gap-4">
+            <div className="p-2.5 sm:p-3 flex flex-col gap-2.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:p-5 [[data-px-fullscreen=true]_&]:gap-4">
               {/* Atmospheric Hero Banner */}
-              <div className="px-card relative overflow-hidden bg-gradient-to-r from-[#2e170d] via-[#3d1e10] to-[#2a140b] p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <div className="flex items-center gap-2 shrink-0 mt-0.5">
-                      <PixelArcadeCartridgeIcon id="liarsBar" size={32} />
-                      <PixelCandle className="shrink-0" />
+              <div className="px-card relative overflow-hidden bg-gradient-to-r from-[#2e170d] via-[#3d1e10] to-[#2a140b] p-2.5 sm:p-3 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:p-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
+                  <div className="flex items-start gap-3 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
+                    <div className="flex items-center gap-2 shrink-0 mt-0.5 [@media(max-height:480px)]:mt-0">
+                      <PixelArcadeCartridgeIcon id="liarsBar" size={32} className="[@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6" />
+                      <PixelCandle className="shrink-0 [@media(max-height:480px)]:hidden" />
                     </div>
-                    <div>
-                      <div className="px-badge inline-flex items-center gap-1.5 text-[11px] mb-1.5">
+                    <div className="min-w-0">
+                      <div className="px-badge inline-flex items-center gap-1.5 text-[11px] mb-1.5 [@media(max-height:480px)]:hidden">
                         <Flame className="w-3.5 h-3.5 text-orange-400" />
                         烛光微醺 · 桌游心理战
                       </div>
-                      <h3 className="text-lg sm:text-xl font-black text-amber-50">
+                      <h3 className="text-lg sm:text-xl font-black text-amber-50 [@media(max-height:480px)]:truncate [@media(max-height:480px)]:text-sm">
                         欢迎入座，{character.nickname || '小镇旅人'}！今晚想挑战哪一桌？
                       </h3>
-                      <p className="text-xs sm:text-sm text-amber-200/80 mt-1">
+                      <p className="text-xs sm:text-sm text-amber-200/80 mt-1 [@media(max-height:480px)]:hidden">
                         与 <span className="text-orange-300 font-bold">白狐·玲珑</span>、
                         <span className="text-yellow-300 font-bold">柯基·阿黄</span>、
                         <span className="text-sky-300 font-bold">灰狼·凛风</span> 同桌斗智斗勇，看穿虚实，赢走满罐蜜罐币！
@@ -2595,11 +2595,11 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Persistent career + session mini scoreboard */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 bg-[#1a0d08] border-2 border-amber-700/80 px-3.5 py-2.5">
-                    <div className="text-[11px] text-amber-300/80 font-semibold">
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 bg-[#1a0d08] border-2 border-amber-700/80 px-3.5 py-2.5 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
+                    <div className="text-[11px] text-amber-300/80 font-semibold [@media(max-height:480px)]:text-[10px]">
                       酒馆战绩{careerStats.matchesPlayed > 0 ? ` · ${careerStats.matchesPlayed} 局` : ''}
                     </div>
-                    <div className="flex items-center gap-3 text-xs font-bold">
+                    <div className="flex items-center gap-3 text-xs font-bold [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:text-[11px]">
                       <span
                         className="inline-flex items-center gap-1 text-amber-200"
                         title={`本场胜 ${sessionWins} 局 · 生涯总胜 ${careerStats.wins} 局`}
@@ -2622,7 +2622,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               </div>
 
               {/* 3 Progressive Difficulty Tables */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 [@media(max-height:480px)]:gap-2">
                 {TABLES.map((table) => {
                   const canAfford = coins >= table.entryFee;
                   const netProfit = table.winReward - table.entryFee;
@@ -2630,7 +2630,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   return (
                     <div
                       key={table.id}
-                      className="group relative flex flex-col justify-between border-2 p-3 transition-all duration-200 hover:-translate-y-1"
+                      className="group relative flex flex-col justify-between border-2 p-3 transition-all duration-200 hover:-translate-y-1 [@media(max-height:480px)]:p-2"
                       style={{
                         background: `linear-gradient(160deg, ${table.accentFrom} 0%, ${table.accentTo} 100%)`,
                         borderColor: table.borderColor,
@@ -2638,7 +2638,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                       }}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center justify-between gap-2 mb-2 [@media(max-height:480px)]:mb-1">
                           <span
                             className="px-2 py-0.5 text-[10px] font-black tracking-wide bg-black/50 border-2"
                             style={{ borderColor: table.borderColor, color: '#fef3c7' }}
@@ -2651,27 +2651,27 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           </span>
                         </div>
 
-                        <h4 className="text-lg font-black text-amber-50">{table.title}</h4>
-                        <p className="text-[11px] font-semibold text-amber-300/80 mb-2.5">
+                        <h4 className="text-lg font-black text-amber-50 [@media(max-height:480px)]:text-sm">{table.title}</h4>
+                        <p className="text-[11px] font-semibold text-amber-300/80 mb-2.5 [@media(max-height:480px)]:hidden">
                           {table.subtitle}
                         </p>
 
-                        <p className="text-xs text-amber-100/85 leading-snug min-h-[42px]">
+                        <p className="text-xs text-amber-100/85 leading-snug min-h-[42px] [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:line-clamp-2 [@media(max-height:480px)]:text-[10.5px]">
                           {table.description}
                         </p>
 
                         {/* Entry & Reward Pills */}
-                        <div className="mt-2.5 grid grid-cols-2 gap-2 bg-black/45 border-2 border-white/15 p-2">
+                        <div className="mt-2.5 grid grid-cols-2 gap-2 bg-black/45 border-2 border-white/15 p-2 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5">
                           <div>
                             <div className="text-[10px] text-amber-200/65">入场盲注</div>
-                            <div className="inline-flex items-center gap-1 text-sm font-black text-amber-200 mt-0.5">
+                            <div className="inline-flex items-center gap-1 text-sm font-black text-amber-200 mt-0.5 [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xs">
                               <span>{table.entryFee}</span>
                               <PixelUiIcon name="honey" size={12} />
                             </div>
                           </div>
                           <div>
                             <div className="text-[10px] text-amber-200/65">夺冠奖励</div>
-                            <div className="inline-flex items-center gap-1 text-sm font-black text-emerald-300 mt-0.5">
+                            <div className="inline-flex items-center gap-1 text-sm font-black text-emerald-300 mt-0.5 [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xs">
                               <span>{table.winReward}</span>
                               <PixelUiIcon name="honey" size={12} />
                               <span className="text-[10px] font-bold text-emerald-400/80 ml-0.5">
@@ -2689,7 +2689,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           soundEngine.playClick();
                           handleStartMatch(table.id, false);
                         }}
-                        className={`mt-3 w-full py-2 px-3 font-black text-sm border-2 transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        className={`mt-3 w-full py-2 px-3 font-black text-sm border-2 transition cursor-pointer flex items-center justify-center gap-1.5 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs ${
                           canAfford
                             ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5'
                             : 'bg-stone-800 text-stone-400 border-stone-700 cursor-not-allowed'

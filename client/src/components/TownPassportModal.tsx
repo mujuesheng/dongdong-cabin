@@ -1029,18 +1029,6 @@ export function TownPassportModal({
             </div>
           )}
           <div className="relative flex min-w-0 flex-1 lg:min-h-0 lg:flex-none">
-          {canScrollLeft && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-3 bg-gradient-to-r from-[#f1eadc] via-[#f1eadc]/80 to-transparent sm:w-5 lg:hidden"
-            />
-          )}
-          {canScrollRight && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-3 bg-gradient-to-l from-[#f1eadc] via-[#f1eadc]/80 to-transparent sm:w-5 lg:hidden"
-            />
-          )}
           <aside
             ref={navTablistRef}
             role="tablist"
@@ -1083,7 +1071,7 @@ export function TownPassportModal({
                 target.click();
               }
             }}
-            className="no-scrollbar touch-pan-x-smooth flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="no-scrollbar touch-pan-x-smooth flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 lg:![mask-image:none] lg:![-webkit-mask-image:none] [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
             <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">

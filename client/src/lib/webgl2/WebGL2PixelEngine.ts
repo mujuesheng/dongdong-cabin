@@ -800,7 +800,7 @@ export class WebGL2PixelEngine {
       gl.uniform2f(this.uCompOutSize, this.canvas.width, this.canvas.height);
       const uvRect = extras?.uvRect ?? [0, 0, 1, 1];
       gl.uniform4f(this.uCompUvRect, uvRect[0], uvRect[1], uvRect[2], uvRect[3]);
-      gl.uniform1f(this.uCompTime, timeSec);
+      gl.uniform1f(this.uCompTime, Number.isFinite(timeSec) ? timeSec : 0);
       gl.uniform1f(this.uCompBloomStrength, params.bloomStrength);
       gl.uniform1f(this.uCompBloomSteps, params.bloomSteps);
       gl.uniform1f(this.uCompReliefStrength, params.reliefStrength);
@@ -821,7 +821,9 @@ export class WebGL2PixelEngine {
       gl.uniform3f(this.uCompLutMid, lut.mid[0], lut.mid[1], lut.mid[2]);
       gl.uniform3f(this.uCompLutHighlight, lut.highlight[0], lut.highlight[1], lut.highlight[2]);
       gl.uniform1f(this.uCompLutStrength, lut.strength);
-      gl.uniform1f(this.uCompCrtStrength, extras?.crtStrength ?? 0);
+      const rawCrt = extras?.crtStrength;
+      const safeCrt = rawCrt !== undefined && Number.isFinite(rawCrt) ? Math.max(0, rawCrt) : 0;
+      gl.uniform1f(this.uCompCrtStrength, safeCrt);
 
       const tr = extras?.transition ?? EMPTY_TRANSITION;
       gl.uniform1i(this.uCompTransType, tr.typeId);

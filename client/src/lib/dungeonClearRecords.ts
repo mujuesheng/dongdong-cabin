@@ -253,6 +253,15 @@ const SOLID_SPEED_MS = 12 * 60 * 1000;
  * so 100% of persisted clear history grades cleanly without any schema migration.
  */
 export function computeDungeonRunGrade(record: DungeonClearRecord): DungeonRunGrade {
+  if (!record || typeof record !== 'object') {
+    return {
+      grade: 'B',
+      label: 'B · 秘境试炼',
+      colorHex: '#cbd5e1',
+      badgeBg: 'rgba(30, 41, 59, 0.72)',
+      reason: '稳扎稳打完成全部三层深渊试炼',
+    };
+  }
   const bindingRules = resolveBindingRules(record.bindings ?? []);
   const bindingCount = bindingRules.count;
   const elapsedMs =
@@ -391,10 +400,13 @@ export function getDungeonBestRunStats(
   records?: readonly DungeonClearRecord[],
   excludeRecordId?: string
 ): DungeonBestRunStats {
-  const source = records ?? loadDungeonClearRecords();
-  const filtered = excludeRecordId
-    ? source.filter((rec) => rec.id !== excludeRecordId)
-    : source;
+  const rawSource = records ?? loadDungeonClearRecords();
+  const source = Array.isArray(rawSource) ? rawSource : [];
+  const filtered = source.filter(
+    (rec): rec is DungeonClearRecord =>
+      Boolean(rec && typeof rec === 'object') &&
+      (!excludeRecordId || rec.id !== excludeRecordId)
+  );
 
   let bestElapsedMs: number | null = null;
   let bestGrade: DungeonRunGradeTier | null = null;
@@ -403,6 +415,7 @@ export function getDungeonBestRunStats(
   let radiantClears = 0;
 
   for (const rec of filtered) {
+    if (!rec || typeof rec !== 'object') continue;
     if (
       typeof rec.elapsedMs === 'number' &&
       Number.isFinite(rec.elapsedMs) &&
@@ -436,7 +449,16 @@ export function getDungeonBestRunStats(
     ? filtered.length
     : Math.max(
         filtered.length,
-        filtered.reduce((m, r) => Math.max(m, r.runNumber || 0), 0)
+        filtered.reduce(
+          (m, r) =>
+            Math.max(
+              m,
+              r && typeof r === 'object' && typeof r.runNumber === 'number' && Number.isFinite(r.runNumber)
+                ? r.runNumber
+                : 0
+            ),
+          0
+        )
       );
 
   return {
@@ -465,10 +487,15 @@ export function compareRunWithHistory(
   current: DungeonClearRecord,
   history?: readonly DungeonClearRecord[]
 ): DungeonRunHistoryComparison {
-  const source = history ?? loadDungeonClearRecords();
-  const prior = getDungeonBestRunStats(source, current.id);
+  const rawSource = history ?? loadDungeonClearRecords();
+  const source = (Array.isArray(rawSource) ? rawSource : []).filter(
+    (rec): rec is DungeonClearRecord => Boolean(rec && typeof rec === 'object')
+  );
+  const currentValid = Boolean(current && typeof current === 'object');
+  const prior = getDungeonBestRunStats(source, currentValid ? current.id : undefined);
 
   const currentElapsedMs =
+    currentValid &&
     typeof current.elapsedMs === 'number' &&
     Number.isFinite(current.elapsedMs) &&
     current.elapsedMs > 0
@@ -477,7 +504,7 @@ export function compareRunWithHistory(
 
   const currentGrade = computeDungeonRunGrade(current).grade;
   const currentMaxCombo =
-    typeof current.maxCombo === 'number' && Number.isFinite(current.maxCombo)
+    currentValid && typeof current.maxCombo === 'number' && Number.isFinite(current.maxCombo)
       ? Math.max(0, Math.floor(current.maxCombo))
       : 0;
 
@@ -493,13 +520,18 @@ export function compareRunWithHistory(
     currentMaxCombo > 0 &&
     (prior.totalClears === 0 || currentMaxCombo > prior.bestMaxCombo);
 
+  const currentRunNumber =
+    currentValid && typeof current.runNumber === 'number' && Number.isFinite(current.runNumber)
+      ? current.runNumber
+      : 0;
+
   return {
     isNewSpeedRecord,
     isNewBestGrade,
     isNewComboRecord,
     previousBestElapsedMs: prior.bestElapsedMs,
     previousBestGrade: prior.bestGrade,
-    totalClears: Math.max(prior.totalClears + 1, current.runNumber || 0),
+    totalClears: Math.max(prior.totalClears + 1, currentRunNumber),
   };
 }
 

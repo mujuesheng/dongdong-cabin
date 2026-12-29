@@ -18,6 +18,7 @@ import {
   isPositionWalkable,
   type ZoneCollisionMap,
 } from '../collision';
+import type { WorldZone } from '../world';
 import { drawNb3Sprite, preloadNb3Sprites } from '../nb3SpriteEngine';
 import {
   CUTSCENE_SPEAKER_SPRITE_MAP,
@@ -119,9 +120,15 @@ export function buildCutsceneStageEntities(opts: {
   playerSpecies: string;
   existingActors: readonly ExistingStageActor[];
   timeMs: number;
+  currentZone?: WorldZone;
 }): CutsceneStageEntity[] {
   const cutscene = getActiveStoryCutscene();
-  if (!cutscene.active) return [];
+  if (
+    !cutscene.active ||
+    (cutscene.zone && opts.currentZone && cutscene.zone !== opts.currentZone)
+  ) {
+    return [];
+  }
 
   const anchorX = cutscene.zone ? cutscene.triggerX : opts.playerX;
   const anchorY = cutscene.zone ? cutscene.triggerY : opts.playerY;

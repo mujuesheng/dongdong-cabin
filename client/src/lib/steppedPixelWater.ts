@@ -10,6 +10,8 @@
  *   - Zero blur filters, zero per-frame allocations
  */
 
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+
 export type PixelWaterArchetype = 'onsen' | 'pond' | 'ocean' | 'coral';
 
 export interface SteppedWaterRect {
@@ -123,7 +125,7 @@ function getOrCreateWaterCache(key: string, cw: number, ch: number): WaterCacheE
     return null;
   }
   c.imageSmoothingEnabled = false;
-  const entry: WaterCacheEntry = { canvas, c, lastStep: -1 };
+  const entry: WaterCacheEntry = { canvas, c, lastStep: Number.NaN };
   waterCache.set(key, entry);
   return entry;
 }
@@ -147,7 +149,6 @@ export function drawSteppedPixelWaterSurface(
     !Number.isFinite(y) ||
     !Number.isFinite(w) ||
     !Number.isFinite(h) ||
-    !Number.isFinite(timeSec) ||
     w <= 4 ||
     h <= 4
   ) {
@@ -163,8 +164,9 @@ export function drawSteppedPixelWaterSurface(
   const safeSwashHeight = Number.isFinite(swashHeight) ? Math.max(0, swashHeight) : 0;
   const pal = WATER_PALETTES[archetype];
   const calmFps = archetype === 'onsen' || archetype === 'pond' ? 4 : 7;
-  const stepIdx = Math.floor(timeSec * calmFps);
-  const tStep = stepIdx / calmFps;
+  const safeTimeSec = Math.max(0, Number.isFinite(timeSec) ? timeSec : 0);
+  const stepIdx = isPixelcoreReducedMotion() ? 0 : Math.floor(safeTimeSec * calmFps);
+  const tStep = isPixelcoreReducedMotion() ? 0 : stepIdx / calmFps;
 
   const cacheKey = `${archetype}|${rw}x${rh}|${p}|${safeSwashHeight}|${flowDir}`;
   const entry = getOrCreateWaterCache(cacheKey, rw, rh);

@@ -484,6 +484,15 @@ export function TownTrophyHallModal({
 
   if (!open) return null;
 
+  const tabMaskImage =
+    canScrollTabsLeft && canScrollTabsRight
+      ? 'linear-gradient(to right, transparent 0px, black 22px, black calc(100% - 22px), transparent 100%)'
+      : canScrollTabsLeft
+        ? 'linear-gradient(to right, transparent 0px, black 22px, black 100%)'
+        : canScrollTabsRight
+          ? 'linear-gradient(to right, black 0px, black calc(100% - 22px), transparent 100%)'
+          : undefined;
+
   return (
     <div
       data-px-theme="cabin"
@@ -516,7 +525,7 @@ export function TownTrophyHallModal({
         className="px-modal h-[min(100%,760px)] max-h-full w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* ==================== Warm Oak Header ==================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-2 sm:px-5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-2 sm:px-5 [@media(max-height:480px)]:py-1">
           {/* Title Crest */}
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="trophy" size={18} className="shrink-0" />
@@ -567,7 +576,7 @@ export function TownTrophyHallModal({
         {/* ==================== Editorial Cream Paper Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Single-Row Progress & Calm Claim-All Strip */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 md:flex-nowrap sm:px-5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 md:flex-nowrap sm:px-5 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1">
             <div className="flex min-w-0 flex-1 items-center gap-3 text-xs">
               <span className="shrink-0 whitespace-nowrap font-semibold text-[#1f1b16] tabular-nums">
                 总完成度 {summary.pct}%
@@ -601,8 +610,8 @@ export function TownTrophyHallModal({
           </div>
 
           {/* Clean Underline Category Tabs + Quiet Status Quick-Filter Bar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-2.5 sm:px-5 lg:flex-nowrap">
-            <div className="flex min-w-0 w-full items-center gap-1 lg:w-auto lg:flex-1">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-2.5 sm:px-5 lg:flex-nowrap [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2.5">
+            <div className="flex min-w-0 w-full items-center gap-1 lg:w-auto lg:flex-1 [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:flex-1">
               {(canScrollTabsLeft || canScrollTabsRight) && (
                 <button
                   type="button"
@@ -619,22 +628,15 @@ export function TownTrophyHallModal({
                 </button>
               )}
               <div className="relative min-w-0 flex-1 overflow-hidden">
-                {canScrollTabsLeft && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[#f8f3e8] via-[#f8f3e8]/85 to-transparent"
-                  />
-                )}
-                {canScrollTabsRight && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 right-0 z-10 w-7 bg-gradient-to-l from-[#f8f3e8] via-[#f8f3e8]/90 to-transparent"
-                  />
-                )}
                 <div
                   ref={tablistRef}
                   role="tablist"
                   aria-label="按成就分类筛选"
+                  style={
+                    tabMaskImage
+                      ? { maskImage: tabMaskImage, WebkitMaskImage: tabMaskImage }
+                      : undefined
+                  }
                   onKeyDown={(e) => {
                     if (
                       e.key !== 'ArrowLeft' &&
@@ -674,7 +676,7 @@ export function TownTrophyHallModal({
                       target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }
                   }}
-                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
+                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar [@media(max-height:480px)]:py-1"
                 >
               {/* All Tab */}
               <button
@@ -753,7 +755,7 @@ export function TownTrophyHallModal({
             <div
               role="group"
               aria-label="按解锁状态筛选成就"
-              className="my-1.5 inline-flex shrink-0 items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px]"
+              className="my-1.5 inline-flex shrink-0 items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px] [@media(max-height:480px)]:my-1"
             >
               {(
                 [
@@ -809,10 +811,10 @@ export function TownTrophyHallModal({
           )}
 
           {/* Warm Paper Trophy Cards Grid */}
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5 [[data-px-fullscreen=true]_&]:space-y-4 [[data-px-fullscreen=true]_&]:p-6">
+          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5 [@media(max-height:480px)]:space-y-2 [@media(max-height:480px)]:p-2 [[data-px-fullscreen=true]_&]:space-y-4 [[data-px-fullscreen=true]_&]:p-6">
             {/* Collapsible Story Relic Pedestals (Default Closed so Achievements are Instant) */}
             <details className="group overflow-hidden border border-[#dfd6c5] bg-[#fffdf8]">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[#1f1b16] hover:bg-[#f8f3e8]">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[#1f1b16] hover:bg-[#f8f3e8] [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5">
                 <span className="inline-flex items-center gap-2">
                   <PixelUiIcon name="crown" size={14} />
                   <span>
@@ -977,7 +979,7 @@ export function TownTrophyHallModal({
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 text-xs text-[#6b6052] sm:px-5">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 text-xs text-[#6b6052] sm:px-5 [@media(max-height:480px)]:hidden">
             <span className="truncate">
               <span className="sm:hidden">成就与奖励实时同步 · 右上角可全屏或关闭</span>
               <span className="hidden sm:inline">

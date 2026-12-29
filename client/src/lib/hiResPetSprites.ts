@@ -1603,12 +1603,13 @@ function drawPanda(
 ): PetAnchors {
   const b = gait.bob;
   const br = gait.breath;
-  // Default panda: fur = '#f8fafc' (snow-white), acc = '#1e293b' (charcoal-black)
-  const dark = acc;
+  // Canonical character.ts Panda palette: fur = '#1e293b' (charcoal-black), acc = '#f1f5f9' (snow-white)
+  const dark = fur;
+  const bodyLight = acc;
 
   if (state === 'sleeping') {
     // Giant round roly-poly mochi-ball sleeping panda!
-    fillShadedEllipse(c, 37, 38 + br, 17, 10, fur, { hiBand: 2, shBand: 2, specular: true });
+    fillShadedEllipse(c, 37, 38 + br, 17, 10, bodyLight, { hiBand: 2, shBand: 2, specular: true });
     // Iconic dark shoulder saddle band
     fillShadedEllipse(c, 29, 38 + br, 6, 9, dark, { hiBand: 1, shBand: 1 });
     // Tiny dark round puff tail
@@ -1620,7 +1621,7 @@ function drawPanda(
     const hy = 34 + br;
     fillShadedEllipse(c, hx - 8, hy - 8, 4, 4, dark, { hiBand: 1, shBand: 1 });
     fillShadedEllipse(c, hx + 8, hy - 8, 4, 4, dark, { hiBand: 1, shBand: 1 });
-    fillShadedEllipse(c, hx, hy, 11, 9, fur, { hiBand: 2, shBand: 2, specular: true });
+    fillShadedEllipse(c, hx, hy, 11, 9, bodyLight, { hiBand: 2, shBand: 2, specular: true });
     // Angled charcoal eye patches
     fillEllipse(c, hx - 5, hy, 4, 3, dark.base);
     px(c, hx - 7, hy + 2, dark.base);
@@ -1664,7 +1665,7 @@ function drawPanda(
   });
 
   // Extra-round roly-poly chubby panda body!
-  fillShadedEllipse(c, 36, 33 + b + br, 16, 10, fur, { hiBand: 3, shBand: 2, specular: true });
+  fillShadedEllipse(c, 36, 33 + b + br, 16, 10, bodyLight, { hiBand: 3, shBand: 2, specular: true });
   // Iconic charcoal-black shoulder saddle / chest band!
   fillAsymShape(
     c,
@@ -1675,7 +1676,7 @@ function drawPanda(
     { hiRows: 2, shRows: 2 }
   );
   // Crisp white lower belly peeking cleanly behind saddle
-  fillShadedEllipse(c, 41, 35 + b + br, 9, 7, fur, { hiBand: 2, shBand: 2 });
+  fillShadedEllipse(c, 41, 35 + b + br, 9, 7, bodyLight, { hiBand: 2, shBand: 2 });
 
   // Chunky stubby dark near paws (front paw waves cheerfully when happy!)
   if (state === 'happy') {
@@ -1697,7 +1698,7 @@ function drawPanda(
   fillShadedEllipse(c, hx - 8, hy - 8 + eb, 4, 4, dark, { hiBand: 1, shBand: 1 });
   fillShadedEllipse(c, hx + 8, hy - 8 + eb, 4, 4, dark, { hiBand: 1, shBand: 1 });
 
-  fillShadedEllipse(c, hx, hy, 12, 10, fur, { hiBand: 3, shBand: 2, specular: true });
+  fillShadedEllipse(c, hx, hy, 12, 10, bodyLight, { hiBand: 3, shBand: 2, specular: true });
 
   // Unmistakable ANGLED oval charcoal eye patches!
   fillEllipse(c, hx - 5, hy + 1, 4, 4, dark.base);
@@ -2259,7 +2260,7 @@ export function getHiResPetSpriteCanvas(
   state: PetAnimState,
   walkPhase: number
 ): HTMLCanvasElement {
-  const normPhase = ((walkPhase % 4) + 4) % 4;
+  const normPhase = Number.isFinite(walkPhase) ? ((Math.floor(walkPhase) % 4) + 4) % 4 : 0;
   const key = `pet68_${config.species}_${config.furColor}_${config.accentColor}_${config.outfit}_${state}_${normPhase}`;
   const cached = getCachedPet(key);
   if (cached) return cached;

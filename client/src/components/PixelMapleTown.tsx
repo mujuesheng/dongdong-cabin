@@ -2014,6 +2014,7 @@ export function PixelMapleTown({
               playerSpecies: characterRef.current.species,
               existingActors: mapleExisting,
               timeMs: now,
+              currentZone: 'maple_town',
             })) {
               drawables.push({
                 y: extra.y,

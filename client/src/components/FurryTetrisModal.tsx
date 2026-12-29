@@ -2931,23 +2931,23 @@ export function FurryTetrisModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2 text-center sm:p-4 [@media(max-height:480px)]:!p-2">
                   <div className="m-auto flex w-full max-w-[300px] flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-0.5 !h-6 !w-6 sm:mb-1.5 sm:!h-8 sm:!w-8" />
-                  <div className="px-plate mb-0.5 inline-flex items-center gap-1 px-2.5 !py-0 text-[10px] text-cyan-200 sm:mb-1.5 sm:!py-0.5">
+                  <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-0.5 !h-6 !w-6 sm:mb-1.5 sm:!h-8 sm:!w-8 [@media(max-height:480px)]:hidden" />
+                  <div className="px-plate mb-0.5 inline-flex items-center gap-1 px-2.5 !py-0 text-[10px] text-cyan-200 sm:mb-1.5 sm:!py-0.5 [@media(max-height:480px)]:hidden">
                     <Sparkles className="h-3 w-3" />
                     <PixelUiIcon name="paw" size={12} />
                     <span>{character.nickname}</span>
                   </div>
-                  <h3 className="whitespace-nowrap text-sm font-black tracking-wide text-white sm:text-lg">
+                  <h3 className="whitespace-nowrap text-sm font-black tracking-wide text-white sm:text-lg [@media(max-height:480px)]:!text-sm">
                     霓虹像素俄罗斯方块
                   </h3>
-                  <p className="mt-0 whitespace-normal text-[10px] font-semibold text-fuchsia-200 sm:mt-0.5 sm:whitespace-nowrap">
+                  <p className="mt-0 whitespace-normal text-[10px] font-semibold text-fuchsia-200 sm:mt-0.5 sm:whitespace-nowrap [@media(max-height:480px)]:hidden">
                     Furry Neon Stack · 10×20 现代竞技版
                   </p>
 
                   {/* Starting Speed Cards inside Ready Overlay */}
-                  <div className="mt-1.5 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5">
+                  <div className="mt-1.5 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5 [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:!gap-1">
                     {START_PRESETS.map((preset) => {
                       const active = hud.startLevel === preset.level;
                       return (
@@ -2958,7 +2958,7 @@ export function FurryTetrisModal({
                             if (e.detail > 0) e.currentTarget.blur();
                             selectStartLevel(preset.level);
                           }}
-                          className={`border-2 px-2 py-0.5 transition sm:px-2.5 sm:py-1.5 ${
+                          className={`border-2 px-2 py-0.5 transition sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 ${
                             active
                               ? 'border-cyan-300 bg-cyan-950/75 text-white'
                               : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:border-slate-500'
@@ -2973,7 +2973,7 @@ export function FurryTetrisModal({
                               <span className="text-[10px] text-cyan-300">已选</span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400">{preset.desc}</div>
+                          <div className="text-[10px] text-slate-400 [@media(max-height:480px)]:hidden">{preset.desc}</div>
                         </button>
                       );
                     })}
@@ -2982,7 +2982,7 @@ export function FurryTetrisModal({
                   <button
                     type="button"
                     onClick={() => startGame()}
-                    className="px-btn px-btn-accent mt-2 px-4 py-1.5 text-xs sm:mt-3 sm:py-2 sm:text-sm"
+                    className="px-btn px-btn-accent mt-2 px-4 py-1.5 text-xs sm:mt-3 sm:py-2 sm:text-sm [@media(max-height:480px)]:!mt-2 [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!py-1.5 [@media(max-height:480px)]:!text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>

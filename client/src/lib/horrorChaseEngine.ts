@@ -218,14 +218,26 @@ function bindChaseVisibilityListener(): void {
       }
       return;
     }
+    let effVol = 0;
+    try {
+      const v = soundEngine.getEffectiveSfxVolume();
+      effVol = Number.isFinite(v) ? v : 0;
+    } catch {
+      effVol = 0;
+    }
     if (
       chaseAudioCtx &&
       chaseHiddenSuspended &&
       (chaseAudioCtx.state === 'suspended' ||
-        (chaseAudioCtx.state as string) === 'interrupted')
+        (chaseAudioCtx.state as string) === 'interrupted') &&
+      effVol > 0.001
     ) {
       chaseHiddenSuspended = false;
-      chaseAudioCtx.resume().catch(() => {});
+      try {
+        chaseAudioCtx.resume().catch(() => {});
+      } catch {
+        // Ignore resume errors
+      }
     } else {
       chaseHiddenSuspended = false;
     }

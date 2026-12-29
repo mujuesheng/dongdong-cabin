@@ -1202,7 +1202,12 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio unlock errors
     }
-    if (!this.paused && (this.ambience !== 'off' || this.currentSky === 'night')) {
+    if (
+      this.isPlaying &&
+      !this.paused &&
+      !this.isEffectivelyMuted() &&
+      (this.ambience !== 'off' || this.currentSky === 'night')
+    ) {
       if (this.ensureAmbienceAudio() && this.ctx) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience();
@@ -1556,6 +1561,7 @@ class WorldBgmEngine {
       this.lastObservedTime = 0;
       this.lastObservedTrackId = null;
       try {
+        this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
         this.player.play(
           {
             id: playerTrackId,
@@ -1569,7 +1575,12 @@ class WorldBgmEngine {
       }
     }
 
-    if (!this.paused && (this.ambience !== 'off' || this.currentSky === 'night')) {
+    if (
+      this.isPlaying &&
+      !this.paused &&
+      !this.isEffectivelyMuted() &&
+      (this.ambience !== 'off' || this.currentSky === 'night')
+    ) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.hookFirstUserGesture();
@@ -1594,7 +1605,7 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio volume errors
     }
-    if (sky === 'night' && this.isPlaying && !this.paused) {
+    if (sky === 'night' && this.isPlaying && !this.paused && !this.isEffectivelyMuted()) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
@@ -1633,6 +1644,11 @@ class WorldBgmEngine {
       this.player.stop(dur);
     } catch {
       // Guard HTML5 audio stop errors
+    }
+    try {
+      this.player.setVolume(this.getEffectivePlayerVolume(), 0);
+    } catch {
+      // Guard HTML5 audio volume reset errors
     }
     this.stopNightAmbience(dur);
     this.stopAmbienceLayer(dur);
@@ -1831,7 +1847,7 @@ class WorldBgmEngine {
     this.ambience = id;
     this.savePersistence();
 
-    if (id !== 'off' && !this.paused) {
+    if (id !== 'off' && this.isPlaying && !this.paused && !this.isEffectivelyMuted()) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {

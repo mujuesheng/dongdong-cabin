@@ -213,8 +213,15 @@ class EarshotAudioEngine {
       }
       if (!this.hiddenSuspended) return;
       this.hiddenSuspended = false;
-      if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
-        this.ctx.resume().catch(() => {});
+      if (
+        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') &&
+        this.getEffectiveSfxVolume() > 0.001
+      ) {
+        try {
+          this.ctx.resume().catch(() => {});
+        } catch {
+          // Ignore resume errors
+        }
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -438,20 +445,24 @@ class EarshotAudioEngine {
       : Math.min(1, mix.gain * volumeMultiplier * userVol);
     if (!Number.isFinite(finalGain) || finalGain <= 0.001) return false;
 
+    let src: AudioBufferSourceNode | null = null;
+    let gainNode: GainNode | null = null;
     try {
-      const src = ctx.createBufferSource();
+      src = ctx.createBufferSource();
       src.buffer = buffer;
       const rate =
         mix.detune && mix.detune > 0 ? 1 + (Math.random() * 2 - 1) * mix.detune : 1;
       src.playbackRate.value = rate;
 
-      const gainNode = ctx.createGain();
+      gainNode = ctx.createGain();
       gainNode.gain.setValueAtTime(finalGain, ctx.currentTime);
       src.connect(gainNode);
       gainNode.connect(this.masterGain ?? ctx.destination);
 
       let released = false;
       let fallbackTimer: number | null = null;
+      const startedSrc = src;
+      const startedGain = gainNode;
       const releaseVoice = () => {
         if (released) return;
         released = true;
@@ -464,8 +475,8 @@ class EarshotAudioEngine {
         }
         this.activeVoices = Math.max(0, this.activeVoices - 1);
         try {
-          src.disconnect();
-          gainNode.disconnect();
+          startedSrc.disconnect();
+          startedGain.disconnect();
         } catch {
           // Ignore cleanup errors
         }
@@ -486,6 +497,16 @@ class EarshotAudioEngine {
       this.lastPlayedAt.set(id, nowMs);
       return true;
     } catch {
+      try {
+        src?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        gainNode?.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
       return false;
     }
   }

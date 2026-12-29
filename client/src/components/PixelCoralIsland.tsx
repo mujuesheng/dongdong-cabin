@@ -2027,6 +2027,7 @@ export function PixelCoralIsland({
               playerSpecies: characterRef.current.species,
               existingActors: coralExisting,
               timeMs: now,
+              currentZone: 'coral_island',
             })) {
               drawables.push({
                 y: extra.y,

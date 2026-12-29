@@ -132,11 +132,15 @@ export function emitKoiBurst(
     withPaw?: boolean;
   } = {}
 ): void {
-  const count = opts.count ?? 14;
-  const speed = opts.speed ?? 140;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const rawCount = opts.count ?? 14;
+  const count = Number.isFinite(rawCount)
+    ? Math.max(0, Math.min(DEFAULT_MAX_PARTICLES, Math.floor(rawCount)))
+    : 14;
+  const speed = opts.speed !== undefined && Number.isFinite(opts.speed) ? opts.speed : 140;
   const core = opts.coreColor ?? '#ffffff';
   const mainKind = opts.kind ?? 'crystalShard';
-  const gravity = opts.gravity ?? 210;
+  const gravity = opts.gravity !== undefined && Number.isFinite(opts.gravity) ? opts.gravity : 210;
 
   // 1. Crisp dual concentric shockwave ring
   spawnKoiParticle(pool, {
@@ -240,6 +244,10 @@ export function emitKoiSplash(
   color = '#38bdf8',
   count = 14
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeCount = Number.isFinite(count)
+    ? Math.max(0, Math.min(DEFAULT_MAX_PARTICLES, Math.floor(count)))
+    : 14;
   spawnKoiParticle(pool, {
     kind: 'shockRing',
     x,
@@ -249,7 +257,7 @@ export function emitKoiSplash(
     size: 24,
     maxLife: 0.46,
   });
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < safeCount; i++) {
     const spread = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
     const spd = 75 + Math.random() * 135;
     const isBub = i % 4 === 0;
@@ -277,6 +285,10 @@ export function emitKoiElectricHit(
   color = '#38bdf8',
   count = 8
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeCount = Number.isFinite(count)
+    ? Math.max(0, Math.min(DEFAULT_MAX_PARTICLES, Math.floor(count)))
+    : 8;
   spawnKoiParticle(pool, {
     kind: 'shockRing',
     x,
@@ -286,8 +298,8 @@ export function emitKoiElectricHit(
     size: 20,
     maxLife: 0.28,
   });
-  for (let i = 0; i < count; i++) {
-    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+  for (let i = 0; i < safeCount; i++) {
+    const ang = (Math.PI * 2 * i) / safeCount + (Math.random() - 0.5) * 0.5;
     const spd = 65 + Math.random() * 95;
     spawnKoiParticle(pool, {
       kind: i % 2 === 0 ? 'electricArc' : 'starGlint',
@@ -313,8 +325,12 @@ export function emitKoiVictoryShower(
   y: number,
   count = 26
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeCount = Number.isFinite(count)
+    ? Math.max(0, Math.min(DEFAULT_MAX_PARTICLES, Math.floor(count)))
+    : 26;
   const palette = ['#f43f5e', '#facc15', '#34d399', '#38bdf8', '#c084fc', '#f472b6'];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < safeCount; i++) {
     const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
     const spd = 95 + Math.random() * 190;
     const col = palette[i % palette.length];
@@ -405,11 +421,15 @@ export function renderKoiParticles(
 
   ctx.save();
   try {
+  const baseAlpha = Number.isFinite(ctx.globalAlpha) ? Math.max(0, Math.min(1, ctx.globalAlpha)) : 1;
   for (let i = 0; i < pool.length; i++) {
     const p = pool[i];
     if (
       !Number.isFinite(p.x) ||
       !Number.isFinite(p.y) ||
+      !Number.isFinite(p.size) ||
+      p.size <= 0 ||
+      !Number.isFinite(p.rot) ||
       !(p.maxLife > 0) ||
       !Number.isFinite(p.maxLife) ||
       !Number.isFinite(p.life) ||
@@ -419,13 +439,14 @@ export function renderKoiParticles(
     }
     const t = Math.max(0, Math.min(1, p.life / p.maxLife)); // 1 -> 0
     const fade = t < 0.28 ? t / 0.28 : 1;
+    const particleAlpha = baseAlpha * fade;
     const x = Math.round(p.x);
     const y = Math.round(p.y);
 
     if (p.kind === 'shockRing') {
       const progress = 1 - t;
       const r = Math.max(3, p.size * (0.28 + progress * 1.15));
-      ctx.globalAlpha = fade * 0.85;
+      ctx.globalAlpha = particleAlpha * 0.85;
       ctx.strokeStyle = p.color;
       ctx.lineWidth = Math.max(1.2, 3.2 * t);
       ctx.beginPath();
@@ -433,7 +454,7 @@ export function renderKoiParticles(
       ctx.stroke();
 
       // Razor inner echo ring
-      ctx.globalAlpha = fade * 0.72;
+      ctx.globalAlpha = particleAlpha * 0.72;
       ctx.strokeStyle = p.coreColor;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
@@ -458,7 +479,7 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       // Outer colored tapered diamond streak
       ctx.fillStyle = p.color;
       ctx.beginPath();
@@ -490,10 +511,10 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
-      ctx.globalAlpha = fade * 0.38;
+      ctx.globalAlpha = particleAlpha * 0.38;
       ctx.fillStyle = col;
       ctx.fillRect(-s * 1.6, -s * 0.8, s * 3, s * 1.6);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       ctx.fillStyle = shadeHex(col, -0.35);
       ctx.fillRect(-s, -s * 0.65, s * 2, s * 1.3);
       ctx.fillStyle = col;
@@ -512,7 +533,7 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       // Dark aqua rim + teardrop silhouette
       ctx.fillStyle = shadeHex(p.color, -0.4);
       ctx.beginPath();
@@ -538,15 +559,15 @@ export function renderKoiParticles(
       const r = Math.max(2.5, p.size * (0.7 + 0.35 * (1 - t)));
       ctx.save();
       ctx.translate(x, y);
-      const baseAlpha = fade * 0.85;
+      const bubbleAlpha = particleAlpha * 0.85;
       // Translucent soap fill
-      ctx.globalAlpha = baseAlpha * 0.2;
+      ctx.globalAlpha = bubbleAlpha * 0.2;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
       // Thin iridescent rim
-      ctx.globalAlpha = baseAlpha;
+      ctx.globalAlpha = bubbleAlpha;
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 1.15;
       ctx.stroke();
@@ -564,7 +585,7 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       // Shaded right facet
       ctx.fillStyle = shadeHex(p.color, -0.35);
       ctx.beginPath();
@@ -597,13 +618,13 @@ export function renderKoiParticles(
       ctx.translate(x, y);
       ctx.rotate(p.rot * 0.35);
       // Soft halo disc
-      ctx.globalAlpha = fade * 0.22;
+      ctx.globalAlpha = particleAlpha * 0.22;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
       ctx.fill();
       // 4-point diamond star
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.moveTo(0, -r * 1.35);
@@ -631,7 +652,7 @@ export function renderKoiParticles(
       ctx.translate(x, y);
       ctx.rotate(p.rot);
       ctx.scale(1, flip);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       // Notched sakura petal silhouette
       ctx.fillStyle = shadeHex(p.color, -0.25);
       ctx.fillRect(-r, -r * 0.55, r * 2, r * 1.1);
@@ -648,15 +669,15 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot);
-      const baseAlpha = fade * 0.92;
+      const pawAlpha = particleAlpha * 0.92;
       // Soft halo behind paw
-      ctx.globalAlpha = baseAlpha * 0.19;
+      ctx.globalAlpha = pawAlpha * 0.19;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
       ctx.fill();
       // Main palm pad + 4 sculpted toe beans
-      ctx.globalAlpha = baseAlpha;
+      ctx.globalAlpha = pawAlpha;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.ellipse(0, s * 0.22, s * 0.46, s * 0.34, 0, 0, Math.PI * 2);
@@ -686,7 +707,7 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       ctx.fillStyle = twist >= 0 ? p.color : shadeHex(p.color, -0.28);
       ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
       ctx.fillStyle = '#ffffff';
@@ -701,7 +722,7 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(spinX, 1);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       // Rim + bright gold face + inner shine
       ctx.fillStyle = '#92400e';
       ctx.beginPath();
@@ -723,7 +744,7 @@ export function renderKoiParticles(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot);
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = particleAlpha;
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 2.6;
       ctx.beginPath();
