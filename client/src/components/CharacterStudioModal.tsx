@@ -1140,7 +1140,7 @@ export function CharacterStudioModal({
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1232,8 +1232,8 @@ export function CharacterStudioModal({
           {tab === 'character' ? (
             <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [@media(max-height:480px)]:!gap-1.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
-              <div className="min-w-0 space-y-1 pb-2 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [@media(max-height:480px)]:!pb-0 [@media(max-height:480px)_and_(min-width:768px)]:!w-[244px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [@media(max-height:480px)]:p-1 [&_canvas]:h-24 [&_canvas]:w-[85px] lg:[&_canvas]:h-[108px] lg:[&_canvas]:w-24 [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:h-[81px] [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:w-[72px] [@media(max-height:480px)]:[&_canvas]:h-[60px] [@media(max-height:480px)]:[&_canvas]:w-[54px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-[252px] [[data-px-fullscreen=true]_&_canvas]:!w-56">
+              <div className="min-w-0 space-y-1 pb-2 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:!pb-0 [@media(max-height:480px)_and_(min-width:768px)]:!w-[244px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [@media(max-height:480px)]:p-1 [&_canvas]:h-24 [&_canvas]:w-[85px] lg:[&_canvas]:h-[108px] lg:[&_canvas]:w-24 [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:h-[81px] [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:w-[72px] [@media(max-height:480px)]:[&_canvas]:!h-[52px] [@media(max-height:480px)]:[&_canvas]:!w-[46px] [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:p-4 [@media(min-height:560px)]:[[data-px-fullscreen=true]_&_canvas]:!h-[252px] [@media(min-height:560px)]:[[data-px-fullscreen=true]_&_canvas]:!w-56">
                   <div className="px-plate mb-0.5 max-w-full truncate !py-0.5 text-xs [[data-px-fullscreen=true]_&]:mb-1.5">
                     {isSpeciesNicknameLocked(character.species)
                       ? resolveSpeciesNickname(character.species, character.speciesNicknames)
@@ -1343,7 +1343,7 @@ export function CharacterStudioModal({
                           aria-label={avatarExportExpanded ? '收起像素头像导出选项' : '展开像素头像导出选项'}
                           className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] md:hidden [@media(max-height:480px)]:!inline-flex [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1"
                         >
-                          <span>{avatarExportExpanded ? '收起' : '展开'}</span>
+                          <span className="[@media(max-height:480px)]:hidden">{avatarExportExpanded ? '收起' : '展开'}</span>
                           <ChevronDown
                             className={`h-3 w-3 transition-transform ${
                               avatarExportExpanded ? 'rotate-180' : ''
@@ -1351,7 +1351,7 @@ export function CharacterStudioModal({
                           />
                         </button>
                         <div
-                          className={`h-8 w-8 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6 [[data-px-fullscreen=true]_&]:h-12 [[data-px-fullscreen=true]_&]:w-12 ${
+                          className={`h-8 w-8 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] [@media(max-height:480px)]:hidden [[data-px-fullscreen=true]_&]:h-12 [[data-px-fullscreen=true]_&]:w-12 ${
                             avatarBackdrop === 'transparent'
                               ? 'bg-[repeating-conic-gradient(#e5e7eb_0%_25%,#ffffff_0%_50%)] bg-[length:8px_8px]'
                               : 'bg-[#1e1642]'

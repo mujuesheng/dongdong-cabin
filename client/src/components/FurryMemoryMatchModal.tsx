@@ -1215,6 +1215,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -1514,43 +1515,52 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     [difficulty, moves, elapsedSec]
   );
 
-  // Adaptive card sizing tuned so every difficulty (including 6×6) fits inside 1280×610 without scroll
+  // Adaptive card sizing tuned so every difficulty (including 6×6) fits inside 1280×610, 1024×600, and 812×375 without clipping
   const cardLayout = useMemo(() => {
     switch (difficultyId) {
       case 'cozy':
         return {
-          gridClass: 'grid-cols-4 gap-2 sm:gap-2.5',
+          gridClass: 'grid-cols-4 gap-2 sm:gap-2.5 [@media(max-height:480px)]:!gap-1',
           maxWidthClass: 'max-w-[540px]',
-          heightClass: 'h-[104px] sm:h-[118px]',
-          spriteClass: 'w-11 h-11 sm:w-12 sm:h-12',
-          labelClass: 'text-xs sm:text-[13px]',
+          heightClass:
+            'h-[104px] sm:h-[118px] [@media(min-height:481px)_and_(max-height:640px)]:!h-[102px] [@media(max-height:480px)]:!h-[64px]',
+          spriteClass:
+            'w-11 h-11 sm:w-12 sm:h-12 [@media(max-height:480px)]:!w-7 [@media(max-height:480px)]:!h-7',
+          labelClass: 'text-xs sm:text-[13px] [@media(max-height:480px)]:!text-[10px]',
           showTag: true,
         };
       case 'forest':
         return {
-          gridClass: 'grid-cols-4 gap-2',
+          gridClass: 'grid-cols-4 gap-2 [@media(max-height:480px)]:!gap-1',
           maxWidthClass: 'max-w-[520px]',
-          heightClass: 'h-[86px] sm:h-[96px]',
-          spriteClass: 'w-9 h-9 sm:w-10 sm:h-10',
-          labelClass: 'text-[11px] sm:text-xs',
+          heightClass:
+            'h-[86px] sm:h-[96px] [@media(min-height:481px)_and_(max-height:640px)]:!h-[74px] [@media(max-height:480px)]:!h-[46px]',
+          spriteClass:
+            'w-9 h-9 sm:w-10 sm:h-10 [@media(min-height:481px)_and_(max-height:640px)]:!w-8 [@media(min-height:481px)_and_(max-height:640px)]:!h-8 [@media(max-height:480px)]:!w-6 [@media(max-height:480px)]:!h-6',
+          labelClass: 'text-[11px] sm:text-xs [@media(max-height:480px)]:!text-[10px]',
           showTag: true,
         };
       case 'starry':
         return {
-          gridClass: 'grid-cols-6 gap-1.5 sm:gap-2',
+          gridClass: 'grid-cols-6 gap-1.5 sm:gap-2 [@media(max-height:480px)]:!gap-1',
           maxWidthClass: 'max-w-[590px]',
-          heightClass: 'h-[84px] sm:h-[94px]',
-          spriteClass: 'w-8 h-8 sm:w-9 sm:h-9',
-          labelClass: 'text-[11px]',
+          heightClass:
+            'h-[84px] sm:h-[94px] [@media(min-height:481px)_and_(max-height:640px)]:!h-[74px] [@media(max-height:480px)]:!h-[46px]',
+          spriteClass:
+            'w-8 h-8 sm:w-9 sm:h-9 [@media(min-height:481px)_and_(max-height:640px)]:!w-7 [@media(min-height:481px)_and_(max-height:640px)]:!h-7 [@media(max-height:480px)]:!w-6 [@media(max-height:480px)]:!h-6',
+          labelClass: 'text-[11px] [@media(max-height:480px)]:!text-[10px]',
           showTag: false,
         };
       case 'abyss':
         return {
-          gridClass: 'grid-cols-6 gap-1.5',
+          gridClass: 'grid-cols-6 gap-1.5 [@media(max-height:480px)]:!gap-1',
           maxWidthClass: 'max-w-[580px]',
-          heightClass: 'h-[60px] sm:h-[68px] [@media(max-height:660px)]:h-[56px]',
-          spriteClass: 'w-6 h-6 sm:w-7 sm:h-7',
-          labelClass: 'text-[11px]',
+          heightClass:
+            'h-[60px] sm:h-[68px] [@media(min-height:641px)_and_(max-height:660px)]:!h-[56px] [@media(min-height:481px)_and_(max-height:640px)]:!h-[52px] [@media(max-height:480px)]:!h-[34px]',
+          spriteClass:
+            'w-6 h-6 sm:w-7 sm:h-7 [@media(min-height:481px)_and_(max-height:640px)]:!w-5 [@media(min-height:481px)_and_(max-height:640px)]:!h-5 [@media(max-height:480px)]:!w-4 [@media(max-height:480px)]:!h-4',
+          labelClass:
+            'text-[11px] [@media(min-height:481px)_and_(max-height:640px)]:!text-[10px] [@media(max-height:480px)]:!text-[9px] [@media(max-height:480px)]:!leading-none',
           showTag: false,
         };
     }
@@ -1561,7 +1571,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1662,7 +1672,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         role="dialog"
         aria-modal="true"
         aria-label="福瑞像素记忆翻牌大挑战"
-        className="px-modal relative w-full max-w-4xl h-[min(94dvh,720px)] max-h-[96dvh] text-[var(--px-fg)]"
+        className="px-modal relative w-full max-w-4xl h-[min(94dvh,720px)] max-h-full [@media(max-height:480px)]:h-full text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Floating Combo / Skill Toast */}
@@ -1690,7 +1700,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         )}
 
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2 [@media(max-height:480px)]:!py-1">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-5 !w-5 shrink-0 sm:!h-7 sm:!w-7" />
             <div className="min-w-0 flex items-center gap-2 flex-nowrap">
@@ -1731,7 +1741,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         </div>
 
         {/* Difficulty Selector Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!py-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] shrink-0">
           {DIFFICULTIES.map((diff) => {
             const active = diff.id === difficultyId;
             const rec = bestSave.records[diff.id];
@@ -1744,7 +1754,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   soundEngine.playClick();
                   startBoard(diff.id);
                 }}
-                className={`group flex min-w-0 flex-col justify-between gap-0.5 border-2 px-1.5 sm:px-2 py-1 text-left transition-all cursor-pointer ${
+                className={`group flex min-w-0 flex-col justify-between gap-0.5 border-2 px-1.5 sm:px-2 py-1 [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:justify-center text-left transition-all cursor-pointer ${
                   active
                     ? `${diff.activeTabClass} shadow-[2px_2px_0_var(--px-ink)]`
                     : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] text-[#3b210e] hover:border-[#6b3d1e]'
@@ -1755,7 +1765,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     <PixelUiIcon name={diff.icon} size={13} className="shrink-0" />
                     <span className="truncate">{diff.label}</span>
                   </div>
-                  <div className="flex shrink-0 items-center gap-0.5 text-[10px] leading-none">
+                  <div className="flex shrink-0 items-center gap-0.5 text-[10px] leading-none [@media(max-height:480px)]:hidden">
                     {[1, 2, 3].map((s) => (
                       <span
                         key={s}
@@ -1774,7 +1784,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     ))}
                   </div>
                 </div>
-                <div className="flex w-full flex-wrap items-center justify-between gap-x-1 gap-y-0.5">
+                <div className="flex w-full flex-wrap items-center justify-between gap-x-1 gap-y-0.5 [@media(max-height:480px)]:hidden">
                   <span
                     className={`text-[10px] sm:text-[11px] font-bold whitespace-nowrap ${
                       active ? 'opacity-90' : 'text-[#754a26]'
@@ -1800,10 +1810,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         </div>
 
         {/* Main Content Area: Board (left) + Control & Stats Sidebar (right) */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto md:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 p-2 sm:p-2.5 [@media(max-height:480px)]:!gap-1.5 [@media(max-height:480px)]:!p-1 overflow-y-auto md:overflow-hidden">
           {/* Card Board Arena */}
           <div
-            className={`relative flex-1 shrink-0 md:shrink min-w-0 md:min-h-0 md:overflow-y-auto flex flex-col items-center border-2 p-2 sm:p-2.5 ${difficulty.boardTintClass}`}
+            className={`relative flex-1 shrink-0 md:shrink min-w-0 md:min-h-0 md:overflow-y-auto flex flex-col items-center border-2 p-2 sm:p-2.5 [@media(max-height:480px)]:!p-1 ${difficulty.boardTintClass}`}
           >
             {/* Peek Active Banner */}
             {isPeeking && (
@@ -1864,7 +1874,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                           className="relative z-10 drop-shadow"
                         />
                         {difficultyId !== 'abyss' && (
-                          <span className="relative z-10 mt-1 text-[11px] font-extrabold tracking-widest uppercase text-[#fff3d1]/80">
+                          <span className="relative z-10 mt-1 text-[11px] font-extrabold tracking-widest uppercase text-[#fff3d1]/80 [@media(max-height:480px)]:hidden">
                             FURRY
                           </span>
                         )}
@@ -1914,7 +1924,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
                         {cardLayout.showTag && (
                           <span
-                            className="pointer-events-none absolute top-1 left-1 px-1 py-0.5 text-[11px] font-extrabold leading-none"
+                            className="pointer-events-none absolute top-1 left-1 px-1 py-0.5 text-[11px] font-extrabold leading-none [@media(max-height:480px)]:hidden"
                             style={{
                               backgroundColor: 'rgba(255,255,255,0.72)',
                               color: card.theme.text,
@@ -1929,7 +1939,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                           className={`relative z-10 ${cardLayout.spriteClass}`}
                         />
                         <span
-                          className={`relative z-10 mt-1 font-extrabold leading-tight text-center truncate max-w-full px-0.5 ${cardLayout.labelClass}`}
+                          className={`relative z-10 mt-1 [@media(max-height:480px)]:mt-0 font-extrabold leading-tight text-center truncate max-w-full px-0.5 ${cardLayout.labelClass}`}
                           style={{ color: card.theme.text }}
                         >
                           {card.theme.label}

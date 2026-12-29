@@ -2224,6 +2224,15 @@ export function recordFarmHarvest(
   const meta = loadTownMeta();
   const prevMeta = cloneTownMeta(meta);
   const crop = cropId ? getFarmCropById(cropId) : undefined;
+  if (cropId !== undefined && !crop) {
+    return {
+      ok: false,
+      meta: prevMeta,
+      crop: undefined,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
+  }
   meta.farmHarvests += 1;
   if (!saveTownMeta(meta)) {
     return {

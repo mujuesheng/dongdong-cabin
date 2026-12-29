@@ -115,7 +115,7 @@ function sanitizeRecord(biomeId: string, raw: unknown): HallOfGodsBossRecord {
     bestTimeMs,
     bestBindingsCount:
       typeof r.bestBindingsCount === 'number' && Number.isFinite(r.bestBindingsCount)
-        ? Math.max(0, Math.floor(r.bestBindingsCount))
+        ? Math.min(5, Math.max(0, Math.floor(r.bestBindingsCount)))
         : 0,
     clears:
       typeof r.clears === 'number' && Number.isFinite(r.clears)
@@ -126,25 +126,31 @@ function sanitizeRecord(biomeId: string, raw: unknown): HallOfGodsBossRecord {
         ? Math.max(0, Math.floor(r.attempts))
         : 0,
     lastClearedAt:
-      typeof r.lastClearedAt === 'number' && Number.isFinite(r.lastClearedAt)
+      typeof r.lastClearedAt === 'number' &&
+      Number.isFinite(r.lastClearedAt) &&
+      r.lastClearedAt >= 0
         ? Math.round(r.lastClearedAt)
         : null,
   };
 }
 
 function saveHallOfGodsRecords(records: Record<string, HallOfGodsBossRecord>): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(HALL_OF_GODS_STORAGE_KEY, JSON.stringify(records));
+    const storage = window.localStorage;
+    if (!storage) return;
+    storage.setItem(HALL_OF_GODS_STORAGE_KEY, JSON.stringify(records));
   } catch {
     // Ignore storage quota / privacy mode errors
   }
 }
 
 export function loadHallOfGodsRecords(): Record<string, HallOfGodsBossRecord> {
-  if (typeof window === 'undefined' || !window.localStorage) return {};
+  if (typeof window === 'undefined') return {};
   try {
-    const raw = window.localStorage.getItem(HALL_OF_GODS_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) return {};
+    const raw = storage.getItem(HALL_OF_GODS_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};

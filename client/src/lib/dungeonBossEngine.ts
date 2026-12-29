@@ -277,11 +277,13 @@ function getBossArenaBounds(
 function clampArenaX(room: RoguelikeRoomDef, x: number, en?: ActiveEnemy): number {
   const lo = en ? 30 + en.w * 0.5 : 36;
   const hi = Math.max(lo + 80, en ? room.width - 30 - en.w * 0.5 : room.width - 36);
+  if (!Number.isFinite(x)) return (lo + hi) * 0.5;
   return Math.max(lo, Math.min(hi, x));
 }
 
 function clampArenaY(en: ActiveEnemy, room: RoguelikeRoomDef, y: number): number {
   const { minY, maxY } = getBossArenaBounds(en, room);
+  if (!Number.isFinite(y)) return Number.isFinite(maxY) ? maxY : room.height - 32;
   return Math.max(minY, Math.min(maxY, y));
 }
 
@@ -355,6 +357,9 @@ export function resolveBossIncomingDamage(
   en: ActiveEnemy,
   dmg: number
 ): { hpDmg: number; shieldHit: boolean; shieldShattered: boolean; staggerBonus: boolean } {
+  if (!Number.isFinite(dmg) || dmg <= 0) {
+    return { hpDmg: 0, shieldHit: false, shieldShattered: false, staggerBonus: false };
+  }
   const rt = en.bossRuntime;
   if (!rt) {
     return { hpDmg: dmg, shieldHit: false, shieldShattered: false, staggerBonus: false };
@@ -510,6 +515,17 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         kind: 'orb',
         radius: 6,
       });
+    }
+    for (let hi = hazards.length - 1; hi >= 0; hi--) {
+      const h = hazards[hi]!;
+      if (
+        h.kind === 'dash_rail' ||
+        h.kind === 'arc_rail' ||
+        (h.kind === 'rift_circle' && h.ageMs < h.telegraphMs) ||
+        (h.kind === 'sweep_beam' && h.followBossId === en.id)
+      ) {
+        hazards.splice(hi, 1);
+      }
     }
     return;
   }
@@ -788,7 +804,14 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         if (rt.pinballBouncesLeft <= 0 || rt.subTimerMs <= 0) {
           en.vx = 0;
           en.vy = 0;
-          finishMove(rt, mv, tempo);
+          rt.subStep += 1;
+          if (rt.subStep < totalDashes) {
+            rt.moveStage = 'windup';
+            rt.subTimerMs = Math.max(180, (mv.telegraphMs ?? 300) * 0.85);
+            setupSignatureDash(ctx, rt, mv, bossCol);
+          } else {
+            finishMove(rt, mv, tempo);
+          }
         }
       } else {
         // Classic high-speed straight multi-dash
@@ -2704,12 +2727,34 @@ export function updateAndCheckBossHazards(
   void dashInvulnMs;
   const step = dt / 16.667;
 
+  const bossInterrupted =
+    !boss ||
+    boss.hp <= 0 ||
+    Boolean(
+      boss.bossRuntime &&
+        (boss.bossRuntime.staggerMs > 0 || boss.bossRuntime.phaseTransitionMs > 0)
+    );
+
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i]!;
     h.ageMs += dt;
     if (h.ageMs >= h.telegraphMs + h.activeMs) {
       hazards.splice(i, 1);
       continue;
+    }
+
+    if (bossInterrupted) {
+      const isBossSweepBeam =
+        h.kind === 'sweep_beam' && (!boss || h.followBossId === boss.id);
+      const isUnfiredTelegraph =
+        (h.kind === 'dash_rail' ||
+          h.kind === 'arc_rail' ||
+          h.kind === 'rift_circle') &&
+        h.ageMs < h.telegraphMs;
+      if (isBossSweepBeam || isUnfiredTelegraph) {
+        hazards.splice(i, 1);
+        continue;
+      }
     }
 
     if (h.kind === 'sweep_beam' && boss && boss.hp > 0 && h.followBossId === boss.id) {

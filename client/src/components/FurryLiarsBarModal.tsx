@@ -2370,7 +2370,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   return (
     <div
       data-px-theme="manor-purified"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞骗子酒馆"
@@ -2411,7 +2411,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       <div
         ref={modalRef}
         data-esc-substate={confirmExitTarget !== null || showRules ? 'true' : undefined}
-        className="px-modal relative w-full max-w-5xl h-[min(96dvh,780px)] sm:h-[min(95dvh,760px)] max-h-[96dvh] bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50"
+        className="px-modal relative w-full max-w-5xl h-[min(96dvh,780px)] sm:h-[min(95dvh,760px)] max-h-[96dvh] bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50 [@media(max-height:480px)]:!h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Flickering ambient warm candlelight radial */}
         <div
@@ -2661,7 +2661,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         </p>
 
                         {/* Entry & Reward Pills */}
-                        <div className="mt-2.5 grid grid-cols-2 gap-2 bg-black/45 border-2 border-white/15 p-2 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5">
+                        <div className="mt-2.5 grid grid-cols-2 gap-2 bg-black/45 border-2 border-white/15 p-2 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1">
                           <div>
                             <div className="text-[10px] text-amber-200/65">入场盲注</div>
                             <div className="inline-flex items-center gap-1 text-sm font-black text-amber-200 mt-0.5 [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xs">
@@ -2689,7 +2689,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           soundEngine.playClick();
                           handleStartMatch(table.id, false);
                         }}
-                        className={`mt-3 w-full py-2 px-3 font-black text-sm border-2 transition cursor-pointer flex items-center justify-center gap-1.5 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs ${
+                        className={`mt-3 w-full py-2 px-3 font-black text-sm border-2 transition cursor-pointer flex items-center justify-center gap-1.5 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-xs ${
                           canAfford
                             ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5'
                             : 'bg-stone-800 text-stone-400 border-stone-700 cursor-not-allowed'
@@ -2739,9 +2739,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               )}
 
               {/* Rival Cast Showcase */}
-              <div className="border-2 border-amber-900/80 bg-[#1a0d08] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200/80">
+              <div className="border-2 border-amber-900/80 bg-[#1a0d08] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200/80 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px]">
                 <span className="font-bold text-amber-300">常驻酒馆牌友：</span>
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4 [@media(max-height:480px)]:gap-2.5">
                   <span className="inline-flex items-center gap-1.5">
                     <StorySpeakerPortrait speakerId="xueyin" speakerName="白狐·玲珑" size="xs" tone="amber" />
                     <span><b>白狐·玲珑</b>（爱耍小心机）</span>
@@ -3320,7 +3320,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         </div>
 
         {/* Subtle Footer */}
-        <div className="relative z-10 hidden shrink-0 px-4 py-1 border-t border-amber-900/50 bg-[#140a06] sm:flex items-center justify-between text-[11px] text-amber-300/65">
+        <div className="relative z-10 hidden shrink-0 px-4 py-1 border-t border-amber-900/50 bg-[#140a06] sm:flex items-center justify-between text-[11px] text-amber-300/65 [@media(max-height:480px)]:!hidden">
           <span className="flex items-center gap-1.5">
             <Crown className="w-3.5 h-3.5 text-amber-400/80" />
             <span>福瑞骗子酒馆 · 趣味软弹奶油派版（无暴力，纯欢脱）</span>

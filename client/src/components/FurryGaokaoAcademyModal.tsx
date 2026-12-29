@@ -1994,8 +1994,8 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'study' && (
             <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
               {/* Subject Underline Strip + Collapsible Chapter Picker */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:py-1">
-                <div className="no-scrollbar grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2 w-full sm:w-auto sm:flex-nowrap sm:min-w-0 sm:flex-1 sm:overflow-x-auto [@media(max-height:480px)]:flex [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:overflow-x-auto">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:gap-1.5">
+                <div className="no-scrollbar grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2 w-full sm:w-auto sm:flex-nowrap sm:min-w-0 sm:flex-1 sm:overflow-x-auto [@media(max-height:480px)]:flex [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:items-center [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:pr-2">
                   {SUBJECT_LIST.map((sub) => {
                     const active = sub.id === selectedSubjectId;
                     const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
@@ -2006,7 +2006,7 @@ export function FurryGaokaoAcademyModal({
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleSelectSubject(sub.id)}
-                        className={`shrink-0 inline-flex items-baseline gap-1.5 px-2.5 py-1 text-[13px] transition-colors cursor-pointer ${
+                        className={`shrink-0 inline-flex items-baseline gap-1.5 px-2.5 py-1 text-[13px] transition-colors cursor-pointer [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-xs ${
                           active
                             ? 'bg-[#e6f2ec] text-[#175440] font-semibold'
                             : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16] font-medium'

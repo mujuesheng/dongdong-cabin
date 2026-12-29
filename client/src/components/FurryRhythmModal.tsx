@@ -3099,6 +3099,7 @@ export function FurryRhythmModal({
       const songDef = SONGS.find((s) => s.id === songIdToPlay) ?? SONGS[0];
       setSelectedSongId(songDef.id);
       setResults(null);
+      setActivePadVisual([false, false, false, false]);
 
       // Pause cozy town BGM during rhythm track so audio stays crystal clear
       worldBgmEngine.setExternalMute(true, 'furry_rhythm');
@@ -3734,17 +3735,17 @@ export function FurryRhythmModal({
   return (
     <div
       data-px-theme="arcade"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素节奏大师"
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100"
+        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-1 px-2 py-1.5 sm:gap-2 sm:px-3">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1 px-2 py-1.5 sm:gap-2 sm:px-3 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <PixelArcadeCartridgeIcon id="rhythm" size={24} className="!h-5 !w-5 shrink-0 sm:!h-7 sm:!w-7" />
             <h2 className="truncate text-[13px] font-extrabold tracking-normal text-[var(--px-head-fg)] sm:text-base sm:tracking-wide">
@@ -3838,7 +3839,7 @@ export function FurryRhythmModal({
         </div>
 
         {/* Main Canvas Stage (720x520 desktop, 380x520 compact highway + mobile HUD on <sm) */}
-        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2">
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2 [@media(max-height:480px)]:p-1 [@media(max-height:480px)]:gap-1">
           {(hud.phase === 'playing' || hud.phase === 'paused') && (
             <div className="flex w-full shrink-0 flex-col gap-1 border-2 border-[var(--px-ink)] bg-[#0f1328]/95 px-2.5 py-1.5 sm:hidden">
               <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
@@ -3894,15 +3895,15 @@ export function FurryRhythmModal({
 
           {/* Song Selection Overlay */}
           {hud.phase === 'select' && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2 sm:p-5">
-              <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-2 sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3">
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2 sm:p-5 [@media(max-height:480px)]:!p-1.5">
+              <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-2 sm:p-5 [@media(max-height:480px)]:!p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3 [@media(max-height:480px)]:!mb-1.5">
                     <div>
-                      <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-fuchsia-200">
+                      <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-fuchsia-200 [@media(max-height:480px)]:hidden">
                         <Sparkles className="h-3 w-3" />
                         3 首渐进式合成曲目 · 15连击触发 FEVER ×2
                       </div>
-                      <h3 className="mt-1 text-base sm:text-xl font-black text-white">
+                      <h3 className="mt-1 text-base sm:text-xl font-black text-white [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:!text-sm">
                         选择曲目，开启福瑞音游舞台！
                       </h3>
                     </div>
@@ -3930,7 +3931,7 @@ export function FurryRhythmModal({
                             if (!mutedRef.current) soundEngine.playClick();
                             setSelectedSongId(song.id);
                           }}
-                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-2 sm:p-3 text-left transition-all cursor-pointer ${
+                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-2 sm:p-3 [@media(max-height:480px)]:!p-2 text-left transition-all cursor-pointer ${
                             isSel
                               ? 'border-yellow-300 shadow-[3px_3px_0_0_#070412] brightness-110'
                               : 'border-[var(--px-ink)] hover:border-slate-400'
@@ -3951,12 +3952,12 @@ export function FurryRhythmModal({
                             <div className="text-[10px] font-mono text-slate-400">
                               {song.bpm} BPM · 约 {song.durationSecLabel}
                             </div>
-                            <p className="hidden sm:block mt-1.5 text-[11px] text-slate-300 leading-relaxed">
+                            <p className="hidden sm:block mt-1.5 text-[11px] text-slate-300 leading-relaxed [@media(max-height:480px)]:!hidden">
                               {song.desc}
                             </p>
                           </div>
 
-                          <div className="mt-1.5 pt-1.5 sm:mt-2.5 sm:pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
+                          <div className="mt-1.5 pt-1.5 sm:mt-2.5 sm:pt-2 [@media(max-height:480px)]:!mt-1 [@media(max-height:480px)]:!pt-1 border-t border-white/10 flex items-center justify-between text-[11px]">
                             <span className="inline-flex items-center gap-0.5 font-extrabold text-amber-300">
                               <span>+{song.clearBonus}</span>
                               <PixelUiIcon name="honey" size={12} />
@@ -3975,9 +3976,9 @@ export function FurryRhythmModal({
                     })}
                   </div>
 
-                  <div className="mt-2.5 sm:mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mt-2.5 sm:mt-3.5 [@media(max-height:480px)]:!mt-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-col gap-1">
-                      <div className="hidden sm:block text-[11px] text-slate-400">
+                      <div className="hidden sm:block text-[11px] text-slate-400 [@media(max-height:480px)]:!text-[10px]">
                         判定：<span className="text-yellow-300 font-bold">PERFECT ±65ms</span> ·{' '}
                         <span className="text-emerald-300 font-bold">GREAT ±125ms</span> ·{' '}
                         <span className="text-sky-300 font-bold">GOOD ±180ms</span>
@@ -4040,7 +4041,7 @@ export function FurryRhythmModal({
                         if (e.detail > 0) e.currentTarget.blur();
                         startSong(selectedSong.id);
                       }}
-                      className="px-btn px-btn-accent w-full sm:w-auto justify-center px-6 py-2.5 text-sm"
+                      className="px-btn px-btn-accent w-full sm:w-auto justify-center px-6 py-2.5 text-sm [@media(max-height:480px)]:!px-4 [@media(max-height:480px)]:!py-1.5 [@media(max-height:480px)]:!text-xs"
                     >
                       <Play className="h-4 w-4 fill-current" />
                       开始演奏「{selectedSong.title}」
@@ -4296,52 +4297,52 @@ export function FurryRhythmModal({
             )}
 
           {/* Clickable / Touchable 4-Key Neon Arcade Pads below Canvas (Coarse-Pointer Touch / Manual Toggle Only) */}
-          <div
-            className={`${
-              showTouchPads
-                ? 'grid'
-                : hud.phase === 'playing'
-                ? 'hidden [@media(pointer:coarse)]:grid'
-                : 'hidden'
-            } w-full max-w-[720px] shrink-0 grid-cols-4 gap-2 select-none`}
-          >
-            {LANES.map((lane) => {
-              const isDown = activePadVisual[lane.lane];
-              return (
-                <button
-                  key={lane.keyLabel}
-                  type="button"
-                  onClick={(e) => {
-                    if (e.detail > 0) e.currentTarget.blur();
-                  }}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    handleLanePress(lane.lane);
-                  }}
-                  onPointerUp={() => handleLaneRelease(lane.lane)}
-                  onPointerLeave={() => handleLaneRelease(lane.lane)}
-                  onPointerCancel={() => handleLaneRelease(lane.lane)}
-                  className={`flex flex-col items-center justify-center border-2 bg-gradient-to-b shadow-[0_3px_0_0_#070412] ${lane.padBg} ${lane.padBorder} py-2.5 sm:py-3 transition-transform cursor-pointer touch-none ${
-                    isDown ? 'translate-y-0.5 brightness-150 ring-2 ring-white/70' : 'hover:brightness-115'
-                  }`}
-                >
-                  <span
-                    className={`hidden md:inline [@media(pointer:coarse)]:hidden font-mono text-lg sm:text-xl font-black leading-none ${lane.padText}`}
+          {hud.phase === 'playing' && (
+            <div
+              className={`${
+                showTouchPads
+                  ? 'grid'
+                  : 'hidden [@media(pointer:coarse)]:grid'
+              } w-full max-w-[720px] shrink-0 grid-cols-4 gap-2 select-none`}
+            >
+              {LANES.map((lane) => {
+                const isDown = activePadVisual[lane.lane];
+                return (
+                  <button
+                    key={lane.keyLabel}
+                    type="button"
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
+                    }}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      handleLanePress(lane.lane);
+                    }}
+                    onPointerUp={() => handleLaneRelease(lane.lane)}
+                    onPointerLeave={() => handleLaneRelease(lane.lane)}
+                    onPointerCancel={() => handleLaneRelease(lane.lane)}
+                    className={`flex flex-col items-center justify-center border-2 bg-gradient-to-b shadow-[0_3px_0_0_#070412] ${lane.padBg} ${lane.padBorder} py-2.5 sm:py-3 [@media(max-height:480px)]:!py-1.5 transition-transform cursor-pointer touch-none ${
+                      isDown ? 'translate-y-0.5 brightness-150 ring-2 ring-white/70' : 'hover:brightness-115'
+                    }`}
                   >
-                    {lane.keyLabel}
-                  </span>
-                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden mt-0.5 text-[10px] font-bold text-slate-300/80">
-                    {lane.name}轨
-                  </span>
-                  <span
-                    className={`inline md:hidden [@media(pointer:coarse)]:inline text-sm font-black leading-none ${lane.padText}`}
-                  >
-                    {lane.name}轨
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span
+                      className={`hidden md:inline [@media(pointer:coarse)]:hidden font-mono text-lg sm:text-xl font-black leading-none ${lane.padText}`}
+                    >
+                      {lane.keyLabel}
+                    </span>
+                    <span className="hidden md:inline [@media(pointer:coarse)]:hidden mt-0.5 text-[10px] font-bold text-slate-300/80">
+                      {lane.name}轨
+                    </span>
+                    <span
+                      className={`inline md:hidden [@media(pointer:coarse)]:inline text-sm font-black leading-none ${lane.padText}`}
+                    >
+                      {lane.name}轨
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

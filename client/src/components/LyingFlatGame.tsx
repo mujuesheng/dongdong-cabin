@@ -7547,7 +7547,7 @@ export function LyingFlatGame({
 
         {/* Live Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
-          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:right-2 [@media(max-height:480px)]:!p-1">
+          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:!top-2 [@media(max-height:480px)]:!right-2 [@media(max-height:480px)]:!p-1">
             <div className="mb-1 flex items-center justify-between gap-1.5 px-0.5 text-[11px] font-black text-violet-200">
               <span className="inline-flex items-center gap-1">
                 <PixelUiIcon name="map" size={12} />
@@ -7703,7 +7703,7 @@ export function LyingFlatGame({
                 />
               </g>
             </svg>
-            <div className="mt-1 flex items-center justify-between gap-1 whitespace-nowrap px-0.5 text-[10px] font-bold text-slate-100 sm:text-[11px]">
+            <div className="mt-1 flex items-center justify-between gap-1 whitespace-nowrap px-0.5 text-[10px] font-bold text-slate-100 sm:text-[11px] [@media(max-height:480px)]:grid [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-x-1 [@media(max-height:480px)]:gap-y-0.5 [@media(max-height:480px)]:!text-[9.5px]">
               <span className="inline-flex items-center gap-0.5">
                 <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
                 猎梦者

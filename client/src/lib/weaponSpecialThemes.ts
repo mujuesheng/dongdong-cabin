@@ -1883,7 +1883,7 @@ export function drawThemedBlackHole(
 ): boolean {
   if (theme === 'cosmicVoid') return false;
 
-  const t = Math.max(0, bh.life / bh.maxLife);
+  const t = Math.max(0, Math.min(1, bh.life / Math.max(1, bh.maxLife)));
   const fade = Math.min(1, t * 4);
   const pulse = 0.92 + Math.sin(now / 75) * 0.08;
   const r = Math.max(6, bh.radius * fade * pulse);

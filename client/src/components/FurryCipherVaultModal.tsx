@@ -2222,7 +2222,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     >
       <div
         ref={modalRef}
-        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[980px] text-[var(--px-fg)]"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-full w-full max-w-[980px] text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
@@ -2265,7 +2265,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         </div>
 
         {/* 6-Chamber Selector Bar */}
-        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5 sm:grid-cols-6 sm:gap-1.5 sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!grid-cols-6 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5">
+        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5 sm:grid-cols-6 sm:gap-1.5 sm:px-2.5 sm:py-1.5 [@media(min-width:560px)_and_(max-height:480px)]:!grid-cols-6 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5">
           {CHAMBERS.map((ch) => {
             const cleared = vaultSave.clearedIds.includes(ch.id);
             const stars = vaultSave.bestStars[ch.id] ?? 0;

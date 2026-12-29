@@ -976,7 +976,7 @@ export function TownGuideModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-4xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal flex h-[min(94dvh,740px)] max-h-full w-full max-w-4xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* Handcrafted Warm Oak Header */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5">

@@ -61,10 +61,18 @@ function sanitizeNonNegNumber(raw: unknown, fallback = 0): number {
 
 function sanitizeRelicIds(raw: unknown): DungeonRelicId[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (id): id is DungeonRelicId =>
-      typeof id === 'string' && id.trim().length > 0 && VALID_RELIC_IDS.has(id)
-  );
+  const seen = new Set<DungeonRelicId>();
+  const out: DungeonRelicId[] = [];
+  for (const id of raw) {
+    if (typeof id === 'string' && id.trim().length > 0 && VALID_RELIC_IDS.has(id)) {
+      const relicId = id as DungeonRelicId;
+      if (!seen.has(relicId)) {
+        seen.add(relicId);
+        out.push(relicId);
+      }
+    }
+  }
+  return out;
 }
 
 function sanitizeWeapons(raw: unknown): ClearedWeaponSnapshot[] {
@@ -180,9 +188,32 @@ export function appendDungeonClearRecord(
   const existing = loadDungeonClearRecords();
   const nextRunNumber =
     existing.reduce((max, rec) => Math.max(max, rec.runNumber || 0), 0) + 1;
+  const classId: FurryClassId =
+    typeof draft.classId === 'string' && VALID_CLASS_IDS.has(draft.classId as FurryClassId)
+      ? (draft.classId as FurryClassId)
+      : 'warrior';
   const record: DungeonClearRecord = {
     ...draft,
+    classId,
+    className:
+      typeof draft.className === 'string' && draft.className.trim().length > 0
+        ? draft.className.trim()
+        : classId,
+    classEmoji:
+      typeof draft.classEmoji === 'string' && draft.classEmoji.trim().length > 0
+        ? draft.classEmoji
+        : '🐾',
+    elapsedMs: sanitizeNonNegNumber(draft.elapsedMs, 0),
+    weapons: sanitizeWeapons(draft.weapons),
+    talents: sanitizeTalents(draft.talents),
     relicIds: sanitizeRelicIds(draft.relicIds),
+    roomsCleared: sanitizeNonNegInt(draft.roomsCleared, 0),
+    enemiesDefeated: sanitizeNonNegInt(draft.enemiesDefeated, 0),
+    chestsOpened: sanitizeNonNegInt(draft.chestsOpened, 0),
+    goldCollected: sanitizeNonNegInt(draft.goldCollected, 0),
+    maxCombo: sanitizeNonNegInt(draft.maxCombo, 0),
+    biomes: sanitizeBiomes(draft.biomes),
+    bindings: normalizeBindings(draft.bindings),
     id: `clear_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     clearedAt: Date.now(),
     runNumber: nextRunNumber,
@@ -454,7 +485,7 @@ export function getDungeonBestRunStats(
             Math.max(
               m,
               r && typeof r === 'object' && typeof r.runNumber === 'number' && Number.isFinite(r.runNumber)
-                ? r.runNumber
+                ? Math.max(0, Math.floor(r.runNumber))
                 : 0
             ),
           0
@@ -560,6 +591,15 @@ const DANGEROUS_CLASS_KEYS: ReadonlySet<string> = new Set([
   'constructor',
   'prototype',
   'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+  '__defineGetter__',
+  '__defineSetter__',
+  '__lookupGetter__',
+  '__lookupSetter__',
 ]);
 
 /**
@@ -569,7 +609,8 @@ const DANGEROUS_CLASS_KEYS: ReadonlySet<string> = new Set([
 export function computeDungeonLifetimeTelemetry(
   records?: readonly DungeonClearRecord[]
 ): DungeonLifetimeTelemetry {
-  const source = records ?? loadDungeonClearRecords();
+  const rawSource = records ?? loadDungeonClearRecords();
+  const source = Array.isArray(rawSource) ? rawSource : [];
 
   let recordCount = 0;
   let maxRunNumber = 0;
@@ -619,7 +660,10 @@ export function computeDungeonLifetimeTelemetry(
       typeof rec.classId === 'string' && rec.classId.trim().length > 0
         ? rec.classId.trim()
         : 'unknown';
-    const classId = DANGEROUS_CLASS_KEYS.has(rawClassId) ? 'unknown' : rawClassId;
+    const classId =
+      DANGEROUS_CLASS_KEYS.has(rawClassId) || rawClassId in Object.prototype
+        ? 'unknown'
+        : rawClassId;
     const className =
       typeof rec.className === 'string' && rec.className.trim().length > 0
         ? rec.className.trim()

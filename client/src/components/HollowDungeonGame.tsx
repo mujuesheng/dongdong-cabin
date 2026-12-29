@@ -2728,6 +2728,9 @@ export function HollowDungeonGame({
       setHallOfGodsDraft((prev) => ({ ...prev, bindings: nextBindings }));
       activeBindingsRef.current = nextBindings;
       setActiveBindings(nextBindings);
+      setOwnedRelics([]);
+      ownedRelicsRef.current = [];
+      phoenixUsedRef.current = false;
       if (selectedClassRef.current !== null) {
         // Abort the live run cleanly WITHOUT persisting cross-slot state
         clearAllInputsRef.current();
@@ -19996,7 +19999,7 @@ export function HollowDungeonGame({
           </div>
 
           {/* Slim 4-Tier Rarity Weapon Hotbar */}
-          <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-wrap gap-1 !p-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:!p-0.5">
+          <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-wrap gap-1 !p-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:!p-1 [@media(max-width:639px)_and_(max-height:520px)]:max-w-[calc(100%-184px)]">
             {inventory.map((wid, idx) => {
               const w = getFurryWeaponDef(wid);
               const rMeta = RARITY_META[w.rarity];
@@ -20065,7 +20068,7 @@ export function HollowDungeonGame({
                     </span>
                   )}
                   {active && wQuirk.kind !== 'none' && (
-                    <span className="inline-flex items-center gap-0.5 rounded-[2px] bg-emerald-500/25 px-1 text-[11px] text-emerald-200">
+                    <span className="inline-flex items-center gap-0.5 rounded-[2px] bg-emerald-500/25 px-1 text-[11px] text-emerald-200 [@media(max-width:639px)_and_(max-height:520px)]:hidden">
                       <PixelUiIcon name="sparkle" size={10} />
                       <span>{wQuirk.label}</span>
                     </span>
@@ -21282,7 +21285,7 @@ export function HollowDungeonGame({
 
       {/* Narrow Portrait Touch Hint Banner (Handcrafted Pixel Plaque) */}
       {showTouchGamepad && isNarrowPortrait && !trainingMode && inspectedWeaponIdx === null && !portraitHintDismissed && !editingTouchLayout && (
-        <div className="fixed left-1/2 z-[35] hidden max-w-[92vw] -translate-x-1/2 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+50px)] max-sm:block">
+        <div className="fixed left-1/2 z-[35] hidden max-w-[92vw] -translate-x-1/2 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+50px)] max-sm:block [@media(max-height:520px)]:!hidden">
           <div className="stardew-tag flex items-center gap-2 px-2.5 py-1 text-[10px] font-black">
             <span className="truncate">已开启福瑞触控摇杆 · 横屏视野更佳</span>
             <button

@@ -587,7 +587,7 @@ export function RoomDecoratorModal({
             ? { animation: 'none', opacity: 0.12, filter: 'none' }
             : undefined
         }
-        className={`px-modal max-h-[97dvh] w-full max-w-6xl transition-opacity duration-200 ${
+        className={`px-modal max-h-full w-full max-w-6xl transition-opacity duration-200 ${
           isPeekPreview ? 'pointer-events-none !opacity-[0.12]' : 'opacity-100'
         }`}
       >

@@ -880,9 +880,11 @@ export function computeRelicBonuses(owned: DungeonRelicId[]): RelicBonuses {
 export const DISCOVERED_RELICS_STORAGE_KEY = 'dongdong_dungeon_relics_v1';
 
 export function loadDiscoveredRelics(): DungeonRelicId[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
+  if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(DISCOVERED_RELICS_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) return [];
+    const raw = storage.getItem(DISCOVERED_RELICS_STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -903,9 +905,12 @@ export function markRelicDiscovered(id: DungeonRelicId): DungeonRelicId[] {
   if (!VALID_RELIC_IDS.has(id)) return current;
   if (current.includes(id)) return current;
   const next = [...current, id];
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(DISCOVERED_RELICS_STORAGE_KEY, JSON.stringify(next));
+      const storage = window.localStorage;
+      if (storage) {
+        storage.setItem(DISCOVERED_RELICS_STORAGE_KEY, JSON.stringify(next));
+      }
     } catch {
       // Ignore storage quota / privacy mode errors
     }

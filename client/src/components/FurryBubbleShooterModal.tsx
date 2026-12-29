@@ -1075,6 +1075,7 @@ export function FurryBubbleShooterModal({
     keys: { left: false, right: false },
     nextSeed: 1,
   });
+  const wakeLoopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -1335,6 +1336,7 @@ export function FurryBubbleShooterModal({
       s.nextColor = pickRandomColor(present);
       s.phase = 'playing';
       syncHud();
+      wakeLoopRef.current?.();
     },
     [syncHud]
   );
@@ -1377,6 +1379,7 @@ export function FurryBubbleShooterModal({
       s.phase = 'playing';
       playSfx('click');
       syncHud();
+      wakeLoopRef.current?.();
     }
   }, [playSfx, syncHud]);
 
@@ -1505,6 +1508,7 @@ export function FurryBubbleShooterModal({
       s.phaseEnteredAt = 0;
       s.keys = { left: false, right: false };
       syncHud();
+      wakeLoopRef.current?.();
     };
 
     resetToReadyPreview();
@@ -1526,6 +1530,7 @@ export function FurryBubbleShooterModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.defaultPrevented) return;
         if (e.repeat) {
           e.preventDefault();
@@ -1682,6 +1687,15 @@ export function FurryBubbleShooterModal({
     if (!open) return;
     let rafId = 0;
     let lastTime = performance.now();
+    let pausedFrameDrawn = false;
+    let disposed = false;
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const checkDangerOverflow = (s: EngineState): boolean => {
       for (let r = 0; r < MAX_GRID_ROWS; r++) {
@@ -2677,16 +2691,66 @@ export function FurryBubbleShooterModal({
     };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
+
+      const s = stateRef.current;
+      if (s.phase === 'paused') {
+        lastTime = now;
+        if (pausedFrameDrawn) return;
+        pausedFrameDrawn = true;
+        render(now);
+        return;
+      }
+
+      pausedFrameDrawn = false;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       update(dt);
       render(now);
-      rafId = window.requestAnimationFrame(tick);
+      if (!disposed && !document.hidden) {
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (disposed || document.hidden) return;
+      if (stateRef.current.phase === 'paused') {
+        pausedFrameDrawn = false;
+      }
+      if (rafId === 0) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    wakeLoopRef.current = startLoop;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    const handleResize = () => {
+      pausedFrameDrawn = false;
+      startLoop();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('resize', handleResize);
+    if (!document.hidden) {
+      startLoop();
+    }
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      wakeLoopRef.current = null;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('resize', handleResize);
+      stopLoop();
     };
   }, [character, grantCoins, open, persistProgress, playSfx, spawnLabel, spawnSparks, spawnVfx, syncHud]);
 
@@ -2704,7 +2768,7 @@ export function FurryBubbleShooterModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星光泡泡龙"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2724,10 +2788,10 @@ export function FurryBubbleShooterModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="bubble" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -2892,24 +2956,24 @@ export function FurryBubbleShooterModal({
 
               {/* Ready / Stage Select Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4 [@media(max-height:480px)]:!p-2">
                   <div className="m-auto flex w-full max-w-md flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="bubble" size={32} className="mb-1 sm:mb-1.5" />
-                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-pink-200 sm:px-3 sm:text-[11px]">
+                  <PixelArcadeCartridgeIcon id="bubble" size={32} className="mb-1 sm:mb-1.5 [@media(max-height:480px)]:!hidden" />
+                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-pink-200 sm:px-3 sm:text-[11px] [@media(max-height:480px)]:!mb-0.5 [@media(max-height:480px)]:!py-0">
                     <Sparkles className="h-3.5 w-3.5" />
                     <PixelUiIcon name="paw" size={12} />
                     <span>{character.nickname} · 星光泡泡炮已就位</span>
                   </div>
-                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl">
+                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl [@media(max-height:480px)]:!text-base [@media(max-height:480px)]:!leading-tight">
                     福瑞星光泡泡龙
                   </h3>
-                  <p className="mt-1 max-w-sm text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs">
+                  <p className="mt-1 max-w-sm text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs [@media(max-height:480px)]:!mt-0.5 [@media(max-height:480px)]:!text-[10px] [@media(max-height:480px)]:!leading-snug">
                     经典六边形墙面反弹瞄准 · 同色三消引爆星芒 · 切断悬空泡泡触发{' '}
                     <strong className="text-amber-300">+150/球 连锁坠落!</strong>
                   </p>
 
                   {/* 4 Stage Quick Selector */}
-                  <div className="mt-2 grid w-full max-w-xs grid-cols-2 gap-1 sm:mt-3.5 sm:gap-1.5">
+                  <div className="mt-2 grid w-full max-w-xs grid-cols-2 gap-1 sm:mt-3.5 sm:gap-1.5 [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)_and_(min-width:640px)]:!max-w-md [@media(max-height:480px)_and_(min-width:640px)]:!grid-cols-4">
                     {STAGES.map((st) => {
                       const unlocked = st.number <= unlockedMaxStage || st.number === 1;
                       return (
@@ -2923,7 +2987,7 @@ export function FurryBubbleShooterModal({
                             if (!unlocked) return;
                             startStageRun(st.index);
                           }}
-                          className={`border-2 border-[var(--px-ink)] px-2 py-1 text-left transition sm:px-2.5 sm:py-1.5 ${
+                          className={`border-2 border-[var(--px-ink)] px-2 py-1 text-left transition sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1 ${
                             unlocked
                               ? 'bg-[#2a1444] text-pink-100 hover:brightness-115'
                               : 'cursor-not-allowed bg-[#151030] text-slate-400 opacity-50'
@@ -2935,20 +2999,20 @@ export function FurryBubbleShooterModal({
                               {st.number}. {st.name}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-300">{st.subtitle}</div>
+                          <div className="text-[10px] text-slate-300 [@media(max-height:480px)]:!hidden">{st.subtitle}</div>
                         </button>
                       );
                     })}
                   </div>
 
-                  <div className="mt-2.5 flex flex-wrap justify-center gap-1.5 sm:mt-3.5 sm:gap-2">
+                  <div className="mt-2.5 flex flex-wrap justify-center gap-1.5 sm:mt-3.5 sm:gap-2 [@media(max-height:480px)]:!mt-2">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         startStageRun(0);
                       }}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs [@media(max-height:480px)]:!min-h-[30px] [@media(max-height:480px)]:!px-3.5 [@media(max-height:480px)]:!py-1"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                       <span>开始闯关 (Stage 1)</span>
@@ -2959,14 +3023,14 @@ export function FurryBubbleShooterModal({
                         e.stopPropagation();
                         startEndlessRun();
                       }}
-                      className="px-btn px-4 py-2 text-xs"
+                      className="px-btn px-4 py-2 text-xs [@media(max-height:480px)]:!min-h-[30px] [@media(max-height:480px)]:!px-3.5 [@media(max-height:480px)]:!py-1"
                     >
                       <InfinityIcon className="h-4 w-4" />
                       <span>无尽模式</span>
                     </button>
                   </div>
 
-                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5">
+                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5 [@media(max-height:480px)]:!hidden">
                     <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                       鼠标瞄准点击 / A·D 微调 + W·Enter 发射 · Space / 右键 换球
                     </span>
@@ -3431,7 +3495,7 @@ export function FurryBubbleShooterModal({
         </div>
 
         {/* Footer Controls Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)] [@media(max-height:480px)]:!hidden">
           <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">鼠标瞄准点击</strong> /{' '}
             <strong className="text-slate-200">A·D·←·→ 微调 + W·Enter 发射</strong> ·{' '}

@@ -1992,9 +1992,16 @@ export function completeSideQuest(questId: SideQuestId): {
     unlockedKeepsakes: orderedKeepsakes,
     lastUpdatedAt: Date.now(),
   });
+  if (!persisted) {
+    return {
+      firstClear: false,
+      rewardCoinsGranted: 0,
+      keepsakeName: '',
+    };
+  }
 
   let rewardCoinsGranted = 0;
-  if (persisted && firstClear && quest.rewardCoins > 0) {
+  if (firstClear && quest.rewardCoins > 0) {
     const credit = tryAddTownHoneyCoins(quest.rewardCoins, {
       skipArcadeMultiplier: true,
     });

@@ -605,6 +605,10 @@ function getYesterdayDateStr(): string {
   return formatLocalDate(d);
 }
 
+function isDateAtOrAfter(stored: string | null | undefined, today: string): boolean {
+  return typeof stored === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(stored) && stored >= today;
+}
+
 function normalizeAngle(rad: number): number {
   const mod = rad % TWO_PI;
   return mod < 0 ? mod + TWO_PI : mod;
@@ -778,7 +782,10 @@ function settleStoredPendingWheelReward(): PendingWheelRecoveryResult | null {
 export function hasDailyFortuneAvailable(): boolean {
   const today = getTodayDateStr();
   const state = loadDailyFortuneState();
-  return state.lastFreeDate !== today || state.lastFreeSpinDate !== today;
+  return (
+    !isDateAtOrAfter(state.lastFreeDate, today) ||
+    !isDateAtOrAfter(state.lastFreeSpinDate, today)
+  );
 }
 
 function spendTownHoneyCoinsLocal(
@@ -1512,11 +1519,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const lastFrameTimeRef = useRef<number>(0);
 
   const todayStr = getTodayDateStr();
-  const hasDrawnToday = fortuneState.lastFreeDate === todayStr;
-  const hasFreeSpinToday = fortuneState.lastFreeSpinDate !== todayStr;
+  const hasDrawnToday = isDateAtOrAfter(fortuneState.lastFreeDate, todayStr);
+  const hasFreeSpinToday = !isDateAtOrAfter(fortuneState.lastFreeSpinDate, todayStr);
 
   const effectiveStreakPreview = useMemo(() => {
-    if (fortuneState.lastFreeDate === todayStr) {
+    if (isDateAtOrAfter(fortuneState.lastFreeDate, todayStr)) {
       return Math.max(1, fortuneState.streakDays);
     }
     if (fortuneState.lastFreeDate === getYesterdayDateStr()) {
@@ -2013,7 +2020,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       const today = getTodayDateStr();
       const yesterday = getYesterdayDateStr();
       const current = loadDailyFortuneState();
-      if (current.lastFreeDate === today) {
+      if (isDateAtOrAfter(current.lastFreeDate, today)) {
         setFortuneState(current);
         setIsShaking(false);
         shakeTimerRef.current = null;
@@ -2096,7 +2103,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       }
     }
 
-    const isFree = current.lastFreeSpinDate !== today;
+    const isFree = !isDateAtOrAfter(current.lastFreeSpinDate, today);
     const { wedge, index } = pickWeightedWedge();
 
     if (isFree) {
@@ -2113,7 +2120,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       }
       setFortuneState(nextState);
     } else {
-      const usedToday = current.extraSpinsDate === today ? current.extraSpinsUsed : 0;
+      const usedToday = isDateAtOrAfter(current.extraSpinsDate, today)
+        ? current.extraSpinsUsed
+        : 0;
       if (usedToday >= MAX_EXTRA_SPINS_PER_DAY) {
         soundEngine.playHurt();
         showNotice(`今日付费加转已达上限 (${MAX_EXTRA_SPINS_PER_DAY}/${MAX_EXTRA_SPINS_PER_DAY})，明日 00:00 刷新！`);
@@ -2125,9 +2134,13 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${currentCoins} 枚）`);
         return;
       }
+      const nextExtraSpinsDate =
+        current.extraSpinsDate && isDateAtOrAfter(current.extraSpinsDate, today)
+          ? current.extraSpinsDate
+          : today;
       const nextState: DailyFortuneStorageState = {
         ...current,
-        extraSpinsDate: today,
+        extraSpinsDate: nextExtraSpinsDate,
         extraSpinsUsed: usedToday + 1,
         pendingWheelCoins: wedge.coins,
         pendingWheelLabel: wedge.fullLabel,
@@ -2180,8 +2193,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
   const activeSlip = hasDrawnToday ? fortuneState.todayLot : null;
   const activeTierStyle = activeSlip ? TIER_STYLES[activeSlip.tier] : null;
-  const extraSpinsUsedToday =
-    fortuneState.extraSpinsDate === todayStr ? fortuneState.extraSpinsUsed : 0;
+  const extraSpinsUsedToday = isDateAtOrAfter(fortuneState.extraSpinsDate, todayStr)
+    ? fortuneState.extraSpinsUsed
+    : 0;
   const extraSpinsRemainingToday = Math.max(
     0,
     MAX_EXTRA_SPINS_PER_DAY - extraSpinsUsedToday

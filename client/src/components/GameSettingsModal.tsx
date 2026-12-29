@@ -927,7 +927,7 @@ export function GameSettingsModal({
         className="px-modal flex max-h-[min(92dvh,680px)] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* ==================== Warm Oak Outer Header ==================== */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2.5 px-4 py-2 sm:px-5">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2.5 px-4 py-2 sm:px-5 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:!px-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <PixelUiIcon
               name={activeTab === 'settings' ? 'settings' : 'keyboard'}
@@ -974,7 +974,7 @@ export function GameSettingsModal({
                 },
               )
             }
-            className="flex shrink-0 items-center gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 sm:px-5"
+            className="flex shrink-0 items-center gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 sm:px-5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:!px-3"
           >
             <button
               type="button"
@@ -1012,13 +1012,13 @@ export function GameSettingsModal({
           </div>
 
           {/* Scrollable Studio Control Sheet */}
-          <div className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 [@media(max-height:480px)]:p-2.5">
-            <div className="mx-auto w-full max-w-5xl space-y-4">
+          <div className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 [@media(max-height:480px)]:!p-2">
+            <div className="mx-auto w-full max-w-5xl space-y-4 [@media(max-height:480px)]:space-y-2.5">
               {activeTab === 'settings' ? (
                 <>
                   {/* SECTION 1: 3-Track Real-Time Audio Mixer */}
-                  <section className="space-y-4 border border-[#dfd6c5] bg-[#fffdf8] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5">
+                  <section className="space-y-4 border border-[#dfd6c5] bg-[#fffdf8] p-4 [@media(max-height:480px)]:space-y-2 [@media(max-height:480px)]:p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5 [@media(max-height:480px)]:pb-1.5">
                       <div className="flex items-center gap-2 text-sm font-semibold text-[#1f1b16]">
                         <PixelUiIcon name="volume" size={15} />
                         <span>音频混音</span>
@@ -1055,9 +1055,9 @@ export function GameSettingsModal({
                     </div>
 
                     {/* Tracks 1 & 2 side-by-side */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [@media(max-height:480px)]:gap-2.5">
                       {/* Track 1: BGM */}
-                      <div className="space-y-2">
+                      <div className="space-y-2 [@media(max-height:480px)]:space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="settings-bgm-slider"
@@ -1107,7 +1107,7 @@ export function GameSettingsModal({
                       </div>
 
                       {/* Track 2: SFX */}
-                      <div className="space-y-2 border-t border-[#ebe3d5] pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+                      <div className="space-y-2 border-t border-[#ebe3d5] pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4 [@media(max-height:480px)]:space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="settings-sfx-slider"
@@ -1151,7 +1151,7 @@ export function GameSettingsModal({
                     </div>
 
                     {/* Track 3: Town Ambience */}
-                    <div className="space-y-2.5 border-t border-[#ebe3d5] pt-3.5">
+                    <div className="space-y-2.5 border-t border-[#ebe3d5] pt-3.5 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:pt-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label
                           htmlFor="settings-ambience-slider"
@@ -1209,7 +1209,7 @@ export function GameSettingsModal({
                   </section>
 
                   {/* SECTION 2: Display & Comfort */}
-                  <section className="space-y-4 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                  <section className="space-y-4 border border-[#dfd6c5] bg-[#fffdf8] p-4 [@media(max-height:480px)]:p-2.5 [@media(max-height:480px)]:space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5">
                       <div className="flex items-center gap-2 text-sm font-semibold text-[#1f1b16]">
                         <PixelUiIcon name="sparkle" size={15} />
@@ -1348,7 +1348,7 @@ export function GameSettingsModal({
                   </section>
 
                   {/* SECTION 3: Window, Controls & Cloud */}
-                  <section className="space-y-4 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                  <section className="space-y-4 border border-[#dfd6c5] bg-[#fffdf8] p-4 [@media(max-height:480px)]:p-2.5 [@media(max-height:480px)]:space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5">
                       <div className="flex items-center gap-2 text-sm font-semibold text-[#1f1b16]">
                         <PixelUiIcon name="compass" size={15} />
@@ -1601,7 +1601,7 @@ export function GameSettingsModal({
                   {/* SECTION 4: Compact Universal Window & Shortcut Strip */}
                   <section
                     aria-label="窗口与快捷键速览"
-                    className="border border-[#dfd6c5] bg-[#fffdf8] p-4"
+                    className="border border-[#dfd6c5] bg-[#fffdf8] p-4 [@media(max-height:480px)]:p-2.5 [@media(max-height:480px)]:space-y-2.5"
                   >
                     <div className="mb-2.5 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#1f1b16]">
@@ -1880,7 +1880,7 @@ export function GameSettingsModal({
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-4 py-2.5 shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-5 [@media(max-height:480px)]:py-1.5">
+          <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-4 py-2.5 shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:!px-3">
             <span className="truncate text-xs text-[#6b6052]">
               所有音画设置实时保存
               <span className="hidden sm:inline"> · Alt + Enter 弹窗全屏 · Esc 优先退出全屏再关闭</span>

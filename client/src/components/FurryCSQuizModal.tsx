@@ -2669,7 +2669,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2706,12 +2706,12 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         role="dialog"
         aria-modal="true"
         aria-label={EDITION.isPureGame ? '福瑞计科·刷题擂台' : '东东计科·福瑞刷题擂台'}
-        className="px-modal relative h-[min(95dvh,780px)] max-h-full w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal relative h-[min(95dvh,780px)] max-h-full w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full"
       >
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Handcrafted Oak Header */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <PixelUiIcon name="arcade" size={18} />
             <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
@@ -2865,14 +2865,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     className="group flex flex-col justify-between text-left border border-[#dfd6c5] border-l-[3px] border-l-[#1e6b52] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef] px-3.5 py-3 transition-colors cursor-pointer"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <PixelUiIcon name="books" size={18} />
-                          <span className="text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors truncate">
+                          <PixelUiIcon name="books" size={18} className="shrink-0" />
+                          <span className="text-[13.5px] font-bold leading-snug text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors">
                             高考六科零基础学院
                           </span>
                         </div>
-                        <span className="shrink-0 text-[11px] font-semibold text-[#1e6b52] tabular-nums">
+                        <span className="text-[11px] font-semibold text-[#1e6b52] tabular-nums">
                           6科85讲·613题
                         </span>
                       </div>
@@ -2897,14 +2897,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     className="group flex flex-col justify-between text-left border border-[#dfd6c5] border-l-[3px] border-l-[#8c5a14] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef] px-3.5 py-3 transition-colors cursor-pointer"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <PixelUiIcon name="wand" size={18} />
-                          <span className="text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#8c5a14] transition-colors truncate">
+                          <PixelUiIcon name="wand" size={18} className="shrink-0" />
+                          <span className="text-[13.5px] font-bold leading-snug text-[#1f1b16] group-hover:text-[#8c5a14] transition-colors">
                             吉米多维奇 · LaTeX 数分
                           </span>
                         </div>
-                        <span className="shrink-0 text-[11px] font-semibold text-[#8c5a14] tabular-nums">
+                        <span className="text-[11px] font-semibold text-[#8c5a14] tabular-nums">
                           8章 60 名题
                         </span>
                       </div>
@@ -2929,14 +2929,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     className="group flex flex-col justify-between text-left border border-[#dfd6c5] border-l-[3px] border-l-[#2f5d7c] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef] px-3.5 py-3 transition-colors cursor-pointer"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <PixelUiIcon name="keyboard" size={18} />
-                          <span className="text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#2f5d7c] transition-colors truncate">
+                          <PixelUiIcon name="keyboard" size={18} className="shrink-0" />
+                          <span className="text-[13.5px] font-bold leading-snug text-[#1f1b16] group-hover:text-[#2f5d7c] transition-colors">
                             力扣热题 100 · 在线判题
                           </span>
                         </div>
-                        <span className="shrink-0 text-[11px] font-semibold text-[#2f5d7c] tabular-nums">
+                        <span className="text-[11px] font-semibold text-[#2f5d7c] tabular-nums">
                           15 专题 100 题
                         </span>
                       </div>
@@ -3093,7 +3093,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           {phase === 'playing' && currentQuestion && (
             <>
               {/* Clean Single-Row Arena Status Strip */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
                     <PixelUiIcon name={activeSubjectIcon} size={14} />
@@ -3195,10 +3195,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               </div>
 
               {/* Scrollable Playing Workbook Area */}
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 lg:[[data-px-fullscreen=true]_&]:px-8">
-                <div className="mx-auto max-w-4xl space-y-4 csquiz-pop-in">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-1.5 lg:[[data-px-fullscreen=true]_&]:px-8">
+                <div className="mx-auto max-w-4xl space-y-4 [@media(max-height:480px)]:space-y-1.5 csquiz-pop-in">
                   {/* Compact Boss Progress & Companion Strip */}
-                  <div className="border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 space-y-1.5">
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 space-y-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
                         <PixelUiIcon name={bossSlain ? 'trophy' : activeBoss.icon} size={16} />
@@ -3298,8 +3298,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       </span>
                     </div>
                   ) : (
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
+                    <div className="space-y-1 [@media(max-height:480px)]:flex [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:space-y-0">
+                      <div className="flex items-center justify-between text-xs [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:gap-2">
                         <span className="font-medium text-[#5c5346] flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5 text-[#8c5a14]" />
                           <span>剩余思考时间</span>
@@ -3312,7 +3312,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           {currentAnswer ? '已作答' : `${timeSecDisplay}s`}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full bg-[#e5ddd0] overflow-hidden">
+                      <div className="h-1.5 w-full bg-[#e5ddd0] overflow-hidden [@media(max-height:480px)]:flex-1">
                         <div
                           className={`h-full transition-all duration-100 ${timerBarColor}`}
                           style={{ width: `${timePct}%` }}
@@ -3322,8 +3322,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   )}
 
                   {/* Question Prompt Sheet */}
-                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5 [@media(max-height:480px)]:p-3">
-                    <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5 [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1.5">
+                    <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap [@media(max-height:480px)]:mb-1">
                       <div className="flex items-center gap-2 flex-wrap text-xs">
                         <span
                           className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
@@ -3341,13 +3341,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       </span>
                     </div>
 
-                    <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16]">
+                    <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16] [@media(max-height:480px)]:!text-[13px] [@media(max-height:480px)]:!leading-snug">
                       {renderInlineCodeText(currentQuestion.prompt)}
                     </h3>
                   </div>
 
                   {/* 4 Clean Tactile Paper Options */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 lg:[[data-px-fullscreen=true]_&]:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)]:gap-1.5 lg:[[data-px-fullscreen=true]_&]:gap-3">
                     {currentQuestion.options.map((optText, idx) => {
                       const isEliminated = eliminatedIndices.includes(idx);
                       const isCorrectOpt = idx === currentQuestion.correctIndex;
@@ -3384,14 +3384,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           type="button"
                           disabled={revealed || isEliminated}
                           onClick={() => submitAnswer(idx, false)}
-                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors ${cardClass}`}
+                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 ${cardClass}`}
                         >
                           <span
-                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-semibold ${keycapClass}`}
+                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-semibold [@media(max-height:480px)]:h-5 [@media(max-height:480px)]:w-5 [@media(max-height:480px)]:text-[11px] ${keycapClass}`}
                           >
                             {OPTION_LETTERS[idx]}
                           </span>
-                          <span className="flex-1 text-[13.5px] sm:text-sm font-medium leading-relaxed">
+                          <span className="flex-1 text-[13.5px] sm:text-sm font-medium leading-relaxed [@media(max-height:480px)]:!text-xs [@media(max-height:480px)]:!leading-snug">
                             {renderInlineCodeText(optText)}
                           </span>
                           {revealed && isCorrectOpt && (

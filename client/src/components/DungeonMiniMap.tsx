@@ -459,24 +459,42 @@ export function DungeonMiniMap({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const [touchOpaque, setTouchOpaque] = useState(false);
   const [hoveredRoomId, setHoveredRoomId] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState(() =>
-    window.matchMedia('(max-width: 639px) and (orientation: portrait)').matches,
-  );
+  const isCompactMinimapViewport = () =>
+    typeof window !== 'undefined' &&
+    ((typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 639px) and (orientation: portrait)').matches) ||
+      (window.innerWidth < 640 && window.innerHeight <= 520));
+  const [collapsed, setCollapsed] = useState(isCompactMinimapViewport);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
   );
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const portrait = window.matchMedia('(max-width: 639px) and (orientation: portrait)');
-    const syncPortrait = () => setCollapsed(portrait.matches);
-    portrait.addEventListener('change', syncPortrait);
+    const narrowShort = window.matchMedia('(max-width: 639px) and (max-height: 520px)');
+    let lastCompact = isCompactMinimapViewport();
+    const syncCompact = () => {
+      const nextCompact = isCompactMinimapViewport();
+      if (nextCompact !== lastCompact) {
+        lastCompact = nextCompact;
+        setCollapsed(nextCompact);
+      }
+    };
+    portrait.addEventListener('change', syncCompact);
+    narrowShort.addEventListener('change', syncCompact);
+    window.addEventListener('resize', syncCompact);
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const syncMotion = () => setPrefersReducedMotion(motionQuery.matches);
     motionQuery.addEventListener('change', syncMotion);
 
     return () => {
-      portrait.removeEventListener('change', syncPortrait);
+      portrait.removeEventListener('change', syncCompact);
+      narrowShort.removeEventListener('change', syncCompact);
+      window.removeEventListener('resize', syncCompact);
       motionQuery.removeEventListener('change', syncMotion);
     };
   }, []);
@@ -1273,7 +1291,7 @@ export function DungeonMiniMap({
       }`}
     >
       {/* Top Bar: Floor Code + Current Room + Exploration Counter + Controls */}
-      <div className="mb-1 flex items-center justify-between gap-1.5">
+      <div className={`${collapsed ? '' : 'mb-1'} flex items-center justify-between gap-1.5`}>
         <div className="flex min-w-0 items-center gap-1">
           <div
             title={`${floorMap.floorCode} · ${currentRoom.name}`}

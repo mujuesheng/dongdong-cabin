@@ -395,7 +395,7 @@ export function drawWeaponSlashVfx(
   se: WeaponSlashVfx,
   now: number
 ) {
-  const t = Math.max(0, se.life / se.maxLife);
+  const t = Math.max(0, Math.min(1, se.life / Math.max(1, se.maxLife)));
   ctx.save();
   ctx.globalAlpha = Math.min(1, t * 1.25);
 
@@ -697,7 +697,7 @@ export function drawGatlingBullet(ctx: CanvasRenderingContext2D, b: GatlingBulle
  * Draws the 360° dazzling Prism Laser Cannon beam with pulsing rainbow aura & white core!
  */
 export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserBeam, now: number) {
-  const t = Math.max(0, laser.life / laser.maxLife);
+  const t = Math.max(0, Math.min(1, laser.life / Math.max(1, laser.maxLife)));
   const pulse = 0.85 + Math.sin(now / 18) * 0.2;
   const len = Math.max(6, Math.hypot(laser.x2 - laser.x1, laser.y2 - laser.y1));
   const scaleW = (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.4) * (Math.PI / 2))) * pulse;
@@ -839,7 +839,7 @@ export function drawZenithSword(ctx: CanvasRenderingContext2D, sw: ZenithSword, 
  * Draws a crisp starburst muzzle flash rotated along the weapon aim angle.
  */
 export function drawMuzzleFlash(ctx: CanvasRenderingContext2D, mf: MuzzleFlash) {
-  const t = Math.max(0, mf.life / mf.maxLife);
+  const t = Math.max(0, Math.min(1, mf.life / Math.max(1, mf.maxLife)));
   ctx.save();
   ctx.globalAlpha = t;
   ctx.translate(Math.round(mf.x), Math.round(mf.y));

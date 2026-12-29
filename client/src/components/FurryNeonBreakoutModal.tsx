@@ -1089,6 +1089,7 @@ export function FurryNeonBreakoutModal({
     stars: createBgStars(),
     lastHudSyncAt: 0,
   });
+  const wakeLoopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -1266,6 +1267,7 @@ export function FurryNeonBreakoutModal({
       s.balls = [createStuckBall(s.paddleX, s.paddleW, 0)];
       updateBestIfNeeded(s.score, loop * 5 + stageIdx + 1);
       syncHudNow();
+      wakeLoopRef.current?.();
     },
     [allocId, createStuckBall, syncHudNow, updateBestIfNeeded]
   );
@@ -1321,16 +1323,17 @@ export function FurryNeonBreakoutModal({
       s.phase = 'playing';
       playSfx('click');
       syncHudNow();
+      wakeLoopRef.current?.();
     }
   }, [playSfx, syncHudNow]);
 
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
-    if (s.phase !== 'playing') return;
-    s.phase = 'paused';
     s.keys.left = false;
     s.keys.right = false;
     s.keys.space = false;
+    if (s.phase !== 'playing') return;
+    s.phase = 'paused';
     syncHudNow();
   }, [syncHudNow]);
 
@@ -1542,6 +1545,7 @@ export function FurryNeonBreakoutModal({
       }
       const s = stateRef.current;
       if (e.code === 'Escape' || e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -1667,6 +1671,15 @@ export function FurryNeonBreakoutModal({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let pausedFrameDrawn = false;
+    let disposed = false;
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     // Cache static stage/HUD gradients & ball glow sprites to avoid per-frame allocations
     let cachedCtx: CanvasRenderingContext2D | null = null;
@@ -3195,24 +3208,73 @@ export function FurryNeonBreakoutModal({
     };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
+
+      const s = stateRef.current;
+      if (s.phase === 'paused') {
+        lastTime = now;
+        if (pausedFrameDrawn) return;
+        pausedFrameDrawn = true;
+        renderScene(now);
+        return;
+      }
+
+      pausedFrameDrawn = false;
       const dt = Math.min(0.035, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
       if (dt > 0) stepSimulation(dt);
       renderScene(now);
 
-      const s = stateRef.current;
-      if (now - s.lastHudSyncAt > 100) {
+      if (!document.hidden && now - s.lastHudSyncAt > 100) {
         s.lastHudSyncAt = now;
         syncHudNow();
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      if (!disposed && !document.hidden) {
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (disposed || document.hidden) return;
+      if (stateRef.current.phase === 'paused') {
+        pausedFrameDrawn = false;
+      }
+      if (rafId === 0) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    wakeLoopRef.current = startLoop;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    const handleResize = () => {
+      pausedFrameDrawn = false;
+      startLoop();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('resize', handleResize);
+    if (!document.hidden) {
+      startLoop();
+    }
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      wakeLoopRef.current = null;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('resize', handleResize);
+      stopLoop();
       if (normalBallAuraSprite) {
         normalBallAuraSprite.width = 0;
         normalBallAuraSprite.height = 0;
@@ -3264,7 +3326,7 @@ export function FurryNeonBreakoutModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞霓虹像素打砖块"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3284,10 +3346,10 @@ export function FurryNeonBreakoutModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-[960px] text-slate-100 h-[min(94dvh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-[960px] text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Header */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-6 !w-6 shrink-0 sm:!h-7 sm:!w-7" />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -3386,10 +3448,10 @@ export function FurryNeonBreakoutModal({
 
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4 [@media(max-height:480px)]:!p-2">
                   <div className="m-auto flex w-full max-w-md flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="breakout" size={32} className="mb-1 sm:mb-1.5" />
-                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-pink-200 sm:px-3 sm:text-[11px]">
+                  <PixelArcadeCartridgeIcon id="breakout" size={32} className="mb-1 sm:mb-1.5 [@media(max-height:480px)]:!hidden" />
+                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-pink-200 sm:px-3 sm:text-[11px] [@media(max-height:480px)]:!mb-0.5 [@media(max-height:480px)]:!py-0">
                     <Sparkles className="h-3.5 w-3.5" />
                     <StorySpeakerPortrait
                       speakerId={resolvePlayerPortraitSpeakerId(character.species)}
@@ -3399,15 +3461,15 @@ export function FurryNeonBreakoutModal({
                     />
                     <span>{character.nickname} 的霓虹弹球挑战</span>
                   </div>
-                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl">
+                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl [@media(max-height:480px)]:!text-base [@media(max-height:480px)]:!leading-tight">
                     福瑞霓虹像素打砖块
                   </h3>
-                  <p className="mt-1 max-w-md text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs">
+                  <p className="mt-1 max-w-md text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs [@media(max-height:480px)]:!mt-0.5 [@media(max-height:480px)]:!text-[11px]">
                     5大渐进手工关卡 · 6种强力霓虹道具 · 连锁 TNT 爆破与机甲首领战！
                   </p>
 
                   {/* Quick Stage Selector */}
-                  <div className="mt-2 flex flex-wrap justify-center gap-1 sm:mt-3.5 sm:gap-1.5">
+                  <div className="mt-2 flex flex-wrap justify-center gap-1 sm:mt-3.5 sm:gap-1.5 [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:!gap-1">
                     {STAGES.map((st) => {
                       const unlocked = st.index <= maxUnlockedIdx;
                       return (
@@ -3419,7 +3481,7 @@ export function FurryNeonBreakoutModal({
                             e.stopPropagation();
                             startFreshRun(st.index);
                           }}
-                          className={`px-btn text-[11px] ${
+                          className={`px-btn text-[11px] [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 ${
                             unlocked
                               ? ''
                               : 'cursor-not-allowed opacity-45'
@@ -3438,13 +3500,13 @@ export function FurryNeonBreakoutModal({
                       e.stopPropagation();
                       startFreshRun(0);
                     }}
-                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm"
+                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm [@media(max-height:480px)]:!mt-2 [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!px-4 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:!text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>开始挑战（第 1 关）</span>
                   </button>
 
-                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5 sm:text-[11px]">
+                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5 sm:text-[11px] [@media(max-height:480px)]:!hidden">
                     <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                       鼠标滑动 / A·D / ←·→ 控制毛爪滑板 · Space 发射弹球与双炮
                     </span>
@@ -3863,7 +3925,7 @@ export function FurryNeonBreakoutModal({
         </div>
 
         {/* Footer Hint Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)] [@media(max-height:480px)]:!hidden">
           <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">鼠标移动</strong> /{' '}
             <strong className="text-slate-200">A·D</strong> /{' '}

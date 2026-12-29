@@ -617,9 +617,17 @@ function findSafeAerialSpawn(
 export function resolveEnemyOutOfSolidBricks(en: ActiveEnemy, room: RoguelikeRoomDef): void {
   const halfW = en.w * 0.5;
   const minX = 24 + halfW;
-  const maxX = room.width - 24 - halfW;
+  const maxX = Math.max(minX, room.width - 24 - halfW);
   const minY = 26 + en.h;
-  const maxY = room.height - 24;
+  const maxY = Math.max(minY, room.height - 24);
+
+  if (!Number.isFinite(en.x)) en.x = (minX + maxX) * 0.5;
+  if (!Number.isFinite(en.y)) {
+    const fallbackY = Number.isFinite(en.homeFloorY) ? en.homeFloorY : maxY;
+    en.y = Math.max(minY, Math.min(maxY, fallbackY));
+  }
+  if (!Number.isFinite(en.vx)) en.vx = 0;
+  if (!Number.isFinite(en.vy)) en.vy = 0;
 
   if (en.x < minX) {
     en.x = minX;
@@ -1380,7 +1388,34 @@ function updateEnemyAICore(params: {
       }
       if ((en.vy >= 0 && en.y >= en.homeFloorY) || en.aiTimer <= 0) {
         if (en.grounded && en.y < en.homeFloorY) {
-          en.homeFloorY = en.y;
+          const support = params.room.platforms.find(
+            (p) =>
+              !p.oneWay &&
+              !p.bounce &&
+              Math.abs(p.y - en.y) <= 2 &&
+              en.x >= p.x &&
+              en.x <= p.x + p.w
+          );
+          if (support) {
+            en.homeFloorY = en.y;
+            const platMin = support.x + en.w * 0.5 + 4;
+            const platMax = support.x + support.w - en.w * 0.5 - 4;
+            const nextMin = Math.max(en.patrolMin, platMin);
+            const nextMax = Math.min(en.patrolMax, platMax);
+            if (nextMin <= nextMax) {
+              en.patrolMin = nextMin;
+              en.patrolMax = nextMax;
+            } else {
+              const fallbackX =
+                platMin <= platMax
+                  ? Math.max(platMin, Math.min(platMax, en.x))
+                  : support.x + support.w * 0.5;
+              en.patrolMin = fallbackX;
+              en.patrolMax = fallbackX;
+            }
+          } else {
+            en.y = en.homeFloorY;
+          }
         } else {
           en.y = en.homeFloorY;
         }

@@ -182,9 +182,11 @@ export function toggleDungeonBinding(
 }
 
 export function loadSavedBindingPrefs(): DungeonBindingId[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
+  if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(BINDINGS_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) return [];
+    const raw = storage.getItem(BINDINGS_STORAGE_KEY);
     if (!raw) return [];
     return normalizeBindings(JSON.parse(raw));
   } catch {
@@ -193,9 +195,11 @@ export function loadSavedBindingPrefs(): DungeonBindingId[] {
 }
 
 export function saveBindingPrefs(bindings: readonly DungeonBindingId[]): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(BINDINGS_STORAGE_KEY, JSON.stringify(normalizeBindings(bindings)));
+    const storage = window.localStorage;
+    if (!storage) return;
+    storage.setItem(BINDINGS_STORAGE_KEY, JSON.stringify(normalizeBindings(bindings)));
   } catch {
     // Ignore storage quota errors
   }

@@ -394,11 +394,11 @@ export function loadMainStoryState(): MainStorySaveState {
     const stance = {
       truth:
         typeof rawStance.truth === 'number' && Number.isFinite(rawStance.truth)
-          ? rawStance.truth
+          ? Math.max(0, Math.floor(rawStance.truth))
           : 0,
       shelter:
         typeof rawStance.shelter === 'number' && Number.isFinite(rawStance.shelter)
-          ? rawStance.shelter
+          ? Math.max(0, Math.floor(rawStance.shelter))
           : 0,
     };
 
@@ -653,7 +653,7 @@ export function recordStoryChoiceOutcome(
     characterTrust: nextTrust,
     lastUpdatedAt: Date.now(),
   };
-  saveMainStoryState(nextState);
+  if (!saveMainStoryState(nextState)) return cur;
   return nextState;
 }
 
@@ -1062,9 +1062,19 @@ export function completeStoryNode(
   };
 
   const persisted = saveMainStoryState(nextState);
+  if (!persisted) {
+    return {
+      state: prev,
+      firstClear: false,
+      rewardCoinsGranted: 0,
+      newlyMetCast: [],
+      unlockedRegion: null,
+      nextNode: getCurrentActiveStoryNode(prev),
+    };
+  }
   let rewardCoinsGranted = 0;
   let finalState = nextState;
-  if (persisted && shouldGrantReward) {
+  if (shouldGrantReward) {
     const credit = tryAddTownHoneyCoins(node.rewardCoins, {
       skipArcadeMultiplier: true,
     });
@@ -1454,7 +1464,7 @@ export function setActiveStoryEnding(endingId: StoryEndingId): MainStorySaveStat
     activeEnding: endingId,
     lastUpdatedAt: Date.now(),
   };
-  saveMainStoryState(nextState);
+  if (!saveMainStoryState(nextState)) return cur;
   return nextState;
 }
 

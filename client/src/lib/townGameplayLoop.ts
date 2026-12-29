@@ -41,6 +41,7 @@ import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { getHallOfGodsSummary } from './hallOfGods';
 import { getPetBondBonus } from './petBonding';
 import { getAllAchievementStatuses } from './townAchievements';
+import { isRailwayUnlocked } from './anomalyTrainData';
 
 const MYSTERY_SAVE_KEYS = [
   'dongdong_lighthouse_mystery_v1',
@@ -64,14 +65,12 @@ function readMysteryClearedByKey(key: string): boolean {
 
 function readSeasideTownUnlocked(): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
-    if (window.localStorage.getItem('dongdong_seaside_unlocked_v1') === 'true') {
-      return true;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (window.localStorage.getItem('dongdong_seaside_unlocked_v1') === 'true') {
+        return true;
+      }
     }
-    const raw = window.localStorage.getItem('dongdong_anomaly_train_v1');
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { clearedTrueEnding?: unknown } | null;
-    return Boolean(parsed && typeof parsed === 'object' && parsed.clearedTrueEnding);
+    return isRailwayUnlocked();
   } catch {
     return false;
   }
@@ -770,8 +769,12 @@ function applyDailyLoopPillarOnState(
 ): void {
   const todayKey = getLoopLocalDateKey(now);
   const yesterdayKey = getYesterdayLoopDateKey(now);
+  const isFutureLoopDate =
+    typeof st.dailyLoopDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(st.dailyLoopDate) &&
+    st.dailyLoopDate > todayKey;
 
-  if (st.dailyLoopDate !== todayKey) {
+  if (st.dailyLoopDate !== todayKey && !isFutureLoopDate) {
     st.dailyLoopDate = todayKey;
     st.dailyLoopCategories = [];
     st.dailyComboClaimedTiers = [];
@@ -813,10 +816,15 @@ function computeDailyLoopSummaryFromState(
   const yesterdayKey = getYesterdayLoopDateKey(now);
 
   const isSameDay = st.dailyLoopDate === todayKey;
-  const todayPillars: DailyLoopPillarId[] = isSameDay
+  const isFutureLoopDate =
+    typeof st.dailyLoopDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(st.dailyLoopDate) &&
+    st.dailyLoopDate > todayKey;
+  const isActiveLoopDay = isSameDay || isFutureLoopDate;
+  const todayPillars: DailyLoopPillarId[] = isActiveLoopDay
     ? sanitizeDailyPillars(st.dailyLoopCategories)
     : [];
-  const claimedTiers: number[] = isSameDay
+  const claimedTiers: number[] = isActiveLoopDay
     ? sanitizeClaimedComboTiers(st.dailyComboClaimedTiers)
     : [];
 
@@ -1201,7 +1209,11 @@ export function claimDailyLoopComboBonus(
   const prevDailyLoopDate = st.dailyLoopDate;
   const prevClaimedTiers = [...(st.dailyComboClaimedTiers ?? [])];
   const todayKey = getLoopLocalDateKey(now);
-  st.dailyLoopDate = todayKey;
+  const isFutureLoopDate =
+    typeof st.dailyLoopDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(st.dailyLoopDate) &&
+    st.dailyLoopDate > todayKey;
+  st.dailyLoopDate = isFutureLoopDate ? st.dailyLoopDate : todayKey;
   st.dailyComboClaimedTiers = Array.from(
     new Set([...currentSummary.claimedTiers, tier.requiredPillars])
   ).sort((a, b) => a - b);
@@ -1529,23 +1541,30 @@ export function consumeAndResolveRunBonuses(consumeMeal = true): {
   const bonusMoveSpeedMult = perks.dungeonMoveSpeedMult;
 
   if (consumeMeal && st.equippedMealBuffId) {
-    const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === st.equippedMealBuffId);
-    if (buff) {
-      mealName = st.equippedMealRecipeName || buff.name;
-      bonusMaxHp += buff.bonusMaxHp;
-      bonusCritChance += buff.bonusCritChance;
-      bonusDamageMult *= buff.bonusDamageMult;
-      bonusShields += buff.bonusShields;
-      bonusGoldMult *= buff.bonusGoldMult;
-      bonusDashCdMult *= buff.bonusDashCdMult;
-    }
+    const pendingBuff =
+      DUNGEON_MEAL_BUFFS.find((b) => b.id === st.equippedMealBuffId) ?? null;
+    const pendingMealName = pendingBuff
+      ? st.equippedMealRecipeName || pendingBuff.name
+      : null;
+
     st.equippedMealBuffId = null;
     st.equippedMealRecipeId = null;
     st.equippedMealRecipeName = null;
     st.equippedMealFromCookedPantry = false;
-  }
 
-  if (consumeMeal) {
+    applyDailyLoopPillarOnState(st, 'dungeon');
+    const persisted = saveGameplayLoopState(st);
+
+    if (persisted && pendingBuff) {
+      mealName = pendingMealName;
+      bonusMaxHp += pendingBuff.bonusMaxHp;
+      bonusCritChance += pendingBuff.bonusCritChance;
+      bonusDamageMult *= pendingBuff.bonusDamageMult;
+      bonusShields += pendingBuff.bonusShields;
+      bonusGoldMult *= pendingBuff.bonusGoldMult;
+      bonusDashCdMult *= pendingBuff.bonusDashCdMult;
+    }
+  } else if (consumeMeal) {
     applyDailyLoopPillarOnState(st, 'dungeon');
     saveGameplayLoopState(st);
   }

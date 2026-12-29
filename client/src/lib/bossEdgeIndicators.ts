@@ -292,5 +292,7 @@ const BOSS_HAZARD_CAUSE_MAP: Readonly<
 export function describeBossHazardCause(
   hazardKind: BossLethalCauseKind
 ): { title: string; tip: string } {
-  return BOSS_HAZARD_CAUSE_MAP[hazardKind] ?? BOSS_HAZARD_CAUSE_MAP.projectile;
+  return Object.prototype.hasOwnProperty.call(BOSS_HAZARD_CAUSE_MAP, hazardKind)
+    ? BOSS_HAZARD_CAUSE_MAP[hazardKind]
+    : BOSS_HAZARD_CAUSE_MAP.projectile;
 }

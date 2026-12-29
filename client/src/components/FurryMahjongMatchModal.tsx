@@ -1713,27 +1713,27 @@ export function FurryMahjongMatchModal({
 
     const spanCols = (maxX - minX) / 2;
     const spanRows = (maxY - minY) / 2;
-    const isNarrow = boardSize.w < 500;
+    const isCompact = boardSize.w < 500 || boardSize.h < 280;
     const extrusionExtraX = 10; // includes 6px right extrusion shadow + breathing room
     const extrusionExtraY = 10;
-    const basePadX = isNarrow ? 12 + extrusionExtraX : 28;
-    const basePadY = isNarrow ? 16 + extrusionExtraY : 24;
+    const basePadX = isCompact ? 12 + extrusionExtraX : 28;
+    const basePadY = isCompact ? 12 + extrusionExtraY : 24;
 
     const computeTileW = (sx: number, sy: number) => {
       const padX = basePadX + maxZ * sx;
       const padY = basePadY + maxZ * sy;
-      const availW = Math.max(isNarrow ? 160 : 260, boardSize.w - padX);
-      const availH = Math.max(isNarrow ? 120 : 200, boardSize.h - padY);
+      const availW = Math.max(isCompact ? 160 : 260, boardSize.w - padX);
+      const availH = Math.max(80, boardSize.h - padY);
       const maxTileWByWidth = availW / spanCols;
       const maxTileWByHeight = availH / (spanRows * 1.24);
       return Math.max(
-        isNarrow ? 22 : 30,
+        isCompact ? 18 : 30,
         Math.min(86, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight)))
       );
     };
 
-    const initShiftX = isNarrow ? 3 : 5;
-    const initShiftY = isNarrow ? 4 : 6;
+    const initShiftX = isCompact ? 3 : 5;
+    const initShiftY = isCompact ? 4 : 6;
     let tileW = computeTileW(initShiftX, initShiftY);
     const layerShiftX = tileW < 36 ? 3 : 5;
     const layerShiftY = tileW < 36 ? 4 : 6;
@@ -2173,6 +2173,7 @@ export function FurryMahjongMatchModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalCardRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -2241,7 +2242,7 @@ export function FurryMahjongMatchModal({
   return (
     <div
       data-px-theme="train"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2295,11 +2296,11 @@ export function FurryMahjongMatchModal({
 
       <div
         ref={modalCardRef}
-        className="px-modal relative w-full max-w-5xl h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50"
+        className="px-modal relative w-full max-w-5xl h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Strictly Single-Line Top Header Bar */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="mahjong" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
@@ -2333,9 +2334,9 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Layout Selector + Live HUD Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:no-scrollbar [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           {/* 3 Progressive Layouts */}
-          <div className="flex flex-wrap items-center gap-1.5 max-sm:gap-1">
+          <div className="flex flex-wrap items-center gap-1.5 max-sm:gap-1 [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:!gap-1">
             {LAYOUTS.map((layout) => {
               const active = layout.id === layoutId;
               const rec = bestSave[layout.id];
@@ -2344,7 +2345,7 @@ export function FurryMahjongMatchModal({
                   key={layout.id}
                   type="button"
                   onClick={() => startNewGame(layout.id)}
-                  className={`flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition cursor-pointer max-sm:gap-1 max-sm:px-1.5 max-sm:py-1 ${
+                  className={`flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition cursor-pointer max-sm:gap-1 max-sm:px-1.5 max-sm:py-1 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 ${
                     active
                       ? `${layout.accentClass} font-black`
                       : 'border-[var(--px-ink)] bg-[#142c23] text-emerald-100 hover:border-amber-300/70 hover:bg-[#1a3a2e]'
@@ -2352,7 +2353,7 @@ export function FurryMahjongMatchModal({
                 >
                   <PixelUiIcon name={layout.icon} size={16} className="max-sm:h-3.5 max-sm:w-3.5" />
                   <div className="leading-tight">
-                    <div className="flex items-center gap-1 text-xs font-extrabold max-sm:text-[11px]">
+                    <div className="flex items-center gap-1 text-xs font-extrabold max-sm:text-[11px] [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!text-[11px]">
                       <span>{layout.name}</span>
                       <span
                         className={`px-1 text-[10px] font-bold max-sm:px-0.5 max-sm:text-[9px] ${
@@ -2365,7 +2366,7 @@ export function FurryMahjongMatchModal({
                       </span>
                     </div>
                     <div
-                      className={`flex items-center gap-0.5 text-[10px] font-semibold max-sm:hidden ${
+                      className={`flex items-center gap-0.5 text-[10px] font-semibold max-sm:hidden [@media(max-height:480px)]:!hidden ${
                         active ? 'text-slate-900/85' : 'text-amber-300/85'
                       }`}
                     >
@@ -2386,29 +2387,29 @@ export function FurryMahjongMatchModal({
           </div>
 
           {/* Live Counters */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs max-sm:gap-1 max-sm:text-[11px]">
-            <div className="px-plate max-sm:!px-1.5 max-sm:!py-0.5">
-              <span className="text-emerald-300/80 max-sm:hidden">剩余</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs max-sm:gap-1 max-sm:text-[11px] [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!text-[11px]">
+            <div className="px-plate max-sm:!px-1.5 max-sm:!py-0.5 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
+              <span className="text-emerald-300/80 max-sm:hidden [@media(max-height:480px)]:!hidden">剩余</span>
               <span className="font-mono font-black text-amber-100">
                 {remainingTilesCount}/{currentLayout.totalTiles}
               </span>
             </div>
 
             <div
-              className={`px-plate max-sm:!px-1.5 max-sm:!py-0.5 ${
+              className={`px-plate max-sm:!px-1.5 max-sm:!py-0.5 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 ${
                 availablePairs.length === 0 && remainingTilesCount > 0
                   ? 'border-rose-400 bg-rose-950 text-rose-200'
                   : ''
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 text-amber-300 max-sm:h-3 max-sm:w-3" />
-              <span className="text-emerald-200/85 max-sm:hidden">可消</span>
+              <span className="text-emerald-200/85 max-sm:hidden [@media(max-height:480px)]:!hidden">可消</span>
               <span className="font-mono font-black text-amber-200">
                 {availablePairs.length}对
               </span>
             </div>
 
-            <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#2b1a08] px-2.5 py-1 max-sm:px-1.5 max-sm:py-0.5">
+            <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#2b1a08] px-2.5 py-1 max-sm:px-1.5 max-sm:py-0.5 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
               <div
                 className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-all duration-100"
                 style={{ width: `${comboProgressPct}%` }}
@@ -2425,12 +2426,12 @@ export function FurryMahjongMatchModal({
               </div>
             </div>
 
-            <div className="px-plate font-mono text-emerald-100 max-sm:!px-1.5 max-sm:!py-0.5">
+            <div className="px-plate font-mono text-emerald-100 max-sm:!px-1.5 max-sm:!py-0.5 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
               <Clock className="h-3.5 w-3.5 text-emerald-300 max-sm:h-3 max-sm:w-3" />
               <span>{formatClock(elapsedSec)}</span>
             </div>
 
-            <div className="px-plate hidden font-mono text-amber-200 md:inline-flex">
+            <div className="px-plate hidden font-mono text-amber-200 md:inline-flex [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
               <Trophy className="h-3.5 w-3.5 text-amber-300" />
               <span>{score}</span>
             </div>
@@ -2440,7 +2441,7 @@ export function FurryMahjongMatchModal({
         {/* Main Green-Baize Mahjong Table */}
         <div
           ref={boardWrapRef}
-          className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 lg:[[data-px-fullscreen=true]_&]:p-4 select-none"
+          className="relative isolate flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 [@media(max-height:480px)]:!p-1 lg:[[data-px-fullscreen=true]_&]:p-4 select-none"
           style={{
             backgroundColor: '#133a2c',
             backgroundImage:
@@ -2663,166 +2664,16 @@ export function FurryMahjongMatchModal({
               </div>
             ))}
           </div>
-
-          {/* Deadlock Overlay */}
-          {status === 'deadlock' && (
-            <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
-              <div
-                role="region"
-                aria-label="牌局死局提示"
-                className="px-modal w-full max-w-sm p-5 text-center"
-              >
-                <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-rose-400/70 bg-rose-950">
-                  <PixelUiIcon name="warning" size={24} />
-                </div>
-                <h3 className="text-lg font-black text-rose-200">牌局陷入死局啦</h3>
-                <p className="mt-1 text-xs text-slate-300">
-                  {shufflesLeft > 0
-                    ? `剩余 ${remainingTilesCount} 张牌已形成单列叠放几何死局，无法通过洗牌解开。`
-                    : `剩余 ${remainingTilesCount} 张牌已无可用配对，且洗牌次数已用完。`}
-                  小技巧：优先消除高层与边缘长列牌更容易通关哦！
-                </p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {undoStack.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleUndo}
-                      className="px-btn px-4 py-2 text-xs"
-                    >
-                      <Undo2 className="h-3.5 w-3.5" />
-                      悔棋退一步
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => startNewGame(layoutId)}
-                    className="px-btn px-btn-accent px-4 py-2 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    再来一局
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Victory Celebration Overlay */}
-          {status === 'won' && victory && (
-            <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
-              <div
-                role="region"
-                aria-label="牌阵清空胜利结算"
-                className="px-modal w-full max-w-md p-5 text-center"
-              >
-                <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-3xl text-slate-950">
-                  <Crown className="h-8 w-8" />
-                </div>
-                <div className="px-badge inline-flex items-center gap-1.5 text-[11px]">
-                  <span className="inline-flex items-center gap-1">
-                    <PixelUiIcon name={victory.layout.icon} size={13} />
-                    <span>{victory.layout.name} · 全清达成！</span>
-                  </span>
-                  {victory.isNewBestTime && (
-                    <span className="bg-amber-300 px-1.5 text-[10px] font-black text-slate-950">
-                      新纪录!
-                    </span>
-                  )}
-                </div>
-                <h3 className="mt-2 text-xl font-black text-amber-100">
-                  雀神附体！牌阵圆满清空
-                </h3>
-
-                {/* Stats Grid */}
-                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                  <div className="px-card p-2">
-                    <div className="text-[10px] text-emerald-300/80">通关用时</div>
-                    <div className="mt-0.5 font-mono text-sm font-black text-amber-100">
-                      {formatClock(victory.elapsedSec)}
-                    </div>
-                  </div>
-                  <div className="px-card p-2">
-                    <div className="text-[10px] text-emerald-300/80">最高连击</div>
-                    <div className="mt-0.5 font-mono text-sm font-black text-orange-300">
-                      x{Math.max(1, victory.maxCombo)}
-                    </div>
-                  </div>
-                  <div className="px-card p-2">
-                    <div className="text-[10px] text-emerald-300/80">本局得分</div>
-                    <div className="mt-0.5 font-mono text-sm font-black text-amber-200">
-                      {victory.score}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Honey Coin Reward Breakdown */}
-                <div className="mt-3 border-2 border-amber-300/60 bg-[#2b1a08] px-3.5 py-2.5 text-xs">
-                  <div className="flex items-center justify-between text-amber-100/90">
-                    <span>通关基础奖励</span>
-                    <span className="inline-flex items-center gap-1 font-mono font-bold">
-                      <span>+{victory.baseCoins}</span>
-                      <PixelUiIcon name="honey" size={12} />
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-emerald-200/90">
-                    <span>速通奖励</span>
-                    <span className="inline-flex items-center gap-1 font-mono font-bold">
-                      <span>+{victory.speedBonusCoins}</span>
-                      <PixelUiIcon name="honey" size={12} />
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-orange-200/90">
-                    <span>连击倍率奖励</span>
-                    <span className="inline-flex items-center gap-1 font-mono font-bold">
-                      <span>+{victory.comboBonusCoins}</span>
-                      <PixelUiIcon name="honey" size={12} />
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-amber-300/30 pt-2 text-sm font-black text-amber-200">
-                    <span>
-                      {victory.coinSaveFailed ? '存档写入失败（未入账）' : '总计入账蜜罐币'}
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-base text-yellow-300">
-                      <span>{victory.coinSaveFailed ? '+0' : `+${victory.totalCoins}`}</span>
-                      <PixelUiIcon name="honey" size={14} />
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => startNewGame(layoutId)}
-                    className="px-btn px-btn-accent px-4 py-2 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    再玩本关
-                  </button>
-                  {layoutId !== 'palace' && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        startNewGame(layoutId === 'sakura' ? 'market' : 'palace')
-                      }
-                      className="px-btn px-4 py-2 text-xs"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      挑战下一关
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Bottom Action & Rule Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2.5">
-          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:gap-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-3 py-1.5 max-sm:gap-1 max-sm:px-2 max-sm:py-1 [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:no-scrollbar [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2.5">
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:gap-1 [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:!gap-1">
             <button
               type="button"
               onClick={handleHint}
               disabled={status !== 'playing'}
-              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] disabled:cursor-not-allowed disabled:opacity-45"
+              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px] disabled:cursor-not-allowed disabled:opacity-45"
               title="智能高亮一对可消牌 (快捷键 H)"
             >
               <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
@@ -2836,7 +2687,7 @@ export function FurryMahjongMatchModal({
               type="button"
               onClick={handleShuffle}
               disabled={(status !== 'playing' && status !== 'deadlock') || shufflesLeft <= 0}
-              className={`px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px] disabled:cursor-not-allowed disabled:opacity-45 ${
                 isDeadlockWithShuffle ? 'px-btn-accent' : ''
               }`}
               title="保证有解地重新洗牌剩余牌面 (快捷键 S)"
@@ -2852,7 +2703,7 @@ export function FurryMahjongMatchModal({
               type="button"
               onClick={handleUndo}
               disabled={(status !== 'playing' && status !== 'deadlock') || undoStack.length === 0}
-              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] disabled:cursor-not-allowed disabled:opacity-45"
+              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px] disabled:cursor-not-allowed disabled:opacity-45"
               title="撤销上一步消除 (快捷键 Z)"
             >
               <Undo2 className="h-3.5 w-3.5" />
@@ -2865,7 +2716,7 @@ export function FurryMahjongMatchModal({
             <button
               type="button"
               onClick={() => startNewGame(layoutId)}
-              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px]"
+              className="px-btn text-xs max-sm:px-2 max-sm:py-1 max-sm:text-[11px] [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:whitespace-nowrap [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
               title="重新发牌 (快捷键 R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -2873,7 +2724,7 @@ export function FurryMahjongMatchModal({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-emerald-200/75 max-sm:hidden">
+          <div className="flex items-center gap-2 text-[11px] text-emerald-200/75 max-sm:hidden [@media(max-height:480px)]:!hidden">
             <span className="inline-block h-2.5 w-2.5 border border-amber-200 bg-[#fffdf7]" />
             <span>亮色牌 = 可选（无压顶且左或右空出）</span>
             <span className="hidden text-emerald-300/50 md:inline">|</span>
@@ -2883,6 +2734,156 @@ export function FurryMahjongMatchModal({
             </span>
           </div>
         </div>
+
+        {/* Deadlock Overlay (hoisted to modalCardRef so short viewports never clip) */}
+        {status === 'deadlock' && (
+          <div className="absolute inset-0 z-30 flex items-start sm:items-center justify-center overflow-y-auto bg-[#0b0a16]/88 p-2">
+            <div
+              role="region"
+              aria-label="牌局死局提示"
+              className="px-modal my-auto w-full max-w-sm p-5 text-center [@media(max-height:480px)]:!p-3"
+            >
+              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-rose-400/70 bg-rose-950 [@media(max-height:480px)]:!mb-1.5 [@media(max-height:480px)]:!h-9 [@media(max-height:480px)]:!w-9">
+                <PixelUiIcon name="warning" size={24} />
+              </div>
+              <h3 className="text-lg font-black text-rose-200 [@media(max-height:480px)]:!text-base">牌局陷入死局啦</h3>
+              <p className="mt-1 text-xs text-slate-300">
+                {shufflesLeft > 0
+                  ? `剩余 ${remainingTilesCount} 张牌已形成单列叠放几何死局，无法通过洗牌解开。`
+                  : `剩余 ${remainingTilesCount} 张牌已无可用配对，且洗牌次数已用完。`}
+                小技巧：优先消除高层与边缘长列牌更容易通关哦！
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2 [@media(max-height:480px)]:!mt-2.5">
+                {undoStack.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleUndo}
+                    className="px-btn px-4 py-2 text-xs [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-1"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                    悔棋退一步
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => startNewGame(layoutId)}
+                  className="px-btn px-btn-accent px-4 py-2 text-xs [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-1"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  再来一局
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Victory Celebration Overlay (hoisted to modalCardRef so short viewports never clip) */}
+        {status === 'won' && victory && (
+          <div className="absolute inset-0 z-30 flex items-start sm:items-center justify-center overflow-y-auto bg-[#0b0a16]/88 p-2">
+            <div
+              role="region"
+              aria-label="牌阵清空胜利结算"
+              className="px-modal my-auto w-full max-w-md p-5 text-center [@media(max-height:480px)]:!p-3"
+            >
+              <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-3xl text-slate-950 [@media(max-height:480px)]:!hidden">
+                <Crown className="h-8 w-8" />
+              </div>
+              <div className="px-badge inline-flex items-center gap-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name={victory.layout.icon} size={13} />
+                  <span>{victory.layout.name} · 全清达成！</span>
+                </span>
+                {victory.isNewBestTime && (
+                  <span className="bg-amber-300 px-1.5 text-[10px] font-black text-slate-950">
+                    新纪录!
+                  </span>
+                )}
+              </div>
+              <h3 className="mt-2 text-xl font-black text-amber-100 [@media(max-height:480px)]:!mt-1 [@media(max-height:480px)]:!text-base">
+                雀神附体！牌阵圆满清空
+              </h3>
+
+              {/* Stats Grid */}
+              <div className="mt-3 grid grid-cols-3 gap-2 text-xs [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:!gap-1.5">
+                <div className="px-card p-2 [@media(max-height:480px)]:!p-1">
+                  <div className="text-[10px] text-emerald-300/80">通关用时</div>
+                  <div className="mt-0.5 font-mono text-sm font-black text-amber-100">
+                    {formatClock(victory.elapsedSec)}
+                  </div>
+                </div>
+                <div className="px-card p-2 [@media(max-height:480px)]:!p-1">
+                  <div className="text-[10px] text-emerald-300/80">最高连击</div>
+                  <div className="mt-0.5 font-mono text-sm font-black text-orange-300">
+                    x{Math.max(1, victory.maxCombo)}
+                  </div>
+                </div>
+                <div className="px-card p-2 [@media(max-height:480px)]:!p-1">
+                  <div className="text-[10px] text-emerald-300/80">本局得分</div>
+                  <div className="mt-0.5 font-mono text-sm font-black text-amber-200">
+                    {victory.score}
+                  </div>
+                </div>
+              </div>
+
+              {/* Honey Coin Reward Breakdown */}
+              <div className="mt-3 border-2 border-amber-300/60 bg-[#2b1a08] px-3.5 py-2.5 text-xs [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1.5">
+                <div className="flex items-center justify-between text-amber-100/90">
+                  <span>通关基础奖励</span>
+                  <span className="inline-flex items-center gap-1 font-mono font-bold">
+                    <span>+{victory.baseCoins}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center justify-between text-emerald-200/90 [@media(max-height:480px)]:!mt-0.5">
+                  <span>速通奖励</span>
+                  <span className="inline-flex items-center gap-1 font-mono font-bold">
+                    <span>+{victory.speedBonusCoins}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center justify-between text-orange-200/90 [@media(max-height:480px)]:!mt-0.5">
+                  <span>连击倍率奖励</span>
+                  <span className="inline-flex items-center gap-1 font-mono font-bold">
+                    <span>+{victory.comboBonusCoins}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between border-t border-amber-300/30 pt-2 text-sm font-black text-amber-200 [@media(max-height:480px)]:!mt-1 [@media(max-height:480px)]:!pt-1">
+                  <span>
+                    {victory.coinSaveFailed ? '存档写入失败（未入账）' : '总计入账蜜罐币'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-mono text-base text-yellow-300">
+                    <span>{victory.coinSaveFailed ? '+0' : `+${victory.totalCoins}`}</span>
+                    <PixelUiIcon name="honey" size={14} />
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap justify-center gap-2 [@media(max-height:480px)]:!mt-2">
+                <button
+                  type="button"
+                  onClick={() => startNewGame(layoutId)}
+                  className="px-btn px-btn-accent px-4 py-2 text-xs [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-1"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  再玩本关
+                </button>
+                {layoutId !== 'palace' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startNewGame(layoutId === 'sakura' ? 'market' : 'palace')
+                    }
+                    className="px-btn px-4 py-2 text-xs [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-1"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    挑战下一关
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

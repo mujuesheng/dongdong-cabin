@@ -944,7 +944,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -970,11 +970,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       {/* Handcrafted 16-bit Pixel RPG Modal Shell */}
       <div
         ref={modalRef}
-        className="px-modal group/modal h-[min(95dvh,740px)] max-h-full w-full max-w-5xl"
+        className="px-modal group/modal h-[min(95dvh,740px)] max-h-full w-full max-w-5xl [@media(max-height:480px)]:h-full"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Line Pixel Wooden Header */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5 px-3 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5 px-3 sm:px-4 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="mail" size={16} />
@@ -1032,7 +1032,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
         {/* Inner Warm Corkboard Two-Column Workspace (1280x610 zero-scroll balanced + Fullscreen 3-col) */}
         <div
-          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-3 lg:overflow-hidden group-data-[px-fullscreen=true]/modal:p-4"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-3 lg:overflow-hidden [@media(max-height:480px)]:!p-2 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden group-data-[px-fullscreen=true]/modal:p-4"
           style={{
             backgroundColor: '#c99359',
             backgroundImage:
@@ -1042,12 +1042,12 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
             boxShadow: 'inset 0 4px 0 rgba(42, 23, 11, 0.35)',
           }}
         >
-          <div className="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[336px_minmax(0,1fr)] group-data-[px-fullscreen=true]/modal:gap-4 group-data-[px-fullscreen=true]/modal:lg:grid-cols-[364px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[336px_minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[348px_minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 group-data-[px-fullscreen=true]/modal:gap-4 group-data-[px-fullscreen=true]/modal:lg:grid-cols-[364px_minmax(0,1fr)]">
             {/* ==================== Left Column: Compact Postcard Composer ==================== */}
-            <div className="pt-2 lg:min-h-0 lg:overflow-y-auto lg:pt-2.5 lg:pr-1">
+            <div className="pt-2 lg:min-h-0 lg:overflow-y-auto lg:pt-2.5 lg:pr-1 [@media(max-height:480px)]:pt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-1">
               <form
                 onSubmit={handleSubmit}
-                className="relative border-[3px] p-3"
+                className="relative border-[3px] p-3 [@media(max-height:480px)]:p-2"
                 style={{
                   backgroundColor: activePaper.cardBg,
                   borderColor: '#2a170b',
@@ -1066,7 +1066,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
                 {/* Composer Identity & Stamp Preview Row */}
                 <div
-                  className="mb-2.5 flex items-center justify-between gap-2 border-b-2 border-dashed pb-2"
+                  className="mb-2.5 flex items-center justify-between gap-2 border-b-2 border-dashed pb-2 [@media(max-height:480px)]:mb-1.5 [@media(max-height:480px)]:pb-1.5"
                   style={{ borderColor: activePaper.headerBorder }}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -1107,7 +1107,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
                   {/* Perforated Postage Stamp Preview */}
                   <div
-                    className="flex h-10 w-10 shrink-0 flex-col items-center justify-center border-2 border-dashed"
+                    className="flex h-10 w-10 shrink-0 flex-col items-center justify-center border-2 border-dashed [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8"
                     style={{
                       backgroundColor: activePaper.stampBg,
                       borderColor: activePaper.stampBorder,
@@ -1125,7 +1125,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 </div>
 
                 {/* Character Species + Equipped Passport Title Tag Badges */}
-                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                <div className="mb-2.5 flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:hidden">
                   <span
                     className="inline-flex max-w-full items-center gap-1 truncate border px-1.5 py-0.5 text-[10px] font-black"
                     style={{
@@ -1151,83 +1151,85 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                   </span>
                 </div>
 
-                {/* 4 Pastel Paper Theme Options */}
-                <div className="mb-2">
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-black">
-                    <span style={{ color: activePaper.subTextColor }}>选择信纸</span>
-                    <span style={{ color: activePaper.textColor }}>✦ {activePaper.label}</span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1">
-                    {PAPER_THEMES.map((paper) => {
-                      const selected = paper.id === cardColor;
-                      return (
-                        <button
-                          key={paper.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setCardColor(paper.id);
-                          }}
-                          className={`flex cursor-pointer items-center justify-center gap-1 border-2 px-1.5 py-1 text-[11px] font-black transition-transform active:translate-y-0.5 ${
-                            selected ? '-translate-y-0.5' : 'opacity-85 hover:opacity-100'
-                          }`}
-                          style={{
-                            backgroundColor: paper.swatch,
-                            borderColor: selected ? '#2a170b' : paper.cardBorder,
-                            color: paper.textColor,
-                            boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
-                          }}
-                        >
-                          <span
-                            className="inline-block h-2 w-2 shrink-0 border"
-                            style={{
-                              backgroundColor: paper.headerBorder,
-                              borderColor: '#2a170b',
+                {/* 4 Pastel Paper Theme Options + 6 Mood Stickers (2-col on short landscape) */}
+                <div className="[@media(max-height:480px)]:mb-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5">
+                  <div className="mb-2 [@media(max-height:480px)_and_(min-width:640px)]:mb-0">
+                    <div className="mb-1 flex items-center justify-between text-[10px] font-black">
+                      <span style={{ color: activePaper.subTextColor }}>选择信纸</span>
+                      <span style={{ color: activePaper.textColor }}>✦ {activePaper.label}</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1 [@media(max-height:480px)]:gap-0.5">
+                      {PAPER_THEMES.map((paper) => {
+                        const selected = paper.id === cardColor;
+                        return (
+                          <button
+                            key={paper.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setCardColor(paper.id);
                             }}
-                          />
-                          <span>{paper.shortLabel}</span>
-                        </button>
-                      );
-                    })}
+                            className={`flex cursor-pointer items-center justify-center gap-1 border-2 px-1.5 py-1 text-[11px] font-black transition-transform active:translate-y-0.5 [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
+                              selected ? '-translate-y-0.5' : 'opacity-85 hover:opacity-100'
+                            }`}
+                            style={{
+                              backgroundColor: paper.swatch,
+                              borderColor: selected ? '#2a170b' : paper.cardBorder,
+                              color: paper.textColor,
+                              boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
+                            }}
+                          >
+                            <span
+                              className="inline-block h-2 w-2 shrink-0 border [@media(max-height:480px)]:hidden"
+                              style={{
+                                backgroundColor: paper.headerBorder,
+                                borderColor: '#2a170b',
+                              }}
+                            />
+                            <span>{paper.shortLabel}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
 
-                {/* 6 Crisp Pixel Mood Stickers */}
-                <div className="mb-2.5">
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-black">
-                    <span style={{ color: activePaper.subTextColor }}>邮票贴纸</span>
-                    <span style={{ color: activePaper.textColor }}>
-                      {activeSticker.glyph} {activeSticker.label}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-6 gap-1">
-                    {MOOD_STICKERS.map((st) => {
-                      const selected = st.id === moodStickerId;
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          title={st.label}
-                          aria-label={`选择贴纸：${st.label}`}
-                          aria-pressed={selected}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setMoodStickerId(st.id);
-                          }}
-                          className={`flex h-7 cursor-pointer items-center justify-center border-2 transition-transform active:translate-y-0.5 ${
-                            selected ? '-translate-y-0.5' : 'bg-white/75 hover:bg-white'
-                          }`}
-                          style={{
-                            backgroundColor: selected ? activePaper.stampBg : undefined,
-                            borderColor: selected ? '#2a170b' : activePaper.stampBorder,
-                            boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
-                          }}
-                        >
-                          <PixelUiIcon name={st.icon} size={15} />
-                        </button>
-                      );
-                    })}
+                  {/* 6 Crisp Pixel Mood Stickers */}
+                  <div className="mb-2.5 [@media(max-height:480px)_and_(min-width:640px)]:mb-0">
+                    <div className="mb-1 flex items-center justify-between text-[10px] font-black">
+                      <span style={{ color: activePaper.subTextColor }}>邮票贴纸</span>
+                      <span style={{ color: activePaper.textColor }}>
+                        {activeSticker.glyph} {activeSticker.label}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1 [@media(max-height:480px)]:gap-0.5">
+                      {MOOD_STICKERS.map((st) => {
+                        const selected = st.id === moodStickerId;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            title={st.label}
+                            aria-label={`选择贴纸：${st.label}`}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setMoodStickerId(st.id);
+                            }}
+                            className={`flex h-7 cursor-pointer items-center justify-center border-2 transition-transform active:translate-y-0.5 [@media(max-height:480px)]:h-6 ${
+                              selected ? '-translate-y-0.5' : 'bg-white/75 hover:bg-white'
+                            }`}
+                            style={{
+                              backgroundColor: selected ? activePaper.stampBg : undefined,
+                              borderColor: selected ? '#2a170b' : activePaper.stampBorder,
+                              boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
+                            }}
+                          >
+                            <PixelUiIcon name={st.icon} size={15} />
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -1249,7 +1251,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                         ? '写下你的来访感言、心情小记、钓鱼战绩或好友码～'
                         : '写下你的来访感言、心情小记、钓鱼战绩或好友码～（Ctrl+Enter 快捷钉上墙）'
                     }
-                    className="w-full resize-none border-2 border-[#2a170b] bg-white/90 px-2.5 py-1.5 text-[13px] leading-6 focus-visible:outline-2 focus-visible:outline-[#f59e0b] focus:border-[#b47822] focus:bg-white"
+                    className="w-full resize-none border-2 border-[#2a170b] bg-white/90 px-2.5 py-1.5 text-[13px] leading-6 focus-visible:outline-2 focus-visible:outline-[#f59e0b] focus:border-[#b47822] focus:bg-white [@media(max-height:480px)]:h-[52px] [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs [@media(max-height:480px)]:leading-5"
                     style={{
                       color: activePaper.textColor,
                       backgroundImage: `repeating-linear-gradient(transparent, transparent 23px, ${activePaper.ruleColor} 24px)`,
@@ -1258,7 +1260,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 </div>
 
                 {/* Error + Submit Footer */}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 [@media(max-height:480px)]:mt-1.5">
                   <span
                     className={`font-mono text-[11px] font-black tabular-nums ${
                       charCount > 200 ? 'text-rose-700' : ''
@@ -1299,7 +1301,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
             {/* ==================== Right Column: Filter Tag Badges + Postcard Wall ==================== */}
             <div className="flex min-h-0 flex-col">
               {/* Filter & Sort Tag Bar */}
-              <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-1.5">
+              <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)]:mb-1.5">
                 <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
@@ -1392,7 +1394,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               </div>
 
               {/* Scrollable Postcard Gallery */}
-              <div className="min-h-0 flex-1 pt-3.5 lg:overflow-y-auto lg:pr-2">
+              <div className="min-h-0 flex-1 pt-3.5 lg:overflow-y-auto lg:pr-2 [@media(max-height:480px)]:pt-2 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-1.5">
                 {loading && entries.length === 0 ? (
                   <div className="px-card flex flex-col items-center justify-center py-10 text-[var(--px-muted)]">
                     <PixelUiIcon name="clock" size={24} className="mb-2 animate-pulse" />

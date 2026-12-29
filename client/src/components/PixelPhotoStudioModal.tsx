@@ -1697,7 +1697,7 @@ export function PixelPhotoStudioModal({
     const updateSize = () => {
       const sw = el.clientWidth;
       const sh = el.clientHeight;
-      if (sw < 80 || sh < 80) return;
+      if (sw < 40 || sh < 40) return;
       let w = sw;
       let h = w / aspect;
       if (h > sh) {
@@ -2156,7 +2156,7 @@ export function PixelPhotoStudioModal({
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:460px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:460px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:460px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:460px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2181,7 +2181,7 @@ export function PixelPhotoStudioModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
+        className="px-modal h-[min(95dvh,760px)] max-h-full w-full max-w-5xl"
       >
         {/* ==================== Cozy Camera Studio Header (strictly single-line) ==================== */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:460px)]:py-1">
@@ -2263,7 +2263,7 @@ export function PixelPhotoStudioModal({
                 soundEngine.playClick();
                 setActiveTab('studio');
               }}
-              className="px-tab"
+              className="px-tab [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5"
             >
               <PixelUiIcon name="camera" size={14} />
               <span>刚拍的留念</span>
@@ -2278,7 +2278,7 @@ export function PixelPhotoStudioModal({
                 soundEngine.playClick();
                 setActiveTab('album');
               }}
-              className="px-tab"
+              className="px-tab [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5"
             >
               <PixelUiIcon name="decor" size={14} />
               <span className="tabular-nums">
@@ -2384,7 +2384,7 @@ export function PixelPhotoStudioModal({
                 </div>
 
                 {!snapshotDataUrl && (
-                  <div className="px-card shrink-0 px-3 py-1.5 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10.5px]">
+                  <div className="px-card shrink-0 px-3 py-1.5 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2 [@media(max-height:460px)]:hidden">
                     <span className="inline-flex items-center gap-1.5">
                       <PixelUiIcon name="guide" size={14} />
                       <span>当前为预览示意画布。在小镇场景点击相机快门即可即时抓拍实景！</span>
@@ -2409,7 +2409,7 @@ export function PixelPhotoStudioModal({
                   <button
                     type="button"
                     onClick={handleSaveToAlbum}
-                    className="px-btn px-btn-accent !py-2.5 !text-sm [@media(max-height:460px)]:!py-1.5 [@media(max-height:460px)]:!text-xs"
+                    className="px-btn px-btn-accent !py-2.5 !text-sm [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5 [@media(max-height:460px)]:!text-xs"
                   >
                     {isSavedCurrent ? (
                       <>
@@ -2427,7 +2427,7 @@ export function PixelPhotoStudioModal({
                   <button
                     type="button"
                     onClick={handleDownloadCurrentPng}
-                    className="px-btn !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white [@media(max-height:460px)]:!py-1.5 [@media(max-height:460px)]:!text-xs"
+                    className="px-btn !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!py-0.5 [@media(max-height:460px)]:!text-xs"
                   >
                     <Download className="w-4 h-4" />
                     <span>下载高清 PNG 留念</span>

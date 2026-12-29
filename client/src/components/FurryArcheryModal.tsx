@@ -1840,17 +1840,20 @@ export function FurryArcheryModal({
     syncHudFromEngine(st);
   }, [playSfx, pushParticles, syncHudFromEngine]);
 
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
+
   const startFreshMatch = useCallback(() => {
     const fresh = createInitialEngine();
     fresh.previousBest = loadBestRecord().bestScore;
     fresh.phase = 'playing';
     keysRef.current = { up: false, down: false, space: false };
     engineRef.current = fresh;
+    pausedFrameDrawnRef.current = false;
     playSfx(() => soundEngine.playDoorOpen());
     syncHudFromEngine(fresh);
+    wakeLoopRef.current?.();
   }, [playSfx, syncHudFromEngine]);
-
-  const pausedFrameDrawnRef = useRef<boolean>(false);
 
   const togglePause = useCallback(() => {
     const st = engineRef.current;
@@ -1867,6 +1870,7 @@ export function FurryArcheryModal({
       st.phase = 'playing';
       playSfx(() => soundEngine.playClick());
       syncHudFromEngine(st);
+      wakeLoopRef.current?.();
     }
   }, [playSfx, syncHudFromEngine]);
 
@@ -1894,8 +1898,10 @@ export function FurryArcheryModal({
     st.roundIndex = nextIdx;
     spawnRoundEntities(st, nextIdx);
     st.phase = 'playing';
+    pausedFrameDrawnRef.current = false;
     playSfx(() => soundEngine.playDoorOpen());
     syncHudFromEngine(st);
+    wakeLoopRef.current?.();
   }, [playSfx, syncHudFromEngine]);
 
   // Reset cleanly whenever modal opens or save slot changes
@@ -1909,8 +1915,10 @@ export function FurryArcheryModal({
       activePointerIdRef.current = null;
       const fresh = createInitialEngine();
       engineRef.current = fresh;
+      pausedFrameDrawnRef.current = false;
       setBest(loadBestRecord());
       syncHudFromEngine(fresh);
+      wakeLoopRef.current?.();
     };
     resetForActiveSlot();
     window.addEventListener('furrytown:save-slot-changed', resetForActiveSlot);
@@ -1931,6 +1939,7 @@ export function FurryArcheryModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.defaultPrevented) return;
         if (e.repeat) {
           e.preventDefault();
@@ -2132,11 +2141,15 @@ export function FurryArcheryModal({
     let rafId = 0;
     let lastTs = performance.now();
     let hudAccum = 0;
+    let disposed = false;
     pausedFrameDrawnRef.current = false;
-    const handleResize = () => {
-      pausedFrameDrawnRef.current = false;
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
-    window.addEventListener('resize', handleResize);
 
     const finishMatch = (st: EngineState) => {
       const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
@@ -2179,13 +2192,14 @@ export function FurryArcheryModal({
     };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const st = engineRef.current;
       const roundCfg = ROUNDS[clamp(st.roundIndex, 0, ROUNDS.length - 1)];
 
       if (st.phase === 'paused') {
         lastTs = now;
         if (pausedFrameDrawnRef.current) {
-          rafId = window.requestAnimationFrame(tick);
           return;
         }
         pausedFrameDrawnRef.current = true;
@@ -2892,13 +2906,49 @@ export function FurryArcheryModal({
         }
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      if (!disposed && !document.hidden && engineRef.current.phase !== 'paused') {
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (disposed || document.hidden) return;
+      if (engineRef.current.phase === 'paused') {
+        pausedFrameDrawnRef.current = false;
+      }
+      if (rafId === 0) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    wakeLoopRef.current = startLoop;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    const handleResize = () => {
+      pausedFrameDrawnRef.current = false;
+      startLoop();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('resize', handleResize);
+    if (!document.hidden) {
+      startLoop();
+    }
+
     return () => {
+      disposed = true;
+      wakeLoopRef.current = null;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
-      window.cancelAnimationFrame(rafId);
+      stopLoop();
     };
   }, [open, character, playSfx, pushParticles, pushPopup, pushVfx, syncHudFromEngine]);
 
@@ -3002,7 +3052,7 @@ export function FurryArcheryModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素箭术标靶大赛"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3022,10 +3072,10 @@ export function FurryArcheryModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-nowrap gap-1 px-2 py-1.5 sm:gap-2 sm:px-3.5 sm:py-2">
+        <div className="px-modal-head flex-nowrap gap-1 px-2 py-1.5 sm:gap-2 sm:px-3.5 sm:py-2 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <PixelArcadeCartridgeIcon id="archery" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
             <h2 className="truncate whitespace-nowrap text-[12.5px] font-black max-sm:!tracking-normal text-amber-200 sm:text-base sm:tracking-wide">
@@ -3129,13 +3179,13 @@ export function FurryArcheryModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4 [@media(max-height:480px)]:!p-2">
                   <div className="m-auto flex w-full max-w-md flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="archery" size={32} className="mb-0.5 sm:mb-1" />
-                  <h3 className="mt-0.5 text-lg font-black text-amber-200 sm:mt-1.5 sm:text-xl">
+                  <PixelArcadeCartridgeIcon id="archery" size={32} className="mb-0.5 sm:mb-1 [@media(max-height:480px)]:!hidden" />
+                  <h3 className="mt-0.5 text-lg font-black text-amber-200 sm:mt-1.5 sm:text-xl [@media(max-height:480px)]:!mt-0 [@media(max-height:480px)]:!text-base [@media(max-height:480px)]:!leading-tight">
                     福瑞星穹箭术标靶大赛
                   </h3>
-                  <p className="mt-1 max-w-md text-[11px] leading-snug text-slate-200 sm:text-xs sm:leading-relaxed">
+                  <p className="mt-1 max-w-md text-[11px] leading-snug text-slate-200 sm:text-xs sm:leading-relaxed [@media(max-height:480px)]:!mt-0.5 [@media(max-height:480px)]:!text-[11px] [@media(max-height:480px)]:!leading-snug">
                     <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                       移动鼠标瞄准方向，<strong className="text-amber-300">长按左键或空格</strong>蓄力拉弓、松开射出！
                     </span>
@@ -3144,36 +3194,36 @@ export function FurryArcheryModal({
                     </span>
                     留意风向标与抛物线预览，挑战 5 轮风力靶场与十环连击！
                   </p>
-                  <div className="mt-2 grid w-full max-w-md grid-cols-3 gap-1 text-[10px] sm:mt-3 sm:gap-2 sm:text-[11px]">
-                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
+                  <div className="mt-2 grid w-full max-w-md grid-cols-3 gap-1 text-[10px] sm:mt-3 sm:gap-2 sm:text-[11px] [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!text-[10px]">
+                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
                       <div className="inline-flex items-center justify-center gap-1 font-black text-amber-200">
                         <PixelUiIcon name="bow" size={12} />
                         <span>正中十环</span>
                       </div>
-                      <div className="text-slate-300">+100 · 连中×2.0</div>
+                      <div className="text-slate-300 [@media(max-height:480px)]:!leading-tight">+100 · 连中×2.0</div>
                     </div>
-                    <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
+                    <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
                       <div className="inline-flex items-center justify-center gap-1 font-black text-sky-200">
                         <PixelUiIcon name="firework" size={12} />
                         <span>穿刺彩蛋</span>
                       </div>
-                      <div className="inline-flex items-center justify-center gap-0.5 text-slate-300">
+                      <div className="inline-flex items-center justify-center gap-0.5 text-slate-300 [@media(max-height:480px)]:!leading-tight">
                         <span>苹果 / 蜜罐 +5</span>
                         <PixelUiIcon name="honey" size={11} />
                       </div>
                     </div>
-                    <div className="border-2 border-purple-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
+                    <div className="border-2 border-purple-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5">
                       <div className="inline-flex items-center justify-center gap-1 font-black text-purple-200">
                         <PixelUiIcon name="crown" size={12} />
                         <span>星穹王靶</span>
                       </div>
-                      <div className="text-slate-300">8字轨 ×1.5 分</div>
+                      <div className="text-slate-300 [@media(max-height:480px)]:!leading-tight">8字轨 ×1.5 分</div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={startFreshMatch}
-                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm"
+                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm [@media(max-height:480px)]:!mt-2 [@media(max-height:480px)]:!min-h-[30px] [@media(max-height:480px)]:!px-4 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:!text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>拉弓开赛！（5轮 × 6箭）</span>
@@ -3516,7 +3566,7 @@ export function FurryArcheryModal({
         </div>
 
         {/* Footer Hint Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)] [@media(max-height:480px)]:!hidden">
           <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             操作：<strong className="text-slate-200">鼠标瞄准</strong> ·{' '}
             <strong className="text-amber-300">按住左键 / Space</strong> 蓄力拉弓松手即射 ·{' '}
