@@ -609,6 +609,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const stoveSectionRef = useRef<HTMLDivElement | null>(null);
+  const pantrySectionRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<KitchenPhase>('idle');
   const lockedGradeRef = useRef<CookGrade | null>(null);
@@ -1778,7 +1779,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         {/* Main 2-Column Kitchen Body (independent scroll on lg so 1280x610 has zero overflow; expands in fullscreen) */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2 lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-2 lg:overflow-hidden sm:p-2 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-12 [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* LEFT: 12-Recipe Illustrated Cookbook + Pinned Cooked Dish Pantry */}
-          <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-1 lg:col-span-7 lg:min-h-0 lg:shrink lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:order-2 [@media(max-height:480px)_and_(min-width:640px)]:col-span-7 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-1 lg:col-span-7 lg:min-h-0 lg:shrink lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:order-2 [@media(max-height:480px)_and_(min-width:640px)]:col-span-7 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:!overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [[data-px-fullscreen=true]_&]:gap-3">
             {/* Cookbook Filter Row */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
@@ -1786,6 +1787,19 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 <span className="tabular-nums">
                   暖炉料理图鉴 ({filteredRecipes.length}/{COOKING_RECIPES.length})
                 </span>
+                <button
+                  type="button"
+                  data-kitchen-control="true"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    pantrySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  title="快速定位到底部便当食橱（装备地牢便当或赠给亲友）"
+                  className="px-btn hidden items-center gap-1 !border-[#4c1d95] !bg-[#ede9fe] !bg-none !px-1.5 !py-0.5 !text-[10px] !text-[#4c1d95] [@media(max-height:480px)_and_(min-width:640px)]:inline-flex"
+                >
+                  <PixelUiIcon name="chest" size={11} />
+                  <span className="tabular-nums">便当 ×{totalPantryCount}</span>
+                </button>
               </div>
 
               <div
@@ -1951,7 +1965,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Scrollable Recipe Grid */}
-            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 pr-0.5 sm:grid-cols-2 lg:max-h-none lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 pr-0.5 sm:grid-cols-2 lg:max-h-none lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:!flex-none [@media(max-height:480px)_and_(min-width:640px)]:!overflow-visible [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
               {filteredRecipes.length === 0 ? (
                 <div className="px-card col-span-full flex flex-col items-center justify-center gap-2 p-5 text-center">
                   <div className="text-xs font-black text-[#3b210e]">
@@ -2007,7 +2021,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       soundEngine.playClick();
                       setSelectedRecipeId(recipe.id);
                     }}
-                    className={`px-card group flex flex-col p-2 text-left transition-transform ${
+                    className={`px-card group flex flex-col p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 text-left transition-transform ${
                       isSelected
                         ? '!bg-[#fef0b8] ring-2 ring-[#e7a93b]'
                         : 'hover:brightness-105'
@@ -2153,7 +2167,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Pinned Compact Cooked Dish Pantry (Always visible: 设为地牢便当 + 赠给亲友) */}
-            <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-3">
+            <div
+              ref={pantrySectionRef}
+              className="px-card shrink-0 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-3"
+            >
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#d4a36a] pb-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                   <PixelUiIcon name="chest" size={14} />

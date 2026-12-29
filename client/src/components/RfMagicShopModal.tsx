@@ -292,6 +292,51 @@ export function stopMagicShopBardBgm(): void {
   broadcastBardStatus();
 }
 
+function safePlayBardAudio(audio: HTMLAudioElement, onRejected?: () => void): void {
+  const playPromise = audio.play();
+  if (playPromise && typeof playPromise.then === 'function') {
+    playPromise
+      .then(() => {
+        if (activeBardAudio !== audio) {
+          try {
+            audio.pause();
+            audio.currentTime = 0;
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        if (
+          activeBardMuted ||
+          worldBgmEngine.hasExternalMuteOtherThan('rf_bard') ||
+          audio.volume <= 0.001
+        ) {
+          try {
+            audio.pause();
+          } catch {
+            // ignore
+          }
+          broadcastBardStatus();
+          return;
+        }
+        if (typeof document !== 'undefined' && document.hidden) {
+          try {
+            audio.pause();
+          } catch {
+            // ignore
+          }
+          bardPausedByVisibility = true;
+          broadcastBardStatus();
+          return;
+        }
+        broadcastBardStatus();
+      })
+      .catch(() => {
+        if (onRejected) onRejected();
+      });
+  }
+}
+
 export function setMagicShopBardMuted(muted: boolean): void {
   activeBardMuted = muted;
   if (activeBardAudio) {
@@ -306,12 +351,7 @@ export function setMagicShopBardMuted(muted: boolean): void {
       activeBardAudio.paused &&
       !(typeof document !== 'undefined' && document.hidden)
     ) {
-      activeBardAudio
-        .play()
-        .then(() => {
-          broadcastBardStatus();
-        })
-        .catch(() => {});
+      safePlayBardAudio(activeBardAudio);
     } else if (shouldSilence && !activeBardAudio.paused) {
       activeBardAudio.pause();
     }
@@ -407,12 +447,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
           curVol > 0.001 &&
           audio.paused
         ) {
-          const p = audio.play();
-          if (p && typeof p.then === 'function') {
-            p.then(() => {
-              if (activeBardAudio === audio) broadcastBardStatus();
-            }).catch(() => {});
-          }
+          safePlayBardAudio(audio);
           broadcastBardStatus();
         }
       };
@@ -436,12 +471,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
         if (activeBardMuted || duckedByOther || nextVol <= 0.001) {
           if (!audio.paused) audio.pause();
         } else if (subscriptionReady && !isHidden && audio.paused) {
-          audio
-            .play()
-            .then(() => {
-              if (activeBardAudio === audio) broadcastBardStatus();
-            })
-            .catch(() => {});
+          safePlayBardAudio(audio);
         }
         broadcastBardStatus();
       } else {
@@ -453,12 +483,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
             broadcastBardStatus();
           }
         } else if (subscriptionReady && !isHidden && nextVol > 0.001 && audio.paused) {
-          audio
-            .play()
-            .then(() => {
-              if (activeBardAudio === audio) broadcastBardStatus();
-            })
-            .catch(() => {});
+          safePlayBardAudio(audio);
           broadcastBardStatus();
         }
       }
@@ -479,48 +504,35 @@ export function startMagicShopBardBgm(songIdx?: number): void {
       initialVol > 0.001 &&
       !(typeof document !== 'undefined' && document.hidden)
     ) {
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.then === 'function') {
-        playPromise
-          .then(() => {
-            if (activeBardAudio === audio) {
+      safePlayBardAudio(audio, () => {
+        if (activeBardAudio !== audio) return;
+        clearBardAutoplayRetry();
+        // Browser autoplay policy until user gesture: unlock gently on first pointer/key
+        const retryOnGesture = () => {
+          clearBardAutoplayRetry();
+          if (typeof document !== 'undefined' && document.hidden) return;
+          if (
+            activeBardAudio === audio &&
+            !activeBardMuted &&
+            !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+            audio.volume > 0.001
+          ) {
+            safePlayBardAudio(audio, () => {
+              if (activeBardAudio !== audio) return;
+              if (typeof document !== 'undefined' && document.hidden) return;
+              playBardHealingMelody(song.notes);
               broadcastBardStatus();
-            }
-          })
-          .catch(() => {
-            if (activeBardAudio !== audio) return;
-            clearBardAutoplayRetry();
-            // Browser autoplay policy until user gesture: unlock gently on first pointer/key
-            const retryOnGesture = () => {
-              clearBardAutoplayRetry();
-              if (
-                activeBardAudio === audio &&
-                !activeBardMuted &&
-                !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
-                audio.volume > 0.001
-              ) {
-                const retryPromise = audio.play();
-                if (retryPromise && typeof retryPromise.then === 'function') {
-                  retryPromise
-                    .then(() => {
-                      if (activeBardAudio === audio) broadcastBardStatus();
-                    })
-                    .catch(() => {
-                      playBardHealingMelody(song.notes);
-                      broadcastBardStatus();
-                    });
-                }
-                broadcastBardStatus();
-              }
-            };
-            bardAutoplayRetryCleanup = () => {
-              window.removeEventListener('pointerdown', retryOnGesture);
-              window.removeEventListener('keydown', retryOnGesture);
-            };
-            window.addEventListener('pointerdown', retryOnGesture, { once: true });
-            window.addEventListener('keydown', retryOnGesture, { once: true });
-          });
-      }
+            });
+            broadcastBardStatus();
+          }
+        };
+        bardAutoplayRetryCleanup = () => {
+          window.removeEventListener('pointerdown', retryOnGesture);
+          window.removeEventListener('keydown', retryOnGesture);
+        };
+        window.addEventListener('pointerdown', retryOnGesture, { once: true });
+        window.addEventListener('keydown', retryOnGesture, { once: true });
+      });
     }
   } catch {
     worldBgmEngine.setExternalMute(false, 'rf_bard');
@@ -653,6 +665,7 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
     const { ctx, master } = graph;
 
     const scheduleNotes = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (
         bardMelodyAudioCtx !== ctx ||
         bardMelodyMasterGain !== master ||

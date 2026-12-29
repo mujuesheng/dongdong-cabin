@@ -1659,7 +1659,26 @@ export function PixelMusicBoxModal({
         synthRef.current?.stopAllNotes(true);
         if (ctx && ctx.state === 'running') {
           suspendedByVisibility = true;
-          ctx.suspend().catch(() => {});
+          ctx
+            .suspend()
+            .then(() => {
+              if (!document.hidden && isPlayingRef.current && synthRef.current?.getContext() === ctx) {
+                suspendedByVisibility = false;
+                const resumeAfterRace = () => {
+                  if (!isPlayingRef.current || document.hidden) return;
+                  const activeCtx = synthRef.current?.getContext() ?? null;
+                  if (!activeCtx || activeCtx.state === 'closed') return;
+                  nextStepTimeRef.current = activeCtx.currentTime + 0.04;
+                  const runScheduler = runSchedulerRef.current;
+                  if (runScheduler && schedulerTimerRef.current === null) {
+                    runScheduler();
+                    schedulerTimerRef.current = window.setInterval(runScheduler, 25);
+                  }
+                };
+                ctx.resume().then(resumeAfterRace).catch(() => {});
+              }
+            })
+            .catch(() => {});
         }
         return;
       }

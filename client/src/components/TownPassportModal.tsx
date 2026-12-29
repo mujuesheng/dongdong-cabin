@@ -939,11 +939,20 @@ export function TownPassportModal({
 
   if (!open) return null;
 
+  const navTabMaskImage =
+    canScrollLeft && canScrollRight
+      ? 'linear-gradient(to right, transparent 0px, black 16px, black calc(100% - 16px), transparent 100%)'
+      : canScrollLeft
+        ? 'linear-gradient(to right, transparent 0px, black 16px, black 100%)'
+        : canScrollRight
+          ? 'linear-gradient(to right, black 0px, black calc(100% - 16px), transparent 100%)'
+          : undefined;
+
   return (
     <div
       ref={dialogRef}
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全镇冒险者护照' : '东东小镇全站冒险者护照'}
@@ -972,7 +981,7 @@ export function TownPassportModal({
         className="px-modal flex h-[min(100%,760px)] max-h-full w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* ==================== Slim Warm-Oak Header ==================== */}
-        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-2.5 sm:px-5">
+        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-2.5 sm:px-5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="passport" size={18} />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -999,7 +1008,7 @@ export function TownPassportModal({
                 }}
                 aria-label="存档备份"
                 title={EDITION.isPureGame ? '导出或导入全镇存档' : '导出或导入全站存档'}
-                className="px-btn px-btn-accent !min-h-[28px] !px-2 text-xs sm:!px-2.5"
+                className="px-btn px-btn-accent !min-h-[28px] !px-2 text-xs sm:!px-2.5 [@media(max-height:480px)]:!min-h-[26px]"
               >
                 <PixelUiIcon name="backup" size={13} />
                 <span className="hidden sm:inline">存档备份</span>
@@ -1032,7 +1041,12 @@ export function TownPassportModal({
                 aria-label="向左滚动目录"
                 disabled={!canScrollLeft}
                 onClick={() => {
-                  navTablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                  const el = navTablistRef.current;
+                  if (!el) return;
+                  el.scrollBy({
+                    left: -Math.round(el.clientWidth * 0.72),
+                    behavior: 'smooth',
+                  });
                 }}
                 className="inline-flex h-7 w-6 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
               >
@@ -1045,6 +1059,11 @@ export function TownPassportModal({
             ref={navTablistRef}
             role="tablist"
             aria-label="手账目录"
+            style={
+              navTabMaskImage
+                ? { maskImage: navTabMaskImage, WebkitMaskImage: navTabMaskImage }
+                : undefined
+            }
             onKeyDown={(e) => {
               if (
                 e.key !== 'ArrowLeft' &&
@@ -1079,13 +1098,13 @@ export function TownPassportModal({
               const target = tabs[nextIdx];
               if (target) {
                 target.focus();
-                target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                target.scrollIntoView({ block: 'nearest', inline: 'center' });
                 target.click();
               }
             }}
-            className="no-scrollbar touch-pan-x-smooth flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 lg:![mask-image:none] lg:![-webkit-mask-image:none] [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="no-scrollbar touch-pan-x-smooth scroll-px-6 snap-x snap-proximity flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 [@media(max-height:480px)]:py-1 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 lg:![mask-image:none] lg:![-webkit-mask-image:none] [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
+            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 pr-4 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5 lg:pr-0">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>
@@ -1158,9 +1177,9 @@ export function TownPassportModal({
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
                       setStorySubTab(item.sub);
-                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }}
-                    className="px-tab shrink-0 !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1216,9 +1235,9 @@ export function TownPassportModal({
                     onClick={(e) => {
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
-                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }}
-                    className="px-tab shrink-0 !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1254,7 +1273,12 @@ export function TownPassportModal({
                 aria-label="向右滚动目录"
                 disabled={!canScrollRight}
                 onClick={() => {
-                  navTablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+                  const el = navTablistRef.current;
+                  if (!el) return;
+                  el.scrollBy({
+                    left: Math.round(el.clientWidth * 0.72),
+                    behavior: 'smooth',
+                  });
                 }}
                 className="inline-flex h-7 w-6 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
               >

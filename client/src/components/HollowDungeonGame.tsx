@@ -19669,10 +19669,10 @@ export function HollowDungeonGame({
           }}
           className={`pointer-events-none fixed z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1.5 [@media(max-height:480px)]:gap-1 ${
             trainingMode
-              ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)]:!max-w-[calc(100%-10.5rem)]'
+              ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-10.5rem)]'
               : isParkourMode
-                ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)]:!max-w-[calc(100%-23.5rem)]'
-                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)]:!max-w-[calc(100%-19.5rem)]'
+                ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-25.5rem)]'
+                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-22rem)]'
           }`}
         >
           <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-2.5 py-1.5 [@media(max-height:480px)]:!gap-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
@@ -19803,7 +19803,7 @@ export function HollowDungeonGame({
                   </span>
                 )}
                 <span
-                  className={`max-w-full truncate rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-200 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px] ${
+                  className={`max-w-full truncate rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-200 [@media(max-height:480px)]:!max-w-[82px] [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px] ${
                     floorMap.biome.isSecret
                       ? 'border-amber-300 bg-amber-500/20'
                       : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)]'
@@ -20359,9 +20359,13 @@ export function HollowDungeonGame({
                 >
                   <Home className="h-3.5 w-3.5" />
                   <span>
-                    {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active && !hallOfGodsRef.current.active
-                      ? '保存返回'
-                      : '返回'}
+                    {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active && !hallOfGodsRef.current.active ? (
+                      <>
+                        <span className="[@media(max-height:480px)]:hidden">保存</span>返回
+                      </>
+                    ) : (
+                      '返回'
+                    )}
                   </span>
                 </button>
                 <button
@@ -20992,7 +20996,7 @@ export function HollowDungeonGame({
           </div>
           {/* Centered Ornate Pixel Boss Title Banner with Golden Flanking Rules */}
           <div
-            className={`absolute inset-x-0 top-[128px] flex flex-col items-center px-4 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+4px)] [@media(max-height:480px)]:top-10 [@media(max-height:480px)]:bottom-auto ${reduceMotion ? '' : 'px-boss-intro-plaque'}`}
+            className={`absolute inset-x-0 top-[128px] flex flex-col items-center px-4 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+4px)] [@media(max-height:480px)]:top-[112px] [@media(max-height:480px)]:bottom-auto ${reduceMotion ? '' : 'px-boss-intro-plaque'}`}
           >
             <div className="relative border-2 border-[#120b1e] bg-[#140c24]/94 px-5 py-2 text-center shadow-[0_4px_0_#07040d,inset_0_0_0_1px_#5b3d85]">
               {/* 4 Corner Gold Pixel Rivets */}
@@ -21051,12 +21055,12 @@ export function HollowDungeonGame({
       )}
 
       {banner && selectedClass && !trainingMode && !bossIntroBanner && !bossDefeatBanner && (
-        <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-[130px] z-20 flex flex-col items-center [@media(max-height:480px)]:top-9">
-          <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
-            <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">
+        <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-[130px] z-30 flex flex-col items-center [@media(max-height:480px)]:!top-[116px]">
+          <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5 [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-0.5">
+            <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base [@media(max-height:480px)]:!text-xs">
               {stripUiEmojis(banner.title)}
             </div>
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-amber-300/90">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-amber-300/90 [@media(max-height:480px)]:!text-[10px]">
               {stripUiEmojis(banner.sub)}
             </div>
           </div>

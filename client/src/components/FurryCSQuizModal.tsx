@@ -2706,7 +2706,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         role="dialog"
         aria-modal="true"
         aria-label={EDITION.isPureGame ? '福瑞计科·刷题擂台' : '东东计科·福瑞刷题擂台'}
-        className="px-modal relative h-[min(95dvh,780px)] max-h-[96dvh] w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal relative h-[min(95dvh,780px)] max-h-full w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         <KoiParticleOverlay ref={koiRef} />
 

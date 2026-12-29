@@ -1163,6 +1163,13 @@ export function FurryLeetCode100Modal({
         active?.blur();
         return;
       }
+      if (sidebarOpenMobile) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSidebarOpenMobile(false);
+        soundEngine.playClick();
+        return;
+      }
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -1172,13 +1179,6 @@ export function FurryLeetCode100Modal({
         fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-        return;
-      }
-      if (sidebarOpenMobile) {
-        e.preventDefault();
-        e.stopPropagation();
-        setSidebarOpenMobile(false);
-        soundEngine.playClick();
         return;
       }
       e.preventDefault();
@@ -1283,9 +1283,9 @@ export function FurryLeetCode100Modal({
   })();
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#f4eee2]">
+    <div className="flex h-full flex-col bg-[#f4eee2] [@media(max-height:500px)]:overflow-y-auto">
       {/* Search + Filters */}
-      <div className="space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
+      <div className="shrink-0 space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8a7f6f]" />
           <input
@@ -1388,7 +1388,7 @@ export function FurryLeetCode100Modal({
       </div>
 
       {/* Problem List */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-1.5 space-y-0.5 [[data-px-fullscreen=true]_&]:lg:p-2">
+      <div className="min-h-0 flex-1 overflow-y-auto p-1.5 space-y-0.5 [[data-px-fullscreen=true]_&]:lg:p-2 [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible">
         {filteredProblems.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1.5 py-8 text-center text-xs text-[#786c5c]">
             <PixelUiIcon name="paw" size={16} />
@@ -1494,7 +1494,7 @@ export function FurryLeetCode100Modal({
         role="dialog"
         aria-modal="true"
         aria-label="力扣热题 100 · 在线刷题与自动判题工坊"
-        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[1440px] !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-full w-full max-w-[1440px] !bg-[#f8f3e8] !text-[#1f1b16]"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
@@ -1692,7 +1692,7 @@ export function FurryLeetCode100Modal({
                   aria-label="热题 100 题单"
                   className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[#cfc4b0] bg-[#f4eee2] shadow-lg"
                 >
-                  <div className="flex items-center justify-between border-b border-[#dfd6c5] bg-[#ede5d5] px-3 py-2">
+                  <div className="flex shrink-0 items-center justify-between border-b border-[#dfd6c5] bg-[#ede5d5] px-3 py-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
                       <PixelUiIcon name="books" size={14} />
                       <span>热题 100 题单</span>
@@ -2109,7 +2109,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Warm-Charcoal Code Editor */}
-                  <div className="relative flex min-h-[145px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[100px] [@media(max-height:500px)]:min-h-[84px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] flex-1 flex-col overflow-hidden border-b border-[#3d372f] bg-[#1f1d1a]">
+                  <div className="relative flex min-h-[145px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[100px] [@media(max-height:500px)]:min-h-[84px] [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:h-[148px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] flex-1 flex-col overflow-hidden border-b border-[#3d372f] bg-[#1f1d1a]">
                     <textarea
                       ref={editorRef}
                       value={currentCode}
@@ -2133,7 +2133,7 @@ export function FurryLeetCode100Modal({
                   </div>
 
                   {/* Bottom Panel: Non-JS notice / Judge Result / AI Review */}
-                  <div className="max-h-[45%] min-h-[135px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[105px] [@media(max-height:500px)]:min-h-[84px] [@media(max-height:500px)]:max-h-none [[data-px-fullscreen=true]_&]:lg:max-h-[48%] [[data-px-fullscreen=true]_&]:lg:min-h-[195px] overflow-y-auto bg-[#faf6ee] p-3 [@media(max-height:540px)]:p-2 [[data-px-fullscreen=true]_&]:lg:p-4 space-y-2.5">
+                  <div className="max-h-[45%] min-h-[135px] [@media(min-height:501px)_and_(max-height:540px)]:min-h-[105px] [@media(max-height:500px)]:min-h-[84px] [@media(max-height:500px)]:max-h-none [@media(max-height:500px)]:shrink-0 [@media(max-height:500px)]:overflow-visible [[data-px-fullscreen=true]_&]:lg:max-h-[48%] [[data-px-fullscreen=true]_&]:lg:min-h-[195px] overflow-y-auto bg-[#faf6ee] p-3 [@media(max-height:540px)]:p-2 [[data-px-fullscreen=true]_&]:lg:p-4 space-y-2.5">
                     {nonJsNotice && (
                       <div className="flex flex-wrap items-center justify-between gap-2 border border-[#d9c193] bg-[#f6ebd4] px-3 py-2 text-xs text-[#57360a]">
                         <span className="inline-flex items-center gap-1.5 flex-wrap">

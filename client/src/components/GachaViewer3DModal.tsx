@@ -3157,7 +3157,7 @@ export function GachaViewer3DModal({
 
               {/* WebGL Viewport */}
               <div
-                className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1 [@media(max-height:480px)]:!h-[184px] [@media(max-height:480px)]:!flex-none"
+                className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:!h-[136px] [@media(max-height:480px)]:!flex-none"
                 style={{ background: activeStudio.bgStyle }}
               >
                 {/* Three.js Canvas Mount */}
@@ -3246,7 +3246,7 @@ export function GachaViewer3DModal({
                 )}
               </div>
 
-              <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-2 lg:grid-cols-4 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-4 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
                 {collectionSetStatus.sets.map((entry) => {
                   const { set, ownedCount, totalCount, claimed, claimable } = entry;
                   const pct =
@@ -3276,7 +3276,7 @@ export function GachaViewer3DModal({
                         }
                       }}
                       title={`${set.title}：${set.subtitle}`}
-                      className={`flex cursor-pointer flex-col justify-between gap-1 border-2 px-2 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                      className={`flex cursor-pointer flex-col justify-between gap-1 border-2 px-2 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 [@media(max-height:480px)_and_(min-width:640px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 ${
                         claimable
                           ? 'border-amber-300 bg-[#2a1f3f] shadow-[inset_0_1px_0_rgba(253,224,71,0.3)]'
                           : claimed
@@ -3306,7 +3306,7 @@ export function GachaViewer3DModal({
                             e.stopPropagation();
                             handleClaimSetBonus(set.id);
                           }}
-                          className="px-btn px-btn-accent w-full justify-center !px-1 !py-0.5 !text-[10px] tabular-nums"
+                          className="px-btn px-btn-accent w-full justify-center !px-1 !py-0.5 !text-[10px] tabular-nums [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[20px]"
                         >
                           <PixelUiIcon name="honey" size={10} />
                           <span>+{set.rewardCoins} 蜜罐币</span>
@@ -3329,7 +3329,7 @@ export function GachaViewer3DModal({
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2 [@media(max-height:480px)]:order-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2 [@media(max-height:480px)]:order-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
               {selectedId === 'avatar' || !activeItem ? (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -3400,12 +3400,12 @@ export function GachaViewer3DModal({
                       </span>
                     </div>
                   </div>
-                  <p className="mt-1 line-clamp-1 text-xs text-stone-300">
+                  <p className="mt-1 line-clamp-1 text-xs text-stone-300 [@media(max-height:480px)_and_(min-width:640px)]:mt-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[11px]">
                     {isLocked
                       ? '封印在星霜水晶中的神秘手办——前往风语酒馆幸运扭蛋机解锁后即可点亮真身！'
                       : activeItem.desc}
                   </p>
-                  <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                     <p className="min-w-0 truncate text-[11px] italic text-amber-200/85">
                       {isLocked
                         ? '路线指引：福瑞夜市 → 风语酒馆 → 角落幸运扭蛋机'

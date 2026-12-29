@@ -118,6 +118,18 @@ import {
   useStoryBacklog,
 } from './StoryBacklogModal';
 
+function getInitialTypedChars(textLen: number): number {
+  if (textLen <= 0) return 0;
+  return loadGameSettings().typewriterSpeed === 'instant' ? textLen : Math.min(textLen, 8);
+}
+
+function getTypewriterCharMs(): number {
+  const speed = loadGameSettings().typewriterSpeed;
+  if (speed === 'instant') return 0;
+  if (speed === 'fast') return 6;
+  return 12;
+}
+
 export interface MidnightTrainGameProps {
   character: CharacterConfig;
   returnZone?: WorldZone;
@@ -961,7 +973,7 @@ export function MidnightTrainGame({
         setCutsceneOrigin('intro');
         setActiveBeats(chapter.introBeats);
         setBeatIndex(0);
-        setTypedChars(0);
+        setTypedChars(getInitialTypedChars(chapter.introBeats[0]?.text.length ?? 0));
         setStageMode('cutscene');
         applyBeatChoreography(chapter.introBeats[0]);
       } else {
@@ -1336,7 +1348,7 @@ export function MidnightTrainGame({
           setCutsceneOrigin('clear');
           setActiveBeats(chapter.clearBeats);
           setBeatIndex(0);
-          setTypedChars(0);
+          setTypedChars(getInitialTypedChars(chapter.clearBeats[0]?.text.length ?? 0));
           setStageMode('cutscene');
           applyBeatChoreography(chapter.clearBeats[0]);
           return;
@@ -1525,7 +1537,7 @@ export function MidnightTrainGame({
       setCutsceneOrigin('clue');
       setActiveBeats(clue.beats);
       setBeatIndex(0);
-      setTypedChars(0);
+      setTypedChars(getInitialTypedChars(clue.beats[0]?.text.length ?? 0));
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
@@ -1659,7 +1671,7 @@ export function MidnightTrainGame({
     if (beatIndex + 1 < activeBeats.length) {
       const nextIdx = beatIndex + 1;
       setBeatIndex(nextIdx);
-      setTypedChars(0);
+      setTypedChars(getInitialTypedChars(activeBeats[nextIdx]?.text.length ?? 0));
       applyBeatChoreography(activeBeats[nextIdx]);
       return;
     }
@@ -1846,12 +1858,34 @@ export function MidnightTrainGame({
   // ---- Typewriter Effect ----
   useEffect(() => {
     if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
-    if (typedChars >= fullBeatText.length) return;
-    const id = window.setTimeout(() => {
-      setTypedChars((c) => Math.min(fullBeatText.length, c + 2));
+    const textLen = fullBeatText.length;
+    const initialChars = getInitialTypedChars(textLen);
+    const charMs = getTypewriterCharMs();
+    if (charMs <= 0 || initialChars >= textLen) {
+      setTypedChars(textLen);
+      return;
+    }
+    setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
+    const beatStartMs = Date.now();
+    const id = window.setInterval(() => {
+      const target = Math.min(
+        textLen,
+        Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
+      );
+      setTypedChars((prev) => {
+        if (prev >= textLen) {
+          window.clearInterval(id);
+          return textLen;
+        }
+        const next = Math.max(prev, target);
+        if (next >= textLen) {
+          window.clearInterval(id);
+        }
+        return next;
+      });
     }, 24);
-    return () => window.clearTimeout(id);
-  }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
+    return () => window.clearInterval(id);
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
 
   // ---- Auto-Record Active Dialogue Beats into Story Backlog ----
   useEffect(() => {
@@ -3889,7 +3923,7 @@ export function MidnightTrainGame({
                 }
               >
                 <div
-                  className={`max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
+                  className={`max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
                     isNarratorBeat
                       ? 'border-amber-400/70 bg-[#121629]/94 text-amber-100'
                       : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
@@ -3933,13 +3967,14 @@ export function MidnightTrainGame({
                             count={backlog.count}
                             onClick={() => setShowBacklog(true)}
                             variant="compact"
+                            className="!px-1.5 !py-0.5 !text-[10px]"
                           />
                           <span className="text-[0.8em] opacity-65">
                             {isTypewriterDone ? '▼' : '…'}
                           </span>
                         </div>
                       </div>
-                      <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
+                      <p className="min-h-[2.6em] font-bold break-words whitespace-pre-wrap">{typedText}</p>
                     </div>
                   </div>
                 </div>
@@ -3980,6 +4015,7 @@ export function MidnightTrainGame({
                           count={backlog.count}
                           onClick={() => setShowBacklog(true)}
                           variant="compact"
+                          className="!px-1.5 !py-0.5 !text-[10px]"
                         />
                         <span className="text-[10px] text-slate-400">
                           {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
@@ -3987,7 +4023,7 @@ export function MidnightTrainGame({
                       </div>
                     </div>
                     <p
-                      className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
+                      className="mt-1 min-h-[2.6em] font-bold break-words whitespace-pre-wrap text-amber-50"
                       style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
                     >
                       {typedText}
@@ -4432,20 +4468,25 @@ export function MidnightTrainGame({
         {/* Bottom Floating Minimal Controls */}
         {stageMode === 'cutscene' ? (
           bubbleMode ? (
-            <button
-              type="button"
-              onClick={advanceBeat}
-              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1 active:scale-95 max-md:portrait:hidden"
-            >
-              {isTypewriterDone ? (
-                <span className="inline-flex items-center gap-1">
-                  <span>继续</span>
-                  <PixelUiIcon name="play" size={10} />
-                </span>
-              ) : (
-                <span>显示全文</span>
-              )}
-            </button>
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)]/95 px-2 py-1 shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:portrait:hidden">
+              <span className="font-mono text-[10px] font-black text-[var(--px-fg)]/80 tabular-nums">
+                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+              </span>
+              <button
+                type="button"
+                onClick={advanceBeat}
+                className="px-btn px-btn-accent !min-h-[26px] !px-2.5 !py-0.5 !text-[11px] active:scale-95"
+              >
+                {isTypewriterDone ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>继续</span>
+                    <PixelUiIcon name="play" size={10} />
+                  </span>
+                ) : (
+                  <span>显示全文</span>
+                )}
+              </button>
+            </div>
           ) : null
         ) : (
           <>

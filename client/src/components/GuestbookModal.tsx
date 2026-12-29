@@ -546,6 +546,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const isMountedRef = useRef(true);
   const offlineFallbackRef = useRef<boolean>(false);
   const fetchSeqRef = useRef(0);
+  const sessionGenRef = useRef(0);
   const fetchAbortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
   const likingIdsRef = useRef<Set<number>>(new Set());
@@ -568,6 +569,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     return () => {
       isMountedRef.current = false;
       fetchSeqRef.current += 1;
+      sessionGenRef.current += 1;
       fetchAbortRef.current?.abort();
       fetchAbortRef.current = null;
       clearPinnedTimer();
@@ -665,8 +667,13 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   useEffect(() => {
     const onSaveSlotChanged = () => {
       fetchSeqRef.current += 1;
+      sessionGenRef.current += 1;
       fetchAbortRef.current?.abort();
       fetchAbortRef.current = null;
+      submittingRef.current = false;
+      setSubmitting(false);
+      likingIdsRef.current.clear();
+      setLikingIds(new Set());
       clearPinnedTimer();
       setMessage('');
       setCardColor('cream');
@@ -695,8 +702,13 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   useEffect(() => {
     if (!open) {
       fetchSeqRef.current += 1;
+      sessionGenRef.current += 1;
       fetchAbortRef.current?.abort();
       fetchAbortRef.current = null;
+      submittingRef.current = false;
+      setSubmitting(false);
+      likingIdsRef.current.clear();
+      setLikingIds(new Set());
       setLoading(false);
       clearPinnedTimer();
       setJustPinnedId(null);
@@ -718,6 +730,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (!isTopmostDialog(modalRef.current)) return;
 
       const modalEl = modalRef.current;
@@ -745,7 +758,6 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
@@ -778,6 +790,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       return;
     }
 
+    const gen = sessionGenRef.current;
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError('');
@@ -792,7 +805,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     };
 
     const commitCreated = (created: GuestbookEntry, persistLocally: boolean) => {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
       fetchSeqRef.current += 1;
       fetchAbortRef.current?.abort();
       fetchAbortRef.current = null;
@@ -815,14 +828,14 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       clearPinnedTimer();
       justPinnedTimerRef.current = window.setTimeout(() => {
         justPinnedTimerRef.current = null;
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current || gen !== sessionGenRef.current) return;
         setJustPinnedId((curr) => (curr === created.id ? null : curr));
       }, 4500);
     };
 
     try {
       const created = await api.postGuestbook(payload);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
       if (!isValidGuestbookEntry(created)) {
         setSubmitError('服务器返回的数据格式异常，请稍后重试');
         return;
@@ -830,7 +843,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       offlineFallbackRef.current = false;
       commitCreated(created, false);
     } catch (err: unknown) {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
       if (!IS_STATIC_MODE && isOfflineOrUnreachable(err)) {
         offlineFallbackRef.current = true;
         const localCurrent =
@@ -841,9 +854,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       }
       setSubmitError(err instanceof Error ? err.message : '发送明信片失败，请稍后重试');
     } finally {
-      submittingRef.current = false;
-      if (isMountedRef.current) {
-        setSubmitting(false);
+      if (gen === sessionGenRef.current) {
+        submittingRef.current = false;
+        if (isMountedRef.current) {
+          setSubmitting(false);
+        }
       }
     }
   };
@@ -867,6 +882,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const handleLike = async (entryId: number) => {
     if (likedIdsRef.current.has(entryId) || likingIdsRef.current.has(entryId)) return;
 
+    const gen = sessionGenRef.current;
     soundEngine.playClick();
     likingIdsRef.current.add(entryId);
     setLikingIds(new Set(likingIdsRef.current));
@@ -888,7 +904,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
     try {
       const updated = await api.likeGuestbook(entryId);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
       offlineFallbackRef.current = false;
       if (isValidGuestbookEntry(updated)) {
         const syncedEntries = entriesRef.current.map((item) =>
@@ -899,7 +915,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       }
       persistLiked();
     } catch (err: unknown) {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
       if (isOfflineOrUnreachable(err) || offlineFallbackRef.current) {
         offlineFallbackRef.current = true;
         saveLocalGuestbookEntries(entriesRef.current);
@@ -914,9 +930,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       setEntries(rolledBack);
       setSubmitError(err instanceof Error ? err.message : '点赞失败，请稍后重试');
     } finally {
-      likingIdsRef.current.delete(entryId);
-      if (isMountedRef.current) {
-        setLikingIds(new Set(likingIdsRef.current));
+      if (gen === sessionGenRef.current) {
+        likingIdsRef.current.delete(entryId);
+        if (isMountedRef.current) {
+          setLikingIds(new Set(likingIdsRef.current));
+        }
       }
     }
   };
@@ -952,7 +970,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       {/* Handcrafted 16-bit Pixel RPG Modal Shell */}
       <div
         ref={modalRef}
-        className="px-modal group/modal h-[min(95dvh,740px)] max-h-[96dvh] w-full max-w-5xl"
+        className="px-modal group/modal h-[min(95dvh,740px)] max-h-full w-full max-w-5xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Line Pixel Wooden Header */}

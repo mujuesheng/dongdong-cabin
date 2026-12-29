@@ -832,8 +832,43 @@ class LyingFlatBgmEngine {
     const onVisibilityChange = () => {
       if (document.hidden) {
         if (this.ctx && this.ctx.state === 'running') {
+          const ctx = this.ctx;
           this.hiddenSuspendedCtx = true;
-          this.ctx.suspend().catch(() => {});
+          try {
+            const res = ctx.suspend();
+            if (res && typeof res.then === 'function') {
+              res
+                .then(() => {
+                  if (
+                    typeof document !== 'undefined' &&
+                    !document.hidden &&
+                    this.ctx === ctx &&
+                    this.isResumableContext(ctx)
+                  ) {
+                    this.hiddenSuspendedCtx = false;
+                    let sfxAudible = false;
+                    try {
+                      sfxAudible = soundEngine.getEffectiveSfxVolume() > 0.001;
+                    } catch {
+                      sfxAudible = false;
+                    }
+                    if (
+                      sfxAudible ||
+                      (this.isRunning && !this.isEffectivelyMuted() && this.volume > 0.001)
+                    ) {
+                      try {
+                        ctx.resume().catch(() => {});
+                      } catch {
+                        // Ignore resume errors
+                      }
+                    }
+                  }
+                })
+                .catch(() => {});
+            }
+          } catch {
+            // Ignore suspend errors
+          }
         }
         return;
       }

@@ -434,6 +434,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   progressRef.current = progress;
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef(false);
+  const settingsBackdropDownRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const celebrateCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlePoolRef = useRef<KoiParticle[]>([]);
@@ -970,6 +971,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           active?.blur();
           return;
         }
+        if (sidebarOpen && typeof window !== 'undefined' && window.innerWidth < 1024) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSidebarOpen(false);
+          soundEngine.playClick();
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -978,13 +986,6 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        if (sidebarOpen && typeof window !== 'undefined' && window.innerWidth < 1024) {
-          e.preventDefault();
-          e.stopPropagation();
-          setSidebarOpen(false);
-          soundEngine.playClick();
           return;
         }
         e.preventDefault();
@@ -1182,7 +1183,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         role="dialog"
         aria-modal="true"
         aria-label="吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅"
-        className="px-modal relative h-[min(95dvh,780px)] max-h-[96dvh] w-full max-w-[1360px] !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal relative h-[min(95dvh,780px)] max-h-full w-full max-w-[1360px] !bg-[#f8f3e8] !text-[#1f1b16]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Koi-particle celebration overlay */}
@@ -1282,181 +1283,6 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <Settings2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">AI 引擎</span>
               </button>
-
-              {settingsOpen && (
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="AI 引擎设置"
-                  data-no-fullscreen="true"
-                  className="editorial-surface fixed inset-x-4 top-14 mx-auto sm:mx-0 sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 z-50 flex max-h-[min(calc(100dvh-76px),500px)] w-[min(330px,calc(100vw-32px))] sm:w-[376px] flex-col border border-[#b5a78f] bg-[#fffdf8] p-4 text-[#1f1b16] shadow-xl"
-                >
-                  <div className="mb-3 flex shrink-0 items-center justify-between border-b border-[#e5ddd0] pb-2.5">
-                    <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">
-                      <Bot className="h-4 w-4 text-[#1e6b52]" />
-                      <span>AI 评阅引擎设置</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSettingsOpen(false)}
-                      aria-label="关闭 AI 引擎设置"
-                      className="flex h-6 w-6 items-center justify-center border border-[#d8cebc] bg-[#f8f3e8] text-[#5c5346] hover:border-[#1e6b52] hover:text-[#1f1b16] cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-                    {/* Mode Switch */}
-                    <div className="mb-3 grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => updateAiConfig({ mode: 'local' })}
-                        className={`border p-2.5 text-left transition-colors cursor-pointer ${
-                          aiConfig.mode === 'local'
-                            ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
-                            : 'border-[#d8cebc] bg-[#f8f3e8] text-[#4a4237] hover:border-[#1e6b52]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 text-xs font-bold">
-                          <Cpu className="h-3.5 w-3.5 text-[#1e6b52]" />
-                          <span>本地数学引擎</span>
-                        </div>
-                        <p className="mt-1 text-[11px] leading-snug text-[#5c5346]">
-                          免配置离线可用，12 点符号数值等价检验
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => updateAiConfig({ mode: 'ai' })}
-                        className={`border p-2.5 text-left transition-colors cursor-pointer ${
-                          aiConfig.mode === 'ai'
-                            ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
-                            : 'border-[#d8cebc] bg-[#f8f3e8] text-[#4a4237] hover:border-[#1e6b52]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 text-xs font-bold">
-                          <Sparkles className="h-3.5 w-3.5 text-[#8c5a14]" />
-                          <span>大模型 AI 评阅</span>
-                        </div>
-                        <p className="mt-1 text-[11px] leading-snug text-[#5c5346]">
-                          DeepSeek / OpenAI / Gemini 深度证明批改（失败回退本地）
-                        </p>
-                      </button>
-                    </div>
-
-                    {aiConfig.mode === 'ai' && (
-                      <div className="space-y-3 border-t border-[#e5ddd0] pt-3">
-                        <div>
-                          <div
-                            id="demidovich-ai-provider-label"
-                            className="mb-1.5 block text-xs font-semibold text-[#2a251f]"
-                          >
-                            模型服务商预设
-                          </div>
-                          <div
-                            role="group"
-                            aria-labelledby="demidovich-ai-provider-label"
-                            className="grid grid-cols-2 gap-1.5"
-                          >
-                            {(Object.keys(AI_PROVIDER_PRESETS) as AiProviderId[]).map((pid) => (
-                              <button
-                                key={pid}
-                                type="button"
-                                onClick={() => handleSelectProvider(pid)}
-                                className={`border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                  aiConfig.provider === pid
-                                    ? 'border-[#1e6b52] bg-[#e6f2ec] font-semibold text-[#175440]'
-                                    : 'border-[#d8cebc] bg-[#f8f3e8] text-[#4a4237] hover:border-[#1e6b52]'
-                                }`}
-                              >
-                                {AI_PROVIDER_PRESETS[pid].label}
-                              </button>
-                            ))}
-                          </div>
-                          <p className="mt-1.5 text-[11px] text-[#786c5c]">
-                            {AI_PROVIDER_PRESETS[aiConfig.provider].hint}
-                          </p>
-                        </div>
-
-                        <div>
-                          <div className="mb-1 flex items-center justify-between gap-2">
-                            <label
-                              htmlFor="demidovich-ai-apikey"
-                              className="block text-xs font-semibold text-[#2a251f]"
-                            >
-                              API Key（仅保存在本地浏览器 localStorage）
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => updateAiConfig({ apiKey: '' })}
-                              disabled={!aiConfig.apiKey}
-                              className="shrink-0 border border-[#cfc4b0] bg-[#f8f3e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#5c5346] transition-colors hover:border-[#b83b3b] hover:text-[#8c2626] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
-                            >
-                              清空密钥
-                            </button>
-                          </div>
-                          <input
-                            id="demidovich-ai-apikey"
-                            type="password"
-                            autoComplete="new-password"
-                            spellCheck={false}
-                            value={aiConfig.apiKey}
-                            onChange={(e) => updateAiConfig({ apiKey: e.target.value })}
-                            placeholder="sk-... 或 AIza..."
-                            className="demi-mono w-full border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1.5 text-xs text-[#1f1b16] placeholder:text-[#8a7f6f] outline-none focus:border-[#1e6b52]"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-2.5">
-                          <div>
-                            <label
-                              htmlFor="demidovich-ai-baseurl"
-                              className="mb-1 block text-xs font-semibold text-[#2a251f]"
-                            >
-                              API Base URL
-                            </label>
-                            <input
-                              id="demidovich-ai-baseurl"
-                              type="text"
-                              value={aiConfig.baseUrl}
-                              onChange={(e) => updateAiConfig({ baseUrl: e.target.value })}
-                              className="demi-mono w-full border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1.5 text-[11px] text-[#1f1b16] outline-none focus:border-[#1e6b52]"
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor="demidovich-ai-model"
-                              className="mb-1 block text-xs font-semibold text-[#2a251f]"
-                            >
-                              Model 名称
-                            </label>
-                            <input
-                              id="demidovich-ai-model"
-                              type="text"
-                              value={aiConfig.model}
-                              onChange={(e) => updateAiConfig({ model: e.target.value })}
-                              className="demi-mono w-full border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1.5 text-[11px] text-[#1f1b16] outline-none focus:border-[#1e6b52]"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-3 flex shrink-0 items-center justify-between border-t border-[#e5ddd0] pt-2.5 text-[11px] text-[#786c5c]">
-                    <span>配置自动保存于本地</span>
-                    <button
-                      type="button"
-                      onClick={() => setSettingsOpen(false)}
-                      className="bg-[#1e6b52] px-3 py-1 text-xs font-semibold text-[#faf6ee] hover:bg-[#175440] transition-colors cursor-pointer"
-                    >
-                      完成
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
 
             <button
@@ -1487,9 +1313,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 role={!isDesktopViewport ? 'dialog' : undefined}
                 aria-modal={!isDesktopViewport ? true : undefined}
                 aria-label={!isDesktopViewport ? '吉米多维奇题单' : undefined}
-                className="flex h-full w-[268px] max-w-[85vw] xl:w-[296px] [[data-px-fullscreen=true]_&]:lg:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc] shadow-lg lg:shadow-none"
+                className="flex h-full w-[268px] max-w-[85vw] xl:w-[296px] [[data-px-fullscreen=true]_&]:lg:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc] shadow-lg lg:shadow-none [@media(max-height:500px)]:overflow-y-auto"
               >
-                <div className="flex items-center justify-between border-b border-[#dfd6c5] bg-[#e9e0cf] px-3 py-2 lg:hidden">
+                <div className="flex shrink-0 items-center justify-between border-b border-[#dfd6c5] bg-[#e9e0cf] px-3 py-2 lg:hidden">
                   <span className="text-xs font-bold text-[#1f1b16]">吉米多维奇题单</span>
                   <button
                     type="button"
@@ -1501,7 +1327,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   </button>
                 </div>
                 {/* Search + Filters */}
-              <div className="space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:lg:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
+              <div className="shrink-0 space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:lg:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#786c5c]" />
                   <input
@@ -1515,7 +1341,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 </div>
 
                 {/* Chapter Tabs */}
-                <div className="flex flex-wrap gap-1">
+                <div className="no-scrollbar flex flex-wrap gap-1 [@media(max-height:500px)]:flex-nowrap [@media(max-height:500px)]:overflow-x-auto">
                   <button
                     type="button"
                     aria-pressed={selectedChapter === 'all'}
@@ -1523,7 +1349,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       soundEngine.playClick();
                       setSelectedChapter('all');
                     }}
-                    className={`border px-2 py-0.5 text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
+                    className={`shrink-0 border px-2 py-0.5 text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
                       selectedChapter === 'all'
                         ? 'border-[#1e6b52] bg-[#1e6b52] font-semibold text-[#faf6ee]'
                         : 'border-[#d8cebc] bg-[#fffdf8] text-[#4a4237] hover:border-[#1e6b52] hover:text-[#1f1b16]'
@@ -1544,7 +1370,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           setSelectedChapter(ch.id);
                         }}
                         title={`${ch.name}：${ch.subtitle}`}
-                        className={`border px-1.5 py-0.5 text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
+                        className={`shrink-0 border px-1.5 py-0.5 text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
                           active
                             ? 'border-[#1e6b52] bg-[#1e6b52] font-semibold text-[#faf6ee]'
                             : 'border-[#d8cebc] bg-[#fffdf8] text-[#4a4237] hover:border-[#1e6b52] hover:text-[#1f1b16]'
@@ -1613,7 +1439,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {/* Scrollable Problem Index List */}
-              <div className="flex-1 overflow-y-auto divide-y divide-[#e5ddd0]">
+              <div className="flex-1 overflow-y-auto divide-y divide-[#e5ddd0] [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible">
                 {filteredProblems.length === 0 ? (
                   <div className="p-5 text-center text-xs leading-relaxed text-[#786c5c]">
                     当前筛选条件下没有题目，可清空搜索词或切换筛选状态。
@@ -2347,6 +2173,200 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             )}
           </main>
         </div>
+
+        {/* AI Engine Settings Modal-Root Overlay (centered & unclipped on all viewports) */}
+        {settingsOpen && (
+          <div
+            data-no-fullscreen="true"
+            className="absolute inset-0 z-50 flex items-center justify-center bg-[#18120c]/45 p-2 sm:p-4"
+            onMouseDown={(e) => {
+              settingsBackdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              const shouldClose = settingsBackdropDownRef.current && e.target === e.currentTarget;
+              settingsBackdropDownRef.current = false;
+              if (shouldClose) {
+                soundEngine.playClick();
+                setSettingsOpen(false);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="AI 引擎设置"
+              data-no-fullscreen="true"
+              className="editorial-surface flex max-h-full w-full max-w-[376px] flex-col border border-[#b5a78f] bg-[#fffdf8] p-4 text-[#1f1b16] shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-3 flex shrink-0 items-center justify-between border-b border-[#e5ddd0] pb-2.5">
+                <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">
+                  <Bot className="h-4 w-4 text-[#1e6b52]" />
+                  <span>AI 评阅引擎设置</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  aria-label="关闭 AI 引擎设置"
+                  className="flex h-6 w-6 items-center justify-center border border-[#d8cebc] bg-[#f8f3e8] text-[#5c5346] hover:border-[#1e6b52] hover:text-[#1f1b16] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+                {/* Mode Switch */}
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateAiConfig({ mode: 'local' })}
+                    className={`border p-2.5 text-left transition-colors cursor-pointer ${
+                      aiConfig.mode === 'local'
+                        ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                        : 'border-[#d8cebc] bg-[#f8f3e8] text-[#4a4237] hover:border-[#1e6b52]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
+                      <Cpu className="h-3.5 w-3.5 text-[#1e6b52]" />
+                      <span>本地数学引擎</span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[#5c5346]">
+                      免配置离线可用，12 点符号数值等价检验
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => updateAiConfig({ mode: 'ai' })}
+                    className={`border p-2.5 text-left transition-colors cursor-pointer ${
+                      aiConfig.mode === 'ai'
+                        ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                        : 'border-[#d8cebc] bg-[#f8f3e8] text-[#4a4237] hover:border-[#1e6b52]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
+                      <Sparkles className="h-3.5 w-3.5 text-[#8c5a14]" />
+                      <span>大模型 AI 评阅</span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[#5c5346]">
+                      DeepSeek / OpenAI / Gemini 深度证明批改（失败回退本地）
+                    </p>
+                  </button>
+                </div>
+
+                {aiConfig.mode === 'ai' && (
+                  <div className="space-y-3 border-t border-[#e5ddd0] pt-3">
+                    <div>
+                      <div
+                        id="demidovich-ai-provider-label"
+                        className="mb-1.5 block text-xs font-semibold text-[#2a251f]"
+                      >
+                        模型服务商预设
+                      </div>
+                      <div
+                        role="group"
+                        aria-labelledby="demidovich-ai-provider-label"
+                        className="grid grid-cols-2 gap-1.5"
+                      >
+                        {(Object.keys(AI_PROVIDER_PRESETS) as AiProviderId[]).map((pid) => (
+                          <button
+                            key={pid}
+                            type="button"
+                            onClick={() => handleSelectProvider(pid)}
+                            className={`border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              aiConfig.provider === pid
+                                ? 'border-[#1e6b52] bg-[#e6f2ec] font-semibold text-[#175440]'
+                                : 'border-[#d8cebc] bg-[#f8f3e8] text-[#4a4237] hover:border-[#1e6b52]'
+                            }`}
+                          >
+                            {AI_PROVIDER_PRESETS[pid].label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-[#786c5c]">
+                        {AI_PROVIDER_PRESETS[aiConfig.provider].hint}
+                      </p>
+                    </div>
+
+                    <div>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="demidovich-ai-apikey"
+                          className="block text-xs font-semibold text-[#2a251f]"
+                        >
+                          API Key（仅保存在本地浏览器 localStorage）
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => updateAiConfig({ apiKey: '' })}
+                          disabled={!aiConfig.apiKey}
+                          className="shrink-0 border border-[#cfc4b0] bg-[#f8f3e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#5c5346] transition-colors hover:border-[#b83b3b] hover:text-[#8c2626] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                        >
+                          清空密钥
+                        </button>
+                      </div>
+                      <input
+                        id="demidovich-ai-apikey"
+                        type="password"
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        value={aiConfig.apiKey}
+                        onChange={(e) => updateAiConfig({ apiKey: e.target.value })}
+                        placeholder="sk-... 或 AIza..."
+                        className="demi-mono w-full border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1.5 text-xs text-[#1f1b16] placeholder:text-[#8a7f6f] outline-none focus:border-[#1e6b52]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5">
+                      <div>
+                        <label
+                          htmlFor="demidovich-ai-baseurl"
+                          className="mb-1 block text-xs font-semibold text-[#2a251f]"
+                        >
+                          API Base URL
+                        </label>
+                        <input
+                          id="demidovich-ai-baseurl"
+                          type="text"
+                          value={aiConfig.baseUrl}
+                          onChange={(e) => updateAiConfig({ baseUrl: e.target.value })}
+                          className="demi-mono w-full border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1.5 text-[11px] text-[#1f1b16] outline-none focus:border-[#1e6b52]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="demidovich-ai-model"
+                          className="mb-1 block text-xs font-semibold text-[#2a251f]"
+                        >
+                          Model 名称
+                        </label>
+                        <input
+                          id="demidovich-ai-model"
+                          type="text"
+                          value={aiConfig.model}
+                          onChange={(e) => updateAiConfig({ model: e.target.value })}
+                          className="demi-mono w-full border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1.5 text-[11px] text-[#1f1b16] outline-none focus:border-[#1e6b52]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3 flex shrink-0 items-center justify-between border-t border-[#e5ddd0] pt-2.5 text-[11px] text-[#786c5c]">
+                <span>配置自动保存于本地</span>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  className="bg-[#1e6b52] px-3 py-1 text-xs font-semibold text-[#faf6ee] hover:bg-[#175440] transition-colors cursor-pointer"
+                >
+                  完成
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

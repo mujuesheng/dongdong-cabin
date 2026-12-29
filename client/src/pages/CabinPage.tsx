@@ -1390,6 +1390,15 @@ export function CabinPage() {
   };
 
   const handleOpenGuideModal = (modal: TownGuideModalKey) => {
+    if (
+      FULLSCREEN_MINIGAME_ZONES.has(zone) &&
+      (modal === 'jukebox' ||
+        modal === 'musicbox' ||
+        modal === 'arcade' ||
+        modal === 'kitchen')
+    ) {
+      return;
+    }
     switch (modal) {
       case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
@@ -2296,7 +2305,6 @@ export function CabinPage() {
           zone === 'living' ||
           zone === 'loft' ||
           zone === 'sunroom' ||
-          zone === 'farm' ||
           zone === 'arcade';
         return (
           <div
@@ -2782,6 +2790,7 @@ export function CabinPage() {
             <TownJukeboxModal
               open={jukeboxOpen}
               currentSky={skyMode}
+              externalBgmBlocked={FULLSCREEN_MINIGAME_ZONES.has(zone)}
               onClose={() => setJukeboxOpen(false)}
               onOpenMusicBox={() => {
                 setJukeboxOpen(false);
@@ -3037,7 +3046,7 @@ export function CabinPage() {
           aria-live="polite"
           data-zone-lock-toast={zoneLockToast.kind === 'wayfind' ? undefined : 'true'}
           data-wayfind-hint-toast={zoneLockToast.kind === 'wayfind' ? 'true' : undefined}
-          className="pointer-events-none fixed top-[calc(max(0.5rem,var(--safe-top))+3.5rem)] left-1/2 z-[125] w-max max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
+          className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] left-1/2 z-[125] w-max max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
         >
           <div className="flex flex-col items-start gap-1 border-2 border-[#2a170b] bg-[#3a2212] px-3 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20] sm:flex-row sm:items-center sm:gap-2">
             <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-black tracking-wide text-[#fde68a]">

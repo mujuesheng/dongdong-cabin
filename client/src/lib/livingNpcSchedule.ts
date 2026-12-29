@@ -2010,7 +2010,7 @@ export function getMingSuOutdoorRoamPlacement(
     case 'pond':
       return { homeX: 432, y: 326, minX: 130, maxX: 490, minY: 316, maxY: 342 };
     case 'farm':
-      return { homeX: 440, y: 306, minX: 140, maxX: 500, minY: 276, maxY: 336 };
+      return { homeX: 440, y: 300, minX: 140, maxX: 500, minY: 276, maxY: 304 };
     case 'station':
       return { homeX: 392, y: 298, minX: 130, maxX: 480, minY: 274, maxY: 332 };
     case 'hotspring':
@@ -2037,7 +2037,7 @@ export function getXiaoYuOutdoorRoamPlacement(
     case 'pond':
       return { homeX: 292, y: 326, minX: 120, maxX: 460, minY: 316, maxY: 342 };
     case 'farm':
-      return { homeX: 376, y: 304, minX: 160, maxX: 490, minY: 276, maxY: 336 };
+      return { homeX: 376, y: 304, minX: 160, maxX: 490, minY: 276, maxY: 304 };
     case 'station':
       return { homeX: 244, y: 298, minX: 130, maxX: 460, minY: 274, maxY: 332 };
     case 'hotspring':
@@ -2116,7 +2116,7 @@ export function getCuiCuiShaOutdoorRoamPlacement(
     case 'pond':
       return { homeX: 356, y: 326, minX: 130, maxX: 470, minY: 316, maxY: 342 };
     case 'farm':
-      return { homeX: 206, y: 318, minX: 140, maxX: 450, minY: 276, maxY: 336 };
+      return { homeX: 206, y: 298, minX: 140, maxX: 450, minY: 276, maxY: 304 };
     case 'station':
       return { homeX: 194, y: 314, minX: 150, maxX: 470, minY: 274, maxY: 332 };
     case 'hotspring':
@@ -2187,7 +2187,7 @@ export function getLingxunOutdoorRoamPlacement(
     case 'pond':
       return { homeX: 236, y: 326, minX: 110, maxX: 390, minY: 316, maxY: 342 };
     case 'farm':
-      return { homeX: 362, y: 318, minX: 170, maxX: 460, minY: 276, maxY: 336 };
+      return { homeX: 416, y: 294, minX: 368, maxX: 472, minY: 276, maxY: 304 };
     case 'hotspring':
       return { homeX: 298, y: 324, minX: 90, maxX: 340, minY: 298, maxY: 338 };
     default:

@@ -9,6 +9,7 @@
  */
 
 import type { LeetCodeProblem } from './leetcodeHot100Bank';
+import { validateAiBaseUrl } from './demidovichGrader';
 
 export type CodeLanguage = 'js' | 'cpp' | 'py';
 export type JudgeStatus = 'AC' | 'WA' | 'TLE' | 'RE';
@@ -1131,6 +1132,21 @@ export async function reviewLeetCodeSolution(
     '你是一位资深算法面试官与力扣导师。请用简洁中文评审用户的代码，严格只输出合法 JSON 对象（不要加 Markdown 代码块）：{"score":0-100整数,"summary":"一句总评","complexity":"时间与空间复杂度分析","strengths":["优点1","优点2"],"suggestions":["改进建议1","改进建议2"]}';
   const userPrompt = `题目：LC ${problem.id} ${problem.title} (${problem.enTitle})\n题意：${problem.statement}\n参考思路：${problem.solution.approach} (${problem.solution.complexity})\n语言：${langLabel}\n${judgeSummary}\n用户代码：\n${code}`;
 
+  const provider = cfg?.provider || 'deepseek';
+  const defaultBase =
+    provider === 'gemini'
+      ? 'https://generativelanguage.googleapis.com/v1beta'
+      : provider === 'openai'
+        ? 'https://api.openai.com/v1'
+        : 'https://api.deepseek.com/v1';
+  const base = validateAiBaseUrl(cfg?.baseUrl || defaultBase);
+  if (!base) {
+    return {
+      ...localFallback(),
+      note: 'API Base URL 不合法或协议不安全，已自动降级为本地批改。',
+    };
+  }
+
   const controller = new AbortController();
   const onExternalAbort = () => controller.abort();
   if (signal) {
@@ -1139,11 +1155,9 @@ export async function reviewLeetCodeSolution(
   const timeoutId = globalThis.setTimeout(() => controller.abort(), 22000);
 
   try {
-    const provider = cfg?.provider || 'deepseek';
     let rawText = '';
 
     if (provider === 'gemini') {
-      const base = (cfg?.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
       const model = cfg?.model || 'gemini-2.0-flash';
       const resp = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
@@ -1163,8 +1177,6 @@ export async function reviewLeetCodeSolution(
       };
       rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } else {
-      const defaultBase = provider === 'openai' ? 'https://api.openai.com/v1' : 'https://api.deepseek.com/v1';
-      const base = (cfg?.baseUrl || defaultBase).replace(/\/+$/, '');
       const model = cfg?.model || (provider === 'openai' ? 'gpt-4o-mini' : 'deepseek-chat');
       const resp = await fetch(`${base}/chat/completions`, {
         method: 'POST',

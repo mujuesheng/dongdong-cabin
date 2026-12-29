@@ -291,13 +291,26 @@ const PRECOMPUTED_EATEN_BFS: Readonly<Record<string, Int16Array>> = {
 // ---------------------------------------------------------------------------
 
 class SpookyAudioSynth {
+  private static readonly MAX_VOICES = 14;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private chompToggle = false;
   private _muted = false;
+  private activeVoices = 0;
+  private readonly voiceTimers = new Set<number>();
+  private lastSoundAt = new Map<string, number>();
   private sfxVolumeCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
   private suspendedByVisibility = false;
+
+  private canPlaySound(key: string, cooldownMs = 30): boolean {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const prev = this.lastSoundAt.get(key) ?? -Infinity;
+    if (nowMs - prev < cooldownMs) return false;
+    this.lastSoundAt.set(key, nowMs);
+    return true;
+  }
 
   public get muted(): boolean {
     return this._muted;
@@ -370,7 +383,9 @@ class SpookyAudioSynth {
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
       this.masterGain = null;
+      this.compressor = null;
       this.suspendedByVisibility = false;
+      this.activeVoices = 0;
     }
     if (!this.ctx) {
       const Ctx =
@@ -382,14 +397,28 @@ class SpookyAudioSynth {
         ctx = new Ctx();
         const master = ctx.createGain();
         master.gain.setValueAtTime(this.getTargetMasterGain(), ctx.currentTime);
-        master.connect(ctx.destination);
+        let comp: DynamicsCompressorNode | null = null;
+        if (typeof ctx.createDynamicsCompressor === 'function') {
+          comp = ctx.createDynamicsCompressor();
+          comp.threshold.setValueAtTime(-16, ctx.currentTime);
+          comp.knee.setValueAtTime(18, ctx.currentTime);
+          comp.ratio.setValueAtTime(6, ctx.currentTime);
+          comp.attack.setValueAtTime(0.004, ctx.currentTime);
+          comp.release.setValueAtTime(0.14, ctx.currentTime);
+          master.connect(comp);
+          comp.connect(ctx.destination);
+        } else {
+          master.connect(ctx.destination);
+        }
         this.ctx = ctx;
         this.masterGain = master;
+        this.compressor = comp;
         this.bindListeners();
       } catch {
         ctx?.close().catch(() => {});
         this.ctx = null;
         this.masterGain = null;
+        this.compressor = null;
         return null;
       }
     }
@@ -413,6 +442,7 @@ class SpookyAudioSynth {
     if (this._muted) return;
     const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
+    if (this.activeVoices >= SpookyAudioSynth.MAX_VOICES) return;
     const ctx = this.ensure();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
     try {
@@ -428,9 +458,19 @@ class SpookyAudioSynth {
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(scaledVol, now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.onended = () => {
+
+      this.activeVoices += 1;
+      let released = false;
+      let fallbackTimer: number | null = null;
+      const releaseVoice = () => {
+        if (released) return;
+        released = true;
+        if (fallbackTimer !== null && typeof window !== 'undefined') {
+          window.clearTimeout(fallbackTimer);
+          this.voiceTimers.delete(fallbackTimer);
+          fallbackTimer = null;
+        }
+        this.activeVoices = Math.max(0, this.activeVoices - 1);
         try {
           osc.disconnect();
         } catch {
@@ -442,14 +482,30 @@ class SpookyAudioSynth {
           // ignore
         }
       };
-      osc.start(now);
-      osc.stop(now + duration + 0.02);
+
+      try {
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.onended = releaseVoice;
+        if (typeof window !== 'undefined') {
+          fallbackTimer = window.setTimeout(
+            releaseVoice,
+            Math.max(150, Math.ceil((delay + duration + 0.08) * 1000))
+          );
+          this.voiceTimers.add(fallbackTimer);
+        }
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch {
+        releaseVoice();
+      }
     } catch {
       // Ignore AudioContext scheduling errors during state transitions
     }
   }
 
   public playChomp() {
+    if (!this.canPlaySound('chomp', 30)) return;
     this.chompToggle = !this.chompToggle;
     if (this.chompToggle) {
       this.beep(310, 490, 0.055, 'triangle', 0.045);
@@ -459,33 +515,39 @@ class SpookyAudioSynth {
   }
 
   public playPowerOrb() {
+    if (!this.canPlaySound('powerOrb', 30)) return;
     this.beep(330, 660, 0.14, 'triangle', 0.075, 0);
     this.beep(494, 988, 0.16, 'sine', 0.075, 0.07);
     this.beep(659, 1318, 0.24, 'triangle', 0.07, 0.15);
   }
 
   public playGhostEat(comboIndex: number) {
+    if (!this.canPlaySound('ghostEat', 30)) return;
     const mult = 1 + Math.min(comboIndex, 4) * 0.22;
     this.beep(280 * mult, 860 * mult, 0.12, 'sawtooth', 0.06, 0);
     this.beep(520 * mult, 1180 * mult, 0.15, 'square', 0.045, 0.06);
   }
 
   public playHurt() {
+    if (!this.canPlaySound('hurt', 30)) return;
     this.beep(320, 95, 0.22, 'sawtooth', 0.08, 0);
     this.beep(190, 65, 0.3, 'square', 0.065, 0.14);
   }
 
   public playFlicker() {
+    if (!this.canPlaySound('flicker', 30)) return;
     this.beep(125, 80, 0.04, 'sawtooth', 0.025, 0);
     this.beep(160, 95, 0.035, 'square', 0.02, 0.06);
   }
 
   public playWarp() {
+    if (!this.canPlaySound('warp', 30)) return;
     this.beep(260, 740, 0.12, 'sine', 0.05, 0);
     this.beep(740, 380, 0.1, 'triangle', 0.04, 0.08);
   }
 
   public playStageClear() {
+    if (!this.canPlaySound('stageClear', 30)) return;
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
     notes.forEach((n, idx) => {
       this.beep(n, n * 1.01, idx === notes.length - 1 ? 0.34 : 0.12, 'triangle', 0.065, idx * 0.09);
@@ -502,6 +564,14 @@ class SpookyAudioSynth {
       this.visibilityCleanup = null;
     }
     this.suspendedByVisibility = false;
+    this.activeVoices = 0;
+    if (typeof window !== 'undefined') {
+      for (const id of this.voiceTimers) {
+        window.clearTimeout(id);
+      }
+    }
+    this.voiceTimers.clear();
+    this.lastSoundAt.clear();
     if (this.masterGain) {
       try {
         this.masterGain.disconnect();
@@ -509,6 +579,14 @@ class SpookyAudioSynth {
         // ignore
       }
       this.masterGain = null;
+    }
+    if (this.compressor) {
+      try {
+        this.compressor.disconnect();
+      } catch {
+        // ignore
+      }
+      this.compressor = null;
     }
     if (this.ctx) {
       const toClose = this.ctx;

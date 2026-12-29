@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
+import { loadGameSettings } from '../lib/gameSettings';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
@@ -123,6 +124,18 @@ import {
   StoryBacklogTriggerButton,
   useStoryBacklog,
 } from './StoryBacklogModal';
+
+function getInitialTypedChars(textLen: number): number {
+  if (textLen <= 0) return 0;
+  return loadGameSettings().typewriterSpeed === 'instant' ? textLen : Math.min(textLen, 8);
+}
+
+function getTypewriterCharMs(): number {
+  const speed = loadGameSettings().typewriterSpeed;
+  if (speed === 'instant') return 0;
+  if (speed === 'fast') return 6;
+  return 12;
+}
 
 export interface SnowstormManorGameProps {
   character: CharacterConfig;
@@ -820,7 +833,7 @@ export function SnowstormManorGame({
       setCutsceneOrigin(origin);
       setActiveBeats(beats);
       setBeatIndex(0);
-      setTypedChars(0);
+      setTypedChars(getInitialTypedChars(beats[0]?.text.length ?? 0));
       setStageMode('cutscene');
       applyBeatChoreography(beats[0] ?? null);
     },
@@ -1628,7 +1641,7 @@ export function SnowstormManorGame({
     if (beatIndex + 1 < activeBeats.length) {
       const nextIdx = beatIndex + 1;
       setBeatIndex(nextIdx);
-      setTypedChars(0);
+      setTypedChars(getInitialTypedChars(activeBeats[nextIdx]?.text.length ?? 0));
       applyBeatChoreography(activeBeats[nextIdx]);
       return;
     }
@@ -1858,12 +1871,34 @@ export function SnowstormManorGame({
   // ---- Typewriter Effect ----
   useEffect(() => {
     if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
-    if (typedChars >= fullBeatText.length) return;
-    const id = window.setTimeout(() => {
-      setTypedChars((c) => Math.min(fullBeatText.length, c + 2));
-    }, 22);
-    return () => window.clearTimeout(id);
-  }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
+    const textLen = fullBeatText.length;
+    const initialChars = getInitialTypedChars(textLen);
+    const charMs = getTypewriterCharMs();
+    if (charMs <= 0 || initialChars >= textLen) {
+      setTypedChars(textLen);
+      return;
+    }
+    setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
+    const beatStartMs = Date.now();
+    const id = window.setInterval(() => {
+      const target = Math.min(
+        textLen,
+        Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
+      );
+      setTypedChars((prev) => {
+        if (prev >= textLen) {
+          window.clearInterval(id);
+          return textLen;
+        }
+        const next = Math.max(prev, target);
+        if (next >= textLen) {
+          window.clearInterval(id);
+        }
+        return next;
+      });
+    }, 24);
+    return () => window.clearInterval(id);
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
 
   const closeHeaderDetails = useCallback(() => {
     headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
@@ -3935,7 +3970,7 @@ export function SnowstormManorGame({
                 }
               >
                 <div
-                  className={`no-scrollbar max-h-[64cqh] overflow-y-auto border-2 px-2.5 py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
+                  className={`no-scrollbar max-h-[64cqh] overflow-y-auto border-2 px-2.5 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
                     isNarratorBeat
                       ? 'border-sky-400/70 bg-[#10182d]/95 text-sky-100'
                       : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
@@ -3986,7 +4021,7 @@ export function SnowstormManorGame({
                           </span>
                         </div>
                       </div>
-                      <p className="font-bold break-words">{typedText}</p>
+                      <p className="min-h-[2.6em] font-bold break-words whitespace-pre-wrap">{typedText}</p>
                     </div>
                   </div>
                 </div>
@@ -4034,7 +4069,7 @@ export function SnowstormManorGame({
                         </span>
                       </div>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
+                    <p className="mt-1 min-h-[2.6em] text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
                       {typedText}
                     </p>
                   </div>
@@ -4619,13 +4654,25 @@ export function SnowstormManorGame({
         {/* Bottom Floating Minimal Controls (overlaying bottom edge without taking vertical space) */}
         {stageMode === 'cutscene' ? (
           bubbleMode ? (
-            <button
-              type="button"
-              onClick={advanceBeat}
-              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
-            >
-              <span>{isTypewriterDone ?'继续':'显示全文'}</span>
-            </button>
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)]/95 px-2 py-1 shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:portrait:hidden">
+              <span className="font-mono text-[10px] font-black text-[var(--px-fg)]/80 tabular-nums">
+                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+              </span>
+              <button
+                type="button"
+                onClick={advanceBeat}
+                className="px-btn px-btn-accent !min-h-[26px] !px-2.5 !py-0.5 !text-[11px] active:scale-95"
+              >
+                {isTypewriterDone ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>继续</span>
+                    <PixelUiIcon name="play" size={10} />
+                  </span>
+                ) : (
+                  <span>显示全文</span>
+                )}
+              </button>
+            </div>
           ) : null
         ) : (
           <>

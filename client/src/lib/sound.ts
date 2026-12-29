@@ -102,11 +102,35 @@ class PixelSoundEngine {
           }
         }
         if (this.ctx && this.ctx.state === 'running') {
+          const ctx = this.ctx;
           this.ctxSuspendedByVisibility = true;
           try {
-            const res = this.ctx.suspend();
-            if (res && typeof res.catch === 'function') {
-              res.catch(() => {});
+            const res = ctx.suspend();
+            if (res && typeof res.then === 'function') {
+              res
+                .then(() => {
+                  if (
+                    typeof document !== 'undefined' &&
+                    !document.hidden &&
+                    this.ctx === ctx &&
+                    (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+                  ) {
+                    this.ctxSuspendedByVisibility = false;
+                    if (this.isAudible() || this.isBgmAudible()) {
+                      try {
+                        const resumeRes = ctx.resume();
+                        if (resumeRes && typeof resumeRes.catch === 'function') {
+                          void resumeRes.catch(() => {});
+                        }
+                      } catch {
+                        // Ignore autoplay lock errors
+                      }
+                    }
+                  }
+                })
+                .catch(() => {});
+            } else if (res && typeof (res as Promise<void>).catch === 'function') {
+              (res as Promise<void>).catch(() => {});
             }
           } catch {
             // Ignore suspend errors

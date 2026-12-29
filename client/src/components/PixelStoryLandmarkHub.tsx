@@ -2457,10 +2457,10 @@ export function PixelStoryLandmarkHub({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:!right-[calc(max(max(0.5rem,var(--safe-right)),max(0px,(100vw-min(100vw,100dvh*16/9))/2)+6px)+2.25rem)] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-15.5rem),410px)] ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-15rem),440px)] ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
-              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))]'
-              : 'bottom-[max(1rem,var(--safe-bottom))]'
+              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center gap-1.5 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">

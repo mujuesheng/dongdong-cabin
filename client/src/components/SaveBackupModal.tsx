@@ -1201,7 +1201,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         className="px-modal flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* ==================== Warm Oak Header ==================== */}
-        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2 !px-4 !py-2 sm:!px-5">
+        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2 !px-4 !py-2 sm:!px-5 [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="save" size={18} />
             <h2
@@ -1234,7 +1234,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Clean Pixel Tab Rail */}
           <div
-            className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:px-5"
+            className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:px-5 [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-1"
             role="tablist"
             aria-label="存档工具切换"
             onKeyDown={(e) => {
@@ -1275,7 +1275,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('json');
               }}
-              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs"
+              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[11px]"
             >
               <PixelUiIcon name="save" size={14} />
               <span className="truncate">JSON 存档</span>
@@ -1291,7 +1291,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('sync');
               }}
-              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs"
+              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[11px]"
             >
               <PixelUiIcon name="backup" size={14} />
               <span className="truncate">
@@ -1310,7 +1310,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 setActiveTab('card');
                 refreshHonorCard();
               }}
-              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs"
+              className="px-tab min-w-0 justify-center !px-1.5 !py-1.5 text-[11px] sm:!px-3 sm:text-xs [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[11px]"
             >
               <PixelUiIcon name="passport" size={14} />
               <span className="truncate">
@@ -1320,7 +1320,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
 
           {/* Scrollable Editorial Body */}
-          <div className="relative z-0 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 pb-4 sm:space-y-3.5 sm:p-5 [@media(max-height:480px)]:p-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
+          <div className="relative z-0 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 pb-4 sm:space-y-3.5 sm:p-5 [@media(max-height:480px)]:!space-y-1.5 [@media(max-height:480px)]:!p-2 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
             {/* Restored Banner */}
             {restoreResult && (
               <div className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]">
@@ -1396,15 +1396,15 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 {/* Save Health Checkup Card */}
                 <section
                   aria-label="存档健康体检"
-                  className="border border-[#dfd6c5] bg-[#fffdf8] p-3 sm:p-4"
+                  className="border border-[#dfd6c5] bg-[#fffdf8] p-3 sm:p-4 [@media(max-height:480px)]:!p-2"
                 >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3 [@media(max-height:480px)]:!mb-1.5">
                     <div className="flex min-w-0 items-center gap-2">
                       <PixelUiIcon name="shield" size={15} />
-                      <h3 className="text-[13px] font-semibold text-[#1f1b16]">
+                      <h3 className="text-[13px] font-semibold text-[#1f1b16] [@media(max-height:480px)]:text-xs">
                         存档健康体检
                       </h3>
-                      <span className="font-mono text-xs text-[#6b6052] tabular-nums">
+                      <span className="font-mono text-xs text-[#6b6052] tabular-nums [@media(max-height:480px)]:text-[11px]">
                         {entries.length} 项 · {formatKb(totalBytes)}
                       </span>
                     </div>
@@ -1424,63 +1424,63 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
-                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2 [@media(max-height:480px)]:!gap-1">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052] [@media(max-height:480px)]:!text-[10px]">
                         <PixelUiIcon name="honey" size={11} />
                         <span className="truncate">蜜罐币</span>
                       </div>
-                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1 [@media(max-height:480px)]:!mt-0 [@media(max-height:480px)]:!text-xs">
                         {currentSummary.coins}
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
-                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052] [@media(max-height:480px)]:!text-[10px]">
                         <PixelUiIcon name="book" size={11} />
                         <span className="truncate">主线进度</span>
                       </div>
-                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1 [@media(max-height:480px)]:!mt-0 [@media(max-height:480px)]:!text-xs">
                         {currentSummary.storyActs} 幕
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
-                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052] [@media(max-height:480px)]:!text-[10px]">
                         <PixelUiIcon name="heart" size={11} />
                         <span className="truncate">亲友信物</span>
                       </div>
-                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1 [@media(max-height:480px)]:!mt-0 [@media(max-height:480px)]:!text-xs">
                         {currentSummary.keepsakes}/7
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
-                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052] [@media(max-height:480px)]:!text-[10px]">
                         <PixelUiIcon name="dungeon" size={11} />
                         <span className="truncate">地牢通关</span>
                       </div>
-                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1 [@media(max-height:480px)]:!mt-0 [@media(max-height:480px)]:!text-xs">
                         {currentSummary.dungeonClears} 次
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
-                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052] [@media(max-height:480px)]:!text-[10px]">
                         <PixelUiIcon name="crown" size={11} />
                         <span className="truncate">皇冠鱼获</span>
                       </div>
-                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1 [@media(max-height:480px)]:!mt-0 [@media(max-height:480px)]:!text-xs">
                         {currentSummary.fishCrowns} 尾
                       </div>
                     </div>
 
-                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2">
-                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052] [@media(max-height:480px)]:!text-[10px]">
                         <PixelUiIcon name="star" size={11} />
                         <span className="truncate">街机星数</span>
                       </div>
-                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1">
+                      <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums sm:mt-1 [@media(max-height:480px)]:!mt-0 [@media(max-height:480px)]:!text-xs">
                         {currentSummary.arcadeStars} ★
                       </div>
                     </div>
@@ -1488,13 +1488,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 </section>
 
                 {/* Hero Summary & One-Click Export */}
-                <section className="space-y-2 border border-[#dfd6c5] bg-[#fffdf8] p-3 sm:space-y-3 sm:p-4">
+                <section className="space-y-2 border border-[#dfd6c5] bg-[#fffdf8] p-3 sm:space-y-3 sm:p-4 [@media(max-height:480px)]:!space-y-1.5 [@media(max-height:480px)]:!p-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-[#1f1b16]">
+                      <h3 className="text-sm font-semibold text-[#1f1b16] [@media(max-height:480px)]:!text-xs">
                         备份当前{EDITION.isPureGame ? '全镇' : '全站'}进度
                       </h3>
-                      <p className="mt-0.5 text-xs text-[#6b6052] tabular-nums">
+                      <p className="mt-0.5 text-xs text-[#6b6052] tabular-nums [@media(max-height:480px)]:!hidden">
                         自动打包 {entries.length} 项档案（{formatKb(totalBytes)}）并附加 FNV-1a 校验码，自动排除本地私密密钥
                       </p>
                     </div>
@@ -1506,11 +1506,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 [@media(max-height:480px)]:!gap-1.5">
                     <button
                       type="button"
                       onClick={handleExportDownload}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 bg-[#1e6b52] px-4 py-2 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] sm:py-2.5 sm:text-[13px]"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 bg-[#1e6b52] px-4 py-2 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] sm:py-2.5 sm:text-[13px] [@media(max-height:480px)]:!py-1.5 [@media(max-height:480px)]:!text-xs"
                     >
                       <PixelUiIcon name="save" size={15} />
                       <span>导出 JSON 存档文件</span>
@@ -1519,7 +1519,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     <button
                       type="button"
                       onClick={handleCopyJson}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] sm:py-2.5 sm:text-[13px]"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] sm:py-2.5 sm:text-[13px] [@media(max-height:480px)]:!py-1.5 [@media(max-height:480px)]:!text-xs"
                     >
                       {copiedBadge ? (
                         <>
@@ -2137,7 +2137,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-3 py-2 text-[11px] text-[#6b6052] shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:py-1.5">
+          <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-3 py-2 text-[11px] text-[#6b6052] shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:!text-[10.5px]">
             <span className="leading-snug">
               建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」载入全部进度
             </span>

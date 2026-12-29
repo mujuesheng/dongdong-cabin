@@ -153,7 +153,7 @@ function syncFireworkMasterGain(): void {
   const now = audioCtx.currentTime;
   try {
     fireworkMasterGain.gain.cancelScheduledValues(now);
-    fireworkMasterGain.gain.setValueAtTime(target, now);
+    fireworkMasterGain.gain.setTargetAtTime(target, now, 0.012);
   } catch {
     try {
       fireworkMasterGain.gain.value = target;

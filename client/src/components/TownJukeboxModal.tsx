@@ -28,6 +28,7 @@ import {
 export interface TownJukeboxModalProps {
   open: boolean;
   currentSky: SkyMode;
+  externalBgmBlocked?: boolean;
   onClose: () => void;
   onOpenMusicBox?: () => void;
 }
@@ -393,6 +394,7 @@ function drawPixelLine(
 export function TownJukeboxModal({
   open,
   currentSky,
+  externalBgmBlocked = false,
   onClose,
   onOpenMusicBox,
 }: TownJukeboxModalProps) {
@@ -577,10 +579,11 @@ export function TownJukeboxModal({
   const isBlockedByExternalBgmOwner = useCallback(() => {
     const st = worldBgmEngine.getStatus();
     return (
+      Boolean(externalBgmBlocked) ||
       worldBgmEngine.hasExternalMuteOtherThan('town_jukebox') ||
       Boolean(st.externalMuted)
     );
-  }, []);
+  }, [externalBgmBlocked]);
 
   const handleTogglePlayPause = useCallback(() => {
     soundEngine.playClick();

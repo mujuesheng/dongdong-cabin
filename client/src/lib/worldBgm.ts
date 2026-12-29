@@ -226,6 +226,8 @@ interface ActiveAmbienceRig {
   sources: AudioScheduledSourceNode[];
   nodes: AudioNode[];
   timers: number[];
+  pauseTimers: () => void;
+  resumeTimers: () => void;
   disposed: boolean;
 }
 
@@ -409,20 +411,67 @@ class WorldBgmEngine {
     const onVisibilityChange = () => {
       if (document.hidden) {
         this.clearAutoAdvanceTimer();
+        this.activeAmbienceRig?.pauseTimers();
         if (this.ctx && this.ctx.state === 'running') {
+          const ctx = this.ctx;
           this.ambienceSuspendedByVisibility = true;
-          this.ctx.suspend().catch(() => {});
+          try {
+            const res = ctx.suspend();
+            if (res && typeof res.then === 'function') {
+              res
+                .then(() => {
+                  if (
+                    typeof document !== 'undefined' &&
+                    !document.hidden &&
+                    this.ctx === ctx &&
+                    this.isAmbienceContextResumable()
+                  ) {
+                    this.ambienceSuspendedByVisibility = false;
+                    if (this.isPlaying && !this.paused && !this.isEffectivelyMuted()) {
+                      this.safeResumeAmbienceContext(() => {
+                        this.syncNightAmbience(0.18);
+                        this.syncAmbienceLayer(0.18);
+                        this.activeAmbienceRig?.resumeTimers();
+                      });
+                    }
+                  }
+                })
+                .catch(() => {});
+            }
+          } catch {
+            // Ignore suspend errors
+          }
         }
         return;
       }
       this.syncAutoAdvanceTimer();
-      if (!this.ambienceSuspendedByVisibility) return;
+      if (!this.ambienceSuspendedByVisibility) {
+        if (
+          this.isPlaying &&
+          !this.paused &&
+          !this.isEffectivelyMuted() &&
+          this.ctx &&
+          this.ctx.state === 'running'
+        ) {
+          this.activeAmbienceRig?.resumeTimers();
+        }
+        return;
+      }
       this.ambienceSuspendedByVisibility = false;
       if (this.isPlaying && !this.paused && !this.isEffectivelyMuted() && this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience(0.18);
           this.syncAmbienceLayer(0.18);
+          this.activeAmbienceRig?.resumeTimers();
         });
+      } else if (
+        this.isPlaying &&
+        !this.paused &&
+        !this.isEffectivelyMuted() &&
+        this.ctx &&
+        this.ctx.state === 'running'
+      ) {
+        this.activeAmbienceRig?.resumeTimers();
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1045,6 +1094,17 @@ class WorldBgmEngine {
         if (promise && typeof promise.then === 'function') {
           promise
             .then(() => {
+              if (typeof document !== 'undefined' && document.hidden) {
+                this.ambienceSuspendedByVisibility = true;
+                if (this.ctx === ctx && ctx.state === 'running') {
+                  try {
+                    ctx.suspend().catch(() => {});
+                  } catch {
+                    // ignore suspend races
+                  }
+                }
+                return;
+              }
               if (this.ctx === ctx && ctx.state === 'running') {
                 onRunning?.();
               }
@@ -1052,7 +1112,10 @@ class WorldBgmEngine {
             .catch(() => {
               this.hookFirstUserGesture();
             });
-        } else if ((ctx.state as AudioContextState) === 'running') {
+        } else if (
+          !(typeof document !== 'undefined' && document.hidden) &&
+          (ctx.state as AudioContextState) === 'running'
+        ) {
           onRunning?.();
         }
       } catch {
@@ -2130,6 +2193,7 @@ class WorldBgmEngine {
   private teardownAmbienceRig(rig: ActiveAmbienceRig, fadeSec: number, immediate = false): void {
     if (rig.disposed) return;
     rig.disposed = true;
+    rig.pauseTimers();
 
     for (const timerId of rig.timers) {
       if (typeof window !== 'undefined') {
@@ -2207,21 +2271,35 @@ class WorldBgmEngine {
       return null;
     }
 
+    const activeTimers = new Map<number, { delayMs: number; fn: () => void }>();
+    const pausedTimers = new Map<() => void, number>();
+
     const rig: ActiveAmbienceRig = {
       preset,
       rigGain,
       sources: [],
       nodes: [],
       timers: [],
+      pauseTimers: () => {},
+      resumeTimers: () => {},
       disposed: false,
     };
 
     const scheduleRigTimer = (delayMs: number, fn: () => void) => {
       if (rig.disposed || typeof window === 'undefined') return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        pausedTimers.set(fn, delayMs);
+        return;
+      }
       const id = window.setTimeout(() => {
         const idx = rig.timers.indexOf(id);
         if (idx !== -1) rig.timers.splice(idx, 1);
+        activeTimers.delete(id);
         if (rig.disposed || !this.ctx || this.ctx.state === 'closed') return;
+        if (typeof document !== 'undefined' && document.hidden) {
+          pausedTimers.set(fn, delayMs);
+          return;
+        }
         if (this.ctx.state !== 'running') {
           scheduleRigTimer(1000, fn);
           return;
@@ -2233,6 +2311,34 @@ class WorldBgmEngine {
         }
       }, delayMs);
       rig.timers.push(id);
+      activeTimers.set(id, { delayMs, fn });
+    };
+
+    rig.pauseTimers = () => {
+      for (const [id, entry] of Array.from(activeTimers.entries())) {
+        if (typeof window !== 'undefined') {
+          window.clearTimeout(id);
+        }
+        if (!rig.disposed) {
+          pausedTimers.set(entry.fn, entry.delayMs);
+        }
+      }
+      activeTimers.clear();
+      rig.timers.length = 0;
+      if (rig.disposed) {
+        pausedTimers.clear();
+      }
+    };
+
+    rig.resumeTimers = () => {
+      if (rig.disposed || typeof window === 'undefined') return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (pausedTimers.size === 0) return;
+      const pending = Array.from(pausedTimers.entries());
+      pausedTimers.clear();
+      for (const [fn, delayMs] of pending) {
+        scheduleRigTimer(delayMs, fn);
+      }
     };
 
     try {

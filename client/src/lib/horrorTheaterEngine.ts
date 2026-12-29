@@ -267,8 +267,17 @@ export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[];
 // ============================================================================
 
 class HorrorAudioEngine {
+  private static readonly MAX_VOICES = 14;
+  private static readonly ACTION_THROTTLE_MS = 35;
+
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
+  private whiteNoiseBuffer: AudioBuffer | null = null;
+  private brownNoiseBuffer: AudioBuffer | null = null;
+  private activeVoices = 0;
+  private voiceReleaseTimers = new Set<number>();
+  private lastActionAt = new Map<string, number>();
   private hiddenSuspendedCtx = false;
   private disposeGen = 0;
   private pendingResumeFns: Array<{ fn: (ctx: AudioContext) => void; at: number }> = [];
@@ -288,7 +297,7 @@ class HorrorAudioEngine {
     const param = this.masterGain.gain;
     try {
       param.cancelScheduledValues(now);
-      param.setValueAtTime(safeVol, now);
+      param.setTargetAtTime(safeVol, now, 0.012);
     } catch {
       try {
         param.value = safeVol;
@@ -319,8 +328,34 @@ class HorrorAudioEngine {
     const onVisibilityChange = () => {
       if (document.hidden) {
         if (this.ctx && this.ctx.state === 'running') {
+          const ctx = this.ctx;
           this.hiddenSuspendedCtx = true;
-          this.ctx.suspend().catch(() => {});
+          try {
+            const res = ctx.suspend();
+            if (res && typeof res.then === 'function') {
+              res
+                .then(() => {
+                  if (
+                    typeof document !== 'undefined' &&
+                    !document.hidden &&
+                    this.ctx === ctx &&
+                    (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+                  ) {
+                    this.hiddenSuspendedCtx = false;
+                    if (this.vol() > 0.001) {
+                      try {
+                        ctx.resume().catch(() => {});
+                      } catch {
+                        // Ignore resume errors
+                      }
+                    }
+                  }
+                })
+                .catch(() => {});
+            }
+          } catch {
+            // Ignore suspend errors
+          }
         }
         return;
       }
@@ -357,17 +392,29 @@ class HorrorAudioEngine {
       if (this.ctx && this.ctx.state === 'closed') {
         this.ctx = null;
         this.masterGain = null;
+        this.compressor = null;
+        this.whiteNoiseBuffer = null;
+        this.brownNoiseBuffer = null;
         this.hiddenSuspendedCtx = false;
       }
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return null;
         createdCtx = new AudioCtx();
+        const now = createdCtx.currentTime;
+        const compressor = createdCtx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-14, now);
+        compressor.knee.setValueAtTime(18, now);
+        compressor.ratio.setValueAtTime(4, now);
+        compressor.attack.setValueAtTime(0.004, now);
+        compressor.release.setValueAtTime(0.16, now);
         const masterGain = createdCtx.createGain();
-        masterGain.gain.setValueAtTime(effVol, createdCtx.currentTime);
-        masterGain.connect(createdCtx.destination);
+        masterGain.gain.setValueAtTime(effVol, now);
+        masterGain.connect(compressor);
+        compressor.connect(createdCtx.destination);
         this.ctx = createdCtx;
         this.masterGain = masterGain;
+        this.compressor = compressor;
         createdCtx = null;
       } else {
         this.syncMasterGain(effVol);
@@ -451,11 +498,25 @@ class HorrorAudioEngine {
     }
   }
 
+  private clearVoiceReleaseTimers(): void {
+    if (typeof window !== 'undefined') {
+      for (const id of this.voiceReleaseTimers) {
+        window.clearTimeout(id);
+      }
+    }
+    this.voiceReleaseTimers.clear();
+  }
+
   /** Releases listeners, master bus, and closes the horror theater AudioContext. */
   public dispose(): void {
     this.disposeGen += 1;
     this.pendingResumeFns.length = 0;
     this.resumePromiseActive = false;
+    this.clearVoiceReleaseTimers();
+    this.activeVoices = 0;
+    this.lastActionAt.clear();
+    this.whiteNoiseBuffer = null;
+    this.brownNoiseBuffer = null;
     if (this.volumeListenerCleanup) {
       this.volumeListenerCleanup();
       this.volumeListenerCleanup = null;
@@ -473,6 +534,14 @@ class HorrorAudioEngine {
       }
       this.masterGain = null;
     }
+    if (this.compressor) {
+      try {
+        this.compressor.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.compressor = null;
+    }
     if (this.ctx) {
       const ctxToClose = this.ctx;
       this.ctx = null;
@@ -486,8 +555,82 @@ class HorrorAudioEngine {
     }
   }
 
-  private disconnectOnEnded(source: AudioScheduledSourceNode, nodes: AudioNode[]): void {
+  private shouldThrottle(action: string, minGapMs = HorrorAudioEngine.ACTION_THROTTLE_MS): boolean {
+    const nowMs = Date.now();
+    const prev = this.lastActionAt.get(action) ?? 0;
+    if (nowMs - prev < minGapMs) return true;
+    this.lastActionAt.set(action, nowMs);
+    return false;
+  }
+
+  private tryAcquireVoice(durationSec: number): (() => void) | null {
+    if (this.activeVoices >= HorrorAudioEngine.MAX_VOICES) return null;
+    this.activeVoices += 1;
+    let released = false;
+    let timerId: number | null = null;
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (timerId !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timerId);
+        this.voiceReleaseTimers.delete(timerId);
+        timerId = null;
+      }
+      this.activeVoices = Math.max(0, this.activeVoices - 1);
+    };
+    if (typeof window !== 'undefined') {
+      const safetyMs = Math.max(150, Math.ceil((Math.max(0.05, durationSec) + 0.35) * 1000));
+      timerId = window.setTimeout(() => {
+        if (timerId !== null) {
+          this.voiceReleaseTimers.delete(timerId);
+          timerId = null;
+        }
+        release();
+      }, safetyMs);
+      this.voiceReleaseTimers.add(timerId);
+    }
+    return release;
+  }
+
+  private getWhiteNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.whiteNoiseBuffer && this.whiteNoiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.whiteNoiseBuffer;
+    }
+    const sampleCount = Math.max(1024, Math.floor(ctx.sampleRate * 2.0));
+    const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.whiteNoiseBuffer = buf;
+    return buf;
+  }
+
+  private getBrownNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.brownNoiseBuffer && this.brownNoiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.brownNoiseBuffer;
+    }
+    const sampleCount = Math.max(1024, Math.floor(ctx.sampleRate * 3.2));
+    const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < sampleCount; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.04 * white) / 1.04;
+      const grit = i % 19 === 0 ? white * 0.28 : 0;
+      data[i] = Math.max(-1, Math.min(1, last * 4.2 + grit));
+    }
+    this.brownNoiseBuffer = buf;
+    return buf;
+  }
+
+  private disconnectOnEnded(
+    source: AudioScheduledSourceNode,
+    nodes: AudioNode[],
+    onRelease?: () => void
+  ): void {
     source.onended = () => {
+      onRelease?.();
       for (const node of nodes) {
         try {
           node.disconnect();
@@ -505,8 +648,10 @@ class HorrorAudioEngine {
   /** Crisp tactile stone / brass switch button click (`咔嗒`). */
   playButtonPress(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('buttonPress')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
+      const release = this.tryAcquireVoice(0.08);
+      if (!release) return;
       try {
         const now = ctx.currentTime;
         const dest = this.getOutputNode(ctx);
@@ -517,14 +662,16 @@ class HorrorAudioEngine {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(620, now);
         osc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
-        gain.gain.setValueAtTime(v, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(v, now + 0.005);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
         osc.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, gain]);
+        this.disconnectOnEnded(osc, [osc, gain], release);
         osc.start(now);
         osc.stop(now + 0.07);
       } catch {
+        release();
         // Guard against WebAudio InvalidStateError
       }
     });
@@ -533,35 +680,35 @@ class HorrorAudioEngine {
   /** Crisp parchment / diary / letter page rustle (`沙沙`). */
   playPaperRustle(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('paperRustle')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
+      const release = this.tryAcquireVoice(0.18);
+      if (!release) return;
       try {
         const now = ctx.currentTime;
         const dest = this.getOutputNode(ctx);
         const scale = this.masterGain ? 1 : baseVol;
         const dur = 0.16;
-        const count = Math.floor(ctx.sampleRate * dur);
-        const buf = ctx.createBuffer(1, count, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < count; i++) {
-          const env = Math.sin((i / count) * Math.PI);
-          data[i] = (Math.random() * 2 - 1) * env * 0.65;
-        }
+        const buf = this.getWhiteNoiseBuffer(ctx);
         const src = ctx.createBufferSource();
         src.buffer = buf;
+        src.loop = true;
         const hp = ctx.createBiquadFilter();
         hp.type = 'bandpass';
         hp.frequency.setValueAtTime(2800, now);
         hp.Q.setValueAtTime(1.1, now);
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(scale * 0.24, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(scale * 0.2, now + 0.005);
         gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         src.connect(hp);
         hp.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(src, [src, hp, gain]);
-        src.start(now);
+        this.disconnectOnEnded(src, [src, hp, gain], release);
+        src.start(now, Math.random() * 1.4);
+        src.stop(now + dur + 0.02);
       } catch {
+        release();
         // Guard against WebAudio InvalidStateError
       }
     });
@@ -570,7 +717,7 @@ class HorrorAudioEngine {
   /** Crystalline glass / porcelain / prism clink (`叮——`). */
   playGlassChime(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('glassChime')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -581,17 +728,24 @@ class HorrorAudioEngine {
           [1760, 0.36],
           [2637, 0.24],
         ] as const) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(v, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
-          osc.connect(gain);
-          gain.connect(dest);
-          this.disconnectOnEnded(osc, [osc, gain]);
-          osc.start(now);
-          osc.stop(now + decay + 0.02);
+          const release = this.tryAcquireVoice(decay + 0.03);
+          if (!release) break;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(v, now + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+            osc.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(osc, [osc, gain], release);
+            osc.start(now);
+            osc.stop(now + decay + 0.02);
+          } catch {
+            release();
+          }
         }
       } catch {
         // Guard against WebAudio InvalidStateError
@@ -602,7 +756,7 @@ class HorrorAudioEngine {
   /** Resonant brass bell / iron bulkhead / wind-chime metallic clank (`铛！`). */
   playMetalClank(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('metalClank')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -614,17 +768,24 @@ class HorrorAudioEngine {
           [662, 0.45, 0.34],
           [1188, 0.25, 0.22],
         ] as const) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(v * amp, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
-          osc.connect(gain);
-          gain.connect(dest);
-          this.disconnectOnEnded(osc, [osc, gain]);
-          osc.start(now);
-          osc.stop(now + decay + 0.03);
+          const release = this.tryAcquireVoice(decay + 0.04);
+          if (!release) break;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(v * amp, now + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+            osc.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(osc, [osc, gain], release);
+            osc.start(now);
+            osc.stop(now + decay + 0.03);
+          } catch {
+            release();
+          }
         }
       } catch {
         // Guard against WebAudio InvalidStateError
@@ -635,7 +796,7 @@ class HorrorAudioEngine {
   /** Satisfying 3-pin tumbler click + brass bolt snap (`咔-咔-咔哒！`) when unlocking locks/safes. */
   playLockUnlock(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('lockUnlock')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -647,18 +808,28 @@ class HorrorAudioEngine {
           [0.09, 1080],
           [0.18, 520],
         ] as const) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = offset > 0.15 ? 'sawtooth' : 'square';
-          osc.frequency.setValueAtTime(freq, now + offset);
-          osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + offset + 0.06);
-          gain.gain.setValueAtTime(v * (offset > 0.15 ? 0.85 : 0.42), now + offset);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
-          osc.connect(gain);
-          gain.connect(dest);
-          this.disconnectOnEnded(osc, [osc, gain]);
-          osc.start(now + offset);
-          osc.stop(now + offset + 0.085);
+          const release = this.tryAcquireVoice(offset + 0.09);
+          if (!release) break;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = offset > 0.15 ? 'sawtooth' : 'square';
+            osc.frequency.setValueAtTime(freq, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + offset + 0.06);
+            gain.gain.setValueAtTime(0.0001, now + offset);
+            gain.gain.linearRampToValueAtTime(
+              v * (offset > 0.15 ? 0.85 : 0.42),
+              now + offset + 0.005
+            );
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
+            osc.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(osc, [osc, gain], release);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.085);
+          } catch {
+            release();
+          }
         }
       } catch {
         // Guard against WebAudio InvalidStateError
@@ -675,7 +846,7 @@ class HorrorAudioEngine {
   /** Heavy iron lever pull: crisp mechanical ratchet click + weighty metallic clunk (`咔哒——哐！`). */
   playLeverPull(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('leverPull')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -684,37 +855,52 @@ class HorrorAudioEngine {
         const v = scale * 0.42;
 
         // 1. Initial brass ratchet release tick
-        const tick = ctx.createOscillator();
-        const tickGain = ctx.createGain();
-        tick.type = 'square';
-        tick.frequency.setValueAtTime(880, now);
-        tick.frequency.exponentialRampToValueAtTime(320, now + 0.04);
-        tickGain.gain.setValueAtTime(v * 0.45, now);
-        tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-        tick.connect(tickGain);
-        tickGain.connect(dest);
-        this.disconnectOnEnded(tick, [tick, tickGain]);
-        tick.start(now);
-        tick.stop(now + 0.05);
+        const tickRelease = this.tryAcquireVoice(0.06);
+        if (tickRelease) {
+          try {
+            const tick = ctx.createOscillator();
+            const tickGain = ctx.createGain();
+            tick.type = 'square';
+            tick.frequency.setValueAtTime(880, now);
+            tick.frequency.exponentialRampToValueAtTime(320, now + 0.04);
+            tickGain.gain.setValueAtTime(0.0001, now);
+            tickGain.gain.linearRampToValueAtTime(v * 0.45, now + 0.005);
+            tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            tick.connect(tickGain);
+            tickGain.connect(dest);
+            this.disconnectOnEnded(tick, [tick, tickGain], tickRelease);
+            tick.start(now);
+            tick.stop(now + 0.05);
+          } catch {
+            tickRelease();
+          }
+        }
 
         // 2. Heavy iron lever throw clunk at +0.14s
-        const clunk = ctx.createOscillator();
-        const clunkGain = ctx.createGain();
-        clunk.type = 'sawtooth';
-        clunk.frequency.setValueAtTime(170, now + 0.14);
-        clunk.frequency.exponentialRampToValueAtTime(52, now + 0.34);
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(520, now + 0.14);
-        clunkGain.gain.setValueAtTime(0.001, now + 0.14);
-        clunkGain.gain.linearRampToValueAtTime(v * 0.85, now + 0.155);
-        clunkGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-        clunk.connect(lp);
-        lp.connect(clunkGain);
-        clunkGain.connect(dest);
-        this.disconnectOnEnded(clunk, [clunk, lp, clunkGain]);
-        clunk.start(now + 0.14);
-        clunk.stop(now + 0.38);
+        const clunkRelease = this.tryAcquireVoice(0.4);
+        if (clunkRelease) {
+          try {
+            const clunk = ctx.createOscillator();
+            const clunkGain = ctx.createGain();
+            clunk.type = 'sawtooth';
+            clunk.frequency.setValueAtTime(170, now + 0.14);
+            clunk.frequency.exponentialRampToValueAtTime(52, now + 0.34);
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(520, now + 0.14);
+            clunkGain.gain.setValueAtTime(0.001, now + 0.14);
+            clunkGain.gain.linearRampToValueAtTime(v * 0.85, now + 0.155);
+            clunkGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            clunk.connect(lp);
+            lp.connect(clunkGain);
+            clunkGain.connect(dest);
+            this.disconnectOnEnded(clunk, [clunk, lp, clunkGain], clunkRelease);
+            clunk.start(now + 0.14);
+            clunk.stop(now + 0.38);
+          } catch {
+            clunkRelease();
+          }
+        }
       } catch {
         // Guard against WebAudio InvalidStateError
       }
@@ -727,7 +913,7 @@ class HorrorAudioEngine {
    */
   playHeavyStoneSlide(durationSec = 1.8): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('heavyStoneSlide')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -736,63 +922,78 @@ class HorrorAudioEngine {
         const v = scale * 0.44;
         const dur = Math.max(0.8, Math.min(3.2, durationSec));
 
-        // 1. Filtered rolling noise bed (stone-on-stone grinding rumble)
-        const sampleCount = Math.floor(ctx.sampleRate * dur);
-        const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        let last = 0;
-        for (let i = 0; i < sampleCount; i++) {
-          const white = Math.random() * 2 - 1;
-          last = (last + 0.04 * white) / 1.04; // warm brown-noise rumble
-          const grit = (i % 19 === 0 ? white * 0.28 : 0);
-          data[i] = Math.max(-1, Math.min(1, last * 4.2 + grit));
+        // 1. Filtered rolling noise bed (cached brown-noise rumble)
+        const noiseRelease = this.tryAcquireVoice(dur + 0.05);
+        if (noiseRelease) {
+          try {
+            const buf = this.getBrownNoiseBuffer(ctx);
+            const noise = ctx.createBufferSource();
+            noise.buffer = buf;
+            noise.loop = true;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(210, now);
+            lp.frequency.linearRampToValueAtTime(145, now + dur);
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(v, now + 0.18);
+            gain.gain.setValueAtTime(v * 0.88, now + dur * 0.72);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            noise.connect(lp);
+            lp.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(noise, [noise, lp, gain], noiseRelease);
+            noise.start(now, Math.random() * 1.5);
+            noise.stop(now + dur + 0.02);
+          } catch {
+            noiseRelease();
+          }
         }
-        const noise = ctx.createBufferSource();
-        noise.buffer = buf;
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(210, now);
-        lp.frequency.linearRampToValueAtTime(145, now + dur);
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(v, now + 0.18);
-        gain.gain.setValueAtTime(v * 0.88, now + dur * 0.72);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        noise.connect(lp);
-        lp.connect(gain);
-        gain.connect(dest);
-        this.disconnectOnEnded(noise, [noise, lp, gain]);
-        noise.start(now);
 
-        // 2. Sub-bass mechanical vibration oscillator (48Hz -> 36Hz)
-        const sub = ctx.createOscillator();
-        const subGain = ctx.createGain();
-        sub.type = 'triangle';
-        sub.frequency.setValueAtTime(52, now);
-        sub.frequency.linearRampToValueAtTime(38, now + dur);
-        subGain.gain.setValueAtTime(0.001, now);
-        subGain.gain.linearRampToValueAtTime(v * 0.55, now + 0.15);
-        subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        sub.connect(subGain);
-        subGain.connect(dest);
-        this.disconnectOnEnded(sub, [sub, subGain]);
-        sub.start(now);
-        sub.stop(now + dur + 0.05);
+        // 2. Sub-bass mechanical vibration oscillator (52Hz -> 38Hz)
+        const subRelease = this.tryAcquireVoice(dur + 0.06);
+        if (subRelease) {
+          try {
+            const sub = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            sub.type = 'triangle';
+            sub.frequency.setValueAtTime(52, now);
+            sub.frequency.linearRampToValueAtTime(38, now + dur);
+            subGain.gain.setValueAtTime(0.001, now);
+            subGain.gain.linearRampToValueAtTime(v * 0.55, now + 0.15);
+            subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            sub.connect(subGain);
+            subGain.connect(dest);
+            this.disconnectOnEnded(sub, [sub, subGain], subRelease);
+            sub.start(now);
+            sub.stop(now + dur + 0.05);
+          } catch {
+            subRelease();
+          }
+        }
 
         // 3. Final heavy mechanical lock thud at end of slide
-        const thudTime = now + dur * 0.86;
-        const thud = ctx.createOscillator();
-        const thudGain = ctx.createGain();
-        thud.type = 'sine';
-        thud.frequency.setValueAtTime(92, thudTime);
-        thud.frequency.exponentialRampToValueAtTime(32, thudTime + 0.2);
-        thudGain.gain.setValueAtTime(v * 0.8, thudTime);
-        thudGain.gain.exponentialRampToValueAtTime(0.001, thudTime + 0.22);
-        thud.connect(thudGain);
-        thudGain.connect(dest);
-        this.disconnectOnEnded(thud, [thud, thudGain]);
-        thud.start(thudTime);
-        thud.stop(thudTime + 0.24);
+        const thudRelease = this.tryAcquireVoice(dur * 0.86 + 0.26);
+        if (thudRelease) {
+          try {
+            const thudTime = now + dur * 0.86;
+            const thud = ctx.createOscillator();
+            const thudGain = ctx.createGain();
+            thud.type = 'sine';
+            thud.frequency.setValueAtTime(92, thudTime);
+            thud.frequency.exponentialRampToValueAtTime(32, thudTime + 0.2);
+            thudGain.gain.setValueAtTime(0.0001, thudTime);
+            thudGain.gain.linearRampToValueAtTime(v * 0.8, thudTime + 0.005);
+            thudGain.gain.exponentialRampToValueAtTime(0.001, thudTime + 0.22);
+            thud.connect(thudGain);
+            thudGain.connect(dest);
+            this.disconnectOnEnded(thud, [thud, thudGain], thudRelease);
+            thud.start(thudTime);
+            thud.stop(thudTime + 0.24);
+          } catch {
+            thudRelease();
+          }
+        }
       } catch {
         // Guard against WebAudio InvalidStateError
       }
@@ -801,6 +1002,7 @@ class HorrorAudioEngine {
 
   /** Metallic iron chain & portcullis gate grinding upward (`咔嚓——哗啦啦！`). */
   playMetalGateLift(durationSec = 1.7): void {
+    if (this.shouldThrottle('metalGateLift')) return;
     this.playHeavyStoneSlide(durationSec);
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
@@ -812,19 +1014,27 @@ class HorrorAudioEngine {
         const v = scale * 0.18;
         // Periodic iron chain link clinks while lifting
         for (let i = 0; i < 6; i++) {
-          const t0 = now + 0.12 + i * (durationSec * 0.13);
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(760 + (i % 2) * 140, t0);
-          osc.frequency.exponentialRampToValueAtTime(310, t0 + 0.06);
-          gain.gain.setValueAtTime(v, t0);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
-          osc.connect(gain);
-          gain.connect(dest);
-          this.disconnectOnEnded(osc, [osc, gain]);
-          osc.start(t0);
-          osc.stop(t0 + 0.08);
+          const offset = 0.12 + i * (durationSec * 0.13);
+          const release = this.tryAcquireVoice(offset + 0.09);
+          if (!release) break;
+          try {
+            const t0 = now + offset;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(760 + (i % 2) * 140, t0);
+            osc.frequency.exponentialRampToValueAtTime(310, t0 + 0.06);
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(v, t0 + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
+            osc.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(osc, [osc, gain], release);
+            osc.start(t0);
+            osc.stop(t0 + 0.08);
+          } catch {
+            release();
+          }
         }
       } catch {
         // Guard against WebAudio InvalidStateError
@@ -835,7 +1045,7 @@ class HorrorAudioEngine {
   /** Deep pounding 44Hz cardiac double-thump when nearing a forbidden trap. */
   playHeartbeat(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('heartbeat')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -846,19 +1056,25 @@ class HorrorAudioEngine {
           [0, v],
           [0.22, v * 0.72],
         ] as const) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(56, now + offset);
-          osc.frequency.exponentialRampToValueAtTime(34, now + offset + 0.16);
-          gain.gain.setValueAtTime(0.001, now + offset);
-          gain.gain.linearRampToValueAtTime(peak, now + offset + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.19);
-          osc.connect(gain);
-          gain.connect(dest);
-          this.disconnectOnEnded(osc, [osc, gain]);
-          osc.start(now + offset);
-          osc.stop(now + offset + 0.21);
+          const release = this.tryAcquireVoice(offset + 0.22);
+          if (!release) break;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(56, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(34, now + offset + 0.16);
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.linearRampToValueAtTime(peak, now + offset + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.19);
+            osc.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(osc, [osc, gain], release);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.21);
+          } catch {
+            release();
+          }
         }
       } catch {
         // Guard against WebAudio InvalidStateError
@@ -869,8 +1085,10 @@ class HorrorAudioEngine {
   /** Gritty pitch-bent door / bookshelf / metal hinge groan. */
   playCreak(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('creak')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
+      const release = this.tryAcquireVoice(0.6);
+      if (!release) return;
       try {
         const now = ctx.currentTime;
         const dest = this.getOutputNode(ctx);
@@ -897,12 +1115,13 @@ class HorrorAudioEngine {
         filter.connect(gain);
         gain.connect(dest);
         this.disconnectOnEnded(osc2, [osc2]);
-        this.disconnectOnEnded(osc1, [osc1, osc2, filter, gain]);
+        this.disconnectOnEnded(osc1, [osc1, osc2, filter, gain], release);
         osc1.start(now);
         osc2.start(now);
         osc1.stop(now + 0.58);
         osc2.stop(now + 0.58);
       } catch {
+        release();
         // Guard against WebAudio InvalidStateError
       }
     });
@@ -911,7 +1130,7 @@ class HorrorAudioEngine {
   /** Ominous detuned midnight iron bell toll. */
   playClockToll(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('clockToll')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -920,17 +1139,24 @@ class HorrorAudioEngine {
         const v = scale * 0.28;
         const partials = [146.8, 293.6, 311.1, 466.2];
         partials.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = idx === 0 ? 'sine' : 'triangle';
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(v / (idx + 1.2), now);
-          gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4 - idx * 0.18);
-          osc.connect(gain);
-          gain.connect(dest);
-          this.disconnectOnEnded(osc, [osc, gain]);
-          osc.start(now);
-          osc.stop(now + 1.45);
+          const release = this.tryAcquireVoice(1.48);
+          if (!release) return;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = idx === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(v / (idx + 1.2), now + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4 - idx * 0.18);
+            osc.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(osc, [osc, gain], release);
+            osc.start(now);
+            osc.stop(now + 1.45);
+          } catch {
+            release();
+          }
         });
       } catch {
         // Guard against WebAudio InvalidStateError
@@ -941,33 +1167,35 @@ class HorrorAudioEngine {
   /** Ghostly bandpass-filtered static radio/whisper burst. */
   playStaticBurst(durationSec = 0.28): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('staticBurst')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
+      const dur = Math.max(0.04, Math.min(2.0, durationSec));
+      const release = this.tryAcquireVoice(dur + 0.04);
+      if (!release) return;
       try {
         const now = ctx.currentTime;
         const dest = this.getOutputNode(ctx);
         const scale = this.masterGain ? 1 : baseVol;
-        const sampleCount = Math.max(1024, Math.floor(ctx.sampleRate * durationSec));
-        const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < sampleCount; i++) {
-          data[i] = (Math.random() * 2 - 1) * (i % 7 === 0 ? 1 : 0.45);
-        }
+        const buf = this.getWhiteNoiseBuffer(ctx);
         const src = ctx.createBufferSource();
         src.buffer = buf;
+        src.loop = true;
         const filter = ctx.createBiquadFilter();
         filter.type = 'bandpass';
         filter.frequency.setValueAtTime(1600, now);
         filter.Q.setValueAtTime(2.2, now);
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(scale * 0.26, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(scale * 0.22, now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         src.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(src, [src, filter, gain]);
-        src.start(now);
+        this.disconnectOnEnded(src, [src, filter, gain], release);
+        src.start(now, Math.random() * 1.4);
+        src.stop(now + dur + 0.02);
       } catch {
+        release();
         // Guard against WebAudio InvalidStateError
       }
     });
@@ -976,7 +1204,7 @@ class HorrorAudioEngine {
   /** Chilling low warning drone when touching or hovering near a taboo mechanism. */
   playTabooWarning(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('tabooWarning')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -984,23 +1212,29 @@ class HorrorAudioEngine {
         const scale = this.masterGain ? 1 : baseVol;
         const v = scale * 0.24;
         for (const freq of [92, 98.5, 130.8]) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(freq, now);
-          osc.frequency.linearRampToValueAtTime(freq * 0.88, now + 0.55);
-          const lp = ctx.createBiquadFilter();
-          lp.type = 'lowpass';
-          lp.frequency.setValueAtTime(340, now);
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(v * 0.45, now + 0.05);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-          osc.connect(lp);
-          lp.connect(gain);
-          gain.connect(dest);
-          this.disconnectOnEnded(osc, [osc, lp, gain]);
-          osc.start(now);
-          osc.stop(now + 0.6);
+          const release = this.tryAcquireVoice(0.62);
+          if (!release) break;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.linearRampToValueAtTime(freq * 0.88, now + 0.55);
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(340, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(v * 0.45, now + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+            osc.connect(lp);
+            lp.connect(gain);
+            gain.connect(dest);
+            this.disconnectOnEnded(osc, [osc, lp, gain], release);
+            osc.start(now);
+            osc.stop(now + 0.6);
+          } catch {
+            release();
+          }
         }
       } catch {
         // Guard against WebAudio InvalidStateError
@@ -1014,7 +1248,7 @@ class HorrorAudioEngine {
    */
   playJumpscareBuildup(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('jumpscareBuildup')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -1023,50 +1257,71 @@ class HorrorAudioEngine {
         const v = scale * 0.36;
 
         // 1. Suffocating 38Hz sub-room pressure hum
-        const hum = ctx.createOscillator();
-        const humGain = ctx.createGain();
-        hum.type = 'sine';
-        hum.frequency.setValueAtTime(42, now);
-        hum.frequency.linearRampToValueAtTime(34, now + 0.82);
-        humGain.gain.setValueAtTime(0.001, now);
-        humGain.gain.linearRampToValueAtTime(v * 0.68, now + 0.24);
-        humGain.gain.setValueAtTime(v * 0.72, now + 0.76);
-        humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
-        hum.connect(humGain);
-        humGain.connect(dest);
-        this.disconnectOnEnded(hum, [hum, humGain]);
-        hum.start(now);
-        hum.stop(now + 0.86);
+        const humRelease = this.tryAcquireVoice(0.88);
+        if (humRelease) {
+          try {
+            const hum = ctx.createOscillator();
+            const humGain = ctx.createGain();
+            hum.type = 'sine';
+            hum.frequency.setValueAtTime(42, now);
+            hum.frequency.linearRampToValueAtTime(34, now + 0.82);
+            humGain.gain.setValueAtTime(0.001, now);
+            humGain.gain.linearRampToValueAtTime(v * 0.68, now + 0.24);
+            humGain.gain.setValueAtTime(v * 0.72, now + 0.76);
+            humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
+            hum.connect(humGain);
+            humGain.connect(dest);
+            this.disconnectOnEnded(hum, [hum, humGain], humRelease);
+            hum.start(now);
+            hum.stop(now + 0.86);
+          } catch {
+            humRelease();
+          }
+        }
 
         // 2. Single eerie slow heartbeat thump at 0.25s
-        const beat = ctx.createOscillator();
-        const beatGain = ctx.createGain();
-        beat.type = 'sine';
-        beat.frequency.setValueAtTime(64, now + 0.22);
-        beat.frequency.exponentialRampToValueAtTime(28, now + 0.42);
-        beatGain.gain.setValueAtTime(0.001, now + 0.22);
-        beatGain.gain.linearRampToValueAtTime(v * 0.9, now + 0.25);
-        beatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
-        beat.connect(beatGain);
-        beatGain.connect(dest);
-        this.disconnectOnEnded(beat, [beat, beatGain]);
-        beat.start(now + 0.22);
-        beat.stop(now + 0.48);
+        const beatRelease = this.tryAcquireVoice(0.5);
+        if (beatRelease) {
+          try {
+            const beat = ctx.createOscillator();
+            const beatGain = ctx.createGain();
+            beat.type = 'sine';
+            beat.frequency.setValueAtTime(64, now + 0.22);
+            beat.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+            beatGain.gain.setValueAtTime(0.001, now + 0.22);
+            beatGain.gain.linearRampToValueAtTime(v * 0.9, now + 0.25);
+            beatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+            beat.connect(beatGain);
+            beatGain.connect(dest);
+            this.disconnectOnEnded(beat, [beat, beatGain], beatRelease);
+            beat.start(now + 0.22);
+            beat.stop(now + 0.48);
+          } catch {
+            beatRelease();
+          }
+        }
 
         // 3. Creepy detuned music-box note bending flat into dead silence
-        const box = ctx.createOscillator();
-        const boxGain = ctx.createGain();
-        box.type = 'triangle';
-        box.frequency.setValueAtTime(1244.5, now + 0.08); // D#6
-        box.frequency.exponentialRampToValueAtTime(1158, now + 0.68); // eerie downward sag
-        boxGain.gain.setValueAtTime(0.001, now + 0.08);
-        boxGain.gain.linearRampToValueAtTime(v * 0.24, now + 0.11);
-        boxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-        box.connect(boxGain);
-        boxGain.connect(dest);
-        this.disconnectOnEnded(box, [box, boxGain]);
-        box.start(now + 0.08);
-        box.stop(now + 0.75);
+        const boxRelease = this.tryAcquireVoice(0.78);
+        if (boxRelease) {
+          try {
+            const box = ctx.createOscillator();
+            const boxGain = ctx.createGain();
+            box.type = 'triangle';
+            box.frequency.setValueAtTime(1244.5, now + 0.08); // D#6
+            box.frequency.exponentialRampToValueAtTime(1158, now + 0.68); // eerie downward sag
+            boxGain.gain.setValueAtTime(0.001, now + 0.08);
+            boxGain.gain.linearRampToValueAtTime(v * 0.24, now + 0.11);
+            boxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+            box.connect(boxGain);
+            boxGain.connect(dest);
+            this.disconnectOnEnded(box, [box, boxGain], boxRelease);
+            box.start(now + 0.08);
+            box.stop(now + 0.75);
+          } catch {
+            boxRelease();
+          }
+        }
       } catch {
         // Guard against WebAudio InvalidStateError
       }
@@ -1076,13 +1331,14 @@ class HorrorAudioEngine {
   /** Sharp dry bone-snap crack + crimson splatter impact for neck-snap chase death CG. */
   playBoneSnap(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('boneSnap')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
         const dest = this.getOutputNode(ctx);
         const scale = this.masterGain ? 1 : baseVol;
         const v = scale * 0.56;
+        const buf = this.getWhiteNoiseBuffer(ctx);
 
         // 1. Crisp snapping bone crack (two ultra-short bandpass impulses 48ms apart)
         for (const [offset, freq] of [
@@ -1090,41 +1346,52 @@ class HorrorAudioEngine {
           [0.048, 920],
         ] as const) {
           const dur = 0.065;
-          const count = Math.floor(ctx.sampleRate * dur);
-          const buf = ctx.createBuffer(1, count, ctx.sampleRate);
-          const data = buf.getChannelData(0);
-          for (let i = 0; i < count; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / count, 2.4);
+          const release = this.tryAcquireVoice(offset + dur + 0.02);
+          if (!release) break;
+          try {
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(freq, now + offset);
+            bp.Q.setValueAtTime(2.8, now + offset);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, now + offset);
+            g.gain.linearRampToValueAtTime(v * 1.15, now + offset + 0.005);
+            g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+            src.connect(bp);
+            bp.connect(g);
+            g.connect(dest);
+            this.disconnectOnEnded(src, [src, bp, g], release);
+            src.start(now + offset, Math.random() * 1.4);
+            src.stop(now + offset + dur + 0.015);
+          } catch {
+            release();
           }
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-          const bp = ctx.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.setValueAtTime(freq, now + offset);
-          bp.Q.setValueAtTime(2.8, now + offset);
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(v * 1.15, now + offset);
-          g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
-          src.connect(bp);
-          bp.connect(g);
-          g.connect(dest);
-          this.disconnectOnEnded(src, [src, bp, g]);
-          src.start(now + offset);
         }
 
         // 2. Heavy wet splatter + floor collapse thud
-        const thud = ctx.createOscillator();
-        const tg = ctx.createGain();
-        thud.type = 'sine';
-        thud.frequency.setValueAtTime(86, now + 0.08);
-        thud.frequency.exponentialRampToValueAtTime(24, now + 0.42);
-        tg.gain.setValueAtTime(v * 0.9, now + 0.08);
-        tg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-        thud.connect(tg);
-        tg.connect(dest);
-        this.disconnectOnEnded(thud, [thud, tg]);
-        thud.start(now + 0.08);
-        thud.stop(now + 0.48);
+        const thudRelease = this.tryAcquireVoice(0.5);
+        if (thudRelease) {
+          try {
+            const thud = ctx.createOscillator();
+            const tg = ctx.createGain();
+            thud.type = 'sine';
+            thud.frequency.setValueAtTime(86, now + 0.08);
+            thud.frequency.exponentialRampToValueAtTime(24, now + 0.42);
+            tg.gain.setValueAtTime(0.0001, now + 0.08);
+            tg.gain.linearRampToValueAtTime(v * 0.9, now + 0.085);
+            tg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            thud.connect(tg);
+            tg.connect(dest);
+            this.disconnectOnEnded(thud, [thud, tg], thudRelease);
+            thud.start(now + 0.08);
+            thud.stop(now + 0.48);
+          } catch {
+            thudRelease();
+          }
+        }
       } catch {
         // Guard against WebAudio InvalidStateError
       }
@@ -1138,7 +1405,7 @@ class HorrorAudioEngine {
    */
   playJumpscareStinger(): void {
     const baseVol = this.vol();
-    if (baseVol <= 0.001) return;
+    if (baseVol <= 0.001 || this.shouldThrottle('jumpscareStinger')) return;
     this.withRunningCtx(this.getCtx(), (ctx) => {
       try {
         const now = ctx.currentTime;
@@ -1155,95 +1422,125 @@ class HorrorAudioEngine {
         }
         shaper.curve = curve;
         const masterLim = ctx.createGain();
-        masterLim.gain.setValueAtTime(v * 0.72, now);
+        masterLim.gain.setValueAtTime(0.0001, now);
+        masterLim.gain.linearRampToValueAtTime(v * 0.72, now + 0.005);
         masterLim.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
         shaper.connect(masterLim);
         masterLim.connect(dest);
 
         // 1. Violent 34Hz chest-slam impact
-        const sub = ctx.createOscillator();
-        const subGain = ctx.createGain();
-        sub.type = 'sine';
-        sub.frequency.setValueAtTime(128, now);
-        sub.frequency.exponentialRampToValueAtTime(24, now + 0.48);
-        subGain.gain.setValueAtTime(v * 1.25, now);
-        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
-        sub.connect(subGain);
-        subGain.connect(dest);
-        this.disconnectOnEnded(sub, [sub, subGain]);
-        sub.start(now);
-        sub.stop(now + 0.58);
+        const subRelease = this.tryAcquireVoice(0.6);
+        if (subRelease) {
+          try {
+            const sub = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(128, now);
+            sub.frequency.exponentialRampToValueAtTime(24, now + 0.48);
+            subGain.gain.setValueAtTime(0.0001, now);
+            subGain.gain.linearRampToValueAtTime(v * 1.25, now + 0.005);
+            subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+            sub.connect(subGain);
+            subGain.connect(dest);
+            this.disconnectOnEnded(sub, [sub, subGain], subRelease);
+            sub.start(now);
+            sub.stop(now + 0.58);
+          } catch {
+            subRelease();
+          }
+        }
 
         // 2. Razor-sharp distorted horror shriek cluster (screaming formant + minor-2nd clash)
         const freqs = [466.16, 493.88, 698.46, 739.99, 1396.91, 1975.53];
-        let remainingShriekVoices = freqs.length;
+        let remainingShriekVoices = 0;
         freqs.forEach((f, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          const bp = ctx.createBiquadFilter();
-          osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
-          osc.frequency.setValueAtTime(f * (idx > 3 ? 1.12 : 1), now);
-          osc.frequency.exponentialRampToValueAtTime(
-            f * (idx % 2 === 0 ? 0.82 : 1.18),
-            now + 0.92
-          );
-          bp.type = 'bandpass';
-          bp.frequency.setValueAtTime(f * 1.35, now);
-          bp.Q.setValueAtTime(2.6, now);
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.28, now + 0.012);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
-          osc.connect(bp);
-          bp.connect(gain);
-          gain.connect(shaper);
-          osc.onended = () => {
-            for (const node of [osc, bp, gain]) {
-              try {
-                node.disconnect();
-              } catch {
-                // Ignore disconnect errors
-              }
-            }
-            remainingShriekVoices -= 1;
-            if (remainingShriekVoices <= 0) {
-              for (const sharedNode of [shaper, masterLim]) {
+          const release = this.tryAcquireVoice(1.02);
+          if (!release) return;
+          remainingShriekVoices += 1;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const bp = ctx.createBiquadFilter();
+            osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+            osc.frequency.setValueAtTime(f * (idx > 3 ? 1.12 : 1), now);
+            osc.frequency.exponentialRampToValueAtTime(
+              f * (idx % 2 === 0 ? 0.82 : 1.18),
+              now + 0.92
+            );
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(f * 1.35, now);
+            bp.Q.setValueAtTime(2.6, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.28, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+            osc.connect(bp);
+            bp.connect(gain);
+            gain.connect(shaper);
+            osc.onended = () => {
+              release();
+              for (const node of [osc, bp, gain]) {
                 try {
-                  sharedNode.disconnect();
+                  node.disconnect();
                 } catch {
                   // Ignore disconnect errors
                 }
               }
-            }
-          };
-          osc.start(now);
-          osc.stop(now + 1.0);
+              remainingShriekVoices -= 1;
+              if (remainingShriekVoices <= 0) {
+                for (const sharedNode of [shaper, masterLim]) {
+                  try {
+                    sharedNode.disconnect();
+                  } catch {
+                    // Ignore disconnect errors
+                  }
+                }
+              }
+            };
+            osc.start(now);
+            osc.stop(now + 1.0);
+          } catch {
+            release();
+            remainingShriekVoices -= 1;
+          }
         });
-
-        // 3. Harsh jagged VHS static tear & glass-slam burst
-        const dur = 0.62;
-        const count = Math.floor(ctx.sampleRate * dur);
-        const buf = ctx.createBuffer(1, count, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < count; i++) {
-          const env = Math.pow(1 - i / count, 1.15);
-          const pulse = (i % 47 < 14) ? 1.0 : 0.35;
-          data[i] = (Math.random() * 2 - 1) * env * pulse;
+        if (remainingShriekVoices <= 0) {
+          for (const sharedNode of [shaper, masterLim]) {
+            try {
+              sharedNode.disconnect();
+            } catch {
+              // Ignore disconnect errors
+            }
+          }
         }
-        const noise = ctx.createBufferSource();
-        noise.buffer = buf;
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'bandpass';
-        hp.frequency.setValueAtTime(2100, now);
-        hp.frequency.linearRampToValueAtTime(880, now + dur);
-        hp.Q.setValueAtTime(1.1, now);
-        const ng = ctx.createGain();
-        ng.gain.setValueAtTime(v * 0.65, now);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        noise.connect(hp);
-        hp.connect(ng);
-        ng.connect(dest);
-        this.disconnectOnEnded(noise, [noise, hp, ng]);
-        noise.start(now);
+
+        // 3. Harsh jagged VHS static tear & glass-slam burst (cached white noise)
+        const dur = 0.62;
+        const noiseRelease = this.tryAcquireVoice(dur + 0.04);
+        if (noiseRelease) {
+          try {
+            const buf = this.getWhiteNoiseBuffer(ctx);
+            const noise = ctx.createBufferSource();
+            noise.buffer = buf;
+            noise.loop = true;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'bandpass';
+            hp.frequency.setValueAtTime(2100, now);
+            hp.frequency.linearRampToValueAtTime(880, now + dur);
+            hp.Q.setValueAtTime(1.1, now);
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(0.0001, now);
+            ng.gain.linearRampToValueAtTime(v * 0.65, now + 0.005);
+            ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            noise.connect(hp);
+            hp.connect(ng);
+            ng.connect(dest);
+            this.disconnectOnEnded(noise, [noise, hp, ng], noiseRelease);
+            noise.start(now, Math.random() * 1.2);
+            noise.stop(now + dur + 0.02);
+          } catch {
+            noiseRelease();
+          }
+        }
       } catch {
         // Guard against WebAudio InvalidStateError
       }

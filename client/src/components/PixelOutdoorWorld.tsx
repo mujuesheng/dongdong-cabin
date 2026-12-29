@@ -2213,8 +2213,8 @@ export function PixelOutdoorWorld({
   const avatarRef = useRef({ x: 272, y: 300, facing: 'right' as 'left' | 'right', moving: false });
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const petRef = useRef({
-    x: 224,
-    y: 304,
+    x: 248,
+    y: 300,
     facing: 'right' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'happy',
   });
@@ -7301,11 +7301,7 @@ export function PixelOutdoorWorld({
             onChangeZone(leftZone);
           }}
           title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
-          className={`group fixed left-[max(0.5rem,var(--safe-left))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
-            zone === 'farm'
-              ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
-              : 'bottom-[calc(3.85rem+var(--safe-bottom))]'
-          }`}
+          className="group fixed bottom-[calc(3.85rem+var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden"
         >
           <svg
             width="92"
@@ -7364,11 +7360,7 @@ export function PixelOutdoorWorld({
             onChangeZone(rightZone);
           }}
           title={`前往右侧区域：${ZONE_LABELS[rightZone]}`}
-          className={`group fixed right-[max(0.5rem,var(--safe-right))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
-            zone === 'farm'
-              ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
-              : 'bottom-[calc(3.85rem+var(--safe-bottom))]'
-          }`}
+          className="group fixed right-[max(0.5rem,var(--safe-right))] bottom-[calc(3.85rem+var(--safe-bottom))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden"
         >
           <svg
             width="92"

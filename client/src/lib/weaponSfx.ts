@@ -860,8 +860,34 @@ class WeaponSfxEngine {
     if (typeof document === 'undefined' || !this.ctx || this.ctx.state === 'closed') return;
     if (document.hidden) {
       if (this.ctx.state === 'running') {
+        const ctx = this.ctx;
         this.hiddenSuspended = true;
-        this.ctx.suspend().catch(() => {});
+        try {
+          const res = ctx.suspend();
+          if (res && typeof res.then === 'function') {
+            res
+              .then(() => {
+                if (
+                  typeof document !== 'undefined' &&
+                  !document.hidden &&
+                  this.ctx === ctx &&
+                  (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+                ) {
+                  this.hiddenSuspended = false;
+                  if (!this.isEffectiveMuted()) {
+                    try {
+                      ctx.resume().catch(() => {});
+                    } catch {
+                      // Ignore resume errors
+                    }
+                  }
+                }
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Ignore suspend errors
+        }
       }
     } else if (this.hiddenSuspended) {
       this.hiddenSuspended = false;

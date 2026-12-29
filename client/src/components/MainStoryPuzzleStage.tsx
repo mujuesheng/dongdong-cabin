@@ -1058,11 +1058,16 @@ const LanternMatrixPuzzle: React.FC<{
 
 const BELL_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5 D5 E5 G5 A5
 
+const MAX_CHIME_VOICES = 12;
 let sharedChimeAudioCtx: AudioContext | null = null;
 let sharedChimeMasterGain: GainNode | null = null;
+let sharedChimeCompressor: DynamicsCompressorNode | null = null;
 let sharedChimeSfxCleanup: (() => void) | null = null;
 let sharedChimeVisibilityCleanup: (() => void) | null = null;
 let sharedChimeSuspendedByVis = false;
+let activeChimeVoices = 0;
+let lastChimeAt = -Infinity;
+const chimeFallbackTimers = new Set<number>();
 
 function syncSharedChimeMasterGain(): void {
   if (!sharedChimeAudioCtx || !sharedChimeMasterGain || sharedChimeAudioCtx.state === 'closed') {
@@ -1084,19 +1089,33 @@ function getSharedChimeAudioCtx(): { ctx: AudioContext; master: GainNode } | nul
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!sharedChimeAudioCtx || sharedChimeAudioCtx.state === 'closed' || !sharedChimeMasterGain) {
-    let ctx: AudioContext;
+    let ctx: AudioContext | null = null;
     let master: GainNode;
+    let comp: DynamicsCompressorNode | null = null;
     try {
       ctx = new AudioCtx();
       master = ctx.createGain();
       const vol = soundEngine.getEffectiveSfxVolume();
       master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
-      master.connect(ctx.destination);
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-16, ctx.currentTime);
+        comp.knee.setValueAtTime(18, ctx.currentTime);
+        comp.ratio.setValueAtTime(6, ctx.currentTime);
+        comp.attack.setValueAtTime(0.004, ctx.currentTime);
+        comp.release.setValueAtTime(0.14, ctx.currentTime);
+        master.connect(comp);
+        comp.connect(ctx.destination);
+      } else {
+        master.connect(ctx.destination);
+      }
     } catch {
+      ctx?.close().catch(() => {});
       return null;
     }
     sharedChimeAudioCtx = ctx;
     sharedChimeMasterGain = master;
+    sharedChimeCompressor = comp;
 
     if (!sharedChimeSfxCleanup) {
       const onSfxVolumeChanged = () => syncSharedChimeMasterGain();
@@ -1145,6 +1164,14 @@ function disposeSharedChimeAudioCtx(): void {
     sharedChimeVisibilityCleanup = null;
   }
   sharedChimeSuspendedByVis = false;
+  activeChimeVoices = 0;
+  lastChimeAt = -Infinity;
+  if (typeof window !== 'undefined') {
+    for (const id of chimeFallbackTimers) {
+      window.clearTimeout(id);
+    }
+  }
+  chimeFallbackTimers.clear();
   if (sharedChimeMasterGain) {
     try {
       sharedChimeMasterGain.disconnect();
@@ -1152,6 +1179,14 @@ function disposeSharedChimeAudioCtx(): void {
       // ignore
     }
     sharedChimeMasterGain = null;
+  }
+  if (sharedChimeCompressor) {
+    try {
+      sharedChimeCompressor.disconnect();
+    } catch {
+      // ignore
+    }
+    sharedChimeCompressor = null;
   }
   if (sharedChimeAudioCtx) {
     const toClose = sharedChimeAudioCtx;
@@ -1164,43 +1199,94 @@ function disposeSharedChimeAudioCtx(): void {
 
 function playChimeTone(bellIdx: number): void {
   try {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (sfxVol <= 0.001) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - lastChimeAt < 35) return;
+    lastChimeAt = nowMs;
     const graph = getSharedChimeAudioCtx();
     if (!graph) return;
     const { ctx, master } = graph;
     const scheduleTone = () => {
-      if (ctx.state !== 'running') return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = BELL_FREQS[bellIdx] ?? 523.25;
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-      osc.connect(gain);
-      gain.connect(master);
-      osc.onended = () => {
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        sharedChimeAudioCtx !== ctx ||
+        sharedChimeMasterGain !== master ||
+        ctx.state !== 'running' ||
+        soundEngine.getEffectiveSfxVolume() <= 0.001
+      ) {
+        return;
+      }
+      if (activeChimeVoices >= MAX_CHIME_VOICES) return;
+      activeChimeVoices += 1;
+      let osc: OscillatorNode | null = null;
+      let gain: GainNode | null = null;
+      let released = false;
+      let fallbackTimer: number | null = null;
+      const releaseVoice = () => {
+        if (released) return;
+        released = true;
+        if (fallbackTimer !== null && typeof window !== 'undefined') {
+          window.clearTimeout(fallbackTimer);
+          chimeFallbackTimers.delete(fallbackTimer);
+          fallbackTimer = null;
+        }
+        activeChimeVoices = Math.max(0, activeChimeVoices - 1);
         try {
-          osc.disconnect();
-          gain.disconnect();
+          osc?.disconnect();
+          gain?.disconnect();
         } catch {
           // ignore
         }
       };
-      osc.start(now);
-      osc.stop(now + 0.44);
+      try {
+        const now = ctx.currentTime;
+        osc = ctx.createOscillator();
+        gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = BELL_FREQS[bellIdx] ?? 523.25;
+        gain.gain.setValueAtTime(0.0005, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.onended = releaseVoice;
+        if (typeof window !== 'undefined') {
+          fallbackTimer = window.setTimeout(releaseVoice, 560);
+          chimeFallbackTimers.add(fallbackTimer);
+        }
+        osc.start(now);
+        osc.stop(now + 0.44);
+      } catch {
+        releaseVoice();
+      }
     };
     if (
       !(typeof document !== 'undefined' && document.hidden) &&
       (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
     ) {
-      void ctx.resume().then(scheduleTone).catch(() => soundEngine.playEasterEggChime());
+      void ctx
+        .resume()
+        .then(scheduleTone)
+        .catch(() => {
+          if (
+            !(typeof document !== 'undefined' && document.hidden) &&
+            soundEngine.getEffectiveSfxVolume() > 0.001
+          ) {
+            soundEngine.playEasterEggChime();
+          }
+        });
     } else {
       scheduleTone();
     }
   } catch {
-    soundEngine.playEasterEggChime();
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      soundEngine.getEffectiveSfxVolume() > 0.001
+    ) {
+      soundEngine.playEasterEggChime();
+    }
   }
 }
 

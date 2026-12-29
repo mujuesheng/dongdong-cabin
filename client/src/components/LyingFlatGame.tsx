@@ -7502,7 +7502,7 @@ export function LyingFlatGame({
 
         {/* Floating Top Event Banner + Hotkey Toast stacked cleanly inside one safe-gap column so 2-line banners never collide with hotkeyToast or 宿舍雷达 */}
         {hud.phase === 'playing' && (hud.bannerText || hotkeyToast) && (
-          <div className="pointer-events-none absolute inset-x-3 top-[158px] z-30 flex flex-col items-center gap-1.5 sm:inset-x-0 sm:top-2 sm:pr-[152px] sm:pl-[234px] [@media(max-height:480px)_and_(min-width:640px)]:pr-[132px] [@media(max-height:480px)_and_(min-width:640px)]:pl-[196px] lg:top-3 lg:px-[236px]">
+          <div className="pointer-events-none absolute inset-x-3 top-[158px] z-30 flex flex-col items-center gap-1.5 sm:inset-x-0 sm:top-2 sm:pr-[152px] sm:pl-[234px] [@media(max-height:480px)_and_(min-width:640px)]:!pr-[148px] [@media(max-height:480px)_and_(min-width:640px)]:!pl-[198px] lg:top-3 lg:px-[236px]">
             {hud.bannerText && (
               <div
                 className="px-hud-bar inline-flex max-w-[min(460px,100%)] items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:px-3.5 sm:text-xs [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] [@media(max-height:480px)]:leading-tight"
@@ -7516,7 +7516,7 @@ export function LyingFlatGame({
             {hotkeyToast && (
               <div
                 key={hotkeyToast.seq}
-                className={`px-hud-bar inline-flex max-w-[min(440px,100%)] items-center justify-center gap-1.5 px-4 py-1.5 text-center text-xs font-black tracking-wide transition-all duration-150 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px] ${
+                className={`px-hud-bar inline-flex max-w-[min(440px,100%)] items-center justify-center gap-1.5 px-4 py-1.5 text-center text-xs font-black tracking-wide transition-all duration-150 [@media(max-height:480px)]:max-w-full [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight ${
                   hotkeyToast.tone === 'success'
                     ? '!text-emerald-200'
                     : hotkeyToast.tone === 'warn'
@@ -7539,7 +7539,7 @@ export function LyingFlatGame({
                   size={13}
                   className="shrink-0"
                 />
-                <span className="min-w-0">{stripLyingFlatUiEmoji(hotkeyToast.text)}</span>
+                <span className="min-w-0 break-words">{stripLyingFlatUiEmoji(hotkeyToast.text)}</span>
               </div>
             )}
           </div>
@@ -7547,7 +7547,7 @@ export function LyingFlatGame({
 
         {/* Live Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
-          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:right-2 [@media(max-height:480px)]:p-1">
+          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:right-2 [@media(max-height:480px)]:!p-1">
             <div className="mb-1 flex items-center justify-between gap-1.5 px-0.5 text-[11px] font-black text-violet-200">
               <span className="inline-flex items-center gap-1">
                 <PixelUiIcon name="map" size={12} />
@@ -7561,7 +7561,7 @@ export function LyingFlatGame({
               viewBox={`0 0 ${MAP_COLS} ${MAP_ROWS}`}
               width={164}
               height={116}
-              className="block h-auto w-[112px] rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] lg:w-[164px] [@media(max-height:480px)]:w-[100px]"
+              className="block h-auto w-[112px] rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] lg:w-[164px] [@media(max-height:480px)]:!w-[100px]"
             >
               {/* Corridor faint grid guide (map-aware) */}
               {hud.mapId === 'twin_manor' ? (

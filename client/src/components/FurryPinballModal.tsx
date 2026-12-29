@@ -490,11 +490,19 @@ const STATIC_WALLS: readonly WallSegment[] = buildStaticWalls();
 // ---------------------------------------------------------------------------
 
 class PinballSynth {
+  private static readonly MAX_VOICES = 16;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private _muted = false;
+  private activeVoices = 0;
+  private readonly voiceTimers = new Set<number>();
   private lastBumperAt = -Infinity;
+  private lastFlipperAt = -Infinity;
+  private lastSlingshotAt = -Infinity;
+  private lastRolloverAt = -Infinity;
+  private lastDropTargetAt = -Infinity;
+  private lastMultiballAt = -Infinity;
   private sfxVolumeCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
   private suspendedByVisibility = false;
@@ -628,6 +636,7 @@ class PinballSynth {
     if (this._muted) return;
     const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
+    if (this.activeVoices >= PinballSynth.MAX_VOICES) return;
     const ctx = this.ensureCtx();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
 
@@ -646,9 +655,18 @@ class PinballSynth {
       gain.gain.linearRampToValueAtTime(v, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0003, now + duration);
 
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.onended = () => {
+      this.activeVoices += 1;
+      let released = false;
+      let fallbackTimer: number | null = null;
+      const releaseVoice = () => {
+        if (released) return;
+        released = true;
+        if (fallbackTimer !== null && typeof window !== 'undefined') {
+          window.clearTimeout(fallbackTimer);
+          this.voiceTimers.delete(fallbackTimer);
+          fallbackTimer = null;
+        }
+        this.activeVoices = Math.max(0, this.activeVoices - 1);
         try {
           osc.disconnect();
         } catch {
@@ -660,14 +678,32 @@ class PinballSynth {
           // ignore
         }
       };
-      osc.start(now);
-      osc.stop(now + duration + 0.02);
+
+      try {
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.onended = releaseVoice;
+        if (typeof window !== 'undefined') {
+          fallbackTimer = window.setTimeout(
+            releaseVoice,
+            Math.max(150, Math.ceil((delay + duration + 0.08) * 1000))
+          );
+          this.voiceTimers.add(fallbackTimer);
+        }
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch {
+        releaseVoice();
+      }
     } catch {
       // Ignore AudioContext scheduling errors during state transitions
     }
   }
 
   public playFlipper(up: boolean) {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastFlipperAt < 30) return;
+    this.lastFlipperAt = nowMs;
     if (up) {
       this.tone(240, 120, 0.045, 'triangle', 0.09);
       this.tone(520, 260, 0.03, 'square', 0.03);
@@ -688,11 +724,17 @@ class PinballSynth {
   }
 
   public playSlingshot() {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastSlingshotAt < 35) return;
+    this.lastSlingshotAt = nowMs;
     this.tone(360, 620, 0.07, 'sawtooth', 0.065);
     this.tone(210, 130, 0.06, 'triangle', 0.07);
   }
 
   public playRollover(litCount: number) {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastRolloverAt < 35) return;
+    this.lastRolloverAt = nowMs;
     const notes = [659.25, 783.99, 1046.5];
     const f = notes[Math.min(2, Math.max(0, litCount - 1))];
     this.tone(f, f * 1.05, 0.12, 'sine', 0.09);
@@ -707,12 +749,18 @@ class PinballSynth {
   }
 
   public playDropTarget(downCount: number) {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastDropTargetAt < 35) return;
+    this.lastDropTargetAt = nowMs;
     const f = 440 + downCount * 110;
     this.tone(f, f * 1.35, 0.1, 'square', 0.055);
     this.tone(f * 1.5, f * 1.5, 0.12, 'triangle', 0.07, 0.02);
   }
 
   public playMultiball() {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastMultiballAt < 40) return;
+    this.lastMultiballAt = nowMs;
     const fanfare = [523.25, 659.25, 783.99, 1046.5, 987.77, 1174.66, 1567.98];
     fanfare.forEach((f, i) => {
       this.tone(f, f * 1.02, 0.2, 'triangle', 0.09, i * 0.065);
@@ -755,7 +803,19 @@ class PinballSynth {
       this.visibilityCleanup = null;
     }
     this.suspendedByVisibility = false;
+    this.activeVoices = 0;
+    if (typeof window !== 'undefined') {
+      for (const id of this.voiceTimers) {
+        window.clearTimeout(id);
+      }
+    }
+    this.voiceTimers.clear();
     this.lastBumperAt = -Infinity;
+    this.lastFlipperAt = -Infinity;
+    this.lastSlingshotAt = -Infinity;
+    this.lastRolloverAt = -Infinity;
+    this.lastDropTargetAt = -Infinity;
+    this.lastMultiballAt = -Infinity;
     if (this.masterGain) {
       try {
         this.masterGain.disconnect();

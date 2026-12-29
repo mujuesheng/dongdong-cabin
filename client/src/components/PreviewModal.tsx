@@ -147,7 +147,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
       }}
     >
       <div
-        className={`flex ${isPdf ? 'h-[92dvh]' : 'max-h-[92dvh]'} w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900`}
+        className={`flex ${isPdf ? 'h-[92dvh] max-h-full' : 'max-h-[min(92dvh,100%)]'} w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 sm:px-5 sm:py-3.5 [@media(max-height:480px)]:py-2 dark:border-zinc-800">

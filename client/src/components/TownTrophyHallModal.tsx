@@ -254,20 +254,40 @@ export function TownTrophyHallModal({
     if (!open) return;
     const el = tablistRef.current;
     if (!el) return;
+    let cancelled = false;
     const updateScrollCues = () => {
+      if (cancelled) return;
       const left = el.scrollLeft > 2;
       const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
       setCanScrollTabsLeft((prev) => (prev === left ? prev : left));
       setCanScrollTabsRight((prev) => (prev === right ? prev : right));
     };
     updateScrollCues();
-    const rafId = window.requestAnimationFrame(updateScrollCues);
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      updateScrollCues();
+      raf2 = window.requestAnimationFrame(updateScrollCues);
+    });
+    const timerId = window.setTimeout(updateScrollCues, 160);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) updateScrollCues();
+      });
+    }
     el.addEventListener('scroll', updateScrollCues, { passive: true });
     window.addEventListener('resize', updateScrollCues);
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
-    ro?.observe(el);
+    if (ro) {
+      ro.observe(el);
+      for (const child of Array.from(el.children)) {
+        ro.observe(child);
+      }
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(timerId);
       el.removeEventListener('scroll', updateScrollCues);
       window.removeEventListener('resize', updateScrollCues);
       ro?.disconnect();
@@ -487,11 +507,11 @@ export function TownTrophyHallModal({
 
   const tabMaskImage =
     canScrollTabsLeft && canScrollTabsRight
-      ? 'linear-gradient(to right, transparent 0px, black 22px, black calc(100% - 22px), transparent 100%)'
+      ? 'linear-gradient(to right, transparent 0px, black 14px, black calc(100% - 14px), transparent 100%)'
       : canScrollTabsLeft
-        ? 'linear-gradient(to right, transparent 0px, black 22px, black 100%)'
+        ? 'linear-gradient(to right, transparent 0px, black 14px, black 100%)'
         : canScrollTabsRight
-          ? 'linear-gradient(to right, black 0px, black calc(100% - 22px), transparent 100%)'
+          ? 'linear-gradient(to right, black 0px, black calc(100% - 14px), transparent 100%)'
           : undefined;
 
   return (
@@ -674,10 +694,10 @@ export function TownTrophyHallModal({
                       handleSelectTab(nextId);
                       const target = tabs[nextIdx];
                       target?.focus();
-                      target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                      target?.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }
                   }}
-                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar [@media(max-height:480px)]:py-1"
+                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 pr-5 scroll-px-6 snap-x snap-proximity no-scrollbar [@media(max-height:480px)]:py-1"
                 >
               {/* All Tab */}
               <button
@@ -687,10 +707,10 @@ export function TownTrophyHallModal({
                 tabIndex={activeTab === 'all' ? 0 : -1}
                 onClick={(e) => {
                   handleSelectTab('all');
-                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                 }}
                 data-active={activeTab === 'all' ? 'true' : 'false'}
-                className="px-tab shrink-0 !px-2 !py-1 sm:!px-2.5 sm:!py-1.5 text-xs"
+                className="px-tab shrink-0 snap-start !px-2 !py-1 sm:!px-2.5 sm:!py-1.5 text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px] [@media(max-height:480px)]:gap-1"
               >
                 <PixelUiIcon name="trophy" size={13} />
                 <span>全部</span>
@@ -717,10 +737,10 @@ export function TownTrophyHallModal({
                     tabIndex={isActive ? 0 : -1}
                     onClick={(e) => {
                       handleSelectTab(cat.id);
-                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                      e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }}
                     data-active={isActive ? 'true' : 'false'}
-                    className="px-tab shrink-0 !px-2 !py-1 sm:!px-2.5 sm:!py-1.5 text-xs"
+                    className="px-tab shrink-0 snap-start !px-2 !py-1 sm:!px-2.5 sm:!py-1.5 text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px] [@media(max-height:480px)]:gap-1"
                   >
                     <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={13} />
                     <span>{cat.label}</span>
@@ -775,7 +795,7 @@ export function TownTrophyHallModal({
                     type="button"
                     onClick={() => handleSelectStatusFilter(pill.id)}
                     aria-pressed={active}
-                    className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 transition-colors tabular-nums ${
+                    className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 transition-colors tabular-nums [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] ${
                       active
                         ? pill.accent
                           ? 'bg-[#8c5a14] font-semibold text-[#faf6ee]'
@@ -786,7 +806,7 @@ export function TownTrophyHallModal({
                     }`}
                   >
                     <span>{pill.label}</span>
-                    <span className="font-mono text-[11px] opacity-80">
+                    <span className="font-mono text-[11px] opacity-80 [@media(max-height:480px)]:text-[10px]">
                       {pill.count}
                     </span>
                   </button>

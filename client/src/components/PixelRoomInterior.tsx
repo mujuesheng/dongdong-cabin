@@ -4459,16 +4459,16 @@ export function PixelRoomInterior({
 
       {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
       {activeAction && !activeAction.durationMs && !resting && !dialogue && (
-        <div className="stardew-wood fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] md:flex-nowrap md:gap-2 [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
+        <div className="stardew-wood fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 max-md:bottom-[calc(7.25rem+var(--safe-bottom))] md:flex-nowrap md:gap-2 md:max-lg:bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),560px)] [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
           <PixelUiIcon name="sparkle" size={12} />
-          <span className="truncate text-xs font-black text-[#3d2210]">
+          <span className="shrink-0 whitespace-nowrap text-xs font-black text-[#3d2210] max-sm:truncate">
             {stripLeadingEmoji(activeAction.label)}
           </span>
           {activeAction.propId === 'fireplace' && (
             <button
               type="button"
               onClick={openFireplaceDialogue}
-              className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap"
+              className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10.5px]"
             >
               {onOpenKitchen ? '查看砖缝线索 / 像素厨房' : '查看砖缝线索'}
             </button>
@@ -4477,7 +4477,7 @@ export function PixelRoomInterior({
             <button
               type="button"
               onClick={handleActionSecondary}
-              className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap"
+              className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10.5px]"
             >
               {stripLeadingEmoji(activeAction.secondaryLabel)}
             </button>
@@ -4488,17 +4488,23 @@ export function PixelRoomInterior({
               soundEngine.playClick();
               clearActiveAction();
             }}
-            className="inline-flex shrink-0 items-center rounded-full border border-[#8c5a2b]/70 bg-[#fff5d6] px-2.5 py-0.5 text-[11px] font-black text-[#6b3e1f] transition hover:bg-[#fde68a]"
+            className="inline-flex shrink-0 items-center rounded-full border border-[#8c5a2b]/70 bg-[#fff5d6] px-2.5 py-0.5 text-[11px] font-black text-[#6b3e1f] transition hover:bg-[#fde68a] [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10.5px]"
           >
             起身
           </button>
         </div>
       )}
 
-      {/* Cozy Daily Indoor Warmth Pixel Toast (non-blocking) */}
+      {/* Cozy Daily Indoor Warmth Pixel Toast (non-blocking, bottom-center above dock & sit-bar) */}
       {cozyToast && !dialogue && (
-        <div className="pointer-events-none fixed top-[max(3.35rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 md:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]">
-          <div className="px-hud-bar w-full justify-center gap-1.5 px-3 py-1.5 text-center text-xs font-black text-[#3d2210]">
+        <div
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-15rem),440px)] ${
+            activeAction && !activeAction.durationMs && !resting
+              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] md:max-lg:bottom-[calc(6.75rem+var(--safe-bottom))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))] md:max-lg:bottom-[calc(3.5rem+var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
+          }`}
+        >
+          <div className="px-hud-bar w-full justify-center gap-1.5 px-3 py-1.5 text-center text-xs font-black text-[#3d2210] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">
             <PixelUiIcon name="sparkle" size={13} />
             <span>{cozyToast}</span>
           </div>

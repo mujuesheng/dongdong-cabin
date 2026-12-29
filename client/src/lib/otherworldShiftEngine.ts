@@ -119,7 +119,7 @@ function syncOtherworldMasterGain(): void {
   const now = owAudioCtx.currentTime;
   try {
     owMasterGain.gain.cancelScheduledValues(now);
-    owMasterGain.gain.setValueAtTime(target, now);
+    owMasterGain.gain.setTargetAtTime(target, now, 0.012);
   } catch {
     try {
       owMasterGain.gain.value = target;

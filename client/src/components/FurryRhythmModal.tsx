@@ -1041,6 +1041,7 @@ function buildSongChart(songId: SongId): BuiltSongChart {
 // ---------------------------------------------------------------------------
 
 class RhythmAudioController {
+  private static readonly MAX_VOICES = 16;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
@@ -1051,6 +1052,15 @@ class RhythmAudioController {
   private needsClockSync = false;
   private paused = false;
   private muted = false;
+  private activeVoices = 0;
+  private lastHitSfxAt = -Infinity;
+  private lastEmptyTapAt = -Infinity;
+  private activeScheduledVoices = new Set<{
+    source: AudioScheduledSourceNode;
+    gain: GainNode;
+    startTime: number;
+    release: () => void;
+  }>();
 
   private isCtxResumable(ctx: AudioContext): boolean {
     return ctx.state === 'suspended' || (ctx.state as string) === 'interrupted';
@@ -1066,7 +1076,7 @@ class RhythmAudioController {
   private syncSfxGain(): void {
     if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
     try {
-      this.sfxGain.gain.setValueAtTime(this.computeSfxGain(), this.ctx.currentTime);
+      this.sfxGain.gain.setTargetAtTime(this.computeSfxGain(), this.ctx.currentTime, 0.012);
     } catch {
       // Guard AudioContext teardown races (InvalidStateError)
     }
@@ -1168,7 +1178,7 @@ class RhythmAudioController {
     try {
       const st = worldBgmEngine.getStatus();
       const g = this.muted || st.muted || this.isExternallyMuted(st) ? 0 : 0.78 * st.volume;
-      this.masterGain.gain.setValueAtTime(g, this.ctx.currentTime);
+      this.masterGain.gain.setTargetAtTime(g, this.ctx.currentTime, 0.012);
     } catch {
       // Guard AudioContext teardown races (InvalidStateError)
     }
@@ -1180,15 +1190,52 @@ class RhythmAudioController {
     this.syncSfxGain();
   }
 
+  private flushScheduledVoices(immediate = false): void {
+    if (this.activeScheduledVoices.size === 0) return;
+    const ctx = this.ctx;
+    const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
+    const voices = Array.from(this.activeScheduledVoices);
+    for (const voice of voices) {
+      try {
+        if (!immediate && ctx && ctx.state === 'running' && voice.startTime <= now) {
+          voice.gain.gain.cancelScheduledValues(now);
+          voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
+          voice.gain.gain.linearRampToValueAtTime(0.0001, now + 0.015);
+          voice.source.stop(now + 0.018);
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => voice.release(), 40);
+          } else {
+            voice.release();
+          }
+        } else {
+          if (ctx && ctx.state !== 'closed') {
+            voice.gain.gain.cancelScheduledValues(now);
+            voice.gain.gain.setValueAtTime(0.0001, now);
+          }
+          voice.source.stop();
+          voice.release();
+        }
+      } catch {
+        voice.release();
+      }
+    }
+  }
+
   public pause(): void {
     this.paused = true;
     this.needsClockSync = true;
+    this.flushScheduledVoices(false);
     const ctx = this.ctx;
     if (ctx && ctx.state === 'running') {
       ctx
         .suspend()
         .then(() => {
-          if (!this.paused && this.ctx === ctx && this.isCtxResumable(ctx)) {
+          if (
+            !this.paused &&
+            !(typeof document !== 'undefined' && document.hidden) &&
+            this.ctx === ctx &&
+            this.isCtxResumable(ctx)
+          ) {
             ctx.resume().catch(() => {});
           }
         })
@@ -1208,7 +1255,11 @@ class RhythmAudioController {
       this.songStartAudioTime = this.ctx.currentTime - currentSongTimeMs / 1000;
       this.needsClockSync = false;
     }
-    if (this.ctx && this.isCtxResumable(this.ctx)) {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      this.ctx &&
+      this.isCtxResumable(this.ctx)
+    ) {
       this.ctx.resume().catch(() => {});
     }
   }
@@ -1220,7 +1271,11 @@ class RhythmAudioController {
     }
     if (this.ctx.state !== 'running') {
       this.needsClockSync = true;
-      if (!this.paused && this.isCtxResumable(this.ctx)) {
+      if (
+        !this.paused &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        this.isCtxResumable(this.ctx)
+      ) {
         this.ctx.resume().catch(() => {});
       }
       return null;
@@ -1284,6 +1339,9 @@ class RhythmAudioController {
 
   public playHitSfx(judgment: JudgmentType, midi: number, fever: boolean): void {
     if (soundEngine.isSfxMuted() || soundEngine.getEffectiveSfxVolume() <= 0.001) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastHitSfxAt < 30) return;
+    this.lastHitSfxAt = nowMs;
     const ctx = this.ctx;
     const dest = this.sfxGain;
     if (!ctx || !dest || this.muted || ctx.state !== 'running') return;
@@ -1311,6 +1369,9 @@ class RhythmAudioController {
 
   public playEmptyTap(): void {
     if (soundEngine.isSfxMuted() || soundEngine.getEffectiveSfxVolume() <= 0.001) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastEmptyTapAt < 30) return;
+    this.lastEmptyTapAt = nowMs;
     const ctx = this.ctx;
     const dest = this.sfxGain;
     if (!ctx || !dest || this.muted || ctx.state !== 'running') return;
@@ -1319,6 +1380,55 @@ class RhythmAudioController {
     } catch {
       // Ignore AudioContext scheduling errors during state transitions
     }
+  }
+
+  private trackScheduledVoice(
+    ctx: AudioContext,
+    source: AudioScheduledSourceNode,
+    gain: GainNode,
+    startTime: number,
+    stopTime: number,
+    extraNodes: AudioNode[] = []
+  ): boolean {
+    if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return false;
+    this.activeVoices += 1;
+    let released = false;
+    let cleanupTimer: number | null = null;
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (cleanupTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(cleanupTimer);
+        cleanupTimer = null;
+      }
+      this.activeScheduledVoices.delete(record);
+      this.activeVoices = Math.max(0, this.activeVoices - 1);
+      try {
+        source.disconnect();
+      } catch {
+        // ignore
+      }
+      try {
+        gain.disconnect();
+      } catch {
+        // ignore
+      }
+      for (const node of extraNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+    };
+    const record = { source, gain, startTime, release };
+    this.activeScheduledVoices.add(record);
+    source.onended = release;
+    if (typeof window !== 'undefined') {
+      const delayMs = Math.max(150, Math.ceil((stopTime - ctx.currentTime) * 1000) + 120);
+      cleanupTimer = window.setTimeout(release, delayMs);
+    }
+    return true;
   }
 
   private scheduleOsc(
@@ -1331,6 +1441,7 @@ class RhythmAudioController {
     volume: number,
     detuneCents: number
   ): void {
+    if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return;
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -1339,26 +1450,16 @@ class RhythmAudioController {
       if (detuneCents) osc.detune.setValueAtTime(detuneCents, startTime);
 
       const safeDur = Math.max(0.03, durSec);
+      const stopTime = startTime + safeDur + 0.02;
       gain.gain.setValueAtTime(0.0008, startTime);
       gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.012, safeDur * 0.2));
       gain.gain.exponentialRampToValueAtTime(0.0008, startTime + safeDur);
 
+      if (!this.trackScheduledVoice(ctx, osc, gain, startTime, stopTime)) return;
       osc.connect(gain);
       gain.connect(dest);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-        } catch {
-          // ignore
-        }
-        try {
-          gain.disconnect();
-        } catch {
-          // ignore
-        }
-      };
       osc.start(startTime);
-      osc.stop(startTime + safeDur + 0.02);
+      osc.stop(stopTime);
     } catch {
       // Ignore AudioContext scheduling errors during state transitions
     }
@@ -1372,6 +1473,7 @@ class RhythmAudioController {
   ): void {
     try {
       if (drum === 'kick') {
+        if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
@@ -1379,20 +1481,9 @@ class RhythmAudioController {
         osc.frequency.exponentialRampToValueAtTime(42, t + 0.11);
         gain.gain.setValueAtTime(0.24, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        if (!this.trackScheduledVoice(ctx, osc, gain, t, t + 0.15)) return;
         osc.connect(gain);
         gain.connect(dest);
-        osc.onended = () => {
-          try {
-            osc.disconnect();
-          } catch {
-            // ignore
-          }
-          try {
-            gain.disconnect();
-          } catch {
-            // ignore
-          }
-        };
         osc.start(t);
         osc.stop(t + 0.15);
         return;
@@ -1405,29 +1496,12 @@ class RhythmAudioController {
       }
 
       if (!this.noiseBuffer) return;
+      if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return;
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
 
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-
-      src.onended = () => {
-        try {
-          src.disconnect();
-        } catch {
-          // ignore
-        }
-        try {
-          filter.disconnect();
-        } catch {
-          // ignore
-        }
-        try {
-          gain.disconnect();
-        } catch {
-          // ignore
-        }
-      };
 
       if (drum === 'snare' || drum === 'clap') {
         filter.type = 'bandpass';
@@ -1435,6 +1509,7 @@ class RhythmAudioController {
         filter.Q.setValueAtTime(0.8, t);
         gain.gain.setValueAtTime(drum === 'clap' ? 0.12 : 0.14, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        if (!this.trackScheduledVoice(ctx, src, gain, t, t + 0.13, [filter])) return;
         src.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
@@ -1452,6 +1527,7 @@ class RhythmAudioController {
         const dur = drum === 'openhat' ? 0.11 : 0.042;
         gain.gain.setValueAtTime(drum === 'openhat' ? 0.065 : 0.055, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        if (!this.trackScheduledVoice(ctx, src, gain, t, t + dur + 0.01, [filter])) return;
         src.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
@@ -1465,6 +1541,11 @@ class RhythmAudioController {
 
   public dispose(): void {
     this.paused = false;
+    this.flushScheduledVoices(true);
+    this.activeScheduledVoices.clear();
+    this.activeVoices = 0;
+    this.lastHitSfxAt = -Infinity;
+    this.lastEmptyTapAt = -Infinity;
     if (this.sfxVolumeCleanup) {
       this.sfxVolumeCleanup();
       this.sfxVolumeCleanup = null;

@@ -1422,11 +1422,11 @@ export function PixelCanvasStudioModal({
           ref={modalBodyRef}
           className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] [overflow-anchor:none] sm:p-2.5 lg:overflow-clip [@media(max-height:480px)_and_(min-width:640px)]:overflow-clip [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-4"
         >
-          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,1fr)_340px] [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:items-stretch [[data-px-fullscreen=true]_&]:lg:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
+          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,1fr)_272px] [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:items-stretch [[data-px-fullscreen=true]_&]:lg:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
             {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Curated Palettes */}
             <div className="flex min-h-0 flex-col gap-2 lg:h-full [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:gap-3">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
-              <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1">
+              <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:overflow-x-auto [@media(max-height:480px)_and_(min-width:640px)]:no-scrollbar [@media(max-height:480px)_and_(min-width:640px)]:p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1436,7 +1436,7 @@ export function PixelCanvasStudioModal({
                   aria-label="画笔工具"
                   aria-pressed={tool === 'brush'}
                   data-active={tool === 'brush' ? 'true' : undefined}
-                  className={`px-btn text-xs ${tool === 'brush' ? 'px-btn-accent' : ''}`}
+                  className={`px-btn shrink-0 whitespace-nowrap text-xs [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px] ${tool === 'brush' ? 'px-btn-accent' : ''}`}
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   <span>画笔</span>
@@ -1451,7 +1451,7 @@ export function PixelCanvasStudioModal({
                   aria-label="填充工具"
                   aria-pressed={tool === 'fill'}
                   data-active={tool === 'fill' ? 'true' : undefined}
-                  className={`px-btn text-xs ${tool === 'fill' ? 'px-btn-accent' : ''}`}
+                  className={`px-btn shrink-0 whitespace-nowrap text-xs [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px] ${tool === 'fill' ? 'px-btn-accent' : ''}`}
                 >
                   <PaintBucket className="h-3.5 w-3.5" />
                   <span>填充</span>
@@ -1466,7 +1466,7 @@ export function PixelCanvasStudioModal({
                   aria-label="橡皮工具"
                   aria-pressed={tool === 'eraser'}
                   data-active={tool === 'eraser' ? 'true' : undefined}
-                  className={`px-btn text-xs ${tool === 'eraser' ? 'px-btn-accent' : ''}`}
+                  className={`px-btn shrink-0 whitespace-nowrap text-xs [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px] ${tool === 'eraser' ? 'px-btn-accent' : ''}`}
                 >
                   <Eraser className="h-3.5 w-3.5" />
                   <span>橡皮</span>
@@ -1481,7 +1481,7 @@ export function PixelCanvasStudioModal({
                   aria-label="吸管工具"
                   aria-pressed={tool === 'eyedropper'}
                   data-active={tool === 'eyedropper' ? 'true' : undefined}
-                  className={`px-btn text-xs ${tool === 'eyedropper' ? 'px-btn-accent' : ''}`}
+                  className={`px-btn shrink-0 whitespace-nowrap text-xs [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px] ${tool === 'eyedropper' ? 'px-btn-accent' : ''}`}
                 >
                   <Pipette className="h-3.5 w-3.5" />
                   <span>吸管</span>
@@ -1493,7 +1493,7 @@ export function PixelCanvasStudioModal({
                   aria-pressed={mirrorMode}
                   title="水平镜像对称绘制与擦除 (快捷键 M)"
                   data-active={mirrorMode ? 'true' : undefined}
-                  className={`px-btn text-xs ${
+                  className={`px-btn shrink-0 whitespace-nowrap text-xs [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px] ${
                     mirrorMode
                       ? '!border-[#881337] !bg-[#fecdd3] !bg-none !text-[#881337]'
                       : ''
@@ -1502,7 +1502,7 @@ export function PixelCanvasStudioModal({
                   <FlipHorizontal2 className="h-3.5 w-3.5" />
                   <span>镜像对称</span>
                   <span
-                    className={`hidden border px-1 text-[10px] leading-tight md:inline [@media(pointer:coarse)]:hidden ${
+                    className={`hidden border px-1 text-[10px] leading-tight md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)_and_(min-width:640px)]:!hidden ${
                       mirrorMode
                         ? 'border-[#881337] bg-[#881337] text-[#fff1f2]'
                         : 'border-[var(--px-ink)] bg-[#381e0c]/15 text-[var(--px-btn-fg)]'
@@ -1512,7 +1512,7 @@ export function PixelCanvasStudioModal({
                   </span>
                 </button>
 
-                <div className="ml-auto flex items-center gap-1">
+                <div className="ml-auto flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -1523,7 +1523,7 @@ export function PixelCanvasStudioModal({
                     aria-label="显示或隐藏像素网格线"
                     aria-pressed={showGridLines}
                     data-active={showGridLines ? 'true' : undefined}
-                    className={`px-btn px-btn-icon ${showGridLines ? 'px-btn-accent' : ''}`}
+                    className={`px-btn px-btn-icon shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!min-w-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 ${showGridLines ? 'px-btn-accent' : ''}`}
                   >
                     <Grid3X3 className="h-3.5 w-3.5" />
                   </button>
@@ -1533,7 +1533,7 @@ export function PixelCanvasStudioModal({
                     onClick={handleUndo}
                     disabled={undoStack.length === 0}
                     title="撤销上一步 (Ctrl+Z)"
-                    className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
+                    className="px-btn shrink-0 whitespace-nowrap text-xs disabled:cursor-not-allowed disabled:opacity-45 [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
                     <span>撤销</span>
@@ -1548,7 +1548,7 @@ export function PixelCanvasStudioModal({
                     type="button"
                     onClick={handleClearCanvas}
                     disabled={paintedPixelCount === 0}
-                    className="px-btn text-xs !text-[#881337] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="px-btn shrink-0 whitespace-nowrap text-xs !text-[#881337] disabled:cursor-not-allowed disabled:opacity-45 [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
                   >
                     <PixelUiIcon name="trash" size={13} />
                     <span>清空</span>
@@ -1563,7 +1563,7 @@ export function PixelCanvasStudioModal({
                   style={{ containerType: 'size' }}
                 >
                   <div
-                    className="px-fs-expand aspect-square max-h-[336px] max-w-[336px] scroll-mt-2 border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]"
+                    className="px-fs-expand aspect-square max-h-[336px] max-w-[336px] scroll-mt-2 border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)] [@media(max-height:480px)_and_(min-width:640px)]:border-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1"
                     style={{
                       width: 'min(100cqw, 100cqh)',
                       height: 'min(100cqw, 100cqh)',
@@ -1641,10 +1641,10 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* 4 Curated Retro Pixel Palettes Quick-Switcher + 16-Color Swatch Strip */}
-              <div className="px-card shrink-0 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mb-1">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[#3b210e]">
+              <div className="px-card shrink-0 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mb-1 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
+                  <div className="flex flex-wrap items-center gap-1 [@media(max-height:480px)_and_(min-width:640px)]:min-w-0 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:overflow-x-auto [@media(max-height:480px)_and_(min-width:640px)]:no-scrollbar">
+                    <span className="mr-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#3b210e]">
                       <Palette className="h-3.5 w-3.5 text-amber-800" />
                     </span>
                     {CURATED_PALETTES.map((pal) => {
@@ -1659,11 +1659,11 @@ export function PixelCanvasStudioModal({
                             setActivePaletteId(pal.id);
                             soundEngine.playClick();
                           }}
-                          className={`px-tab !px-2 !py-1 !text-[11px]`}
+                          className="px-tab shrink-0 whitespace-nowrap !px-2 !py-1 !text-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[22px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[10px]"
                         >
                           <PixelUiIcon name={pal.icon} size={11} />
                           <span>{pal.name}</span>
-                          <span className="hidden items-center gap-0.5 sm:inline-flex">
+                          <span className="hidden items-center gap-0.5 sm:inline-flex [@media(max-height:480px)_and_(min-width:640px)]:!hidden">
                             {pal.preview.map((hex, i) => (
                               <span
                                 key={i}
@@ -1676,8 +1676,8 @@ export function PixelCanvasStudioModal({
                       );
                     })}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-[#3b210e]">
-                    <span className="hidden items-center gap-1 border border-[var(--px-ink)] bg-[#fae094] px-1.5 py-[1px] text-[10px] font-black tabular-nums text-[#381e0c] sm:inline-flex">
+                  <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-[#3b210e] [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
+                    <span className="hidden items-center gap-1 border border-[var(--px-ink)] bg-[#fae094] px-1.5 py-[1px] text-[10px] font-black tabular-nums text-[#381e0c] sm:inline-flex [@media(max-height:480px)_and_(min-width:640px)]:!hidden">
                       <span>色板 {activePaletteIndex}/{CURATED_PALETTES.length}</span>
                       <span>·</span>
                       <span>
@@ -1687,11 +1687,11 @@ export function PixelCanvasStudioModal({
                       </span>
                     </span>
                     <span
-                      className="inline-block h-4 w-4 shrink-0 border-2 border-[var(--px-ink)]"
+                      className="inline-block h-4 w-4 shrink-0 border-2 border-[var(--px-ink)] [@media(max-height:480px)_and_(min-width:640px)]:h-3.5 [@media(max-height:480px)_and_(min-width:640px)]:w-3.5"
                       style={{ backgroundColor: activeColor }}
                     />
-                    <span>{activeColorName}</span>
-                    <span className="font-mono text-[10px] tabular-nums opacity-80">
+                    <span className="whitespace-nowrap">{activeColorName}</span>
+                    <span className="font-mono text-[10px] tabular-nums opacity-80 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                       {activeColor.toUpperCase()}
                     </span>
                   </div>
@@ -1764,7 +1764,7 @@ export function PixelCanvasStudioModal({
                       ref={previewCanvasRef}
                       width={224}
                       height={148}
-                      className="block h-auto max-h-[104px] w-full object-contain [@media(max-height:480px)_and_(min-width:640px)]:max-h-[68px] [[data-px-fullscreen=true]_&]:lg:max-h-[200px]"
+                      className="block aspect-[224/148] h-[96px] w-auto max-w-full [@media(max-height:480px)_and_(min-width:640px)]:h-[78px] [[data-px-fullscreen=true]_&]:lg:h-[180px]"
                       style={{ imageRendering: 'pixelated' }}
                     />
                   </div>
@@ -1774,28 +1774,28 @@ export function PixelCanvasStudioModal({
                 </div>
 
                 {/* 4 Built-in Starter Templates */}
-                <div className="px-card shrink-0 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:order-first [@media(max-height:480px)_and_(min-width:640px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                <div className="px-card shrink-0 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+                  <div className="mb-1 flex items-center justify-between [@media(max-height:480px)_and_(min-width:640px)]:mb-0.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e] [@media(max-height:480px)_and_(min-width:640px)]:text-[11px]">
                       <PixelUiIcon name="sparkle" size={14} />
                       <span>4 款像素入门模板</span>
                     </span>
                     <span className="text-[10px] font-bold text-[#754a26]">点击载入</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
                     {MURAL_TEMPLATES.map((tpl) => (
                       <button
                         key={tpl.id}
                         type="button"
                         onClick={() => handleApplyTemplate(tpl)}
-                        className="flex cursor-pointer items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-1 text-left transition-all hover:bg-[#fae094]"
+                        className="flex cursor-pointer items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-1 text-left transition-all hover:bg-[#fae094] [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-0.5"
                       >
                         <TemplateThumb template={tpl} />
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-black text-[#3b210e]">
+                          <div className="truncate text-xs font-black text-[#3b210e] [@media(max-height:480px)_and_(min-width:640px)]:text-[11px]">
                             {tpl.name}
                           </div>
-                          <div className="text-[10px] font-semibold tabular-nums text-[#754a26]">16×16 像素</div>
+                          <div className="text-[10px] font-semibold tabular-nums text-[#754a26] [@media(max-height:480px)_and_(min-width:640px)]:hidden">16×16 像素</div>
                         </div>
                       </button>
                     ))}
@@ -1804,18 +1804,18 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Compact Action Footer (in-flow on <lg, pinned via flex column on lg+) */}
-              <div className="flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:pt-1">
+              <div className="flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:pt-1">
                 <button
                   type="button"
                   onClick={handleSaveToWall}
-                  className={`px-btn w-full py-1.5 text-sm [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-xs ${
+                  className={`px-btn w-full min-w-0 py-1.5 text-sm [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[10.5px] ${
                     justAppliedToCabin
                       ? '!bg-[#1b7042] !bg-none !text-[#fffbeb]'
                       : 'px-btn-accent'
                   }`}
                 >
                   <PixelUiIcon name={justAppliedToCabin ? 'check' : 'save'} size={16} />
-                  <span>
+                  <span className="truncate">
                     {justAppliedToCabin
                       ? '已同步挂至客厅墙面！'
                       : hasSavedOnWall && hasUnsavedChanges
@@ -1827,17 +1827,17 @@ export function PixelCanvasStudioModal({
                 <button
                   type="button"
                   onClick={handleExportPng}
-                  className="px-btn w-full py-1 text-xs [@media(max-height:480px)_and_(min-width:640px)]:py-0.5"
+                  className="px-btn w-full min-w-0 py-1 text-xs [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[10.5px]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>导出高清 256×256 PNG</span>
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">导出高清 256×256 PNG</span>
                 </button>
 
                 {hasSavedOnWall && (
                   <button
                     type="button"
                     onClick={handleUnhangWall}
-                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[#b88246] bg-[#f6e6c4] px-3 py-1 text-[11px] font-bold text-[#6b4222] hover:bg-[#ebd1a1] hover:text-[#3b210e]"
+                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[#b88246] bg-[#f6e6c4] px-3 py-1 text-[11px] font-bold text-[#6b4222] hover:bg-[#ebd1a1] hover:text-[#3b210e] [@media(max-height:480px)_and_(min-width:640px)]:col-span-2 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>暂时取下客厅墙面挂画</span>

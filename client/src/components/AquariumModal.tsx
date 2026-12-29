@@ -1108,7 +1108,12 @@ export function AquariumModal({
   const feedingComboTimerRef = useRef<number | null>(null);
   const bloopAudioCtxRef = useRef<AudioContext | null>(null);
   const bloopMasterGainRef = useRef<GainNode | null>(null);
+  const bloopCompressorRef = useRef<DynamicsCompressorNode | null>(null);
   const bloopSuspendedByVisRef = useRef<boolean>(false);
+  const bloopActiveVoicesRef = useRef<number>(0);
+  const bloopLastPlayMsRef = useRef<number>(0);
+  const bloopFallbackTimersRef = useRef<Set<number>>(new Set());
+  const bloopSessionIdRef = useRef<number>(0);
 
   // Simulation state refs (kept out of React state for buttery 60fps canvas animation)
   const sceneryRef = useRef(createScenery());
@@ -1405,7 +1410,13 @@ export function AquariumModal({
   }, [open]);
 
   const disposeBloopAudio = useCallback(() => {
+    bloopSessionIdRef.current += 1;
     bloopSuspendedByVisRef.current = false;
+    bloopFallbackTimersRef.current.forEach((timerId) => {
+      window.clearTimeout(timerId);
+    });
+    bloopFallbackTimersRef.current.clear();
+    bloopActiveVoicesRef.current = 0;
     if (bloopMasterGainRef.current) {
       try {
         bloopMasterGainRef.current.disconnect();
@@ -1413,6 +1424,14 @@ export function AquariumModal({
         // ignore
       }
       bloopMasterGainRef.current = null;
+    }
+    if (bloopCompressorRef.current) {
+      try {
+        bloopCompressorRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      bloopCompressorRef.current = null;
     }
     if (bloopAudioCtxRef.current) {
       bloopAudioCtxRef.current.close().catch(() => {});
@@ -1482,6 +1501,12 @@ export function AquariumModal({
   const playBubbleBloopChime = useCallback(() => {
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (sfxVol <= 0.001) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const nowMs = performance.now();
+    if (nowMs - bloopLastPlayMsRef.current < 40) return;
+    bloopLastPlayMsRef.current = nowMs;
+
+    const MAX_VOICES = 12;
     try {
       const AudioCtx =
         window.AudioContext ||
@@ -1494,7 +1519,8 @@ export function AquariumModal({
       if (
         !bloopAudioCtxRef.current ||
         bloopAudioCtxRef.current.state === 'closed' ||
-        !bloopMasterGainRef.current
+        !bloopMasterGainRef.current ||
+        !bloopCompressorRef.current
       ) {
         let ctx: AudioContext | null = null;
         try {
@@ -1504,9 +1530,17 @@ export function AquariumModal({
             sfxVol <= 0.001 ? 0.0001 : Math.min(1, sfxVol),
             ctx.currentTime
           );
-          master.connect(ctx.destination);
+          const compressor = ctx.createDynamicsCompressor();
+          compressor.threshold.setValueAtTime(-18, ctx.currentTime);
+          compressor.knee.setValueAtTime(16, ctx.currentTime);
+          compressor.ratio.setValueAtTime(4, ctx.currentTime);
+          compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+          compressor.release.setValueAtTime(0.12, ctx.currentTime);
+          master.connect(compressor);
+          compressor.connect(ctx.destination);
           bloopAudioCtxRef.current = ctx;
           bloopMasterGainRef.current = master;
+          bloopCompressorRef.current = compressor;
         } catch (err) {
           ctx?.close().catch(() => {});
           throw err;
@@ -1514,47 +1548,84 @@ export function AquariumModal({
       }
       const audioCtx = bloopAudioCtxRef.current;
       const masterGain = bloopMasterGainRef.current;
-      if (
-        !(typeof document !== 'undefined' && document.hidden) &&
-        (audioCtx.state === 'suspended' || (audioCtx.state as string) === 'interrupted')
-      ) {
-        audioCtx.resume().catch(() => {});
-      }
-      if (audioCtx.state !== 'running') return;
-      const notes = [
-        { startFreq: 340, endFreq: 540, delay: 0, dur: 0.13 },
-        { startFreq: 460, endFreq: 720, delay: 0.08, dur: 0.14 },
-        { startFreq: 600, endFreq: 940, delay: 0.16, dur: 0.17 },
-      ];
-      const baseTime = audioCtx.currentTime;
-      const peakGain = 0.045;
-      for (const n of notes) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(n.startFreq, baseTime + n.delay);
-        osc.frequency.exponentialRampToValueAtTime(
-          n.endFreq,
-          baseTime + n.delay + n.dur
-        );
-        gain.gain.setValueAtTime(0.0002, baseTime + n.delay);
-        gain.gain.linearRampToValueAtTime(peakGain, baseTime + n.delay + 0.025);
-        gain.gain.exponentialRampToValueAtTime(
-          0.0002,
-          baseTime + n.delay + n.dur
-        );
-        osc.connect(gain);
-        gain.connect(masterGain);
-        osc.onended = () => {
+      const sessionId = bloopSessionIdRef.current;
+
+      const scheduleChime = () => {
+        if (sessionId !== bloopSessionIdRef.current) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (audioCtx.state !== 'running') return;
+        const notes = [
+          { startFreq: 340, endFreq: 540, delay: 0, dur: 0.13 },
+          { startFreq: 460, endFreq: 720, delay: 0.08, dur: 0.14 },
+          { startFreq: 600, endFreq: 940, delay: 0.16, dur: 0.17 },
+        ];
+        const baseTime = audioCtx.currentTime;
+        const peakGain = 0.045;
+        for (const n of notes) {
+          if (bloopActiveVoicesRef.current >= MAX_VOICES) break;
+          bloopActiveVoicesRef.current += 1;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          let released = false;
+          let fallbackTimer: number | null = null;
+          const releaseVoice = () => {
+            if (released) return;
+            released = true;
+            if (fallbackTimer !== null) {
+              window.clearTimeout(fallbackTimer);
+              bloopFallbackTimersRef.current.delete(fallbackTimer);
+              fallbackTimer = null;
+            }
+            bloopActiveVoicesRef.current = Math.max(0, bloopActiveVoicesRef.current - 1);
+            try {
+              osc.disconnect();
+              gain.disconnect();
+            } catch {
+              // ignore disconnect cleanup errors
+            }
+          };
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(n.startFreq, baseTime + n.delay);
+          osc.frequency.exponentialRampToValueAtTime(
+            n.endFreq,
+            baseTime + n.delay + n.dur
+          );
+          gain.gain.setValueAtTime(0.0002, baseTime + n.delay);
+          gain.gain.linearRampToValueAtTime(peakGain, baseTime + n.delay + 0.025);
+          gain.gain.exponentialRampToValueAtTime(
+            0.0002,
+            baseTime + n.delay + n.dur
+          );
+          osc.connect(gain);
+          gain.connect(masterGain);
+          osc.onended = releaseVoice;
+          fallbackTimer = window.setTimeout(
+            releaseVoice,
+            Math.ceil((n.delay + n.dur + 0.15) * 1000)
+          );
+          bloopFallbackTimersRef.current.add(fallbackTimer);
           try {
-            osc.disconnect();
-            gain.disconnect();
+            osc.start(baseTime + n.delay);
+            osc.stop(baseTime + n.delay + n.dur + 0.02);
           } catch {
-            // ignore disconnect cleanup errors
+            releaseVoice();
           }
-        };
-        osc.start(baseTime + n.delay);
-        osc.stop(baseTime + n.delay + n.dur + 0.02);
+        }
+      };
+
+      if (audioCtx.state === 'running') {
+        scheduleChime();
+      } else if (
+        audioCtx.state === 'suspended' ||
+        (audioCtx.state as string) === 'interrupted'
+      ) {
+        audioCtx
+          .resume()
+          .then(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            scheduleChime();
+          })
+          .catch(() => {});
       }
     } catch {
       soundEngine.playJump();
@@ -2706,13 +2777,13 @@ export function AquariumModal({
         </div>
 
         {/* ==================== Viewport-Fit Main Content ==================== */}
-        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2.5 [@media(max-height:480px)_and_(min-width:640px)]:pt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:pb-2.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
           <div className="flex shrink-0 flex-col lg:shrink lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:flex-col [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}
-              className="relative flex w-full shrink-0 flex-col items-center justify-center lg:min-h-0 lg:flex-1 lg:flex-row lg:items-start lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:items-center"
+              className="relative flex w-full shrink-0 flex-col items-center justify-center lg:min-h-0 lg:flex-1 lg:shrink lg:flex-row lg:items-start lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:items-center"
             >
               <div
                 className="relative w-full lg:w-auto [@media(max-height:480px)_and_(min-width:640px)]:w-auto"
@@ -2868,7 +2939,7 @@ export function AquariumModal({
 
               {/* Empty Tank Starter Visitor Welcome Banner (in-flow below tank on <md, overlaid at tank bottom on md+) */}
               {!hasCaughtAnyFish && (
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#0a1f30] bg-[#0d273b]/95 px-3 py-2 shadow-[inset_0_0_0_2px_#e0b153] md:absolute md:right-2.5 md:bottom-2.5 md:left-2.5 md:z-10 md:mt-0">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#0a1f30] bg-[#0d273b]/95 px-3 py-2 shadow-[inset_0_0_0_2px_#e0b153] md:absolute md:right-2.5 md:bottom-2.5 md:left-2.5 md:z-10 md:mt-0 [@media(max-height:480px)_and_(min-width:640px)]:absolute [@media(max-height:480px)_and_(min-width:640px)]:inset-x-2 [@media(max-height:480px)_and_(min-width:640px)]:bottom-2 [@media(max-height:480px)_and_(min-width:640px)]:z-10 [@media(max-height:480px)_and_(min-width:640px)]:mt-0">
                   <div className="flex items-center gap-2 text-xs text-[#f0f9ff]">
                     <PixelUiIcon name="sparkle" size={15} />
                     <span>
@@ -2891,15 +2962,15 @@ export function AquariumModal({
           </div>
 
           {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:overflow-y-auto flex flex-col gap-1.5 pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:w-full [@media(max-height:480px)_and_(min-width:640px)]:pr-0">
+          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:overflow-y-auto flex flex-col gap-1.5 pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:w-full [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-0">
             {/* Feeding & Tank Controls Panel */}
-            <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
+            <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-1">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleSprinkleButton}
                   title="快捷键：空格键 (Space)"
-                  className="px-btn px-btn-accent flex-1 [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
+                  className="px-btn px-btn-accent flex-1 [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
                 >
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>撒一把鱼食</span>
@@ -2926,7 +2997,7 @@ export function AquariumModal({
                 onClick={handleReleaseBubbleCurtain}
                 data-active={bubbleCurtainActive}
                 aria-pressed={bubbleCurtainActive}
-                className="px-btn w-full [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
+                className="px-btn w-full [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
               >
                 <PixelUiIcon name="sparkle" size={14} />
                 <span>{bubbleCurtainActive ? '星光气泡幕涌动中…' : '释放星光气泡幕'}</span>
@@ -2934,7 +3005,7 @@ export function AquariumModal({
 
               {/* Cozy Viewing Reward Progress */}
               <div
-                className="border-2 border-[#0a1f30] bg-[#0f2c42] px-2.5 py-1.5 text-[11px] !text-[#fff9e6] [@media(max-height:480px)_and_(min-width:640px)]:col-span-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1"
+                className="border-2 border-[#0a1f30] bg-[#0f2c42] px-2.5 py-1.5 text-[11px] !text-[#fff9e6] [@media(max-height:480px)_and_(min-width:640px)]:col-span-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5"
                 style={{ color: '#fff9e6' }}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -2959,7 +3030,7 @@ export function AquariumModal({
                       : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${dailyRewardsClaimed}/${MAX_DAILY_REWARDS})`}
                   </span>
                 </div>
-                <div className="px-bar mt-1.5 h-2 w-full">
+                <div className="px-bar mt-1.5 h-2 w-full [@media(max-height:480px)_and_(min-width:640px)]:mt-1">
                   <div
                     className="px-bar-fill bg-[#e5a938]"
                     style={{ width: `${rewardProgressPct}%` }}

@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
+import { loadGameSettings } from '../lib/gameSettings';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
@@ -115,6 +116,18 @@ import {
   StoryBacklogTriggerButton,
   useStoryBacklog,
 } from './StoryBacklogModal';
+
+function getInitialTypedChars(textLen: number): number {
+  if (textLen <= 0) return 0;
+  return loadGameSettings().typewriterSpeed === 'instant' ? textLen : Math.min(textLen, 8);
+}
+
+function getTypewriterCharMs(): number {
+  const speed = loadGameSettings().typewriterSpeed;
+  if (speed === 'instant') return 0;
+  if (speed === 'fast') return 6;
+  return 12;
+}
 
 export { loadGhostShipSave, isGhostShipCleared };
 
@@ -1100,18 +1113,19 @@ export function GhostShipMysteryGame({
         return;
       }
 
+      const initialTyped = getInitialTypedChars(beats[0]?.text.length ?? 0);
       activeHotspotRef.current = hotspot;
       cutsceneOriginRef.current = origin;
       activeBeatsRef.current = beats;
       beatIndexRef.current = 0;
-      typedCharsRef.current = 0;
+      typedCharsRef.current = initialTyped;
       stageModeRef.current = 'cutscene';
 
       setActiveHotspot(hotspot);
       setCutsceneOrigin(origin);
       setActiveBeats(beats);
       setBeatIndex(0);
-      setTypedChars(0);
+      setTypedChars(initialTyped);
       setStageMode('cutscene');
       try {
         applyBeatChoreography(beats[0] ?? null);
@@ -1879,10 +1893,11 @@ export function GhostShipMysteryGame({
 
     if (curIdx + 1 < beats.length) {
       const nextIdx = curIdx + 1;
+      const nextInitialTyped = getInitialTypedChars(beats[nextIdx]?.text.length ?? 0);
       beatIndexRef.current = nextIdx;
-      typedCharsRef.current = 0;
+      typedCharsRef.current = nextInitialTyped;
       setBeatIndex(nextIdx);
-      setTypedChars(0);
+      setTypedChars(nextInitialTyped);
       if (!mutedRef.current) {
         try {
           soundEngine.playClick();
@@ -2143,19 +2158,41 @@ export function GhostShipMysteryGame({
   // ---- Typewriter Effect ----
   useEffect(() => {
     if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
-    if (typedChars >= fullBeatText.length) {
-      typedCharsRef.current = fullBeatText.length;
+    const textLen = fullBeatText.length;
+    const initialChars = getInitialTypedChars(textLen);
+    const charMs = getTypewriterCharMs();
+    if (charMs <= 0 || initialChars >= textLen) {
+      typedCharsRef.current = textLen;
+      setTypedChars(textLen);
       return;
     }
-    const id = window.setTimeout(() => {
-      setTypedChars((c) => {
-        const next = Math.min(fullBeatText.length, c + 2);
+    setTypedChars((prev) => {
+      const next = prev >= textLen ? textLen : Math.max(prev, initialChars);
+      typedCharsRef.current = next;
+      return next;
+    });
+    const beatStartMs = Date.now();
+    const id = window.setInterval(() => {
+      const target = Math.min(
+        textLen,
+        Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
+      );
+      setTypedChars((prev) => {
+        if (prev >= textLen) {
+          typedCharsRef.current = textLen;
+          window.clearInterval(id);
+          return textLen;
+        }
+        const next = Math.max(prev, target);
         typedCharsRef.current = next;
+        if (next >= textLen) {
+          window.clearInterval(id);
+        }
         return next;
       });
-    }, 22);
-    return () => window.clearTimeout(id);
-  }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
+    }, 24);
+    return () => window.clearInterval(id);
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
 
   // ---- Auto-Record Active Dialogue Beats into Story Backlog ----
   useEffect(() => {
@@ -3971,7 +4008,7 @@ export function GhostShipMysteryGame({
                 }
               >
                 <div
-                  className={`max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
+                  className={`max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
                     isNarratorBeat
                       ? 'border-cyan-400/70 bg-[#0b1b36]/95 text-cyan-100'
                       : 'border-[#164e63] bg-[#f8fafc]/97 text-[#0f172a]'
@@ -4015,13 +4052,14 @@ export function GhostShipMysteryGame({
                             count={backlog.count}
                             onClick={() => setShowBacklog(true)}
                             variant="compact"
+                            className="!px-1.5 !py-0.5 !text-[10px]"
                           />
                           <span className="text-[0.8em] opacity-65">
                             {isTypewriterDone ? '▼' : '…'}
                           </span>
                         </div>
                       </div>
-                      <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
+                      <p className="min-h-[2.6em] font-bold break-words whitespace-pre-wrap">{typedText}</p>
                     </div>
                   </div>
                 </div>
@@ -4065,6 +4103,7 @@ export function GhostShipMysteryGame({
                           count={backlog.count}
                           onClick={() => setShowBacklog(true)}
                           variant="compact"
+                          className="!px-1.5 !py-0.5 !text-[10px]"
                         />
                         <span className="text-[10px] text-slate-400">
                           {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
@@ -4072,7 +4111,7 @@ export function GhostShipMysteryGame({
                       </div>
                     </div>
                     <p
-                      className="mt-1 font-bold break-words whitespace-pre-wrap text-slate-50"
+                      className="mt-1 min-h-[2.6em] font-bold break-words whitespace-pre-wrap text-slate-50"
                       style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
                     >
                       {typedText}
@@ -4506,17 +4545,29 @@ export function GhostShipMysteryGame({
         {/* Bottom Floating Minimal Controls (Overlaying bottom edge without consuming vertical height!) */}
         {stageMode === 'cutscene' ? (
           bubbleMode ? (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation();
-                advanceBeat();
-              }}
-              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1 active:scale-95 max-md:portrait:hidden"
-            >
-              <span>{isTypewriterDone ?'继续':'显示全文'}</span>
-            </button>
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)]/95 px-2 py-1 shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:portrait:hidden">
+              <span className="font-mono text-[10px] font-black text-[var(--px-fg)]/80 tabular-nums">
+                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+              </span>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  advanceBeat();
+                }}
+                className="px-btn px-btn-accent !min-h-[26px] !px-2.5 !py-0.5 !text-[11px] active:scale-95"
+              >
+                {isTypewriterDone ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>继续</span>
+                    <PixelUiIcon name="play" size={10} />
+                  </span>
+                ) : (
+                  <span>显示全文</span>
+                )}
+              </button>
+            </div>
           ) : null
         ) : (
           <>

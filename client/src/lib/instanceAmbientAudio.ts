@@ -202,6 +202,8 @@ interface AmbientVoiceGraph {
   sources: AudioScheduledSourceNode[];
   transients: Set<{ source: AudioScheduledSourceNode; nodes: AudioNode[] }>;
   timers: number[];
+  recurringPauseFns: Array<() => void>;
+  recurringResumeFns: Array<() => void>;
   disposed: boolean;
   cleanupTimer: number | null;
 }
@@ -293,13 +295,83 @@ class InstanceAmbientAudioEngine {
     return state === 'suspended' || state === 'interrupted';
   }
 
+  private pauseActiveGraphTimers(): void {
+    const graph = this.activeGraph;
+    if (!graph || graph.disposed) return;
+    for (const pauseFn of graph.recurringPauseFns) {
+      try {
+        pauseFn();
+      } catch {
+        // Ignore timer pause errors
+      }
+    }
+  }
+
+  private resumeActiveGraphTimers(): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const graph = this.activeGraph;
+    if (!graph || graph.disposed) return;
+    for (const resumeFn of graph.recurringResumeFns) {
+      try {
+        resumeFn();
+      } catch {
+        // Ignore timer resume errors
+      }
+    }
+  }
+
   private bindVisibilityListener(): void {
     if (typeof document === 'undefined' || this.visibilityCleanup) return;
     const onVisibilityChange = () => {
       if (document.hidden) {
+        this.pauseActiveGraphTimers();
         if (this.ctx && this.ctx.state === 'running') {
+          const ctx = this.ctx;
           this.suspendedByVisibility = true;
-          this.ctx.suspend().catch(() => {});
+          try {
+            const res = ctx.suspend();
+            if (res && typeof res.then === 'function') {
+              res
+                .then(() => {
+                  if (
+                    typeof document !== 'undefined' &&
+                    !document.hidden &&
+                    this.ctx === ctx &&
+                    this.isResumableState(ctx)
+                  ) {
+                    this.suspendedByVisibility = false;
+                    if (
+                      !this.isEffectivelyMuted() &&
+                      this.volumeScale > 0.001 &&
+                      this.activeGraph !== null
+                    ) {
+                      try {
+                        const resumeRes = ctx.resume();
+                        if (resumeRes && typeof resumeRes.then === 'function') {
+                          resumeRes
+                            .then(() => {
+                              if (
+                                typeof document !== 'undefined' &&
+                                !document.hidden &&
+                                this.ctx === ctx &&
+                                ctx.state === 'running'
+                              ) {
+                                this.resumeActiveGraphTimers();
+                              }
+                            })
+                            .catch(() => {});
+                        }
+                      } catch {
+                        // Ignore resume errors
+                      }
+                    }
+                  }
+                })
+                .catch(() => {});
+            }
+          } catch {
+            // Ignore suspend errors
+          }
         }
         return;
       }
@@ -312,13 +384,37 @@ class InstanceAmbientAudioEngine {
         this.activeGraph !== null
       ) {
         this.suspendedByVisibility = false;
+        const ctx = this.ctx;
         try {
-          this.ctx.resume().catch(() => {});
+          const resumeRes = ctx.resume();
+          if (resumeRes && typeof resumeRes.then === 'function') {
+            resumeRes
+              .then(() => {
+                if (
+                  typeof document !== 'undefined' &&
+                  !document.hidden &&
+                  this.ctx === ctx &&
+                  ctx.state === 'running'
+                ) {
+                  this.resumeActiveGraphTimers();
+                }
+              })
+              .catch(() => {});
+          }
         } catch {
           // Ignore resume errors
         }
       } else {
         this.suspendedByVisibility = false;
+        if (
+          this.ctx &&
+          this.ctx.state === 'running' &&
+          !this.isEffectivelyMuted() &&
+          this.volumeScale > 0.001 &&
+          this.activeGraph !== null
+        ) {
+          this.resumeActiveGraphTimers();
+        }
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -699,6 +795,8 @@ class InstanceAmbientAudioEngine {
       window.clearInterval(timerId);
     }
     graph.timers.length = 0;
+    graph.recurringPauseFns.length = 0;
+    graph.recurringResumeFns.length = 0;
 
     if (graph.cleanupTimer !== null) {
       window.clearTimeout(graph.cleanupTimer);
@@ -753,6 +851,8 @@ class InstanceAmbientAudioEngine {
         sources: [],
         transients: new Set(),
         timers: [],
+        recurringPauseFns: [],
+        recurringResumeFns: [],
         disposed: false,
         cleanupTimer: null,
       };
@@ -912,13 +1012,30 @@ class InstanceAmbientAudioEngine {
     initialMinMs?: number,
     initialMaxMs?: number
   ): void {
+    let timerId: number | null = null;
+    let pausedByHidden = false;
+
+    const removeTimerId = (id: number) => {
+      const idx = graph.timers.indexOf(id);
+      if (idx >= 0) graph.timers.splice(idx, 1);
+    };
+
     const scheduleNext = (lo: number, hi: number) => {
-      if (graph.disposed) return;
+      if (graph.disposed || timerId !== null) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        pausedByHidden = true;
+        return;
+      }
+      pausedByHidden = false;
       const delay = Math.max(80, Math.round(randomBetween(lo, hi)));
       const id = window.setTimeout(() => {
-        const idx = graph.timers.indexOf(id);
-        if (idx >= 0) graph.timers.splice(idx, 1);
+        if (timerId === id) timerId = null;
+        removeTimerId(id);
         if (graph.disposed) return;
+        if (typeof document !== 'undefined' && document.hidden) {
+          pausedByHidden = true;
+          return;
+        }
         if (this.ctx && this.ctx.state === 'running' && !this.isEffectivelyMuted()) {
           try {
             fn();
@@ -928,8 +1045,24 @@ class InstanceAmbientAudioEngine {
         }
         scheduleNext(minMs, maxMs);
       }, delay);
+      timerId = id;
       graph.timers.push(id);
     };
+
+    graph.recurringPauseFns.push(() => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        removeTimerId(timerId);
+        timerId = null;
+      }
+      pausedByHidden = true;
+    });
+
+    graph.recurringResumeFns.push(() => {
+      if (graph.disposed || !pausedByHidden || timerId !== null) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      scheduleNext(minMs * 0.45, maxMs * 0.85);
+    });
 
     scheduleNext(initialMinMs ?? minMs * 0.45, initialMaxMs ?? maxMs * 0.75);
   }
@@ -1357,49 +1490,70 @@ class InstanceAmbientAudioEngine {
     const tickLp = this.addFilter(ctx, graph, 'lowpass', 980, 1.0);
     tickLp.connect(graph.busGain);
 
-    const id = window.setInterval(() => {
-      if (
-        graph.disposed ||
-        this.ctx !== ctx ||
-        ctx.state !== 'running' ||
-        this.isEffectivelyMuted()
-      ) {
-        return;
+    let tickIntervalId: number | null = null;
+    const stopTickInterval = () => {
+      if (tickIntervalId !== null) {
+        window.clearInterval(tickIntervalId);
+        const idx = graph.timers.indexOf(tickIntervalId);
+        if (idx >= 0) graph.timers.splice(idx, 1);
+        tickIntervalId = null;
       }
-      let osc: OscillatorNode | null = null;
-      let env: GainNode | null = null;
-      try {
-        const now = ctx.currentTime;
-        const freq = isTick ? 740 : 610;
-        isTick = !isTick;
+    };
+    const startTickInterval = () => {
+      if (graph.disposed || tickIntervalId !== null) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const id = window.setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) {
+          stopTickInterval();
+          return;
+        }
+        if (
+          graph.disposed ||
+          this.ctx !== ctx ||
+          ctx.state !== 'running' ||
+          this.isEffectivelyMuted()
+        ) {
+          return;
+        }
+        let osc: OscillatorNode | null = null;
+        let env: GainNode | null = null;
+        try {
+          const now = ctx.currentTime;
+          const freq = isTick ? 740 : 610;
+          isTick = !isTick;
 
-        osc = ctx.createOscillator();
-        env = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.028);
-        env.gain.setValueAtTime(0.0001, now);
-        env.gain.linearRampToValueAtTime(0.085, now + 0.003);
-        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
-        osc.connect(env);
-        env.connect(tickLp);
-        this.trackTransient(graph, osc, [osc, env]);
-        osc.start(now);
-        osc.stop(now + 0.045);
-      } catch {
-        try {
-          osc?.disconnect();
+          osc = ctx.createOscillator();
+          env = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.028);
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(0.085, now + 0.003);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+          osc.connect(env);
+          env.connect(tickLp);
+          this.trackTransient(graph, osc, [osc, env]);
+          osc.start(now);
+          osc.stop(now + 0.045);
         } catch {
-          // Ignore disconnect errors
+          try {
+            osc?.disconnect();
+          } catch {
+            // Ignore disconnect errors
+          }
+          try {
+            env?.disconnect();
+          } catch {
+            // Ignore disconnect errors
+          }
         }
-        try {
-          env?.disconnect();
-        } catch {
-          // Ignore disconnect errors
-        }
-      }
-    }, 1050);
-    graph.timers.push(id);
+      }, 1050);
+      tickIntervalId = id;
+      graph.timers.push(id);
+    };
+    graph.recurringPauseFns.push(stopTickInterval);
+    graph.recurringResumeFns.push(startTickInterval);
+    startTickInterval();
   }
 
   /**

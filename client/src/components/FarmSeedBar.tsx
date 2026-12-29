@@ -564,7 +564,7 @@ export function FarmSeedBar({
       </div>
 
       {/* Row 2: Ultra-Compact 1-Click Batch Farm QoL Strip */}
-      <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-nowrap overflow-x-auto !py-0.5">
+      <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-nowrap overflow-x-auto !py-0.5 max-sm:!gap-1 max-sm:!px-1.5">
         <button
           type="button"
           onClick={(e) => {
@@ -576,12 +576,12 @@ export function FarmSeedBar({
               ? `一键收获全部 ${matureCount} 块成熟作物（触发星级优品与鲜蔬入厨）`
               : '当前暂无成熟作物'
           }
-          className={`px-btn shrink-0 whitespace-nowrap !px-2 !py-0.5 !text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
+          className={`px-btn shrink-0 whitespace-nowrap !px-2 !py-0.5 !text-[11px] max-sm:!gap-0.5 max-sm:!px-1.5 max-sm:!text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
             matureCount > 0 ? 'px-btn-accent' : 'opacity-65'
           }`}
         >
           <PixelUiIcon name="sparkle" size={12} />
-          <span className="tabular-nums">一键全收 ({matureCount})</span>
+          <span className="tabular-nums">一键全收({matureCount})</span>
         </button>
 
         <button
@@ -597,12 +597,12 @@ export function FarmSeedBar({
                 : `（自动退还旧苗费 · 预计净消耗 ${plantableNetCost} 币）`
               : ''
           }`}
-          className={`px-btn shrink-0 whitespace-nowrap !px-2 !py-0.5 !text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
+          className={`px-btn shrink-0 whitespace-nowrap !px-2 !py-0.5 !text-[11px] max-sm:!gap-0.5 max-sm:!px-1.5 max-sm:!text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
             plantableCount > 0 ? 'px-btn-accent' : 'opacity-65'
           }`}
         >
           <PixelUiIcon name={getCropIcon(activeCrop.id)} size={12} />
-          <span className="tabular-nums">一键全种 ({plantableCount})</span>
+          <span className="tabular-nums">一键全种({plantableCount})</span>
         </button>
 
         <button
@@ -616,7 +616,7 @@ export function FarmSeedBar({
               ? `一键浇灌 ${waterableCount} 块生长中的菜地，加快成熟`
               : '当前无待浇水的生长中地块'
           }
-          className={`px-btn shrink-0 whitespace-nowrap !px-2 !py-0.5 !text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
+          className={`px-btn shrink-0 whitespace-nowrap !px-2 !py-0.5 !text-[11px] max-sm:!gap-0.5 max-sm:!px-1.5 max-sm:!text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
             waterableCount > 0
               ? '!border-[#0369a1] !bg-[#e0f2fe] !bg-none !text-[#0c4a6e]'
               : 'opacity-65'
@@ -624,7 +624,7 @@ export function FarmSeedBar({
         >
           <PixelUiIcon name="rain" size={12} />
           <span className="tabular-nums">
-            {waterableCount > 0 ? `一键浇水 (${waterableCount})` : '一键浇水'}
+            {waterableCount > 0 ? `一键浇水(${waterableCount})` : '一键浇水'}
           </span>
         </button>
       </div>

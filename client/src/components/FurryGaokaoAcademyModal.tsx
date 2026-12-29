@@ -877,6 +877,7 @@ export function FurryGaokaoAcademyModal({
         setActiveTab('study');
         setMobilePane('lesson');
         setViewMode((prev) => (prev === 'quiz' ? 'split' : prev));
+        setQuizCheatCardOpen(false);
       }
       const nextChapterQs = chapterQuestionsMap.get(chapId) ?? [];
       const nextDiffFilter: DifficultyFilter =
@@ -1639,7 +1640,7 @@ export function FurryGaokaoAcademyModal({
           soundEngine.playClick();
           return;
         }
-        if (quizCheatCardOpen) {
+        if (activeTab === 'study' && viewMode === 'quiz' && quizCheatCardOpen) {
           e.preventDefault();
           e.stopPropagation();
           setQuizCheatCardOpen(false);
@@ -1737,6 +1738,12 @@ export function FurryGaokaoAcademyModal({
     wrongBattleSelected,
   ]);
 
+  useEffect(() => {
+    if (activeTab !== 'study' || viewMode !== 'quiz') {
+      setQuizCheatCardOpen(false);
+    }
+  }, [activeTab, viewMode]);
+
   if (!open) return null;
 
   const selectedPlan =
@@ -1791,8 +1798,10 @@ export function FurryGaokaoAcademyModal({
         role="dialog"
         aria-modal="true"
         aria-label="高考六科通关学院"
-        data-esc-substate={quizCheatCardOpen ? 'true' : undefined}
-        className="px-modal relative h-[min(96dvh,800px)] max-h-[96dvh] w-full max-w-[1220px] !bg-[#f8f3e8] !text-[#1f1b16]"
+        data-esc-substate={
+          activeTab === 'study' && viewMode === 'quiz' && quizCheatCardOpen ? 'true' : undefined
+        }
+        className="px-modal relative h-[min(96dvh,800px)] max-h-full w-full max-w-[1220px] !bg-[#f8f3e8] !text-[#1f1b16]"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
@@ -1852,6 +1861,7 @@ export function FurryGaokaoAcademyModal({
               role="tablist"
               aria-label="高考学院模式切换"
               onKeyDown={(e) => {
+                if (e.repeat || e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.altKey || e.ctrlKey || e.metaKey) return;
                 const modeTabIds = ['study', 'plan', 'blitz', 'wrong'] as const;
                 const focusedIdx = modeTabRefs.current.findIndex((btn) => btn === e.target);
@@ -1876,6 +1886,7 @@ export function FurryGaokaoAcademyModal({
                 soundEngine.playClick();
                 setActiveTab(nextId);
                 setChapterDrawerOpen(false);
+                setQuizCheatCardOpen(false);
                 if (nextId !== 'wrong') setWrongBattleActive(false);
                 modeTabRefs.current[nextIdx]?.focus({ preventScroll: true });
               }}
@@ -1913,6 +1924,7 @@ export function FurryGaokaoAcademyModal({
                       soundEngine.playClick();
                       setActiveTab(tab.id);
                       setChapterDrawerOpen(false);
+                      setQuizCheatCardOpen(false);
                       if (tab.id !== 'wrong') setWrongBattleActive(false);
                     }}
                     className={`shrink-0 inline-flex items-center gap-1.5 border-b-2 py-2 text-xs sm:text-[13px] transition-colors cursor-pointer ${
@@ -1959,6 +1971,7 @@ export function FurryGaokaoAcademyModal({
                       onClick={() => {
                         soundEngine.playClick();
                         setViewMode(mode.id);
+                        if (mode.id !== 'quiz') setQuizCheatCardOpen(false);
                       }}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 transition-colors cursor-pointer ${
                         active
@@ -1981,8 +1994,8 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'study' && (
             <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
               {/* Subject Underline Strip + Collapsible Chapter Picker */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:py-1">
-                <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2 [@media(max-height:480px)]:flex [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:shrink-0">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:py-1">
+                <div className="no-scrollbar grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2 w-full sm:w-auto sm:flex-nowrap sm:min-w-0 sm:flex-1 sm:overflow-x-auto [@media(max-height:480px)]:flex [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:overflow-x-auto">
                   {SUBJECT_LIST.map((sub) => {
                     const active = sub.id === selectedSubjectId;
                     const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
@@ -2009,7 +2022,7 @@ export function FurryGaokaoAcademyModal({
                 </div>
 
                 {/* Chapter Drawer Trigger + Prev/Next + Mobile Toggle */}
-                <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial [@media(max-height:480px)]:shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-none sm:shrink-0 [@media(max-height:480px)]:flex-none [@media(max-height:480px)]:shrink-0">
                   <button
                     type="button"
                     aria-expanded={chapterDrawerOpen}
@@ -2017,7 +2030,7 @@ export function FurryGaokaoAcademyModal({
                       soundEngine.playClick();
                       setChapterDrawerOpen((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer min-w-0 flex-1 sm:flex-none sm:max-w-[290px] ${
+                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer min-w-0 flex-1 sm:flex-none sm:max-w-[290px] [@media(max-height:480px)]:max-w-[140px] ${
                       chapterDrawerOpen
                         ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                         : 'border-[#d8cebc] bg-[#fffdf8] text-[#2a251f] hover:border-[#1e6b52]'
@@ -2035,7 +2048,7 @@ export function FurryGaokaoAcademyModal({
                     />
                   </button>
 
-                  <div className="hidden sm:inline-flex items-center border border-[#d8cebc] bg-[#fffdf8]">
+                  <div className="hidden sm:inline-flex [@media(max-height:480px)]:hidden items-center border border-[#d8cebc] bg-[#fffdf8]">
                     <button
                       type="button"
                       disabled={currentChapIdx <= 0}
@@ -2705,7 +2718,10 @@ export function FurryGaokaoAcademyModal({
                             firstMasteryBonus={battleInstantBonus}
                             onJumpToLesson={() => {
                               setMobilePane('lesson');
-                              if (viewMode === 'quiz') setViewMode('split');
+                              if (viewMode === 'quiz') {
+                                setViewMode('split');
+                                setQuizCheatCardOpen(false);
+                              }
                               lessonScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
                             onNext={handleBattleNext}

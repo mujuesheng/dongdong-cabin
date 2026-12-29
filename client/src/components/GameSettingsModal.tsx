@@ -747,8 +747,12 @@ export function GameSettingsModal({
 
   const handleSfxVolumeChange = useCallback((nextVol: number) => {
     const clamped = Math.max(0, Math.min(1, nextVol));
-    soundEngine.setSfxMuted(clamped <= 0.001);
-    soundEngine.setSfxVolume(clamped);
+    if (clamped <= 0.001) {
+      soundEngine.setSfxMuted(true);
+    } else {
+      soundEngine.setSfxMuted(false);
+      soundEngine.setSfxVolume(clamped);
+    }
     const updated = soundEngine.getEffectiveSfxVolume();
     setSfxVolume(updated);
     if (updated > 0.01) {

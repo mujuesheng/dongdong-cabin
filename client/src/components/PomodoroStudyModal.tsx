@@ -444,6 +444,7 @@ class StudyAmbientSynth {
   private masterGain: GainNode | null = null;
   private activeSources: AudioScheduledSourceNode[] = [];
   private activeNodes: AudioNode[] = [];
+  private graphGain: GainNode | null = null;
   private ambientTimerId: number | null = null;
   private restartAmbientTimer: (() => void) | null = null;
   private mode: AmbientMode = 'off';
@@ -456,6 +457,7 @@ class StudyAmbientSynth {
 
   private isGloballyMuted(): boolean {
     return (
+      worldBgmEngine.getStatus().muted ||
       worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient') ||
       soundEngine.isSfxMuted() ||
       soundEngine.getEffectiveSfxVolume() <= 0.001
@@ -533,7 +535,26 @@ class StudyAmbientSynth {
           this.ambientTimerId = null;
         }
         if (this.ctx && this.ctx.state === 'running') {
-          this.ctx.suspend().catch(() => {});
+          const targetCtx = this.ctx;
+          targetCtx
+            .suspend()
+            .then(() => {
+              if (
+                !document.hidden &&
+                this.mode !== 'off' &&
+                this.ctx === targetCtx &&
+                targetCtx.state !== 'closed'
+              ) {
+                this.pausedByVisibility = false;
+                const st = targetCtx.state as string;
+                if (st === 'suspended' || st === 'interrupted') {
+                  targetCtx.resume().catch(() => {});
+                }
+                this.syncMasterGain(0.08);
+                this.restartAmbientTimer?.();
+              }
+            })
+            .catch(() => {});
         }
         return;
       }
@@ -568,17 +589,15 @@ class StudyAmbientSynth {
 
   private createNoiseBuffer(ctx: AudioContext, kind: 'pink' | 'brown' | 'white', seconds = 3): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * seconds);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
+    const fadeLen = Math.min(2048, Math.floor(length / 4));
+    const totalLen = length + fadeLen;
+    const raw = new Float32Array(totalLen);
 
     if (kind === 'white') {
-      for (let i = 0; i < length; i++) {
-        data[i] = Math.random() * 2 - 1;
+      for (let i = 0; i < totalLen; i++) {
+        raw[i] = Math.random() * 2 - 1;
       }
-      return buffer;
-    }
-
-    if (kind === 'pink') {
+    } else if (kind === 'pink') {
       let b0 = 0;
       let b1 = 0;
       let b2 = 0;
@@ -586,7 +605,7 @@ class StudyAmbientSynth {
       let b4 = 0;
       let b5 = 0;
       let b6 = 0;
-      for (let i = 0; i < length; i++) {
+      for (let i = 0; i < totalLen; i++) {
         const white = Math.random() * 2 - 1;
         b0 = 0.99886 * b0 + white * 0.0555179;
         b1 = 0.99332 * b1 + white * 0.0750759;
@@ -594,30 +613,99 @@ class StudyAmbientSynth {
         b3 = 0.86650 * b3 + white * 0.3104856;
         b4 = 0.55000 * b4 + white * 0.5329522;
         b5 = -0.7616 * b5 - white * 0.0168980;
-        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+        raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
         b6 = white * 0.115926;
       }
-      return buffer;
+    } else {
+      // Brown noise (warm low rumble for fireplace / deep rain)
+      let lastOut = 0;
+      for (let i = 0; i < totalLen; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.02 * white) / 1.02;
+        raw[i] = lastOut * 3.1;
+      }
     }
 
-    // Brown noise (warm low rumble for fireplace / deep rain)
-    let lastOut = 0;
-    for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      lastOut = (lastOut + 0.02 * white) / 1.02;
-      data[i] = lastOut * 3.1;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    data.set(raw.subarray(0, length));
+
+    // Equal-power loop-seam crossfade (blend trailing fadeLen samples into start)
+    if (fadeLen > 1) {
+      for (let i = 0; i < fadeLen; i++) {
+        const phase = (i / (fadeLen - 1)) * Math.PI * 0.5;
+        const fadeIn = Math.sin(phase);
+        const fadeOut = Math.cos(phase);
+        data[i] = data[i] * fadeIn + raw[length + i] * fadeOut;
+      }
     }
+
     return buffer;
   }
 
-  private clearActiveGraph(): void {
+  private clearActiveGraph(): boolean {
     if (this.ambientTimerId !== null) {
       window.clearTimeout(this.ambientTimerId);
       this.ambientTimerId = null;
     }
     this.restartAmbientTimer = null;
 
-    for (const src of this.activeSources) {
+    const oldSources = this.activeSources;
+    const oldNodes = this.activeNodes;
+    const oldGraphGain = this.graphGain;
+    this.activeSources = [];
+    this.activeNodes = [];
+    this.graphGain = null;
+
+    const ctx = this.ctx;
+    if (
+      ctx &&
+      ctx.state === 'running' &&
+      oldGraphGain &&
+      oldSources.length > 0
+    ) {
+      const now = ctx.currentTime;
+      try {
+        oldGraphGain.gain.cancelScheduledValues(now);
+        oldGraphGain.gain.setValueAtTime(Math.max(0.0001, oldGraphGain.gain.value), now);
+        oldGraphGain.gain.linearRampToValueAtTime(0.0001, now + 0.03);
+      } catch {
+        // ignore ramp races
+      }
+      for (const src of oldSources) {
+        try {
+          src.stop(now + 0.035);
+        } catch {
+          // already stopped
+        }
+      }
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          for (const src of oldSources) {
+            try {
+              src.disconnect();
+            } catch {
+              // ignore
+            }
+          }
+          for (const node of oldNodes) {
+            try {
+              node.disconnect();
+            } catch {
+              // ignore
+            }
+          }
+          try {
+            oldGraphGain.disconnect();
+          } catch {
+            // ignore
+          }
+        }, 60);
+      }
+      return true;
+    }
+
+    for (const src of oldSources) {
       try {
         src.stop();
       } catch {
@@ -629,16 +717,23 @@ class StudyAmbientSynth {
         // already disconnected
       }
     }
-    this.activeSources = [];
 
-    for (const node of this.activeNodes) {
+    for (const node of oldNodes) {
       try {
         node.disconnect();
       } catch {
         // ignore
       }
     }
-    this.activeNodes = [];
+
+    if (oldGraphGain) {
+      try {
+        oldGraphGain.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    return false;
   }
 
   public setVolume(vol01: number): void {
@@ -703,7 +798,25 @@ class StudyAmbientSynth {
     if (isHidden) {
       this.pausedByVisibility = true;
       if (ctx.state === 'running') {
-        ctx.suspend().catch(() => {});
+        ctx
+          .suspend()
+          .then(() => {
+            if (
+              !document.hidden &&
+              this.mode !== 'off' &&
+              this.ctx === ctx &&
+              ctx.state !== 'closed'
+            ) {
+              this.pausedByVisibility = false;
+              const st = ctx.state as string;
+              if (st === 'suspended' || st === 'interrupted') {
+                ctx.resume().catch(() => {});
+              }
+              this.syncMasterGain(0.08);
+              this.restartAmbientTimer?.();
+            }
+          })
+          .catch(() => {});
       }
     } else {
       this.pausedByVisibility = false;
@@ -715,12 +828,17 @@ class StudyAmbientSynth {
 
     this.syncMasterGain(0.12);
 
+    const graphGain = ctx.createGain();
+    graphGain.gain.setValueAtTime(1, ctx.currentTime);
+    graphGain.connect(master);
+    this.graphGain = graphGain;
+
     if (mode === 'rain') {
-      this.buildRain(ctx, master);
+      this.buildRain(ctx, graphGain);
     } else if (mode === 'fireplace') {
-      this.buildFireplace(ctx, master);
+      this.buildFireplace(ctx, graphGain);
     } else if (mode === 'stream') {
-      this.buildStream(ctx, master);
+      this.buildStream(ctx, graphGain);
     }
   }
 
@@ -1007,18 +1125,51 @@ class StudyAmbientSynth {
     this.unbindVisibilityListener();
     this.unbindGlobalAudioListeners();
     this.setTownExternalMute(false);
-    this.clearActiveGraph();
-    if (this.masterGain) {
+    const fading = this.clearActiveGraph();
+    const closingMaster = this.masterGain;
+    const closingCtx = this.ctx;
+    this.masterGain = null;
+    this.ctx = null;
+
+    if (closingCtx && closingCtx.state === 'running' && fading) {
+      if (closingMaster) {
+        try {
+          const now = closingCtx.currentTime;
+          closingMaster.gain.cancelScheduledValues(now);
+          closingMaster.gain.setValueAtTime(Math.max(0.0001, closingMaster.gain.value), now);
+          closingMaster.gain.linearRampToValueAtTime(0.0001, now + 0.03);
+        } catch {
+          // ignore
+        }
+      }
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          try {
+            closingMaster?.disconnect();
+          } catch {
+            // ignore
+          }
+          closingCtx.close().catch(() => {});
+        }, 55);
+      } else {
+        try {
+          closingMaster?.disconnect();
+        } catch {
+          // ignore
+        }
+        closingCtx.close().catch(() => {});
+      }
+      return;
+    }
+
+    if (closingMaster) {
       try {
-        this.masterGain.disconnect();
+        closingMaster.disconnect();
       } catch {
         // ignore
       }
-      this.masterGain = null;
     }
-    if (this.ctx) {
-      const closingCtx = this.ctx;
-      this.ctx = null;
+    if (closingCtx) {
       closingCtx.close().catch(() => {});
     }
   }

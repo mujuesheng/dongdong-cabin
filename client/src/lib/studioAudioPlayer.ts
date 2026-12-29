@@ -64,6 +64,7 @@ interface AudioDeck {
   audio: HTMLAudioElement;
   trackId: string | null;
   url: string;
+  fallbackUrl: string | undefined;
   usingFallback: boolean;
   loadToken: number;
   fadeTimer: number | null;
@@ -128,14 +129,13 @@ export class StudioAudioPlayer {
               }
             } else {
               const wasPlaying = !deck.audio.paused;
-              try {
-                deck.audio.volume = 0;
-                if (wasPlaying) {
-                  deck.audio.pause();
-                  pausedActive = true;
-                }
-              } catch {
-                // Ignore media pause errors
+              if (deck.remoteTimer !== null) {
+                window.clearTimeout(deck.remoteTimer);
+                deck.remoteTimer = null;
+              }
+              this.pauseDeckPreserveTime(deck);
+              if (wasPlaying) {
+                pausedActive = true;
               }
             }
           }
@@ -151,7 +151,12 @@ export class StudioAudioPlayer {
       if (!this.isPlaying || this.muted || this.paused || this.volume <= 0.001 || !this.decks) return;
       const active = this.decks[this.activeIdx];
       if (!active.trackId || !active.audio.paused) return;
-      active.audio.volume = 0;
+      this.clearFade(active);
+      try {
+        active.audio.volume = 0;
+      } catch {
+        // Ignore volume assignment errors
+      }
       this.resumeActiveDeck(active, 0.25);
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -175,6 +180,7 @@ export class StudioAudioPlayer {
         audio,
         trackId: null,
         url: '',
+        fallbackUrl: undefined,
         usingFallback: false,
         loadToken: 0,
         fadeTimer: null,
@@ -280,11 +286,57 @@ export class StudioAudioPlayer {
   private pauseDeckPreserveTime(deck: AudioDeck): void {
     this.clearFade(deck);
     try {
-      deck.audio.pause();
+      if (!deck.audio.paused) {
+        deck.audio.pause();
+      }
+      deck.audio.volume = 0;
     } catch {
       // Ignore media pause errors
     }
-    deck.audio.volume = 0;
+  }
+
+  private armRemoteFallbackTimer(
+    deck: AudioDeck,
+    token: number,
+    trackId: string,
+    fadeSec: number
+  ): void {
+    if (deck.remoteTimer !== null) {
+      window.clearTimeout(deck.remoteTimer);
+      deck.remoteTimer = null;
+    }
+    if (
+      deck.usingFallback ||
+      !deck.fallbackUrl ||
+      deck.fallbackUrl === deck.url ||
+      !isRemoteUrl(deck.url) ||
+      deck.audio.readyState >= 2
+    ) {
+      return;
+    }
+    const fallbackUrl = deck.fallbackUrl;
+    deck.remoteTimer = window.setTimeout(() => {
+      deck.remoteTimer = null;
+      if (
+        this.disposed ||
+        !this.isPlaying ||
+        !this.decks ||
+        this.decks[this.activeIdx] !== deck ||
+        deck.loadToken !== token ||
+        deck.trackId !== trackId ||
+        deck.usingFallback ||
+        deck.audio.readyState >= 2 ||
+        this.muted ||
+        this.paused ||
+        this.volume <= 0.001 ||
+        (typeof document !== 'undefined' && document.hidden)
+      ) {
+        return;
+      }
+      this.usingFallback = true;
+      this.loadAndStartDeck(deck, trackId, fallbackUrl, undefined, Math.min(fadeSec, 0.55), true);
+      this.notify();
+    }, REMOTE_TIMEOUT_MS);
   }
 
   private clearGestureHook(): void {
@@ -313,6 +365,15 @@ export class StudioAudioPlayer {
     if (typeof document !== 'undefined' && document.hidden) {
       this.pausedByVisibility = true;
       return;
+    }
+    if (
+      !deck.usingFallback &&
+      deck.remoteTimer === null &&
+      deck.audio.readyState < 2 &&
+      deck.fallbackUrl &&
+      isRemoteUrl(deck.url)
+    ) {
+      this.armRemoteFallbackTimer(deck, deck.loadToken, deck.trackId, Math.max(0.25, rampSec));
     }
     if (!deck.audio.paused) {
       this.pendingUnlock = false;
@@ -385,12 +446,13 @@ export class StudioAudioPlayer {
     try {
       deck.audio.pause();
       deck.audio.currentTime = 0;
+      deck.audio.volume = 0;
     } catch {
       // Ignore media state errors
     }
-    deck.audio.volume = 0;
     deck.trackId = null;
     deck.url = '';
+    deck.fallbackUrl = undefined;
     deck.usingFallback = false;
   }
 
@@ -586,6 +648,7 @@ export class StudioAudioPlayer {
     const token = deck.loadToken;
     deck.trackId = trackId;
     deck.url = url;
+    deck.fallbackUrl = isFallbackAttempt ? undefined : fallbackUrl;
     deck.usingFallback = isFallbackAttempt;
     deck.audio.loop = true;
     deck.audio.volume = 0;
@@ -639,16 +702,6 @@ export class StudioAudioPlayer {
     deck.audio.addEventListener('error', onError, { once: true });
     deck.audio.addEventListener('canplay', onCanPlay, { once: true });
 
-    // If streaming a remote URL and offline / blocked, fail over to bundled local MP3 cleanly
-    if (!isFallbackAttempt && fallbackUrl && isRemoteUrl(url)) {
-      deck.remoteTimer = window.setTimeout(() => {
-        deck.remoteTimer = null;
-        if (deck.loadToken === token && deck.trackId === trackId && deck.audio.readyState < 2) {
-          triggerFallback();
-        }
-      }, REMOTE_TIMEOUT_MS);
-    }
-
     try {
       deck.audio.src = url;
       deck.audio.currentTime = 0;
@@ -667,6 +720,9 @@ export class StudioAudioPlayer {
       this.pausedByVisibility = true;
       return;
     }
+
+    // Arm remote offline fallback timer ONLY when actively attempting playback in a visible, unmuted tab
+    this.armRemoteFallbackTimer(deck, token, trackId, fadeSec);
 
     const playPromise = deck.audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
