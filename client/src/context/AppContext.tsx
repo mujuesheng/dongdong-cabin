@@ -27,7 +27,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [auth, setAuth] = useState<AuthState>({
     authenticated: false,
-    isDefaultPassword: !EDITION.isPureGame,
+    isDefaultPassword: false,
     loading: !EDITION.isPureGame,
   });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -111,7 +111,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAuth({ ...data, loading: false });
     } catch {
       if (!mountedRef.current || seq !== authSeqRef.current) return;
-      setAuth({ authenticated: false, isDefaultPassword: true, loading: false });
+      setAuth({ authenticated: false, isDefaultPassword: false, loading: false });
     }
   }, []);
 

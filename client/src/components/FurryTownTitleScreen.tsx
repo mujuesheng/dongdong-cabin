@@ -1414,7 +1414,7 @@ export function FurryTownTitleScreen({
       />
 
       {/* Top Controls Bar */}
-      <div className="relative z-10 flex w-full items-center justify-between px-4 pt-[max(0.625rem,var(--safe-top))] sm:px-6 sm:pt-[max(0.75rem,var(--safe-top))]">
+      <div className="relative z-10 flex w-full items-center justify-between pl-[max(1rem,var(--safe-left))] pr-[max(1rem,var(--safe-right))] pt-[max(0.625rem,var(--safe-top))] sm:pl-[max(1.5rem,var(--safe-left))] sm:pr-[max(1.5rem,var(--safe-right))] sm:pt-[max(0.75rem,var(--safe-top))] [@media(max-height:460px)]:pt-[max(0.375rem,var(--safe-top))]">
         <div className="px-hud-bar gap-1.5">
           <span className="px-plate !py-0.5 text-[10px]">
             {EDITION.isSteam
@@ -1478,13 +1478,13 @@ export function FurryTownTitleScreen({
       {/* Golden-Ratio Title Composition: Logo floating cleanly in upper sky negative space,
           Live Save Plaque + Command Menu anchored neatly to lower-right so cottage/bridge/onsen/lighthouse
           and foreground protagonist showcase stay 100% unobstructed at 1280x610! */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto px-4 py-2 sm:px-8 sm:py-3">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto pl-[max(1rem,var(--safe-left))] pr-[max(1rem,var(--safe-right))] py-2 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] sm:py-3 [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:py-1">
         {/* Upper Sky Negative Space: Handcrafted Wooden Town Signboard */}
-        <div className="stardew-wood anim-bob mt-0.5 px-3.5 py-2 text-center sm:mt-1 sm:px-8 sm:py-3">
+        <div className="stardew-wood anim-bob mt-0.5 px-3.5 py-2 text-center sm:mt-1 sm:px-8 sm:py-3 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:px-4 [@media(max-height:460px)]:py-1.5">
           <div className="flex items-center justify-center gap-2.5">
             <PixelUiIcon name="paw" size={24} />
             <h1
-              className="text-3xl font-black tracking-[0.16em] text-[#3b1e0a] sm:text-4xl"
+              className="text-3xl font-black tracking-[0.16em] text-[#3b1e0a] sm:text-4xl [@media(max-height:460px)]:text-2xl"
               style={{
                 textShadow: '0 3px 0 #fae094, 0 5px 0 rgba(42,23,11,0.28)',
               }}
@@ -1493,7 +1493,7 @@ export function FurryTownTitleScreen({
             </h1>
             <PixelUiIcon name="paw" size={24} />
           </div>
-          <div className="mt-1.5 inline-flex flex-col items-center gap-0.5 border-2 border-[#2a170b] bg-[#462410] px-2.5 py-0.5 text-[10px] font-black tracking-[0.12em] text-[#fde59c] sm:flex-row sm:gap-2 sm:px-3 sm:text-[11px]">
+          <div className="mt-1.5 inline-flex flex-col items-center gap-0.5 border-2 border-[#2a170b] bg-[#462410] px-2.5 py-0.5 text-[10px] font-black tracking-[0.12em] text-[#fde59c] sm:flex-row sm:gap-2 sm:px-3 sm:text-[11px] [@media(max-height:460px)]:mt-1">
             <span className="whitespace-nowrap">{EDITION.appEnTitle}</span>
             <span className="hidden sm:inline" aria-hidden="true">·</span>
             <span className="whitespace-nowrap">治愈小镇 × 动作肉鸽 × 怪谈物语</span>
@@ -1501,13 +1501,13 @@ export function FurryTownTitleScreen({
         </div>
 
         {/* Lower-Right Indie Stack (keeps left-center cottage & foreground characters wide open!) */}
-        <div className="flex w-full flex-col items-center gap-2 sm:items-end">
+        <div className="flex w-full flex-col items-center gap-2 sm:items-end [@media(max-height:460px)]:gap-1.5">
           {/* Sleek Live Save Summary Plaque (shown cleanly when an existing save or active progress exists) */}
           {showLiveSavePlaque && (
             <section
               data-testid="title-live-save-plaque"
               aria-label="当前存档进度摘要"
-              className="stardew-wood w-full max-w-[324px] px-2.5 py-2"
+              className="stardew-wood w-full max-w-[324px] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1.5"
             >
               <div className="flex items-center justify-between gap-2 border-b border-[#c79557]/85 pb-1.5">
                 <div className="flex min-w-0 items-center gap-1.5">
@@ -1572,7 +1572,7 @@ export function FurryTownTitleScreen({
             ref={menuListRef}
             role="menu"
             aria-label="主标题菜单"
-            className="stardew-wood flex w-full max-w-[324px] flex-col gap-1.5 p-2"
+            className="stardew-wood flex w-full max-w-[324px] flex-col gap-1.5 p-2 [@media(max-height:460px)]:max-w-full [@media(max-height:460px)]:flex-row [@media(max-height:460px)]:flex-wrap [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:p-1.5"
           >
             {menuActions.map((item, idx) => {
               const focused = idx === safeFocusedIdx;
@@ -1592,7 +1592,7 @@ export function FurryTownTitleScreen({
                   onMouseEnter={() => setFocusedIdx(idx)}
                   onFocus={() => setFocusedIdx(idx)}
                   onClick={item.run}
-                  className={`px-touch-pill flex w-full items-center justify-between !px-2.5 !py-[7px] text-left transition-transform duration-75 ${
+                  className={`px-touch-pill flex w-full items-center justify-between !px-2.5 !py-[7px] text-left transition-transform duration-75 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:min-w-[152px] [@media(max-height:460px)]:flex-1 [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-1.5 ${
                     isPrimary ? 'px-touch-honey' : 'px-touch-parchment'
                   } ${focused ? '-translate-x-0.5' : ''}`}
                   style={
@@ -1612,7 +1612,7 @@ export function FurryTownTitleScreen({
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.sub && (
-                    <span className="ml-2 inline-flex max-w-[136px] shrink-0 items-center gap-1 truncate text-[10px] font-bold opacity-85">
+                    <span className="ml-2 inline-flex max-w-[136px] shrink-0 items-center gap-1 truncate text-[10px] font-bold opacity-85 [@media(max-height:460px)]:hidden">
                       {isPrimary && hasActiveSave && <PixelUiIcon name="honey" size={11} />}
                       <span className="truncate">{item.sub}</span>
                     </span>
@@ -1631,7 +1631,7 @@ export function FurryTownTitleScreen({
       </div>
 
       {/* Bottom Version & Controls Strip */}
-      <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-[max(0.625rem,var(--safe-bottom))] text-[11px] font-black text-[#fef3d6] sm:px-6">
+      <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 pl-[max(1rem,var(--safe-left))] pr-[max(1rem,var(--safe-right))] pb-[max(0.625rem,var(--safe-bottom))] text-[11px] font-black text-[#fef3d6] sm:pl-[max(1.5rem,var(--safe-left))] sm:pr-[max(1.5rem,var(--safe-right))] [@media(max-height:460px)]:pb-[max(0.375rem,var(--safe-bottom))]">
         <div className="flex items-center gap-1.5">
           <span className="px-plate">{EDITION.versionLabel}</span>
           {gamepadName && (

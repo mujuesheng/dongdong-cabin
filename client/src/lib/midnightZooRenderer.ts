@@ -3696,9 +3696,14 @@ function drawPlayerNameplate(
   const pillW = Math.max(36, tw + (speaking ? 16 : 12));
   const pillH = 13;
   const pillX = Math.max(6, Math.min(ZOO_W - pillW - 6, Math.round(cx - pillW / 2)));
-  // Place cleanly below feet; if overlapping an NPC standing right next to player, step down cleanly
+  // Keep player nameplate clear of bottom ~44px touch-control safe band; flip cleanly above head when floor is low
+  const safeBottomY = 316;
   const overlapsNpc = state.actors.some((a) => Math.abs(a.x - state.playerX) < pillW * 0.68);
-  const pillY = Math.min(ZOO_H - 16, overlapsNpc ? floorY + 21 : floorY + 6);
+  const belowFeetY = overlapsNpc ? floorY + 21 : floorY + 6;
+  const pillY =
+    floorY >= 304 || belowFeetY + pillH > safeBottomY
+      ? Math.max(16, Math.round(floorY - state.playerHopY - 80 - pillH))
+      : Math.min(ZOO_H - 16, belowFeetY);
 
   drawSteppedPill(
     ctx,

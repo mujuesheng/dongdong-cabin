@@ -23,6 +23,7 @@ import {
   type MainStorySaveState,
 } from '../lib/mainStoryScript';
 import type { WorldZone } from '../lib/world';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { PixelUiIcon } from './PixelUiIcons';
 import { preloadFriendPortraits, StorySpeakerPortrait } from './PixelPortrait';
 
@@ -30,64 +31,6 @@ const TRACKER_COLLAPSED_STORAGE_KEY = 'furry_town_tracker_collapsed_v1';
 const WELCOME_SEEN_STORAGE_KEY = 'furry_town_welcome_seen_v1';
 const WELCOME_GIFT_COINS = 50;
 const WELCOME_GIFT_RECIPE_ID = 'fox_tonkotsu_ramen';
-const TOPMOST_DIALOG_SELECTOR =
-  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function getDialogZChain(el: HTMLElement): number[] {
-  const chain: number[] = [];
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z)) {
-      chain.push(z);
-    }
-    cur = cur.parentElement;
-  }
-  if (chain.length === 0) return [0];
-  chain.reverse();
-  return chain;
-}
-
-function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const av = a[i] ?? 0;
-    const bv = b[i] ?? 0;
-    if (av !== bv) return av - bv;
-  }
-  return 0;
-}
-
-function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
-  if (!ownDialog || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const dialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
-  ).filter((el) => {
-    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-    if (el.getClientRects().length === 0) return false;
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity) === 0
-    ) {
-      return false;
-    }
-    return true;
-  });
-  const ownIdx = dialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownChain = getDialogZChain(ownDialog);
-  return !dialogs.some((other, idx) => {
-    if (other === ownDialog || other.contains(ownDialog)) return false;
-    if (ownDialog.contains(other)) return true;
-    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
-    return cmp > 0 || (cmp === 0 && idx > ownIdx);
-  });
-}
 
 export interface MainStoryTrackerHudProps {
   currentZone?: WorldZone;
@@ -336,7 +279,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   useEffect(() => {
     if (isSuppressed || hidden || !welcomeOpen) return;
     const onWelcomeKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !isTopmostDialog(welcomeDialogRef.current)) return;
+      if (e.defaultPrevented || !isElementTopmostDialog(welcomeDialogRef.current)) return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229 || e.repeat) return;
       const target = e.target as HTMLElement | null;
       const inInput =
@@ -466,7 +409,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
           className={`pointer-events-none fixed left-[max(0.75rem,var(--safe-left))] z-20 select-none [@media(max-height:460px)]:left-[max(0.5rem,var(--safe-left))] ${
             currentZone === 'farm'
               ? 'top-[calc(max(0.45rem,var(--safe-top))+142px)] max-md:[@media(pointer:coarse)]:top-[calc(max(0.45rem,var(--safe-top))+160px)] md:top-[calc(max(0.5rem,var(--safe-top))+88px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+122px)]'
-              : 'top-[calc(max(0.5rem,var(--safe-top))+50px)] [@media(max-height:640px)]:top-[calc(max(0.5rem,var(--safe-top))+48px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+42px)]'
+              : 'top-[calc(max(0.5rem,var(--safe-top))+50px)] [@media(min-height:461px)_and_(max-height:640px)]:top-[calc(max(0.5rem,var(--safe-top))+48px)] [@media(max-height:460px)]:top-[calc(max(0.375rem,var(--safe-top))+42px)]'
           }`}
         >
           {effectiveCollapsed ? (

@@ -3360,13 +3360,20 @@ function drawAllNameplatesNonOverlapping(
     };
   });
 
+  const pillH = 13;
+  const safeBottomY = 316;
   const pLabel = state.playerName || '旅人';
   const pTw = Math.ceil(ctx.measureText(pLabel).width);
   const pPillW = Math.max(34, pTw + (state.playerSpeaking ? 16 : 12));
+  const pBelowY = lhFloorY + 6;
+  const pTagY =
+    lhFloorY >= 304 || pBelowY + pillH > safeBottomY
+      ? Math.max(16, Math.round(lhFloorY - state.playerHopY - 80 - pillH))
+      : pBelowY;
   tags.push({
     label: pLabel,
     cx: Math.round(state.playerX),
-    y: lhFloorY + 6,
+    y: pTagY,
     speaking: state.playerSpeaking,
     isPlayer: true,
     pillW: pPillW,
@@ -3376,25 +3383,26 @@ function drawAllNameplatesNonOverlapping(
     ),
   });
 
-  // Gently resolve horizontal collisions so compact name tags never overlap
-  tags.sort((a, b) => a.pillX - b.pillX);
+  // Gently resolve horizontal collisions per vertical band so compact name tags never overlap
   const gap = 4;
-  for (let i = 1; i < tags.length; i++) {
-    const prev = tags[i - 1];
-    const cur = tags[i];
-    if (cur.pillX < prev.pillX + prev.pillW + gap) {
-      cur.pillX = Math.min(LIGHTHOUSE_W - cur.pillW - 6, prev.pillX + prev.pillW + gap);
+  for (const band of [tags.filter((t) => t.y < 260), tags.filter((t) => t.y >= 260)]) {
+    band.sort((a, b) => a.pillX - b.pillX);
+    for (let i = 1; i < band.length; i++) {
+      const prev = band[i - 1];
+      const cur = band[i];
+      if (cur.pillX < prev.pillX + prev.pillW + gap) {
+        cur.pillX = Math.min(LIGHTHOUSE_W - cur.pillW - 6, prev.pillX + prev.pillW + gap);
+      }
     }
-  }
-  for (let i = tags.length - 2; i >= 0; i--) {
-    const next = tags[i + 1];
-    const cur = tags[i];
-    if (cur.pillX + cur.pillW + gap > next.pillX) {
-      cur.pillX = Math.max(6, next.pillX - cur.pillW - gap);
+    for (let i = band.length - 2; i >= 0; i--) {
+      const next = band[i + 1];
+      const cur = band[i];
+      if (cur.pillX + cur.pillW + gap > next.pillX) {
+        cur.pillX = Math.max(6, next.pillX - cur.pillW - gap);
+      }
     }
   }
 
-  const pillH = 13;
   for (const tag of tags) {
     const borderCol = tag.speaking
       ? '#fbbf24'

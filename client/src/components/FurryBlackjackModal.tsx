@@ -429,7 +429,7 @@ function PixelPlayingCard({
   if (hidden) {
     return (
       <div
-        className={`${overlapClass} relative w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 border-[#fde047] bg-[#7c1d26] p-1 select-none shrink-0 transition-transform duration-200 hover:-translate-y-0.5`}
+        className={`${overlapClass} relative w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] [@media(max-height:480px)]:w-[58px] [@media(max-height:480px)]:h-[78px] border-2 border-[#fde047] bg-[#7c1d26] p-1 [@media(max-height:480px)]:p-0.5 select-none shrink-0 transition-transform duration-200 hover:-translate-y-0.5`}
         style={{ zIndex: index + 1 }}
         aria-label="暗牌"
       >
@@ -442,8 +442,8 @@ function PixelPlayingCard({
             <rect width="64" height="96" fill="url(#furryCardLattice)" />
           </svg>
           {/* Central golden furry paw medallion */}
-          <div className="relative z-10 w-10 h-10 rounded-full px-keep-circle bg-[#451a03]/95 border-2 border-[#fbbf24] flex items-center justify-center">
-            <svg viewBox="0 0 32 32" className="w-6 h-6" aria-hidden="true">
+          <div className="relative z-10 w-10 h-10 [@media(max-height:480px)]:w-7 [@media(max-height:480px)]:h-7 rounded-full px-keep-circle bg-[#451a03]/95 border-2 border-[#fbbf24] flex items-center justify-center">
+            <svg viewBox="0 0 32 32" className="w-6 h-6 [@media(max-height:480px)]:w-4 [@media(max-height:480px)]:h-4" aria-hidden="true">
               {/* Cute pixel paw */}
               <ellipse cx="16" cy="19.5" rx="5.5" ry="4.5" fill="#fde047" />
               <circle cx="9.5" cy="13.5" r="2.3" fill="#fde047" />
@@ -452,8 +452,8 @@ function PixelPlayingCard({
               <circle cx="22.5" cy="13.5" r="2.3" fill="#fde047" />
             </svg>
           </div>
-          <span className="absolute top-1 left-1.5 text-[10px] text-[#fde047] font-bold">✦</span>
-          <span className="absolute bottom-1 right-1.5 text-[10px] text-[#fde047] font-bold">✦</span>
+          <span className="absolute top-1 left-1.5 [@media(max-height:480px)]:top-0.5 [@media(max-height:480px)]:left-1 text-[10px] [@media(max-height:480px)]:text-[8px] text-[#fde047] font-bold">✦</span>
+          <span className="absolute bottom-1 right-1.5 [@media(max-height:480px)]:bottom-0.5 [@media(max-height:480px)]:right-1 text-[10px] [@media(max-height:480px)]:text-[8px] text-[#fde047] font-bold">✦</span>
         </div>
       </div>
     );
@@ -474,31 +474,31 @@ function PixelPlayingCard({
 
   return (
     <div
-      className={`${overlapClass} relative w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 ${
+      className={`${overlapClass} relative w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] [@media(max-height:480px)]:w-[58px] [@media(max-height:480px)]:h-[78px] border-2 ${
         highlightGold ? 'border-[#fbbf24] ring-2 ring-[#fde047]/60' : 'border-[#d6c5a3]'
-      } bg-[#fffdf7] p-1 select-none shrink-0 transition-transform duration-200 hover:-translate-y-1`}
+      } bg-[#fffdf7] p-1 [@media(max-height:480px)]:p-0.5 select-none shrink-0 transition-transform duration-200 hover:-translate-y-1`}
       style={{
         zIndex: index + 1,
         boxShadow: '2px 3px 0px rgba(7, 24, 18, 0.55)',
       }}
     >
-      <div className={`w-full h-full border ${subtleTint} relative flex flex-col justify-between p-1`}>
+      <div className={`w-full h-full border ${subtleTint} relative flex flex-col justify-between p-1 [@media(max-height:480px)]:p-0.5`}>
         {/* Top-left rank & suit */}
         <div className={`flex flex-col items-center leading-none self-start ${inkColor}`}>
-          <span className="text-sm sm:text-[15px] font-black tracking-tight">{card.rank}</span>
-          <span className="text-xs leading-none mt-0.5">{card.suit}</span>
+          <span className="text-sm sm:text-[15px] [@media(max-height:480px)]:text-[11px] font-black tracking-tight">{card.rank}</span>
+          <span className="text-xs [@media(max-height:480px)]:text-[9px] leading-none mt-0.5 [@media(max-height:480px)]:mt-0">{card.suit}</span>
         </div>
 
         {/* Center crisp emblem */}
         <div className={`absolute inset-0 flex flex-col items-center justify-center pointer-events-none ${inkColor}`}>
           {courtBadge && (
-            <span className="text-[11px] leading-none mb-0.5 opacity-90">{courtBadge}</span>
+            <span className="text-[11px] [@media(max-height:480px)]:hidden leading-none mb-0.5 opacity-90">{courtBadge}</span>
           )}
-          <span className={`${card.rank === 'A' ? 'text-3xl' : 'text-2xl'} leading-none`}>
+          <span className={`${card.rank === 'A' ? 'text-3xl [@media(max-height:480px)]:text-xl' : 'text-2xl [@media(max-height:480px)]:text-lg'} leading-none`}>
             {card.suit}
           </span>
           {(card.rank === 'J' || card.rank === 'Q' || card.rank === 'K') && (
-            <span className="text-[10px] font-black tracking-wider mt-0.5 opacity-75">
+            <span className="text-[10px] [@media(max-height:480px)]:text-[8px] font-black tracking-wider mt-0.5 [@media(max-height:480px)]:mt-0 opacity-75">
               {card.rank === 'K' ? 'KING' : card.rank === 'Q' ? 'QUEEN' : 'JACK'}
             </span>
           )}
@@ -506,8 +506,8 @@ function PixelPlayingCard({
 
         {/* Bottom-right mirrored rank & suit */}
         <div className={`flex flex-col items-center leading-none self-end rotate-180 ${inkColor}`}>
-          <span className="text-sm sm:text-[15px] font-black tracking-tight">{card.rank}</span>
-          <span className="text-xs leading-none mt-0.5">{card.suit}</span>
+          <span className="text-sm sm:text-[15px] [@media(max-height:480px)]:text-[11px] font-black tracking-tight">{card.rank}</span>
+          <span className="text-xs [@media(max-height:480px)]:text-[9px] leading-none mt-0.5 [@media(max-height:480px)]:mt-0">{card.suit}</span>
         </div>
       </div>
     </div>
@@ -1462,7 +1462,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   return (
     <div
       data-px-theme="manor-purified"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
+      className="safe-modal-pad [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))] fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞幸运 21 点 · 小镇茶馆牌局"
@@ -1470,16 +1470,16 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       <div
         ref={modalRef}
         data-esc-substate={showRules ? 'true' : undefined}
-        className="px-modal relative w-full max-w-4xl h-[min(95dvh,760px)] max-h-[96dvh] bg-[#2a150a] text-[#fef3c7]"
+        className="px-modal relative w-full max-w-4xl h-[min(95dvh,760px)] max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full bg-[#2a150a] text-[#fef3c7]"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* ================================================================ */}
         {/* 1. Cozy Tea-House Top Header Bar                                 */}
         {/* ================================================================ */}
-        <header className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-1.5 sm:px-3.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="blackjack" size={24} className="!h-7 !w-7 shrink-0" />
-            <h2 className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
+        <header className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-1.5 sm:px-3.5 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5">
+          <div className="flex min-w-0 items-center gap-2 [@media(max-height:480px)]:gap-1.5">
+            <PixelArcadeCartridgeIcon id="blackjack" size={24} className="!h-7 !w-7 [@media(max-height:480px)]:!h-5 [@media(max-height:480px)]:!w-5 shrink-0" />
+            <h2 className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-sm sm:text-base [@media(max-height:480px)]:text-xs font-black tracking-wide text-[var(--px-head-fg)]">
               <span className="truncate">福瑞幸运 21 点</span>
               <span className="hidden lg:inline shrink-0 text-xs font-bold opacity-85">
                 · 小镇茶馆牌局
@@ -1592,49 +1592,50 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         {/* 2. Emerald-Felt Stardew Tea-House Blackjack Table                */}
         {/* ================================================================ */}
-        <main className="flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 bg-[#361a0c] [[data-px-fullscreen=true]_&]:p-4">
+        <main className="flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 [@media(max-height:480px)]:p-1 bg-[#361a0c] [[data-px-fullscreen=true]_&]:p-4">
           <div
-            className="w-full min-h-full border-4 border-[#92400e] relative flex flex-col justify-between px-3 py-2 sm:px-4 sm:py-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5 overflow-x-hidden shadow-[inset_0_0_0_2px_#221308]"
+            className="w-full min-h-full border-4 border-[#92400e] relative flex flex-col justify-between px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:480px)]:border-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5 overflow-x-hidden shadow-[inset_0_0_0_2px_#221308]"
             style={{
               background:
                 'radial-gradient(ellipse at 50% 42%, #196b4d 0%, #0f4c36 58%, #093022 100%)',
             }}
           >
             {/* Decorative Gold Felt Inner Trim */}
-            <div className="pointer-events-none absolute inset-2 border-2 border-[#fbbf24]/25" />
+            <div className="pointer-events-none absolute inset-2 [@media(max-height:480px)]:inset-1 border-2 border-[#fbbf24]/25" />
 
             {/* -------------------------------------------------------------- */}
             {/* Top Zone: Dealer 狐狸荷官阿东 & Dealer Cards                     */}
             {/* -------------------------------------------------------------- */}
-            <section className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <section className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3 [@media(max-height:480px)]:gap-2">
               {/* Dealer Portrait + Live Speech Bubble */}
-              <div className="flex items-center gap-2.5 w-full sm:w-auto sm:max-w-[46%]">
+              <div className="flex items-center gap-2.5 [@media(max-height:480px)]:gap-2 w-full sm:w-auto sm:max-w-[46%]">
                 <StorySpeakerPortrait
                   speakerId="adong"
                   speakerName="狐狸荷官阿东"
                   dialogueText={dealerLine}
                   size="sm"
                   tone="amber"
+                  className="[@media(max-height:480px)]:!w-10 [@media(max-height:480px)]:!h-10"
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <span className="text-xs font-black text-[#fde047]">狐狸荷官阿东</span>
-                    <span className="text-[10px] px-1.5 py-0.5 bg-[#064e3b] text-[#6ee7b7] border border-[#10b981]/50 font-bold">
+                  <div className="flex items-center gap-1.5 mb-1 [@media(max-height:480px)]:mb-0.5">
+                    <span className="text-xs [@media(max-height:480px)]:text-[11px] font-black text-[#fde047]">狐狸荷官阿东</span>
+                    <span className="text-[10px] [@media(max-height:480px)]:text-[9px] px-1.5 py-0.5 [@media(max-height:480px)]:py-0 bg-[#064e3b] text-[#6ee7b7] border border-[#10b981]/50 font-bold">
                       17 点停牌
                     </span>
                   </div>
-                  <div className="relative bg-[#fffbeb] text-[#451a03] px-2.5 py-1.5 text-xs font-bold leading-snug border-2 border-[#2a170b] shadow-[2px_2px_0_rgba(0,0,0,0.45)]">
+                  <div className="relative bg-[#fffbeb] text-[#451a03] px-2.5 py-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 text-xs [@media(max-height:480px)]:text-[11px] font-bold leading-snug [@media(max-height:480px)]:leading-tight [@media(max-height:480px)]:line-clamp-2 border-2 border-[#2a170b] shadow-[2px_2px_0_rgba(0,0,0,0.45)]">
                     {dealerLine}
                   </div>
                 </div>
               </div>
 
               {/* Dealer Cards & Score Pill */}
-              <div className="flex max-w-full flex-col sm:flex-row items-center gap-1.5 sm:gap-3">
-                <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5 sm:gap-1">
-                  <span className="text-[11px] font-bold text-[#a7f3d0]/90">荷官手牌</span>
+              <div className="flex max-w-full flex-col sm:flex-row items-center gap-1.5 sm:gap-3 [@media(max-height:480px)]:gap-2">
+                <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5 sm:gap-1 [@media(max-height:480px)]:gap-0.5">
+                  <span className="text-[11px] [@media(max-height:480px)]:text-[10px] font-bold text-[#a7f3d0]/90">荷官手牌</span>
                   <span
-                    className={`px-2.5 py-0.5 text-xs font-black border-2 whitespace-nowrap ${
+                    className={`px-2.5 py-0.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0 text-xs [@media(max-height:480px)]:text-[11px] font-black border-2 whitespace-nowrap ${
                       holeRevealed && dealerEval.isBust
                         ? 'bg-[#7f1d1d] text-[#fecaca] border-[#f87171]'
                         : holeRevealed && dealerEval.isBlackjack
@@ -1650,13 +1651,13 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                   </span>
                 </div>
 
-                <div className="flex max-w-full items-center min-h-[108px] sm:min-h-[118px] min-w-[144px] justify-center">
+                <div className="flex max-w-full items-center min-h-[108px] sm:min-h-[118px] [@media(max-height:480px)]:min-h-[80px] min-w-[144px] [@media(max-height:480px)]:min-w-[122px] justify-center">
                   {dealerHand.length === 0 ? (
-                    <div className="flex items-center gap-2">
-                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 border-dashed border-[#6ee7b7]/40 bg-[#063626]/55 flex items-center justify-center text-[#6ee7b7]/55 text-xs font-bold">
+                    <div className="flex items-center gap-2 [@media(max-height:480px)]:gap-1.5">
+                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] [@media(max-height:480px)]:w-[58px] [@media(max-height:480px)]:h-[78px] border-2 border-dashed border-[#6ee7b7]/40 bg-[#063626]/55 flex items-center justify-center text-[#6ee7b7]/55 text-xs [@media(max-height:480px)]:text-[10px] font-bold">
                         暗牌位
                       </div>
-                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 border-dashed border-[#6ee7b7]/40 bg-[#063626]/55 flex items-center justify-center text-[#6ee7b7]/55 text-xs font-bold">
+                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] [@media(max-height:480px)]:w-[58px] [@media(max-height:480px)]:h-[78px] border-2 border-dashed border-[#6ee7b7]/40 bg-[#063626]/55 flex items-center justify-center text-[#6ee7b7]/55 text-xs [@media(max-height:480px)]:text-[10px] font-bold">
                         明牌位
                       </div>
                     </div>
@@ -1681,10 +1682,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             {/* -------------------------------------------------------------- */}
             {/* Center Ribbon: Outcome Banner or Tea-House Felt Inscription    */}
             {/* -------------------------------------------------------------- */}
-            <section className="relative z-10 my-1 flex items-center justify-center min-h-[46px]">
+            <section className="relative z-10 my-1 [@media(max-height:480px)]:my-0.5 flex items-center justify-center min-h-[46px] [@media(max-height:480px)]:min-h-[26px]">
               {outcome ? (
                 <div
-                  className={`w-full max-w-xl border-2 px-3.5 py-1.5 text-center transition-all shadow-[3px_3px_0_rgba(0,0,0,0.55)] ${
+                  className={`w-full max-w-xl border-2 px-3.5 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5 text-center transition-all shadow-[3px_3px_0_rgba(0,0,0,0.55)] ${
                     showBlackjackGold
                       ? 'bg-gradient-to-r from-[#78350f] via-[#b45309] to-[#78350f] border-[#fde047] text-[#fef9c3]'
                       : isWinOutcome
@@ -1694,7 +1695,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                           : 'bg-[#5c161e] border-[#fda4af] text-[#ffe4e6]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base font-black tracking-wide">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base [@media(max-height:480px)]:text-xs font-black tracking-wide">
                     <PixelUiIcon name={outcome.icon} size={16} />
                     <span>{outcome.title}</span>
                     {showBlackjackGold && <Sparkles className="w-4 h-4 text-[#fde047]" />}
@@ -1705,15 +1706,15 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                       </span>
                     )}
                   </div>
-                  <p className="text-xs font-bold opacity-95 mt-0.5">{outcome.subtitle}</p>
+                  <p className="text-xs [@media(max-height:480px)]:text-[10.5px] font-bold opacity-95 mt-0.5 [@media(max-height:480px)]:mt-0">{outcome.subtitle}</p>
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center text-center select-none">
-                  <div className="px-4 py-1 border-2 border-[#fbbf24]/45 bg-[#063626] text-[11px] sm:text-xs font-black tracking-widest text-[#fde68a]/90">
+                  <div className="px-4 py-1 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5 border-2 border-[#fbbf24]/45 bg-[#063626] text-[11px] sm:text-xs [@media(max-height:480px)]:text-[10px] font-black tracking-widest text-[#fde68a]/90">
                     ✦ BLACKJACK PAYS 3 TO 2 · 庄家逢 17 停牌 ✦
                   </div>
                   {reshuffleFlash && (
-                    <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#fde047]">
+                    <span className="mt-1 [@media(max-height:480px)]:mt-0.5 inline-flex items-center gap-1 text-[11px] [@media(max-height:480px)]:text-[10px] font-bold text-[#fde047]">
                       <RotateCcw className="w-3 h-3" />
                       <span>牌靴已自动重洗（312 张全新 6 副牌）</span>
                     </span>
@@ -1725,9 +1726,9 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             {/* -------------------------------------------------------------- */}
             {/* Bottom Zone: Player Hand, Score & Active Bet Chip Stack        */}
             {/* -------------------------------------------------------------- */}
-            <section className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <section className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3 [@media(max-height:480px)]:gap-2">
               {/* Player Identity & Bet Chip Pill */}
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 [@media(max-height:480px)]:gap-2">
                 <StorySpeakerPortrait
                   speakerId={(() => {
                     const resolved = resolvePlayerPortraitSpeakerId(character.species);
@@ -1736,10 +1737,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                   speakerName={playerDisplayName}
                   size="sm"
                   tone="amber"
+                  className="[@media(max-height:480px)]:!w-10 [@media(max-height:480px)]:!h-10"
                 />
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs sm:text-sm font-black text-[#fef3c7] max-w-[140px] truncate">
+                    <span className="text-xs sm:text-sm [@media(max-height:480px)]:text-xs font-black text-[#fef3c7] max-w-[140px] truncate">
                       {playerDisplayName}
                     </span>
                     {isDoubled && (
@@ -1749,8 +1751,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 bg-[#451a03] border-2 border-[#f59e0b]/80 text-[#fde047]">
+                  <div className="flex items-center gap-2 mt-1 [@media(max-height:480px)]:mt-0.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] [@media(max-height:480px)]:text-[10px] font-bold px-2 py-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 bg-[#451a03] border-2 border-[#f59e0b]/80 text-[#fde047]">
                       <span>
                         {phase === 'betting'
                           ? selectedStake === 0
@@ -1768,14 +1770,14 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               </div>
 
               {/* Player Cards & Soft/Hard Score Badge */}
-              <div className="flex max-w-full flex-col sm:flex-row items-center gap-1.5 sm:gap-3">
-                <div className="flex max-w-full items-center min-h-[108px] sm:min-h-[118px] min-w-[144px] justify-center">
+              <div className="flex max-w-full flex-col sm:flex-row items-center gap-1.5 sm:gap-3 [@media(max-height:480px)]:gap-2">
+                <div className="flex max-w-full items-center min-h-[108px] sm:min-h-[118px] [@media(max-height:480px)]:min-h-[80px] min-w-[144px] [@media(max-height:480px)]:min-w-[122px] justify-center">
                   {playerHand.length === 0 ? (
-                    <div className="flex items-center gap-2">
-                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 border-dashed border-[#fde68a]/40 bg-[#063626]/55 flex items-center justify-center text-[#fde68a]/55 text-xs font-bold">
+                    <div className="flex items-center gap-2 [@media(max-height:480px)]:gap-1.5">
+                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] [@media(max-height:480px)]:w-[58px] [@media(max-height:480px)]:h-[78px] border-2 border-dashed border-[#fde68a]/40 bg-[#063626]/55 flex items-center justify-center text-[#fde68a]/55 text-xs [@media(max-height:480px)]:text-[10px] font-bold">
                         你的牌
                       </div>
-                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] border-2 border-dashed border-[#fde68a]/40 bg-[#063626]/55 flex items-center justify-center text-[#fde68a]/55 text-xs font-bold">
+                      <div className="w-[74px] h-[106px] sm:w-[82px] sm:h-[116px] [@media(max-height:480px)]:w-[58px] [@media(max-height:480px)]:h-[78px] border-2 border-dashed border-[#fde68a]/40 bg-[#063626]/55 flex items-center justify-center text-[#fde68a]/55 text-xs [@media(max-height:480px)]:text-[10px] font-bold">
                         你的牌
                       </div>
                     </div>
@@ -1794,10 +1796,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                   )}
                 </div>
 
-                <div className="flex flex-row sm:flex-col items-center sm:items-start gap-1.5 sm:gap-1">
-                  <span className="text-[11px] font-bold text-[#fde68a]/90">你的点数</span>
+                <div className="flex flex-row sm:flex-col items-center sm:items-start gap-1.5 sm:gap-1 [@media(max-height:480px)]:gap-0.5">
+                  <span className="text-[11px] [@media(max-height:480px)]:text-[10px] font-bold text-[#fde68a]/90">你的点数</span>
                   <span
-                    className={`px-2.5 py-0.5 text-xs sm:text-sm font-black border-2 whitespace-nowrap ${
+                    className={`px-2.5 py-0.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0 text-xs sm:text-sm [@media(max-height:480px)]:text-[11px] font-black border-2 whitespace-nowrap ${
                       playerHand.length === 0
                         ? 'bg-[#063626] text-[#a7f3d0] border-[#34d399]/50'
                         : playerEval.isBust
@@ -1822,13 +1824,13 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         {/* 3. Ante Selector & Blackjack Action Dock                         */}
         {/* ================================================================ */}
-        <section className="shrink-0 px-3.5 py-2 bg-[#3b1c0e] border-t-2 border-[var(--px-ink)]">
+        <section className="shrink-0 px-3.5 py-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 bg-[#3b1c0e] border-t-2 border-[var(--px-ink)]">
           {phase === 'player_turn' ? (
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 [@media(max-height:480px)]:gap-1.5">
               <button
                 type="button"
                 onClick={handleHit}
-                className="flex-1 min-w-[140px] max-w-[220px] py-2 px-4 border-2 border-[#34d399] bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#34d399] hover:to-[#10b981] text-[#022c22] font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#022c22] transition-transform active:translate-y-0.5 cursor-pointer"
+                className="flex-1 min-w-[140px] max-w-[220px] py-2 px-4 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:text-xs border-2 border-[#34d399] bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#34d399] hover:to-[#10b981] text-[#022c22] font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#022c22] transition-transform active:translate-y-0.5 cursor-pointer"
               >
                 <PixelUiIcon name="sparkle" size={14} />
                 <span>要牌 (Hit)</span>
@@ -1838,7 +1840,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               <button
                 type="button"
                 onClick={handleStand}
-                className="flex-1 min-w-[140px] max-w-[220px] py-2 px-4 border-2 border-[#fbbf24] bg-gradient-to-b from-[#f59e0b] to-[#d97706] hover:from-[#fbbf24] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
+                className="flex-1 min-w-[140px] max-w-[220px] py-2 px-4 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:text-xs border-2 border-[#fbbf24] bg-gradient-to-b from-[#f59e0b] to-[#d97706] hover:from-[#fbbf24] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
               >
                 <PixelUiIcon name="shield" size={14} />
                 <span>停牌 (Stand)</span>
@@ -1856,7 +1858,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                       ? `蜜罐币不足（需要额外 ${activeBet} 蜜罐币）`
                       : '注码翻倍，仅补 1 张牌后自动停牌'
                 }
-                className="flex-1 min-w-[160px] max-w-[240px] py-2 px-4 border-2 border-[#c084fc] bg-gradient-to-b from-[#9333ea] to-[#7e22ce] hover:from-[#a855f7] hover:to-[#9333ea] disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#2e1065] transition-transform active:translate-y-0.5 cursor-pointer"
+                className="flex-1 min-w-[160px] max-w-[240px] py-2 px-4 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:text-xs border-2 border-[#c084fc] bg-gradient-to-b from-[#9333ea] to-[#7e22ce] hover:from-[#a855f7] hover:to-[#9333ea] disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#2e1065] transition-transform active:translate-y-0.5 cursor-pointer"
               >
                 <Zap className="w-4 h-4 text-[#fde047]" />
                 <span>双倍下注</span>
@@ -1864,15 +1866,15 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               </button>
             </div>
           ) : phase === 'dealer_turn' ? (
-            <div className="py-2 flex items-center justify-center gap-2 text-sm font-black text-[#fde047]">
+            <div className="py-2 [@media(max-height:480px)]:py-1 flex items-center justify-center gap-2 text-sm [@media(max-height:480px)]:text-xs font-black text-[#fde047]">
               <PixelUiIcon name="sparkle" size={16} className="animate-bounce" />
               <span>狐狸荷官阿东正在亮牌补牌中，请稍候…</span>
             </div>
           ) : (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 [@media(max-height:480px)]:gap-1.5">
               {/* Friendly Ante Pills */}
               <div className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-1.5">
-                <span className="hidden sm:inline text-xs font-bold text-[#fcd34d] mr-1">选择注码：</span>
+                <span className="hidden sm:inline text-xs [@media(max-height:480px)]:text-[11px] font-bold text-[#fcd34d] mr-1">选择注码：</span>
                 {STAKE_OPTIONS.map((opt) => {
                   const affordable = opt.amount <= coins;
                   const active = selectedStake === opt.amount;
@@ -1885,7 +1887,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                         if (e.detail > 0) e.currentTarget.blur();
                         handleSelectStake(opt.amount);
                       }}
-                      className={`px-1.5 sm:px-2.5 py-1.5 border-2 text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                      className={`px-1.5 sm:px-2.5 py-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 border-2 text-xs [@media(max-height:480px)]:text-[11px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                         active
                           ? 'bg-[#f59e0b] text-[#2a150a] border-[#fef08a]'
                           : affordable
@@ -1913,7 +1915,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
               <button
                 type="button"
                 onClick={handleDeal}
-                className="w-full justify-center sm:w-auto px-5 py-2 border-2 border-[#fef08a] bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center gap-2 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
+                className="w-full justify-center sm:w-auto px-5 py-2 [@media(max-height:480px)]:px-3.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs border-2 border-[#fef08a] bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center gap-2 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
               >
                 <PixelUiIcon name="star" size={14} />
                 <span>{phase === 'settled' ? '再来一局' : '发牌开局'}</span>
@@ -1928,7 +1930,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         {/* 4. Live Session Ledger, Streak Tracker & Keyboard Legend         */}
         {/* ================================================================ */}
-        <footer className="shrink-0 px-3.5 py-1.5 bg-[#231107] border-t border-[#78350f] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <footer className="shrink-0 px-3.5 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5 bg-[#231107] border-t border-[#78350f] flex flex-wrap items-center justify-between gap-2 text-xs [@media(max-height:480px)]:text-[11px]">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-bold">
             <span
               className={`flex items-center gap-1 ${

@@ -3439,35 +3439,44 @@ function drawCastAndPlayerNameplates(
     });
   }
 
+  const safeBottomY = 316;
   if (state.playerName) {
     const tw = Math.ceil(ctx.measureText(state.playerName).width);
     const pillW = Math.max(36, Math.min(86, tw + (state.playerSpeaking ? 16 : 12)));
+    const pillH = 13;
+    const pBelowY = mpFloorY + 7;
+    const pY =
+      mpFloorY >= 304 || pBelowY + pillH > safeBottomY
+        ? Math.max(16, Math.round(mpFloorY - state.playerHopY - 80 - pillH))
+        : pBelowY;
     entries.push({
       x: Math.round(state.playerX - pillW / 2),
-      y: mpFloorY + 7,
+      y: pY,
       w: pillW,
-      h: 13,
+      h: pillH,
       label: state.playerName,
       speaking: state.playerSpeaking,
       isPlayer: true,
     });
   }
 
-  // Sort left-to-right and gently separate any overlapping compact nameplates
-  entries.sort((a, b) => a.x - b.x);
+  // Sort left-to-right and gently separate any overlapping compact nameplates per vertical band
   const gap = 4;
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = 0; i < entries.length; i++) {
-      const e = entries[i]!;
-      e.x = Math.max(6, Math.min(MAPLE_W - e.w - 6, e.x));
-      if (i > 0) {
-        const prev = entries[i - 1]!;
-        const minX = prev.x + prev.w + gap;
-        if (e.x < minX) {
-          const overlap = minX - e.x;
-          const shiftLeft = Math.floor(overlap / 2);
-          prev.x = Math.max(6, prev.x - shiftLeft);
-          e.x = Math.min(MAPLE_W - e.w - 6, prev.x + prev.w + gap);
+  for (const band of [entries.filter((e) => e.y < 260), entries.filter((e) => e.y >= 260)]) {
+    band.sort((a, b) => a.x - b.x);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < band.length; i++) {
+        const e = band[i]!;
+        e.x = Math.max(6, Math.min(MAPLE_W - e.w - 6, e.x));
+        if (i > 0) {
+          const prev = band[i - 1]!;
+          const minX = prev.x + prev.w + gap;
+          if (e.x < minX) {
+            const overlap = minX - e.x;
+            const shiftLeft = Math.floor(overlap / 2);
+            prev.x = Math.max(6, prev.x - shiftLeft);
+            e.x = Math.min(MAPLE_W - e.w - 6, prev.x + prev.w + gap);
+          }
         }
       }
     }

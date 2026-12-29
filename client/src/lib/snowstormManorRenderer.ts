@@ -3154,12 +3154,19 @@ function drawCompactNameTags(ctx: CanvasRenderingContext2D, state: ManorRenderSt
     isPlayer: false,
   }));
 
+  const safeBottomY = 316;
+  const playerPillH = 12;
   if (state.playerName) {
+    const pBelowY = floorY + 6;
+    const pBaseY =
+      floorY >= 304 || pBelowY + playerPillH > safeBottomY
+        ? Math.max(16, Math.round(floorY - state.playerHopY - 80 - playerPillH))
+        : pBelowY;
     tags.push({
       id: '__player__',
       label: state.playerName,
       cx: Math.round(state.playerX),
-      baseY: floorY + 6,
+      baseY: pBaseY,
       speaking: state.playerSpeaking,
       isPlayer: true,
     });
@@ -3195,8 +3202,12 @@ function drawCompactNameTags(ctx: CanvasRenderingContext2D, state: ManorRenderSt
         y = prev.y + h + 3;
       }
     }
-    // Keep strictly inside canvas bottom
-    y = Math.min(MANOR_H - h - 4, y);
+    // Keep strictly inside canvas bottom (and player nameplate above bottom touch safe band)
+    if (tag.isPlayer && y + h > safeBottomY) {
+      y = Math.max(16, Math.round(floorY - state.playerHopY - 80 - h));
+    } else {
+      y = Math.min(MANOR_H - h - 4, y);
+    }
     placed.push({ tag, x, y, w, h });
   }
 

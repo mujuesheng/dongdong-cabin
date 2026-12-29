@@ -3559,7 +3559,13 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: GhostShipRend
   const pillW = Math.max(36, tw + (speaking ? 16 : 12));
   const pillH = 13;
   const pillX = Math.max(6, Math.min(SHIP_W - pillW - 6, Math.round(cx - pillW / 2)));
-  const pillY = getShipFloorY(state.deckId) + 6;
+  const floorY = getShipFloorY(state.deckId);
+  const safeBottomY = 316;
+  const belowFeetY = floorY + 6;
+  const pillY =
+    floorY >= 304 || belowFeetY + pillH > safeBottomY
+      ? Math.max(16, Math.round(floorY - state.playerHopY - 80 - pillH))
+      : belowFeetY;
 
   drawSteppedPill(
     ctx,

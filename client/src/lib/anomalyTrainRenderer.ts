@@ -3478,7 +3478,6 @@ function drawTrainHdInteractiveMechanisms(
         const phase = state.walking ? Math.floor((t * 1000) / 150) % 4 : 0;
         const sprite = getCharacterSpriteCanvas(state.character, phase, false);
         const mirrorFlip = state.facing === 'right';
-        ctx.globalAlpha = 0.58;
         const drewNb3 =
           state.character.mode !== 'imageSprite' &&
           drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(state.character), reflX, reflY - 2, {
@@ -3492,6 +3491,8 @@ function drawTrainHdInteractiveMechanisms(
             characterConfig: state.character,
           });
         if (!drewNb3) {
+          ctx.save();
+          ctx.globalAlpha = 0.58;
           if (mirrorFlip) {
             ctx.translate(Math.round(reflX + 18), Math.round(reflY - 48));
             ctx.scale(-1, 1);
@@ -3499,9 +3500,11 @@ function drawTrainHdInteractiveMechanisms(
           } else {
             ctx.drawImage(sprite, Math.round(reflX - 18), Math.round(reflY - 48), 36, 48);
           }
+          ctx.restore();
         }
       }
       // Subtle mirror condensation shimmer streak
+      ctx.globalAlpha = 1;
       ctx.fillStyle = `rgba(204, 251, 241, ${(0.12 + 0.06 * Math.sin(t * 2.2)).toFixed(2)})`;
       ctx.fillRect(gx + 6, gy + 4, 3, gh - 12);
       ctx.restore();

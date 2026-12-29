@@ -286,8 +286,8 @@ function measureSvgLabelWidth(text: string, fontSize = 5.0): number {
 }
 
 const LIVING_BOXES: HotspotBox[] = [
-  { id: 'door', label: '走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 68, walkX: 56, walkY: 234 },
-  { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '书架·资料' : '书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 74, walkX: 116, walkY: 224 },
+  { id: 'door', label: '走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 108, walkX: 56, walkY: 234 },
+  { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '书架·资料' : '书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 108, walkX: 116, walkY: 224 },
   { id: 'mirror', label: '换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 44, walkX: 212, walkY: 226 },
   { id: 'desk', label: EDITION.hasStudyFeatures ? '书桌·笔记' : '书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 224 },
   { id: 'window', label: '切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 44, walkX: 298, walkY: 220 },

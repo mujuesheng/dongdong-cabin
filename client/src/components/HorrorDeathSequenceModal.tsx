@@ -1662,10 +1662,13 @@ export function HorrorDeathSequenceModal({
           e.preventDefault();
           e.stopPropagation();
           e.stopImmediatePropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          window.dispatchEvent(new Event('resize'));
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            fsModal.removeAttribute('data-px-fullscreen');
+            window.dispatchEvent(new Event('resize'));
+          }
           return;
         }
         e.preventDefault();
@@ -1796,25 +1799,25 @@ export function HorrorDeathSequenceModal({
           </div>
         </div>
 
-        <div className="shrink-0 mx-auto w-full max-w-3xl space-y-1.5 sm:space-y-2 pb-0.5">
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+        <div className="min-h-0 max-h-[84%] overflow-y-auto mx-auto w-full max-w-3xl space-y-1.5 sm:space-y-2 pb-0.5 [@media(max-height:460px)]:space-y-1">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 [@media(max-height:460px)]:gap-1.5">
             <div className="min-w-0">
               <h2
-                className="text-lg sm:text-2xl font-black tracking-[0.12em] leading-tight text-white"
+                className="text-lg sm:text-2xl font-black tracking-[0.12em] leading-tight text-white [@media(max-height:460px)]:text-base"
                 style={{ textShadow: `0 2px 18px ${def.accentHex}, 0 2px 6px #000` }}
               >
                 {def.title}
               </h2>
-              <p className="mt-0.5 text-xs sm:text-sm font-medium leading-snug text-rose-200/90">
+              <p className="mt-0.5 text-xs sm:text-sm font-medium leading-snug text-rose-200/90 [@media(max-height:460px)]:text-xs">
                 {def.subtitle}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 [@media(max-height:460px)]:gap-1.5">
               {onExit && (
                 <button
                   type="button"
                   onClick={onExit}
-                  className="inline-flex items-center gap-1.5 border border-slate-500/70 bg-black/75 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 border border-slate-500/70 bg-black/75 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-xs"
                 >
                   <PixelUiIcon name="quit" size={14} />
                   <span>退出副本</span>
@@ -1826,7 +1829,7 @@ export function HorrorDeathSequenceModal({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-1.5 border px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white transition-transform active:scale-95 hover:brightness-110 cursor-pointer"
+                className="inline-flex items-center gap-1.5 border px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white transition-transform active:scale-95 hover:brightness-110 cursor-pointer [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-xs"
                 style={{
                   backgroundColor: def.accentHex,
                   borderColor: '#ffffff66',
@@ -1841,7 +1844,7 @@ export function HorrorDeathSequenceModal({
           </div>
 
           <div
-            className="grid border-l-4 bg-black/70 px-3 py-1.5 text-xs sm:text-sm leading-snug text-slate-100 italic cursor-pointer"
+            className="grid border-l-4 bg-black/70 px-3 py-1.5 text-xs sm:text-sm leading-snug text-slate-100 italic cursor-pointer [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-xs"
             style={{ borderLeftColor: def.accentHex }}
             onClick={() => {
               if (!epitaphDone) setTypedEpitaphLen(epitaphFull.length);
@@ -1857,7 +1860,7 @@ export function HorrorDeathSequenceModal({
             </span>
           </div>
 
-          <div className="flex items-start gap-1.5 bg-amber-950/65 border-l-2 border-amber-400 px-3 py-1.5 text-xs text-amber-100 leading-snug">
+          <div className="flex items-start gap-1.5 bg-amber-950/65 border-l-2 border-amber-400 px-3 py-1.5 text-xs text-amber-100 leading-snug [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">
             <PixelUiIcon name="warning" size={13} className="mt-0.5" />
             <span>
               <strong className="text-amber-300">避死提示：</strong>

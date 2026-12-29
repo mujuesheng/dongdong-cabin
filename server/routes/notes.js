@@ -525,6 +525,13 @@ router.put('/:id', requireAdmin, (req, res) => {
     throw err;
   }
 
+  if (Boolean(is_published) !== Boolean(existing.is_published)) {
+    db.prepare('UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 0').run(
+      is_published ? 1 : 0,
+      id
+    );
+  }
+
   bindAndSyncInlineAssets(id, content, Boolean(is_published), true);
 
   const updated = db
@@ -543,7 +550,7 @@ router.delete('/:id', requireAdmin, (req, res) => {
   const filesToUnlink = [];
   db.exec('BEGIN');
   try {
-    const existing = db.prepare('SELECT id FROM notes WHERE id = ?').get(id);
+    const existing = db.prepare('SELECT id, is_published FROM notes WHERE id = ?').get(id);
     if (!existing) {
       db.exec('ROLLBACK');
       return res.status(404).json({ error: '笔记不存在' });
@@ -552,6 +559,10 @@ router.delete('/:id', requireAdmin, (req, res) => {
     const inlineAssets = db
       .prepare('SELECT id, stored_name FROM resources WHERE note_id = ? AND is_inline_asset = 1')
       .all(id);
+
+    if (!existing.is_published) {
+      db.prepare('UPDATE resources SET is_public = 0 WHERE note_id = ?').run(id);
+    }
 
     db.prepare('DELETE FROM notes WHERE id = ?').run(id);
 

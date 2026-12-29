@@ -2065,15 +2065,15 @@
 }
 
 /* 4. Replace soft blurry SaaS Tailwind shadows with hard stepped pixel offset shadows */
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow, .shadow-xs, .shadow-sm):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn) {
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow, .shadow-xs, .shadow-sm):where(:not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn):not(:focus-visible):not([data-gp-focus='true'])) {
   box-shadow: 2px 2px 0 0 rgba(12, 8, 5, 0.48) !important;
 }
 
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-md, .shadow-lg):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn) {
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-md, .shadow-lg):where(:not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn):not(:focus-visible):not([data-gp-focus='true'])) {
   box-shadow: 4px 4px 0 0 rgba(10, 6, 4, 0.62) !important;
 }
 
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-xl, .shadow-2xl):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn) {
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-xl, .shadow-2xl):where(:not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn):not(:focus-visible):not([data-gp-focus='true'])) {
   box-shadow:
     inset 0 2px 0 0 rgba(255, 255, 255, 0.16),
     inset 0 -3px 0 0 rgba(0, 0, 0, 0.34),
@@ -2145,16 +2145,19 @@
   height: 20px;
   background: transparent !important;
   border: 0 !important;
-  box-shadow: none !important;
   cursor: pointer;
   padding: 0;
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:not([data-gp-focus='true']):not(:focus-visible) {
+  box-shadow: none !important;
 }
 
 :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:focus:not(:focus-visible) {
   outline: none;
 }
 
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:focus-visible {
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:focus-visible:not([data-gp-focus='true']) {
   outline: 2px solid var(--px-focus-ring, #2a170b);
   outline-offset: 1px;
   box-shadow: 0 0 0 4px var(--px-focus-halo, #fff7d6) !important;

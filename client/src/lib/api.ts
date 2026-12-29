@@ -19,11 +19,32 @@ export const IS_STATIC_MODE =
   import.meta.env.VITE_APP_TARGET === 'mobile-game' ||
   import.meta.env.VITE_APP_TARGET === 'mobile-study';
 
-export function getNoteDownloadUrl(noteId: number | string): string {
-  if (IS_STATIC_MODE) {
-    return resolveStaticAssetUrl(`static-data/notes/${noteId}.md`);
+export function parsePositiveNoteId(id: string | number): number {
+  if (typeof id === 'number') {
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      throw new ApiError('无效的笔记编号', 400, false);
+    }
+    return id;
   }
-  return `/api/notes/${noteId}/download`;
+  if (typeof id === 'string') {
+    if (!/^[1-9]\d*$/.test(id)) {
+      throw new ApiError('无效的笔记编号', 400, false);
+    }
+    const parsed = Number(id);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      throw new ApiError('无效的笔记编号', 400, false);
+    }
+    return parsed;
+  }
+  throw new ApiError('无效的笔记编号', 400, false);
+}
+
+export function getNoteDownloadUrl(noteId: number | string): string {
+  const safeId = parsePositiveNoteId(noteId);
+  if (IS_STATIC_MODE) {
+    return resolveStaticAssetUrl(`static-data/notes/${safeId}.md`);
+  }
+  return `/api/notes/${safeId}/download`;
 }
 
 export type GuestbookCardColor = 'cream' | 'sakura' | 'sky' | 'mint';
@@ -178,15 +199,16 @@ const serverApi = {
     const signal = resolveSignal(options) ?? params.signal;
     return request<NoteSummary[]>(`/api/notes${qs ? `?${qs}` : ''}`, { signal });
   },
-  getNote: (
+  getNote: async (
     id: number | string,
     options: boolean | GetNoteOptions = false,
     signalArg?: AbortSignal
   ) => {
+    const safeId = parsePositiveNoteId(id);
     const noView = typeof options === 'boolean' ? options : Boolean(options?.noView);
     const signal =
       signalArg ?? (typeof options === 'object' && options !== null ? options.signal : undefined);
-    return request<NoteDetail>(`/api/notes/${id}${noView ? '?noView=1' : ''}`, { signal });
+    return request<NoteDetail>(`/api/notes/${safeId}${noView ? '?noView=1' : ''}`, { signal });
   },
   createNote: (payload: {
     title: string;
@@ -201,7 +223,7 @@ const serverApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  updateNote: (
+  updateNote: async (
     id: number | string,
     payload: {
       title?: string;
@@ -212,13 +234,17 @@ const serverApi = {
       is_published?: boolean;
       is_pinned?: boolean;
     }
-  ) =>
-    request<NoteDetail>(`/api/notes/${id}`, {
+  ) => {
+    const safeId = parsePositiveNoteId(id);
+    return request<NoteDetail>(`/api/notes/${safeId}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
-    }),
-  deleteNote: (id: number) =>
-    request<{ ok: boolean }>(`/api/notes/${id}`, { method: 'DELETE' }),
+    });
+  },
+  deleteNote: async (id: number) => {
+    const safeId = parsePositiveNoteId(id);
+    return request<{ ok: boolean }>(`/api/notes/${safeId}`, { method: 'DELETE' });
+  },
 
   // Resources
   getResources: (

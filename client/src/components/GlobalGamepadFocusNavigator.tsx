@@ -13,6 +13,7 @@ import {
   type EffectiveInputPromptStyle,
   type GameSettings,
 } from '../lib/gameSettings';
+import { compareDialogStackingOrder } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 type FocusableEl = HTMLElement | SVGElement;
@@ -162,56 +163,6 @@ function isElementVisible(el: FocusableEl, _boundary?: HTMLElement | null): bool
   return !hasBlockedAncestor(el);
 }
 
-interface StackingLayer {
-  el: HTMLElement;
-  z: number;
-}
-
-function getStackingChain(el: HTMLElement): StackingLayer[] {
-  const chain: StackingLayer[] = [];
-  let cur: HTMLElement | null = el;
-  while (
-    cur &&
-    cur !== document.body &&
-    cur !== document.documentElement &&
-    cur.id !== 'root'
-  ) {
-    const style = window.getComputedStyle(cur);
-    if (style.zIndex !== 'auto') {
-      const parsed = Number.parseInt(style.zIndex, 10);
-      if (Number.isFinite(parsed)) {
-        chain.push({ el: cur, z: parsed });
-      }
-    }
-    cur = cur.parentElement;
-  }
-  chain.reverse();
-  if (chain.length === 0 && el.matches('.px-modal[data-px-fullscreen="true"]')) {
-    chain.push({ el, z: 80 });
-  }
-  return chain;
-}
-
-function compareOverlayStackingOrder(a: HTMLElement, b: HTMLElement): number {
-  if (a === b) return 0;
-  const chainA = getStackingChain(a);
-  const chainB = getStackingChain(b);
-  const len = Math.max(chainA.length, chainB.length);
-  for (let i = 0; i < len; i++) {
-    const layerA = chainA[i];
-    const layerB = chainB[i];
-    if (layerA && layerB && layerA.el === layerB.el) continue;
-    const zA = layerA?.z ?? 0;
-    const zB = layerB?.z ?? 0;
-    if (zA !== zB) return zA - zB;
-    break;
-  }
-  const pos = a.compareDocumentPosition(b);
-  if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-  if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-  return 0;
-}
-
 function isValidModalCandidate(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
   if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
@@ -244,7 +195,7 @@ function findTopmostGamepadScope(): HTMLElement | null {
   );
   if (leafCandidates.length === 0) return null;
 
-  leafCandidates.sort(compareOverlayStackingOrder);
+  leafCandidates.sort(compareDialogStackingOrder);
   const topmost = leafCandidates[leafCandidates.length - 1] ?? null;
   if (!topmost) return null;
 
@@ -262,7 +213,7 @@ function getHigherModalOverlays(scope: HTMLElement): Array<{ el: HTMLElement; re
     if (overlay === scope || overlay.contains(scope)) continue;
     if (!isValidModalCandidate(overlay)) continue;
     if (overlay.getAttribute('aria-modal') === 'false') continue;
-    if (compareOverlayStackingOrder(scope, overlay) < 0) {
+    if (compareDialogStackingOrder(scope, overlay) < 0) {
       higher.push({ el: overlay, rect: overlay.getBoundingClientRect() });
     }
   }
@@ -669,9 +620,14 @@ export function GlobalGamepadFocusNavigator() {
           soundEngine.playClick();
           return;
         }
+        const hasEscSubstate = scope.getAttribute('data-esc-substate') === 'true';
         // Match Escape ergonomics: exit fullscreen first before closing the modal,
-        // unless keybind capture is active (let Escape cancel keybind recording).
-        if (scope.getAttribute('data-px-fullscreen') === 'true' && !isCapturingKeybind) {
+        // unless keybind capture or an Escape substate is active (let Escape cancel it first).
+        if (
+          scope.getAttribute('data-px-fullscreen') === 'true' &&
+          !hasEscSubstate &&
+          !isCapturingKeybind
+        ) {
           const fsBtn = scope.querySelector<Element>('.px-fullscreen-btn');
           if (isFocusableDomEl(fsBtn) && isElementVisible(fsBtn, scope)) {
             activateFocusTarget(fsBtn);
@@ -686,8 +642,14 @@ export function GlobalGamepadFocusNavigator() {
           bubbles: true,
           cancelable: true,
         });
-        (document.activeElement || window).dispatchEvent(ev);
-        if (!ev.defaultPrevented && !isCapturingKeybind) {
+        const escapeTarget = document.activeElement?.isConnected ? document.activeElement : window;
+        escapeTarget.dispatchEvent(ev);
+        if (
+          !ev.defaultPrevented &&
+          !isCapturingKeybind &&
+          !hasEscSubstate &&
+          scope.getAttribute('data-esc-substate') !== 'true'
+        ) {
           const closeBtn = scope.querySelector<Element>('.px-close, [aria-label*="关闭"]');
           if (isFocusableDomEl(closeBtn) && isElementVisible(closeBtn, scope)) {
             activateFocusTarget(closeBtn);

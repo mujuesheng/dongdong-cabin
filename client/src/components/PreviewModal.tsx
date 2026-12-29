@@ -131,7 +131,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
   return (
     <div
       ref={dialogRootRef}
-      className="no-print safe-modal-pad fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-sm"
+      className="no-print safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-black/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -147,10 +147,10 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
       }}
     >
       <div
-        className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+        className={`flex ${isPdf ? 'h-[92dvh]' : 'max-h-[92dvh]'} w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 sm:px-5 sm:py-3.5 dark:border-zinc-800">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 sm:px-5 sm:py-3.5 [@media(max-height:480px)]:py-2 dark:border-zinc-800">
           <div className="min-w-0">
             <h3 className="truncate text-base font-semibold text-zinc-900 dark:text-zinc-100">
               {title}
@@ -194,18 +194,22 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto bg-zinc-100/80 dark:bg-zinc-950/90">
+        <div
+          className={`min-h-0 flex-1 bg-zinc-100/80 dark:bg-zinc-950/90 ${
+            isPdf ? 'flex flex-col overflow-hidden' : 'overflow-auto'
+          }`}
+        >
           {isPdf ? (
             <iframe
               src={viewUrl}
               title={title}
-              className="h-[78dvh] w-full border-0"
+              className="min-h-0 w-full flex-1 border-0"
             />
           ) : isImage ? (
             imgError ? (
               <div
                 role="alert"
-                className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-10 text-center"
+                className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-10 text-center [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-2.5 [@media(max-height:480px)]:p-4"
               >
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
                   <AlertCircle className="h-6 w-6" aria-hidden="true" />
@@ -254,13 +258,13 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
                 </div>
               </div>
             ) : (
-              <div className="flex min-h-[50vh] items-center justify-center p-6">
+              <div className="flex min-h-[50vh] items-center justify-center p-6 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:p-2.5">
                 <img
                   key={imgRetryKey}
                   src={imageViewUrl}
                   alt={title}
                   onError={() => setImgError(true)}
-                  className="max-h-[76dvh] max-w-full rounded-lg object-contain shadow-md"
+                  className="max-h-[76dvh] max-w-full rounded-lg object-contain shadow-md [@media(max-height:480px)]:max-h-[calc(92dvh-5.75rem)]"
                 />
               </div>
             )

@@ -879,7 +879,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         data-story-toolbar="true"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)] lg:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
       >
         <span className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
           <PixelUiIcon name="sparkle" size={10} />
@@ -887,7 +887,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         </span>
         <span
           title={quest.title}
-          className="max-w-[200px] truncate text-[11px] font-black sm:max-w-[300px] sm:shrink-0"
+          className="min-w-0 shrink max-w-[140px] truncate text-[11px] font-black md:max-w-[240px]"
         >
           {quest.title}
         </span>

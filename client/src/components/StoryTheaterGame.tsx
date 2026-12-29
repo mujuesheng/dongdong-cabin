@@ -2435,9 +2435,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         </header>
 
         {/* Main Lobby Body (my-auto avoids top-clipping overflow on short landscape viewports!) */}
-        <main className="safe-pb relative flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(max-height:660px)]:p-2.5 [@media(max-height:460px)]:p-2">
+        <main className="safe-pb relative flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(min-height:461px)_and_(max-height:660px)]:p-2.5 [@media(max-height:460px)]:p-2">
           <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96%] w-full max-w-4xl">
-            <div className="overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3.5 [@media(max-height:460px)]:p-3">
+            <div className="overflow-y-auto p-4 sm:p-5 [@media(min-height:461px)_and_(max-height:660px)]:p-3.5 [@media(max-height:460px)]:p-3">
               <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[200px_1fr] md:gap-6 [@media(max-height:460px)]:gap-3 [@media(max-height:460px)]:md:grid-cols-[156px_1fr]">
                 {/* Live Protagonist Pixel Furry Card */}
                 <div className="px-card flex flex-row items-center gap-3 p-3 md:flex-col md:text-center [@media(max-height:460px)]:gap-2 [@media(max-height:460px)]:p-2">
@@ -2926,7 +2926,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       )}
 
       {/* Center 16:9 Stage Viewport — Fullscreen on Mobile/Compact, Crisp Framed 16:9 on Desktop */}
-      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 [@media(max-height:660px)]:py-0.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2.5 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
+      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 [@media(min-height:541px)_and_(max-height:660px)_and_(min-width:768px)]:py-0.5 max-md:p-0 [@media(max-height:540px)_and_(orientation:landscape)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2.5 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
         <div
           className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0"
         >
@@ -3503,7 +3503,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           const maxShortcutKey = Math.min(4, currentAct.options.length);
 
           return (
-            <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-2 sm:p-3 [@media(max-height:660px)]:p-2 [@media(max-height:460px)]:p-1.5">
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-2 sm:p-3 [@media(min-height:461px)_and_(max-height:660px)]:p-2 [@media(max-height:460px)]:p-1.5">
               <div
                 data-no-fullscreen="true"
                 role="dialog"
@@ -3537,7 +3537,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   )}
                 </div>
 
-                <div className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-3.5 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:p-2.5 [@media(max-height:460px)]:space-y-1 [@media(max-height:460px)]:p-2">
+                <div className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-3.5 [@media(min-height:461px)_and_(max-height:660px)]:space-y-1.5 [@media(min-height:461px)_and_(max-height:660px)]:p-2.5 [@media(max-height:460px)]:space-y-1 [@media(max-height:460px)]:p-2">
                   <div className="px-card border-l-[3px] border-l-[var(--px-accent)] bg-[var(--px-badge-bg)] px-3 py-2 text-xs leading-relaxed font-black break-words whitespace-pre-wrap text-[var(--px-fg)] sm:text-[13px] [@media(max-height:660px)]:px-2.5 [@media(max-height:660px)]:py-1.5 [@media(max-height:660px)]:text-xs">
                     {currentAct.choicePrompt}
                   </div>
@@ -3629,7 +3629,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
         {/* Death Card Overlay (Reveals smoothly after 1.15s pixel gag, with [R] instant rewind!) */}
         {phase === 'death_gag' && activeDeath && deathCardReady && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-2.5 sm:p-4 [@media(max-height:660px)]:p-2 [@media(max-height:460px)]:p-1.5">
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-2.5 sm:p-4 [@media(min-height:461px)_and_(max-height:660px)]:p-2 [@media(max-height:460px)]:p-1.5">
             <div
               data-no-fullscreen="true"
               role="dialog"
@@ -3658,7 +3658,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 [@media(max-height:660px)]:p-3 [@media(max-height:460px)]:p-2.5">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 [@media(min-height:461px)_and_(max-height:660px)]:p-3 [@media(max-height:460px)]:p-2.5">
                 <p className="px-card p-2.5 text-xs leading-relaxed sm:p-3 sm:text-sm [@media(max-height:660px)]:p-2.5 [@media(max-height:660px)]:text-xs">
                   {activeDeath.desc}
                 </p>
@@ -3725,7 +3725,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="px-float-pill fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
+          className={`px-float-pill fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] ${
+            mobileMenuOpen ? 'z-[55]' : 'z-30'
+          } inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95`}
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >

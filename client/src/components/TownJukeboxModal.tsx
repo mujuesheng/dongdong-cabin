@@ -1328,7 +1328,7 @@ export function TownJukeboxModal({
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="safe-modal-pad [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))] fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1352,10 +1352,10 @@ export function TownJukeboxModal({
     >
       <div
         ref={modalRef}
-        className="px-modal w-full max-w-[56rem] max-h-[94dvh] select-none"
+        className="px-modal w-full max-w-[56rem] max-h-[94dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full select-none"
       >
         {/* ==================== Retro Oak & Brass Header (Strictly Single-Line) ==================== */}
-        <div className="px-modal-head flex-nowrap gap-2 !px-3.5 !py-2">
+        <div className="px-modal-head flex-nowrap gap-2 !px-3.5 !py-2 [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)]">
               <PixelUiIcon name="jukebox" size={18} />
@@ -1469,9 +1469,11 @@ export function TownJukeboxModal({
         </div>
 
         {/* ==================== Scrollable Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-2 space-y-2 [[data-px-fullscreen=true]_&]:lg:px-6 [[data-px-fullscreen=true]_&]:lg:py-4 [[data-px-fullscreen=true]_&]:lg:space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-2 space-y-2 [[data-px-fullscreen=true]_&]:lg:px-6 [[data-px-fullscreen=true]_&]:lg:py-4 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,320px)_minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2.5 [@media(max-height:480px)_and_(min-width:640px)]:space-y-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden">
+          {/* Left Column (on short landscape <=480px & >=640px wide): Turntable + Transport + 3 Stacked Volume Sliders */}
+          <div className="min-w-0 space-y-2 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:pr-1">
           {/* 1. Spinning Pixel Vinyl Record + Integrated Transport & Playback Mode Deck */}
-          <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-1.5 sm:p-2 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
+          <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-1.5 sm:p-2 [@media(max-height:480px)]:p-1 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
@@ -1482,7 +1484,7 @@ export function TownJukeboxModal({
             />
 
             {/* Integrated Brass Transport & Playback Mode Strip */}
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#5c3114] bg-[#1a0c06] px-2.5 py-1.5">
+            <div className="mt-1.5 [@media(max-height:480px)]:mt-1 flex flex-wrap items-center justify-between gap-2 [@media(max-height:480px)]:gap-1.5 border-t-2 border-[#5c3114] bg-[#1a0c06] px-2.5 py-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
               {/* Left: Prev / Play-Pause / Next + Progress */}
               <div className="flex min-w-0 items-center gap-1.5">
                 <button
@@ -1563,9 +1565,9 @@ export function TownJukeboxModal({
           </div>
 
           {/* 2. Triple Mixer Sliders (BGM + SFX + Cozy Ambience) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 md:[@media(min-height:481px)]:grid-cols-3 gap-2 [@media(max-height:480px)]:gap-1.5">
             {/* BGM Volume Mixer */}
-            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
+            <div className="px-card p-2 sm:p-2.5 [@media(max-height:480px)]:p-1.5 flex flex-col justify-between gap-1.5 [@media(max-height:480px)]:gap-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)] min-w-0">
                   <PixelUiIcon name="music" size={15} />
@@ -1616,7 +1618,7 @@ export function TownJukeboxModal({
             </div>
 
             {/* SFX Volume Mixer */}
-            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
+            <div className="px-card p-2 sm:p-2.5 [@media(max-height:480px)]:p-1.5 flex flex-col justify-between gap-1.5 [@media(max-height:480px)]:gap-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)] min-w-0">
                   <PixelUiIcon name="volume" size={15} />
@@ -1663,7 +1665,7 @@ export function TownJukeboxModal({
             </div>
 
             {/* Cozy Ambience Volume Mixer */}
-            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
+            <div className="px-card p-2 sm:p-2.5 [@media(max-height:480px)]:p-1.5 flex flex-col justify-between gap-1.5 [@media(max-height:480px)]:gap-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)] min-w-0">
                   <PixelUiIcon name="musicbox" size={15} />
@@ -1708,7 +1710,10 @@ export function TownJukeboxModal({
               </div>
             </div>
           </div>
+          </div>
 
+          {/* Right Column (on short landscape <=480px & >=640px wide): Ambience/Sky + 11-Track Catalog */}
+          <div className="min-w-0 space-y-2 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:pr-1">
           {/* 2.5 Compact 2-Column Acoustic Bar (Ambience Presets + Sky Tone Filter) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
             {/* Cozy Ambient Soundscape Mixer Layer Preset Bar */}
@@ -1909,7 +1914,7 @@ export function TownJukeboxModal({
                 })}
               </div>
 
-              <div className="relative flex items-center w-full sm:w-52 shrink-0">
+              <div className="relative flex items-center w-full sm:w-52 [@media(max-height:480px)_and_(min-width:640px)]:w-40 shrink-0">
                 <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#754a26]" />
                 <input
                   type="text"
@@ -2072,10 +2077,11 @@ export function TownJukeboxModal({
               </div>
             )}
           </div>
+          </div>
         </div>
 
         {/* ==================== Compact Footer Bar ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-1.5 text-[var(--px-head-fg)] sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 text-[var(--px-head-fg)] sm:px-4">
           <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold">
             <PixelUiIcon name="music" size={14} />
             <span className="truncate">

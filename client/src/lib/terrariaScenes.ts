@@ -1568,6 +1568,55 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
         ctx.restore();
       }
 
+      // Theme-aware carved plaque signage in native 1280×720 HD space (NO shadowBlur, NO strokeRect)
+      {
+        const wallTheme = s.decor.wallFloor;
+        const loftSignPalette: Record<
+          RoomDecorConfig['wallFloor'],
+          { fill: string; bevel: string; bevelDx: number; bevelDy: number }
+        > = {
+          stardew: { fill: '#4a250d', bevel: '#fde7bd', bevelDx: 1, bevelDy: 1 },
+          candy: { fill: '#7c2d3e', bevel: '#fff7ed', bevelDx: 1, bevelDy: 1 },
+          space: { fill: '#1e293b', bevel: '#e2e8f0', bevelDx: 1, bevelDy: 1 },
+          magic: { fill: '#f5d07a', bevel: '#231018', bevelDx: -1, bevelDy: -1 },
+          sakura: { fill: '#5c2618', bevel: '#fde7c5', bevelDx: 1, bevelDy: 1 },
+          cyber: { fill: '#67e8f9', bevel: '#0f172a', bevelDx: -1, bevelDy: -1 },
+        };
+        const doorSignPalette: Partial<
+          Record<
+            RoomDecorConfig['wallFloor'],
+            { fill: string; bevel: string; bevelDx: number; bevelDy: number }
+          >
+        > = {
+          stardew: { fill: '#4a250d', bevel: '#fff3d6', bevelDx: 1, bevelDy: 1 },
+          sakura: { fill: '#5c2618', bevel: '#fff5e1', bevelDx: 1, bevelDy: 1 },
+          magic: { fill: '#3b1c2a', bevel: '#f5e2c4', bevelDx: 1, bevelDy: 1 },
+        };
+
+        ctx.save();
+        ctx.scale(0.5, 0.5);
+        ctx.imageSmoothingEnabled = false;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const loftPal = loftSignPalette[wallTheme] ?? loftSignPalette.stardew;
+        ctx.font = 'bold 17px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+        ctx.fillStyle = loftPal.bevel;
+        ctx.fillText('二楼阁楼', 952 + loftPal.bevelDx, 208 + loftPal.bevelDy);
+        ctx.fillStyle = loftPal.fill;
+        ctx.fillText('二楼阁楼', 952, 208);
+
+        const doorPal = doorSignPalette[wallTheme];
+        if (doorPal) {
+          ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+          ctx.fillStyle = doorPal.bevel;
+          ctx.fillText('出门', 104 + doorPal.bevelDx, 167 + doorPal.bevelDy);
+          ctx.fillStyle = doorPal.fill;
+          ctx.fillText('出门', 104, 167);
+        }
+        ctx.restore();
+      }
+
       // Subtle evening veil when the room lamp is switched off
       if (!s.lampOn) {
         rect(ctx, 0, 0, WORLD_W, WORLD_H, 'rgba(12, 16, 36, 0.24)');

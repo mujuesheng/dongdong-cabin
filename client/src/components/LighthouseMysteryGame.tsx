@@ -2081,6 +2081,7 @@ export function LighthouseMysteryGame({
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
         if (showNotebook || mobileMenuOpen || showBacklog) return;
         e.preventDefault();
+        if (e.repeat) return;
         toolsMenuRef.current?.removeAttribute('open');
         setShowNotebook(true);
         return;
@@ -2095,6 +2096,7 @@ export function LighthouseMysteryGame({
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
+          if (e.repeat) return;
           advanceBeat();
         }
         return;
@@ -2127,12 +2129,14 @@ export function LighthouseMysteryGame({
         blurFocusedHudControl();
         if (floor.hasStairsUp) {
           e.preventDefault();
+          if (e.repeat) return;
           handleClimbStairs('up');
         }
       } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
         blurFocusedHudControl();
         if (floor.hasStairsDown) {
           e.preventDefault();
+          if (e.repeat) return;
           handleClimbStairs('down');
         }
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
@@ -2141,6 +2145,7 @@ export function LighthouseMysteryGame({
           return;
         }
         e.preventDefault();
+        if (e.repeat) return;
         if (floor.hasStairsUp && s.playerX >= STAIRS_UP_X - 58) {
           handleClimbStairs('up');
           return;
@@ -2235,8 +2240,11 @@ export function LighthouseMysteryGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const tSec = now / 1000;
@@ -2621,11 +2629,38 @@ export function LighthouseMysteryGame({
         }
       }
 
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const schedule = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        schedule();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    schedule();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [
     character,
     handleClimbStairs,
@@ -3356,7 +3391,7 @@ export function LighthouseMysteryGame({
                 src="./scenes/hd/mystery_lighthouse.webp"
                 alt="《雾海灯塔 · 守夜人回声》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
@@ -3982,7 +4017,7 @@ export function LighthouseMysteryGame({
           {stageMode === 'cutscene' && currentBeat && !bubbleMode && !activeMinigame && (
             <div
               onClick={advanceBeat}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer border-2 border-amber-400/80 bg-[#08151c]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:portrait:hidden"
+              className="pointer-events-auto no-scrollbar absolute right-3 bottom-2.5 left-3 z-20 max-h-[54cqh] cursor-pointer overflow-y-auto border-2 border-amber-400/80 bg-[#08151c]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:portrait:hidden"
             >
               <div className="flex items-start gap-2.5">
                 <StorySpeakerPortrait
@@ -4437,10 +4472,10 @@ export function LighthouseMysteryGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Group 1: Narrative Cue & Death Count */}
-              <div className="px-card space-y-1.5 p-2">
+              <div className="px-card min-w-0 space-y-1.5 overflow-hidden p-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <span className="px-plate !py-0.5 !text-[10px]">
                     {chapterProgress.currentChapter.fullLabel}
@@ -4454,9 +4489,13 @@ export function LighthouseMysteryGame({
                     <span>死局 {lighthouseDeathCount}/2</span>
                   </span>
                 </div>
-                <p className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-fg)]">
-                  <PixelUiIcon name={stageMode === 'cutscene' ? 'play' : 'sparkle'} size={12} />
-                  <span>
+                <p className="flex w-full min-w-0 items-start gap-1 text-[11px] leading-snug font-bold text-[var(--px-fg)]">
+                  <PixelUiIcon
+                    name={stageMode === 'cutscene' ? 'play' : 'sparkle'}
+                    size={12}
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span className="min-w-0 flex-1 break-words">
                     {stageMode === 'cutscene'
                       ? '剧场演出中 · 点击画面或右下角继续剧情'
                       : stripLighthouseUiEmoji(chapterProgress.objectiveText)}
@@ -4497,7 +4536,7 @@ export function LighthouseMysteryGame({
                           );
                         }}
                         data-active={active}
-                        className={`px-btn !justify-between ${
+                        className={`px-btn min-w-0 w-full overflow-hidden !justify-between ${
                           active ? 'px-btn-accent' : ''
                         } disabled:opacity-50`}
                       >
@@ -4528,11 +4567,11 @@ export function LighthouseMysteryGame({
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
                     data-active={showWayfinder}
-                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
+                    className={`px-btn min-w-0 w-full overflow-hidden !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="compass" size={13} />
-                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} className="shrink-0" />
+                      <span className="truncate">指引：{showWayfinder ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4541,22 +4580,22 @@ export function LighthouseMysteryGame({
                       setMobileMenuOpen(false);
                       handleRequestPuzzleHint();
                     }}
-                    className="px-btn px-btn-accent !justify-start"
+                    className="px-btn px-btn-accent min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="sparkle" size={13} />
-                      <span>获取提示</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} className="shrink-0" />
+                      <span className="truncate">获取提示</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
                     data-active={showHints}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="notes" size={13} />
-                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} className="shrink-0" />
+                      <span className="truncate">线索框：{showHints ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4565,11 +4604,11 @@ export function LighthouseMysteryGame({
                       setMobileMenuOpen(false);
                       setShowNotebook(true);
                     }}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="book" size={13} />
-                      <span>手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="book" size={13} className="shrink-0" />
+                      <span className="truncate">手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})</span>
                     </span>
                   </button>
                   <StoryBacklogTriggerButton
@@ -4584,31 +4623,31 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="emote" size={13} />
-                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} className="shrink-0" />
+                      <span className="truncate">{bubbleMode ? '气泡模式' : '字幕模式'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleToggleMute}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
-                      <span>{muted ? '声音：关' : '声音：开'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} className="shrink-0" />
+                      <span className="truncate">{muted ? '声音：关' : '声音：开'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmReturnToLobby}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="books" size={13} />
-                      <span>副本简介</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="books" size={13} className="shrink-0" />
+                      <span className="truncate">副本简介</span>
                     </span>
                   </button>
                   <button
@@ -4617,11 +4656,11 @@ export function LighthouseMysteryGame({
                       setMobileMenuOpen(false);
                       handleExitLighthouse();
                     }}
-                    className="px-btn !justify-start !text-rose-200"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start !text-rose-200"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="door" size={13} />
-                      <span>离开副本</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="door" size={13} className="shrink-0" />
+                      <span className="truncate">离开副本</span>
                     </span>
                   </button>
                 </div>
@@ -4633,104 +4672,112 @@ export function LighthouseMysteryGame({
         {/* Bottom Floating Minimal Controls (Overlaying bottom edge without taking vertical space) */}
         {!activeMinigame && !showNotebook && !showBacklog && !activeDeathId && (
           stageMode === 'cutscene' ? (
-            <button
-              type="button"
-              onClick={advanceBeat}
-              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
-            >
-              {isTypewriterDone ? (
-                <span className="inline-flex items-center gap-1">
-                  <span>继续</span>
-                  <PixelUiIcon name="play" size={10} />
+            bubbleMode ? (
+              <button
+                type="button"
+                onClick={advanceBeat}
+                className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
+              >
+                {isTypewriterDone ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>继续</span>
+                    <PixelUiIcon name="play" size={10} />
+                  </span>
+                ) : (
+                  <span>显示全文</span>
+                )}
+                <span className="text-[10px] opacity-75">
+                  {beatIndex + 1}/{Math.max(1, activeBeats.length)}
                 </span>
-              ) : (
-                <span>显示全文</span>
-              )}
-              <span className="text-[10px] opacity-75">
-                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
-              </span>
-            </button>
+              </button>
+            ) : null
           ) : (
             <>
               {/* Bottom-Left: Walk Arrows + Stair Exits */}
-              <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="向左走"
-                  onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyLeft = true;
-                    liveRef.current.walkTargetX = null;
-                  }}
-                  onPointerUp={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="向右走"
-                  onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyRight = true;
-                    liveRef.current.walkTargetX = null;
-                  }}
-                  onPointerUp={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-                {downFloorDef && (
+              <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    disabled={cinematicTransitionPending}
-                    onClick={() => handleClimbStairs('down')}
-                    className={`px-btn !h-8 !px-2 !text-[10px] ${
-                      showWayfinder && recommendedStairDir === 'down'
-                        ? 'px-btn-accent animate-pulse'
-                        : ''
-                    } disabled:opacity-55`}
+                    aria-label="向左走"
+                    onPointerDown={(e) => {
+                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                      liveRef.current.keyLeft = true;
+                      liveRef.current.walkTargetX = null;
+                    }}
+                    onPointerUp={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onPointerLeave={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onPointerCancel={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onLostPointerCapture={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                   >
-                    ↓{downFloorDef.floorNumber}F
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                )}
-                {upFloorDef && (
                   <button
                     type="button"
-                    disabled={cinematicTransitionPending}
-                    onClick={() => handleClimbStairs('up')}
-                    className={`px-btn !h-8 !px-2 !text-[10px] ${
-                      showWayfinder && recommendedStairDir === 'up'
-                        ? 'px-btn-accent animate-pulse'
-                        : ''
-                    } disabled:opacity-55`}
+                    aria-label="向右走"
+                    onPointerDown={(e) => {
+                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                      liveRef.current.keyRight = true;
+                      liveRef.current.walkTargetX = null;
+                    }}
+                    onPointerUp={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onPointerLeave={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onPointerCancel={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onLostPointerCapture={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                   >
-                    ↑{upFloorDef.floorNumber}F
+                    <ChevronRight className="h-4 w-4" />
                   </button>
+                </div>
+                {(downFloorDef || upFloorDef) && (
+                  <div className="flex items-center gap-1">
+                    {downFloorDef && (
+                      <button
+                        type="button"
+                        disabled={cinematicTransitionPending}
+                        onClick={() => handleClimbStairs('down')}
+                        className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
+                          showWayfinder && recommendedStairDir === 'down'
+                            ? 'px-btn-accent animate-pulse'
+                            : ''
+                        } disabled:opacity-55`}
+                      >
+                        ↓{downFloorDef.floorNumber}F
+                      </button>
+                    )}
+                    {upFloorDef && (
+                      <button
+                        type="button"
+                        disabled={cinematicTransitionPending}
+                        onClick={() => handleClimbStairs('up')}
+                        className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
+                          showWayfinder && recommendedStairDir === 'up'
+                            ? 'px-btn-accent animate-pulse'
+                            : ''
+                        } disabled:opacity-55`}
+                      >
+                        ↑{upFloorDef.floorNumber}F
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 

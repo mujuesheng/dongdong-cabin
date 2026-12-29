@@ -190,7 +190,9 @@ const OscilloscopePuzzle: React.FC<{
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     let rafId = 0;
-    const start = performance.now();
+    let lastTime = performance.now();
+    let elapsedMs = 0;
+    let disposed = false;
     const mq =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -252,13 +254,19 @@ const OscilloscopePuzzle: React.FC<{
     };
 
     const render = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       if (reducedMotion) {
-        rafId = 0;
         drawFrame(0);
         return;
       }
-      drawFrame((now - start) * 0.003);
-      rafId = requestAnimationFrame(render);
+      const dtMs = Math.min(50, Math.max(0, now - lastTime));
+      lastTime = now;
+      elapsedMs += dtMs;
+      drawFrame(elapsedMs * 0.003);
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(render);
+      }
     };
 
     const syncMotion = (nextReduced: boolean) => {
@@ -269,11 +277,25 @@ const OscilloscopePuzzle: React.FC<{
       }
       if (reducedMotion) {
         drawFrame(0);
-      } else {
+      } else if (!disposed && !document.hidden) {
+        lastTime = performance.now();
         rafId = requestAnimationFrame(render);
       }
     };
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!disposed && !reducedMotion && !rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
     syncMotion(reducedMotion);
     const onMotionChange = (ev: MediaQueryListEvent) => syncMotion(ev.matches);
     if (mq) {
@@ -285,6 +307,8 @@ const OscilloscopePuzzle: React.FC<{
     }
 
     return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId) cancelAnimationFrame(rafId);
       if (mq) {
         if (typeof mq.removeEventListener === 'function') {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import {
   DEFAULT_CHARACTER_NAMES,
   HAIR_FUR_PALETTE,
@@ -715,6 +715,7 @@ export function CharacterStudioModal({
   const [tab, setTab] = useState<'character' | 'pet'>(initialTab);
   const [avatarBackdrop, setAvatarBackdrop] = useState<AvatarBackdropId>('meadow');
   const [includePetInAvatar, setIncludePetInAvatar] = useState(false);
+  const [avatarExportExpanded, setAvatarExportExpanded] = useState(false);
   const [exportJustDone, setExportJustDone] = useState(false);
   const [lastInspirationNote, setLastInspirationNote] = useState<string | null>(null);
   const [wardrobeSlots, setWardrobeSlots] = useState<(SavedWardrobeSlot | null)[]>(() =>
@@ -1232,7 +1233,7 @@ export function CharacterStudioModal({
             <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
               <div className="min-w-0 space-y-1 pb-2 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [&_canvas]:h-24 [&_canvas]:w-[85px] lg:[&_canvas]:h-[108px] lg:[&_canvas]:w-24 [@media(max-height:660px)]:[&_canvas]:h-[81px] [@media(max-height:660px)]:[&_canvas]:w-[72px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-[252px] [[data-px-fullscreen=true]_&_canvas]:!w-56">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [@media(max-height:480px)]:p-1 [&_canvas]:h-24 [&_canvas]:w-[85px] lg:[&_canvas]:h-[108px] lg:[&_canvas]:w-24 [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:h-[81px] [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:w-[72px] [@media(max-height:480px)]:[&_canvas]:h-[64px] [@media(max-height:480px)]:[&_canvas]:w-[57px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-[252px] [[data-px-fullscreen=true]_&_canvas]:!w-56">
                   <div className="px-plate mb-0.5 max-w-full truncate !py-0.5 text-xs [[data-px-fullscreen=true]_&]:mb-1.5">
                     {isSpeciesNicknameLocked(character.species)
                       ? resolveSpeciesNickname(character.species, character.speciesNicknames)
@@ -1321,203 +1322,117 @@ export function CharacterStudioModal({
                           挑选背景一键保存 PNG
                         </p>
                       </div>
-                      <div
-                        className={`h-8 w-8 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] [[data-px-fullscreen=true]_&]:h-12 [[data-px-fullscreen=true]_&]:w-12 ${
-                          avatarBackdrop === 'transparent'
-                            ? 'bg-[repeating-conic-gradient(#e5e7eb_0%_25%,#ffffff_0%_50%)] bg-[length:8px_8px]'
-                            : 'bg-[#1e1642]'
-                        }`}
-                        title="256×256 像素头像实时预览"
-                      >
-                        <canvas
-                          ref={avatarThumbRef}
-                          width={256}
-                          height={256}
-                          className="pixel-art h-full w-full"
-                          style={{ imageRendering: 'pixelated' }}
-                        />
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setAvatarExportExpanded((prev) => !prev);
+                          }}
+                          aria-expanded={avatarExportExpanded}
+                          aria-label={avatarExportExpanded ? '收起像素头像导出选项' : '展开像素头像导出选项'}
+                          className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] md:hidden"
+                        >
+                          <span>{avatarExportExpanded ? '收起' : '展开'}</span>
+                          <ChevronDown
+                            className={`h-3 w-3 transition-transform ${
+                              avatarExportExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                        <div
+                          className={`h-8 w-8 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] [[data-px-fullscreen=true]_&]:h-12 [[data-px-fullscreen=true]_&]:w-12 ${
+                            avatarBackdrop === 'transparent'
+                              ? 'bg-[repeating-conic-gradient(#e5e7eb_0%_25%,#ffffff_0%_50%)] bg-[length:8px_8px]'
+                              : 'bg-[#1e1642]'
+                          }`}
+                          title="256×256 像素头像实时预览"
+                        >
+                          <canvas
+                            ref={avatarThumbRef}
+                            width={256}
+                            height={256}
+                            className="pixel-art h-full w-full"
+                            style={{ imageRendering: 'pixelated' }}
+                          />
+                        </div>
                       </div>
                     </div>
 
-                    {/* 4 Crisp Pixel-Art Backdrop Chips */}
-                    <div className="mt-1 grid grid-cols-2 gap-1 [[data-px-fullscreen=true]_&]:mt-1.5">
-                      {AVATAR_BACKDROP_OPTIONS.map((bg) => {
-                        const active = avatarBackdrop === bg.id;
-                        return (
-                          <button
-                            key={bg.id}
-                            type="button"
-                            aria-pressed={active}
-                            data-active={active ? 'true' : undefined}
-                            onClick={() => {
+                    <div className={avatarExportExpanded ? 'block' : 'hidden md:block'}>
+                      {/* 4 Crisp Pixel-Art Backdrop Chips */}
+                      <div className="mt-1 grid grid-cols-2 gap-1 [[data-px-fullscreen=true]_&]:mt-1.5">
+                        {AVATAR_BACKDROP_OPTIONS.map((bg) => {
+                          const active = avatarBackdrop === bg.id;
+                          return (
+                            <button
+                              key={bg.id}
+                              type="button"
+                              aria-pressed={active}
+                              data-active={active ? 'true' : undefined}
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setAvatarBackdrop(bg.id);
+                              }}
+                              className={`px-btn justify-start !min-h-[22px] !px-1.5 !py-0.5 text-[11px] [[data-px-fullscreen=true]_&]:!min-h-[30px] [[data-px-fullscreen=true]_&]:!px-2 [[data-px-fullscreen=true]_&]:!py-1.5 ${active ? 'px-btn-accent' : ''}`}
+                            >
+                              <PixelUiIcon name={bg.icon} size={12} />
+                              <span className="truncate">{bg.label}</span>
+                              <span
+                                className="ml-auto h-2 w-2 shrink-0 border border-black/30"
+                                style={{ backgroundColor: bg.swatch }}
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Optional Include Pet Checkbox */}
+                      <label className="mt-1 flex cursor-pointer items-center justify-between gap-2 border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--px-fg)] transition-colors hover:brightness-105 [[data-px-fullscreen=true]_&]:mt-1.5 [[data-px-fullscreen=true]_&]:py-1">
+                        <span className="flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={includePetInAvatar}
+                            onChange={(e) => {
                               soundEngine.playClick();
-                              setAvatarBackdrop(bg.id);
+                              setIncludePetInAvatar(e.target.checked);
                             }}
-                            className={`px-btn justify-start !min-h-[22px] !px-1.5 !py-0.5 text-[11px] [[data-px-fullscreen=true]_&]:!min-h-[30px] [[data-px-fullscreen=true]_&]:!px-2 [[data-px-fullscreen=true]_&]:!py-1.5 ${active ? 'px-btn-accent' : ''}`}
-                          >
-                            <PixelUiIcon name={bg.icon} size={12} />
-                            <span className="truncate">{bg.label}</span>
-                            <span
-                              className="ml-auto h-2 w-2 shrink-0 border border-black/30"
-                              style={{ backgroundColor: bg.swatch }}
-                            />
-                          </button>
-                        );
-                      })}
+                            className="h-3.5 w-3.5 accent-[#593318]"
+                          />
+                          <span>带上宠物合影</span>
+                        </span>
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold text-[var(--px-muted)]">
+                          <PixelUiIcon name={PET_SPECIES_ICON[pet.species] ?? 'pet'} size={12} />
+                          <span className="truncate">{pet.name || '小屋宠物'}</span>
+                        </span>
+                      </label>
+
+                      {/* 1-Click PNG Download Button */}
+                      <button
+                        type="button"
+                        onClick={handleExportAvatarPng}
+                        className={`px-btn mt-1 flex w-full py-1 text-[11px] [[data-px-fullscreen=true]_&]:mt-1.5 [[data-px-fullscreen=true]_&]:py-1.5 ${
+                          exportJustDone ? '!bg-[#86efac] !text-[#14532d]' : 'px-btn-accent'
+                        }`}
+                      >
+                        {exportJustDone ? (
+                          <>
+                            <PixelUiIcon name="check" size={14} />
+                            <span>头像已导出！</span>
+                          </>
+                        ) : (
+                          <>
+                            <PixelUiIcon name="save" size={14} />
+                            <span>导出 256×256 PNG</span>
+                          </>
+                        )}
+                      </button>
                     </div>
-
-                    {/* Optional Include Pet Checkbox */}
-                    <label className="mt-1 flex cursor-pointer items-center justify-between gap-2 border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--px-fg)] transition-colors hover:brightness-105 [[data-px-fullscreen=true]_&]:mt-1.5 [[data-px-fullscreen=true]_&]:py-1">
-                      <span className="flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={includePetInAvatar}
-                          onChange={(e) => {
-                            soundEngine.playClick();
-                            setIncludePetInAvatar(e.target.checked);
-                          }}
-                          className="h-3.5 w-3.5 accent-[#593318]"
-                        />
-                        <span>带上宠物合影</span>
-                      </span>
-                      <span className="inline-flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold text-[var(--px-muted)]">
-                        <PixelUiIcon name={PET_SPECIES_ICON[pet.species] ?? 'pet'} size={12} />
-                        <span className="truncate">{pet.name || '小屋宠物'}</span>
-                      </span>
-                    </label>
-
-                    {/* 1-Click PNG Download Button */}
-                    <button
-                      type="button"
-                      onClick={handleExportAvatarPng}
-                      className={`px-btn mt-1 flex w-full py-1 text-[11px] [[data-px-fullscreen=true]_&]:mt-1.5 [[data-px-fullscreen=true]_&]:py-1.5 ${
-                        exportJustDone ? '!bg-[#86efac] !text-[#14532d]' : 'px-btn-accent'
-                      }`}
-                    >
-                      {exportJustDone ? (
-                        <>
-                          <PixelUiIcon name="check" size={14} />
-                          <span>头像已导出！</span>
-                        </>
-                      ) : (
-                        <>
-                          <PixelUiIcon name="save" size={14} />
-                          <span>导出 256×256 PNG</span>
-                        </>
-                      )}
-                    </button>
                   </div>
                 </div>
 
-                {/* Right: 3 Persistent Wardrobe Slots + Species Selection + 7 Bespoke Outfits */}
+                {/* Right: Species Selection + 7 Bespoke Outfits + 3 Persistent Wardrobe Slots */}
                 <div className="min-w-0 space-y-1.5 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
-                  {/* 3 Persistent Saved Wardrobe Look Slots */}
-                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                        <PixelUiIcon name="save" size={14} />
-                        <span>我的造型槽位</span>
-                      </div>
-                      <span className="px-plate text-[10px] tabular-nums">
-                        已保存 {savedSlotCount}/{WARDROBE_SLOT_COUNT} · 本地持久
-                      </span>
-                    </div>
-                    <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:gap-2">
-                      {wardrobeSlots.map((slot, idx) => {
-                        const isLastLoaded = lastLoadedSlot === idx && slot !== null;
-                        return (
-                          <div
-                            key={idx}
-                            className={`flex min-w-0 flex-col justify-between gap-1.5 border-2 p-2 transition-colors ${
-                              isLastLoaded
-                                ? 'border-[var(--px-ink)] bg-[#fef3c7] shadow-[0_2px_0_0_var(--px-ink)]'
-                                : 'border-[var(--px-card-border)] bg-[var(--px-bg)]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="inline-flex min-w-0 items-center gap-1 text-[11px] font-black text-[var(--px-fg)]">
-                                <PixelUiIcon
-                                  name={slot ? SPECIES_UI_ICON[slot.config.species] : 'dressup'}
-                                  size={12}
-                                />
-                                <span className="truncate">造型槽 {idx + 1}</span>
-                              </span>
-                              {slot ? (
-                                <span className="inline-flex shrink-0 items-center gap-1">
-                                  <span className="bg-[#fde08d] px-1 py-0.25 text-[10px] font-black text-[#451a03]">
-                                    {slot.speciesLabel}
-                                  </span>
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-semibold text-[var(--px-muted)]">
-                                  空槽位
-                                </span>
-                              )}
-                            </div>
-
-                            {slot ? (
-                              <div className="min-w-0 text-[10px] leading-tight">
-                                <div className="truncate font-black text-[#3d2210]">
-                                  {slot.displayName}
-                                </div>
-                                <div className="mt-0.5 truncate font-semibold text-[var(--px-muted)]">
-                                  {slot.outfitName}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="text-[10px] font-semibold text-[var(--px-muted)]">
-                                点击保存当前角色穿搭
-                              </div>
-                            )}
-
-                            <div className="flex flex-wrap items-center gap-1">
-                              {slot ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleLoadWardrobeSlot(idx)}
-                                    className="px-btn px-btn-accent flex-1 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] whitespace-nowrap"
-                                  >
-                                    <PixelUiIcon name="dressup" size={11} />
-                                    <span>换装</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSaveWardrobeSlot(idx)}
-                                    title="保存当前造型覆盖此槽位"
-                                    aria-label={`保存当前造型至造型槽 ${idx + 1}`}
-                                    className="px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] whitespace-nowrap"
-                                  >
-                                    <PixelUiIcon name="save" size={11} />
-                                    <span>覆存</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleClearWardrobeSlot(idx)}
-                                    title="清空此槽位"
-                                    aria-label={`清空造型槽 ${idx + 1}`}
-                                    className="px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px]"
-                                  >
-                                    <PixelUiIcon name="trash" size={11} />
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveWardrobeSlot(idx)}
-                                  className="px-btn px-btn-accent w-full !min-h-[24px] !px-2 !py-0.5 !text-[10px] whitespace-nowrap"
-                                >
-                                  <PixelUiIcon name="save" size={11} />
-                                  <span>保存当前造型</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
                   {/* Species (1 Canonical Character per Species) */}
                   <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -1529,7 +1444,7 @@ export function CharacterStudioModal({
                         {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
                       </span>
                     </div>
-                    <div className="mt-1.5 grid max-h-[212px] grid-cols-2 gap-1.5 overflow-y-auto pb-1.5 pr-1 sm:grid-cols-3 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:gap-2 md:[[data-px-fullscreen=true]_&]:grid-cols-4 lg:[[data-px-fullscreen=true]_&]:grid-cols-5 xl:[[data-px-fullscreen=true]_&]:grid-cols-6">
+                    <div className="mt-1.5 grid max-h-[212px] [@media(max-height:480px)]:max-h-none grid-cols-2 gap-1.5 overflow-y-auto [@media(max-height:480px)]:overflow-visible pb-1.5 pr-1 sm:grid-cols-3 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:gap-2 md:[[data-px-fullscreen=true]_&]:grid-cols-4 lg:[[data-px-fullscreen=true]_&]:grid-cols-5 xl:[[data-px-fullscreen=true]_&]:grid-cols-6">
                       {SPECIES_OPTIONS.map((sp) => {
                         const spProfile = SPECIES_PROFILES[sp.id];
                         const active = character.species === sp.id;
@@ -1653,14 +1568,121 @@ export function CharacterStudioModal({
                       })}
                     </div>
                   </div>
+
+                  {/* 3 Persistent Saved Wardrobe Look Slots */}
+                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
+                        <PixelUiIcon name="save" size={14} />
+                        <span>我的造型槽位</span>
+                      </div>
+                      <span className="px-plate text-[10px] tabular-nums">
+                        已保存 {savedSlotCount}/{WARDROBE_SLOT_COUNT} · 本地持久
+                      </span>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:gap-2">
+                      {wardrobeSlots.map((slot, idx) => {
+                        const isLastLoaded = lastLoadedSlot === idx && slot !== null;
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex min-w-0 flex-col justify-between gap-1.5 border-2 p-2 transition-colors ${
+                              isLastLoaded
+                                ? 'border-[var(--px-ink)] bg-[#fef3c7] shadow-[0_2px_0_0_var(--px-ink)]'
+                                : 'border-[var(--px-card-border)] bg-[var(--px-bg)]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="inline-flex min-w-0 items-center gap-1 text-[11px] font-black text-[var(--px-fg)]">
+                                <PixelUiIcon
+                                  name={slot ? SPECIES_UI_ICON[slot.config.species] : 'dressup'}
+                                  size={12}
+                                />
+                                <span className="truncate">造型槽 {idx + 1}</span>
+                              </span>
+                              {slot ? (
+                                <span className="inline-flex shrink-0 items-center gap-1">
+                                  <span className="bg-[#fde08d] px-1 py-0.25 text-[10px] font-black text-[#451a03]">
+                                    {slot.speciesLabel}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-[var(--px-muted)]">
+                                  空槽位
+                                </span>
+                              )}
+                            </div>
+
+                            {slot ? (
+                              <div className="min-w-0 text-[10px] leading-tight">
+                                <div className="truncate font-black text-[#3d2210]">
+                                  {slot.displayName}
+                                </div>
+                                <div className="mt-0.5 truncate font-semibold text-[var(--px-muted)]">
+                                  {slot.outfitName}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="text-[10px] font-semibold text-[var(--px-muted)]">
+                                点击保存当前角色穿搭
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-1">
+                              {slot ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleLoadWardrobeSlot(idx)}
+                                    className="px-btn px-btn-accent flex-1 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] whitespace-nowrap"
+                                  >
+                                    <PixelUiIcon name="dressup" size={11} />
+                                    <span>换装</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveWardrobeSlot(idx)}
+                                    title="保存当前造型覆盖此槽位"
+                                    aria-label={`保存当前造型至造型槽 ${idx + 1}`}
+                                    className="px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] whitespace-nowrap"
+                                  >
+                                    <PixelUiIcon name="save" size={11} />
+                                    <span>覆存</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleClearWardrobeSlot(idx)}
+                                    title="清空此槽位"
+                                    aria-label={`清空造型槽 ${idx + 1}`}
+                                    className="px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px]"
+                                  >
+                                    <PixelUiIcon name="trash" size={11} />
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveWardrobeSlot(idx)}
+                                  className="px-btn px-btn-accent w-full !min-h-[24px] !px-2 !py-0.5 !text-[10px] whitespace-nowrap"
+                                >
+                                  <PixelUiIcon name="save" size={11} />
+                                  <span>保存当前造型</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
             </div>
           ) : (
             /* ========== TAB 2: PET STUDIO ========== */
             <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
-              <div className="min-w-0 space-y-2 md:min-h-0 md:w-[280px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[300px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-2.5 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-48">
-                  <div className="px-plate mb-1.5 max-w-full truncate text-xs">
+              <div className="min-w-0 space-y-2 [@media(max-height:480px)]:space-y-1 md:min-h-0 md:w-[280px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[300px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-2.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:[&_canvas]:h-[88px] [@media(max-height:480px)]:[&_canvas]:w-[88px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-48">
+                  <div className="px-plate mb-1.5 [@media(max-height:480px)]:mb-0.5 [@media(max-height:480px)]:!py-0.5 max-w-full truncate text-xs">
                     <PixelUiIcon name="paw" size={12} />
                     <span>{pet.name.trim() || activePetMeta.defaultName}</span>
                   </div>
@@ -1672,10 +1694,10 @@ export function CharacterStudioModal({
                     onBlur={normalizePetName}
                     placeholder="给宠物起个名字..."
                     maxLength={12}
-                    className="mt-1.5 w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
+                    className="mt-1.5 [@media(max-height:480px)]:mt-1 w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
                   />
                 </div>
-                <p className="px-card flex items-start gap-2 p-2.5 text-[11px] leading-snug font-semibold text-[var(--px-muted)]">
+                <p className="px-card flex items-start gap-2 p-2.5 [@media(max-height:480px)]:p-1.5 text-[11px] leading-snug font-semibold text-[var(--px-muted)]">
                   <PixelUiIcon name="sparkle" size={13} className="mt-0.5 shrink-0" />
                   <span>宠物会在小屋自由漫步打盹，点击还能摸摸它并跟随同行～</span>
                 </p>

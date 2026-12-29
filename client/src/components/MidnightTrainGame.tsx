@@ -2066,6 +2066,7 @@ export function MidnightTrainGame({
           return;
         }
         e.preventDefault();
+        if (e.repeat) return;
         toolsMenuRef.current?.removeAttribute('open');
         if (!muted) horrorAudio.playPaperRustle();
         setShowManual(true);
@@ -2096,6 +2097,7 @@ export function MidnightTrainGame({
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
+          if (e.repeat) return;
           advanceBeat();
         }
         return;
@@ -2123,6 +2125,7 @@ export function MidnightTrainGame({
           return;
         }
         e.preventDefault();
+        if (e.repeat) return;
         const chapter = getK404Chapter(s.carriageIndex);
         if (doorUnlockedRef.current && s.playerX >= EXIT_DOOR_X - 74) {
           handleGoNextCarriage();
@@ -2215,8 +2218,11 @@ export function MidnightTrainGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const tSec = now / 1000;
@@ -2482,11 +2488,38 @@ export function MidnightTrainGame({
         }
       }
 
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const schedule = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        schedule();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    schedule();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [
     character,
     handleGoNextCarriage,
@@ -3174,7 +3207,7 @@ export function MidnightTrainGame({
                 src="./scenes/hd/mystery_midnight_train.webp"
                 alt="《404 午夜专列 · 归途》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3 flex items-end justify-between gap-2">
@@ -4145,10 +4178,10 @@ export function MidnightTrainGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-44px)] w-[min(340px,calc(100%-16px))] overflow-y-auto p-2 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-44px)] w-[min(340px,calc(100%-16px))] overflow-x-hidden overflow-y-auto p-2 text-xs"
             >
               {/* Current Carriage Status & Objective Cue */}
-              <div className="px-card mb-1.5 px-2 py-1 text-[10px] leading-snug">
+              <div className="px-card mb-1.5 min-w-0 overflow-hidden px-2 py-1 text-[10px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
                   <span className="truncate font-black text-[var(--px-badge-fg)]">
                     {currentChapter.code} · {currentChapter.name}
@@ -4158,12 +4191,13 @@ export function MidnightTrainGame({
                     <span>死局 {trainDeathCount}/2</span>
                   </span>
                 </div>
-                <p className="inline-flex items-center gap-1 text-[10px] text-[var(--px-fg)]">
+                <p className="flex w-full min-w-0 items-start gap-1 text-[10px] text-[var(--px-fg)]">
                   <PixelUiIcon
                     name={stageMode === 'cutscene' ? 'play' : doorUnlocked ? 'sparkle' : 'compass'}
                     size={11}
+                    className="mt-0.5 shrink-0"
                   />
-                  <span className="truncate">
+                  <span className="min-w-0 flex-1 break-words">
                     {stageMode === 'cutscene'
                       ? '剧情演出中（点击画面或右下角继续）'
                       : doorUnlocked
@@ -4200,7 +4234,7 @@ export function MidnightTrainGame({
                           setMobileMenuOpen(false);
                         }}
                         data-active={isCurrent}
-                        className={`px-btn !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
+                        className={`px-btn min-w-0 w-full overflow-hidden !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
                           isCurrent
                             ? 'px-btn-accent'
                             : isUnlocked
@@ -4211,8 +4245,9 @@ export function MidnightTrainGame({
                         <PixelUiIcon
                           name={isCleared ? 'check' : isTarget ? 'star' : 'lock'}
                           size={11}
+                          className="shrink-0"
                         />
-                        <span>{CARRIAGE_SHORT_NAMES[idx]}</span>
+                        <span className="truncate">{CARRIAGE_SHORT_NAMES[idx]}</span>
                       </button>
                     );
                   })}
@@ -4230,11 +4265,11 @@ export function MidnightTrainGame({
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
                     data-active={showWayfinder}
-                    className={`px-btn !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px] ${showWayfinder ? 'px-btn-accent' : ''}`}
+                    className={`px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px] ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="compass" size={12} />
-                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="compass" size={12} className="shrink-0" />
+                      <span className="truncate">指引：{showWayfinder ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4243,44 +4278,44 @@ export function MidnightTrainGame({
                       handleTriggerHint();
                       setMobileMenuOpen(false);
                     }}
-                    className="px-btn px-btn-accent !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn px-btn-accent min-w-0 w-full overflow-hidden !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px]"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="sparkle" size={12} />
-                      <span>渐进提示</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={12} className="shrink-0" />
+                      <span className="truncate">渐进提示</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
                     data-active={showHints}
-                    className="px-btn !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px]"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="notes" size={12} />
-                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="notes" size={12} className="shrink-0" />
+                      <span className="truncate">线索框：{showHints ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="px-btn !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px]"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="emote" size={12} />
-                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="emote" size={12} className="shrink-0" />
+                      <span className="truncate">{bubbleMode ? '气泡模式' : '字幕模式'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleToggleMute}
-                    className={`px-btn !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px] ${
+                    className={`px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px] ${
                       otherworldUnlocked ? '' : 'col-span-2'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={12} />
-                      <span>{muted ? '声音：静音' : '声音：开启'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={12} className="shrink-0" />
+                      <span className="truncate">{muted ? '声音：静音' : '声音：开启'}</span>
                     </span>
                   </button>
                   {otherworldUnlocked && (
@@ -4290,11 +4325,11 @@ export function MidnightTrainGame({
                         handleToggleOtherworld();
                         setMobileMenuOpen(false);
                       }}
-                      className={`px-btn !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px] ${inOtherworld ? 'px-btn-accent' : ''}`}
+                      className={`px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px] ${inOtherworld ? 'px-btn-accent' : ''}`}
                     >
-                      <span className="inline-flex items-center gap-1">
-                        <PixelUiIcon name={inOtherworld ? 'warning' : 'sun'} size={12} />
-                        <span>{inOtherworld ? '切回表世界' : '切入里世界'}</span>
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <PixelUiIcon name={inOtherworld ? 'warning' : 'sun'} size={12} className="shrink-0" />
+                        <span className="truncate">{inOtherworld ? '切回表世界' : '切入里世界'}</span>
                       </span>
                     </button>
                   )}
@@ -4312,7 +4347,7 @@ export function MidnightTrainGame({
                       setShowManual(true);
                       if (!muted) horrorAudio.playPaperRustle();
                     }}
-                    className="px-btn !min-h-[26px] !justify-between !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-between !px-2 !py-0.5 !text-[10px]"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
                       <PixelUiIcon name="book" size={12} className="shrink-0" />
@@ -4329,7 +4364,7 @@ export function MidnightTrainGame({
                       setMobileMenuOpen(false);
                       setShowArchive(true);
                     }}
-                    className="px-btn !min-h-[26px] !justify-between !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-between !px-2 !py-0.5 !text-[10px]"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
                       <PixelUiIcon name="books" size={12} className="shrink-0" />
@@ -4358,21 +4393,21 @@ export function MidnightTrainGame({
                       setMobileMenuOpen(false);
                       onOpenMap();
                     }}
-                    className="px-btn !min-h-[26px] !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !px-2 !py-0.5 !text-[10px]"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="map" size={12} />
-                      <span>地图</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="map" size={12} className="shrink-0" />
+                      <span className="truncate">地图</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmReturnToLobby}
-                    className="px-btn !min-h-[26px] !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !px-2 !py-0.5 !text-[10px]"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="guide" size={12} />
-                      <span>目录</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="guide" size={12} className="shrink-0" />
+                      <span className="truncate">目录</span>
                     </span>
                   </button>
                   <button
@@ -4381,11 +4416,11 @@ export function MidnightTrainGame({
                       setMobileMenuOpen(false);
                       handleExitTrain(returnZone);
                     }}
-                    className="px-btn !min-h-[26px] !px-2 !py-0.5 !text-[10px] !text-rose-200"
+                    className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !px-2 !py-0.5 !text-[10px] !text-rose-200"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="quit" size={12} />
-                      <span>退出</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="quit" size={12} className="shrink-0" />
+                      <span className="truncate">退出</span>
                     </span>
                   </button>
                 </div>
@@ -4396,79 +4431,83 @@ export function MidnightTrainGame({
 
         {/* Bottom Floating Minimal Controls */}
         {stageMode === 'cutscene' ? (
-          <button
-            type="button"
-            onClick={advanceBeat}
-            className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1 active:scale-95 max-md:portrait:hidden"
-          >
-            {isTypewriterDone ? (
-              <span className="inline-flex items-center gap-1">
-                <span>继续</span>
-                <PixelUiIcon name="play" size={10} />
-              </span>
-            ) : (
-              <span>显示全文</span>
-            )}
-          </button>
+          bubbleMode ? (
+            <button
+              type="button"
+              onClick={advanceBeat}
+              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1 active:scale-95 max-md:portrait:hidden"
+            >
+              {isTypewriterDone ? (
+                <span className="inline-flex items-center gap-1">
+                  <span>继续</span>
+                  <PixelUiIcon name="play" size={10} />
+                </span>
+              ) : (
+                <span>显示全文</span>
+              )}
+            </button>
+          ) : null
         ) : (
           <>
             {/* Bottom-Left Compact Floating Walk & Previous Carriage Pills */}
-            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="向左走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:460px)]:!h-8 [@media(max-height:460px)]:!w-8"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="向右走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:460px)]:!h-8 [@media(max-height:460px)]:!w-8"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="向左走"
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyLeft = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="向右走"
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyRight = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
               {carriageIndex > 0 && (
                 <button
                   type="button"
                   onClick={handleGoPrevCarriage}
-                  className="px-btn !h-8 !px-2 !text-[10px] active:scale-95"
+                  className="px-btn !h-8 !px-2 !text-[10px] active:scale-95 [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5"
                 >
                   ← 上节
                 </button>

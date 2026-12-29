@@ -1945,13 +1945,15 @@ export function SnowstormManorGame({
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
-          fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          if (!muted) soundEngine.playClick();
-          window.requestAnimationFrame(() => {
-            window.dispatchEvent(new Event('resize'));
-          });
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            fsModal.removeAttribute('data-px-fullscreen');
+            window.requestAnimationFrame(() => {
+              window.dispatchEvent(new Event('resize'));
+            });
+          }
           return;
         }
         if (document.fullscreenElement) return;
@@ -2028,11 +2030,13 @@ export function SnowstormManorGame({
       if (showWineTrapPrompt && !showBacklog) {
         if (e.key === '1') {
           e.preventDefault();
+          if (e.repeat) return;
           handleDrinkPoisonWine();
           return;
         }
         if (e.key === '2') {
           e.preventDefault();
+          if (e.repeat) return;
           handleDeclinePoisonWine();
           return;
         }
@@ -2075,6 +2079,7 @@ export function SnowstormManorGame({
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
         if (showNotebook || showBacklog || mobileMenuOpen || showWineTrapPrompt) return;
         e.preventDefault();
+        if (e.repeat) return;
         closeHeaderDetails();
         if (!muted) horrorAudio.playPaperRustle();
         setShowNotebook(true);
@@ -2090,6 +2095,7 @@ export function SnowstormManorGame({
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
+          if (e.repeat) return;
           advanceBeat();
         }
         return;
@@ -2122,6 +2128,7 @@ export function SnowstormManorGame({
           return;
         }
         e.preventDefault();
+        if (e.repeat) return;
         if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
           pushToast('血眼诡异正在追击！先逃向左右房门离开当前场景！', 'info', 2200);
           return;
@@ -2223,8 +2230,11 @@ export function SnowstormManorGame({
     let rafId = 0;
     let lastTime = performance.now();
     let chaseWasPaused = false;
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const s = liveRef.current;
       const chaseActive =
         s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
@@ -2232,17 +2242,26 @@ export function SnowstormManorGame({
         document.hidden ||
         documentHiddenRef.current ||
         windowBlurredRef.current ||
+        (chaseActive &&
+          (modalOpenRef.current ||
+            stageModeRef.current !== 'explore' ||
+            hasExternalDialog()));
+      const worldPaused =
+        document.hidden ||
+        documentHiddenRef.current ||
+        windowBlurredRef.current ||
         (chaseActive && hasExternalDialog());
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = worldPaused ? 0 : rawDt;
+      let chaseDt = 0;
       if (chasePaused) {
         chaseWasPaused = true;
-        lastTime = now;
       } else if (chaseWasPaused) {
         chaseWasPaused = false;
-        lastTime = now;
+        chaseDt = 0;
+      } else {
+        chaseDt = dt;
       }
-      const dt = chasePaused
-        ? 0
-        : Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const tSec = now / 1000;
       const room = MANOR_ROOMS[s.roomId];
@@ -2390,8 +2409,8 @@ export function SnowstormManorGame({
         s.horrorIntensity = targetHorror;
       }
       stepCinematicCamera(s.cinematicCam, dt);
-      if (!chasePaused && stageModeRef.current === 'explore' && !modalOpenRef.current) {
-        const chaseRes = stepHorrorChase(s.chase, dt, s.playerX, 246, s.roomId, {
+      if (chaseDt > 0 && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+        const chaseRes = stepHorrorChase(s.chase, chaseDt, s.playerX, 246, s.roomId, {
           muted: mutedRef.current,
         });
         if (chaseRes === 'caught') {
@@ -2615,11 +2634,39 @@ export function SnowstormManorGame({
         }
       }
 
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const schedule = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        chaseWasPaused = true;
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        schedule();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    schedule();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [
     character,
     enterRoom,
@@ -3345,7 +3392,7 @@ export function SnowstormManorGame({
                 src="./scenes/hd/mystery_snowstorm.webp"
                 alt="《暴风雪山庄 · 雪松孤堡》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-44 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
+                className="h-36 w-full object-cover sm:h-44 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
@@ -4375,16 +4422,17 @@ export function SnowstormManorGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Narrative Cue + Death Count Badge */}
-              <div className="px-card p-2">
-                <div className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
+              <div className="px-card min-w-0 overflow-hidden p-2">
+                <div className="flex w-full min-w-0 items-start gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
                   <PixelUiIcon
                     name={stageMode === 'cutscene' ? 'play' : caskOpened ? 'sunset' : 'sparkle'}
                     size={12}
+                    className="mt-0.5 shrink-0"
                   />
-                  <span>
+                  <span className="min-w-0 flex-1 break-words">
                     {stageMode === 'cutscene'
                       ? `${currentActMeta.badge} · 剧场演出中（点击画面继续）`
                       : caskOpened
@@ -4435,7 +4483,7 @@ export function SnowstormManorGame({
                           setMobileMenuOpen(false);
                         }}
                         data-active={active}
-                        className={`px-btn !justify-start ${
+                        className={`px-btn min-w-0 w-full overflow-hidden !justify-start ${
                           active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         } disabled:opacity-55`}
                       >
@@ -4444,7 +4492,7 @@ export function SnowstormManorGame({
                         ) : clueFound ? (
                           <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
                         ) : isActTarget ? (
-                          <PixelUiIcon name="star" size={12} />
+                          <PixelUiIcon name="star" size={12} className="shrink-0" />
                         ) : (
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
                         )}
@@ -4466,11 +4514,11 @@ export function SnowstormManorGame({
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
                     data-active={showWayfinder}
-                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
+                    className={`px-btn min-w-0 w-full overflow-hidden !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="compass" size={13} />
-                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} className="shrink-0" />
+                      <span className="truncate">指引：{showWayfinder ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4479,22 +4527,22 @@ export function SnowstormManorGame({
                       handleRequestPuzzleHint();
                       setMobileMenuOpen(false);
                     }}
-                    className="px-btn px-btn-accent !justify-start"
+                    className="px-btn px-btn-accent min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="sparkle" size={13} />
-                      <span>获取提示</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} className="shrink-0" />
+                      <span className="truncate">获取提示</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
                     data-active={showHints}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="notes" size={13} />
-                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} className="shrink-0" />
+                      <span className="truncate">线索框：{showHints ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4503,11 +4551,11 @@ export function SnowstormManorGame({
                       setMobileMenuOpen(false);
                       openNotebook();
                     }}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="book" size={13} />
-                      <span>手账（{sessionClues.length}/{MANOR_CLUES.length}）</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="book" size={13} className="shrink-0" />
+                      <span className="truncate">手账（{sessionClues.length}/{MANOR_CLUES.length}）</span>
                     </span>
                   </button>
                   <StoryBacklogTriggerButton
@@ -4517,36 +4565,36 @@ export function SnowstormManorGame({
                       setShowBacklog(true);
                     }}
                     variant="mystery"
-                    className="w-full justify-start"
+                    className="col-span-2 w-full justify-center py-1.5"
                   />
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="emote" size={13} />
-                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} className="shrink-0" />
+                      <span className="truncate">{bubbleMode ? '气泡模式' : '字幕模式'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleToggleMute}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
-                      <span>{muted ? '声音关' : '声音开'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} className="shrink-0" />
+                      <span className="truncate">{muted ? '声音关' : '声音开'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmReturnToLobby}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="books" size={13} />
-                      <span>副本简介</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="books" size={13} className="shrink-0" />
+                      <span className="truncate">副本简介</span>
                     </span>
                   </button>
                   <button
@@ -4555,11 +4603,11 @@ export function SnowstormManorGame({
                       setMobileMenuOpen(false);
                       handleExitManor();
                     }}
-                    className="px-btn !justify-start !text-rose-200"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start !text-rose-200"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="door" size={13} />
-                      <span>返回小镇</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="door" size={13} className="shrink-0" />
+                      <span className="truncate">返回小镇</span>
                     </span>
                   </button>
                 </div>
@@ -4570,94 +4618,102 @@ export function SnowstormManorGame({
 
         {/* Bottom Floating Minimal Controls (overlaying bottom edge without taking vertical space) */}
         {stageMode === 'cutscene' ? (
-          <button
-            type="button"
-            onClick={advanceBeat}
-            className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
-          >
-            <span>{isTypewriterDone ?'继续':'显示全文'}</span>
-          </button>
+          bubbleMode ? (
+            <button
+              type="button"
+              onClick={advanceBeat}
+              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
+            >
+              <span>{isTypewriterDone ?'继续':'显示全文'}</span>
+            </button>
+          ) : null
         ) : (
           <>
             {/* Bottom-Left: Compact Floating Walk & Door Exit Pills */}
-            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="向左走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="向右走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-
-              {leftExit && (
+            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  aria-label={`前往${leftExit.label}`}
-                  onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
-                  className={`px-btn !h-8 !px-2 ${
-                    recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
-                  }`}
+                  aria-label="向左走"
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyLeft = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                 >
-                  <DoorOpen className="h-3.5 w-3.5" />
-                  <span>←</span>
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
-              )}
-
-              {rightExit && (
                 <button
                   type="button"
-                  aria-label={`前往${rightExit.label}`}
-                  onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
-                  className={`px-btn !h-8 !px-2 ${
-                    recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''
-                  }`}
+                  aria-label="向右走"
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyRight = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                 >
-                  <span>→</span>
-                  <DoorOpen className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-4 w-4" />
                 </button>
+              </div>
+
+              {(leftExit || rightExit) && (
+                <div className="flex items-center gap-1">
+                  {leftExit && (
+                    <button
+                      type="button"
+                      aria-label={`前往${leftExit.label}`}
+                      onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
+                      className={`px-btn !h-8 !px-2 [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:!text-[10px] ${
+                        recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
+                      }`}
+                    >
+                      <DoorOpen className="h-3 w-3" />
+                      <span>←</span>
+                    </button>
+                  )}
+
+                  {rightExit && (
+                    <button
+                      type="button"
+                      aria-label={`前往${rightExit.label}`}
+                      onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
+                      className={`px-btn !h-8 !px-2 [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:!text-[10px] ${
+                        recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''
+                      }`}
+                    >
+                      <span>→</span>
+                      <DoorOpen className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 

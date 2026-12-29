@@ -1315,6 +1315,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
               type="button"
               onClick={() => setPanelOpen(false)}
               className="px-close h-6 w-6"
+              aria-label="关闭画质管线设置"
               title="关闭面板"
             >
               <X className="h-3 w-3" />
@@ -1407,6 +1408,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         type="button"
         onClick={() => setPanelOpen((v) => !v)}
         aria-label="画质与渲染设置"
+        aria-expanded={panelOpen}
+        aria-haspopup="dialog"
         title={
           prefs.enabled
             ? `WebGL2 (${MODE_LABELS[prefs.mode].title})`

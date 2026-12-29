@@ -56,8 +56,20 @@ function pureGameBrandingHtmlPlugin(): Plugin {
       });
     },
     transformIndexHtml(html) {
-      if (!isPureGameTarget) return html;
-      return html
+      let nextHtml = html;
+      if (!isOfflineBundle) {
+        nextHtml = nextHtml
+          .replace(
+            /(<link\b[^>]*\bhref=)(["'])\.\/manifest\.webmanifest\2/i,
+            '$1$2/manifest.webmanifest$2'
+          )
+          .replace(
+            /(<link\b[^>]*\bhref=)(["'])\.\/icons\/apple-touch-icon\.png\2/i,
+            '$1$2/icons/apple-touch-icon.png$2'
+          );
+      }
+      if (!isPureGameTarget) return nextHtml;
+      return nextHtml
         .replace(/<title>[\s\S]*?<\/title>/i, '<title>福瑞小镇 · Furry Town</title>')
         .replace(
           /(<meta\b[^>]*\bname=["']description["'][^>]*\bcontent=)["'][^"']*["']/i,

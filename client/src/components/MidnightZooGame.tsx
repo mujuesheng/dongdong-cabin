@@ -1955,13 +1955,15 @@ export function MidnightZooGame({
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
-          fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          if (!muted) soundEngine.playClick();
-          window.requestAnimationFrame(() => {
-            window.dispatchEvent(new Event('resize'));
-          });
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            fsModal.removeAttribute('data-px-fullscreen');
+            window.requestAnimationFrame(() => {
+              window.dispatchEvent(new Event('resize'));
+            });
+          }
           return;
         }
         if (document.fullscreenElement) return;
@@ -2068,6 +2070,7 @@ export function MidnightZooGame({
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
         if (showNotebook || showBacklog || mobileMenuOpen || liveRef.current.dawnAnimating) return;
         e.preventDefault();
+        if (e.repeat) return;
         closeHeaderDetails();
         setShowNotebook(true);
         return;
@@ -2097,6 +2100,7 @@ export function MidnightZooGame({
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
+          if (e.repeat) return;
           advanceBeat();
         }
         return;
@@ -2122,6 +2126,7 @@ export function MidnightZooGame({
           return;
         }
         e.preventDefault();
+        if (e.repeat) return;
         if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
           pushToast('血眼暗渠诡异正在逼近！快逃向左右通道出口！', 'info', 2400);
           return;
@@ -2214,8 +2219,11 @@ export function MidnightZooGame({
     let rafId = 0;
     let lastTime = performance.now();
     let chaseWasPaused = false;
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const s = liveRef.current;
       const chaseActive =
         s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
@@ -2571,11 +2579,39 @@ export function MidnightZooGame({
         }
       }
 
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const schedule = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        chaseWasPaused = true;
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        schedule();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    schedule();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [character, enterZone, hasExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
@@ -3313,7 +3349,7 @@ export function MidnightZooGame({
                 src="./scenes/hd/mystery_midnight_zoo.webp"
                 alt="《404 午夜动物园 · 怪谈守则》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-44 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
+                className="h-36 w-full object-cover sm:h-44 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
@@ -4349,16 +4385,17 @@ export function MidnightZooGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Narrative Cue + Death Count + Otherworld Toggle */}
-              <div className="px-card p-2">
-                <div className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
+              <div className="px-card min-w-0 overflow-hidden p-2">
+                <div className="flex w-full min-w-0 items-start gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
                   <PixelUiIcon
                     name={stageMode === 'cutscene' ? 'play' : allSixCluesFound ? 'sunset' : 'sparkle'}
                     size={12}
+                    className="mt-0.5 shrink-0"
                   />
-                  <span>
+                  <span className="min-w-0 flex-1 break-words">
                     {stageMode === 'cutscene'
                       ? `${activeChapter.title} · 点击画面继续剧情`
                       : allSixCluesFound
@@ -4431,14 +4468,14 @@ export function MidnightZooGame({
                           setMobileMenuOpen(false);
                         }}
                         data-active={active}
-                        className={`px-btn !justify-start ${
+                        className={`px-btn min-w-0 w-full overflow-hidden !justify-start ${
                           active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         } disabled:opacity-55`}
                       >
                         {locked ? (
                           <Lock className="h-3 w-3 shrink-0" />
                         ) : isTargetZone ? (
-                          <PixelUiIcon name="star" size={12} />
+                          <PixelUiIcon name="star" size={12} className="shrink-0" />
                         ) : allZoneCluesFound ? (
                           <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
                         ) : (
@@ -4462,11 +4499,11 @@ export function MidnightZooGame({
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
                     data-active={showWayfinder}
-                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
+                    className={`px-btn min-w-0 w-full overflow-hidden !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="compass" size={13} />
-                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} className="shrink-0" />
+                      <span className="truncate">指引：{showWayfinder ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4475,22 +4512,22 @@ export function MidnightZooGame({
                       handleRequestHint();
                       setMobileMenuOpen(false);
                     }}
-                    className="px-btn px-btn-accent !justify-start"
+                    className="px-btn px-btn-accent min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="sparkle" size={13} />
-                      <span>获取提示</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} className="shrink-0" />
+                      <span className="truncate">获取提示</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
                     data-active={showHints}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="notes" size={13} />
-                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} className="shrink-0" />
+                      <span className="truncate">线索框：{showHints ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4499,11 +4536,11 @@ export function MidnightZooGame({
                       setMobileMenuOpen(false);
                       setShowNotebook(true);
                     }}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="book" size={13} />
-                      <span>手账（{sessionClues.length}/{ZOO_CLUES.length}）</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="book" size={13} className="shrink-0" />
+                      <span className="truncate">手账（{sessionClues.length}/{ZOO_CLUES.length}）</span>
                     </span>
                   </button>
                   <StoryBacklogTriggerButton
@@ -4513,36 +4550,36 @@ export function MidnightZooGame({
                       setShowBacklog(true);
                     }}
                     variant="mystery"
-                    className="w-full justify-start"
+                    className="col-span-2 w-full justify-center py-1.5"
                   />
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="emote" size={13} />
-                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} className="shrink-0" />
+                      <span className="truncate">{bubbleMode ? '气泡模式' : '字幕模式'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleToggleMute}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
-                      <span>{muted ? '声音关' : '声音开'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} className="shrink-0" />
+                      <span className="truncate">{muted ? '声音关' : '声音开'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmReturnToLobby}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="books" size={13} />
-                      <span>副本简介</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="books" size={13} className="shrink-0" />
+                      <span className="truncate">副本简介</span>
                     </span>
                   </button>
                   <button
@@ -4551,11 +4588,11 @@ export function MidnightZooGame({
                       setMobileMenuOpen(false);
                       handleExitZoo();
                     }}
-                    className="px-btn !justify-start !text-rose-200"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start !text-rose-200"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="door" size={13} />
-                      <span>离开副本</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="door" size={13} className="shrink-0" />
+                      <span className="truncate">离开副本</span>
                     </span>
                   </button>
                 </div>
@@ -4566,108 +4603,116 @@ export function MidnightZooGame({
 
         {/* Bottom Floating Minimal Controls (overlaying bottom edge without taking vertical space) */}
         {stageMode === 'cutscene' ? (
-          <button
-            type="button"
-            onClick={advanceBeat}
-            className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
-          >
-            <span>{isTypewriterDone ?'继续':'显示全文'}</span>
-          </button>
+          bubbleMode ? (
+            <button
+              type="button"
+              onClick={advanceBeat}
+              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
+            >
+              <span>{isTypewriterDone ?'继续':'显示全文'}</span>
+            </button>
+          ) : null
         ) : (
           <>
             {/* Bottom-Left: Compact Floating Walk & Exit Pills */}
-            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="向左走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="向右走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-
-              {leftExit && (
+            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  aria-label={`前往${leftExit.label}`}
-                  onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
-                  className={`px-btn !h-8 !px-2 ${
-                    showWayfinder && recommendedDoorSide === 'left'
-                      ? 'px-btn-accent animate-pulse'
-                      : ''
-                  }`}
+                  aria-label="向左走"
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyLeft = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                 >
-                  <DoorOpen className="h-3.5 w-3.5" />
-                  <span>←</span>
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
-              )}
-
-              {rightExit && (
                 <button
                   type="button"
-                  aria-label={
-                    rightExit.requiresStaffUnlock && !staffRoomUnlocked
-                      ? `${rightExit.label}（未解锁）`
-                      : `前往${rightExit.label}`
-                  }
-                  onClick={() => enterZone(rightExit.targetZone, { fromSide: 'right' })}
-                  className={`px-btn !h-8 !px-2 ${
-                    rightExit.requiresStaffUnlock && !staffRoomUnlocked
-                      ? 'opacity-50'
-                      : showWayfinder && recommendedDoorSide === 'right'
-                        ? 'px-btn-accent animate-pulse'
-                        : ''
-                  }`}
+                  aria-label="向右走"
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyRight = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                 >
-                  {rightExit.requiresStaffUnlock && !staffRoomUnlocked ? (
-                    <PixelUiIcon name="lock" size={12} />
-                  ) : (
-                    <span>→</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              {(leftExit || rightExit) && (
+                <div className="flex items-center gap-1">
+                  {leftExit && (
+                    <button
+                      type="button"
+                      aria-label={`前往${leftExit.label}`}
+                      onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
+                      className={`px-btn !h-8 !px-2 [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:!text-[10px] ${
+                        showWayfinder && recommendedDoorSide === 'left'
+                          ? 'px-btn-accent animate-pulse'
+                          : ''
+                      }`}
+                    >
+                      <DoorOpen className="h-3 w-3" />
+                      <span>←</span>
+                    </button>
                   )}
-                  <DoorOpen className="h-3.5 w-3.5" />
-                </button>
+
+                  {rightExit && (
+                    <button
+                      type="button"
+                      aria-label={
+                        rightExit.requiresStaffUnlock && !staffRoomUnlocked
+                          ? `${rightExit.label}（未解锁）`
+                          : `前往${rightExit.label}`
+                      }
+                      onClick={() => enterZone(rightExit.targetZone, { fromSide: 'right' })}
+                      className={`px-btn !h-8 !px-2 [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:!text-[10px] ${
+                        rightExit.requiresStaffUnlock && !staffRoomUnlocked
+                          ? 'opacity-50'
+                          : showWayfinder && recommendedDoorSide === 'right'
+                            ? 'px-btn-accent animate-pulse'
+                            : ''
+                      }`}
+                    >
+                      {rightExit.requiresStaffUnlock && !staffRoomUnlocked ? (
+                        <PixelUiIcon name="lock" size={12} />
+                      ) : (
+                        <span>→</span>
+                      )}
+                      <DoorOpen className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 

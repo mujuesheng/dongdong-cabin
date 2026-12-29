@@ -1860,13 +1860,15 @@ export function MapleNightParadeGame({
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
-          fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          if (!muted) soundEngine.playClick();
-          window.requestAnimationFrame(() => {
-            window.dispatchEvent(new Event('resize'));
-          });
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            fsModal.removeAttribute('data-px-fullscreen');
+            window.requestAnimationFrame(() => {
+              window.dispatchEvent(new Event('resize'));
+            });
+          }
           return;
         }
         if (document.fullscreenElement) return;
@@ -1983,6 +1985,7 @@ export function MapleNightParadeGame({
         activeDeathId === null
       ) {
         e.preventDefault();
+        if (e.repeat) return;
         closeHeaderDetails();
         setShowNotebook(true);
         return;
@@ -2012,6 +2015,7 @@ export function MapleNightParadeGame({
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
+          if (e.repeat) return;
           advanceBeat();
         }
         return;
@@ -2040,6 +2044,7 @@ export function MapleNightParadeGame({
           return;
         }
         e.preventDefault();
+        if (e.repeat) return;
         const sc = MAPLE_SCENES[s.sceneId];
         if (s.nearbyHotspotId) {
           const hs = sc.hotspots.find((h) => h.id === s.nearbyHotspotId);
@@ -2117,8 +2122,11 @@ export function MapleNightParadeGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const tSec = now / 1000;
@@ -2425,11 +2433,38 @@ export function MapleNightParadeGame({
         }
       }
 
+      if (!disposed && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const schedule = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        schedule();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    schedule();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, [
     character,
     enterScene,
@@ -3133,7 +3168,7 @@ export function MapleNightParadeGame({
                 src="./scenes/hd/mystery_maple_parade.webp"
                 alt="《赤枫百灯夜行 · 狐面祭》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-40 [@media(max-height:640px)]:h-32 [@media(max-height:460px)]:h-24"
+                className="h-36 w-full object-cover sm:h-40 [@media(min-height:461px)_and_(max-height:640px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2 left-3">
@@ -4166,15 +4201,15 @@ export function MapleNightParadeGame({
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Group 1: Narrative Cue + Death Count + Otherworld Toggle */}
-              <div className="px-card space-y-1.5 p-2">
+              <div className="px-card min-w-0 space-y-1.5 overflow-hidden p-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <span className="px-plate !py-0.5 !text-[10px]">
                     {currentChapter.pillLabel}
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     <span
                       className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] ${
                         currentSceneCleared
@@ -4210,9 +4245,13 @@ export function MapleNightParadeGame({
                     )}
                   </div>
                 </div>
-                <p className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-fg)]">
-                  <PixelUiIcon name={stageMode === 'cutscene' ? 'play' : 'sparkle'} size={12} />
-                  <span>
+                <p className="flex w-full min-w-0 items-start gap-1 text-[11px] leading-snug font-bold text-[var(--px-fg)]">
+                  <PixelUiIcon
+                    name={stageMode === 'cutscene' ? 'play' : 'sparkle'}
+                    size={12}
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span className="min-w-0 flex-1 break-words">
                     {stageMode === 'cutscene'
                       ? '剧场演出中 · 点击画面或右下角继续剧情'
                       : goldenObjectiveText}
@@ -4248,20 +4287,20 @@ export function MapleNightParadeGame({
                           enterScene(sid);
                         }}
                         data-active={active}
-                        className={`px-btn !justify-between ${
+                        className={`px-btn min-w-0 w-full overflow-hidden !justify-between ${
                           active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         } disabled:cursor-not-allowed disabled:opacity-50`}
                       >
-                        <span className="inline-flex items-center gap-1 truncate">
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate">
                           {locked ? (
-                            <PixelUiIcon name="lock" size={12} />
+                            <PixelUiIcon name="lock" size={12} className="shrink-0" />
                           ) : allSceneRulesFound ? (
-                            <PixelUiIcon name="check" size={12} />
+                            <PixelUiIcon name="check" size={12} className="shrink-0" />
                           ) : null}
                           <span className="truncate">{sc.name}</span>
                         </span>
                         {isNextObjective && !active && (
-                          <PixelUiIcon name="star" size={12} />
+                          <PixelUiIcon name="star" size={12} className="shrink-0" />
                         )}
                       </button>
                     );
@@ -4280,11 +4319,11 @@ export function MapleNightParadeGame({
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
                     data-active={showWayfinder}
-                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
+                    className={`px-btn min-w-0 w-full overflow-hidden !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="compass" size={13} />
-                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} className="shrink-0" />
+                      <span className="truncate">指引：{showWayfinder ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4293,22 +4332,22 @@ export function MapleNightParadeGame({
                       setMobileMenuOpen(false);
                       handleProgressiveHint();
                     }}
-                    className="px-btn px-btn-accent !justify-start"
+                    className="px-btn px-btn-accent min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="sparkle" size={13} />
-                      <span>获取提示</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} className="shrink-0" />
+                      <span className="truncate">获取提示</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
                     data-active={showHints}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="notes" size={13} />
-                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} className="shrink-0" />
+                      <span className="truncate">线索框：{showHints ? '开' : '关'}</span>
                     </span>
                   </button>
                   <button
@@ -4318,11 +4357,11 @@ export function MapleNightParadeGame({
                       setNotebookTab('chapters');
                       setShowNotebook(true);
                     }}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="book" size={13} />
-                      <span>手账 ({sessionRules.length}/{MAPLE_RULES.length})</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="book" size={13} className="shrink-0" />
+                      <span className="truncate">手账 ({sessionRules.length}/{MAPLE_RULES.length})</span>
                     </span>
                   </button>
                   <StoryBacklogTriggerButton
@@ -4332,36 +4371,36 @@ export function MapleNightParadeGame({
                       setShowBacklog(true);
                     }}
                     variant="mystery"
-                    className="w-full justify-start"
+                    className="col-span-2 w-full justify-center py-1.5"
                   />
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="emote" size={13} />
-                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} className="shrink-0" />
+                      <span className="truncate">{bubbleMode ? '气泡模式' : '字幕模式'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleToggleMute}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
-                      <span>{muted ? '声音：关' : '声音：开'}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} className="shrink-0" />
+                      <span className="truncate">{muted ? '声音：关' : '声音：开'}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmReturnToLobby}
-                    className="px-btn !justify-start"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="books" size={13} />
-                      <span>副本简介</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="books" size={13} className="shrink-0" />
+                      <span className="truncate">副本简介</span>
                     </span>
                   </button>
                   <button
@@ -4370,11 +4409,11 @@ export function MapleNightParadeGame({
                       setMobileMenuOpen(false);
                       handleExitParade();
                     }}
-                    className="px-btn !justify-start !text-rose-200"
+                    className="px-btn min-w-0 w-full overflow-hidden !justify-start !text-rose-200"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="door" size={13} />
-                      <span>离开副本</span>
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <PixelUiIcon name="door" size={13} className="shrink-0" />
+                      <span className="truncate">离开副本</span>
                     </span>
                   </button>
                 </div>
@@ -4386,123 +4425,131 @@ export function MapleNightParadeGame({
         {/* Bottom Floating Minimal Controls (Overlaying bottom edge without taking vertical space) */}
         {!activeMinigame && !showNotebook && !showBacklog && !exitConfirmOpen && !activeDeathId && (
           stageMode === 'cutscene' ? (
-            <button
-              type="button"
-              onClick={advanceBeat}
-              className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
-            >
-              <span>{isTypewriterDone ?'继续':'显示全文'}</span>
-              <span className="text-[10px] opacity-75">
-                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
-              </span>
-            </button>
+            bubbleMode ? (
+              <button
+                type="button"
+                onClick={advanceBeat}
+                className="px-btn px-btn-accent fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 !px-3 !py-1.5 max-md:portrait:hidden"
+              >
+                <span>{isTypewriterDone ?'继续':'显示全文'}</span>
+                <span className="text-[10px] opacity-75">
+                  {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+                </span>
+              </button>
+            ) : null
           ) : (
             <>
               {/* Bottom-Left: Walk Arrows + Left/Right Exits */}
-              <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="向左走"
-                  onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyLeft = true;
-                    liveRef.current.walkTargetX = null;
-                    liveRef.current.pendingHotspotId = null;
-                    liveRef.current.pendingMechanism = null;
-                    liveRef.current.pendingExitScene = null;
-                  }}
-                  onPointerUp={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="向右走"
-                  onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyRight = true;
-                    liveRef.current.walkTargetX = null;
-                    liveRef.current.pendingHotspotId = null;
-                    liveRef.current.pendingMechanism = null;
-                    liveRef.current.pendingExitScene = null;
-                  }}
-                  onPointerUp={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="px-btn px-btn-icon touch-none select-none !h-10 !w-10"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-                {leftExit && (
+              <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    aria-label={`前往${leftExit.label}`}
-                    onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
-                    className={`px-btn !h-8 !px-2 !text-[10px] ${
-                      recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
-                    }`}
+                    aria-label="向左走"
+                    onPointerDown={(e) => {
+                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                      liveRef.current.keyLeft = true;
+                      liveRef.current.walkTargetX = null;
+                      liveRef.current.pendingHotspotId = null;
+                      liveRef.current.pendingMechanism = null;
+                      liveRef.current.pendingExitScene = null;
+                    }}
+                    onPointerUp={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onPointerLeave={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onPointerCancel={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onLostPointerCapture={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                   >
-                    {recommendedDoorSide === 'left' ? (
-                      <span className="inline-flex items-center gap-0.5">
-                        <PixelUiIcon name="star" size={11} />
-                        <span>←</span>
-                      </span>
-                    ) : (
-                      '←'
-                    )}
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                )}
-                {rightExit && (
                   <button
                     type="button"
-                    aria-label={
-                      rightExit.requiresLowerRules && !altarUnlocked
-                        ? `${rightExit.label}（未解锁）`
-                        : `前往${rightExit.label}`
-                    }
-                    onClick={() => enterScene(rightExit.targetScene, { fromSide: 'right' })}
-                    className={`px-btn !h-8 !px-2 !text-[10px] ${
-                      rightExit.requiresLowerRules && !altarUnlocked
-                        ? 'opacity-50'
-                        : recommendedDoorSide === 'right'
-                          ? 'px-btn-accent animate-pulse'
-                          : ''
-                    }`}
+                    aria-label="向右走"
+                    onPointerDown={(e) => {
+                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                      liveRef.current.keyRight = true;
+                      liveRef.current.walkTargetX = null;
+                      liveRef.current.pendingHotspotId = null;
+                      liveRef.current.pendingMechanism = null;
+                      liveRef.current.pendingExitScene = null;
+                    }}
+                    onPointerUp={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onPointerLeave={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onPointerCancel={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onLostPointerCapture={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
                   >
-                    {rightExit.requiresLowerRules && !altarUnlocked ? (
-                      <PixelUiIcon name="lock" size={12} />
-                    ) : recommendedDoorSide === 'right' ? (
-                      <span className="inline-flex items-center gap-0.5">
-                        <PixelUiIcon name="star" size={11} />
-                        <span>→</span>
-                      </span>
-                    ) : (
-                      '→'
-                    )}
+                    <ChevronRight className="h-4 w-4" />
                   </button>
+                </div>
+                {(leftExit || rightExit) && (
+                  <div className="flex items-center gap-1">
+                    {leftExit && (
+                      <button
+                        type="button"
+                        aria-label={`前往${leftExit.label}`}
+                        onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
+                        className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
+                          recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
+                        }`}
+                      >
+                        {recommendedDoorSide === 'left' ? (
+                          <span className="inline-flex items-center gap-0.5">
+                            <PixelUiIcon name="star" size={11} />
+                            <span>←</span>
+                          </span>
+                        ) : (
+                          '←'
+                        )}
+                      </button>
+                    )}
+                    {rightExit && (
+                      <button
+                        type="button"
+                        aria-label={
+                          rightExit.requiresLowerRules && !altarUnlocked
+                            ? `${rightExit.label}（未解锁）`
+                            : `前往${rightExit.label}`
+                        }
+                        onClick={() => enterScene(rightExit.targetScene, { fromSide: 'right' })}
+                        className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
+                          rightExit.requiresLowerRules && !altarUnlocked
+                            ? 'opacity-50'
+                            : recommendedDoorSide === 'right'
+                              ? 'px-btn-accent animate-pulse'
+                              : ''
+                        }`}
+                      >
+                        {rightExit.requiresLowerRules && !altarUnlocked ? (
+                          <PixelUiIcon name="lock" size={12} />
+                        ) : recommendedDoorSide === 'right' ? (
+                          <span className="inline-flex items-center gap-0.5">
+                            <PixelUiIcon name="star" size={11} />
+                            <span>→</span>
+                          </span>
+                        ) : (
+                          '→'
+                        )}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 

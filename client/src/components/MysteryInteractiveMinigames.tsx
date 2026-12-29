@@ -960,8 +960,11 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
     let rafId = 0;
     let lastTime = performance.now();
     let progress = 0;
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -995,11 +998,35 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
         }
       }
 
+      if (!disposed && !document.hidden && !completedRef.current) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [applyDelta, onSuccess, scheduleTimeout]);
 
   const getPointerAngle = (clientX: number, clientY: number): number => {
@@ -1616,17 +1643,49 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
   useEffect(() => {
     if (stage !== 2) return;
     let rafId = 0;
-    const start = performance.now();
+    let lastTime = performance.now();
+    let elapsedSec = 0;
+    let disposed = false;
+
     const tick = (now: number) => {
-      const t = (now - start) / 1000;
-      const deg = Math.sin(t * 2.55) * 52;
+      rafId = 0;
+      if (disposed || document.hidden || completedRef.current) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+      elapsedSec += dt;
+      const deg = Math.sin(elapsedSec * 2.55) * 52;
       pendulumRef.current = deg;
       setPendulumDeg(deg);
-      setGearSpinAngle((t * 36) % 360);
+      setGearSpinAngle((elapsedSec * 36) % 360);
+      if (!disposed && !document.hidden && !completedRef.current) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [stage]);
 
   const handleStage1Pointer = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -1967,9 +2026,14 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
   useEffect(() => {
     if (!holdingHorn) return;
     let rafId = 0;
+    let lastTime = performance.now();
+    let disposed = false;
+
     const tick = (now: number) => {
-      if (holdStartRef.current === null) return;
-      const elapsed = now - holdStartRef.current;
+      rafId = 0;
+      if (disposed || document.hidden || completedRef.current || holdStartRef.current === null) return;
+      lastTime = now;
+      const elapsed = lastTime - holdStartRef.current;
       const requiredType = HORN_PATTERN[hornStep];
       if (requiredType === 'long') {
         const p = clamp(elapsed / 440, 0, 1);
@@ -1987,10 +2051,37 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
           return;
         }
       }
+      if (!disposed && !document.hidden && !completedRef.current && holdStartRef.current !== null) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || completedRef.current || holdStartRef.current === null || rafId !== 0) {
+        return;
+      }
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [holdingHorn, hornStep, onSuccess, scheduleTimeout]);
 
   const cancelHornHold = useCallback(() => {
@@ -2299,8 +2390,11 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
     let rafId = 0;
     let lastTime = performance.now();
     let lock = 0;
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       setPhase((p) => (p + dt * 3.4) % (Math.PI * 2));
@@ -2326,11 +2420,35 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
         }
       }
 
+      if (!disposed && !document.hidden && !completedRef.current) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [onSuccess]);
 
   const buildWavePath = (waveFreq: number, waveAmp: number, wavePhase: number): string => {
@@ -3335,8 +3453,11 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     let rafId = 0;
     let last = performance.now();
     let prog = 0;
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -3357,11 +3478,35 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
         }
       }
 
+      if (!disposed && !document.hidden && !completedRef.current) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      last = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [wired, onSuccess]);
 
   const connectPowerWire = useCallback(() => {
@@ -5337,8 +5482,11 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
     let rafId = 0;
     let last = performance.now();
     let prog = 0;
+    let disposed = false;
 
     const loop = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden || stepIdxRef.current >= VAULT_TARGETS.length) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -5368,11 +5516,37 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
         }
       }
 
+      if (!disposed && !document.hidden && stepIdxRef.current < VAULT_TARGETS.length) {
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || stepIdxRef.current >= VAULT_TARGETS.length || rafId !== 0) {
+        return;
+      }
+      last = performance.now();
       rafId = window.requestAnimationFrame(loop);
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [stage, scheduleTimeout]);
 
   const spinDialBy = (deltaUnits: number) => {
@@ -5842,8 +6016,11 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     let rafId = 0;
     let last = performance.now();
     let prog = 0;
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -5865,11 +6042,35 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
         }
       }
 
+      if (!disposed && !document.hidden && !completedRef.current) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      last = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [stage, onSuccess]);
 
   const setBoltVal = useCallback((idx: number, rawPct: number) => {
