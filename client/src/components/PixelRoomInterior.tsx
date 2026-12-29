@@ -729,6 +729,8 @@ export function PixelRoomInterior({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsRoomCameraSnapRef = useRef<boolean>(true);
+  const wasScrollableRef = useRef(false);
+  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: false,
@@ -782,9 +784,16 @@ export function PixelRoomInterior({
       } catch {
         el.scrollLeft = clamped;
       }
+      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      wasScrollableRef.current = true;
     }
     syncCanPan();
   }, [syncCanPan]);
+
+  const syncCanPanRef = useRef(syncCanPan);
+  syncCanPanRef.current = syncCanPan;
+  const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
+  centerCameraOnPlayerRef.current = centerCameraOnPlayer;
 
   const panRoomBy = (dir: -1 | 1) => {
     const el = stageScrollRef.current;
@@ -797,11 +806,10 @@ export function PixelRoomInterior({
   useEffect(() => {
     const scrollEl = stageScrollRef.current;
     const syncViewport = () => {
-      if (
-        needsRoomCameraSnapRef.current &&
-        scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth + 2
-      ) {
+      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const becameScrollable = isScrollable && !wasScrollableRef.current;
+      wasScrollableRef.current = isScrollable;
+      if (isScrollable && (needsRoomCameraSnapRef.current || becameScrollable)) {
         centerCameraOnPlayer();
         needsRoomCameraSnapRef.current = false;
         return;
@@ -809,7 +817,9 @@ export function PixelRoomInterior({
       syncCanPan();
     };
     const cancelPendingSnap = () => {
-      needsRoomCameraSnapRef.current = false;
+      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        needsRoomCameraSnapRef.current = false;
+      }
     };
     syncViewport();
     let ro: ResizeObserver | null = null;
@@ -2494,18 +2504,10 @@ export function PixelRoomInterior({
         }
       }
 
-      if (needsRoomCameraSnapRef.current) {
+      if (av.moving) {
         const scrollEl = stageScrollRef.current;
         if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
-          centerCameraOnPlayer();
           needsRoomCameraSnapRef.current = false;
-        }
-      }
-
-      if (av.moving) {
-        needsRoomCameraSnapRef.current = false;
-        const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -2516,6 +2518,33 @@ export function PixelRoomInterior({
             const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
             scrollEl.scrollLeft += diff * alpha;
           }
+        }
+      }
+
+      const stageEl = stageScrollRef.current;
+      if (stageEl) {
+        const m = lastScrollMetricsRef.current;
+        const curScrollW = stageEl.scrollWidth;
+        const curClientW = stageEl.clientWidth;
+        const curScrollL = stageEl.scrollLeft;
+        const isScrollable = curScrollW > curClientW + 2;
+        const becameScrollable = isScrollable && !wasScrollableRef.current;
+        wasScrollableRef.current = isScrollable;
+        if (isScrollable && (needsRoomCameraSnapRef.current || becameScrollable)) {
+          centerCameraOnPlayerRef.current();
+          needsRoomCameraSnapRef.current = false;
+          m.scrollW = stageEl.scrollWidth;
+          m.clientW = stageEl.clientWidth;
+          m.scrollL = stageEl.scrollLeft;
+        } else if (
+          Math.abs(curScrollW - m.scrollW) > 2 ||
+          Math.abs(curClientW - m.clientW) > 2 ||
+          Math.abs(curScrollL - m.scrollL) > 2
+        ) {
+          m.scrollW = curScrollW;
+          m.clientW = curClientW;
+          m.scrollL = curScrollL;
+          syncCanPanRef.current();
         }
       }
 
@@ -3366,7 +3395,7 @@ export function PixelRoomInterior({
         ref={stageScrollRef}
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-[#593318]/75 md:shadow-[0_0_32px_rgba(0,0,0,0.65)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+        <div className="world-stage-fullbleed relative aspect-video h-full w-[calc(100dvh*16/9)] shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-[#593318]/75 md:shadow-[0_0_32px_rgba(0,0,0,0.65)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
         <canvas
           ref={canvasRef}
           data-webgl2-scene="cozy_indoor"

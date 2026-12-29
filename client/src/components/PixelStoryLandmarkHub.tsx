@@ -360,6 +360,7 @@ export function PixelStoryLandmarkHub({
   const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsLandmarkCameraSnapRef = useRef<boolean>(true);
+  const wasScrollableRef = useRef(false);
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: false,
@@ -613,6 +614,8 @@ export function PixelStoryLandmarkHub({
       } catch {
         el.scrollLeft = clamped;
       }
+      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      wasScrollableRef.current = true;
     }
     syncLandmarkViewport();
   }, [syncLandmarkViewport]);
@@ -633,11 +636,10 @@ export function PixelStoryLandmarkHub({
   useEffect(() => {
     const scrollEl = stageScrollRef.current;
     const syncViewport = () => {
-      if (
-        needsLandmarkCameraSnapRef.current &&
-        scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth + 2
-      ) {
+      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const becameScrollable = isScrollable && !wasScrollableRef.current;
+      wasScrollableRef.current = isScrollable;
+      if (isScrollable && (needsLandmarkCameraSnapRef.current || becameScrollable)) {
         centerCameraOnPlayer();
         needsLandmarkCameraSnapRef.current = false;
         return;
@@ -645,7 +647,9 @@ export function PixelStoryLandmarkHub({
       syncLandmarkViewport();
     };
     const cancelPendingSnap = () => {
-      needsLandmarkCameraSnapRef.current = false;
+      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        needsLandmarkCameraSnapRef.current = false;
+      }
     };
     syncViewport();
     let ro: ResizeObserver | null = null;
@@ -1721,9 +1725,9 @@ export function PixelStoryLandmarkHub({
       }
 
       if (av.moving) {
-        needsLandmarkCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
         if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+          needsLandmarkCameraSnapRef.current = false;
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -1743,7 +1747,10 @@ export function PixelStoryLandmarkHub({
         const curScrollW = stageEl.scrollWidth;
         const curClientW = stageEl.clientWidth;
         const curScrollL = stageEl.scrollLeft;
-        if (needsLandmarkCameraSnapRef.current && curScrollW > curClientW + 2) {
+        const isScrollable = curScrollW > curClientW + 2;
+        const becameScrollable = isScrollable && !wasScrollableRef.current;
+        wasScrollableRef.current = isScrollable;
+        if (isScrollable && (needsLandmarkCameraSnapRef.current || becameScrollable)) {
           centerCameraOnPlayerRef.current();
           needsLandmarkCameraSnapRef.current = false;
           m.scrollW = stageEl.scrollWidth;

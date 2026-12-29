@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { getSetting, setSetting, hashPasswordAsync, verifyPasswordAsync } from '../db.js';
+import { db, getSetting, setSetting, hashPasswordAsync, verifyPasswordAsync } from '../db.js';
 import { isAdminRequest, requireAdmin, setSessionCookie, clearSessionCookie } from '../auth.js';
 
 const router = Router();
@@ -111,6 +111,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 });
 
 router.post('/logout', (req, res) => {
+  if (isAdminRequest(req)) {
+    setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
+  }
   clearSessionCookie(res, { secure: Boolean(req.secure) });
   res.json({ ok: true });
 });
@@ -134,9 +137,21 @@ router.post('/change-password', changePasswordLimiter, requireAdmin, async (req,
     if (!(await verifyPasswordAsync(currentPassword, storedHash))) {
       return res.status(400).json({ error: '当前密码不正确' });
     }
-    setSetting('admin_password_hash', await hashPasswordAsync(newPassword));
-    setSetting('is_default_password', '0');
-    setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
+    const newHash = await hashPasswordAsync(newPassword);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      setSetting('admin_password_hash', newHash);
+      setSetting('is_default_password', '0');
+      setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
+      db.exec('COMMIT');
+    } catch (txErr) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Ignore rollback failure if transaction is already closed
+      }
+      throw txErr;
+    }
     setSessionCookie(res, { secure: Boolean(req.secure) });
     return res.json({ ok: true });
   } catch (err) {

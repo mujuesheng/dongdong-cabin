@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path, { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -128,9 +136,155 @@ const rewritePureGameManifest = (targetName) => {
 const staticDataScript = path.join(__dirname, 'build-static-data.mjs');
 const tscBin = path.join(clientDir, 'node_modules', 'typescript', 'bin', 'tsc');
 const viteBin = path.join(clientDir, 'node_modules', 'vite', 'bin', 'vite.js');
+const STATIC_BUILD_LOCK_PATH = path.join(clientDir, '.static-build.lock');
+const STATIC_BUILD_LOCK_STALE_MS = 10 * 60 * 1000;
 
 let cleanedUp = false;
 let needsSignalCleanup = false;
+let lockAcquired = false;
+let lockToken = '';
+
+const isProcessAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return Boolean(err && err.code === 'EPERM');
+  }
+};
+
+const readLockInfo = (lockPath) => {
+  try {
+    const stat = statSync(lockPath);
+    const raw = readFileSync(lockPath, 'utf8').trim();
+    let parsed = null;
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        // Ignore unparseable/partial lock file
+      }
+    }
+    const pid =
+      parsed && Number.isInteger(parsed.pid) && parsed.pid > 0 ? parsed.pid : null;
+    const createdAt =
+      parsed && typeof parsed.createdAt === 'number' && Number.isFinite(parsed.createdAt)
+        ? parsed.createdAt
+        : stat.mtimeMs;
+    return { pid, createdAt, mtimeMs: stat.mtimeMs, parsed };
+  } catch {
+    return null;
+  }
+};
+
+const acquireStaticBuildLock = () => {
+  const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const payload = `${JSON.stringify({
+    pid: process.pid,
+    script: 'build-target.mjs',
+    target,
+    token,
+    createdAt: Date.now(),
+  })}\n`;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let fd = null;
+    try {
+      fd = openSync(STATIC_BUILD_LOCK_PATH, 'wx');
+    } catch (err) {
+      if (!err || err.code !== 'EEXIST') {
+        throw err;
+      }
+
+      const info = readLockInfo(STATIC_BUILD_LOCK_PATH);
+      if (!info) {
+        continue;
+      }
+
+      const now = Date.now();
+      const ageMs = Math.max(0, now - Math.min(info.createdAt, info.mtimeMs));
+      const isStaleByAge = ageMs > STATIC_BUILD_LOCK_STALE_MS;
+      const isStaleByPid = info.pid !== null && !isProcessAlive(info.pid);
+      const isEmptyStale = info.pid === null && now - info.mtimeMs > 5000;
+
+      if (isStaleByAge || isStaleByPid || isEmptyStale) {
+        const reason = isStaleByPid
+          ? `dead PID ${info.pid}`
+          : isStaleByAge
+            ? `stale lock age (${Math.round(ageMs / 1000)}s > ${STATIC_BUILD_LOCK_STALE_MS / 1000}s)`
+            : 'empty stale lockfile';
+        console.warn(
+          `[build-target] Removing stale static build lock (${reason}): ${STATIC_BUILD_LOCK_PATH}`
+        );
+        try {
+          unlinkSync(STATIC_BUILD_LOCK_PATH);
+        } catch (unlinkErr) {
+          if (!unlinkErr || unlinkErr.code !== 'ENOENT') {
+            throw unlinkErr;
+          }
+        }
+        continue;
+      }
+
+      const holderDesc = info.pid ? `PID ${info.pid}` : 'another process';
+      const holderScript =
+        info.parsed && typeof info.parsed.script === 'string' ? ` (${info.parsed.script})` : '';
+      const lockErr = new Error(
+        `[build-target] Another static build is currently running (${holderDesc}${holderScript}) and holds ${STATIC_BUILD_LOCK_PATH}. Wait for it to finish or remove the lockfile if it is stuck.`
+      );
+      lockErr.exitCode = 1;
+      throw lockErr;
+    }
+
+    try {
+      writeFileSync(fd, payload, 'utf8');
+      closeSync(fd);
+      fd = null;
+      lockAcquired = true;
+      lockToken = token;
+      return;
+    } catch (writeErr) {
+      if (fd !== null) {
+        try {
+          closeSync(fd);
+        } catch {
+          // Ignore close error
+        }
+      }
+      try {
+        unlinkSync(STATIC_BUILD_LOCK_PATH);
+      } catch {
+        // Ignore unlink error
+      }
+      throw writeErr;
+    }
+  }
+
+  const lockErr = new Error(
+    `[build-target] Failed to acquire static build lock after retries: ${STATIC_BUILD_LOCK_PATH}`
+  );
+  lockErr.exitCode = 1;
+  throw lockErr;
+};
+
+const releaseStaticBuildLock = () => {
+  if (!lockAcquired) return;
+  lockAcquired = false;
+  try {
+    const info = readLockInfo(STATIC_BUILD_LOCK_PATH);
+    if (!info || !info.parsed || !lockToken || info.parsed.token === lockToken) {
+      unlinkSync(STATIC_BUILD_LOCK_PATH);
+    }
+  } catch (err) {
+    if (err && err.code !== 'ENOENT') {
+      console.warn(
+        '[build-target] Failed to remove static build lock:',
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+};
 
 const cleanupStaticData = ({ rethrow = true } = {}) => {
   if (cleanedUp) return;
@@ -171,13 +325,14 @@ const handleSignal = async (signal) => {
   if (needsSignalCleanup) {
     cleanupStaticData({ rethrow: false });
   }
+  releaseStaticBuildLock();
   process.exit(signal === 'SIGINT' ? 130 : 143);
 };
 
-process.once('SIGINT', () => {
+process.on('SIGINT', () => {
   void handleSignal('SIGINT');
 });
-process.once('SIGTERM', () => {
+process.on('SIGTERM', () => {
   void handleSignal('SIGTERM');
 });
 
@@ -185,21 +340,30 @@ const needsStaticStudyData =
   target === 'mobile-study' || (target === 'web' && env.VITE_STATIC_MODE === 'true');
 
 try {
-  if (needsStaticStudyData) {
-    let buildErr = null;
-    needsSignalCleanup = true;
-    const staticBuildArgs = [staticDataScript, '--build'];
-    if (target === 'mobile-study' || process.argv.includes('--include-uploads')) {
-      staticBuildArgs.push('--include-uploads');
-    }
-    try {
+  acquireStaticBuildLock();
+  let buildErr = null;
+  try {
+    if (needsStaticStudyData) {
+      needsSignalCleanup = true;
+      const staticBuildArgs = [staticDataScript, '--build'];
+      if (target === 'mobile-study' || process.argv.includes('--include-uploads')) {
+        staticBuildArgs.push('--include-uploads');
+      }
       await run(process.execPath, staticBuildArgs);
       await run(process.execPath, [tscBin, '-b']);
       await run(process.execPath, [viteBin, 'build']);
-    } catch (err) {
-      buildErr = err;
-    } finally {
-      if (!terminating) {
+    } else {
+      // Ensure stale mobile-study/github static-data or uploads never leak into steam/mobile-game/web
+      await run(process.execPath, [staticDataScript, '--clean']);
+      await run(process.execPath, [tscBin, '-b']);
+      await run(process.execPath, [viteBin, 'build']);
+      rewritePureGameManifest(target);
+    }
+  } catch (err) {
+    buildErr = err;
+  } finally {
+    if (!terminating) {
+      if (needsStaticStudyData) {
         try {
           cleanupStaticData({ rethrow: true });
         } catch (cleanErr) {
@@ -208,16 +372,11 @@ try {
           }
         }
       }
+      releaseStaticBuildLock();
     }
-    if (buildErr) {
-      throw buildErr;
-    }
-  } else {
-    // Ensure stale mobile-study/github static-data or uploads never leak into steam/mobile-game/web
-    await run(process.execPath, [staticDataScript, '--clean']);
-    await run(process.execPath, [tscBin, '-b']);
-    await run(process.execPath, [viteBin, 'build']);
-    rewritePureGameManifest(target);
+  }
+  if (buildErr) {
+    throw buildErr;
   }
   if (!terminating) {
     console.log(`[build-target] Target "${target}" built successfully.`);

@@ -564,6 +564,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
   reducedMotionRef.current = reducedMotion;
   const surfacesRef = useRef<Map<HTMLCanvasElement, AttachedSurface>>(new Map());
   const widgetRef = useRef<HTMLDivElement | null>(null);
+  const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const updatePrefs = (next: WebGL2UserPrefs) => {
     setPrefs(next);
@@ -617,11 +618,21 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         if (getFreshVisibleDialogs(true).some((el) => !el.hasAttribute('data-webgl2-panel'))) return;
         e.preventDefault();
+        e.stopPropagation();
         setPanelOpen(false);
+        toggleBtnRef.current?.focus();
       }
     };
     window.addEventListener('pointerdown', onPointerDown);
@@ -1301,10 +1312,11 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       {panelOpen && (
         <div
           role="dialog"
+          aria-modal="false"
           aria-label="画质管线设置"
           data-webgl2-panel="true"
           data-no-fullscreen="true"
-          className="px-modal absolute right-full top-1/2 mr-1.5 w-[256px] max-w-[calc(100vw-3.25rem)] -translate-y-1/2 [@media(max-height:520px)]:top-0 [@media(max-height:520px)]:translate-y-0 [@media(orientation:portrait)_and_(max-width:767px)]:top-0 [@media(orientation:portrait)_and_(max-width:767px)]:translate-y-0"
+          className="px-modal absolute right-full top-1/2 mr-1.5 flex max-h-[calc(100dvh-4.5rem-var(--safe-top)-var(--safe-bottom))] w-[256px] max-w-[calc(100vw-3.25rem)] -translate-y-1/2 flex-col [@media(max-height:520px)]:top-0 [@media(max-height:520px)]:translate-y-0 [@media(orientation:portrait)_and_(max-width:767px)]:top-0 [@media(orientation:portrait)_and_(max-width:767px)]:translate-y-0"
         >
           <div className="px-modal-head flex-nowrap py-1.5 px-2.5">
             <div className="flex items-center gap-1.5">
@@ -1313,15 +1325,18 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => setPanelOpen(false)}
-              className="px-close h-6 w-6"
+              onClick={() => {
+                setPanelOpen(false);
+                toggleBtnRef.current?.focus();
+              }}
+              className="px-close h-6 w-6 min-h-6 min-w-6"
               aria-label="关闭画质管线设置"
               title="关闭面板"
             >
               <X className="h-3 w-3" />
             </button>
           </div>
-          <div className="p-2.5">
+          <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold">
               WebGL2 渲染
@@ -1405,6 +1420,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
       {/* Compact Pixel Bevel Bottom-Right Corner Micro Toggle */}
       <button
+        ref={toggleBtnRef}
         type="button"
         onClick={() => setPanelOpen((v) => !v)}
         aria-label="画质与渲染设置"

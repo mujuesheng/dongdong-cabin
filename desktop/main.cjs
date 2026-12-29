@@ -220,11 +220,70 @@ function sanitizeRichPresenceLabel(rawLabel) {
   return out.trim();
 }
 
+const LOOPBACK_DEV_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+let activeAllowedDevOrigin = '';
+
+function resolveAllowedDevUrl() {
+  if (app.isPackaged) return '';
+  const raw = (process.env.FURRY_TOWN_URL || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      console.warn(`[FurryTown] Ignoring FURRY_TOWN_URL with unsupported protocol: ${parsed.protocol}`);
+      return '';
+    }
+    if (!LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase())) {
+      console.warn(`[FurryTown] Ignoring non-loopback FURRY_TOWN_URL hostname: ${parsed.hostname}`);
+      return '';
+    }
+    return parsed.href;
+  } catch {
+    console.warn('[FurryTown] Ignoring invalid FURRY_TOWN_URL value.');
+    return '';
+  }
+}
+
+function getAllowedDevOrigin(devUrl = resolveAllowedDevUrl()) {
+  if (!devUrl || app.isPackaged) return '';
+  try {
+    return new URL(devUrl).origin;
+  } catch {
+    return '';
+  }
+}
+
+function isAllowedNavigationUrl(targetUrl, allowedDevOrigin = activeAllowedDevOrigin || getAllowedDevOrigin()) {
+  if (typeof targetUrl !== 'string' || !targetUrl) return false;
+  try {
+    const parsed = new URL(targetUrl);
+    if (isAppOriginUrl(parsed)) {
+      return true;
+    }
+    if (
+      !app.isPackaged &&
+      allowedDevOrigin &&
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase()) &&
+      parsed.origin === allowedDevOrigin
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 function isTrustedIpcEvent(event) {
   if (!event || !mainWindow || mainWindow.isDestroyed()) return false;
   const wc = mainWindow.webContents;
   if (!wc || wc.isDestroyed()) return false;
-  return event.sender === wc && event.senderFrame === wc.mainFrame;
+  if (event.sender !== wc || event.senderFrame !== wc.mainFrame) return false;
+  return (
+    typeof event.senderFrame?.url === 'string' &&
+    isAllowedNavigationUrl(event.senderFrame.url)
+  );
 }
 
 function openSafeExternalUrl(rawUrl) {
@@ -951,29 +1010,6 @@ function finalizeWindowClose() {
   }
 }
 
-const LOOPBACK_DEV_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-
-function resolveAllowedDevUrl() {
-  if (app.isPackaged) return '';
-  const raw = (process.env.FURRY_TOWN_URL || '').trim();
-  if (!raw) return '';
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      console.warn(`[FurryTown] Ignoring FURRY_TOWN_URL with unsupported protocol: ${parsed.protocol}`);
-      return '';
-    }
-    if (!LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase())) {
-      console.warn(`[FurryTown] Ignoring non-loopback FURRY_TOWN_URL hostname: ${parsed.hostname}`);
-      return '';
-    }
-    return parsed.href;
-  } catch {
-    console.warn('[FurryTown] Ignoring invalid FURRY_TOWN_URL value.');
-    return '';
-  }
-}
-
 function loadEntryIntoWindow(win, devUrl) {
   if (!win || win.isDestroyed()) return;
   rendererLoaded = false;
@@ -1131,48 +1167,45 @@ function createMainWindow() {
   });
 
   const devUrl = resolveAllowedDevUrl();
-  const allowedDevOrigin = (() => {
-    if (!devUrl || app.isPackaged) return '';
-    try {
-      return new URL(devUrl).origin;
-    } catch {
-      return '';
-    }
-  })();
+  const allowedDevOrigin = getAllowedDevOrigin(devUrl);
+  activeAllowedDevOrigin = allowedDevOrigin;
 
-  const isAllowedNavigationUrl = (targetUrl) => {
-    try {
-      const parsed = new URL(targetUrl);
-      if (isAppOriginUrl(parsed)) {
-        return true;
-      }
-      if (
-        !app.isPackaged &&
-        allowedDevOrigin &&
-        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-        LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase()) &&
-        parsed.origin === allowedDevOrigin
-      ) {
-        return true;
-      }
-    } catch {
-      return false;
-    }
-    return false;
-  };
-
-  // Lock navigation & redirects to prevent unintended external or file:// page loads inside the game shell
+  // Lock navigation, subframe navigation & redirects to prevent unintended external or file:// page loads inside the game shell
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    if (!isAllowedNavigationUrl(targetUrl)) {
+    if (!isAllowedNavigationUrl(targetUrl, allowedDevOrigin)) {
       event.preventDefault();
       openSafeExternalUrl(targetUrl);
     }
   });
 
-  mainWindow.webContents.on('will-redirect', (event, targetUrl) => {
-    if (!isAllowedNavigationUrl(targetUrl)) {
+  mainWindow.webContents.on('will-frame-navigate', (event, targetUrl) => {
+    const navUrl =
+      typeof targetUrl === 'string'
+        ? targetUrl
+        : event && typeof event.url === 'string'
+          ? event.url
+          : '';
+    if (!isAllowedNavigationUrl(navUrl, allowedDevOrigin)) {
       event.preventDefault();
-      openSafeExternalUrl(targetUrl);
+    }
+  });
+
+  mainWindow.webContents.on('will-redirect', (event, targetUrl, _isInPlace, isMainFrame) => {
+    const redirectUrl =
+      typeof targetUrl === 'string'
+        ? targetUrl
+        : event && typeof event.url === 'string'
+          ? event.url
+          : '';
+    const mainFrame =
+      typeof isMainFrame === 'boolean'
+        ? isMainFrame
+        : Boolean(event && event.isMainFrame);
+    if (!isAllowedNavigationUrl(redirectUrl, allowedDevOrigin)) {
+      event.preventDefault();
+      if (mainFrame) {
+        openSafeExternalUrl(redirectUrl);
+      }
     }
   });
 
@@ -1319,6 +1352,7 @@ function createMainWindow() {
     isShowingRecoveryDialog = false;
     windowStateRestored = false;
     rendererLoaded = false;
+    activeAllowedDevOrigin = '';
     mainWindow = null;
   });
 }
@@ -1496,6 +1530,9 @@ if (gotSingleInstanceLock) {
           );
           cb(isMain && ALLOWED_SESSION_PERMISSIONS.has(permission));
         });
+        session.defaultSession.setPermissionCheckHandler((_webContents, permission) =>
+          ALLOWED_SESSION_PERMISSIONS.has(permission)
+        );
       }
       registerAppProtocolHandler();
       registerIpcHandlers();

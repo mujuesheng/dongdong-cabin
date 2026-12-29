@@ -783,7 +783,7 @@ export function drawNb3ActionPose(
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta) return false;
 
-  const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) ? opts.scale : 1;
+  const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1;
   const offsetY = typeof opts.offsetY === 'number' && Number.isFinite(opts.offsetY) ? opts.offsetY : 0;
   const safeTimeMs =
     typeof opts.timeMs === 'number' && Number.isFinite(opts.timeMs) ? opts.timeMs : undefined;
@@ -932,7 +932,7 @@ export function drawNb3SleepingHead(
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta) return false;
 
-  const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) ? opts.scale : 1.0;
+  const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1.0;
   const tMs = typeof opts.timeMs === 'number' && Number.isFinite(opts.timeMs) ? opts.timeMs : 0;
   const breathe = Math.sin(tMs / 920) * 1.1;
   const facing = opts.facing ?? 'right';

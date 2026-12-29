@@ -297,7 +297,7 @@ export class PixelFxManager {
   private readonly maxActive: number;
 
   constructor(maxActive = 12) {
-    this.maxActive = Math.max(4, maxActive);
+    this.maxActive = Number.isFinite(maxActive) ? Math.max(4, Math.floor(maxActive)) : 12;
   }
 
   private getBuffer(w: number, h: number): PooledBuffer | null {

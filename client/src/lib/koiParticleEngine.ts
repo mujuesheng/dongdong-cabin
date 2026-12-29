@@ -390,7 +390,14 @@ export function updateKoiParticles(pool: KoiParticle[], dtSec: number): void {
   const dragPow = dt * 60;
   for (let i = pool.length - 1; i >= 0; i--) {
     const p = pool[i];
-    if (!Number.isFinite(p.life) || p.life <= 0) {
+    if (
+      !Number.isFinite(p.life) ||
+      p.life <= 0 ||
+      !Number.isFinite(p.x) ||
+      !Number.isFinite(p.y) ||
+      !Number.isFinite(p.vx) ||
+      !Number.isFinite(p.vy)
+    ) {
       pool.splice(i, 1);
       continue;
     }
@@ -399,12 +406,15 @@ export function updateKoiParticles(pool: KoiParticle[], dtSec: number): void {
       pool.splice(i, 1);
       continue;
     }
-    const d = Math.pow(p.drag, dragPow);
+    const safeDrag = Number.isFinite(p.drag) ? Math.max(0, Math.min(1, p.drag)) : 1;
+    const safeGravity = Number.isFinite(p.gravity) ? p.gravity : 0;
+    const safeVRot = Number.isFinite(p.vRot) ? p.vRot : 0;
+    const d = Math.pow(safeDrag, dragPow);
     p.vx *= d;
-    p.vy = p.vy * d + p.gravity * dt;
+    p.vy = p.vy * d + safeGravity * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    p.rot += p.vRot * dt;
+    p.rot = (Number.isFinite(p.rot) ? p.rot : 0) + safeVRot * dt;
   }
 }
 
@@ -427,6 +437,9 @@ export function renderKoiParticles(
     if (
       !Number.isFinite(p.x) ||
       !Number.isFinite(p.y) ||
+      !Number.isFinite(p.vx) ||
+      !Number.isFinite(p.vy) ||
+      !Number.isFinite(p.seed) ||
       !Number.isFinite(p.size) ||
       p.size <= 0 ||
       !Number.isFinite(p.rot) ||
@@ -437,6 +450,8 @@ export function renderKoiParticles(
     ) {
       continue;
     }
+    const safeColor = typeof p.color === 'string' ? p.color : '#ffffff';
+    const safeCoreColor = typeof p.coreColor === 'string' ? p.coreColor : '#ffffff';
     const t = Math.max(0, Math.min(1, p.life / p.maxLife)); // 1 -> 0
     const fade = t < 0.28 ? t / 0.28 : 1;
     const particleAlpha = baseAlpha * fade;
@@ -447,7 +462,7 @@ export function renderKoiParticles(
       const progress = 1 - t;
       const r = Math.max(3, p.size * (0.28 + progress * 1.15));
       ctx.globalAlpha = particleAlpha * 0.85;
-      ctx.strokeStyle = p.color;
+      ctx.strokeStyle = safeColor;
       ctx.lineWidth = Math.max(1.2, 3.2 * t);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -455,7 +470,7 @@ export function renderKoiParticles(
 
       // Razor inner echo ring
       ctx.globalAlpha = particleAlpha * 0.72;
-      ctx.strokeStyle = p.coreColor;
+      ctx.strokeStyle = safeCoreColor;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.arc(x, y, Math.max(2, r * 0.76), 0, Math.PI * 2);
@@ -463,7 +478,7 @@ export function renderKoiParticles(
 
       // 4 cardinal pixel diamond ticks along ring
       const tr = Math.round(r);
-      ctx.fillStyle = p.coreColor;
+      ctx.fillStyle = safeCoreColor;
       ctx.fillRect(x - tr - 1, y - 1, 2, 2);
       ctx.fillRect(x + tr - 1, y - 1, 2, 2);
       ctx.fillRect(x - 1, y - tr - 1, 2, 2);
@@ -477,53 +492,59 @@ export function renderKoiParticles(
       const len = Math.max(5, Math.min(20, p.size * 1.8 + spd * 0.045)) * (0.45 + 0.55 * t);
       const w = Math.max(1.5, p.size * 0.42 * t);
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ang);
-      ctx.globalAlpha = particleAlpha;
-      // Outer colored tapered diamond streak
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(len * 0.55, 0);
-      ctx.lineTo(0, -w);
-      ctx.lineTo(-len, 0);
-      ctx.lineTo(0, w);
-      ctx.closePath();
-      ctx.fill();
-      // Razor hot white core
-      ctx.fillStyle = p.coreColor;
-      ctx.beginPath();
-      ctx.moveTo(len * 0.35, 0);
-      ctx.lineTo(0, -w * 0.45);
-      ctx.lineTo(-len * 0.55, 0);
-      ctx.lineTo(0, w * 0.45);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.globalAlpha = particleAlpha;
+        // Outer colored tapered diamond streak
+        ctx.fillStyle = safeColor;
+        ctx.beginPath();
+        ctx.moveTo(len * 0.55, 0);
+        ctx.lineTo(0, -w);
+        ctx.lineTo(-len, 0);
+        ctx.lineTo(0, w);
+        ctx.closePath();
+        ctx.fill();
+        // Razor hot white core
+        ctx.fillStyle = safeCoreColor;
+        ctx.beginPath();
+        ctx.moveTo(len * 0.35, 0);
+        ctx.lineTo(0, -w * 0.45);
+        ctx.lineTo(-len * 0.55, 0);
+        ctx.lineTo(0, w * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
     if (p.kind === 'ember') {
       // Multi-stage cooling ember: white-gold -> tangerine -> crimson -> dark smoke!
       const col =
-        t > 0.72 ? '#fef08a' : t > 0.42 ? p.color : t > 0.18 ? '#dc2626' : '#64748b';
+        t > 0.72 ? '#fef08a' : t > 0.42 ? safeColor : t > 0.18 ? '#dc2626' : '#64748b';
       const s = Math.max(1.5, p.size * (0.45 + 0.55 * t));
       const ang = Math.atan2(p.vy, p.vx);
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ang);
-      ctx.globalAlpha = particleAlpha * 0.38;
-      ctx.fillStyle = col;
-      ctx.fillRect(-s * 1.6, -s * 0.8, s * 3, s * 1.6);
-      ctx.globalAlpha = particleAlpha;
-      ctx.fillStyle = shadeHex(col, -0.35);
-      ctx.fillRect(-s, -s * 0.65, s * 2, s * 1.3);
-      ctx.fillStyle = col;
-      ctx.fillRect(-s * 0.75, -s * 0.45, s * 1.5, s * 0.9);
-      if (t > 0.35) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-s * 0.25, -s * 0.25, Math.max(1, s * 0.6), Math.max(1, s * 0.5));
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.globalAlpha = particleAlpha * 0.38;
+        ctx.fillStyle = col;
+        ctx.fillRect(-s * 1.6, -s * 0.8, s * 3, s * 1.6);
+        ctx.globalAlpha = particleAlpha;
+        ctx.fillStyle = typeof col === 'string' ? shadeHex(col, -0.35) : '#64748b';
+        ctx.fillRect(-s, -s * 0.65, s * 2, s * 1.3);
+        ctx.fillStyle = col;
+        ctx.fillRect(-s * 0.75, -s * 0.45, s * 1.5, s * 0.9);
+        if (t > 0.35) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-s * 0.25, -s * 0.25, Math.max(1, s * 0.6), Math.max(1, s * 0.5));
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
       continue;
     }
 
@@ -531,83 +552,92 @@ export function renderKoiParticles(
       const ang = Math.atan2(p.vy, p.vx);
       const r = Math.max(2, p.size * (0.55 + 0.45 * t));
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ang);
-      ctx.globalAlpha = particleAlpha;
-      // Dark aqua rim + teardrop silhouette
-      ctx.fillStyle = shadeHex(p.color, -0.4);
-      ctx.beginPath();
-      ctx.moveTo(-r * 1.5, 0);
-      ctx.quadraticCurveTo(0, -r * 1.05, r, 0);
-      ctx.quadraticCurveTo(0, r * 1.05, -r * 1.5, 0);
-      ctx.fill();
-      // Bright translucent cyan body
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(-r * 1.1, 0);
-      ctx.quadraticCurveTo(0, -r * 0.72, r * 0.72, 0);
-      ctx.quadraticCurveTo(0, r * 0.72, -r * 1.1, 0);
-      ctx.fill();
-      // Curved koi-density white specular crescent
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, -Math.max(1, r * 0.42), Math.max(1.5, r * 0.55), Math.max(1, r * 0.26));
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.globalAlpha = particleAlpha;
+        // Dark aqua rim + teardrop silhouette
+        ctx.fillStyle = typeof p.color === 'string' ? shadeHex(p.color, -0.4) : '#0284c7';
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.5, 0);
+        ctx.quadraticCurveTo(0, -r * 1.05, r, 0);
+        ctx.quadraticCurveTo(0, r * 1.05, -r * 1.5, 0);
+        ctx.fill();
+        // Bright translucent cyan body
+        ctx.fillStyle = safeColor;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.1, 0);
+        ctx.quadraticCurveTo(0, -r * 0.72, r * 0.72, 0);
+        ctx.quadraticCurveTo(0, r * 0.72, -r * 1.1, 0);
+        ctx.fill();
+        // Curved koi-density white specular crescent
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, -Math.max(1, r * 0.42), Math.max(1.5, r * 0.55), Math.max(1, r * 0.26));
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
     if (p.kind === 'bubble') {
       const r = Math.max(2.5, p.size * (0.7 + 0.35 * (1 - t)));
       ctx.save();
-      ctx.translate(x, y);
-      const bubbleAlpha = particleAlpha * 0.85;
-      // Translucent soap fill
-      ctx.globalAlpha = bubbleAlpha * 0.2;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
-      // Thin iridescent rim
-      ctx.globalAlpha = bubbleAlpha;
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 1.15;
-      ctx.stroke();
-      // Upper-left specular window reflection + bottom-right rim catchlight
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(-r * 0.48), Math.round(-r * 0.48), Math.max(1.5, r * 0.36), Math.max(1.5, r * 0.3));
-      ctx.fillStyle = '#f5d0fe';
-      ctx.fillRect(Math.round(r * 0.25), Math.round(r * 0.28), 1.5, 1.5);
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        const bubbleAlpha = particleAlpha * 0.85;
+        // Translucent soap fill
+        ctx.globalAlpha = bubbleAlpha * 0.2;
+        ctx.fillStyle = safeColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        // Thin iridescent rim
+        ctx.globalAlpha = bubbleAlpha;
+        ctx.strokeStyle = safeColor;
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+        // Upper-left specular window reflection + bottom-right rim catchlight
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(-r * 0.48), Math.round(-r * 0.48), Math.max(1.5, r * 0.36), Math.max(1.5, r * 0.3));
+        ctx.fillStyle = '#f5d0fe';
+        ctx.fillRect(Math.round(r * 0.25), Math.round(r * 0.28), 1.5, 1.5);
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
     if (p.kind === 'crystalShard') {
       const r = Math.max(2.5, p.size * (0.55 + 0.45 * t));
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(p.rot);
-      ctx.globalAlpha = particleAlpha;
-      // Shaded right facet
-      ctx.fillStyle = shadeHex(p.color, -0.35);
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 1.25);
-      ctx.lineTo(r * 0.72, 0);
-      ctx.lineTo(0, r * 1.1);
-      ctx.lineTo(-r * 0.72, 0);
-      ctx.closePath();
-      ctx.fill();
-      // Lit left facet
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 1.05);
-      ctx.lineTo(-r * 0.52, 0);
-      ctx.lineTo(0, r * 0.85);
-      ctx.lineTo(r * 0.12, 0);
-      ctx.closePath();
-      ctx.fill();
-      // Razor specular ridge
-      ctx.fillStyle = p.coreColor;
-      ctx.fillRect(-1, -Math.round(r * 0.65), 1.5, Math.max(2, r * 0.7));
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = particleAlpha;
+        // Shaded right facet
+        ctx.fillStyle = typeof p.color === 'string' ? shadeHex(p.color, -0.35) : '#94a3b8';
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.25);
+        ctx.lineTo(r * 0.72, 0);
+        ctx.lineTo(0, r * 1.1);
+        ctx.lineTo(-r * 0.72, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Lit left facet
+        ctx.fillStyle = safeColor;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.05);
+        ctx.lineTo(-r * 0.52, 0);
+        ctx.lineTo(0, r * 0.85);
+        ctx.lineTo(r * 0.12, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Razor specular ridge
+        ctx.fillStyle = safeCoreColor;
+        ctx.fillRect(-1, -Math.round(r * 0.65), 1.5, Math.max(2, r * 0.7));
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
@@ -615,33 +645,36 @@ export function renderKoiParticles(
       const pulse = 0.75 + 0.25 * Math.sin(safeNowMs * 0.02 + p.seed);
       const r = Math.max(2.5, p.size * pulse * (0.45 + 0.55 * t));
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(p.rot * 0.35);
-      // Soft halo disc
-      ctx.globalAlpha = particleAlpha * 0.22;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
-      ctx.fill();
-      // 4-point diamond star
-      ctx.globalAlpha = particleAlpha;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 1.35);
-      ctx.lineTo(r * 0.3, -r * 0.3);
-      ctx.lineTo(r * 1.35, 0);
-      ctx.lineTo(r * 0.3, r * 0.3);
-      ctx.lineTo(0, r * 1.35);
-      ctx.lineTo(-r * 0.3, r * 0.3);
-      ctx.lineTo(-r * 1.35, 0);
-      ctx.lineTo(-r * 0.3, -r * 0.3);
-      ctx.closePath();
-      ctx.fill();
-      // Bright white center cross
-      ctx.fillStyle = p.coreColor;
-      ctx.fillRect(-r * 0.5, -0.75, r, 1.5);
-      ctx.fillRect(-0.75, -r * 0.5, 1.5, r);
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(p.rot * 0.35);
+        // Soft halo disc
+        ctx.globalAlpha = particleAlpha * 0.22;
+        ctx.fillStyle = safeColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+        // 4-point diamond star
+        ctx.globalAlpha = particleAlpha;
+        ctx.fillStyle = safeColor;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.35);
+        ctx.lineTo(r * 0.3, -r * 0.3);
+        ctx.lineTo(r * 1.35, 0);
+        ctx.lineTo(r * 0.3, r * 0.3);
+        ctx.lineTo(0, r * 1.35);
+        ctx.lineTo(-r * 0.3, r * 0.3);
+        ctx.lineTo(-r * 1.35, 0);
+        ctx.lineTo(-r * 0.3, -r * 0.3);
+        ctx.closePath();
+        ctx.fill();
+        // Bright white center cross
+        ctx.fillStyle = safeCoreColor;
+        ctx.fillRect(-r * 0.5, -0.75, r, 1.5);
+        ctx.fillRect(-0.75, -r * 0.5, 1.5, r);
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
@@ -649,54 +682,60 @@ export function renderKoiParticles(
       const flip = 0.45 + 0.55 * Math.abs(Math.cos(p.rot * 0.8 + p.seed));
       const r = Math.max(2.5, p.size * (0.65 + 0.35 * t));
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(p.rot);
-      ctx.scale(1, flip);
-      ctx.globalAlpha = particleAlpha;
-      // Notched sakura petal silhouette
-      ctx.fillStyle = shadeHex(p.color, -0.25);
-      ctx.fillRect(-r, -r * 0.55, r * 2, r * 1.1);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-r * 0.82, -r * 0.42, r * 1.55, r * 0.84);
-      ctx.fillStyle = '#fff1f2';
-      ctx.fillRect(-r * 0.5, -r * 0.25, r * 0.75, r * 0.45);
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(p.rot);
+        ctx.scale(1, flip);
+        ctx.globalAlpha = particleAlpha;
+        // Notched sakura petal silhouette
+        ctx.fillStyle = typeof p.color === 'string' ? shadeHex(p.color, -0.25) : '#f472b6';
+        ctx.fillRect(-r, -r * 0.55, r * 2, r * 1.1);
+        ctx.fillStyle = safeColor;
+        ctx.fillRect(-r * 0.82, -r * 0.42, r * 1.55, r * 0.84);
+        ctx.fillStyle = '#fff1f2';
+        ctx.fillRect(-r * 0.5, -r * 0.25, r * 0.75, r * 0.45);
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
     if (p.kind === 'pawPrint') {
       const s = Math.max(3, p.size * (0.6 + 0.4 * t));
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(p.rot);
-      const pawAlpha = particleAlpha * 0.92;
-      // Soft halo behind paw
-      ctx.globalAlpha = pawAlpha * 0.19;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
-      ctx.fill();
-      // Main palm pad + 4 sculpted toe beans
-      ctx.globalAlpha = pawAlpha;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.ellipse(0, s * 0.22, s * 0.46, s * 0.34, 0, 0, Math.PI * 2);
-      ctx.fill();
-      const toes: ReadonlyArray<[number, number]> = [
-        [-0.5, -0.14],
-        [-0.18, -0.38],
-        [0.18, -0.38],
-        [0.5, -0.14],
-      ];
-      for (const [tx, ty] of toes) {
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(p.rot);
+        const pawAlpha = particleAlpha * 0.92;
+        // Soft halo behind paw
+        ctx.globalAlpha = pawAlpha * 0.19;
+        ctx.fillStyle = safeColor;
         ctx.beginPath();
-        ctx.arc(tx * s, ty * s, s * 0.18, 0, Math.PI * 2);
+        ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
         ctx.fill();
+        // Main palm pad + 4 sculpted toe beans
+        ctx.globalAlpha = pawAlpha;
+        ctx.fillStyle = safeColor;
+        ctx.beginPath();
+        ctx.ellipse(0, s * 0.22, s * 0.46, s * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const toes: ReadonlyArray<[number, number]> = [
+          [-0.5, -0.14],
+          [-0.18, -0.38],
+          [0.18, -0.38],
+          [0.5, -0.14],
+        ];
+        for (const [tx, ty] of toes) {
+          ctx.beginPath();
+          ctx.arc(tx * s, ty * s, s * 0.18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Cream inner bean highlights
+        ctx.fillStyle = safeCoreColor;
+        ctx.fillRect(-s * 0.16, s * 0.1, s * 0.32, s * 0.18);
+      } finally {
+        ctx.restore();
       }
-      // Cream inner bean highlights
-      ctx.fillStyle = p.coreColor;
-      ctx.fillRect(-s * 0.16, s * 0.1, s * 0.32, s * 0.18);
-      ctx.restore();
       continue;
     }
 
@@ -705,14 +744,18 @@ export function renderKoiParticles(
       const w = Math.max(3, p.size * 1.35);
       const h = Math.max(1.5, p.size * 0.55 * (0.3 + 0.7 * Math.abs(twist)));
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(p.rot);
-      ctx.globalAlpha = particleAlpha;
-      ctx.fillStyle = twist >= 0 ? p.color : shadeHex(p.color, -0.28);
-      ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-w * 0.2, -h * 0.5, w * 0.28, Math.max(1, h * 0.45));
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = particleAlpha;
+        ctx.fillStyle =
+          twist >= 0 ? safeColor : typeof p.color === 'string' ? shadeHex(p.color, -0.28) : '#94a3b8';
+        ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-w * 0.2, -h * 0.5, w * 0.28, Math.max(1, h * 0.45));
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
@@ -720,21 +763,24 @@ export function renderKoiParticles(
       const spinX = Math.max(0.25, Math.abs(Math.cos(safeNowMs * 0.014 + p.seed)));
       const r = Math.max(3, p.size * 0.75);
       ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(spinX, 1);
-      ctx.globalAlpha = particleAlpha;
-      // Rim + bright gold face + inner shine
-      ctx.fillStyle = '#92400e';
-      ctx.beginPath();
-      ctx.arc(0, 0, r + 0.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(-r * 0.45, -r * 0.5, r * 0.4, r);
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.scale(spinX, 1);
+        ctx.globalAlpha = particleAlpha;
+        // Rim + bright gold face + inner shine
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-r * 0.45, -r * 0.5, r * 0.4, r);
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
 
@@ -742,21 +788,24 @@ export function renderKoiParticles(
       const len = Math.max(6, p.size * 1.9);
       const zig = Math.sin(safeNowMs * 0.06 + p.seed) * 4.5;
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(p.rot);
-      ctx.globalAlpha = particleAlpha;
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(-len * 0.5, 0);
-      ctx.lineTo(-len * 0.12, zig);
-      ctx.lineTo(len * 0.18, -zig * 0.85);
-      ctx.lineTo(len * 0.5, 0);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = particleAlpha;
+        ctx.strokeStyle = safeColor;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-len * 0.5, 0);
+        ctx.lineTo(-len * 0.12, zig);
+        ctx.lineTo(len * 0.18, -zig * 0.85);
+        ctx.lineTo(len * 0.5, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       continue;
     }
   }

@@ -111,6 +111,25 @@ function findReferencingNoteForAsset(assetId, excludeNoteId = null) {
   return null;
 }
 
+function resolveSafeUnlinkPath(storedName) {
+  if (
+    typeof storedName !== 'string' ||
+    !storedName ||
+    storedName === '.' ||
+    storedName === '..' ||
+    path.basename(storedName) !== storedName
+  ) {
+    return null;
+  }
+  const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+  const candidate = path.resolve(resolvedUploadsDir, storedName);
+  const rel = path.relative(resolvedUploadsDir, candidate);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    return null;
+  }
+  return candidate;
+}
+
 function reconcileDetachedInlineAsset(asset, excludeNoteId, filesToUnlink) {
   const otherNoteRef = findReferencingNoteForAsset(asset.id, excludeNoteId);
   if (otherNoteRef) {
@@ -141,24 +160,34 @@ function reconcileDetachedInlineAsset(asset, excludeNoteId, filesToUnlink) {
       .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
       .get(asset.stored_name);
     if (!sharedRef) {
-      filesToUnlink.push(path.join(UPLOADS_DIR, path.basename(asset.stored_name)));
+      const safePath = resolveSafeUnlinkPath(asset.stored_name);
+      if (safePath) {
+        filesToUnlink.push(safePath);
+      }
     }
   }
 }
 
 function unlinkOrphanedFiles(filePaths) {
-  for (const filePath of filePaths) {
+  const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+  for (const filePath of filePaths || []) {
+    if (typeof filePath !== 'string' || !filePath) continue;
+    const resolved = path.resolve(filePath);
+    const rel = path.relative(resolvedUploadsDir, resolved);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
     try {
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+      const st = fs.lstatSync(resolved);
+      if (st.isFile() || st.isSymbolicLink()) {
+        fs.unlinkSync(resolved);
       }
     } catch {
-      // Ignore unlink race
+      // Ignore missing file or unlink race
     }
   }
 }
 
 function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = false) {
+  const filesToUnlink = [];
   const isPublicFlag = isPublished ? 1 : 0;
   const referencedIds = extractInlineResourceIds(content);
   const referencedSet = new Set(referencedIds);
@@ -166,6 +195,20 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
     const bindStmt = db.prepare(
       'UPDATE resources SET note_id = ?, is_public = ? WHERE id = ? AND is_inline_asset = 1 AND note_id IS NULL AND NOT EXISTS (SELECT 1 FROM games g WHERE g.screenshot_resource_id = resources.id)'
     );
+    const promoteStmt = isPublished
+      ? db.prepare(`
+          UPDATE resources
+          SET note_id = ?, is_public = 1
+          WHERE id = ?
+            AND is_inline_asset = 1
+            AND note_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM notes n WHERE n.id = resources.note_id AND n.is_published = 0)
+            AND (
+              NOT EXISTS (SELECT 1 FROM games g WHERE g.screenshot_resource_id = resources.id)
+              OR EXISTS (SELECT 1 FROM games g WHERE g.screenshot_resource_id = resources.id AND g.is_public = 1)
+            )
+        `)
+      : null;
     for (const resId of referencedIds) {
       let effectivePublic = isPublicFlag;
       if (effectivePublic === 0) {
@@ -175,6 +218,9 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
         }
       }
       bindStmt.run(noteId, effectivePublic, resId);
+      if (promoteStmt) {
+        promoteStmt.run(noteId, resId);
+      }
     }
   }
   if (syncExisting) {
@@ -183,7 +229,6 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
       .all(noteId);
 
     const syncPublicStmt = db.prepare('UPDATE resources SET is_public = ? WHERE id = ?');
-    const filesToUnlink = [];
 
     for (const asset of existingAssets) {
       if (referencedSet.has(asset.id)) {
@@ -200,9 +245,8 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
 
       reconcileDetachedInlineAsset(asset, noteId, filesToUnlink);
     }
-
-    unlinkOrphanedFiles(filesToUnlink);
   }
+  return filesToUnlink;
 }
 
 router.get('/tags', (req, res) => {
@@ -316,7 +360,11 @@ router.get('/:id', (req, res) => {
     return res.status(404).json({ error: '笔记不存在或暂未公开' });
   }
 
-  if (!noView) {
+  if (!row.is_published || isAdmin) {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
+
+  if (!noView && req.method !== 'HEAD') {
     db.prepare('UPDATE notes SET views = views + 1 WHERE id = ?').run(id);
     row.views += 1;
   }
@@ -365,7 +413,13 @@ router.get('/:id/download', (req, res) => {
     return res.status(404).json({ error: '笔记不存在或暂未公开' });
   }
 
-  db.prepare('UPDATE notes SET downloads = downloads + 1 WHERE id = ?').run(id);
+  if (!row.is_published || isAdmin) {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
+
+  if (req.method !== 'HEAD') {
+    db.prepare('UPDATE notes SET downloads = downloads + 1 WHERE id = ?').run(id);
+  }
 
   const tags = parseTags(row.tags);
   const metaHeader = [
@@ -421,9 +475,11 @@ router.post('/', requireAdmin, (req, res) => {
     return res.status(400).json({ error: '关联的分类不存在' });
   }
 
-  let result;
+  let createdNoteId;
+  let filesToUnlink = [];
+  db.exec('BEGIN IMMEDIATE');
   try {
-    result = db
+    const result = db
       .prepare(`
         INSERT INTO notes (title, summary, content, category_id, tags, is_published, is_pinned)
         VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -437,15 +493,23 @@ router.post('/', requireAdmin, (req, res) => {
         is_published ? 1 : 0,
         is_pinned ? 1 : 0
       );
+
+    createdNoteId = Number(result.lastInsertRowid);
+    filesToUnlink = bindAndSyncInlineAssets(createdNoteId, content, Boolean(is_published), false);
+    db.exec('COMMIT');
   } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
     if (isForeignKeyError(err)) {
       return res.status(400).json({ error: '关联的分类不存在' });
     }
     throw err;
   }
 
-  const createdNoteId = Number(result.lastInsertRowid);
-  bindAndSyncInlineAssets(createdNoteId, content, Boolean(is_published), false);
+  unlinkOrphanedFiles(filesToUnlink);
 
   const created = db
     .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')
@@ -459,43 +523,50 @@ router.put('/:id', requireAdmin, (req, res) => {
   if (!id) {
     return res.status(400).json({ error: '无效的笔记编号' });
   }
-  const existing = db.prepare('SELECT * FROM notes WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: '笔记不存在' });
-  }
 
   const body = req.body || {};
-  const title = body.title ?? existing.title;
-  const summary = body.summary ?? existing.summary ?? '';
-  const content = body.content ?? existing.content ?? '';
-  const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
-  const tags = body.tags ?? parseTags(existing.tags);
-  const is_published = parseBooleanFlag(body.is_published, Boolean(existing.is_published));
-  const is_pinned = parseBooleanFlag(body.is_pinned, Boolean(existing.is_pinned));
-
-  if (typeof title !== 'string' || !title.trim()) {
-    return res.status(400).json({ error: '笔记标题不能为空' });
-  }
-  if (typeof summary !== 'string' || typeof content !== 'string') {
-    return res.status(400).json({ error: '笔记内容格式无效' });
-  }
-
-  const normalizedTags = normalizeTagsInput(tags);
-  const autoSummary =
-    summary.trim() ||
-    content
-      .replace(/```[\s\S]*?```/g, '')
-      .replace(/[#>*`!\[\]()_-]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 140);
-
-  const categoryParsed = parseOptionalPositiveId(category_id);
-  if (!categoryParsed.valid) {
-    return res.status(400).json({ error: '关联的分类不存在' });
-  }
-
+  let filesToUnlink = [];
+  db.exec('BEGIN IMMEDIATE');
   try {
+    const existing = db.prepare('SELECT * FROM notes WHERE id = ?').get(id);
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '笔记不存在' });
+    }
+
+    const title = body.title ?? existing.title;
+    const summary = body.summary ?? existing.summary ?? '';
+    const content = body.content ?? existing.content ?? '';
+    const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
+    const tags = body.tags ?? parseTags(existing.tags);
+    const is_published = parseBooleanFlag(body.is_published, Boolean(existing.is_published));
+    const is_pinned = parseBooleanFlag(body.is_pinned, Boolean(existing.is_pinned));
+
+    if (typeof title !== 'string' || !title.trim()) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '笔记标题不能为空' });
+    }
+    if (typeof summary !== 'string' || typeof content !== 'string') {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '笔记内容格式无效' });
+    }
+
+    const normalizedTags = normalizeTagsInput(tags);
+    const autoSummary =
+      summary.trim() ||
+      content
+        .replace(/```[\s\S]*?```/g, '')
+        .replace(/[#>*`!\[\]()_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 140);
+
+    const categoryParsed = parseOptionalPositiveId(category_id);
+    if (!categoryParsed.valid) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '关联的分类不存在' });
+    }
+
     db.prepare(`
       UPDATE notes
       SET
@@ -518,21 +589,29 @@ router.put('/:id', requireAdmin, (req, res) => {
       is_pinned ? 1 : 0,
       id
     );
+
+    if (Boolean(is_published) !== Boolean(existing.is_published)) {
+      db.prepare('UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 0').run(
+        is_published ? 1 : 0,
+        id
+      );
+    }
+
+    filesToUnlink = bindAndSyncInlineAssets(id, content, Boolean(is_published), true);
+    db.exec('COMMIT');
   } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
     if (isForeignKeyError(err)) {
       return res.status(400).json({ error: '关联的分类不存在' });
     }
     throw err;
   }
 
-  if (Boolean(is_published) !== Boolean(existing.is_published)) {
-    db.prepare('UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 0').run(
-      is_published ? 1 : 0,
-      id
-    );
-  }
-
-  bindAndSyncInlineAssets(id, content, Boolean(is_published), true);
+  unlinkOrphanedFiles(filesToUnlink);
 
   const updated = db
     .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')
@@ -548,7 +627,7 @@ router.delete('/:id', requireAdmin, (req, res) => {
   }
 
   const filesToUnlink = [];
-  db.exec('BEGIN');
+  db.exec('BEGIN IMMEDIATE');
   try {
     const existing = db.prepare('SELECT id, is_published FROM notes WHERE id = ?').get(id);
     if (!existing) {

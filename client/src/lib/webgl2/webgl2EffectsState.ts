@@ -178,6 +178,17 @@ export function setWebGL2ManualTransition(
   });
 }
 
+function sanitizeRgb01(
+  rgb: [number, number, number] | undefined,
+  fallback: [number, number, number]
+): [number, number, number] {
+  if (!rgb) return [fallback[0], fallback[1], fallback[2]];
+  const r = Number.isFinite(rgb[0]) ? Math.max(0, Math.min(1, rgb[0])) : fallback[0];
+  const g = Number.isFinite(rgb[1]) ? Math.max(0, Math.min(1, rgb[1])) : fallback[1];
+  const b = Number.isFinite(rgb[2]) ? Math.max(0, Math.min(1, rgb[2])) : fallback[2];
+  return [r, g, b];
+}
+
 /**
  * Set a palette-preserving 3-stop LutLight2D color ramp for a specific canvas (e.g., dungeon biome).
  */
@@ -191,7 +202,9 @@ export function setWebGL2LutOverride(
     return;
   }
   lutOverrides.set(canvas, {
-    ...lut,
+    shadow: sanitizeRgb01(lut.shadow, EMPTY_LUT.shadow),
+    mid: sanitizeRgb01(lut.mid, EMPTY_LUT.mid),
+    highlight: sanitizeRgb01(lut.highlight, EMPTY_LUT.highlight),
     strength: Math.max(0, Math.min(1, lut.strength)),
   });
 }

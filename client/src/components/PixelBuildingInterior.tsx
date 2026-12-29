@@ -239,6 +239,7 @@ export function PixelBuildingInterior({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsInteriorCameraSnapRef = useRef<boolean>(true);
+  const wasScrollableRef = useRef(false);
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: false,
@@ -572,6 +573,8 @@ export function PixelBuildingInterior({
       } catch {
         el.scrollLeft = clamped;
       }
+      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      wasScrollableRef.current = true;
     }
     syncInteriorViewport();
   }, [syncInteriorViewport]);
@@ -592,11 +595,10 @@ export function PixelBuildingInterior({
   useEffect(() => {
     const scrollEl = stageScrollRef.current;
     const syncViewport = () => {
-      if (
-        needsInteriorCameraSnapRef.current &&
-        scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth + 2
-      ) {
+      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const becameScrollable = isScrollable && !wasScrollableRef.current;
+      wasScrollableRef.current = isScrollable;
+      if (isScrollable && (needsInteriorCameraSnapRef.current || becameScrollable)) {
         centerCameraOnPlayer();
         needsInteriorCameraSnapRef.current = false;
         return;
@@ -604,7 +606,9 @@ export function PixelBuildingInterior({
       syncInteriorViewport();
     };
     const cancelPendingSnap = () => {
-      needsInteriorCameraSnapRef.current = false;
+      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        needsInteriorCameraSnapRef.current = false;
+      }
     };
     syncViewport();
     let ro: ResizeObserver | null = null;
@@ -1906,9 +1910,9 @@ export function PixelBuildingInterior({
       }
 
       if (av.moving) {
-        needsInteriorCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
         if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+          needsInteriorCameraSnapRef.current = false;
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -1929,7 +1933,10 @@ export function PixelBuildingInterior({
         const curScrollW = stageEl.scrollWidth;
         const curClientW = stageEl.clientWidth;
         const curScrollL = stageEl.scrollLeft;
-        if (needsInteriorCameraSnapRef.current && curScrollW > curClientW + 2) {
+        const isScrollable = curScrollW > curClientW + 2;
+        const becameScrollable = isScrollable && !wasScrollableRef.current;
+        wasScrollableRef.current = isScrollable;
+        if (isScrollable && (needsInteriorCameraSnapRef.current || becameScrollable)) {
           centerCameraOnPlayerRef.current();
           needsInteriorCameraSnapRef.current = false;
           m.scrollW = stageEl.scrollWidth;

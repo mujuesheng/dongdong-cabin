@@ -1974,6 +1974,7 @@ export function PixelOutdoorWorld({
   const yardCharmTimerRef = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsZoneCameraSnapRef = useRef(true);
+  const wasScrollableRef = useRef(false);
   const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
@@ -2048,6 +2049,8 @@ export function PixelOutdoorWorld({
       } catch {
         el.scrollLeft = clamped;
       }
+      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      wasScrollableRef.current = true;
     }
     refreshStageSvgRect();
     syncVisWorldX(el);
@@ -2107,7 +2110,10 @@ export function PixelOutdoorWorld({
     const svgEl = stageSvgRef.current;
     const scrollEl = stageScrollRef.current;
     const syncRect = () => {
-      if (needsZoneCameraSnapRef.current && scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const becameScrollable = isScrollable && !wasScrollableRef.current;
+      wasScrollableRef.current = isScrollable;
+      if (isScrollable && (needsZoneCameraSnapRef.current || becameScrollable)) {
         centerCameraOnPlayerRef.current();
         needsZoneCameraSnapRef.current = false;
         return;
@@ -2120,7 +2126,9 @@ export function PixelOutdoorWorld({
       syncVisWorldX(scrollEl);
     };
     const cancelPendingSnap = () => {
-      needsZoneCameraSnapRef.current = false;
+      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        needsZoneCameraSnapRef.current = false;
+      }
     };
     syncRect();
     let ro: ResizeObserver | null = null;
@@ -3603,9 +3611,9 @@ export function PixelOutdoorWorld({
       }
 
       if (av.moving) {
-        needsZoneCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
         if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+          needsZoneCameraSnapRef.current = false;
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -3628,7 +3636,10 @@ export function PixelOutdoorWorld({
         const curScrollW = stageElForMetrics.scrollWidth;
         const curClientW = stageElForMetrics.clientWidth;
         const curScrollL = stageElForMetrics.scrollLeft;
-        if (needsZoneCameraSnapRef.current && curScrollW > curClientW + 2) {
+        const isScrollable = curScrollW > curClientW + 2;
+        const becameScrollable = isScrollable && !wasScrollableRef.current;
+        wasScrollableRef.current = isScrollable;
+        if (isScrollable && (needsZoneCameraSnapRef.current || becameScrollable)) {
           centerCameraOnPlayerRef.current();
           needsZoneCameraSnapRef.current = false;
           m.scrollW = stageElForMetrics.scrollWidth;

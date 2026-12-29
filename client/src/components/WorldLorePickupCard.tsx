@@ -54,13 +54,6 @@ function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
     }
     return true;
   });
-  if (
-    dialogs.some(
-      (other) => other !== ownDialog && other.getAttribute('aria-modal') === 'true',
-    )
-  ) {
-    return false;
-  }
   const ownIdx = dialogs.indexOf(ownDialog);
   if (ownIdx < 0) return true;
   const ownChain = getDialogZChain(ownDialog);
@@ -191,7 +184,7 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
       data-gamepad-owned="true"
       className="safe-modal-pad fixed inset-0 z-[46] flex items-center justify-center bg-[#090604]/42"
       role="dialog"
-      aria-modal="false"
+      aria-modal="true"
       aria-label={`拾取奇闻残卷：${egg.title}`}
       onMouseDown={(e) => {
         backdropDownRef.current = e.target === e.currentTarget && e.button === 0;
@@ -231,7 +224,7 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
               soundEngine.playClick();
               onClose();
             }}
-            className="px-close !h-6 !w-6"
+            className="px-close !h-6 !w-6 !min-h-6 !min-w-6"
             aria-label="收起残卷"
           >
             <X className="h-3.5 w-3.5" />

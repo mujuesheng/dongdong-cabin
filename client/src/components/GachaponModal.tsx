@@ -123,7 +123,7 @@ function PixelGachaponMachine({
         width="144"
         height="184"
         viewBox="0 0 190 244"
-        className={`pixel-art overflow-visible drop-shadow-[0_5px_0_rgba(40,20,8,0.35)] [@media(max-height:480px)_and_(min-width:640px)]:h-[116px] [@media(max-height:480px)_and_(min-width:640px)]:w-[92px] ${
+        className={`pixel-art overflow-visible drop-shadow-[0_5px_0_rgba(40,20,8,0.35)] [@media(max-height:480px)_and_(min-width:640px)]:h-[84px] [@media(max-height:480px)_and_(min-width:640px)]:w-[66px] ${
           isSpinning ? 'gacha-machine-shake' : ''
         }`}
         aria-hidden="true"
@@ -772,12 +772,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         </div>
 
         {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-1.5">
           {/* Top Stage: Pixel Machine + Prize Reveal */}
           <div className="grid grid-cols-1 gap-2.5 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[236px_1fr] lg:grid-cols-[252px_1fr]">
             {/* Left: Illustrated Pixel Gachapon Machine & Spin Buttons */}
-            <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-2.5 text-amber-50">
-              <div className="px-badge mb-0.5 border-[#2a170b] bg-[#4a1013] text-[#fde59c]">
+            <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-2.5 text-amber-50 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
+              <div className="px-badge mb-0.5 border-[#2a170b] bg-[#4a1013] text-[#fde59c] [@media(max-height:480px)_and_(min-width:640px)]:mb-0 [@media(max-height:480px)_and_(min-width:640px)]:py-0 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px]">
                 <PixelUiIcon name="sparkle" size={12} />
                 <span>夜市限定 · 100% 有奖</span>
               </div>
@@ -789,40 +789,42 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
               />
 
               {/* Spin Controls */}
-              <div className="mt-2 w-full space-y-1.5">
-                <button
-                  type="button"
-                  disabled={isSpinning || coins < SINGLE_COST}
-                  onClick={() => triggerSpin('single')}
-                  className={`px-btn w-full py-2 text-sm ${
-                    isSpinning || coins < SINGLE_COST ? 'cursor-not-allowed opacity-55' : ''
-                  }`}
-                >
-                  <PixelUiIcon name={isSpinning ? 'clock' : 'coin'} size={15} />
-                  <span>{isSpinning ? '扭蛋滚动中...' : '扭一次 (15 币)'}</span>
-                </button>
+              <div className="mt-2 w-full space-y-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mt-1 [@media(max-height:480px)_and_(min-width:640px)]:space-y-1">
+                <div className="space-y-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:space-y-0">
+                  <button
+                    type="button"
+                    disabled={isSpinning || coins < SINGLE_COST}
+                    onClick={() => triggerSpin('single')}
+                    className={`px-btn w-full py-2 text-sm [@media(max-height:480px)_and_(min-width:640px)]:!px-1 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[10.5px] ${
+                      isSpinning || coins < SINGLE_COST ? 'cursor-not-allowed opacity-55' : ''
+                    }`}
+                  >
+                    <PixelUiIcon name={isSpinning ? 'clock' : 'coin'} size={15} className="[@media(max-height:480px)_and_(min-width:640px)]:h-3 [@media(max-height:480px)_and_(min-width:640px)]:w-3" />
+                    <span className="truncate">{isSpinning ? '扭蛋滚动中...' : '扭一次 (15 币)'}</span>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={isSpinning || coins < MULTI_COST}
-                  onClick={() => triggerSpin('multi')}
-                  className={`px-btn px-btn-accent w-full py-2 text-sm ${
-                    isSpinning || coins < MULTI_COST ? 'cursor-not-allowed opacity-55' : ''
-                  }`}
-                >
-                  <PixelUiIcon name="sparkle" size={15} />
-                  <span>五连抽 (70 币)</span>
-                  <span className="px-badge text-[10px]">省 5</span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={isSpinning || coins < MULTI_COST}
+                    onClick={() => triggerSpin('multi')}
+                    className={`px-btn px-btn-accent w-full py-2 text-sm [@media(max-height:480px)_and_(min-width:640px)]:!px-1 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[10.5px] ${
+                      isSpinning || coins < MULTI_COST ? 'cursor-not-allowed opacity-55' : ''
+                    }`}
+                  >
+                    <PixelUiIcon name="sparkle" size={15} className="[@media(max-height:480px)_and_(min-width:640px)]:h-3 [@media(max-height:480px)_and_(min-width:640px)]:w-3" />
+                    <span className="truncate">五连抽 (70 币)</span>
+                    <span className="px-badge text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:hidden">省 5</span>
+                  </button>
+                </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 pt-0.5 text-[10px] font-semibold text-amber-200/85">
+                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 pt-0.5 text-[10px] font-semibold text-amber-200/85 [@media(max-height:480px)_and_(min-width:640px)]:pt-0 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
                   <span className="whitespace-nowrap">概率：</span>
                   <span className="whitespace-nowrap">普通 52%</span>
                   <span className="whitespace-nowrap">稀有 30%</span>
                   <span className="whitespace-nowrap">史诗 14%</span>
                   <span className="whitespace-nowrap">传说 4%</span>
                 </div>
-                <div className="border-2 border-[#593318] bg-[#241019] px-2 py-1 text-center text-[10px] font-black text-[#fde68a]">
+                <div className="border-2 border-[#593318] bg-[#241019] px-2 py-1 text-center text-[10px] font-black text-[#fde68a] [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
                   {allEpicPlusOwned
                     ? '史诗+已集齐'
                     : `史诗保底 ${meta.gachaPityEpic}/${GACHA_PITY_EPIC_THRESHOLD}`}{' '}
@@ -831,7 +833,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     ? '传说已集齐'
                     : `传说保底 ${meta.gachaPityLegendary}/${GACHA_PITY_LEGENDARY_THRESHOLD}`}
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-amber-100/75">
+                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-amber-100/75 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
                   <span className="whitespace-nowrap">重复返币：</span>
                   <span className="whitespace-nowrap">普通 +3</span>
                   <span className="whitespace-nowrap">稀有 +5</span>
@@ -842,7 +844,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             </div>
 
             {/* Right: Prize Reveal Showcase */}
-            <div className="px-card flex min-w-0 flex-col justify-between p-4">
+            <div className="px-card flex min-w-0 flex-col justify-between p-4 [@media(max-height:480px)_and_(min-width:640px)]:p-2.5">
               {lowCoinNotice && (
                 <div className="mb-3 flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[#fde68a] px-3 py-2 text-xs font-black text-[#3b210e]">
                   <PixelUiIcon name="warning" size={14} />
@@ -1081,7 +1083,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 </div>
               ) : (
                 /* Idle Welcome Showcase */
-                <div className="flex flex-1 flex-col justify-between gap-3">
+                <div className="flex flex-1 flex-col justify-between gap-3 [@media(max-height:480px)_and_(min-width:640px)]:gap-2">
                   <div>
                     <div className="flex items-center gap-2 text-sm font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="star" size={16} />
@@ -1092,14 +1094,14 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-2">
                     {GACHA_ITEMS.filter((g) => g.rarity === 'legendary').map((leg) => {
                       const rm = TOWN_RARITY_META[leg.rarity];
                       const owned = (meta.gachaOwned[leg.id] ?? 0) > 0;
                       return (
                         <div
                           key={leg.id}
-                          className="flex items-center gap-3 border-2 p-3"
+                          className="flex items-center gap-3 border-2 p-3 [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:p-2"
                           style={{
                             borderColor: rm.borderColor,
                             background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
@@ -1129,7 +1131,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     })}
                   </div>
 
-                  <div className="flex items-start gap-2 border-2 border-[var(--px-card-border)] bg-[#fff5dc] px-3 py-2 text-[11px] font-semibold text-[var(--px-muted)]">
+                  <div className="flex items-start gap-2 border-2 border-[var(--px-card-border)] bg-[#fff5dc] px-3 py-2 text-[11px] font-semibold text-[var(--px-muted)] [@media(max-height:480px)_and_(min-width:640px)]:px-2.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1.5">
                     <PixelUiIcon name="guide" size={14} className="mt-0.5" />
                     <span>
                       蜜罐币不足？可以去 <strong>绒溪鱼塘垂钓</strong>、<strong>像素农场收获</strong>、

@@ -4548,7 +4548,7 @@ export function WorldMapModal({
   return (
     <div
       data-px-theme="atlas"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/72"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/72 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -4576,7 +4576,7 @@ export function WorldMapModal({
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleModalKeyDown}
-        className="px-modal group flex max-h-full flex-col outline-none [@media(max-height:720px)]:overflow-y-auto"
+        className="px-modal group flex max-h-full flex-col overflow-hidden outline-none sm:h-[min(100%,calc(100vw*470/900+156px),720px)] [@media(max-height:480px)]:h-full"
         style={{
           width: `min(100%, 1120px, max(min(100%, 720px), calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px)))`,
         }}
@@ -4768,14 +4768,10 @@ export function WorldMapModal({
           )}
           <div
             ref={mapScrollRef}
-            className="touch-pan-x-smooth flex h-full w-full items-center justify-start overflow-x-auto overflow-y-hidden sm:justify-center"
+            className="touch-pan-x-smooth flex h-full w-full items-center justify-start overflow-x-auto overflow-y-hidden sm:[container-type:size] sm:justify-center sm:overflow-hidden [@media(max-height:480px)]:[container-type:size] [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:overflow-hidden"
           >
             <div
-              className="px-fs-expand relative mx-0 max-h-full min-w-[640px] shrink-0 overflow-hidden bg-[#2d1c11] sm:mx-auto sm:min-w-0"
-              style={{
-                aspectRatio: '900 / 470',
-                width: 'min(100%, calc((100dvh - 128px) * 900 / 470))',
-              }}
+              className="px-fs-expand relative mx-0 aspect-[900/470] max-h-full min-w-[640px] shrink-0 overflow-hidden bg-[#2d1c11] sm:mx-auto sm:aspect-auto sm:h-[min(100cqh,calc(100cqw*470/900))] sm:w-[min(100cqw,calc(100cqh*900/470))] sm:min-w-0 [@media(max-height:480px)]:mx-auto [@media(max-height:480px)]:aspect-auto [@media(max-height:480px)]:h-[min(100cqh,calc(100cqw*470/900))] [@media(max-height:480px)]:w-[min(100cqw,calc(100cqh*900/470))] [@media(max-height:480px)]:min-w-0"
             >
               <img
                 ref={mapBgImgRef}
@@ -4804,7 +4800,7 @@ export function WorldMapModal({
                     el.src = `${activeMapBgSrc}?retry=1`;
                   }
                 }}
-                className="pointer-events-none absolute inset-0 block h-full w-full object-cover select-none"
+                className="pointer-events-none absolute inset-0 block h-full w-full object-fill select-none"
                 style={{ imageRendering: 'pixelated' }}
               />
               {mapLevel === 'country' && renderCountryMap()}
@@ -4827,7 +4823,7 @@ export function WorldMapModal({
         )}
 
         {/* ================= ULTRA-SLIM LOCATION FOOTER (SINGLE-LINE ON DESKTOP, COMPACT 2ND-LINE DESC ON MOBILE) ================= */}
-        <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4">
+        <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:overflow-hidden">
               <span className="inline-flex shrink-0 items-center justify-center border border-[#8c5a2b]/70 bg-[#2d1c11] p-1 shadow-xs">
@@ -4900,12 +4896,12 @@ export function WorldMapModal({
                   )}
                 </div>
               )}
-              <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] lg:inline">
+              <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] lg:inline [@media(max-height:480px)_and_(min-width:640px)]:inline">
                 {activeBottomInfo.desc}
               </span>
             </div>
             {activeBottomInfo.desc && (
-              <p className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-[#754822] lg:hidden">
+              <p className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-[#754822] lg:hidden [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                 {activeBottomInfo.desc}
               </p>
             )}

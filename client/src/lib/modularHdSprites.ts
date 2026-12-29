@@ -96,6 +96,7 @@ function getAssetUrl(cat: ModularCategory, name: string): string {
 }
 
 export function getModularImage(cat: ModularCategory, name: string): HTMLImageElement | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   const key = `${cat}/${name}`;
   const failed = failedRetryAt.get(key);
   let nextRetries = 0;
@@ -183,14 +184,17 @@ function getFlashedSprite(
     flashCanvas.height = Math.max(flashCanvas.height, sh);
   }
   flashCtx.save();
-  flashCtx.clearRect(0, 0, sw, sh);
-  flashCtx.imageSmoothingEnabled = false;
-  flashCtx.globalCompositeOperation = 'source-over';
-  flashCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-  flashCtx.globalCompositeOperation = 'source-atop';
-  flashCtx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-  flashCtx.fillRect(0, 0, sw, sh);
-  flashCtx.restore();
+  try {
+    flashCtx.clearRect(0, 0, sw, sh);
+    flashCtx.imageSmoothingEnabled = false;
+    flashCtx.globalCompositeOperation = 'source-over';
+    flashCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    flashCtx.globalCompositeOperation = 'source-atop';
+    flashCtx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    flashCtx.fillRect(0, 0, sw, sh);
+  } finally {
+    flashCtx.restore();
+  }
   return flashCanvas;
 }
 
@@ -214,15 +218,18 @@ function getTintedSprite(
     tintCanvas.height = Math.max(tintCanvas.height, sh);
   }
   tintCtx.save();
-  tintCtx.clearRect(0, 0, sw, sh);
-  tintCtx.imageSmoothingEnabled = false;
-  tintCtx.globalCompositeOperation = 'source-over';
-  tintCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-  tintCtx.globalCompositeOperation = 'source-atop';
-  tintCtx.globalAlpha = tintStrength;
-  tintCtx.fillStyle = tintColor;
-  tintCtx.fillRect(0, 0, sw, sh);
-  tintCtx.restore();
+  try {
+    tintCtx.clearRect(0, 0, sw, sh);
+    tintCtx.imageSmoothingEnabled = false;
+    tintCtx.globalCompositeOperation = 'source-over';
+    tintCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    tintCtx.globalCompositeOperation = 'source-atop';
+    tintCtx.globalAlpha = tintStrength;
+    tintCtx.fillStyle = tintColor;
+    tintCtx.fillRect(0, 0, sw, sh);
+  } finally {
+    tintCtx.restore();
+  }
   return tintCanvas;
 }
 
@@ -572,28 +579,31 @@ function drawPixelContactShadow(
   const ry = Math.round(shadowBottomY);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  // 3-step crisp pixel oval shadow (outer soft rim + core dark ink + inner center)
-  ctx.fillStyle = 'rgba(8, 6, 16, 0.24)';
-  ctx.fillRect(rx - halfW, ry - 2, rw, 2);
-  ctx.fillStyle = 'rgba(8, 6, 16, 0.42)';
-  const midW = Math.max(6, rw - 4);
-  ctx.fillRect(rx - Math.round(midW / 2), ry - 3, midW, 4);
-  if (rw >= 16) {
-    ctx.fillStyle = 'rgba(8, 6, 16, 0.26)';
-    const coreW = Math.max(4, rw - 10);
-    ctx.fillRect(rx - Math.round(coreW / 2), ry - 2, coreW, 2);
+  try {
+    ctx.imageSmoothingEnabled = false;
+    // 3-step crisp pixel oval shadow (outer soft rim + core dark ink + inner center)
+    ctx.fillStyle = 'rgba(8, 6, 16, 0.24)';
+    ctx.fillRect(rx - halfW, ry - 2, rw, 2);
+    ctx.fillStyle = 'rgba(8, 6, 16, 0.42)';
+    const midW = Math.max(6, rw - 4);
+    ctx.fillRect(rx - Math.round(midW / 2), ry - 3, midW, 4);
+    if (rw >= 16) {
+      ctx.fillStyle = 'rgba(8, 6, 16, 0.26)';
+      const coreW = Math.max(4, rw - 10);
+      ctx.fillRect(rx - Math.round(coreW / 2), ry - 2, coreW, 2);
+    }
+    // Optional crisp 1px stepped pixel perimeter accent during telegraph/enraged peak
+    if (highlightPulse && accentColor) {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = accentColor;
+      ctx.fillRect(rx - halfW - 1, ry - 1, 2, 1);
+      ctx.fillRect(rx + halfW - 1, ry - 1, 2, 1);
+      ctx.fillRect(rx - Math.round(midW / 2), ry - 4, midW, 1);
+      ctx.fillRect(rx - Math.round(midW / 2), ry + 1, midW, 1);
+    }
+  } finally {
+    ctx.restore();
   }
-  // Optional crisp 1px stepped pixel perimeter accent during telegraph/enraged peak
-  if (highlightPulse && accentColor) {
-    ctx.globalAlpha = 0.55;
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(rx - halfW - 1, ry - 1, 2, 1);
-    ctx.fillRect(rx + halfW - 1, ry - 1, 2, 1);
-    ctx.fillRect(rx - Math.round(midW / 2), ry - 4, midW, 1);
-    ctx.fillRect(rx - Math.round(midW / 2), ry + 1, midW, 1);
-  }
-  ctx.restore();
 }
 
 /** Draw a sprite bbox with 3-Band Horizontal Row-Sliced Pixel Shear (zero seams!) or crisp single draw */
@@ -722,12 +732,15 @@ function drawKineticBboxSprite(
       const gy = Math.round(ry + pose.smearDirY * pose.smearSpreadPx * mult);
       const gdw = Math.max(1, Math.round(dw * (g === 0 ? 1.04 : 1.02)));
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha *= ghostAlphas[g];
-      ctx.translate(gx, gy);
-      if (facing < 0) ctx.scale(-1, 1);
-      ctx.drawImage(ghostSrc, gsx, gsy, sw, sh, -Math.round(gdw / 2), -dh, gdw, dh);
-      ctx.restore();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha *= ghostAlphas[g];
+        ctx.translate(gx, gy);
+        if (facing < 0) ctx.scale(-1, 1);
+        ctx.drawImage(ghostSrc, gsx, gsy, sw, sh, -Math.round(gdw / 2), -dh, gdw, dh);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -736,36 +749,41 @@ function drawKineticBboxSprite(
     const rimCanvas = getTintedSprite(img, x0, y0, sw, sh, pose.rimColor, 0.92);
     if (rimCanvas) {
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha *= pose.rimPulseAlpha;
-      ctx.translate(rx, ry);
-      if (Math.abs(pose.tiltRad) > 0.002) ctx.rotate(pose.tiltRad);
-      if (facing < 0) ctx.scale(-1, 1);
-      const halfDw = Math.round(dw / 2);
-      ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw - 1, -dh, dw, dh);
-      ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw + 1, -dh, dw, dh);
-      ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw, -dh - 1, dw, dh);
-      ctx.restore();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha *= pose.rimPulseAlpha;
+        ctx.translate(rx, ry);
+        if (Math.abs(pose.tiltRad) > 0.002) ctx.rotate(pose.tiltRad);
+        if (facing < 0) ctx.scale(-1, 1);
+        const halfDw = Math.round(dw / 2);
+        ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw - 1, -dh, dw, dh);
+        ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw + 1, -dh, dw, dh);
+        ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw, -dh - 1, dw, dh);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
   // 4) Main Crisp Ground-Anchored Pixel Sprite (with smooth 60fps tilt + 3-Band Pixel Shear + Hit-Flash)
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(rx, ry);
-  if (Math.abs(pose.tiltRad) > 0.002) ctx.rotate(pose.tiltRad);
-  if (facing < 0) ctx.scale(-1, 1);
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(rx, ry);
+    if (Math.abs(pose.tiltRad) > 0.002) ctx.rotate(pose.tiltRad);
+    if (facing < 0) ctx.scale(-1, 1);
 
-  if (flash) {
-    const fc = getFlashedSprite(img, x0, y0, sw, sh);
-    if (fc) {
-      drawSlicedOrSolidSprite(ctx, fc, 0, 0, sw, sh, dw, dh, pose);
-      ctx.restore();
-      return;
+    if (flash) {
+      const fc = getFlashedSprite(img, x0, y0, sw, sh);
+      if (fc) {
+        drawSlicedOrSolidSprite(ctx, fc, 0, 0, sw, sh, dw, dh, pose);
+        return;
+      }
     }
+    drawSlicedOrSolidSprite(ctx, img, x0, y0, sw, sh, dw, dh, pose);
+  } finally {
+    ctx.restore();
   }
-  drawSlicedOrSolidSprite(ctx, img, x0, y0, sw, sh, dw, dh, pose);
-  ctx.restore();
 
   // 5) Crisp Stepped-Pixel Attack Telegraph Spark Glint (high-clarity combat windup readability!)
   if (!flash && pose.telegraphCharge > 0.25) {
@@ -773,14 +791,17 @@ function drawKineticBboxSprite(
     const glintY = Math.round(ry - dh * 0.58);
     const armLen = Math.round((isBoss ? 5 : 3) + pose.telegraphCharge * (isBoss ? 6 : 4));
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = Math.min(0.95, 0.35 + pose.telegraphCharge * 0.65);
-    ctx.fillStyle = pose.rimColor;
-    ctx.fillRect(glintX - armLen, glintY, armLen * 2 + 1, 1);
-    ctx.fillRect(glintX, glintY - armLen, 1, armLen * 2 + 1);
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(glintX - 1, glintY - 1, 3, 3);
-    ctx.restore();
+    try {
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = Math.min(0.95, 0.35 + pose.telegraphCharge * 0.65);
+      ctx.fillStyle = pose.rimColor;
+      ctx.fillRect(glintX - armLen, glintY, armLen * 2 + 1, 1);
+      ctx.fillRect(glintX, glintY - armLen, 1, armLen * 2 + 1);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(glintX - 1, glintY - 1, 3, 3);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -967,15 +988,18 @@ function tryDrawTrue8fSheet(
     for (let g = 0; g < 2; g++) {
       const mult = g === 0 ? 2 : 1;
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha *= g === 0 ? 0.17 : 0.34;
-      ctx.translate(
-        Math.round(rx + pose.smearDirX * pose.smearSpreadPx * mult),
-        Math.round(ry + pose.smearDirY * pose.smearSpreadPx * mult)
-      );
-      if (facing < 0) ctx.scale(-1, 1);
-      ctx.drawImage(ghostSrc, gsx, gsy, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
-      ctx.restore();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha *= g === 0 ? 0.17 : 0.34;
+        ctx.translate(
+          Math.round(rx + pose.smearDirX * pose.smearSpreadPx * mult),
+          Math.round(ry + pose.smearDirY * pose.smearSpreadPx * mult)
+        );
+        if (facing < 0) ctx.scale(-1, 1);
+        ctx.drawImage(ghostSrc, gsx, gsy, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -1002,23 +1026,26 @@ function drawBboxSprite(
   const dh = Math.max(1, Math.round(destH));
   const rx = Math.round(cx);
   const ry = Math.round(bottomY);
+  const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (alpha < 1) ctx.globalAlpha *= alpha;
-  ctx.translate(rx, ry);
-  if (flipX) ctx.scale(-1, 1);
+  try {
+    ctx.imageSmoothingEnabled = false;
+    if (safeAlpha < 1) ctx.globalAlpha *= safeAlpha;
+    ctx.translate(rx, ry);
+    if (flipX) ctx.scale(-1, 1);
 
-  if (flash) {
-    const fc = getFlashedSprite(img, x0, y0, sw, sh);
-    if (fc) {
-      ctx.drawImage(fc, 0, 0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
-      ctx.restore();
-      return;
+    if (flash) {
+      const fc = getFlashedSprite(img, x0, y0, sw, sh);
+      if (fc) {
+        ctx.drawImage(fc, 0, 0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
+        return;
+      }
     }
+    ctx.drawImage(img, x0, y0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
+  } finally {
+    ctx.restore();
   }
-  ctx.drawImage(img, x0, y0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
-  ctx.restore();
 }
 
 // ============================================================================
@@ -1034,6 +1061,16 @@ export function drawModularSpriteBottom(
   maxH: number,
   opts?: { flipX?: boolean; alpha?: number; stretch?: boolean }
 ): boolean {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(bottomY) ||
+    !Number.isFinite(maxW) ||
+    !Number.isFinite(maxH) ||
+    maxW <= 0 ||
+    maxH <= 0
+  ) {
+    return false;
+  }
   const img = getModularImage(cat, name);
   if (!img) return false;
   const bbox = SINGLE_HD_BBOXES[`${cat}/${name}`] ?? ([0, 0, img.naturalWidth, img.naturalHeight] as const);
@@ -1046,7 +1083,11 @@ export function drawModularSpriteBottom(
     dw = sw * scale;
     dh = sh * scale;
   }
-  drawBboxSprite(ctx, img, bbox, cx, bottomY, dw, dh, Boolean(opts?.flipX), false, opts?.alpha ?? 1);
+  const safeAlpha =
+    opts?.alpha !== undefined && Number.isFinite(opts.alpha)
+      ? Math.max(0, Math.min(1, opts.alpha))
+      : 1;
+  drawBboxSprite(ctx, img, bbox, cx, bottomY, dw, dh, Boolean(opts?.flipX), false, safeAlpha);
   return true;
 }
 
@@ -1061,6 +1102,16 @@ export function drawModularSpriteCentered(
   maxH: number,
   opts?: { rotation?: number; flipX?: boolean; alpha?: number }
 ): boolean {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(maxW) ||
+    !Number.isFinite(maxH) ||
+    maxW <= 0 ||
+    maxH <= 0
+  ) {
+    return false;
+  }
   const img = getModularImage(cat, name);
   if (!img) return false;
   const bbox = SINGLE_HD_BBOXES[`${cat}/${name}`] ?? ([0, 0, img.naturalWidth, img.naturalHeight] as const);
@@ -1070,15 +1121,24 @@ export function drawModularSpriteCentered(
   const scale = Math.min(maxW / sw, maxH / sh);
   const dw = Math.max(1, Math.round(sw * scale));
   const dh = Math.max(1, Math.round(sh * scale));
+  const safeAlpha =
+    opts?.alpha !== undefined && Number.isFinite(opts.alpha)
+      ? Math.max(0, Math.min(1, opts.alpha))
+      : 1;
+  const safeRotation =
+    opts?.rotation !== undefined && Number.isFinite(opts.rotation) ? opts.rotation : 0;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (opts?.alpha !== undefined && opts.alpha < 1) ctx.globalAlpha *= opts.alpha;
-  ctx.translate(Math.round(cx), Math.round(cy));
-  if (opts?.rotation) ctx.rotate(opts.rotation);
-  if (opts?.flipX) ctx.scale(-1, 1);
-  ctx.drawImage(img, x0, y0, sw, sh, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    if (safeAlpha < 1) ctx.globalAlpha *= safeAlpha;
+    ctx.translate(Math.round(cx), Math.round(cy));
+    if (safeRotation) ctx.rotate(safeRotation);
+    if (opts?.flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, x0, y0, sw, sh, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1095,6 +1155,14 @@ export function drawModularDestructible(
   flipDir: 1 | -1 = 1,
   flash = false
 ): boolean {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(bottomY) ||
+    !Number.isFinite(targetH) ||
+    targetH <= 0
+  ) {
+    return false;
+  }
   const key = `dest_${variant}`;
   const img = getModularImage('destructibles', key);
   if (!img) return false;
@@ -1128,6 +1196,15 @@ export function drawModularMonster(
   bobY = 0,
   kinetic?: ModularKineticOpts
 ): boolean {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(bottomY) ||
+    !Number.isFinite(targetH) ||
+    targetH <= 0
+  ) {
+    return false;
+  }
+  const safeBobY = Number.isFinite(bobY) ? bobY : 0;
   const effectiveKinetic = kinetic ?? getDefaultKineticOpts(frameIdx, flash, false);
 
   // 1) Hot-swap true 4×2 8-frame sheet if registered & loaded (zero 404s!)
@@ -1144,7 +1221,7 @@ export function drawModularMonster(
       frameIdx,
       facing,
       flash,
-      bobY,
+      safeBobY,
       effectiveKinetic,
       false,
       1
@@ -1176,7 +1253,7 @@ export function drawModularMonster(
     sh * pxScale,
     facing,
     flash,
-    bobY,
+    safeBobY,
     effectiveKinetic,
     false,
     1
@@ -1199,6 +1276,15 @@ export function drawModularBoss(
   bobY = 0,
   kinetic?: ModularKineticOpts
 ): boolean {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(bottomY) ||
+    !Number.isFinite(targetH) ||
+    targetH <= 0
+  ) {
+    return false;
+  }
+  const safeBobY = Number.isFinite(bobY) ? bobY : 0;
   const effectiveKinetic = kinetic ?? getDefaultKineticOpts(frameIdx, flash, true);
 
   // 1) Hot-swap true 4×2 8-frame sheet if registered & loaded (zero 404s!)
@@ -1215,7 +1301,7 @@ export function drawModularBoss(
       frameIdx,
       facing,
       flash,
-      bobY,
+      safeBobY,
       effectiveKinetic,
       true,
       2
@@ -1246,7 +1332,7 @@ export function drawModularBoss(
     sh * pxScale,
     facing,
     flash,
-    bobY,
+    safeBobY,
     effectiveKinetic,
     true,
     2
@@ -1269,6 +1355,17 @@ export function drawModularEquippedWeapon(
   _rarityColor?: string,
   attackStyle?: 'melee' | 'ranged' | 'mage' | 'summon'
 ): boolean {
+  if (
+    !Number.isFinite(px) ||
+    !Number.isFinite(py) ||
+    !Number.isFinite(aimAngle) ||
+    !Number.isFinite(targetLen) ||
+    targetLen <= 0
+  ) {
+    return false;
+  }
+  const safeRecoil = Number.isFinite(recoil) ? recoil : 0;
+  const safeSwingOffset = Number.isFinite(swingOffset) ? swingOffset : 0;
   const key = `wpn_${weaponShape}`;
   const img = getModularImage('weapons', key);
   if (!img) return false;
@@ -1286,39 +1383,42 @@ export function drawModularEquippedWeapon(
   const aimingLeft = Math.cos(aimAngle) < 0;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(handX, handY);
-  ctx.rotate(aimAngle);
-  if (aimingLeft) ctx.scale(1, -1);
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(handX, handY);
+    ctx.rotate(aimAngle);
+    if (aimingLeft) ctx.scale(1, -1);
 
-  if (attackStyle === 'melee') {
-    ctx.rotate(-0.32 + swingOffset);
-  } else if (weaponShape === 'whip') {
-    ctx.rotate(-0.28 + swingOffset * 1.15);
-  } else if (attackStyle === 'summon') {
-    ctx.rotate(-0.14 + swingOffset * 0.65);
-  } else if (attackStyle === 'mage') {
-    ctx.rotate(swingOffset * 0.45);
-  } else if (swingOffset) {
-    ctx.rotate(swingOffset);
+    if (attackStyle === 'melee') {
+      ctx.rotate(-0.32 + safeSwingOffset);
+    } else if (weaponShape === 'whip') {
+      ctx.rotate(-0.28 + safeSwingOffset * 1.15);
+    } else if (attackStyle === 'summon') {
+      ctx.rotate(-0.14 + safeSwingOffset * 0.65);
+    } else if (attackStyle === 'mage') {
+      ctx.rotate(safeSwingOffset * 0.45);
+    } else if (safeSwingOffset) {
+      ctx.rotate(safeSwingOffset);
+    }
+
+    // Outward hand reach (+8px from body center along aim axis, minus recoil) so weapon sits cleanly in-hand!
+    const isCompactHeld =
+      weaponShape === 'ball' ||
+      weaponShape === 'fruit' ||
+      weaponShape === 'orb' ||
+      weaponShape === 'book' ||
+      weaponShape === 'tome' ||
+      weaponShape === 'flask' ||
+      weaponShape === 'whistle';
+    const gripX = isCompactHeld
+      ? Math.round(11 - safeRecoil - dw * 0.2)
+      : Math.round(8 - safeRecoil - dw * 0.22);
+    const gripY = -Math.round(dh * 0.5);
+
+    ctx.drawImage(img, x0, y0, sw, sh, gripX, gripY, dw, dh);
+  } finally {
+    ctx.restore();
   }
-
-  // Outward hand reach (+8px from body center along aim axis, minus recoil) so weapon sits cleanly in-hand!
-  const isCompactHeld =
-    weaponShape === 'ball' ||
-    weaponShape === 'fruit' ||
-    weaponShape === 'orb' ||
-    weaponShape === 'book' ||
-    weaponShape === 'tome' ||
-    weaponShape === 'flask' ||
-    weaponShape === 'whistle';
-  const gripX = isCompactHeld
-    ? Math.round(11 - recoil - dw * 0.2)
-    : Math.round(8 - recoil - dw * 0.22);
-  const gripY = -Math.round(dh * 0.5);
-
-  ctx.drawImage(img, x0, y0, sw, sh, gripX, gripY, dw, dh);
-  ctx.restore();
   return true;
 }
 
@@ -1329,6 +1429,9 @@ export function drawModularWeaponIcon(
   cy: number,
   maxSize: number
 ): boolean {
+  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(maxSize) || maxSize <= 0) {
+    return false;
+  }
   const key = `wpn_${weaponShape}`;
   const img = getModularImage('weapons', key);
   if (!img) return false;
@@ -1340,9 +1443,12 @@ export function drawModularWeaponIcon(
   const dw = Math.max(6, Math.round(sw * scale));
   const dh = Math.max(6, Math.round(sh * scale));
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, x0, y0, sw, sh, Math.round(cx - dw / 2), Math.round(cy - dh / 2), dw, dh);
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, x0, y0, sw, sh, Math.round(cx - dw / 2), Math.round(cy - dh / 2), dw, dh);
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1403,6 +1509,11 @@ export function disposeModularSpriteScratch(): void {
     scan8fCanvas = null;
     scan8fCtx = null;
   }
+  for (const c of tileSliceCache.values()) {
+    c.width = 0;
+    c.height = 0;
+  }
+  tileSliceCache.clear();
 }
 
 function getTileSlice(
@@ -1410,6 +1521,7 @@ function getTileSlice(
   kind: 'platform' | 'bgWall',
   tilePx: number
 ): HTMLCanvasElement | null {
+  if (!Number.isFinite(tilePx) || tilePx <= 0) return null;
   const tileId = BIOME_STYLE_TO_TILE_ID[biomeStyleOrId] ?? biomeStyleOrId;
   const img = getModularImage('tilesets', `biome_${tileId}`);
   if (!img) return null;
@@ -1425,6 +1537,7 @@ function getTileSlice(
 
   const halfW = Math.floor(img.naturalWidth / 2);
   const fullH = img.naturalHeight;
+  if (halfW <= 0 || fullH <= 0) return null;
   const sx = kind === 'platform' ? 0 : halfW;
 
   const c = document.createElement('canvas');
@@ -1462,6 +1575,16 @@ export function drawModularBiomePlatform(
   h: number,
   oneWay = false
 ): boolean {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return false;
+  }
   const tilePx = 48;
   const slice = getTileSlice(biomeStyleOrId, 'platform', tilePx);
   if (!slice) return false;
@@ -1472,47 +1595,53 @@ export function drawModularBiomePlatform(
   const rh = Math.max(1, Math.round(h));
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.beginPath();
-  ctx.rect(rx, ry, rw, rh);
-  ctx.clip();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.beginPath();
+    ctx.rect(rx, ry, rw, rh);
+    ctx.clip();
 
-  if (oneWay) {
-    // Draw the top biome-capped strip of the platform tile for crisp thin one-way ledges!
-    const drawH = Math.min(rh, tilePx);
-    for (let tx = rx; tx < rx + rw; tx += tilePx) {
-      const segW = Math.min(tilePx, rx + rw - tx);
-      ctx.drawImage(slice, 0, 0, segW, drawH, tx, ry, segW, drawH);
-    }
-  } else {
-    // Row 0 uses full tile (with top biome grass/frost/icing/rim cap); deeper rows tile the lower body!
-    const capH = Math.min(tilePx, rh);
-    for (let tx = rx; tx < rx + rw; tx += tilePx) {
-      const segW = Math.min(tilePx, rx + rw - tx);
-      ctx.drawImage(slice, 0, 0, segW, capH, tx, ry, segW, capH);
-    }
-    if (rh > tilePx) {
-      const bodySrcY = Math.round(tilePx * 0.25);
-      const bodySrcH = tilePx - bodySrcY;
-      for (let ty = ry + tilePx; ty < ry + rh; ty += bodySrcH) {
-        const segH = Math.min(bodySrcH, ry + rh - ty);
-        for (let tx = rx; tx < rx + rw; tx += tilePx) {
-          const segW = Math.min(tilePx, rx + rw - tx);
-          ctx.drawImage(slice, 0, bodySrcY, segW, segH, tx, ty, segW, segH);
+    if (oneWay) {
+      // Draw the top biome-capped strip of the platform tile for crisp thin one-way ledges!
+      const drawH = Math.min(rh, tilePx);
+      for (let tx = rx; tx < rx + rw; tx += tilePx) {
+        const segW = Math.min(tilePx, rx + rw - tx);
+        ctx.drawImage(slice, 0, 0, segW, drawH, tx, ry, segW, drawH);
+      }
+    } else {
+      // Row 0 uses full tile (with top biome grass/frost/icing/rim cap); deeper rows tile the lower body!
+      const capH = Math.min(tilePx, rh);
+      for (let tx = rx; tx < rx + rw; tx += tilePx) {
+        const segW = Math.min(tilePx, rx + rw - tx);
+        ctx.drawImage(slice, 0, 0, segW, capH, tx, ry, segW, capH);
+      }
+      if (rh > tilePx) {
+        const bodySrcY = Math.round(tilePx * 0.25);
+        const bodySrcH = tilePx - bodySrcY;
+        for (let ty = ry + tilePx; ty < ry + rh; ty += bodySrcH) {
+          const segH = Math.min(bodySrcH, ry + rh - ty);
+          for (let tx = rx; tx < rx + rw; tx += tilePx) {
+            const segW = Math.min(tilePx, rx + rw - tx);
+            ctx.drawImage(slice, 0, bodySrcY, segW, segH, tx, ty, segW, segH);
+          }
         }
       }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Crisp 1px pixel-art border frame so platforms pop clearly against background walls!
   ctx.save();
-  ctx.fillStyle = 'rgba(8, 10, 20, 0.72)';
-  ctx.fillRect(rx, ry, rw, 1);
-  ctx.fillRect(rx, ry + rh - 1, rw, 1);
-  ctx.fillRect(rx, ry + 1, 1, Math.max(0, rh - 2));
-  ctx.fillRect(rx + rw - 1, ry + 1, 1, Math.max(0, rh - 2));
-  ctx.restore();
+  try {
+    ctx.fillStyle = 'rgba(8, 10, 20, 0.72)';
+    ctx.fillRect(rx, ry, rw, 1);
+    ctx.fillRect(rx, ry + rh - 1, rw, 1);
+    ctx.fillRect(rx, ry + 1, 1, Math.max(0, rh - 2));
+    ctx.fillRect(rx + rw - 1, ry + 1, 1, Math.max(0, rh - 2));
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1531,6 +1660,17 @@ export function drawModularBiomeBgWall(
   h: number,
   alpha = 0.42
 ): boolean {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return false;
+  }
+  const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0.42;
   const tilePx = 64;
   const slice = getTileSlice(biomeStyleOrId, 'bgWall', tilePx);
   if (!slice) return false;
@@ -1548,10 +1688,13 @@ export function drawModularBiomeBgWall(
     ctxMap.set(slice, pat);
   }
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha *= alpha;
-  ctx.fillStyle = pat;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha *= safeAlpha;
+    ctx.fillStyle = pat;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  } finally {
+    ctx.restore();
+  }
   return true;
 }

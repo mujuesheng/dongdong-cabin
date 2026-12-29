@@ -3048,14 +3048,14 @@ export function SpookyPacManModal({
   return (
     <div
       data-px-theme="arcade"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label="实时 2D 光追手电筒 · 恐怖吃豆人"
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[920px] text-slate-100"
+        className="px-modal h-[min(100%,740px)] max-h-full w-full max-w-[920px] text-slate-100"
       >
         {/* Top Arcade Header Bar */}
         <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3.5 [@media(max-height:480px)]:py-0.5">
@@ -3206,26 +3206,28 @@ export function SpookyPacManModal({
 
           {/* Ready / Start Overlay */}
           {hud.phase === 'ready' && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 text-center">
-                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/95 p-4">
-                  <div className="mb-2 flex justify-center">
+            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 text-center [@media(max-height:480px)]:p-1.5">
+                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/95 p-4 [@media(max-height:480px)]:max-w-2xl [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-2">
+                  <div className="mb-2 flex justify-center [@media(max-height:480px)]:hidden">
                     <PixelArcadeCartridgeIcon id="pacman" size={32} />
                   </div>
-                  <div className="px-plate mb-2 inline-flex items-center gap-1.5 px-3 py-1 text-xs text-amber-200">
-                    <Flashlight className="h-3.5 w-3.5" />
-                    192 束实时 2D 光追射线 · 真实墙体动态投影
+                  <div className="flex flex-col items-center [@media(max-height:480px)]:flex-row-reverse [@media(max-height:480px)]:flex-wrap [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:gap-2">
+                    <div className="px-plate mb-2 inline-flex items-center gap-1.5 px-3 py-1 text-xs text-amber-200 [@media(max-height:480px)]:mb-0 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]">
+                      <Flashlight className="h-3.5 w-3.5 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3" />
+                      192 束实时 2D 光追射线 · 真实墙体动态投影
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-black text-white [@media(max-height:480px)]:text-base">
+                      手电筒恐怖吃豆人
+                    </h3>
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-white">
-                    手电筒恐怖吃豆人
-                  </h3>
-                  <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:text-[11px] [@media(max-height:480px)]:leading-snug">
                     带着你的专属像素手电筒潜入幽暗迷宫！墙壁会投下锐利实时阴影，
                     暗影中闪烁的<span className="text-rose-400 font-bold">红/紫鬼眼</span>正在悄悄靠近……
                     吃掉 <span className="text-amber-300 font-bold">★ 星光能量球</span> 点亮全图，反杀影鬼赢取连击高分与丰厚蜜罐币！
                   </p>
 
                   {/* 5-Stage Reward Curve Preview */}
-                  <div className="mt-3.5 flex flex-wrap justify-center gap-1.5 text-[10px] sm:grid sm:grid-cols-5 sm:text-[11px]">
+                  <div className="mt-3.5 flex flex-wrap justify-center gap-1.5 text-[10px] sm:grid sm:grid-cols-5 sm:text-[11px] [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:text-[10px]">
                     {[
                       { s: 'S1', name: '微光走廊', cone: '135°', coin: '+25 币' },
                       { s: 'S2', name: '迷雾回廊', cone: '118°', coin: '+40 币' },
@@ -3235,12 +3237,16 @@ export function SpookyPacManModal({
                     ].map((item) => (
                       <div
                         key={item.s}
-                        className="min-w-[84px] flex-1 basis-[calc(33.33%-6px)] border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5 sm:min-w-0 sm:basis-auto"
+                        className="min-w-[84px] flex-1 basis-[calc(33.33%-6px)] border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5 sm:min-w-0 sm:basis-auto [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0.5"
                       >
-                        <div className="font-black text-indigo-200">{item.s}</div>
-                        <div className="truncate text-slate-300">{item.name}</div>
-                        <div className="font-mono text-sky-300">{item.cone}</div>
-                        <div className="font-bold text-amber-300">{item.coin}</div>
+                        <div className="[@media(max-height:480px)]:flex [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:gap-1">
+                          <div className="shrink-0 font-black text-indigo-200">{item.s}</div>
+                          <div className="truncate text-slate-300">{item.name}</div>
+                        </div>
+                        <div className="[@media(max-height:480px)]:flex [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:gap-1">
+                          <div className="whitespace-nowrap font-mono text-sky-300">{item.cone}</div>
+                          <div className="whitespace-nowrap font-bold text-amber-300">{item.coin}</div>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -3255,7 +3261,7 @@ export function SpookyPacManModal({
                         syncHudFromWorld(w);
                       }
                     }}
-                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm"
+                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm [@media(max-height:480px)]:mt-2 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>
@@ -3461,7 +3467,11 @@ export function SpookyPacManModal({
         </div>
 
         {/* Slim Bottom Controls Bar (D-Pad shown only on touch/small screens so desktop gets full maze!) */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 [@media(max-height:480px)]:py-0.5">
+        <div
+          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 [@media(max-height:480px)]:py-0.5 ${
+            hud.phase !== 'playing' ? '[@media(max-height:480px)]:hidden' : ''
+          }`}
+        >
           <div className="hidden flex-wrap items-center gap-2 text-xs text-[var(--px-muted)] md:flex [@media(pointer:coarse)]:hidden">
             <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
               WASD / ↑↓←→

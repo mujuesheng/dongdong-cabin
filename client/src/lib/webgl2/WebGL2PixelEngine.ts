@@ -449,6 +449,10 @@ function createBloomTarget(gl: WebGL2RenderingContext, w: number, h: number): Bl
   return { fbo, tex, w, h };
 }
 
+function safeFinite(v: number, fallback: number): number {
+  return Number.isFinite(v) ? v : fallback;
+}
+
 export class WebGL2PixelEngine {
   private readonly canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext | null = null;
@@ -735,9 +739,18 @@ export class WebGL2PixelEngine {
       gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       if (this.srcW !== sw || this.srcH !== sh) {
+        for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++) {
+          // Drain any queued pre-existing GL error flags before validating texImage2D.
+        }
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
-        this.srcW = sw;
-        this.srcH = sh;
+        if (gl.getError() === gl.NO_ERROR) {
+          this.srcW = sw;
+          this.srcH = sh;
+        } else {
+          this.srcW = 0;
+          this.srcH = 0;
+          return false;
+        }
       } else {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
       }
@@ -763,7 +776,7 @@ export class WebGL2PixelEngine {
       gl.viewport(0, 0, bw, bh);
       gl.useProgram(this.extractProg);
       gl.uniform1i(this.uExtractScene, 0);
-      gl.uniform1f(this.uExtractThreshold, params.bloomThreshold);
+      gl.uniform1f(this.uExtractThreshold, safeFinite(params.bloomThreshold, 0.72));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // ---- PASS 2A: Horizontal Blur (bloomA -> bloomB) ----
@@ -798,39 +811,96 @@ export class WebGL2PixelEngine {
 
       gl.uniform2f(this.uCompSrcSize, sw, sh);
       gl.uniform2f(this.uCompOutSize, this.canvas.width, this.canvas.height);
-      const uvRect = extras?.uvRect ?? [0, 0, 1, 1];
-      gl.uniform4f(this.uCompUvRect, uvRect[0], uvRect[1], uvRect[2], uvRect[3]);
-      gl.uniform1f(this.uCompTime, Number.isFinite(timeSec) ? timeSec : 0);
-      gl.uniform1f(this.uCompBloomStrength, params.bloomStrength);
-      gl.uniform1f(this.uCompBloomSteps, params.bloomSteps);
-      gl.uniform1f(this.uCompReliefStrength, params.reliefStrength);
-      gl.uniform2f(this.uCompLightDir, params.lightDir[0], params.lightDir[1]);
-      gl.uniform3f(this.uCompShadowTint, params.shadowTint[0], params.shadowTint[1], params.shadowTint[2]);
-      gl.uniform3f(this.uCompHighlightTint, params.highlightTint[0], params.highlightTint[1], params.highlightTint[2]);
-      gl.uniform1f(this.uCompContrast, params.contrast);
-      gl.uniform1f(this.uCompSaturation, params.saturation);
-      gl.uniform1f(this.uCompVignette, params.vignette);
-      gl.uniform1f(this.uCompCA, params.chromaticAberration);
-      gl.uniform3f(this.uCompWaterBand, params.waterBand[0], params.waterBand[1], params.waterBand[2]);
-      gl.uniform1f(this.uCompGodRayStrength, params.godRayStrength);
-      gl.uniform3f(this.uCompGodRayColor, params.godRayColor[0], params.godRayColor[1], params.godRayColor[2]);
-      gl.uniform1f(this.uCompBayerDither, params.bayerDither);
+      const rawUvRect = extras?.uvRect;
+      const uvX = rawUvRect ? safeFinite(rawUvRect[0], 0) : 0;
+      const uvY = rawUvRect ? safeFinite(rawUvRect[1], 0) : 0;
+      const uvW = Math.max(1e-4, rawUvRect ? safeFinite(rawUvRect[2], 1) : 1);
+      const uvH = Math.max(1e-4, rawUvRect ? safeFinite(rawUvRect[3], 1) : 1);
+      gl.uniform4f(this.uCompUvRect, uvX, uvY, uvW, uvH);
+      gl.uniform1f(this.uCompTime, safeFinite(timeSec, 0));
+      gl.uniform1f(this.uCompBloomStrength, safeFinite(params.bloomStrength, 0));
+      gl.uniform1f(this.uCompBloomSteps, Math.max(1, safeFinite(params.bloomSteps, 4)));
+      gl.uniform1f(this.uCompReliefStrength, safeFinite(params.reliefStrength, 0));
+      gl.uniform2f(
+        this.uCompLightDir,
+        safeFinite(params.lightDir[0], 0.6),
+        safeFinite(params.lightDir[1], -0.8)
+      );
+      gl.uniform3f(
+        this.uCompShadowTint,
+        safeFinite(params.shadowTint[0], 1),
+        safeFinite(params.shadowTint[1], 1),
+        safeFinite(params.shadowTint[2], 1)
+      );
+      gl.uniform3f(
+        this.uCompHighlightTint,
+        safeFinite(params.highlightTint[0], 1),
+        safeFinite(params.highlightTint[1], 1),
+        safeFinite(params.highlightTint[2], 1)
+      );
+      gl.uniform1f(this.uCompContrast, safeFinite(params.contrast, 1));
+      gl.uniform1f(this.uCompSaturation, safeFinite(params.saturation, 1));
+      gl.uniform1f(this.uCompVignette, safeFinite(params.vignette, 0));
+      gl.uniform1f(this.uCompCA, safeFinite(params.chromaticAberration, 0));
+      gl.uniform3f(
+        this.uCompWaterBand,
+        safeFinite(params.waterBand[0], 1),
+        safeFinite(params.waterBand[1], 1),
+        safeFinite(params.waterBand[2], 0)
+      );
+      gl.uniform1f(this.uCompGodRayStrength, safeFinite(params.godRayStrength, 0));
+      gl.uniform3f(
+        this.uCompGodRayColor,
+        safeFinite(params.godRayColor[0], 1),
+        safeFinite(params.godRayColor[1], 0.95),
+        safeFinite(params.godRayColor[2], 0.85)
+      );
+      gl.uniform1f(this.uCompBayerDither, safeFinite(params.bayerDither, 0));
 
       const lut = extras?.lut ?? EMPTY_LUT;
-      gl.uniform3f(this.uCompLutShadow, lut.shadow[0], lut.shadow[1], lut.shadow[2]);
-      gl.uniform3f(this.uCompLutMid, lut.mid[0], lut.mid[1], lut.mid[2]);
-      gl.uniform3f(this.uCompLutHighlight, lut.highlight[0], lut.highlight[1], lut.highlight[2]);
-      gl.uniform1f(this.uCompLutStrength, lut.strength);
+      gl.uniform3f(
+        this.uCompLutShadow,
+        safeFinite(lut.shadow[0], EMPTY_LUT.shadow[0]),
+        safeFinite(lut.shadow[1], EMPTY_LUT.shadow[1]),
+        safeFinite(lut.shadow[2], EMPTY_LUT.shadow[2])
+      );
+      gl.uniform3f(
+        this.uCompLutMid,
+        safeFinite(lut.mid[0], EMPTY_LUT.mid[0]),
+        safeFinite(lut.mid[1], EMPTY_LUT.mid[1]),
+        safeFinite(lut.mid[2], EMPTY_LUT.mid[2])
+      );
+      gl.uniform3f(
+        this.uCompLutHighlight,
+        safeFinite(lut.highlight[0], EMPTY_LUT.highlight[0]),
+        safeFinite(lut.highlight[1], EMPTY_LUT.highlight[1]),
+        safeFinite(lut.highlight[2], EMPTY_LUT.highlight[2])
+      );
+      gl.uniform1f(this.uCompLutStrength, Math.max(0, Math.min(1, safeFinite(lut.strength, 0))));
       const rawCrt = extras?.crtStrength;
       const safeCrt = rawCrt !== undefined && Number.isFinite(rawCrt) ? Math.max(0, rawCrt) : 0;
       gl.uniform1f(this.uCompCrtStrength, safeCrt);
 
       const tr = extras?.transition ?? EMPTY_TRANSITION;
-      gl.uniform1i(this.uCompTransType, tr.typeId);
-      gl.uniform1f(this.uCompTransProgress, tr.progress);
-      gl.uniform2f(this.uCompTransOrigin, tr.origin[0], tr.origin[1]);
-      gl.uniform3f(this.uCompTransFill, tr.fillColor[0], tr.fillColor[1], tr.fillColor[2]);
-      gl.uniform3f(this.uCompTransEdge, tr.edgeColor[0], tr.edgeColor[1], tr.edgeColor[2]);
+      gl.uniform1i(this.uCompTransType, Math.max(0, Math.round(safeFinite(tr.typeId, 0))));
+      gl.uniform1f(this.uCompTransProgress, Math.max(0, Math.min(1, safeFinite(tr.progress, 0))));
+      gl.uniform2f(
+        this.uCompTransOrigin,
+        Math.max(0, Math.min(1, safeFinite(tr.origin[0], 0.5))),
+        Math.max(0, Math.min(1, safeFinite(tr.origin[1], 0.5)))
+      );
+      gl.uniform3f(
+        this.uCompTransFill,
+        safeFinite(tr.fillColor[0], EMPTY_TRANSITION.fillColor[0]),
+        safeFinite(tr.fillColor[1], EMPTY_TRANSITION.fillColor[1]),
+        safeFinite(tr.fillColor[2], EMPTY_TRANSITION.fillColor[2])
+      );
+      gl.uniform3f(
+        this.uCompTransEdge,
+        safeFinite(tr.edgeColor[0], EMPTY_TRANSITION.edgeColor[0]),
+        safeFinite(tr.edgeColor[1], EMPTY_TRANSITION.edgeColor[1]),
+        safeFinite(tr.edgeColor[2], EMPTY_TRANSITION.edgeColor[2])
+      );
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);

@@ -967,8 +967,8 @@ export function FurryClassSelectModal({
         </div>
 
         {/* Sticky Compact Bottom Mode Selector & Primary Start Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1">
-          <div className="no-scrollbar flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-0.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:gap-1 [@media(max-height:540px)]:overflow-x-auto [@media(max-height:540px)]:[&>.px-btn]:!px-1.5 [@media(max-height:540px)]:[&>.px-btn]:!text-[10px]">
+        <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1 [@media(max-height:540px)_and_(min-width:640px)]:flex-nowrap">
+          <div className="no-scrollbar flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 sm:gap-1.5 max-sm:[&>.px-btn]:!px-1.5 max-sm:[&>.px-btn]:!text-[10.5px] [@media(max-height:540px)]:gap-1 [@media(max-height:540px)]:[&>.px-btn]:!px-1.5 [@media(max-height:540px)]:[&>.px-btn]:!text-[10px] [@media(max-height:540px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:540px)_and_(min-width:640px)]:overflow-x-auto">
             <button
               type="button"
               onClick={handleRandomClass}
@@ -1055,7 +1055,7 @@ export function FurryClassSelectModal({
             )}
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 [@media(max-height:540px)]:gap-1">
+          <div className="flex w-full shrink-0 items-center gap-1.5 border-t border-[var(--px-ink)]/50 pt-1.5 sm:ml-auto sm:w-auto sm:gap-2 sm:border-t-0 sm:pt-0 [@media(max-height:540px)]:gap-1">
             {savedRunSummary && onContinueRun && (
               <button
                 type="button"
@@ -1076,7 +1076,7 @@ export function FurryClassSelectModal({
                 soundEngine.playSecretUnlock();
                 onStartRun(selected, selectedBindings);
               }}
-              className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs sm:px-4 sm:text-sm [@media(max-height:540px)]:!px-2.5 [@media(max-height:540px)]:!py-1 [@media(max-height:540px)]:!text-[11px]"
+              className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs max-sm:flex-1 sm:px-4 sm:text-sm [@media(max-height:540px)]:!px-2.5 [@media(max-height:540px)]:!py-1 [@media(max-height:540px)]:!text-[11px]"
             >
               <PixelUiIcon name="sword" size={16} />
               <span>

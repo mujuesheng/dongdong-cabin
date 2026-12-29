@@ -99,6 +99,59 @@ function parseOptionalPositiveId(raw) {
   return { valid: true, value: num };
 }
 
+function resolveSafeUploadPath(storedName) {
+  if (
+    typeof storedName !== 'string' ||
+    !storedName ||
+    storedName === '.' ||
+    storedName === '..' ||
+    path.basename(storedName) !== storedName
+  ) {
+    return null;
+  }
+  try {
+    const realUploadsDir = fs.realpathSync(UPLOADS_DIR);
+    const candidate = path.join(realUploadsDir, storedName);
+    const realPath = fs.realpathSync(candidate);
+    const rel = path.relative(realUploadsDir, realPath);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+      return null;
+    }
+    if (!fs.statSync(realPath).isFile()) {
+      return null;
+    }
+    return realPath;
+  } catch {
+    return null;
+  }
+}
+
+function safeUnlinkStoredUpload(storedName) {
+  if (
+    typeof storedName !== 'string' ||
+    !storedName ||
+    storedName === '.' ||
+    storedName === '..' ||
+    path.basename(storedName) !== storedName
+  ) {
+    return;
+  }
+  const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+  const filePath = path.resolve(resolvedUploadsDir, storedName);
+  const rel = path.relative(resolvedUploadsDir, filePath);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    return;
+  }
+  try {
+    const st = fs.lstatSync(filePath);
+    if (st.isFile() || st.isSymbolicLink()) {
+      fs.unlinkSync(filePath);
+    }
+  } catch {
+    // Ignore missing file or unlink race
+  }
+}
+
 function cleanupUploadedFiles(files) {
   for (const file of files || []) {
     const filePath =
@@ -274,8 +327,15 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
   `);
 
   const created = [];
-  const insertedIds = [];
+  db.exec('BEGIN IMMEDIATE');
   try {
+    const selectStmt = db.prepare(`
+      SELECT r.*, c.name AS category_name, n.title AS note_title
+      FROM resources r
+      LEFT JOIN categories c ON c.id = r.category_id
+      LEFT JOIN notes n ON n.id = r.note_id
+      WHERE r.id = ?
+    `);
     for (const file of files) {
       const originalName = fixUploadedFilename(file.originalname);
       const ext = getSafeExtension(originalName);
@@ -301,32 +361,17 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
         parsedInline
       );
 
-      insertedIds.push(result.lastInsertRowid);
-
-      const row = db
-        .prepare(`
-          SELECT r.*, c.name AS category_name, n.title AS note_title
-          FROM resources r
-          LEFT JOIN categories c ON c.id = r.category_id
-          LEFT JOIN notes n ON n.id = r.note_id
-          WHERE r.id = ?
-        `)
-        .get(result.lastInsertRowid);
-
+      const row = selectStmt.get(result.lastInsertRowid);
       created.push(formatResource(row));
     }
+    db.exec('COMMIT');
   } catch (err) {
-    cleanupUploadedFiles(files);
-    if (insertedIds.length > 0) {
-      const deleteStmt = db.prepare('DELETE FROM resources WHERE id = ?');
-      for (const insertedId of insertedIds) {
-        try {
-          deleteStmt.run(insertedId);
-        } catch {
-          // Ignore rollback error
-        }
-      }
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
     }
+    cleanupUploadedFiles(files);
     if (isForeignKeyError(err)) {
       return res.status(400).json({ error: '关联的分类或笔记不存在' });
     }
@@ -404,27 +449,39 @@ router.delete('/:id', requireAdmin, (req, res) => {
   if (!id) {
     return res.status(400).json({ error: '无效的资源编号' });
   }
-  const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: '资源不存在' });
-  }
 
-  db.prepare('DELETE FROM resources WHERE id = ?').run(id);
+  let storedNameToUnlink = null;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '资源不存在' });
+    }
 
-  if (existing.stored_name) {
-    const sharedFileRef = db
-      .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
-      .get(existing.stored_name);
-    if (!sharedFileRef) {
-      const filePath = path.join(UPLOADS_DIR, path.basename(existing.stored_name));
-      try {
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      } catch {
-        // Ignore unlink race
+    db.prepare('DELETE FROM resources WHERE id = ?').run(id);
+
+    if (existing.stored_name) {
+      const sharedFileRef = db
+        .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
+        .get(existing.stored_name);
+      if (!sharedFileRef) {
+        storedNameToUnlink = existing.stored_name;
       }
     }
+
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
+    throw err;
+  }
+
+  if (storedNameToUnlink) {
+    safeUnlinkStoredUpload(storedNameToUnlink);
   }
 
   res.json({ ok: true });
@@ -460,8 +517,8 @@ router.get('/:id/view', (req, res, next) => {
     return res.status(404).json({ error: '文件不存在或无权访问' });
   }
 
-  const filePath = path.join(UPLOADS_DIR, path.basename(resource.stored_name));
-  if (!fs.existsSync(filePath)) {
+  const filePath = resolveSafeUploadPath(resource.stored_name);
+  if (!filePath) {
     return res.status(404).json({ error: '磁盘上未找到该文件' });
   }
 
@@ -495,8 +552,8 @@ router.get('/:id/download', (req, res, next) => {
     return res.status(404).json({ error: '文件不存在或无权访问' });
   }
 
-  const filePath = path.join(UPLOADS_DIR, path.basename(resource.stored_name));
-  if (!fs.existsSync(filePath)) {
+  const filePath = resolveSafeUploadPath(resource.stored_name);
+  if (!filePath) {
     return res.status(404).json({ error: '磁盘上未找到该文件' });
   }
 

@@ -56,17 +56,55 @@ function findReferencingNoteForAsset(assetId) {
   return null;
 }
 
+function resolveSafeUnlinkPath(storedName) {
+  if (
+    typeof storedName !== 'string' ||
+    !storedName ||
+    storedName === '.' ||
+    storedName === '..' ||
+    path.basename(storedName) !== storedName
+  ) {
+    return null;
+  }
+  const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+  const candidate = path.resolve(resolvedUploadsDir, storedName);
+  const rel = path.relative(resolvedUploadsDir, candidate);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    return null;
+  }
+  return candidate;
+}
+
+function unlinkOrphanedFiles(filePaths) {
+  const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+  for (const filePath of filePaths || []) {
+    if (typeof filePath !== 'string' || !filePath) continue;
+    const resolved = path.resolve(filePath);
+    const rel = path.relative(resolvedUploadsDir, resolved);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+    try {
+      const st = fs.lstatSync(resolved);
+      if (st.isFile() || st.isSymbolicLink()) {
+        fs.unlinkSync(resolved);
+      }
+    } catch {
+      // Ignore missing file or unlink race
+    }
+  }
+}
+
 function cleanupOrphanInlineGameScreenshot(resourceId) {
-  if (!resourceId) return;
+  const filesToUnlink = [];
+  if (!resourceId) return filesToUnlink;
   const otherRef = db
     .prepare('SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1')
     .get(resourceId);
-  if (otherRef) return;
+  if (otherRef) return filesToUnlink;
 
   const resRow = db
     .prepare('SELECT id, stored_name, is_inline_asset, note_id FROM resources WHERE id = ?')
     .get(resourceId);
-  if (!resRow || resRow.is_inline_asset !== 1 || resRow.note_id) return;
+  if (!resRow || resRow.is_inline_asset !== 1 || resRow.note_id) return filesToUnlink;
 
   const referencingNote = findReferencingNoteForAsset(resRow.id);
   if (referencingNote) {
@@ -75,7 +113,7 @@ function cleanupOrphanInlineGameScreenshot(resourceId) {
       referencingNote.is_published ? 1 : 0,
       resRow.id
     );
-    return;
+    return filesToUnlink;
   }
 
   db.prepare('DELETE FROM resources WHERE id = ?').run(resRow.id);
@@ -84,16 +122,13 @@ function cleanupOrphanInlineGameScreenshot(resourceId) {
       .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
       .get(resRow.stored_name);
     if (!sharedFileRef) {
-      const filePath = path.join(UPLOADS_DIR, path.basename(resRow.stored_name));
-      try {
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      } catch {
-        // Ignore unlink race
+      const safePath = resolveSafeUnlinkPath(resRow.stored_name);
+      if (safePath) {
+        filesToUnlink.push(safePath);
       }
     }
   }
+  return filesToUnlink;
 }
 
 function formatGame(row) {
@@ -220,42 +255,49 @@ router.put('/:id', requireAdmin, (req, res) => {
   if (!id) {
     return res.status(400).json({ error: '无效的游戏编号' });
   }
-  const existing = db.prepare('SELECT * FROM games WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: '游戏记录不存在' });
-  }
 
   const body = req.body || {};
-  const name = body.name ?? existing.name;
-  const platform = body.platform ?? existing.platform ?? 'PC';
-  const account_id = body.account_id ?? existing.account_id ?? '';
-  const server_info = body.server_info ?? existing.server_info ?? '';
-  const description = body.description ?? existing.description ?? '';
-  const screenshot_resource_id =
-    body.screenshot_resource_id !== undefined
-      ? body.screenshot_resource_id
-      : existing.screenshot_resource_id;
-  const sort_order = body.sort_order ?? existing.sort_order;
-  const is_public = parseBooleanFlag(body.is_public, Boolean(existing.is_public));
-
-  if (typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: '游戏名称不能为空' });
-  }
-  if (
-    typeof platform !== 'string' ||
-    typeof account_id !== 'string' ||
-    typeof server_info !== 'string' ||
-    typeof description !== 'string'
-  ) {
-    return res.status(400).json({ error: '游戏字段格式无效' });
-  }
-
-  const screenshotParsed = parseOptionalPositiveId(screenshot_resource_id);
-  if (!screenshotParsed.valid) {
-    return res.status(400).json({ error: '关联的截图资源不存在' });
-  }
-
+  let filesToUnlink = [];
+  db.exec('BEGIN IMMEDIATE');
   try {
+    const existing = db.prepare('SELECT * FROM games WHERE id = ?').get(id);
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '游戏记录不存在' });
+    }
+
+    const name = body.name ?? existing.name;
+    const platform = body.platform ?? existing.platform ?? 'PC';
+    const account_id = body.account_id ?? existing.account_id ?? '';
+    const server_info = body.server_info ?? existing.server_info ?? '';
+    const description = body.description ?? existing.description ?? '';
+    const screenshot_resource_id =
+      body.screenshot_resource_id !== undefined
+        ? body.screenshot_resource_id
+        : existing.screenshot_resource_id;
+    const sort_order = body.sort_order ?? existing.sort_order;
+    const is_public = parseBooleanFlag(body.is_public, Boolean(existing.is_public));
+
+    if (typeof name !== 'string' || !name.trim()) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '游戏名称不能为空' });
+    }
+    if (
+      typeof platform !== 'string' ||
+      typeof account_id !== 'string' ||
+      typeof server_info !== 'string' ||
+      typeof description !== 'string'
+    ) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '游戏字段格式无效' });
+    }
+
+    const screenshotParsed = parseOptionalPositiveId(screenshot_resource_id);
+    if (!screenshotParsed.valid) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '关联的截图资源不存在' });
+    }
+
     db.prepare(`
       UPDATE games
       SET
@@ -279,19 +321,28 @@ router.put('/:id', requireAdmin, (req, res) => {
       is_public ? 1 : 0,
       id
     );
+
+    if (
+      existing.screenshot_resource_id &&
+      existing.screenshot_resource_id !== screenshotParsed.value
+    ) {
+      filesToUnlink = cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
+    }
+
+    db.exec('COMMIT');
   } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
     if (isForeignKeyError(err)) {
       return res.status(400).json({ error: '关联的截图资源不存在' });
     }
     throw err;
   }
 
-  if (
-    existing.screenshot_resource_id &&
-    existing.screenshot_resource_id !== screenshotParsed.value
-  ) {
-    cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
-  }
+  unlinkOrphanedFiles(filesToUnlink);
 
   const updated = db
     .prepare(`
@@ -310,13 +361,29 @@ router.delete('/:id', requireAdmin, (req, res) => {
   if (!id) {
     return res.status(400).json({ error: '无效的游戏编号' });
   }
-  const existing = db.prepare('SELECT id, screenshot_resource_id FROM games WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: '游戏记录不存在' });
+
+  let filesToUnlink = [];
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existing = db.prepare('SELECT id, screenshot_resource_id FROM games WHERE id = ?').get(id);
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '游戏记录不存在' });
+    }
+
+    db.prepare('DELETE FROM games WHERE id = ?').run(id);
+    filesToUnlink = cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
+    throw err;
   }
 
-  db.prepare('DELETE FROM games WHERE id = ?').run(id);
-  cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
+  unlinkOrphanedFiles(filesToUnlink);
 
   res.json({ ok: true });
 });

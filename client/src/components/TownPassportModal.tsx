@@ -564,55 +564,6 @@ export function TownPassportModal({
     };
   }, []);
 
-  // Track horizontal overflow on narrow-viewport tablist bar for edge fades & chevrons
-  useEffect(() => {
-    if (!open) {
-      setCanScrollLeft(false);
-      setCanScrollRight(false);
-      return;
-    }
-    const el = navTablistRef.current;
-    if (!el) return;
-    let cancelled = false;
-    const updateScrollCues = () => {
-      if (cancelled) return;
-      const left = el.scrollLeft > 2;
-      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
-      setCanScrollLeft((prev) => (prev === left ? prev : left));
-      setCanScrollRight((prev) => (prev === right ? prev : right));
-    };
-    updateScrollCues();
-    let raf2 = 0;
-    const raf1 = window.requestAnimationFrame(() => {
-      updateScrollCues();
-      raf2 = window.requestAnimationFrame(updateScrollCues);
-    });
-    const timerId = window.setTimeout(updateScrollCues, 160);
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (!cancelled) updateScrollCues();
-      });
-    }
-    el.addEventListener('scroll', updateScrollCues, { passive: true });
-    window.addEventListener('resize', updateScrollCues);
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
-    if (ro) {
-      ro.observe(el);
-      if (el.firstElementChild) {
-        ro.observe(el.firstElementChild);
-      }
-    }
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
-      window.clearTimeout(timerId);
-      el.removeEventListener('scroll', updateScrollCues);
-      window.removeEventListener('resize', updateScrollCues);
-      ro?.disconnect();
-    };
-  }, [open, activeTab, storySubTab]);
-
   // Subscribe to OS prefers-reduced-motion preference (with Safari addListener fallback)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -849,6 +800,65 @@ export function TownPassportModal({
     };
   }, [loopVersion, bondVersion, open]);
 
+  // Track horizontal overflow on narrow-viewport tablist bar for edge fades & chevrons
+  useEffect(() => {
+    if (!open) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    const el = navTablistRef.current;
+    if (!el) return;
+    let cancelled = false;
+    const updateScrollCues = () => {
+      if (cancelled) return;
+      const left = el.scrollLeft > 2;
+      const right = Math.ceil(el.scrollLeft + el.clientWidth) < Math.floor(el.scrollWidth) - 1;
+      setCanScrollLeft((prev) => (prev === left ? prev : left));
+      setCanScrollRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      updateScrollCues();
+      raf2 = window.requestAnimationFrame(updateScrollCues);
+    });
+    const timerId = window.setTimeout(updateScrollCues, 160);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) updateScrollCues();
+      });
+    }
+    const modalEl = modalRef.current;
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    modalEl?.addEventListener('animationend', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    if (ro) {
+      ro.observe(el);
+      if (el.firstElementChild) {
+        ro.observe(el.firstElementChild);
+      }
+    }
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(timerId);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      modalEl?.removeEventListener('animationend', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [
+    open,
+    activeTab,
+    storySubTab,
+    profile.unlockedTitleCount,
+    gameplaySnapshot.loopState.builtProjects.length,
+    gameplaySnapshot.storyState.completedNodeIds.length,
+  ]);
+
   const handleClaimChapter = useCallback(
     (chapterNum: number, chapterTitle: string) => {
       const res = claimMainStoryChapterReward(chapterNum);
@@ -1032,14 +1042,11 @@ export function TownPassportModal({
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16] lg:flex-row">
           {/* Left Navigation Sidebar on wide screens; single-row scrollable tab bar on narrow screens */}
           <div className="flex w-full min-w-0 shrink-0 items-stretch border-b border-[#dfd6c5] bg-[#f1eadc] lg:w-auto lg:min-h-0 lg:border-b-0">
-          {(canScrollLeft || canScrollRight) && (
-            <div
-              className={`${canScrollLeft ? 'flex' : 'hidden sm:flex'} shrink-0 items-center border-r border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden`}
-            >
+          {canScrollLeft && (
+            <div className="flex shrink-0 items-center border-r border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden">
               <button
                 type="button"
                 aria-label="向左滚动目录"
-                disabled={!canScrollLeft}
                 onClick={() => {
                   const el = navTablistRef.current;
                   if (!el) return;
@@ -1048,7 +1055,7 @@ export function TownPassportModal({
                     behavior: 'smooth',
                   });
                 }}
-                className="inline-flex h-7 w-6 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                className="px-btn px-btn-accent h-7 w-7 !min-h-[28px] !min-w-[28px] !px-0"
               >
                 <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
               </button>
@@ -1179,7 +1186,7 @@ export function TownPassportModal({
                       setStorySubTab(item.sub);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }}
-                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:text-[11px] lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1237,7 +1244,7 @@ export function TownPassportModal({
                       setActiveTab(item.tab);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }}
-                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:text-[11px] lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1264,14 +1271,11 @@ export function TownPassportModal({
             </div>
           </aside>
           </div>
-          {(canScrollLeft || canScrollRight) && (
-            <div
-              className={`${canScrollRight ? 'flex' : 'hidden sm:flex'} shrink-0 items-center border-l border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden`}
-            >
+          {canScrollRight && (
+            <div className="flex shrink-0 items-center border-l border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden">
               <button
                 type="button"
                 aria-label="向右滚动目录"
-                disabled={!canScrollRight}
                 onClick={() => {
                   const el = navTablistRef.current;
                   if (!el) return;
@@ -1280,7 +1284,7 @@ export function TownPassportModal({
                     behavior: 'smooth',
                   });
                 }}
-                className="inline-flex h-7 w-6 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                className="px-btn px-btn-accent h-7 w-7 !min-h-[28px] !min-w-[28px] !px-0"
               >
                 <ChevronRight className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
               </button>

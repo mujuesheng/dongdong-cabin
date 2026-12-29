@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api, FILE_TYPE_META, formatBytes, formatDate, getNoteDownloadUrl } from '../lib/api';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { useApp } from '../context/AppContext';
 import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 import { FileIcon } from './FileIcon';
@@ -147,36 +148,8 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       }
       if (e.key === 'Escape' && !previewResource && !previewImage) {
         const ownDialog = dialogRootRef.current;
-        if (ownDialog) {
-          const getEffectiveZ = (el: HTMLElement): number => {
-            let cur: HTMLElement | null = el;
-            let maxZ = 0;
-            while (cur && cur !== document.body && cur !== document.documentElement) {
-              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-              if (Number.isFinite(z) && z > maxZ) maxZ = z;
-              cur = cur.parentElement;
-            }
-            return maxZ;
-          };
-          const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-            (el) => {
-              if (!el.isConnected || el.hidden) return false;
-              if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-              const style = window.getComputedStyle(el);
-              if (style.display === 'none' || style.visibility === 'hidden') return false;
-              return el.getClientRects().length > 0;
-            }
-          );
-          const ownIdx = allDialogs.indexOf(ownDialog);
-          if (ownIdx >= 0) {
-            const ownZ = getEffectiveZ(ownDialog);
-            const hasHigherOrLater = allDialogs.some((other, idx) => {
-              if (other === ownDialog) return false;
-              const otherZ = getEffectiveZ(other);
-              return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-            });
-            if (hasHigherOrLater) return;
-          }
+        if (ownDialog && !isElementTopmostDialog(ownDialog)) {
+          return;
         }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -417,7 +390,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         aria-label={modalHeader.title}
         data-room-inline-dialog="room-modals"
         data-px-theme="cabin"
-        className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/58"
+        className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/58"
         onMouseDown={(e) => {
           backdropDownRef.current =
             e.button === 0 &&
@@ -438,7 +411,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       >
         <div
           ref={modalRef}
-          className="px-modal max-h-[96dvh] w-full max-w-4xl"
+          className="px-modal max-h-[min(96dvh,100%)] w-full max-w-4xl"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}

@@ -312,18 +312,18 @@ export function SteamAchievementToast() {
     };
   }, [active]);
 
-  if (!active) return null;
-
-  const style = resolveToastStyle(active);
+  const style = active ? resolveToastStyle(active) : null;
 
   return (
     <div
       role="status"
       aria-live="polite"
+      aria-atomic="true"
       className="pointer-events-none fixed left-[max(0.75rem,var(--safe-left))] right-[max(0.75rem,var(--safe-right))] top-[max(3.5rem,calc(var(--safe-top)+3rem))] z-[120] flex justify-center sm:left-auto sm:top-[max(3.75rem,calc(var(--safe-top)+3.25rem))] sm:right-[max(1rem,var(--safe-right))] sm:justify-end"
     >
-      <button
-        key={active.id}
+      {active && style && (
+        <button
+          key={active.id}
         type="button"
         onClick={() => {
           soundEngine.playClick();
@@ -390,6 +390,7 @@ export function SteamAchievementToast() {
           />
         </div>
       </button>
+      )}
     </div>
   );
 }

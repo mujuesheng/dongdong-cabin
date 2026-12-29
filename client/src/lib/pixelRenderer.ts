@@ -19,11 +19,12 @@ export function hexToRgb(hex: string): [number, number, number] {
 }
 
 export function shadeHex(hex: string, factor: number): string {
+  const f = Number.isFinite(factor) ? factor : 0;
   const [r, g, b] = hexToRgb(hex);
   const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  const nr = factor >= 0 ? clamp(r + (255 - r) * factor) : clamp(r * (1 + factor));
-  const ng = factor >= 0 ? clamp(g + (255 - g) * factor) : clamp(g * (1 + factor));
-  const nb = factor >= 0 ? clamp(b + (255 - b) * factor) : clamp(b * (1 + factor));
+  const nr = f >= 0 ? clamp(r + (255 - r) * f) : clamp(r * (1 + f));
+  const ng = f >= 0 ? clamp(g + (255 - g) * f) : clamp(g * (1 + f));
+  const nb = f >= 0 ? clamp(b + (255 - b) * f) : clamp(b * (1 + f));
   return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
 }
 

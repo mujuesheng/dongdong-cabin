@@ -441,6 +441,7 @@ export function PixelMapleTown({
   const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsCameraSnapRef = useRef<boolean>(true);
+  const wasScrollableRef = useRef(false);
   const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
@@ -821,6 +822,8 @@ export function PixelMapleTown({
       } catch {
         el.scrollLeft = clamped;
       }
+      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      wasScrollableRef.current = true;
     }
     syncMapleViewport();
   }, [syncMapleViewport]);
@@ -856,11 +859,10 @@ export function PixelMapleTown({
       }
     };
     const syncViewport = () => {
-      if (
-        needsCameraSnapRef.current &&
-        scrollEl &&
-        scrollEl.scrollWidth > scrollEl.clientWidth + 2
-      ) {
+      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const becameScrollable = isScrollable && !wasScrollableRef.current;
+      wasScrollableRef.current = isScrollable;
+      if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
         centerCameraOnPlayer();
         needsCameraSnapRef.current = false;
         return;
@@ -868,7 +870,9 @@ export function PixelMapleTown({
       syncMapleViewport();
     };
     const cancelPendingSnap = () => {
-      needsCameraSnapRef.current = false;
+      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        needsCameraSnapRef.current = false;
+      }
     };
     trySnap(false);
     let raf2 = 0;
@@ -1745,9 +1749,9 @@ export function PixelMapleTown({
       }
 
       if (av.moving) {
-        needsCameraSnapRef.current = false;
         const scrollEl = stageScrollRef.current;
         if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+          needsCameraSnapRef.current = false;
           const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
@@ -1768,7 +1772,10 @@ export function PixelMapleTown({
         const curScrollW = stageEl.scrollWidth;
         const curClientW = stageEl.clientWidth;
         const curScrollL = stageEl.scrollLeft;
-        if (needsCameraSnapRef.current && curScrollW > curClientW + 2) {
+        const isScrollable = curScrollW > curClientW + 2;
+        const becameScrollable = isScrollable && !wasScrollableRef.current;
+        wasScrollableRef.current = isScrollable;
+        if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
           centerCameraOnPlayerRef.current();
           needsCameraSnapRef.current = false;
           m.scrollW = stageEl.scrollWidth;

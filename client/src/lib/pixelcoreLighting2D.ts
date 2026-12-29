@@ -216,8 +216,8 @@ function getOrBuildLightPoolSprite(
     }
   }
 
-  const rxMax = Math.max(4, Math.ceil(r * 1.12)) + 4;
-  const ryMax = Math.max(4, Math.ceil(r * aspect * 1.12)) + 4;
+  const rxMax = Math.min(576, Math.max(4, Math.ceil(r * 1.12)) + 4);
+  const ryMax = Math.min(576, Math.max(4, Math.ceil(r * aspect * 1.12)) + 4);
   const cw = rxMax * 2;
   const ch = ryMax * 2;
   const off = document.createElement('canvas');
@@ -315,9 +315,12 @@ export function drawPixelcoreLightPool(
   );
   if (sprite) {
     const prevAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevAlpha * baseAlpha;
-    ctx.drawImage(sprite, cx - Math.floor(sprite.width / 2), cy - Math.floor(sprite.height / 2));
-    ctx.globalAlpha = prevAlpha;
+    try {
+      ctx.globalAlpha = prevAlpha * baseAlpha;
+      ctx.drawImage(sprite, cx - Math.floor(sprite.width / 2), cy - Math.floor(sprite.height / 2));
+    } finally {
+      ctx.globalAlpha = prevAlpha;
+    }
     return;
   }
 

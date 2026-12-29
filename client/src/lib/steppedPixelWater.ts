@@ -159,6 +159,7 @@ export function drawSteppedPixelWaterSurface(
   const ry = Math.floor(y);
   const rw = Math.ceil(w);
   const rh = Math.ceil(h);
+  if (rw <= 0 || rh <= 0 || rw > 2048 || rh > 2048) return;
   const rawPx = rect.pxSize ?? 2;
   const p = Math.max(2, Math.round(Number.isFinite(rawPx) ? rawPx : 2));
   const safeSwashHeight = Number.isFinite(swashHeight) ? Math.max(0, swashHeight) : 0;

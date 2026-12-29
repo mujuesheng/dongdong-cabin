@@ -4,8 +4,10 @@ import { getSetting } from './db.js';
 const COOKIE_NAME = 'pkb_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-function signPayload(payloadB64) {
-  const secret = getSetting('session_secret');
+function signPayload(payloadB64, secret = getSetting('session_secret')) {
+  if (!secret) {
+    throw new Error('Missing session_secret setting');
+  }
   return crypto.createHmac('sha256', secret).update(payloadB64).digest('base64url');
 }
 
@@ -28,7 +30,10 @@ export function verifySessionToken(token) {
   const [payloadB64, sig] = parts;
   if (!payloadB64 || !sig) return false;
 
-  const expectedSig = signPayload(payloadB64);
+  const secret = getSetting('session_secret');
+  if (!secret) return false;
+
+  const expectedSig = signPayload(payloadB64, secret);
   try {
     const a = Buffer.from(sig, 'utf8');
     const b = Buffer.from(expectedSig, 'utf8');

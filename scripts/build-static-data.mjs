@@ -383,9 +383,16 @@ function buildStaticDataFromContent() {
     .filter((f) => f.toLowerCase().endsWith('.md'))
     .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
 
-  const parsedEntries = mdFiles.map((file) => {
+  const parsedEntries = [];
+  for (const file of mdFiles) {
     const fullPath = path.join(CONTENT_NOTES_DIR, file);
-    const stat = fs.statSync(fullPath);
+    let stat;
+    try {
+      stat = fs.lstatSync(fullPath);
+    } catch {
+      continue;
+    }
+    if (stat.isSymbolicLink() || !stat.isFile()) continue;
     const raw = fs.readFileSync(fullPath, 'utf8');
     const { meta: fm, body } = parseFrontmatter(raw);
     const numPrefix = file.match(/^(\d+)-/);
@@ -398,8 +405,8 @@ function buildStaticDataFromContent() {
         : prefixId !== null && Number.isInteger(prefixId) && prefixId > 0
           ? prefixId
           : null;
-    return { file, stat, fm, body: body.trim(), explicitId };
-  });
+    parsedEntries.push({ file, stat, fm, body: body.trim(), explicitId });
+  }
 
   let nextNoteId =
     parsedEntries.reduce((m, e) => Math.max(m, e.explicitId ?? 0), 0) + 1;
@@ -456,11 +463,11 @@ function buildStaticDataFromContent() {
             const src = path.join(sourceDir, safeBase);
             let srcStat;
             try {
-              srcStat = fs.statSync(src);
+              srcStat = fs.lstatSync(src);
             } catch {
               continue;
             }
-            if (!srcStat.isFile()) continue;
+            if (srcStat.isSymbolicLink() || !srcStat.isFile()) continue;
             const dst = path.join(STATIC_UPLOADS_DIR, safeBase);
             const needsCopy =
               !fs.existsSync(dst) ||

@@ -212,8 +212,8 @@ export function PixelLoadingOverlay({
       data-px-theme={isDungeon ? 'dungeon' : 'cabin'}
       className={
         isDungeon
-          ? 'px-hud-bar flex w-full max-w-[330px] flex-col items-center gap-2.5 !p-4 text-center'
-          : 'stardew-wood flex w-full max-w-[330px] flex-col items-center gap-2.5 p-4 text-center'
+          ? 'px-hud-bar flex max-h-full w-full max-w-[330px] flex-col items-center gap-2.5 overflow-y-auto !p-4 text-center'
+          : 'stardew-wood flex max-h-full w-full max-w-[330px] flex-col items-center gap-2.5 overflow-y-auto p-4 text-center'
       }
     >
       <div className="flex w-full items-center justify-between text-[10px] font-black opacity-85">
@@ -222,12 +222,13 @@ export function PixelLoadingOverlay({
       </div>
 
       {/* Live 8-frame pixel runner viewport */}
-      <div className="overflow-hidden border-2 border-[#2a170b] bg-[#1b1512]">
+      <div className="w-full max-w-[272px] overflow-hidden border-2 border-[#2a170b] bg-[#1b1512]">
         <canvas
           ref={canvasRef}
           width={272}
           height={112}
-          className="pixel-art block h-[112px] w-[272px]"
+          aria-hidden="true"
+          className="pixel-art block aspect-[272/112] h-auto w-full max-w-[272px]"
         />
       </div>
 
@@ -268,7 +269,12 @@ export function PixelLoadingOverlay({
 
   if (!fullscreen) {
     return (
-      <div className="mx-auto flex min-h-[50vh] max-w-6xl items-center justify-center px-4 py-16">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className="mx-auto flex min-h-[50vh] max-w-6xl items-center justify-center px-4 py-16"
+      >
         {card}
       </div>
     );
@@ -278,8 +284,9 @@ export function PixelLoadingOverlay({
     <div
       role="dialog"
       aria-modal="true"
+      aria-busy="true"
       aria-label={label}
-      className="safe-modal-pad fixed inset-0 z-[100] flex items-center justify-center bg-[#120c08]/88"
+      className="safe-modal-pad fixed inset-0 z-[92] flex items-center justify-center bg-[#120c08]/88"
     >
       {card}
     </div>

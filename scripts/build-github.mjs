@@ -217,7 +217,155 @@ function buildNotFoundRedirectHtml() {
 `;
 }
 
+const STATIC_BUILD_LOCK_PATH = path.join(CLIENT_DIR, '.static-build.lock');
+const STATIC_BUILD_LOCK_STALE_MS = 10 * 60 * 1000;
+
 let cleanedUp = false;
+let needsSignalCleanup = false;
+let lockAcquired = false;
+let lockToken = '';
+
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return Boolean(err && err.code === 'EPERM');
+  }
+}
+
+function readLockInfo(lockPath) {
+  try {
+    const stat = fs.statSync(lockPath);
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    let parsed = null;
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        // Ignore unparseable/partial lock file
+      }
+    }
+    const pid =
+      parsed && Number.isInteger(parsed.pid) && parsed.pid > 0 ? parsed.pid : null;
+    const createdAt =
+      parsed && typeof parsed.createdAt === 'number' && Number.isFinite(parsed.createdAt)
+        ? parsed.createdAt
+        : stat.mtimeMs;
+    return { pid, createdAt, mtimeMs: stat.mtimeMs, parsed };
+  } catch {
+    return null;
+  }
+}
+
+function acquireStaticBuildLock() {
+  const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const payload = `${JSON.stringify({
+    pid: process.pid,
+    script: 'build-github.mjs',
+    target: APP_TARGET,
+    token,
+    createdAt: Date.now(),
+  })}\n`;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let fd = null;
+    try {
+      fd = fs.openSync(STATIC_BUILD_LOCK_PATH, 'wx');
+    } catch (err) {
+      if (!err || err.code !== 'EEXIST') {
+        throw err;
+      }
+
+      const info = readLockInfo(STATIC_BUILD_LOCK_PATH);
+      if (!info) {
+        continue;
+      }
+
+      const now = Date.now();
+      const ageMs = Math.max(0, now - Math.min(info.createdAt, info.mtimeMs));
+      const isStaleByAge = ageMs > STATIC_BUILD_LOCK_STALE_MS;
+      const isStaleByPid = info.pid !== null && !isProcessAlive(info.pid);
+      const isEmptyStale = info.pid === null && now - info.mtimeMs > 5000;
+
+      if (isStaleByAge || isStaleByPid || isEmptyStale) {
+        const reason = isStaleByPid
+          ? `dead PID ${info.pid}`
+          : isStaleByAge
+            ? `stale lock age (${Math.round(ageMs / 1000)}s > ${STATIC_BUILD_LOCK_STALE_MS / 1000}s)`
+            : 'empty stale lockfile';
+        console.warn(
+          `[build-github] Removing stale static build lock (${reason}): ${STATIC_BUILD_LOCK_PATH}`
+        );
+        try {
+          fs.unlinkSync(STATIC_BUILD_LOCK_PATH);
+        } catch (unlinkErr) {
+          if (!unlinkErr || unlinkErr.code !== 'ENOENT') {
+            throw unlinkErr;
+          }
+        }
+        continue;
+      }
+
+      const holderDesc = info.pid ? `PID ${info.pid}` : 'another process';
+      const holderScript =
+        info.parsed && typeof info.parsed.script === 'string' ? ` (${info.parsed.script})` : '';
+      const lockErr = new Error(
+        `[build-github] Another static build is currently running (${holderDesc}${holderScript}) and holds ${STATIC_BUILD_LOCK_PATH}. Wait for it to finish or remove the lockfile if it is stuck.`
+      );
+      lockErr.exitCode = 1;
+      throw lockErr;
+    }
+
+    try {
+      fs.writeFileSync(fd, payload, 'utf8');
+      fs.closeSync(fd);
+      fd = null;
+      lockAcquired = true;
+      lockToken = token;
+      return;
+    } catch (writeErr) {
+      if (fd !== null) {
+        try {
+          fs.closeSync(fd);
+        } catch {
+          // Ignore close error
+        }
+      }
+      try {
+        fs.unlinkSync(STATIC_BUILD_LOCK_PATH);
+      } catch {
+        // Ignore unlink error
+      }
+      throw writeErr;
+    }
+  }
+
+  const lockErr = new Error(
+    `[build-github] Failed to acquire static build lock after retries: ${STATIC_BUILD_LOCK_PATH}`
+  );
+  lockErr.exitCode = 1;
+  throw lockErr;
+}
+
+function releaseStaticBuildLock() {
+  if (!lockAcquired) return;
+  lockAcquired = false;
+  try {
+    const info = readLockInfo(STATIC_BUILD_LOCK_PATH);
+    if (!info || !info.parsed || !lockToken || info.parsed.token === lockToken) {
+      fs.unlinkSync(STATIC_BUILD_LOCK_PATH);
+    }
+  } catch (err) {
+    if (err && err.code !== 'ENOENT') {
+      console.warn(
+        '[build-github] Failed to remove static build lock:',
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+}
 
 function cleanupStaticData({ rethrow = true } = {}) {
   if (cleanedUp) return;
@@ -240,18 +388,23 @@ async function handleTerminationSignal(signal) {
   terminating = true;
   console.warn(`\n[build-github] Received ${signal}; cleaning up temporary static files...`);
   await terminateActiveChild(signal);
-  cleanupStaticData({ rethrow: false });
+  if (needsSignalCleanup) {
+    cleanupStaticData({ rethrow: false });
+  }
+  releaseStaticBuildLock();
   process.exit(signal === 'SIGINT' ? 130 : 143);
 }
 
-process.once('SIGINT', () => {
+process.on('SIGINT', () => {
   void handleTerminationSignal('SIGINT');
 });
-process.once('SIGTERM', () => {
+process.on('SIGTERM', () => {
   void handleTerminationSignal('SIGTERM');
 });
 
 try {
+  acquireStaticBuildLock();
+  needsSignalCleanup = true;
   let buildErr = null;
   try {
     if (INCLUDES_STUDY_CONTENT) {
@@ -302,6 +455,7 @@ try {
           buildErr = cleanErr;
         }
       }
+      releaseStaticBuildLock();
     }
   }
 

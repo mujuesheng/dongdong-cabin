@@ -81,6 +81,58 @@ app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+app.use('/api', (req, res, next) => {
+  if (!STATE_CHANGING_METHODS.has(req.method)) {
+    return next();
+  }
+  const trustProxyFn = req.app.get('trust proxy fn');
+  const forwardedHost =
+    typeof trustProxyFn === 'function' && trustProxyFn(req.socket?.remoteAddress || '', 0)
+      ? String(req.headers['x-forwarded-host'] || '')
+          .split(',')[0]
+          .trim()
+      : '';
+  const rawHost = forwardedHost || req.get('host');
+  let sameOrigin = null;
+  if (rawHost) {
+    try {
+      sameOrigin = new URL(`${req.protocol}://${rawHost}`).origin;
+    } catch {
+      sameOrigin = null;
+    }
+  }
+  const origin = req.headers.origin;
+  if (origin !== undefined) {
+    try {
+      const normalizedOrigin = new URL(origin).origin;
+      if ((sameOrigin && normalizedOrigin === sameOrigin) || ALLOWED_CORS_ORIGINS.has(normalizedOrigin)) {
+        return next();
+      }
+    } catch {
+      return res.status(403).json({ error: '禁止跨站请求' });
+    }
+    return res.status(403).json({ error: '禁止跨站请求' });
+  }
+  if (req.headers['sec-fetch-site'] === 'cross-site') {
+    return res.status(403).json({ error: '禁止跨站请求' });
+  }
+  const referer = req.headers.referer;
+  if (referer !== undefined) {
+    try {
+      const refOrigin = new URL(referer).origin;
+      if ((sameOrigin && refOrigin === sameOrigin) || ALLOWED_CORS_ORIGINS.has(refOrigin)) {
+        return next();
+      }
+    } catch {
+      return res.status(403).json({ error: '禁止跨站请求' });
+    }
+    return res.status(403).json({ error: '禁止跨站请求' });
+  }
+  return next();
+});
+
 // Serve custom Suno / ACE-Step 1.5 BGM audio files directly from client/public/bgm (no rebuild needed!)
 app.use('/bgm', express.static(CLIENT_PUBLIC_BGM));
 
@@ -221,6 +273,27 @@ app.get('/api/guestbook', (_req, res) => {
 
 app.post('/api/guestbook', guestbookPostLimiter, (req, res) => {
   const body = req.body || {};
+  if (typeof body.nickname !== 'string' || body.nickname.length > 256) {
+    return res.status(400).json({ error: '访客昵称需为 1~24 个字符' });
+  }
+  if (typeof body.message !== 'string' || body.message.length > 2048) {
+    return res.status(400).json({ error: '明信片留言需为 2~220 个字符' });
+  }
+  if (
+    body.species_emoji !== undefined &&
+    body.species_emoji !== null &&
+    (typeof body.species_emoji !== 'string' || body.species_emoji.length > 256)
+  ) {
+    return res.status(400).json({ error: '头像图标格式无效或过长' });
+  }
+  if (
+    body.title_badge !== undefined &&
+    body.title_badge !== null &&
+    (typeof body.title_badge !== 'string' || body.title_badge.length > 256)
+  ) {
+    return res.status(400).json({ error: '头衔徽章格式无效或过长' });
+  }
+
   const nickname = sanitizePlainText(body.nickname);
   const message = sanitizePlainText(body.message, { allowNewlines: true });
 
@@ -392,6 +465,10 @@ app.use((err, req, res, next) => {
   }
   if (err?.code === 'LIMIT_UNEXPECTED_FILE') {
     return res.status(400).json({ error: '上传的文件字段无效或超出限制' });
+  }
+  if (err?.code === 'ERR_SQLITE_ERROR' && (err.errcode === 5 || err.errcode === 6)) {
+    res.setHeader('Retry-After', '1');
+    return res.status(503).json({ error: '服务繁忙，请稍后重试' });
   }
   console.error('[Server Error]', err);
   return res.status(500).json({ error: '服务器内部错误，请稍后重试' });

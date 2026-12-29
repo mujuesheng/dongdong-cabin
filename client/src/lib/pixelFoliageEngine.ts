@@ -538,7 +538,7 @@ interface CachedSpriteEntry {
   originY: number;
 }
 
-const MAX_FOLIAGE_CACHE = 220;
+const MAX_FOLIAGE_CACHE = 96;
 const foliageCache = new Map<string, CachedSpriteEntry>();
 
 function getCachedEntry(key: string): CachedSpriteEntry | undefined {
@@ -685,7 +685,20 @@ class PixelBuffer {
     seed: number,
     archY = -8
   ): void {
-    const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2.0));
+    if (
+      !Number.isFinite(x0) ||
+      !Number.isFinite(y0) ||
+      !Number.isFinite(x1) ||
+      !Number.isFinite(y1) ||
+      !Number.isFinite(startThick) ||
+      !Number.isFinite(endThick)
+    ) {
+      return;
+    }
+    const safeSeed = Number.isFinite(seed) ? seed : 0;
+    const safeArchY = Number.isFinite(archY) ? archY : -8;
+    const rawSteps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2.0);
+    const steps = Math.min(512, Math.max(8, Number.isFinite(rawSteps) ? rawSteps : 8));
     const barkBase = hexToRgb(barkBaseHex);
     const barkHi = hexToRgb(shadeHex(barkBaseHex, 0.34));
     const barkSh = hexToRgb(shadeHex(barkBaseHex, -0.34));
@@ -694,8 +707,8 @@ class PixelBuffer {
     const pts: { x: number; y: number; th: number }[] = [];
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
-      const knurl = Math.sin(u * Math.PI * 3.1 + seed) * (1.7 * (1 - u * 0.4));
-      const bow = Math.sin(u * Math.PI) * archY;
+      const knurl = Math.sin(u * Math.PI * 3.1 + safeSeed) * (1.7 * (1 - u * 0.4));
+      const bow = Math.sin(u * Math.PI) * safeArchY;
       pts.push({
         x: Math.round(x0 + (x1 - x0) * u),
         y: Math.round(y0 + (y1 - y0) * u + bow + knurl),
@@ -714,7 +727,7 @@ class PixelBuffer {
       if (p.th >= 3) {
         this.fillRect(p.x - half, p.y - half, p.th, Math.max(1, p.th - 1), barkBase);
       }
-      if (p.th >= 4 && (i + Math.floor(seed)) % 3 !== 0) {
+      if (p.th >= 4 && (i + Math.floor(safeSeed)) % 3 !== 0) {
         this.fillRect(p.x - half + 1, p.y - half, Math.max(1, p.th - 2), Math.max(1, Math.floor(p.th * 0.32)), barkHi);
       }
     }
@@ -792,15 +805,28 @@ export function drawGnarledBranch(
   seed: number,
   archY = -10
 ): void {
-  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2.2));
+  if (
+    !Number.isFinite(x0) ||
+    !Number.isFinite(y0) ||
+    !Number.isFinite(x1) ||
+    !Number.isFinite(y1) ||
+    !Number.isFinite(startThick) ||
+    !Number.isFinite(endThick)
+  ) {
+    return;
+  }
+  const safeSeed = Number.isFinite(seed) ? seed : 0;
+  const safeArchY = Number.isFinite(archY) ? archY : -10;
+  const rawSteps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2.2);
+  const steps = Math.min(512, Math.max(8, Number.isFinite(rawSteps) ? rawSteps : 8));
   const barkHi = shadeHex(barkBase, 0.34);
   const barkSh = shadeHex(barkBase, -0.32);
 
   const pts: { x: number; y: number; th: number }[] = [];
   for (let i = 0; i <= steps; i++) {
     const u = i / steps;
-    const knurl = Math.sin(u * Math.PI * 3.2 + seed) * (1.8 * (1 - u * 0.4));
-    const bow = Math.sin(u * Math.PI) * archY;
+    const knurl = Math.sin(u * Math.PI * 3.2 + safeSeed) * (1.8 * (1 - u * 0.4));
+    const bow = Math.sin(u * Math.PI) * safeArchY;
     pts.push({
       x: Math.round(x0 + (x1 - x0) * u),
       y: Math.round(y0 + (y1 - y0) * u + bow + knurl),
@@ -823,7 +849,7 @@ export function drawGnarledBranch(
       ctx.fillStyle = barkBase;
       ctx.fillRect(p.x - h, p.y - h, p.th, Math.max(1, p.th - 1));
     }
-    if (p.th >= 4 && (i + Math.floor(seed)) % 3 !== 0) {
+    if (p.th >= 4 && (i + Math.floor(safeSeed)) % 3 !== 0) {
       ctx.fillStyle = barkHi;
       ctx.fillRect(p.x - h + 1, p.y - h, Math.max(1, p.th - 2), Math.max(1, Math.floor(p.th * 0.32)));
     }
@@ -1313,11 +1339,12 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
   }
 
   // Embedded blossoms / sprouts nestled inside sunlit pockets
-  if (opts.accentDots && opts.accentDots.count > 0) {
+  if (opts.accentDots && Number.isFinite(opts.accentDots.count) && opts.accentDots.count > 0) {
     const colRgb = hexToRgb(opts.accentDots.color);
     const hiRgb = hexToRgb(opts.accentDots.hiColor);
     const targetPads = frontPads.length > 0 ? frontPads : pads;
-    for (let i = 0; i < opts.accentDots.count; i++) {
+    const dotCount = Math.min(256, Math.floor(opts.accentDots.count));
+    for (let i = 0; i < dotCount; i++) {
       const pad = targetPads[(i * 2) % targetPads.length]!;
       const ax = Math.round(ox + pad.x + (hash2d(opts.seed + i, 131) - 0.5) * pad.rx * 1.05);
       const ay = Math.round(oy + pad.y + (hash2d(opts.seed + i, 137) - 0.5) * pad.ry * 0.85);
@@ -2247,15 +2274,16 @@ export function drawShojiMapleLeafSilhouette(
   colMid: string,
   seed: number
 ): void {
-  const count = Math.max(4, Math.round(size / 4));
+  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(size) || size <= 0) return;
+  const safeSeed = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) : 0;
+  const count = Math.min(128, Math.max(4, Math.round(size / 4)));
   for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + hash2d(seed + i, 7) * 0.6;
-    const d = hash2d(seed + i, 13) * size * 0.72;
+    const a = (i / count) * Math.PI * 2 + hash2d(safeSeed + i, 7) * 0.6;
+    const d = hash2d(safeSeed + i, 13) * size * 0.72;
     const lx = cx + Math.cos(a) * d;
     const ly = cy + Math.sin(a) * d * 0.72;
     stampDirect(ctx, MAPLE_STAMPS_MD[i % MAPLE_STAMPS_MD.length]!, lx, ly, i % 2 === 0 ? colDeep : colMid);
   }
-  const safeSeed = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) : 0;
   stampDirect(ctx, MAPLE_STAMPS_LG[safeSeed % MAPLE_STAMPS_LG.length]!, cx, cy, colDeep);
   stampDirect(ctx, MAPLE_STAMPS_SM[(safeSeed + 1) % MAPLE_STAMPS_SM.length]!, cx + 5, cy - 5, colMid);
 }

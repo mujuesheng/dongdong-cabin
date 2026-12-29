@@ -169,8 +169,12 @@ export function drawIndependentBobbingBoat(
   const bobY = reducedMotion ? 0 : Math.round(Math.sin(safeTimeMs * 0.0021 + phase) * bobAmp);
   const tilt = reducedMotion ? 0 : Math.sin(safeTimeMs * 0.0014 + phase + 0.9) * tiltAmp;
 
-  const waterY = Math.round(opts?.waterlineY ?? opts?.clipBottomY ?? baseBottomY);
-  const clipY = Math.round(opts?.clipBottomY ?? waterY);
+  const safeWaterlineY =
+    opts?.waterlineY !== undefined && Number.isFinite(opts.waterlineY) ? opts.waterlineY : undefined;
+  const safeClipBottomY =
+    opts?.clipBottomY !== undefined && Number.isFinite(opts.clipBottomY) ? opts.clipBottomY : undefined;
+  const waterY = Math.round(safeWaterlineY ?? safeClipBottomY ?? baseBottomY);
+  const clipY = Math.round(safeClipBottomY ?? waterY);
 
   ctx.save();
   try {
@@ -189,7 +193,9 @@ export function drawIndependentBobbingBoat(
   }
 
   // Crisp pixel waterline foam ripples kissing the submerged hull seam (zero 1px air gap!)
-  const foamW = Math.round(opts?.foamWidth ?? maxW * 0.68);
+  const rawFoamW =
+    opts?.foamWidth !== undefined && Number.isFinite(opts.foamWidth) ? opts.foamWidth : maxW * 0.68;
+  const foamW = Math.max(0, Math.round(rawFoamW));
   const rippleShift = reducedMotion ? 0 : Math.round(Math.sin(safeTimeMs * 0.0036 + phase) * 2.5);
   ctx.save();
   try {
@@ -512,7 +518,7 @@ export function drawHdSceneLiveMotion(
       fxMs
     );
     for (let i = 0; i < 4; i++) {
-      const dp = (fxMs * 0.0032 + i * 0.25) % 1;
+      const dp = (((fxMs * 0.0032 + i * 0.25) % 1) + 1) % 1;
       px(ctx, 144 + (i % 2), Math.round(182 + dp * 24), '#e0f2fe');
     }
     return;
@@ -585,7 +591,7 @@ export function drawHdSceneLiveMotion(
   if (sceneId === 'landmark_zhaosheng') {
     drawWaterSparkles(ctx, { x: 218, y: 232, w: 106, h: 50 }, 16, fxMs, '#7dd3fc', 121);
     for (let i = 0; i < 6; i++) {
-      const p = (fxMs * 0.0024 + i / 6) % 1;
+      const p = (((fxMs * 0.0024 + i / 6) % 1) + 1) % 1;
       const dir = i % 2 === 0 ? -1 : 1;
       const fx = Math.round(271 + dir * p * 34);
       const fy = Math.round(234 - Math.sin(p * Math.PI) * 18 + p * 30);

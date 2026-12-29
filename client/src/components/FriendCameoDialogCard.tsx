@@ -185,7 +185,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,var(--safe-bottom))] z-[65] flex justify-center pl-[max(0.75rem,var(--safe-left))] pr-[max(0.75rem,var(--safe-right))] sm:bottom-[max(1.25rem,var(--safe-bottom))]"
+      className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,var(--safe-bottom))] z-[65] flex justify-center pl-[max(0.75rem,var(--safe-left))] pr-[max(0.75rem,var(--safe-right))] sm:bottom-[max(1.25rem,var(--safe-bottom))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]"
     >
       <div
         ref={dialogRef}
@@ -197,7 +197,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
           e.stopPropagation();
           handleAdvance();
         }}
-        className="pointer-events-auto w-full max-w-2xl cursor-pointer border-[3px] border-[#3b1e0a] bg-[#fff7e2]/96 p-3 text-[#2d1609] shadow-[5px_5px_0_rgba(24,12,5,0.68)]"
+        className="pointer-events-auto max-h-[calc(100dvh-1.5rem-var(--safe-top)-var(--safe-bottom))] w-full max-w-2xl cursor-pointer overflow-y-auto border-[3px] border-[#3b1e0a] bg-[#fff7e2]/96 p-3 text-[#2d1609] shadow-[5px_5px_0_rgba(24,12,5,0.68)]"
       >
         {/* Top Cameo Title & Reward Ribbon */}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-[#d4ae76] pb-1.5">
