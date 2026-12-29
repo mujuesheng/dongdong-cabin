@@ -1255,6 +1255,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         onClose();
         return;
       }
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const targetInDialog = Boolean(target && dialogRootRef.current?.contains(target));
       const targetTag = target?.tagName ?? '';

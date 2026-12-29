@@ -1844,7 +1844,7 @@ export function PixelMusicBoxModal({
         stopPlayback(true);
         onClose();
       } else if (e.code === 'Space' || e.key === ' ') {
-        if (e.repeat) return;
+        if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
         const target = e.target as HTMLElement | null;
         if (Boolean(target?.closest('button, a[href], summary, [role="button"], [role="tab"]'))) {
           return;

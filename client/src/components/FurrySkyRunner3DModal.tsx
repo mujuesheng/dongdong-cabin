@@ -1457,6 +1457,7 @@ export function FurrySkyRunner3DModal({
         antialias: true,
         alpha: false,
         powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
       });
     } catch {
       setWebglError('当前浏览器环境暂不支持 WebGL 3D 渲染，请开启硬件加速后重试。');
@@ -1475,6 +1476,7 @@ export function FurrySkyRunner3DModal({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const canvasEl = renderer.domElement;
+    canvasEl.setAttribute('data-webgl2-ignore', 'true');
     canvasEl.style.width = '100%';
     canvasEl.style.height = '100%';
     canvasEl.style.display = 'block';

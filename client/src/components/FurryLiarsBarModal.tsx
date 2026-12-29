@@ -2572,7 +2572,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             <div className="p-2.5 sm:p-3 flex flex-col gap-2.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:p-5 [[data-px-fullscreen=true]_&]:gap-4">
               {/* Atmospheric Hero Banner */}
               <div className="px-card relative overflow-hidden bg-gradient-to-r from-[#2e170d] via-[#3d1e10] to-[#2a140b] p-2.5 sm:p-3 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
                   <div className="flex items-start gap-3 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
                     <div className="flex items-center gap-2 shrink-0 mt-0.5 [@media(max-height:480px)]:mt-0">
                       <PixelArcadeCartridgeIcon id="liarsBar" size={32} className="[@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6" />
@@ -2595,7 +2595,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Persistent career + session mini scoreboard */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 bg-[#1a0d08] border-2 border-amber-700/80 px-3.5 py-2.5 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 bg-[#1a0d08] border-2 border-amber-700/80 px-3.5 py-2.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
                     <div className="text-[11px] text-amber-300/80 font-semibold [@media(max-height:480px)]:text-[10px]">
                       酒馆战绩{careerStats.matchesPlayed > 0 ? ` · ${careerStats.matchesPlayed} 局` : ''}
                     </div>

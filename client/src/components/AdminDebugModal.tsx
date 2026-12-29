@@ -461,6 +461,18 @@ export function AdminDebugModal({
   }, []);
 
   useEffect(() => {
+    const syncTownCoins = () => {
+      setTownCoinsInput(String(getTownHoneyCoins()));
+    };
+    window.addEventListener('furrytown:save-slot-changed', syncTownCoins);
+    window.addEventListener('dongdong:coins-changed', syncTownCoins);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', syncTownCoins);
+      window.removeEventListener('dongdong:coins-changed', syncTownCoins);
+    };
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key !== 'Escape') return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
@@ -477,6 +489,7 @@ export function AdminDebugModal({
         });
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();

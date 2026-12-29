@@ -1315,7 +1315,7 @@ export function PixelCanvasStudioModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 safe-modal-pad"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 safe-modal-pad [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -1343,11 +1343,11 @@ export function PixelCanvasStudioModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Warm Artist-Easel Header (strictly single-line) */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <div className="hidden h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] sm:flex">
               <PixelUiIcon name="decor" size={16} />
@@ -1420,13 +1420,13 @@ export function PixelCanvasStudioModal({
         {/* Main Easel Studio Body */}
         <div
           ref={modalBodyRef}
-          className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] [overflow-anchor:none] sm:p-2.5 lg:overflow-clip [[data-px-fullscreen=true]_&]:lg:p-4"
+          className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] [overflow-anchor:none] sm:p-2.5 lg:overflow-clip [@media(max-height:480px)_and_(min-width:640px)]:overflow-clip [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-4"
         >
-          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch [[data-px-fullscreen=true]_&]:lg:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
+          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,1fr)_340px] [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:items-stretch [[data-px-fullscreen=true]_&]:lg:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
             {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Curated Palettes */}
-            <div className="flex min-h-0 flex-col gap-2 lg:h-full [[data-px-fullscreen=true]_&]:lg:gap-3">
+            <div className="flex min-h-0 flex-col gap-2 lg:h-full [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:gap-3">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
-              <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5">
+              <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1557,9 +1557,9 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Wooden Easel Canvas Stage */}
-              <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:lg:p-3.5">
+              <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2 sm:p-2.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-3.5">
                 <div
-                  className="relative flex min-h-[240px] w-full flex-1 scroll-mt-2 items-center justify-center lg:min-h-0"
+                  className="relative flex min-h-[240px] w-full flex-1 scroll-mt-2 items-center justify-center lg:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0"
                   style={{ containerType: 'size' }}
                 >
                   <div
@@ -1615,7 +1615,7 @@ export function PixelCanvasStudioModal({
                     />
                   </div>
                 </div>
-                <div className="mt-1.5 flex w-full max-w-[460px] shrink-0 items-center justify-between gap-2 text-[11px] font-bold text-[#4a2612] [[data-px-fullscreen=true]_&]:max-w-full">
+                <div className="mt-1.5 flex w-full max-w-[460px] shrink-0 items-center justify-between gap-2 text-[11px] font-bold text-[#4a2612] [@media(max-height:480px)_and_(min-width:640px)]:mt-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] [[data-px-fullscreen=true]_&]:max-w-full">
                   <span className="truncate tabular-nums">
                     {hoverCell ? (
                       `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})${
@@ -1641,8 +1641,8 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* 4 Curated Retro Pixel Palettes Quick-Switcher + 16-Color Swatch Strip */}
-              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:lg:p-2.5">
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+              <div className="px-card shrink-0 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mb-1">
                   <div className="flex flex-wrap items-center gap-1">
                     <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[#3b210e]">
                       <Palette className="h-3.5 w-3.5 text-amber-800" />
@@ -1714,7 +1714,7 @@ export function PixelCanvasStudioModal({
                           soundEngine.playClick();
                         }}
                         style={{ backgroundColor: hex }}
-                        className={`h-6 w-full cursor-pointer border-2 transition-transform sm:h-7 [[data-px-fullscreen=true]_&]:lg:h-8 ${
+                        className={`h-6 w-full cursor-pointer border-2 transition-transform sm:h-7 [@media(max-height:480px)_and_(min-width:640px)]:h-5 [[data-px-fullscreen=true]_&]:lg:h-8 ${
                           selected
                             ? 'z-10 scale-110 border-[var(--px-ink)] outline-2 outline-[#facc15]'
                             : 'border-[#593318]/55 hover:scale-105 hover:border-[var(--px-ink)]'
@@ -1727,10 +1727,10 @@ export function PixelCanvasStudioModal({
             </div>
 
             {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Pinned Save Footer */}
-            <div className="flex flex-col gap-1.5 lg:h-full lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
-              <div className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
+            <div className="flex flex-col gap-1.5 lg:h-full lg:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:h-full [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
+              <div className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
                 {/* Live Miniature Living Room Wall Preview */}
-                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+                <div className="px-card shrink-0 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
                   <div className="mb-1 flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                       <PixelUiIcon name="decor" size={14} />
@@ -1764,17 +1764,17 @@ export function PixelCanvasStudioModal({
                       ref={previewCanvasRef}
                       width={224}
                       height={148}
-                      className="block h-auto max-h-[104px] w-full object-contain [[data-px-fullscreen=true]_&]:lg:max-h-[200px]"
+                      className="block h-auto max-h-[104px] w-full object-contain [@media(max-height:480px)_and_(min-width:640px)]:max-h-[68px] [[data-px-fullscreen=true]_&]:lg:max-h-[200px]"
                       style={{ imageRendering: 'pixelated' }}
                     />
                   </div>
-                  <p className="mt-1 text-[10px] leading-tight font-semibold text-[#6b4222] [text-wrap:pretty]">
+                  <p className="mt-1 text-[10px] leading-tight font-semibold text-[#6b4222] [text-wrap:pretty] [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                     保存后自动装裱进金边橡木画框，挂于一楼客厅床头墙面！
                   </p>
                 </div>
 
                 {/* 4 Built-in Starter Templates */}
-                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
+                <div className="px-card shrink-0 p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:order-first [@media(max-height:480px)_and_(min-width:640px)]:p-1 [[data-px-fullscreen=true]_&]:lg:p-2.5">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                       <PixelUiIcon name="sparkle" size={14} />
@@ -1804,11 +1804,11 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Compact Action Footer (in-flow on <lg, pinned via flex column on lg+) */}
-              <div className="flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5">
+              <div className="flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:pt-1">
                 <button
                   type="button"
                   onClick={handleSaveToWall}
-                  className={`px-btn w-full py-1.5 text-sm ${
+                  className={`px-btn w-full py-1.5 text-sm [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-xs ${
                     justAppliedToCabin
                       ? '!bg-[#1b7042] !bg-none !text-[#fffbeb]'
                       : 'px-btn-accent'
@@ -1827,7 +1827,7 @@ export function PixelCanvasStudioModal({
                 <button
                   type="button"
                   onClick={handleExportPng}
-                  className="px-btn w-full py-1 text-xs"
+                  className="px-btn w-full py-1 text-xs [@media(max-height:480px)_and_(min-width:640px)]:py-0.5"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>导出高清 256×256 PNG</span>

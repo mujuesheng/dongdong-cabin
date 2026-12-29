@@ -711,6 +711,9 @@
 
     .editorial-surface .katex-display > .katex {
       display: block;
+      max-width: none;
+      overflow: visible;
+      vertical-align: baseline;
     }
   }
 }

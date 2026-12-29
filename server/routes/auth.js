@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { getSetting, setSetting, hashPassword, verifyPassword } from '../db.js';
+import { getSetting, setSetting, hashPasswordAsync, verifyPasswordAsync } from '../db.js';
 import { isAdminRequest, requireAdmin, setSessionCookie, clearSessionCookie } from '../auth.js';
 
 const router = Router();
@@ -87,53 +87,61 @@ router.get('/me', (req, res) => {
   });
 });
 
-router.post('/login', loginLimiter, (req, res) => {
-  const { password } = req.body || {};
-  if (!password || typeof password !== 'string') {
-    return res.status(400).json({ error: '请输入管理员密码' });
+router.post('/login', loginLimiter, async (req, res, next) => {
+  try {
+    const { password } = req.body || {};
+    if (!password || typeof password !== 'string') {
+      return res.status(400).json({ error: '请输入管理员密码' });
+    }
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `密码长度不能超过 ${MAX_PASSWORD_LENGTH} 位` });
+    }
+    const storedHash = getSetting('admin_password_hash');
+    if (!(await verifyPasswordAsync(password, storedHash))) {
+      return res.status(401).json({ error: '密码错误，请重试' });
+    }
+    setSessionCookie(res, { secure: Boolean(req.secure) });
+    return res.json({
+      authenticated: true,
+      isDefaultPassword: getSetting('is_default_password', '1') === '1',
+    });
+  } catch (err) {
+    return next(err);
   }
-  if (password.length > MAX_PASSWORD_LENGTH) {
-    return res.status(400).json({ error: `密码长度不能超过 ${MAX_PASSWORD_LENGTH} 位` });
-  }
-  const storedHash = getSetting('admin_password_hash');
-  if (!verifyPassword(password, storedHash)) {
-    return res.status(401).json({ error: '密码错误，请重试' });
-  }
-  setSessionCookie(res);
-  return res.json({
-    authenticated: true,
-    isDefaultPassword: getSetting('is_default_password', '1') === '1',
-  });
 });
 
-router.post('/logout', (_req, res) => {
-  clearSessionCookie(res);
+router.post('/logout', (req, res) => {
+  clearSessionCookie(res, { secure: Boolean(req.secure) });
   res.json({ ok: true });
 });
 
-router.post('/change-password', changePasswordLimiter, requireAdmin, (req, res) => {
-  const { currentPassword, newPassword } = req.body || {};
-  if (!currentPassword || typeof currentPassword !== 'string' || !newPassword) {
-    return res.status(400).json({ error: '请填写当前密码和新密码' });
+router.post('/change-password', changePasswordLimiter, requireAdmin, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || typeof currentPassword !== 'string' || !newPassword) {
+      return res.status(400).json({ error: '请填写当前密码和新密码' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ error: '新密码长度至少为 6 位' });
+    }
+    if (
+      currentPassword.length > MAX_PASSWORD_LENGTH ||
+      newPassword.length > MAX_PASSWORD_LENGTH
+    ) {
+      return res.status(400).json({ error: `密码长度不能超过 ${MAX_PASSWORD_LENGTH} 位` });
+    }
+    const storedHash = getSetting('admin_password_hash');
+    if (!(await verifyPasswordAsync(currentPassword, storedHash))) {
+      return res.status(400).json({ error: '当前密码不正确' });
+    }
+    setSetting('admin_password_hash', await hashPasswordAsync(newPassword));
+    setSetting('is_default_password', '0');
+    setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
+    setSessionCookie(res, { secure: Boolean(req.secure) });
+    return res.json({ ok: true });
+  } catch (err) {
+    return next(err);
   }
-  if (typeof newPassword !== 'string' || newPassword.length < 6) {
-    return res.status(400).json({ error: '新密码长度至少为 6 位' });
-  }
-  if (
-    currentPassword.length > MAX_PASSWORD_LENGTH ||
-    newPassword.length > MAX_PASSWORD_LENGTH
-  ) {
-    return res.status(400).json({ error: `密码长度不能超过 ${MAX_PASSWORD_LENGTH} 位` });
-  }
-  const storedHash = getSetting('admin_password_hash');
-  if (!verifyPassword(currentPassword, storedHash)) {
-    return res.status(400).json({ error: '当前密码不正确' });
-  }
-  setSetting('admin_password_hash', hashPassword(newPassword));
-  setSetting('is_default_password', '0');
-  setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
-  setSessionCookie(res);
-  return res.json({ ok: true });
 });
 
 export default router;

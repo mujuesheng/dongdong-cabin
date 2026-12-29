@@ -880,12 +880,15 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     const padAllowanceW = 30;
     const padAllowanceH = 26;
     const availW = Math.max(200, stageSize.w - padAllowanceW);
-    const availH = Math.max(160, stageSize.h - padAllowanceH);
+    const availH = Math.max(120, stageSize.h - padAllowanceH);
     const maxByW = Math.floor((availW - (config.cols - 1) * gap) / config.cols);
     const maxByH = Math.floor((availH - (config.rows - 1) * gap) / config.rows);
     const upperCap = Math.min(48, config.cellSizePx + 14);
     const fitted = Math.min(upperCap, maxByW, maxByH);
-    const minCell = isNarrowViewport ? 26 : 17;
+    const isPortraitNarrow = typeof window !== 'undefined' && window.innerWidth < 640;
+    const isShortLandscape =
+      typeof window !== 'undefined' && window.innerHeight < 500 && window.innerWidth >= 640;
+    const minCell = isPortraitNarrow ? 26 : isShortLandscape ? 20 : isNarrowViewport ? 26 : 17;
     const cellPx = Math.max(minCell, fitted);
     const gridTotalW = config.cols * cellPx + (config.cols - 1) * gap + 12;
     return {
@@ -1343,7 +1346,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素扫雷"
@@ -1459,7 +1462,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
       <div
         ref={modalCardRef}
-        className="px-modal relative h-[min(95dvh,720px)] max-h-[96dvh] w-full max-w-[960px]"
+        className="px-modal relative h-[min(95dvh,720px)] max-h-[96dvh] w-full max-w-[960px] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Confetti Particle Layer on Victory */}
@@ -1522,9 +1525,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         </div>
 
         {/* Main Body (Zero-scroll flex layout across 1280x610 & fullscreen) */}
-        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5 lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
+        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)_and_(min-width:640px)]:items-stretch lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
+          {/* Controls Chrome (Stacked top bar normally; compact left sidebar on short landscape) */}
+          <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:w-[248px] [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-0.5">
           {/* Difficulty Selector Row */}
-          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 lg:[[data-px-fullscreen=true]_&]:gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
               const active = diff.id === difficultyId;
               const best = bestTimes[diff.id];
@@ -1592,7 +1597,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   {formatLedNumber(remainingMines)}
                 </span>
               </div>
-              <div className="hidden flex-col sm:flex">
+              <div className="hidden flex-col sm:flex [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                 <span className="text-[10px] font-extrabold text-[#6b3e1b]">安全区进度</span>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   <div className="px-bar h-2 w-20 bg-[#fff5d6]">
@@ -1648,7 +1653,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             {/* Right LED: Timer & Best Record */}
             <div className="flex items-center gap-2">
               {currentBest !== undefined && (
-                <div className="hidden flex-col items-end sm:flex">
+                <div className="hidden flex-col items-end sm:flex [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                   <span className="text-[10px] font-extrabold text-[#6b3e1b]">最佳纪录</span>
                   <span className="inline-flex items-center gap-1 text-xs font-black text-[#92400e] tabular-nums">
                     <Trophy className="h-3 w-3 text-amber-600" />
@@ -1717,7 +1722,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             </div>
 
             {/* Live Toast / Controls Hint */}
-            <div className="text-[11px] font-bold text-[#754822]">
+            <div
+              className={`text-[11px] font-bold text-[#754822] ${
+                statusTip ? '' : '[@media(max-height:480px)_and_(min-width:640px)]:hidden'
+              }`}
+            >
               {statusTip ? (
                 <span className="inline-flex items-center gap-1 border-2 border-amber-600 bg-amber-100 px-2 py-0.5 text-[#78350f]">
                   <Sparkles className="h-3 w-3 text-amber-600" />
@@ -1749,6 +1758,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
               </span>
             </div>
           )}
+          </div>
 
           {/* Responsive Zero-Scroll Desktop / Scrollable Mobile Pixel Board Stage */}
           <div

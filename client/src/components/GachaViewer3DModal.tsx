@@ -2231,6 +2231,7 @@ export function GachaViewer3DModal({
         }
         // Fullscreen-first Esc: let GlobalModalFullscreenEnhancer exit fullscreen before closing modal
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -2979,7 +2980,7 @@ export function GachaViewer3DModal({
   return (
     <div
       data-px-theme="magic"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       style={
         {
           '--px-ink': '#090714',
@@ -3025,7 +3026,7 @@ export function GachaViewer3DModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden text-stone-100"
+        className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden text-stone-100 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Header: strictly single-line flex-nowrap, zero subtitle */}
         <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2">
@@ -3064,9 +3065,9 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#15121d] md:grid md:grid-cols-[minmax(0,1fr)_256px] lg:grid-cols-[minmax(0,1fr)_316px] [@media(min-width:768px)_and_(min-height:540px)]:grid-rows-[minmax(0,1fr)] [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#15121d] md:grid md:grid-cols-[minmax(0,1fr)_256px] lg:grid-cols-[minmax(0,1fr)_316px] [@media(min-width:768px)_and_(min-height:540px)]:grid-rows-[minmax(0,1fr)] [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:768px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:768px)]:overflow-hidden [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
-          <div className="flex shrink-0 flex-col border-b-2 border-[var(--px-ink)] md:shrink md:border-r-2 md:border-b-0 [@media(min-width:768px)_and_(min-height:540px)]:min-h-0 [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden">
+          <div className="flex shrink-0 flex-col border-b-2 border-[var(--px-ink)] md:shrink md:border-r-2 md:border-b-0 [@media(min-width:768px)_and_(min-height:540px)]:min-h-0 [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:768px)]:min-h-0 [@media(max-height:480px)_and_(min-width:768px)]:overflow-y-auto">
             {/* 3D Stage Container (controls docked outside viewport on <md or short landscape, overlaid on tall md+) */}
             <div className="relative flex flex-col md:min-h-0 md:flex-1 [@media(max-height:480px)]:order-1 [@media(max-height:480px)]:!flex-none">
               {/* Top Stage Control Bar: Showroom Lighting Presets + Turntable Controls */}
@@ -3431,22 +3432,22 @@ export function GachaViewer3DModal({
           </div>
 
           {/* Right Column: Compact Figurine Shelf */}
-          <div className="flex shrink-0 flex-col bg-[#161320] md:min-h-[240px] md:shrink [@media(min-width:768px)_and_(min-height:540px)]:min-h-0 [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden">
+          <div className="flex shrink-0 flex-col bg-[#161320] md:min-h-[240px] md:shrink [@media(min-width:768px)_and_(min-height:540px)]:min-h-0 [@media(min-width:768px)_and_(min-height:540px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:768px)]:min-h-0 [@media(max-height:480px)_and_(min-width:768px)]:overflow-hidden">
             {/* Top Controls: Pinned Avatar + Pity Gauge + Rarity Filter Pills */}
-            <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2 [[data-px-fullscreen=true]_&]:lg:p-3">
+            <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
                   setSelectedId('avatar');
                 }}
-                className={`flex w-full cursor-pointer items-center gap-2 border-2 px-2.5 py-1.5 text-left transition ${
+                className={`flex w-full cursor-pointer items-center gap-2 border-2 px-2.5 py-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 text-left transition ${
                   selectedId === 'avatar'
                     ? 'border-amber-300 bg-[#2d2147] shadow-[inset_0_2px_0_rgba(253,224,71,0.25),2px_2px_0_#090714]'
                     : 'border-[var(--px-ink)] bg-[#1f1930] hover:border-amber-400/60 hover:bg-[#27203d]'
                 }`}
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-amber-400/60 bg-amber-950/70">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-amber-400/60 bg-amber-950/70 [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6">
                   <PixelUiIcon name={SPECIES_UI_ICON[character.species] ?? 'paw'} size={18} />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -3456,7 +3457,7 @@ export function GachaViewer3DModal({
                       我的 3D 角色
                     </span>
                   </div>
-                  <div className="truncate text-[10px] text-stone-300">
+                  <div className="truncate text-[10px] text-stone-300 [@media(max-height:480px)]:hidden">
                     {character.nickname}
                   </div>
                 </div>
@@ -3467,7 +3468,7 @@ export function GachaViewer3DModal({
 
               {/* Compact Pity Progress Gauge */}
               <div
-                className="mt-1.5 border-2 border-[var(--px-ink)] bg-[#120e1d] px-2 py-1.5 shadow-[inset_0_1px_0_rgba(139,116,199,0.2)]"
+                className="mt-1.5 border-2 border-[var(--px-ink)] bg-[#120e1d] px-2 py-1.5 shadow-[inset_0_1px_0_rgba(139,116,199,0.2)] [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1"
                 aria-label="幸运扭蛋保底进度"
               >
                 <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
@@ -3478,8 +3479,8 @@ export function GachaViewer3DModal({
                   <span className="tabular-nums text-stone-400">累计 {townMeta.gachaSpins} 抽</span>
                 </div>
 
-                {/* Epic Pity Row */}
-                <div className="mt-1 space-y-1">
+                {/* Epic & Legendary Pity Rows (2-col side-by-side on short landscape) */}
+                <div className="mt-1 space-y-1 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:space-y-0">
                   <div>
                     <div className="flex items-center justify-between text-[10px] leading-tight tabular-nums">
                       <span className="font-bold text-purple-300">
@@ -3529,12 +3530,12 @@ export function GachaViewer3DModal({
                 </div>
 
                 {/* Duplicate Auto-Refund Indicator */}
-                <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-[#3b2f5c] pt-1 text-[10px] font-bold tabular-nums">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 border-t border-[#3b2f5c] pt-1 text-[10px] font-bold tabular-nums [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:pt-0.5">
                   <span className="inline-flex shrink-0 items-center gap-1 text-amber-200">
                     <PixelUiIcon name="honey" size={10} />
-                    <span>重复自动返还</span>
+                    <span>重复返币</span>
                   </span>
-                  <span className="truncate text-stone-300">
+                  <span className="whitespace-nowrap text-stone-300">
                     普+{GACHA_DUPLICATE_REFUND_COINS.common} · 稀+{GACHA_DUPLICATE_REFUND_COINS.rare} · 史+{GACHA_DUPLICATE_REFUND_COINS.epic} · 传+{GACHA_DUPLICATE_REFUND_COINS.legendary}
                   </span>
                 </div>
@@ -3542,7 +3543,7 @@ export function GachaViewer3DModal({
 
               {/* Rarity Filter Pills: 全部 / 普通 / 稀有 / 史诗 / 传说 */}
               <div
-                className="mt-1.5 grid grid-cols-5 gap-1"
+                className="mt-1.5 grid grid-cols-5 gap-1 [@media(max-height:480px)]:mt-1"
                 role="tablist"
                 aria-label="手办稀有度筛选"
                 onKeyDown={(e) => {
@@ -3594,7 +3595,7 @@ export function GachaViewer3DModal({
                         setRarityFilter(opt.id);
                       }}
                       data-active={active ? 'true' : undefined}
-                      className="px-tab w-full justify-center gap-1 !px-1 !py-1 text-[11px]"
+                      className="px-tab w-full justify-center gap-1 !px-1 !py-1 text-[11px] [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px]"
                       style={
                         active && rMeta
                           ? {
@@ -3619,7 +3620,7 @@ export function GachaViewer3DModal({
               </div>
 
               {/* Subtle Filter Count + Owned-Only Toggle Strip */}
-              <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10px]">
+              <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10px] [@media(max-height:480px)]:mt-1">
                 <span className="truncate font-bold tabular-nums text-stone-300">
                   显示 {filteredItems.length} 件 · 已拥有 {rarityStats[rarityFilter].owned}/
                   {rarityStats[rarityFilter].total}
@@ -3643,7 +3644,7 @@ export function GachaViewer3DModal({
             </div>
 
             {/* Scrollable Figurine Shelf */}
-            <div className="max-h-[340px] space-y-1.5 overflow-y-auto p-2 md:max-h-none md:min-h-0 md:flex-1 [[data-px-fullscreen=true]_&]:lg:p-3">
+            <div className="max-h-[340px] space-y-1.5 overflow-y-auto p-2 md:max-h-none md:min-h-0 md:flex-1 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
               {filteredItems.length === 0 ? (
                 <div className="border-2 border-dashed border-[#4d3f70] bg-[#1c172b] px-3 py-8 text-center text-xs text-stone-300">
                   还没有扭到该分类的手办哦，快去风语酒馆的幸运扭蛋机试试手气吧！
@@ -3664,7 +3665,7 @@ export function GachaViewer3DModal({
                         soundEngine.playClick();
                         setSelectedId(item.id);
                       }}
-                      className={`flex w-full cursor-pointer items-center gap-2.5 border-2 px-2.5 py-2 text-left transition ${
+                      className={`flex w-full cursor-pointer items-center gap-2.5 border-2 px-2.5 py-2 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 text-left transition ${
                         active
                           ? 'border-amber-300 bg-[#2d2247] shadow-[inset_0_2px_0_rgba(253,224,71,0.22),2px_2px_0_#090714]'
                           : owned

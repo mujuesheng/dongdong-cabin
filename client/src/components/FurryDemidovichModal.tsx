@@ -1193,7 +1193,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         />
 
         {/* ============================ HANDCRAFTED OAK HEADER ============================ */}
-        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
+        <div className="px-modal-head relative z-50 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
@@ -1270,6 +1270,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
+                  if (!settingsOpen && !isDesktopViewport) {
+                    setSidebarOpen(false);
+                  }
                   setSettingsOpen((v) => !v);
                 }}
                 aria-label="AI 引擎设置"
@@ -1378,15 +1381,27 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="demidovich-ai-apikey"
-                            className="mb-1 block text-xs font-semibold text-[#2a251f]"
-                          >
-                            API Key（仅保存在本地浏览器 localStorage）
-                          </label>
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <label
+                              htmlFor="demidovich-ai-apikey"
+                              className="block text-xs font-semibold text-[#2a251f]"
+                            >
+                              API Key（仅保存在本地浏览器 localStorage）
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => updateAiConfig({ apiKey: '' })}
+                              disabled={!aiConfig.apiKey}
+                              className="shrink-0 border border-[#cfc4b0] bg-[#f8f3e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#5c5346] transition-colors hover:border-[#b83b3b] hover:text-[#8c2626] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                            >
+                              清空密钥
+                            </button>
+                          </div>
                           <input
                             id="demidovich-ai-apikey"
                             type="password"
+                            autoComplete="new-password"
+                            spellCheck={false}
                             value={aiConfig.apiKey}
                             onChange={(e) => updateAiConfig({ apiKey: e.target.value })}
                             placeholder="sk-... 或 AIza..."

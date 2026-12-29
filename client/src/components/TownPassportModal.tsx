@@ -434,6 +434,7 @@ export function TownPassportModal({
   const [canScrollRight, setCanScrollRight] = useState(false);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const navTablistRef = useRef<HTMLElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -541,6 +542,7 @@ export function TownPassportModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
@@ -946,19 +948,29 @@ export function TownPassportModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全镇冒险者护照' : '东东小镇全站冒险者护照'}
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) {
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }
       }}
     >
       {/* Handcrafted Warm-Oak Outer Frame + Warm Cream Editorial Dossier */}
-      <div className="px-modal flex h-[min(100%,760px)] max-h-full w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]">
+      <div
+        ref={modalRef}
+        className="px-modal flex h-[min(100%,760px)] max-h-full w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
+      >
         {/* ==================== Slim Warm-Oak Header ==================== */}
         <div className="px-modal-head flex flex-nowrap items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-2.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">

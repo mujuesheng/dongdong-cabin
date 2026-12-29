@@ -1207,6 +1207,7 @@ export function WorldMapModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -4549,12 +4550,21 @@ export function WorldMapModal({
       data-px-theme="atlas"
       className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/72"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) handleClose();
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          handleClose();
+        }
       }}
       role="dialog"
       aria-modal="true"

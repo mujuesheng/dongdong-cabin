@@ -1786,6 +1786,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -2288,10 +2289,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         </div>
 
         {/* ==================== Two-Column Cozy Content ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-4">
-          <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2 sm:gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:gap-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5 [@media(max-height:480px)]:p-1.5 [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:p-4">
+          <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2 sm:gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full [[data-px-fullscreen=true]_&]:max-w-6xl [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:gap-4">
             {/* ---------- LEFT PANEL: Daily Pixel Fortune Slip ---------- */}
-            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-3.5">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:p-3.5">
               <div>
                 <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-1.5 [@media(max-height:480px)]:pb-1">
                   <div className="flex items-center gap-1.5">
@@ -2341,7 +2342,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
                 {/* Cylinder or Revealed Fortune Slip */}
                 {!activeSlip ? (
-                  <div className="mt-2 flex flex-col items-center justify-center border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-3 py-3 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 [[data-px-fullscreen=true]_&]:py-6">
+                  <div className="mt-2 flex flex-col items-center justify-center border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-3 py-3 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:py-6">
                     <PixelBambooCylinder
                       isShaking={isShaking}
                       hasDrawnToday={false}
@@ -2561,7 +2562,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
             </section>
 
             {/* ---------- RIGHT PANEL: Pixel Lucky Wheel ---------- */}
-            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-3.5">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2 sm:p-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:p-3.5">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#ba8447] pb-1.5 [@media(max-height:480px)]:pb-1">
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -2592,13 +2593,13 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                 </div>
 
                 {/* Crisp 300×300 Zero-Blur Canvas Wheel */}
-                <div className="mt-2 flex flex-col items-center justify-center [@media(max-height:480px)]:mt-1 [[data-px-fullscreen=true]_&]:mt-4">
+                <div className="mt-2 flex flex-col items-center justify-center [@media(max-height:480px)]:mt-1 [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:mt-4">
                   <div className="relative max-w-full border-[3px] border-[#2a170b] bg-[#462410] p-1 shadow-[inset_0_0_0_2px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.45)]">
                     <canvas
                       ref={canvasRef}
                       width={WHEEL_SIZE}
                       height={WHEEL_SIZE}
-                      className="pixel-art block aspect-square h-[196px] w-[196px] max-w-full md:h-[228px] md:w-[228px] [@media(max-height:480px)]:!h-[138px] [@media(max-height:480px)]:!w-[138px] [[data-px-fullscreen=true]_&]:!h-[296px] [[data-px-fullscreen=true]_&]:!w-[296px]"
+                      className="pixel-art block aspect-square h-[196px] w-[196px] max-w-full md:h-[228px] md:w-[228px] [@media(max-height:480px)]:!h-[138px] [@media(max-height:480px)]:!w-[138px] [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:!h-[296px] [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:!w-[296px]"
                     />
                   </div>
                 </div>

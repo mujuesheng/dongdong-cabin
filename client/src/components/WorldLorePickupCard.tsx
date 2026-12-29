@@ -150,6 +150,17 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
 
   useEffect(() => {
     if (!egg) return;
+    const onSaveSlotChanged = () => {
+      onCloseRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [egg]);
+
+  useEffect(() => {
+    if (!egg) return;
     return subscribeGamepadFrame((snap) => {
       if (!snap.connected) return;
       if (!isTopmostDialog(dialogRef.current)) return;

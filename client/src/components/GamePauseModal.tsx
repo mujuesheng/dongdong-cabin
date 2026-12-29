@@ -530,6 +530,10 @@ export function GamePauseModal({
         if (interactiveTarget && !interactiveTarget.hasAttribute('data-pause-action')) {
           return;
         }
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         const actionId = interactiveTarget?.getAttribute('data-pause-action');

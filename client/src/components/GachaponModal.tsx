@@ -123,7 +123,7 @@ function PixelGachaponMachine({
         width="144"
         height="184"
         viewBox="0 0 190 244"
-        className={`pixel-art overflow-visible drop-shadow-[0_5px_0_rgba(40,20,8,0.35)] ${
+        className={`pixel-art overflow-visible drop-shadow-[0_5px_0_rgba(40,20,8,0.35)] [@media(max-height:480px)_and_(min-width:640px)]:h-[116px] [@media(max-height:480px)_and_(min-width:640px)]:w-[92px] ${
           isSpinning ? 'gacha-machine-shake' : ''
         }`}
         aria-hidden="true"
@@ -656,7 +656,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onPointerDown={(e) => {
         backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -723,7 +723,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex-nowrap gap-2 px-3 py-2 sm:px-5">
+        <div className="px-modal-head flex-nowrap gap-2 px-3 py-2 sm:px-5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] sm:h-9 sm:w-9">
               <PixelUiIcon name="treasure" size={18} />
@@ -774,7 +774,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         {/* Scrollable Content */}
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3">
           {/* Top Stage: Pixel Machine + Prize Reveal */}
-          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-[252px_1fr]">
+          <div className="grid grid-cols-1 gap-2.5 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[236px_1fr] lg:grid-cols-[252px_1fr]">
             {/* Left: Illustrated Pixel Gachapon Machine & Spin Buttons */}
             <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-2.5 text-amber-50">
               <div className="px-badge mb-0.5 border-[#2a170b] bg-[#4a1013] text-[#fde59c]">

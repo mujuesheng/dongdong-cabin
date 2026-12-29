@@ -3458,24 +3458,46 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     };
 
     pausedFrameDrawnRef.current = false;
+
+    const renderNow = (nowMs: number): boolean => {
+      const canvas = canvasRef.current;
+      if (!canvas) return false;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return false;
+      try {
+        drawTable(ctx, nowMs);
+        return true;
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.error('[FurryPinballModal] drawTable error:', err);
+        }
+        return false;
+      }
+    };
+
     const handleResize = () => {
       pausedFrameDrawnRef.current = false;
+      renderNow(performance.now());
     };
     window.addEventListener('resize', handleResize);
+
+    let canvasResizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.current) {
+      canvasResizeObserver = new ResizeObserver(() => {
+        pausedFrameDrawnRef.current = false;
+        renderNow(performance.now());
+      });
+      canvasResizeObserver.observe(canvasRef.current);
+    }
 
     const loop = (now: number) => {
       const s = stateRef.current;
       if (s.phase === 'paused') {
         lastTime = now;
         if (!pausedFrameDrawnRef.current) {
-          const canvas = canvasRef.current;
-          if (canvas) {
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              drawTable(ctx, now);
-            }
+          if (renderNow(now)) {
+            pausedFrameDrawnRef.current = true;
           }
-          pausedFrameDrawnRef.current = true;
         }
         rafRef.current = requestAnimationFrame(loop);
         return;
@@ -3486,15 +3508,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       lastTime = now;
       const dt = Math.min(0.05, Math.max(0, rawDt));
 
-      stepSimulation(dt);
-
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          drawTable(ctx, now);
+      try {
+        stepSimulation(dt);
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.error('[FurryPinballModal] stepSimulation error:', err);
         }
       }
+
+      renderNow(now);
 
       hudAccumulator += dt;
       if (hudAccumulator >= 0.08) {
@@ -3505,9 +3527,32 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       rafRef.current = requestAnimationFrame(loop);
     };
 
-    rafRef.current = requestAnimationFrame(loop);
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafRef.current !== null) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+      lastTime = performance.now();
+      renderNow(lastTime);
+      if (rafRef.current === null) {
+        rafRef.current = requestAnimationFrame(loop);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Draw initial frame synchronously so the canvas is never blank on mount or while paused
+    renderNow(performance.now());
+    if (!document.hidden) {
+      rafRef.current = requestAnimationFrame(loop);
+    }
     return () => {
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      canvasResizeObserver?.disconnect();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -3527,7 +3572,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       aria-modal="true"
       aria-label="霓虹弹珠台"
       data-px-theme="arcade"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3547,11 +3592,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     >
       <div
         ref={modalRef}
-        className="px-modal relative h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[820px] bg-[#080718] text-slate-100"
+        className="px-modal relative h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[820px] bg-[#080718] text-slate-100 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Bar: Title, 3 Theme Switchers, Coins & Actions */}
         <div
-          className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3"
+          className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3 [@media(max-height:480px)]:py-1"
         >
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="pinball" size={22} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
@@ -3646,7 +3691,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         </div>
 
         {/* Main Content: Side-by-Side Table Canvas + Compact Arcade Control Deck */}
-        <div className="flex min-h-0 flex-1 flex-col items-stretch gap-2 overflow-y-auto p-2 sm:flex-row sm:items-stretch sm:justify-center sm:gap-2.5 sm:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col items-stretch gap-2 overflow-y-auto p-2 sm:flex-row sm:items-stretch sm:justify-center sm:gap-2.5 sm:overflow-hidden [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:gap-1.5">
           {/* Left: 460×660 Neon Pinball Canvas Cabinet (Zero-Scroll Fit in Windowed & Fullscreen!) */}
           <div className="order-first flex min-h-0 flex-1 flex-col gap-1.5 max-sm:flex-none sm:order-none">
             {/* Compact Mobile 1-Line Live Telemetry Strip */}
@@ -3691,9 +3736,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             >
               <canvas
                 ref={canvasRef}
+                data-webgl2-ignore="true"
                 width={CANVAS_W}
                 height={CANVAS_H}
-                className="block h-full w-full select-none"
+                style={{ imageRendering: 'pixelated' }}
+                className="block h-full w-full select-none bg-[#050512]"
               />
 
               {/* Multiball Live Badge */}
@@ -4184,7 +4231,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 >
                   ◄ 左挡板
                   <div className="hidden font-mono text-[10px] font-bold opacity-75 md:block [@media(pointer:coarse)]:hidden">
-                    A / Z / ←
+                    A · Z · ←
                   </div>
                 </button>
 
@@ -4211,7 +4258,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 >
                   右挡板 ►
                   <div className="hidden font-mono text-[10px] font-bold opacity-75 md:block [@media(pointer:coarse)]:hidden">
-                    D / / / →
+                    D · / · →
                   </div>
                 </button>
               </div>

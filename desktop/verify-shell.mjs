@@ -217,6 +217,7 @@ if (!fs.existsSync(indexHtmlPath)) {
   const html = fs.readFileSync(indexHtmlPath, 'utf8');
   const allRefs = [...html.matchAll(/\b(?:src|href)=["']([^"']+)["']/gi)].map((m) => m[1].trim());
   const absAssetRefs = allRefs.filter((ref) => ref.startsWith('/') && !ref.startsWith('//'));
+  const protocolRelativeRefs = allRefs.filter((ref) => ref.startsWith('//'));
   const externalScripts = [
     ...html.matchAll(/<script\b[^>]*\bsrc=["'](https?:\/\/[^"']+|\/\/[^"']+)["']/gi),
   ].map((m) => m[1]);
@@ -259,18 +260,19 @@ if (!fs.existsSync(indexHtmlPath)) {
   if (
     relAssetRefs.length > 0 &&
     absAssetRefs.length === 0 &&
+    protocolRelativeRefs.length === 0 &&
     missingRel.length === 0 &&
     externalScripts.length === 0 &&
     externalStylesheetsOrLinks.length === 0
   ) {
     pass(
       'Steam Offline Bundle (file:// safe)',
-      `${relAssetRefs.length} relative refs verified (0 broken), 0 root-abs refs, 0 CDN assets, ${portraitCount} HD portraits bundled`
+      `${relAssetRefs.length} relative refs verified (0 broken), 0 root-abs refs, 0 protocol-relative refs, 0 CDN assets, ${portraitCount} HD portraits bundled`
     );
   } else {
     fail(
       'Steam Offline Bundle (file:// safe)',
-      `relCount=${relAssetRefs.length}, absRefs=[${absAssetRefs.join(',')}], missingRel=[${missingRel.join(',')}], externalScripts=[${externalScripts.join(',')}], externalLinks=[${externalStylesheetsOrLinks.join(',')}]`
+      `relCount=${relAssetRefs.length}, absRefs=[${absAssetRefs.join(',')}], protocolRelativeRefs=[${protocolRelativeRefs.join(',')}], missingRel=[${missingRel.join(',')}], externalScripts=[${externalScripts.join(',')}], externalLinks=[${externalStylesheetsOrLinks.join(',')}]`
     );
   }
 
@@ -295,17 +297,18 @@ if (!fs.existsSync(indexHtmlPath)) {
     externalStyleUrls.length === 0 &&
     externalBaseHref.length === 0 &&
     absAssetRefs.length === 0 &&
+    protocolRelativeRefs.length === 0 &&
     nonRelativeAssetRefs.length === 0 &&
     hasCleanLocalEntry
   ) {
     pass(
       'Offline HTML CDN & file:// Hygiene',
-      `0 external CDN scripts/stylesheets, ${localScriptRefs.length} ./ scripts & ${localStylesheetRefs.length} ./ stylesheets verified`
+      `0 external CDN scripts/stylesheets, 0 protocol-relative refs, ${localScriptRefs.length} ./ scripts & ${localStylesheetRefs.length} ./ stylesheets verified`
     );
   } else {
     fail(
       'Offline HTML CDN & file:// Hygiene',
-      `externalScripts=[${externalScripts.join(',')}], externalLinks=[${externalStylesheetsOrLinks.join(',')}], externalStyleUrls=[${externalStyleUrls.join(',')}], externalBase=[${externalBaseHref.join(',')}], nonRel=[${nonRelativeAssetRefs.join(',')}], hasCleanLocalEntry=${hasCleanLocalEntry}`
+      `externalScripts=[${externalScripts.join(',')}], externalLinks=[${externalStylesheetsOrLinks.join(',')}], externalStyleUrls=[${externalStyleUrls.join(',')}], externalBase=[${externalBaseHref.join(',')}], protocolRelativeRefs=[${protocolRelativeRefs.join(',')}], nonRel=[${nonRelativeAssetRefs.join(',')}], hasCleanLocalEntry=${hasCleanLocalEntry}`
     );
   }
 }

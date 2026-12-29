@@ -1330,6 +1330,9 @@ export function FurrySpaceInvadersModal({
     []
   );
 
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
+
   const syncHudNow = useCallback(() => {
     const s = stateRef.current;
     const boss = s.enemies.find((e) => e.kind === 'boss');
@@ -1354,6 +1357,8 @@ export function FurrySpaceInvadersModal({
       lastRewardCoins: s.lastRewardCoins,
       victoryClearedWave: s.victoryClearedWave,
     });
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
   }, []);
 
   const updateBestIfNeeded = useCallback((score: number, waveNumber: number) => {
@@ -1504,6 +1509,8 @@ export function FurrySpaceInvadersModal({
       s.shockwaves = [];
       s.floaters = [];
       loadWave(startWave, 'playing');
+      pausedFrameDrawnRef.current = false;
+      wakeLoopRef.current?.();
       playSfx('door');
     },
     [loadWave, playSfx]
@@ -1516,11 +1523,11 @@ export function FurrySpaceInvadersModal({
     s.bombs = Math.min(MAX_BOMBS, s.bombs + 1);
     s.invulnTimer = 1.4;
     loadWave(s.victoryClearedWave + 1, 'playing');
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
     spawnFloater(PLAYER_START_X, PLAYER_START_Y - 30, '✦ 无尽模式开启! +1命 +1星爆', '#fde047', 1.15);
     playSfx('unlock');
   }, [loadWave, playSfx, spawnFloater]);
-
-  const pausedFrameDrawnRef = useRef<boolean>(false);
 
   const togglePause = useCallback(() => {
     const s = stateRef.current;
@@ -1535,10 +1542,12 @@ export function FurrySpaceInvadersModal({
       s.mouseDown = false;
       playSfx('click');
       syncHudNow();
+      wakeLoopRef.current?.();
     } else if (s.phase === 'paused') {
       s.phase = 'playing';
       playSfx('click');
       syncHudNow();
+      wakeLoopRef.current?.();
     }
   }, [playSfx, syncHudNow]);
 
@@ -1554,6 +1563,7 @@ export function FurrySpaceInvadersModal({
     s.keys.fire = false;
     s.mouseDown = false;
     syncHudNow();
+    wakeLoopRef.current?.();
   }, [syncHudNow]);
 
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
@@ -1939,7 +1949,16 @@ export function FurrySpaceInvadersModal({
     if (!open) return;
 
     let rafId = 0;
+    let disposed = false;
+    let inTick = false;
     let lastTime = performance.now();
+
+    const stopRaf = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const spawnEnemyBullet = (
       x: number,
@@ -3035,44 +3054,84 @@ export function FurrySpaceInvadersModal({
     };
 
     pausedFrameDrawnRef.current = false;
-    const handleResize = () => {
-      pausedFrameDrawnRef.current = false;
-    };
-    window.addEventListener('resize', handleResize);
 
     const tick = (nowMs: number) => {
+      rafId = 0;
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
       const s = stateRef.current;
+      if (s.phase === 'paused' && pausedFrameDrawnRef.current) {
+        return;
+      }
       if (s.phase === 'paused') {
         lastTime = nowMs;
-        if (!pausedFrameDrawnRef.current) {
-          renderScene(nowMs);
-          pausedFrameDrawnRef.current = true;
-        }
-        rafId = window.requestAnimationFrame(tick);
+        renderScene(nowMs);
+        pausedFrameDrawnRef.current = true;
         return;
       }
       pausedFrameDrawnRef.current = false;
 
-      const dt = Math.min(0.05, Math.max(0, (nowMs - lastTime) / 1000));
-      lastTime = nowMs;
+      inTick = true;
+      try {
+        const dt = Math.min(0.05, Math.max(0, (nowMs - lastTime) / 1000));
+        lastTime = nowMs;
 
-      if (dt > 0) {
-        updateSimulation(dt, nowMs / 1000);
+        if (dt > 0) {
+          updateSimulation(dt, nowMs / 1000);
+        }
+        renderScene(nowMs);
+
+        if (nowMs - s.lastHudSyncAt > 110) {
+          s.lastHudSyncAt = nowMs;
+          syncHudNow();
+        }
+      } finally {
+        inTick = false;
       }
-      renderScene(nowMs);
 
-      if (nowMs - s.lastHudSyncAt > 110) {
-        s.lastHudSyncAt = nowMs;
-        syncHudNow();
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+        rafId = window.requestAnimationFrame(tick);
       }
+    };
 
+    const startRaf = () => {
+      if (disposed || inTick || rafId !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    wakeLoopRef.current = startRaf;
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopRaf();
+      } else {
+        pausedFrameDrawnRef.current = false;
+        lastTime = performance.now();
+        startRaf();
+      }
+    };
+
+    const onResize = () => {
+      pausedFrameDrawnRef.current = false;
+      startRaf();
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    window.addEventListener('resize', onResize);
+    startRaf();
     return () => {
-      window.removeEventListener('resize', handleResize);
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      wakeLoopRef.current = null;
+      stopRaf();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      window.removeEventListener('resize', onResize);
     };
   }, [
     open,

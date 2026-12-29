@@ -2600,7 +2600,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         return;
       }
 
-      if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (inInput || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
       if (phase !== 'playing') return;
 

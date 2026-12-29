@@ -420,6 +420,7 @@ function gracefulShutdown(signal) {
   console.log(`\n[Server] Received ${signal}; shutting down gracefully...`);
 
   const forceExitTimer = setTimeout(() => {
+    server.closeAllConnections?.();
     try {
       db.close();
     } catch {
@@ -433,12 +434,17 @@ function gracefulShutdown(signal) {
 
   server.close(() => {
     clearTimeout(forceExitTimer);
+    let exitCode = 0;
     try {
       db.close();
+    } catch (err) {
+      console.error('[Server] Failed to close database during shutdown:', err);
+      exitCode = 1;
     } finally {
-      process.exit(0);
+      process.exit(exitCode);
     }
   });
+  server.closeIdleConnections?.();
 }
 
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));

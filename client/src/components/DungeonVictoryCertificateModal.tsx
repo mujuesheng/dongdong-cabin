@@ -658,6 +658,7 @@ export function DungeonVictoryCertificateModal({
         });
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();

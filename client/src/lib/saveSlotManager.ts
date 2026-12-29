@@ -109,13 +109,13 @@ export const SLOT_PRESERVED_PREF_KEYS = [
 
 const SLOT_EXTRA_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_EXTRA_KEYS);
 const SLOT_PRESERVED_PREF_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_PRESERVED_PREF_KEYS);
-const PASSIVE_BOOT_ONLY_KEYS: ReadonlySet<string> = new Set<string>([
+export const PASSIVE_BOOT_ONLY_KEYS: ReadonlySet<string> = new Set<string>([
   'dongdong_seen_unlocked_ach_v1',
   'dongdong_menu_badge_dismissed_v1',
   'dongdong_town_season_v1',
 ]);
 
-function hasMeaningfulLegacySaveData(data: Record<string, string>): boolean {
+export function hasMeaningfulLegacySaveData(data: Record<string, string>): boolean {
   return Object.keys(data).some((key) => !PASSIVE_BOOT_ONLY_KEYS.has(key));
 }
 

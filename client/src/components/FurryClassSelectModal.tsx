@@ -387,6 +387,7 @@ export function FurryClassSelectModal({
         });
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playDoorOpen();

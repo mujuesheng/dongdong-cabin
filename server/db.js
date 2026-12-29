@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import util from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+
+const pbkdf2Async = util.promisify(crypto.pbkdf2);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,14 +27,41 @@ export function hashPassword(password, salt = crypto.randomBytes(16).toString('h
 }
 
 export function verifyPassword(password, storedHash) {
-  if (typeof password !== 'string' || typeof storedHash !== 'string' || !storedHash.includes(':')) {
+  if (typeof password !== 'string' || typeof storedHash !== 'string') {
     return false;
   }
-  const [salt, key] = storedHash.split(':');
-  if (!salt || !key) return false;
-  const derived = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, key] = parts;
+  if (!salt || !/^[0-9a-f]{128}$/i.test(key)) return false;
+  const keyBuf = Buffer.from(key, 'hex');
+  const derivedBuf = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512');
+  if (keyBuf.length !== derivedBuf.length) return false;
   try {
-    return crypto.timingSafeEqual(Buffer.from(key, 'hex'), Buffer.from(derived, 'hex'));
+    return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  } catch {
+    return false;
+  }
+}
+
+export async function hashPasswordAsync(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = (await pbkdf2Async(password, salt, 100000, 64, 'sha512')).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export async function verifyPasswordAsync(password, storedHash) {
+  if (typeof password !== 'string' || typeof storedHash !== 'string') {
+    return false;
+  }
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, key] = parts;
+  if (!salt || !/^[0-9a-f]{128}$/i.test(key)) return false;
+  const keyBuf = Buffer.from(key, 'hex');
+  const derivedBuf = await pbkdf2Async(password, salt, 100000, 64, 'sha512');
+  if (keyBuf.length !== derivedBuf.length) return false;
+  try {
+    return crypto.timingSafeEqual(keyBuf, derivedBuf);
   } catch {
     return false;
   }

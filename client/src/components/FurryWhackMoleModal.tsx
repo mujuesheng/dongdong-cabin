@@ -1443,6 +1443,8 @@ export function FurryWhackMoleModal({
   const engineRef = useRef<EngineState>(createInitialEngine('cozy'));
   const runInstantCoinsRef = useRef<number>(0);
   const sfxRef = useRef<boolean>(true);
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const characterRef = useRef<CharacterConfig>(character);
   characterRef.current = character;
 
@@ -1584,6 +1586,8 @@ export function FurryWhackMoleModal({
     }
     playSfx(() => soundEngine.playDoorOpen());
     setHud(makeHudSnapshot(eng));
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
   }, [playSfx]);
 
   const startRound = useCallback(
@@ -1598,12 +1602,12 @@ export function FurryWhackMoleModal({
       engineRef.current = fresh;
       setWalletCoins(getTownHoneyCoins());
       setHud(makeHudSnapshot(fresh));
+      pausedFrameDrawnRef.current = false;
+      wakeLoopRef.current?.();
       playSfx(() => soundEngine.playClick());
     },
     [playSfx]
   );
-
-  const pausedFrameDrawnRef = useRef<boolean>(false);
 
   const togglePause = useCallback(() => {
     const eng = engineRef.current;
@@ -1613,10 +1617,12 @@ export function FurryWhackMoleModal({
       eng.hoverHole = -1;
       playSfx(() => soundEngine.playClick());
       setHud(makeHudSnapshot(eng));
+      wakeLoopRef.current?.();
     } else if (eng.phase === 'paused') {
       eng.phase = 'playing';
       playSfx(() => soundEngine.playClick());
       setHud(makeHudSnapshot(eng));
+      wakeLoopRef.current?.();
     }
   }, [playSfx]);
 
@@ -1627,6 +1633,7 @@ export function FurryWhackMoleModal({
       eng.phase = 'paused';
       eng.hoverHole = -1;
       setHud(makeHudSnapshot(eng));
+      wakeLoopRef.current?.();
     }
   }, []);
 
@@ -1642,6 +1649,8 @@ export function FurryWhackMoleModal({
         runInstantCoinsRef.current = 0;
         engineRef.current = fresh;
         setHud(makeHudSnapshot(fresh));
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
         playSfx(() => soundEngine.playClick());
       }
     },
@@ -2045,6 +2054,8 @@ export function FurryWhackMoleModal({
       runInstantCoinsRef.current = 0;
       engineRef.current = fresh;
       setHud(makeHudSnapshot(fresh));
+      pausedFrameDrawnRef.current = false;
+      wakeLoopRef.current?.();
     };
     resetFromSave();
     window.addEventListener('furrytown:save-slot-changed', resetFromSave);
@@ -2164,12 +2175,17 @@ export function FurryWhackMoleModal({
   useEffect(() => {
     if (!open) return;
     let rafId = 0;
+    let disposed = false;
+    let inTick = false;
     let lastTs = performance.now();
     pausedFrameDrawnRef.current = false;
-    const handleResize = () => {
-      pausedFrameDrawnRef.current = false;
+
+    const stopRaf = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
-    window.addEventListener('resize', handleResize);
 
     const spawnOneCritter = (eng: EngineState, cfg: ModeConfig, progress01: number): boolean => {
       const available = eng.burrows.filter((b) => b.state === 'empty' && b.cooldown <= 0);
@@ -2210,23 +2226,22 @@ export function FurryWhackMoleModal({
     };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
       const eng = engineRef.current;
       const cfg = MODE_CONFIGS[eng.mode];
 
-      if (eng.phase === 'paused') {
-        lastTs = now;
-        if (pausedFrameDrawnRef.current) {
-          rafId = window.requestAnimationFrame(tick);
-          return;
-        }
-        pausedFrameDrawnRef.current = true;
-      } else {
-        pausedFrameDrawnRef.current = false;
+      if (eng.phase === 'paused' && pausedFrameDrawnRef.current) {
+        return;
       }
 
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
+      inTick = true;
+      try {
       if (eng.phase !== 'paused') {
       eng.elapsed += dt;
 
@@ -2450,14 +2465,58 @@ export function FurryWhackMoleModal({
           ctx.restore();
         }
       }
+      } finally {
+        inTick = false;
+      }
 
+      if (eng.phase === 'paused') {
+        pausedFrameDrawnRef.current = true;
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startRaf = () => {
+      if (disposed || inTick || rafId !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastTs = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    wakeLoopRef.current = startRaf;
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopRaf();
+      } else {
+        pausedFrameDrawnRef.current = false;
+        lastTs = performance.now();
+        startRaf();
+      }
+    };
+
+    const onResize = () => {
+      pausedFrameDrawnRef.current = false;
+      startRaf();
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    window.addEventListener('resize', onResize);
+    startRaf();
     return () => {
-      window.removeEventListener('resize', handleResize);
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      wakeLoopRef.current = null;
+      stopRaf();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      window.removeEventListener('resize', onResize);
     };
   }, [finalizeRound, open]);
 

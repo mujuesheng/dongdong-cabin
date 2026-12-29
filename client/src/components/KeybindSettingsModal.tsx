@@ -169,11 +169,19 @@ export function KeybindSettingsModal({
       }
     };
 
+    const onSaveSlotChanged = () => {
+      setListening(null);
+      setNotice(null);
+      syncExternal(loadKeybinds());
+    };
+
     window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, []);
 
@@ -225,6 +233,7 @@ export function KeybindSettingsModal({
           }
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();

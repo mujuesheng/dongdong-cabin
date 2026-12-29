@@ -1365,7 +1365,9 @@ export function AquariumModal({
     const aspect = CANVAS_W / CANVAS_H;
 
     const updateSize = () => {
-      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      const isCompactLandscape =
+        typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth >= 640;
+      if (typeof window !== 'undefined' && window.innerWidth < 1024 && !isCompactLandscape) {
         setTankBox((prev) => (prev === null ? prev : null));
         return;
       }
@@ -2604,7 +2606,7 @@ export function AquariumModal({
     <div
       ref={dialogRootRef}
       data-px-theme="seaside"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇实时像素水族馆' : '东东小镇实时像素水族馆'}
@@ -2621,9 +2623,9 @@ export function AquariumModal({
       }}
     >
       {/* Nautical Wood & Brass Seaside Pixel RPG Frame (Fullscreenable .px-modal) */}
-      <div ref={modalRef} className="px-modal w-full max-w-5xl max-h-[96dvh]">
+      <div ref={modalRef} className="px-modal w-full max-w-5xl max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full">
         {/* ==================== Top Single-Line Header Bar ==================== */}
-        <div className="px-modal-head flex-nowrap gap-1.5 sm:gap-2 !px-2.5 sm:!px-4 py-1.5">
+        <div className="px-modal-head flex-nowrap gap-1.5 sm:gap-2 !px-2.5 sm:!px-4 py-1.5 [@media(max-height:480px)]:py-1">
           {/* Title & Progress */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
@@ -2704,16 +2706,16 @@ export function AquariumModal({
         </div>
 
         {/* ==================== Viewport-Fit Main Content ==================== */}
-        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
-          <div className="flex shrink-0 flex-col lg:shrink lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
+          <div className="flex shrink-0 flex-col lg:shrink lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:flex-col [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}
-              className="relative flex w-full shrink-0 flex-col items-center justify-center lg:min-h-0 lg:flex-1 lg:flex-row lg:items-start lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:items-center"
+              className="relative flex w-full shrink-0 flex-col items-center justify-center lg:min-h-0 lg:flex-1 lg:flex-row lg:items-start lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:items-center"
             >
               <div
-                className="relative w-full lg:w-auto"
+                className="relative w-full lg:w-auto [@media(max-height:480px)_and_(min-width:640px)]:w-auto"
                 style={
                   tankBox
                     ? {
@@ -2889,15 +2891,15 @@ export function AquariumModal({
           </div>
 
           {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:overflow-y-auto flex flex-col gap-1.5 pr-0.5">
+          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:overflow-y-auto flex flex-col gap-1.5 pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:w-full [@media(max-height:480px)_and_(min-width:640px)]:pr-0">
             {/* Feeding & Tank Controls Panel */}
-            <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0">
+            <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleSprinkleButton}
                   title="快捷键：空格键 (Space)"
-                  className="px-btn px-btn-accent flex-1"
+                  className="px-btn px-btn-accent flex-1 [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
                 >
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>撒一把鱼食</span>
@@ -2910,7 +2912,7 @@ export function AquariumModal({
                     type="button"
                     onClick={handleGoFishingClick}
                     title="前往绒溪鱼塘垂钓"
-                    className="px-btn shrink-0"
+                    className="px-btn shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:hidden"
                   >
                     <PixelUiIcon name="compass" size={13} />
                     <span>垂钓</span>
@@ -2924,7 +2926,7 @@ export function AquariumModal({
                 onClick={handleReleaseBubbleCurtain}
                 data-active={bubbleCurtainActive}
                 aria-pressed={bubbleCurtainActive}
-                className="px-btn w-full"
+                className="px-btn w-full [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
               >
                 <PixelUiIcon name="sparkle" size={14} />
                 <span>{bubbleCurtainActive ? '星光气泡幕涌动中…' : '释放星光气泡幕'}</span>
@@ -2932,7 +2934,7 @@ export function AquariumModal({
 
               {/* Cozy Viewing Reward Progress */}
               <div
-                className="border-2 border-[#0a1f30] bg-[#0f2c42] px-2.5 py-1.5 text-[11px] !text-[#fff9e6]"
+                className="border-2 border-[#0a1f30] bg-[#0f2c42] px-2.5 py-1.5 text-[11px] !text-[#fff9e6] [@media(max-height:480px)_and_(min-width:640px)]:col-span-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1"
                 style={{ color: '#fff9e6' }}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -2967,7 +2969,7 @@ export function AquariumModal({
             </div>
 
             {/* Compact Fish Species Collection Milestone Strip */}
-            <div className="px-card shrink-0 p-1.5 flex flex-col gap-1">
+            <div className="px-card shrink-0 p-1.5 flex flex-col gap-1 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
               <div className="flex items-center justify-between gap-1.5 text-[10px] font-black text-[#102a40]">
                 <span className="inline-flex min-w-0 items-center gap-1 tabular-nums">
                   <PixelUiIcon name="trophy" size={12} />
@@ -3027,7 +3029,7 @@ export function AquariumModal({
 
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
-              <div className="px-card shrink-0 p-2 flex flex-col justify-between gap-1.5">
+              <div className="px-card shrink-0 p-2 flex flex-col justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                 <div className="flex items-start gap-2">
                   <div
                     className="w-14 h-12 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
@@ -3126,7 +3128,7 @@ export function AquariumModal({
           </div>
 
           {/* (3) Bottom Horizontal Species Strip + Tank Trophy Summary */}
-          <div className="w-full shrink-0">
+          <div className="w-full shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:flex [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:flex-col [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1 px-0.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="text-[11px] font-black text-[#102a40] flex items-center gap-1 shrink-0">
@@ -3200,7 +3202,7 @@ export function AquariumModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5 pb-0.5 pt-0.5 lg:grid-cols-8">
+            <div className="grid grid-cols-4 gap-1.5 pb-0.5 pt-0.5 lg:grid-cols-8 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-4 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:content-start">
               {visibleCodexStrip.map((fish) => {
                 const count = meta.caughtFish[fish.id] ?? 0;
                 const owned = count > 0;

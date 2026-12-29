@@ -1035,6 +1035,7 @@ export function DungeonCodexModal({
         });
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       onCloseRef.current();
@@ -1363,13 +1364,22 @@ export function DungeonCodexModal({
       className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72"
       onMouseDown={(e) => {
         e.stopPropagation();
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         e.stopPropagation();
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) onClose();
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          onClose();
+        }
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >

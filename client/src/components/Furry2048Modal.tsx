@@ -1289,18 +1289,30 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       }
 
       const key = e.key.toLowerCase();
-      if (key === 'arrowup' || key === 'w') {
+      if (
+        key === 'arrowup' ||
+        key === 'w' ||
+        key === 'arrowdown' ||
+        key === 's' ||
+        key === 'arrowleft' ||
+        key === 'a' ||
+        key === 'arrowright' ||
+        key === 'd'
+      ) {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
-        handleMove('up');
-      } else if (key === 'arrowdown' || key === 's') {
-        e.preventDefault();
-        handleMove('down');
-      } else if (key === 'arrowleft' || key === 'a') {
-        e.preventDefault();
-        handleMove('left');
-      } else if (key === 'arrowright' || key === 'd') {
-        e.preventDefault();
-        handleMove('right');
+        if (key === 'arrowup' || key === 'w') {
+          handleMove('up');
+        } else if (key === 'arrowdown' || key === 's') {
+          handleMove('down');
+        } else if (key === 'arrowleft' || key === 'a') {
+          handleMove('left');
+        } else {
+          handleMove('right');
+        }
       }
     };
 

@@ -506,6 +506,7 @@ export function InstructorUpgradeModal({
       }
       if (!isTopmostDialog()) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();

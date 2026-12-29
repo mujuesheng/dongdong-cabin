@@ -417,14 +417,21 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         aria-label={modalHeader.title}
         data-room-inline-dialog="room-modals"
         data-px-theme="cabin"
-        className="pixel-ui-scope safe-pt safe-pb fixed inset-0 z-[45] flex items-center justify-center bg-black/58 p-2 sm:p-4"
+        className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/58"
         onMouseDown={(e) => {
-          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+          backdropDownRef.current =
+            e.button === 0 &&
+            e.target === e.currentTarget &&
+            modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         }}
         onClick={(e) => {
           const startedOnBackdrop = backdropDownRef.current;
           backdropDownRef.current = false;
-          if (startedOnBackdrop && e.target === e.currentTarget) {
+          if (
+            startedOnBackdrop &&
+            e.target === e.currentTarget &&
+            modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+          ) {
             onClose();
           }
         }}

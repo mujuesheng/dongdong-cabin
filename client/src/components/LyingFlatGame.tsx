@@ -5916,6 +5916,10 @@ export function LyingFlatGame({
       if (hasFreshExternalDialog()) return;
 
       if (e.key === 'Escape') {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         if (editingTouchLayoutRef.current) {
           e.preventDefault();
           setEditingTouchLayout(false);

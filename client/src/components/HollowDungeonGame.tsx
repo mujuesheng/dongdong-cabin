@@ -7336,6 +7336,10 @@ export function HollowDungeonGame({
       }
       if (trainingPickerOpenRef.current) {
         if (e.key === 'Escape') {
+          if (e.repeat) {
+            e.preventDefault();
+            return;
+          }
           e.preventDefault();
           setTrainingPickerOpen(false);
           trainingPickerOpenRef.current = false;
@@ -7356,6 +7360,10 @@ export function HollowDungeonGame({
       if (popupRef.current !== null) {
         const pk = e.key.toLowerCase();
         if (pk === 'enter' || pk === ' ' || pk === 'escape') {
+          if (e.repeat) {
+            e.preventDefault();
+            return;
+          }
           e.preventDefault();
           dismissPopup();
         }
@@ -7387,6 +7395,10 @@ export function HollowDungeonGame({
         ([primary, alt]) => primary === 'm' || alt === 'm'
       );
       if (k === 'm' && !isMBoundToDungeonAction) {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         setMapExpanded((v) => !v);
         soundEngine.playClick();
         return;
@@ -7417,6 +7429,10 @@ export function HollowDungeonGame({
 
       const num = parseInt(k, 10);
       if (num >= 1 && num <= Math.min(9, inventoryRef.current.length)) {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const inv = inventoryRef.current;
         if (num - 1 < inv.length) {
           setActiveSlot(num - 1);

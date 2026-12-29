@@ -1140,26 +1140,37 @@ function createMainWindow() {
     }
   })();
 
-  // Lock navigation to prevent unintended external or file:// page loads inside the game shell
-  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    let isAllowed = false;
+  const isAllowedNavigationUrl = (targetUrl) => {
     try {
       const parsed = new URL(targetUrl);
       if (isAppOriginUrl(parsed)) {
-        isAllowed = true;
-      } else if (
+        return true;
+      }
+      if (
         !app.isPackaged &&
         allowedDevOrigin &&
         (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
         LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase()) &&
         parsed.origin === allowedDevOrigin
       ) {
-        isAllowed = true;
+        return true;
       }
     } catch {
-      isAllowed = false;
+      return false;
     }
-    if (!isAllowed) {
+    return false;
+  };
+
+  // Lock navigation & redirects to prevent unintended external or file:// page loads inside the game shell
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    if (!isAllowedNavigationUrl(targetUrl)) {
+      event.preventDefault();
+      openSafeExternalUrl(targetUrl);
+    }
+  });
+
+  mainWindow.webContents.on('will-redirect', (event, targetUrl) => {
+    if (!isAllowedNavigationUrl(targetUrl)) {
       event.preventDefault();
       openSafeExternalUrl(targetUrl);
     }
@@ -1170,6 +1181,10 @@ function createMainWindow() {
     'did-fail-load',
     async (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (isAppQuitting || allowWindowClose) return;
+      if (prepareQuitInFlight) {
+        finalizeWindowClose();
+        return;
+      }
       if (!isMainFrame || errorCode === -3) return; // Ignore subframes & ERR_ABORTED
       rendererLoaded = false;
       console.error(
@@ -1210,6 +1225,10 @@ function createMainWindow() {
   // Renderer crash recovery dialog
   mainWindow.webContents.on('render-process-gone', async (_event, details) => {
     if (isAppQuitting || allowWindowClose) return;
+    if (prepareQuitInFlight) {
+      finalizeWindowClose();
+      return;
+    }
     rendererLoaded = false;
     const reason = details && details.reason ? details.reason : 'unknown';
     const exitCode = details && typeof details.exitCode === 'number' ? details.exitCode : -1;

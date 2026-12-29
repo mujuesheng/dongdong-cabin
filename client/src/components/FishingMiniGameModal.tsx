@@ -777,6 +777,10 @@ export function FishingMiniGameModal({
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         // Fullscreen-first Escape
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -789,6 +793,7 @@ export function FishingMiniGameModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (tab === 'codex' && selectedCodexFish) {
           e.preventDefault();
           e.stopPropagation();
@@ -1710,14 +1715,23 @@ export function FishingMiniGameModal({
     <div
       ref={dialogRootRef}
       data-px-theme="seaside"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget) handleClose();
+        if (
+          startedOnBackdrop &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          handleClose();
+        }
       }}
       role="dialog"
       aria-modal="true"
@@ -1725,10 +1739,10 @@ export function FishingMiniGameModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-full w-full max-w-[820px] flex-col overflow-hidden"
+        className="px-modal flex max-h-full w-full max-w-[820px] flex-col overflow-hidden [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Header (strict single-line, zero subtitle) */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-2.5 py-1.5 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-2.5 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59] sm:h-8 sm:w-8">
               <PixelUiIcon name="compass" size={16} />
@@ -1773,7 +1787,7 @@ export function FishingMiniGameModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1">
           <div
             role="tablist"
             aria-label="垂钓弹窗分页"
@@ -1852,13 +1866,13 @@ export function FishingMiniGameModal({
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3 [@media(max-height:480px)]:p-1.5">
           {tab === 'play' ? (
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[232px_1fr]">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[232px_1fr] [@media(max-height:480px)]:gap-1.5">
               {/* Left Column: Vertical Water Tank + Progress Column */}
-              <div className="px-card flex flex-col items-center bg-[var(--px-bg-2)] p-2.5">
+              <div className="px-card flex flex-col items-center bg-[var(--px-bg-2)] p-2.5 [@media(max-height:480px)]:p-1.5">
                 {/* Status Banner */}
-                <div className="mb-1.5 flex h-6 w-full items-center justify-center">
+                <div className="mb-1.5 flex h-6 w-full items-center justify-center [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:h-5">
                   {phase === 'idle' && (
                     <span className="px-badge border-[var(--px-ink)] bg-[#e0f2fe] text-xs text-[#0c4a6e]">
                       <PixelUiIcon name="rain" size={12} />
@@ -1929,7 +1943,7 @@ export function FishingMiniGameModal({
                     onPointerUp={() => setPointerHoldState(false)}
                     onPointerCancel={() => setPointerHoldState(false)}
                     onLostPointerCapture={() => setPointerHoldState(false)}
-                    className={`relative overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#082f49] shadow-[inset_0_0_12px_rgba(0,0,0,0.45),3px_3px_0_0_var(--px-ink)] ${
+                    className={`relative overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#082f49] shadow-[inset_0_0_12px_rgba(0,0,0,0.45),3px_3px_0_0_var(--px-ink)] [@media(max-height:480px)]:!h-[154px] ${
                       phase === 'reeling' ? 'cursor-pointer touch-none' : ''
                     }`}
                     style={{ width: TANK_WIDTH + 6, height: TANK_HEIGHT + 6 }}
@@ -1938,7 +1952,7 @@ export function FishingMiniGameModal({
                       ref={canvasRef}
                       width={TANK_WIDTH}
                       height={TANK_HEIGHT}
-                      className="pixel-art block"
+                      className="pixel-art block [@media(max-height:480px)]:!h-full"
                       style={{ width: TANK_WIDTH, height: TANK_HEIGHT }}
                     />
 
@@ -1958,7 +1972,7 @@ export function FishingMiniGameModal({
                   {/* Vertical Catch Progress Bar (height: 260px) */}
                   <div className="flex flex-col items-center justify-between">
                     <div
-                      className="relative flex w-7 flex-col justify-end overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#0a1f30] p-0.5 shadow-[3px_3px_0_0_var(--px-ink)]"
+                      className="relative flex w-7 flex-col justify-end overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#0a1f30] p-0.5 shadow-[3px_3px_0_0_var(--px-ink)] [@media(max-height:480px)]:!h-[154px]"
                       style={{ height: TANK_HEIGHT + 6 }}
                       title={`进度 ${progressPct}%`}
                     >
@@ -1975,7 +1989,7 @@ export function FishingMiniGameModal({
                 </div>
 
                 {/* Numeric progress + Hold Action Button */}
-                <div className="mt-2 w-full space-y-1.5">
+                <div className="mt-2 w-full space-y-1.5 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:space-y-1">
                   <div className="flex items-center justify-between px-1 text-[11px] font-black text-[var(--px-fg)]">
                     <span>收竿进度</span>
                     <span className="tabular-nums">
@@ -2003,7 +2017,7 @@ export function FishingMiniGameModal({
                       onPointerUp={() => setPointerHoldState(false)}
                       onPointerCancel={() => setPointerHoldState(false)}
                       onLostPointerCapture={() => setPointerHoldState(false)}
-                      className={`w-full touch-none select-none border-2 border-[var(--px-ink)] px-3 py-2 text-xs font-black transition-all ${
+                      className={`w-full touch-none select-none border-2 border-[var(--px-ink)] px-3 py-2 text-xs font-black transition-all [@media(max-height:480px)]:py-1.5 ${
                         isHoldingInput
                           ? 'translate-y-0.5 bg-[#34d399] text-[#052e16] shadow-[inset_0_2px_0_#047857,0_1px_0_0_var(--px-ink)]'
                           : 'bg-[#4ade80] text-[#052e16] shadow-[inset_0_3px_0_#bbf7d0,inset_0_-4px_0_#15803d,0_3px_0_0_var(--px-ink)] hover:brightness-105'
@@ -2029,7 +2043,7 @@ export function FishingMiniGameModal({
                       data-fishing-action="true"
                       disabled={phase === 'waiting'}
                       onClick={castLine}
-                      className={`px-btn px-btn-accent w-full py-2 text-sm ${
+                      className={`px-btn px-btn-accent w-full py-2 text-sm [@media(max-height:480px)]:py-1.5 ${
                         phase === 'waiting' ? 'cursor-wait opacity-70' : ''
                       }`}
                     >

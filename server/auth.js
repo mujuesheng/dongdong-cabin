@@ -54,20 +54,22 @@ export function requireAdmin(req, res, next) {
   return next();
 }
 
-export function setSessionCookie(res) {
+export function setSessionCookie(res, { secure = false } = {}) {
   const token = createSessionToken();
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: Boolean(secure),
     maxAge: SESSION_TTL_MS,
     path: '/',
   });
 }
 
-export function clearSessionCookie(res) {
+export function clearSessionCookie(res, { secure = false } = {}) {
   res.clearCookie(COOKIE_NAME, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: Boolean(secure),
     path: '/',
   });
 }

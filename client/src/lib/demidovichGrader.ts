@@ -97,6 +97,34 @@ export function getDefaultAiConfig(): AiGraderConfig {
   };
 }
 
+export function validateAiBaseUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+      return null;
+    }
+    const protocol = parsed.protocol.toLowerCase();
+    const hostname = parsed.hostname.toLowerCase();
+    if (protocol === 'https:') {
+      return parsed.toString().replace(/\/+$/, '');
+    }
+    if (
+      protocol === 'http:' &&
+      (hostname === 'localhost' ||
+        hostname === '127.0.0.1' ||
+        hostname === '[::1]' ||
+        hostname === '::1')
+    ) {
+      return parsed.toString().replace(/\/+$/, '');
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadAiGraderConfig(): AiGraderConfig {
   const def = getDefaultAiConfig();
   if (typeof window === 'undefined') return def;
@@ -2166,7 +2194,15 @@ export async function gradeDemidovichSubmission(
 
   const prompt = buildAiGradingPrompt(problem, submission, localReport);
   const preset = AI_PROVIDER_PRESETS[config.provider];
-  const baseUrl = (config.baseUrl.trim() || preset.baseUrl).replace(/\/+$/, '');
+  const rawBaseUrl = config.baseUrl.trim() || preset.baseUrl;
+  const baseUrl = validateAiBaseUrl(rawBaseUrl);
+  if (!baseUrl) {
+    return {
+      ...localReport,
+      aiNote:
+        'API Base URL 不合法或协议不安全（仅允许 HTTPS，或本机 localhost / 127.0.0.1 / [::1] 的 HTTP），已自动回退至本地符号数值引擎评阅',
+    };
+  }
   const model = config.model.trim() || preset.model;
 
   const controller = new AbortController();

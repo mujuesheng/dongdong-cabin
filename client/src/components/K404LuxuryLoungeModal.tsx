@@ -1474,6 +1474,7 @@ export function K404LuxuryLoungeModal({
           setSeatedSpot(null);
         }
       } else if (k === '1' || k === '2' || k === '3') {
+        if (e.repeat) return;
         const scene = WINDOW_SCENES[Number(k) - 1];
         if (scene) {
           e.preventDefault();
@@ -1482,10 +1483,12 @@ export function K404LuxuryLoungeModal({
           pushToastRef.current(`已切换车窗星穹景观：${scene.glyph} ${scene.label}`);
         }
       } else if (k === 'm') {
+        if (e.repeat) return;
         e.preventDefault();
         e.stopPropagation();
         handleToggleLoungeMuteRef.current();
       } else if (k === 'e' || k === 'enter') {
+        if (e.repeat) return;
         const activeEl = document.activeElement;
         const focusedInteractive =
           activeEl instanceof HTMLButtonElement ||

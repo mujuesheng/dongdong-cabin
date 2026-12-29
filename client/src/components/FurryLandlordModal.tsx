@@ -1415,7 +1415,7 @@ function PlayingCardView({
         }
       }}
       style={style}
-      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1 sm:p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] ${
+      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1 sm:p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] [@media(max-height:480px)]:h-[86px] [@media(max-height:480px)]:w-[60px] ${
         selected
           ? '-translate-y-[14px] border-amber-400 shadow-[4px_6px_0_0_rgba(20,10,4,0.7),0_0_0_2px_rgba(251,191,36,0.95)]'
           : highlighted
@@ -3231,7 +3231,7 @@ export function FurryLandlordModal({
           /* ACTIVE FELT CARD TABLE                                            */
           /* ================================================================= */
           <div
-            className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto sm:overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
+            className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto sm:overflow-hidden [@media(max-height:540px)]:overflow-y-auto bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
             onContextMenu={(e) => {
               e.preventDefault();
               if (phase === 'playing' && selectedIds.size > 0) {
@@ -3286,7 +3286,7 @@ export function FurryLandlordModal({
             {/* TOP ROW: 3 LANDLORD BOTTOM CARDS (底牌)                         */}
             {/* --------------------------------------------------------------- */}
             <div className="relative z-10 flex items-center justify-center">
-              <div className="flex items-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3.5 py-1 shadow-[3px_3px_0_0_rgba(10,6,4,0.6)]">
+              <div className="flex items-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3.5 py-1 shadow-[3px_3px_0_0_rgba(10,6,4,0.6)] [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5">
                 <span className="inline-flex items-center gap-1 text-xs font-black text-amber-200/90">
                   <PixelUiIcon name={bottomRevealed ? 'crown' : 'lock'} size={13} />
                   <span>{bottomRevealed ? '地主底牌' : '神秘底牌'}</span>

@@ -2057,7 +2057,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   return (
     <div
       data-px-theme="manor-purified"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星辰五子棋"
@@ -2081,11 +2081,11 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     >
       <div
         ref={modalRef}
-        className="px-modal relative w-full max-w-[1060px] h-[min(96dvh,760px)] sm:h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50"
+        className="px-modal relative w-full max-w-[1060px] h-[min(96dvh,760px)] sm:h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Strictly Single-Line Top Header */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="gomoku" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
@@ -2126,7 +2126,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         </div>
 
         {/* Main Content Grid */}
-        <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-start sm:justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+        <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-start sm:justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* Left: Dedicated Status Bar + Handcrafted 15x15 Wooden-Starlight Goban */}
           <div className="flex-1 min-w-0 min-h-[370px] max-h-[370px] sm:min-h-0 sm:max-h-none shrink-0 sm:shrink flex flex-col gap-1.5">
             {/* Compact Status Bar Placed Strictly Outside Board Canvas (Never Occludes Rows 12-15) */}
@@ -2195,10 +2195,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           </div>
 
           {/* Right: AI Difficulty, Opponent Selection, Live Reaction, Match Controls & Stats */}
-          <div className="w-full sm:w-[244px] md:w-[300px] lg:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[416px] shrink-0 flex flex-col justify-between gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0 sm:overflow-y-auto">
+          <div className="w-full sm:w-[244px] md:w-[300px] lg:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[416px] shrink-0 flex flex-col justify-between gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0 sm:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:justify-start [@media(max-height:480px)_and_(min-width:768px)]:w-[348px]">
             {/* 1. AI Difficulty Selector (休闲 / 进阶 / 棋圣) + 3 Progressive Opponents */}
-            <div className="px-card p-2 [[data-px-fullscreen=true]_&]:p-2.5">
-              <div className="flex items-center justify-between gap-1.5 mb-1.5">
+            <div className="px-card p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+              <div className="flex items-center justify-between gap-1.5 mb-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mb-1">
                 <span className="text-[11px] font-bold tracking-wide text-amber-200/90 whitespace-nowrap">
                   AI 难度（{opponent.searchSpec}）
                 </span>
@@ -2208,7 +2208,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               </div>
 
               {/* Single Unified 3-Column AI Difficulty & Opponent Selector */}
-              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="AI 难度与对手选择">
+              <div className="grid grid-cols-3 gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1" role="group" aria-label="AI 难度与对手选择">
                 {OPPONENTS.map((opp) => {
                   const selected = opp.id === opponentId;
                   const wins = stats.winsByOpponent[opp.id] ?? 0;
@@ -2217,28 +2217,30 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       key={opp.id}
                       type="button"
                       onClick={() => startNewGame(opp.id, playerSide)}
-                      className={`relative flex flex-col items-center border-2 px-1.5 py-1.5 text-center transition-all cursor-pointer ${
+                      className={`relative flex flex-col items-center border-2 px-1.5 py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:px-1 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-center transition-all cursor-pointer ${
                         selected
                           ? `bg-gradient-to-b ${opp.activeTabClass} shadow-[2px_2px_0_var(--px-ink)]`
                           : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/80 hover:border-amber-400/70 hover:bg-[#331e11]'
                       }`}
                     >
-                      <span className="mb-1 text-[10px] font-extrabold leading-none tracking-tight opacity-90">
+                      <span className="mb-1 [@media(max-height:480px)_and_(min-width:640px)]:mb-0.5 text-[10px] font-extrabold leading-none tracking-tight opacity-90">
                         {opp.tierLabel} {opp.stars}
                       </span>
-                      <StorySpeakerPortrait
-                        speakerId={
-                          opp.id === 'puppy'
-                            ? 'wangcai'
-                            : opp.id === 'fox'
-                              ? 'adong'
-                              : 'aju'
-                        }
-                        speakerName={opp.name}
-                        size="xs"
-                        tone="amber"
-                      />
-                      <span className="mt-1 text-[11px] font-extrabold leading-tight truncate w-full">
+                      <div className="[@media(max-height:480px)_and_(min-width:640px)]:hidden">
+                        <StorySpeakerPortrait
+                          speakerId={
+                            opp.id === 'puppy'
+                              ? 'wangcai'
+                              : opp.id === 'fox'
+                                ? 'adong'
+                                : 'aju'
+                          }
+                          speakerName={opp.name}
+                          size="xs"
+                          tone="amber"
+                        />
+                      </div>
+                      <span className="mt-1 [@media(max-height:480px)_and_(min-width:640px)]:mt-0.5 text-[11px] font-extrabold leading-tight truncate w-full">
                         {opp.shortName}
                       </span>
                       <span className="inline-flex items-center gap-0.5 text-[10px] opacity-85 leading-tight mt-0.5">
@@ -2253,7 +2255,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             </div>
 
             {/* 2. Active Opponent Profile & Chinese Speech Bubble */}
-            <div className={`px-card border-2 ${opponent.accentRing} p-2 [[data-px-fullscreen=true]_&]:p-2.5`}>
+            <div className={`px-card border-2 ${opponent.accentRing} p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-2.5`}>
               <div className="flex items-center gap-2">
                 <StorySpeakerPortrait
                   speakerId={
@@ -2277,22 +2279,22 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       {opponent.stars} {opponent.tierLabel}
                     </span>
                   </div>
-                  <p className="text-[11px] text-amber-100/75 mt-0.5 leading-snug line-clamp-2">
+                  <p className="text-[11px] text-amber-100/75 mt-0.5 leading-snug line-clamp-2 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                     {opponent.titleDesc}
                   </p>
                 </div>
               </div>
 
               {/* Speech Bubble */}
-              <div className="relative mt-1.5 border-2 border-amber-400/45 bg-[#22140a] px-2.5 py-1.5 text-[11px] sm:text-xs leading-snug text-amber-100">
+              <div className="relative mt-1.5 border-2 border-amber-400/45 bg-[#22140a] px-2.5 py-1.5 text-[11px] sm:text-xs leading-snug text-amber-100 [@media(max-height:480px)_and_(min-width:640px)]:mt-1 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:line-clamp-1">
                 <span className="font-bold text-amber-300 mr-1">「{opponent.shortName}」</span>
                 <span>{speech}</span>
               </div>
             </div>
 
             {/* 3. Side Selector (执黑先手 / 执白后手) & Versus Strip */}
-            <div className="px-card p-2 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="px-card p-2 space-y-1.5 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:space-y-0">
+              <div className="flex items-center justify-between gap-2 text-xs [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <PixelUiIcon name="paw" size={14} />
                   <span className="font-bold text-amber-100 truncate max-w-[110px]">
@@ -2319,7 +2321,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   onClick={() => {
                     if (playerSide !== 'black') startNewGame(opponentId, 'black');
                   }}
-                  className={`flex items-center justify-center gap-1.5 border-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 border-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 text-xs font-bold transition-colors cursor-pointer ${
                     playerSide === 'black'
                       ? 'border-amber-300 bg-amber-600/35 text-amber-100'
                       : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
@@ -2333,7 +2335,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   onClick={() => {
                     if (playerSide !== 'white') startNewGame(opponentId, 'white');
                   }}
-                  className={`flex items-center justify-center gap-1.5 border-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 border-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 text-xs font-bold transition-colors cursor-pointer ${
                     playerSide === 'white'
                       ? 'border-amber-300 bg-amber-600/35 text-amber-100'
                       : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
@@ -2348,7 +2350,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             {/* 4. Result Banner (only when game ended) OR Quick Tip Strip */}
             {status !== 'playing' ? (
               <div
-                className={`border-2 p-2 flex items-center justify-between gap-2 ${
+                className={`border-2 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 flex items-center justify-between gap-2 ${
                   status === 'player_won'
                     ? 'border-amber-300 bg-[#3a250d]'
                     : status === 'ai_won'
@@ -2409,7 +2411,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 </div>
               </div>
             ) : (
-              <div className="border-2 border-[var(--px-ink)] bg-[#20130a] px-2.5 py-1.5 text-[11px] text-amber-100/85 flex items-center justify-between gap-2">
+              <div className="border-2 border-[var(--px-ink)] bg-[#20130a] px-2.5 py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-[11px] text-amber-100/85 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 min-w-0 truncate">
                   {hintCell ? (
                     <>
@@ -2432,12 +2434,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             )}
 
             {/* 5. Action Buttons Bar (悔棋 / 棋圣提示 / 重开) */}
-            <div className="order-first sm:order-none grid grid-cols-3 gap-2">
+            <div className="order-first sm:order-none grid grid-cols-3 gap-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5">
               <button
                 type="button"
                 disabled={!canUndo}
                 onClick={handleUndo}
-                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-xs font-extrabold transition-all ${
                   canUndo
                     ? 'border-sky-400/75 bg-[#112a40] text-sky-100 hover:brightness-115 cursor-pointer'
                     : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
@@ -2451,7 +2453,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 type="button"
                 disabled={!isPlayerTurn}
                 onClick={handleHint}
-                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-xs font-extrabold transition-all ${
                   isPlayerTurn
                     ? 'border-emerald-400/75 bg-[#103025] text-emerald-100 hover:brightness-115 cursor-pointer'
                     : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
@@ -2464,7 +2466,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               <button
                 type="button"
                 onClick={() => startNewGame(opponentId, playerSide)}
-                className="px-btn px-btn-accent py-1.5 text-xs"
+                className="px-btn px-btn-accent py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-xs"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>重开</span>

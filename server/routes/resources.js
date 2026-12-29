@@ -430,7 +430,27 @@ router.delete('/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/:id/view', (req, res) => {
+const BENIGN_SENDFILE_ABORT_CODES = new Set(['ECONNABORTED', 'EPIPE', 'ECANCELED']);
+
+function createSendFileCallback(res, next) {
+  return (err) => {
+    if (!err) return;
+    if (BENIGN_SENDFILE_ABORT_CODES.has(err.code)) return;
+    if (!res.headersSent) {
+      res.removeHeader('Content-Disposition');
+      res.removeHeader('Content-Type');
+      res.removeHeader('Cache-Control');
+      res.removeHeader('Content-Security-Policy');
+      if (err.code === 'ENOENT') {
+        res.status(404).json({ error: '磁盘上未找到该文件' });
+        return;
+      }
+      next(err);
+    }
+  };
+}
+
+router.get('/:id/view', (req, res, next) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) {
     return res.status(400).json({ error: '无效的资源编号' });
@@ -462,10 +482,10 @@ router.get('/:id/view', (req, res) => {
   );
   const isPublicViewable = canAccessResource(resource, false);
   res.setHeader('Cache-Control', isPublicViewable ? 'public, max-age=3600' : 'private, no-store');
-  res.sendFile(filePath);
+  res.sendFile(filePath, createSendFileCallback(res, next));
 });
 
-router.get('/:id/download', (req, res) => {
+router.get('/:id/download', (req, res, next) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) {
     return res.status(400).json({ error: '无效的资源编号' });
@@ -480,17 +500,20 @@ router.get('/:id/download', (req, res) => {
     return res.status(404).json({ error: '磁盘上未找到该文件' });
   }
 
-  db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(id);
+  if (req.method !== 'HEAD') {
+    db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(id);
+  }
 
   const safeMime = sanitizeMimeType(resource.mime_type);
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Content-Type', safeMime);
   res.setHeader('Content-Disposition', buildContentDisposition('attachment', resource.original_name));
   const isPublicDownloadable = canAccessResource(resource, false);
   if (!isPublicDownloadable) {
     res.setHeader('Cache-Control', 'private, no-store');
   }
-  res.sendFile(filePath);
+  res.sendFile(filePath, createSendFileCallback(res, next));
 });
 
 export default router;

@@ -26,7 +26,11 @@ import {
   findCorruptedJsonEntries,
   isManagedSaveKey,
 } from '../utils/saveIntegrity';
-import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
+import {
+  PASSIVE_BOOT_ONLY_KEYS,
+  saveActiveSlotSnapshot,
+  SLOT_PRESERVED_PREF_KEYS,
+} from './saveSlotManager';
 import { soundEngine } from './sound';
 import { worldBgmEngine } from './worldBgm';
 
@@ -72,6 +76,8 @@ export function reloadAllAudioPersistence(): void {
 }
 
 const SYNC_APP_ID = 'dongdong-cabin';
+const MAX_SYNC_CODE_CHARS = 4 * 1024 * 1024;
+const MAX_SYNC_DECOMPRESSED_BYTES = 2 * 1024 * 1024;
 
 const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
   'dongdong_demidovich_ai_cfg_v1',
@@ -231,15 +237,45 @@ async function tryGzipCompress(bytes: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
-async function gzipDecompress(bytes: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined' || typeof Blob === 'undefined' || typeof Response === 'undefined') {
+async function gzipDecompress(
+  bytes: Uint8Array,
+  maxBytes = MAX_SYNC_DECOMPRESSED_BYTES
+): Promise<Uint8Array> {
+  if (typeof DecompressionStream === 'undefined' || typeof Blob === 'undefined') {
     throw new Error('DECOMPRESSION_UNSUPPORTED');
   }
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   const stream = new Blob([copy]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const buffer = await new Response(stream).arrayBuffer();
-  return new Uint8Array(buffer);
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // Ignore cancel errors on aborted decompression stream
+        }
+        throw new Error('DECOMPRESSED_TOO_LARGE');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -327,9 +363,15 @@ export async function exportCompactSyncCode(): Promise<ExportSyncCodeResult> {
  * pasted compact sync code without writing anything to `localStorage`.
  */
 export async function previewCompactSyncCode(rawInput: string): Promise<SyncCodePreviewResult> {
+  if (typeof rawInput !== 'string') {
+    return { ok: false, error: '请输入或粘贴完整的跨设备同步码（以 DDC1- 或 DDC0- 开头）。' };
+  }
   const cleaned = rawInput.replace(/\s+/g, '');
   if (!cleaned) {
     return { ok: false, error: '请输入或粘贴完整的跨设备同步码（以 DDC1- 或 DDC0- 开头）。' };
+  }
+  if (cleaned.length > MAX_SYNC_CODE_CHARS) {
+    return { ok: false, error: '同步码体积超出安全上限，已拦截解析以防止页面异常。' };
   }
 
   const match = /^(DDC[01])-([0-9a-fA-F]{8})-([A-Za-z0-9_-]+)$/.exec(cleaned);
@@ -360,7 +402,7 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
   let utf8Bytes: Uint8Array;
   if (format === 'DDC1') {
     try {
-      utf8Bytes = await gzipDecompress(payloadBytes);
+      utf8Bytes = await gzipDecompress(payloadBytes, MAX_SYNC_DECOMPRESSED_BYTES);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg === 'DECOMPRESSION_UNSUPPORTED') {
@@ -369,12 +411,24 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
           error: '当前浏览器不支持原生 gzip 解压（DecompressionStream），请更新浏览器或改用 JSON 备份文件导入。',
         };
       }
+      if (msg === 'DECOMPRESSED_TOO_LARGE') {
+        return {
+          ok: false,
+          error: '同步码解压后体积超出安全上限（2 MB），已拦截解析以防止异常数据导致页面崩溃。',
+        };
+      }
       return {
         ok: false,
         error: '同步码 gzip 解压失败，数据可能已损坏。',
       };
     }
   } else {
+    if (payloadBytes.byteLength > MAX_SYNC_DECOMPRESSED_BYTES) {
+      return {
+        ok: false,
+        error: '同步码数据体积超出安全上限（2 MB），已拦截解析以防止页面异常。',
+      };
+    }
     utf8Bytes = payloadBytes;
   }
 
@@ -484,15 +538,27 @@ export function applyCompactSyncData(
   }
   const entriesToWrite: Array<[string, string]> = [];
   const previousSnapshot = new Map<string, string>();
+  let hasMeaningfulGameplayData = false;
   try {
+    const validEntries: Array<[string, string]> = [];
     for (const [key, value] of Object.entries(data)) {
       if (isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key) && typeof value === 'string') {
-        // Never overwrite existing local device/audio/keybind/settings/guestbook preferences on import
-        if (PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null) {
-          continue;
-        }
-        entriesToWrite.push([key, value]);
+        validEntries.push([key, value]);
       }
+    }
+    hasMeaningfulGameplayData = validEntries.some(
+      ([key]) => !PRESERVED_IMPORT_PREF_KEYS.has(key) && !PASSIVE_BOOT_ONLY_KEYS.has(key)
+    );
+    for (const [key, value] of validEntries) {
+      // Never overwrite existing local device/audio/keybind/settings/guestbook preferences on import
+      if (PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null) {
+        continue;
+      }
+      // If incoming payload has no meaningful gameplay keys, only fill missing passive boot keys
+      if (!hasMeaningfulGameplayData && PASSIVE_BOOT_ONLY_KEYS.has(key) && storage.getItem(key) !== null) {
+        continue;
+      }
+      entriesToWrite.push([key, value]);
     }
     if (entriesToWrite.length === 0) {
       lastApplyCompactSyncStatus = {
@@ -525,9 +591,11 @@ export function applyCompactSyncData(
 
   const writtenKeys: string[] = [];
   try {
-    for (const existingKey of previousSnapshot.keys()) {
-      if (!incomingKeySet.has(existingKey) && !PRESERVED_IMPORT_PREF_KEYS.has(existingKey)) {
-        storage.removeItem(existingKey);
+    if (hasMeaningfulGameplayData) {
+      for (const existingKey of previousSnapshot.keys()) {
+        if (!incomingKeySet.has(existingKey) && !PRESERVED_IMPORT_PREF_KEYS.has(existingKey)) {
+          storage.removeItem(existingKey);
+        }
       }
     }
     for (const [key, value] of entriesToWrite) {
@@ -544,17 +612,19 @@ export function applyCompactSyncData(
     reloadAllAudioPersistence();
     let slotPersisted = true;
     let slotWarning: string | null = null;
-    try {
-      const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
-      if (snap.persisted === false) {
+    if (hasMeaningfulGameplayData) {
+      try {
+        const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+        if (snap.persisted === false) {
+          slotPersisted = false;
+          slotWarning =
+            '存档已写入实时存储，但活动槽位快照持久化失败（可能存储空间不足），请清理浏览器空间后再切换存档槽。';
+        }
+      } catch {
         slotPersisted = false;
         slotWarning =
-          '存档已写入实时存储，但活动槽位快照持久化失败（可能存储空间不足），请清理浏览器空间后再切换存档槽。';
+          '存档已写入实时存储，但活动槽位快照持久化异常，请清理浏览器空间后再切换存档槽。';
       }
-    } catch {
-      slotPersisted = false;
-      slotWarning =
-        '存档已写入实时存储，但活动槽位快照持久化异常，请清理浏览器空间后再切换存档槽。';
     }
     lastApplyCompactSyncStatus = {
       restoredCount: writtenKeys.length,
