@@ -518,7 +518,11 @@ export function AdminPage() {
               <p className="text-xs leading-relaxed opacity-85">
                 输入管理员密码解锁全站数值作弊台（自由调整蜜罐币、宿舍战绩、地牢全武器、收藏图鉴、副本净化与任意存档字段）。
               </p>
+              <label htmlFor="admin-static-password" className="sr-only">
+                管理员密码
+              </label>
               <input
+                id="admin-static-password"
                 type="password"
                 value={staticPwd}
                 onChange={(e) => {
@@ -526,7 +530,7 @@ export function AdminPage() {
                   if (staticErr) setStaticErr(null);
                 }}
                 placeholder="输入管理员密码（默认 admin123）"
-                className="w-full border-2 border-[#a88339] bg-[#0c0c12] px-3 py-2 text-sm font-bold text-[#f7df99] outline-none focus:border-[#f2d27e]"
+                className="w-full border-2 border-[#a88339] bg-[#0c0c12] px-3 py-2 text-sm font-bold text-[#f7df99] placeholder:text-[#b8a782]/85 outline-none focus:border-[#f2d27e]"
               />
               {staticErr && (
                 <div className="border border-rose-500/70 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
@@ -594,16 +598,17 @@ export function AdminPage() {
           )}
 
           <div className="mt-5">
-            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="admin-password" className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
               管理员密码
             </label>
             <input
+              id="admin-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="请输入密码..."
               autoFocus
-              className="mt-1.5 w-full rounded-xl border-2 border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="mt-1.5 w-full rounded-xl border-2 border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400 dark:focus:bg-zinc-900"
             />
           </div>
 
@@ -812,22 +817,24 @@ export function AdminPage() {
                 <input
                   ref={uploadFilesInputRef}
                   type="file"
+                  aria-label="选择要上传的资料文件"
                   multiple
                   onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-                  className="w-full min-w-0 rounded-xl border border-zinc-200 p-2 text-xs dark:border-zinc-700"
+                  className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
+                  aria-label="资料显示标题"
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
                   placeholder="显示标题（单文件可选，留空用原文件名）"
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
                 <select
                   aria-label="资料分类"
                   value={uploadCatId}
                   onChange={(e) => setUploadCatId(e.target.value)}
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900 dark:[color-scheme:dark]"
                 >
                   <option value="">不指定分类</option>
                   {categories.map((c) => (
@@ -840,10 +847,11 @@ export function AdminPage() {
               <div className="mt-3 flex flex-col gap-3 sm:flex-row">
                 <input
                   type="text"
+                  aria-label="资料简介说明"
                   value={uploadDesc}
                   onChange={(e) => setUploadDesc(e.target.value)}
                   placeholder="资料简介说明（可选）"
-                  className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
                 <button
                   type="submit"
@@ -949,47 +957,53 @@ export function AdminPage() {
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <input
                   type="text"
+                  aria-label="游戏名称"
                   value={gameName}
                   onChange={(e) => setGameName(e.target.value)}
                   placeholder="游戏名称（如：原神 / Steam）*"
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
+                  aria-label="游戏平台"
                   value={gamePlatform}
                   onChange={(e) => setGamePlatform(e.target.value)}
                   placeholder="平台（PC / Switch / 手机）"
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
+                  aria-label="游戏账号或UID"
                   value={gameAccount}
                   onChange={(e) => setGameAccount(e.target.value)}
                   placeholder="UID / 好友码 / 游戏 ID"
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
+                  aria-label="区服或在线时间"
                   value={gameServer}
                   onChange={(e) => setGameServer(e.target.value)}
                   placeholder="区服 / 在线时间"
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <input
                   type="text"
+                  aria-label="游戏名片简介"
                   value={gameDesc}
                   onChange={(e) => setGameDesc(e.target.value)}
                   placeholder="简介 / 欢迎一起开黑的话"
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
                 <input
                   ref={gameScreenshotInputRef}
                   type="file"
+                  aria-label="上传游戏账号截图"
                   accept="image/*"
                   onChange={(e) => setGameScreenshot(e.target.files?.[0] || null)}
-                  className="w-full min-w-0 rounded-xl border border-zinc-200 p-1.5 text-xs dark:border-zinc-700"
+                  className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <button
@@ -1086,17 +1100,19 @@ export function AdminPage() {
             >
               <input
                 type="text"
+                aria-label="新分类名称"
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="新分类名称"
-                className="min-w-0 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:w-auto dark:border-zinc-700 dark:bg-zinc-950"
+                className="min-w-0 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:w-auto dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
               />
               <input
                 type="text"
+                aria-label="分类简介"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="分类简介（可选）"
-                className="min-w-0 w-full flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:w-auto dark:border-zinc-700 dark:bg-zinc-950"
+                className="min-w-0 w-full flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:w-auto dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
               />
               <button
                 type="submit"
@@ -1185,7 +1201,7 @@ export function AdminPage() {
                     value={guestbookQuery}
                     onChange={(e) => setGuestbookQuery(e.target.value)}
                     placeholder="搜索昵称、头衔或留言内容..."
-                    className="w-full rounded-xl border border-zinc-200 py-2 pl-8 pr-3 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                   />
                 </div>
                 <button
@@ -1269,8 +1285,11 @@ export function AdminPage() {
             >
               <h2 className="text-sm font-black text-zinc-900 dark:text-zinc-100">小屋基本信息</h2>
               <div>
-                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">网站名称</label>
+                <label htmlFor="admin-site-title" className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                  网站名称
+                </label>
                 <input
+                  id="admin-site-title"
                   type="text"
                   value={siteTitle}
                   onChange={(e) => {
@@ -1278,12 +1297,15 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setSiteTitle(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">屋主昵称</label>
+                <label htmlFor="admin-owner-name" className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                  屋主昵称
+                </label>
                 <input
+                  id="admin-owner-name"
                   type="text"
                   value={ownerName}
                   onChange={(e) => {
@@ -1291,12 +1313,15 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setOwnerName(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">欢迎语</label>
+                <label htmlFor="admin-site-subtitle" className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                  欢迎语
+                </label>
                 <textarea
+                  id="admin-site-subtitle"
                   rows={2}
                   value={siteSubtitle}
                   onChange={(e) => {
@@ -1304,12 +1329,15 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setSiteSubtitle(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">页脚文字</label>
+                <label htmlFor="admin-footer-text" className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                  页脚文字
+                </label>
                 <input
+                  id="admin-footer-text"
                   type="text"
                   value={footerText}
                   onChange={(e) => {
@@ -1317,7 +1345,7 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setFooterText(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1347,21 +1375,27 @@ export function AdminPage() {
             >
               <h2 className="text-sm font-black text-zinc-900 dark:text-zinc-100">修改管理员密码</h2>
               <div>
-                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">当前密码</label>
+                <label htmlFor="admin-current-password" className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                  当前密码
+                </label>
                 <input
+                  id="admin-current-password"
                   type="password"
                   value={curPwd}
                   onChange={(e) => setCurPwd(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">新密码（至少 6 位）</label>
+                <label htmlFor="admin-new-password" className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                  新密码（至少 6 位）
+                </label>
                 <input
+                  id="admin-new-password"
                   type="password"
                   value={newPwd}
                   onChange={(e) => setNewPwd(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
                 />
               </div>
               <button

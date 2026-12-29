@@ -218,6 +218,10 @@ function sanitizeGhostShipClearCount(raw: unknown): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
 }
 
+const hasOwnTrue = (obj: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key) &&
+  (obj as Record<string, unknown>)[key] === true;
+
 export function loadGhostShipSave(): GhostShipSave {
   try {
     const raw = localStorage.getItem(GHOST_SHIP_SAVE_KEY);
@@ -239,7 +243,7 @@ export function loadGhostShipSave(): GhostShipSave {
       };
     }
 
-    const cleared = Boolean(parsed.cleared);
+    const cleared = hasOwnTrue(parsed, 'cleared');
     const isV2 = parsed.saveVersion === CURRENT_SAVE_VERSION;
     const completedMinigames = sanitizeGhostShipMinigames(parsed.completedMinigames);
 
@@ -252,7 +256,7 @@ export function loadGhostShipSave(): GhostShipSave {
     return {
       saveVersion: CURRENT_SAVE_VERSION,
       cleared,
-      rewardClaimed: Boolean(parsed.rewardClaimed),
+      rewardClaimed: hasOwnTrue(parsed, 'rewardClaimed'),
       discoveredClues,
       collectedTestimonies,
       completedMinigames:
@@ -278,6 +282,8 @@ export function trySaveGhostShipSave(next: GhostShipSave): {
   const stamped: GhostShipSave = {
     ...next,
     saveVersion: CURRENT_SAVE_VERSION,
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredClues: sanitizeGhostShipClues(next.discoveredClues),
     collectedTestimonies: sanitizeGhostShipTestimonies(next.collectedTestimonies),
     completedMinigames: sanitizeGhostShipMinigames(next.completedMinigames),

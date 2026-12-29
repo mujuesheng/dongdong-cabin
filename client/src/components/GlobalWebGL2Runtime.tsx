@@ -968,8 +968,6 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             s.geomDirty ||
             s.geom.w <= 0 ||
             s.geom.h <= 0 ||
-            s.geom.offL !== s.source.offsetLeft ||
-            s.geom.offT !== s.source.offsetTop ||
             s.geom.srcW !== s.source.width ||
             s.geom.srcH !== s.source.height
           ) {
@@ -1201,6 +1199,12 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       scheduleScan();
     };
 
+    const onScroll = () => {
+      if (surfaces.size > 0) {
+        markAllGeomDirty();
+      }
+    };
+
     const onPrefsChanged = (e: Event) => {
       const detail = (e as CustomEvent<WebGL2UserPrefs>).detail;
       if (detail) {
@@ -1307,6 +1311,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     startScanTimer();
     window.addEventListener('resize', onWindowResize);
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     window.addEventListener(WEBGL2_PREFS_EVENT, onPrefsChanged);
     document.addEventListener('visibilitychange', onVisibilityChange);
     scanDom();
@@ -1320,6 +1325,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         scanTimeout = null;
       }
       window.removeEventListener('resize', onWindowResize);
+      window.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener(WEBGL2_PREFS_EVENT, onPrefsChanged);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       mo.disconnect();

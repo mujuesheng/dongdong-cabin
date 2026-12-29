@@ -76,9 +76,9 @@ function AppShell() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip bg-stone-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex min-h-dvh w-full max-w-full flex-col overflow-x-clip bg-stone-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <Navbar />
-      <main className="flex-1">
+      <main className="min-w-0 w-full max-w-full flex-1 overflow-x-clip">
         <ErrorBoundary label="页面模块" resetKey={location.pathname}>
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>

@@ -210,6 +210,10 @@ function sanitizeManorClearCount(raw: unknown): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
 }
 
+const hasOwnTrue = (obj: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key) &&
+  (obj as Record<string, unknown>)[key] === true;
+
 export function loadSnowstormManorSave(): SnowstormManorSave {
   try {
     const raw = localStorage.getItem(SNOWSTORM_MANOR_SAVE_KEY);
@@ -231,8 +235,8 @@ export function loadSnowstormManorSave(): SnowstormManorSave {
       };
     }
     return {
-      cleared: Boolean(parsed.cleared),
-      rewardClaimed: Boolean(parsed.rewardClaimed),
+      cleared: hasOwnTrue(parsed, 'cleared'),
+      rewardClaimed: hasOwnTrue(parsed, 'rewardClaimed'),
       discoveredClues: sanitizeManorClues(parsed.discoveredClues),
       collectedTestimonies: sanitizeManorTestimonies(parsed.collectedTestimonies),
       completedMinigames: sanitizeManorMinigames(parsed.completedMinigames),
@@ -254,6 +258,8 @@ export function trySaveSnowstormManorSave(next: SnowstormManorSave): {
 } {
   const sanitized: SnowstormManorSave = {
     ...next,
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredClues: sanitizeManorClues(next.discoveredClues),
     collectedTestimonies: sanitizeManorTestimonies(next.collectedTestimonies),
     completedMinigames: sanitizeManorMinigames(next.completedMinigames),

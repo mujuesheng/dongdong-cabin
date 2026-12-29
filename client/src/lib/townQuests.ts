@@ -485,11 +485,16 @@ function readDailyActivityCountById(todayKey: string, activityId: string): numbe
     } | null;
     if (
       !parsed ||
-      parsed.date !== todayKey ||
+      typeof parsed.date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ||
+      parsed.date < todayKey ||
       !parsed.counts ||
       typeof parsed.counts !== 'object' ||
       Array.isArray(parsed.counts)
     ) {
+      return 0;
+    }
+    if (!Object.prototype.hasOwnProperty.call(parsed.counts, activityId)) {
       return 0;
     }
     return toSafeNonNegInt(parsed.counts[activityId], 0);
@@ -507,7 +512,15 @@ function readDailyActivityCount(todayKey: string): number {
       date?: unknown;
       counts?: Record<string, unknown>;
     } | null;
-    if (!parsed || parsed.date !== todayKey || !parsed.counts || typeof parsed.counts !== 'object') {
+    if (
+      !parsed ||
+      typeof parsed.date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ||
+      parsed.date < todayKey ||
+      !parsed.counts ||
+      typeof parsed.counts !== 'object' ||
+      Array.isArray(parsed.counts)
+    ) {
       return 0;
     }
     let total = 0;

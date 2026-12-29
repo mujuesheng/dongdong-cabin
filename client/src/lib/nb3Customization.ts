@@ -295,11 +295,14 @@ function ensurePetAccSheet(): LoadedSheet | null {
     img.decoding = 'async';
     const entry: LoadedSheet = { img, ready: false };
     img.onload = () => {
+      img.onload = null;
+      img.onerror = null;
       entry.ready = img.naturalWidth >= 1024 && img.naturalHeight > 0;
       if (entry.ready) {
         petAccRetryCount = 0;
         petAccRetryAfterMs = 0;
       } else {
+        img.src = '';
         petAccRetryCount += 1;
         petAccRetryAfterMs =
           Date.now() + ACC_SHEET_RETRY_BASE_MS * Math.pow(2, Math.max(0, petAccRetryCount - 1));
@@ -309,6 +312,9 @@ function ensurePetAccSheet(): LoadedSheet | null {
       }
     };
     img.onerror = () => {
+      img.onload = null;
+      img.onerror = null;
+      img.src = '';
       entry.ready = false;
       petAccRetryCount += 1;
       petAccRetryAfterMs =
@@ -338,11 +344,14 @@ function ensureCharAccSheet(): LoadedSheet | null {
     img.decoding = 'async';
     const entry: LoadedSheet = { img, ready: false };
     img.onload = () => {
+      img.onload = null;
+      img.onerror = null;
       entry.ready = img.naturalWidth >= 480 && img.naturalHeight > 0;
       if (entry.ready) {
         charAccRetryCount = 0;
         charAccRetryAfterMs = 0;
       } else {
+        img.src = '';
         charAccRetryCount += 1;
         charAccRetryAfterMs =
           Date.now() + ACC_SHEET_RETRY_BASE_MS * Math.pow(2, Math.max(0, charAccRetryCount - 1));
@@ -352,6 +361,9 @@ function ensureCharAccSheet(): LoadedSheet | null {
       }
     };
     img.onerror = () => {
+      img.onload = null;
+      img.onerror = null;
+      img.src = '';
       entry.ready = false;
       charAccRetryCount += 1;
       charAccRetryAfterMs =
@@ -876,60 +888,57 @@ export function getCustomizedNb3CharacterCanvas(
     recolorCanvas.height = 0;
     return null;
   }
-  rctx.imageSmoothingEnabled = false;
-  rctx.drawImage(baseImg, 0, 0);
+  try {
+    rctx.imageSmoothingEnabled = false;
+    rctx.drawImage(baseImg, 0, 0);
 
-  // Step 0: Native NB3 Human Hairstyle Swap BEFORE recoloring
-  if (needsHumanHairSwap && hairReady && hairSheet) {
-    const hairSlot = HUMAN_HAIR_SLOT[config.hairStyle] ?? 0;
-    const hairCell = hairSheet.img.naturalHeight || cell;
-    for (let f = 0; f < nFrames; f++) {
-      const fx = f * cell;
-      const bobY =
-        Math.round(
-          (variant === 'walk'
-            ? f === 0 || f === 4 || f === 9 || f === 10
-              ? 1
-              : f === 2 || f === 6
-                ? -1
-                : 0
-            : f === 0
-              ? 2
-              : f === 1
-                ? 3
-                : f === 2
-                  ? 4
-                  : f === 3
-                    ? -1
-                    : f === 5
-                      ? -3
-                      : 0) * sc
-        );
-      const clearBot = Math.max(0, Math.min(cell, Math.round(25 * sc) + bobY));
-      rctx.clearRect(fx, 0, cell, clearBot);
-      rctx.save();
-      rctx.beginPath();
-      rctx.rect(fx, 0, cell, cell);
-      rctx.clip();
-      rctx.drawImage(hairSheet.img, hairSlot * hairCell, 0, hairCell, hairCell, fx, bobY, cell, cell);
-      rctx.restore();
+    // Step 0: Native NB3 Human Hairstyle Swap BEFORE recoloring
+    if (needsHumanHairSwap && hairReady && hairSheet) {
+      const hairSlot = HUMAN_HAIR_SLOT[config.hairStyle] ?? 0;
+      const hairCell = hairSheet.img.naturalHeight || cell;
+      for (let f = 0; f < nFrames; f++) {
+        const fx = f * cell;
+        const bobY =
+          Math.round(
+            (variant === 'walk'
+              ? f === 0 || f === 4 || f === 9 || f === 10
+                ? 1
+                : f === 2 || f === 6
+                  ? -1
+                  : 0
+              : f === 0
+                ? 2
+                : f === 1
+                  ? 3
+                  : f === 2
+                    ? 4
+                    : f === 3
+                      ? -1
+                      : f === 5
+                        ? -3
+                        : 0) * sc
+          );
+        const clearBot = Math.max(0, Math.min(cell, Math.round(25 * sc) + bobY));
+        rctx.clearRect(fx, 0, cell, clearBot);
+        rctx.save();
+        try {
+          rctx.beginPath();
+          rctx.rect(fx, 0, cell, cell);
+          rctx.clip();
+          rctx.drawImage(hairSheet.img, hairSlot * hairCell, 0, hairCell, hairCell, fx, bobY, cell, cell);
+        } finally {
+          rctx.restore();
+        }
+      }
     }
-  }
 
-  const hairChanged = !isNativeColor(config.hairColor, anchor.nativeHair);
-  const skinChanged = !isNativeColor(config.skinColor, anchor.nativeSkin);
-  const outfitChanged = config.outfitStyle !== 'none' && !isNativeColor(config.outfitColor, anchor.nativeOutfit);
-  const pantsChanged = config.outfitStyle !== 'none' && !isNativeColor(config.pantsColor, anchor.nativePants);
+    const hairChanged = !isNativeColor(config.hairColor, anchor.nativeHair);
+    const skinChanged = !isNativeColor(config.skinColor, anchor.nativeSkin);
+    const outfitChanged = config.outfitStyle !== 'none' && !isNativeColor(config.outfitColor, anchor.nativeOutfit);
+    const pantsChanged = config.outfitStyle !== 'none' && !isNativeColor(config.pantsColor, anchor.nativePants);
 
-  if (hairChanged || skinChanged || outfitChanged || pantsChanged) {
-    let imgData: ImageData;
-    try {
-      imgData = rctx.getImageData(0, 0, w, h);
-    } catch {
-      recolorCanvas.width = 0;
-      recolorCanvas.height = 0;
-      return null;
-    }
+    if (hairChanged || skinChanged || outfitChanged || pantsChanged) {
+      const imgData = rctx.getImageData(0, 0, w, h);
     const data = imgData.data;
 
     // Measure exact sprite geometry from canonical standing frame (F8 on 12f sheets, F0 otherwise)
@@ -1122,7 +1131,12 @@ export function getCustomizedNb3CharacterCanvas(
         }
       }
     }
-    rctx.putImageData(imgData, 0, 0);
+      rctx.putImageData(imgData, 0, 0);
+    }
+  } catch {
+    recolorCanvas.width = 0;
+    recolorCanvas.height = 0;
+    return null;
   }
 
   // Step 2: Composite native NB3 back wings -> recolored native NB3 outfit sprite -> native NB3 front accessories!
@@ -1139,44 +1153,54 @@ export function getCustomizedNb3CharacterCanvas(
 
   const drawAcc = config.accessory !== 'none' && config.accessory !== anchor.nativeAccessory && accReady && accSheet;
 
-  for (let f = 0; f < nFrames; f++) {
-    const fx = f * cell;
-    const bobY =
-      variant === 'walk'
-        ? f === 0 || f === 4 || f === 9 || f === 10
-          ? 1
-          : f === 2 || f === 6
-            ? -1
-            : 0
-        : 0;
+  try {
+    for (let f = 0; f < nFrames; f++) {
+      const fx = f * cell;
+      const bobY =
+        variant === 'walk'
+          ? f === 0 || f === 4 || f === 9 || f === 10
+            ? 1
+            : f === 2 || f === 6
+              ? -1
+              : 0
+          : 0;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(fx, 0, cell, cell);
-    ctx.clip();
-    ctx.translate(fx, 0);
+      ctx.save();
+      try {
+        ctx.beginPath();
+        ctx.rect(fx, 0, cell, cell);
+        ctx.clip();
+        ctx.translate(fx, 0);
 
-    const frameAnchor: Nb3SpeciesAnchor = {
-      ...anchor,
-      headTopY: anchor.headTopY + bobY,
-      eyeY: anchor.eyeY + bobY,
-      neckY: anchor.neckY + bobY,
-    };
+        const frameAnchor: Nb3SpeciesAnchor = {
+          ...anchor,
+          headTopY: anchor.headTopY + bobY,
+          eyeY: anchor.eyeY + bobY,
+          neckY: anchor.neckY + bobY,
+        };
 
-    // Layer A: Native NB3 Back Angel Wings (behind body!)
-    if (drawAcc && config.accessory === 'wings') {
-      blitNativeNb3CharAccessory(ctx, accSheet.img, 'wings', frameAnchor, f, sc);
+        // Layer A: Native NB3 Back Angel Wings (behind body!)
+        if (drawAcc && config.accessory === 'wings') {
+          blitNativeNb3CharAccessory(ctx, accSheet.img, 'wings', frameAnchor, f, sc);
+        }
+
+        // Layer B: Recolored Native NB3 HD frame (with swapped NB3 human hair already baked in!)
+        ctx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
+
+        // Layer C: Native NB3 Front Accessories (scaled crisply to match 64px / 128px HD!)
+        if (drawAcc && config.accessory !== 'wings') {
+          blitNativeNb3CharAccessory(ctx, accSheet.img, config.accessory, frameAnchor, f, sc);
+        }
+      } finally {
+        ctx.restore();
+      }
     }
-
-    // Layer B: Recolored Native NB3 HD frame (with swapped NB3 human hair already baked in!)
-    ctx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
-
-    // Layer C: Native NB3 Front Accessories (scaled crisply to match 64px / 128px HD!)
-    if (drawAcc && config.accessory !== 'wings') {
-      blitNativeNb3CharAccessory(ctx, accSheet.img, config.accessory, frameAnchor, f, sc);
-    }
-
-    ctx.restore();
+  } catch {
+    out.width = 0;
+    out.height = 0;
+    recolorCanvas.width = 0;
+    recolorCanvas.height = 0;
+    return null;
   }
 
   recolorCanvas.width = 0;
@@ -1722,20 +1746,14 @@ export function getCustomizedNb3PetCanvas(
     recolorCanvas.height = 0;
     return null;
   }
-  rctx.imageSmoothingEnabled = false;
-  rctx.drawImage(baseImg, 0, 0);
-
-  // Measure per-frame bounding boxes for both anatomical recoloring AND vertical hop-bob accessory tracking!
-  let imgData: ImageData;
-  try {
-    imgData = rctx.getImageData(0, 0, w, h);
-  } catch {
-    recolorCanvas.width = 0;
-    recolorCanvas.height = 0;
-    return null;
-  }
-  const data = imgData.data;
   const frameBounds: Array<{ x0: number; x1: number; y0: number; y1: number }> = [];
+  try {
+    rctx.imageSmoothingEnabled = false;
+    rctx.drawImage(baseImg, 0, 0);
+
+    // Measure per-frame bounding boxes for both anatomical recoloring AND vertical hop-bob accessory tracking!
+    const imgData = rctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
 
   for (let f = 0; f < nFrames; f++) {
     const fx0 = f * cell;
@@ -1875,7 +1893,12 @@ export function getCustomizedNb3PetCanvas(
         }
       }
     }
-    rctx.putImageData(imgData, 0, 0);
+      rctx.putImageData(imgData, 0, 0);
+    }
+  } catch {
+    recolorCanvas.width = 0;
+    recolorCanvas.height = 0;
+    return null;
   }
 
   // Layer 2: Composite fallback HD-256 pet accessory ONLY for species not yet migrated to bespoke per-outfit sheets
@@ -1892,28 +1915,39 @@ export function getCustomizedNb3PetCanvas(
     }
 
     const baseTopY = frameBounds[0]?.y0 ?? anchor.headTopY;
-    for (let f = 0; f < nFrames; f++) {
-      const fx = f * cell;
-      const curTopY = frameBounds[f]?.y0 ?? baseTopY;
-      // Track natural hop/bounce vertical shift per frame (scaled back to 256-space)
-      const frameDy = Math.max(-28, Math.min(18, Math.round(((curTopY - baseTopY) * 256) / cell)));
+    try {
+      for (let f = 0; f < nFrames; f++) {
+        const fx = f * cell;
+        const curTopY = frameBounds[f]?.y0 ?? baseTopY;
+        // Track natural hop/bounce vertical shift per frame (scaled back to 256-space)
+        const frameDy = Math.max(-28, Math.min(18, Math.round(((curTopY - baseTopY) * 256) / cell)));
 
-      octx.save();
-      octx.beginPath();
-      octx.rect(fx, 0, cell, cell);
-      octx.clip();
-      octx.translate(fx, 0);
+        octx.save();
+        try {
+          octx.beginPath();
+          octx.rect(fx, 0, cell, cell);
+          octx.clip();
+          octx.translate(fx, 0);
 
-      if (config.outfit === 'wings') {
-        drawHd256PetAccessory(octx, accSheet.img, config.species, 'wings', anchor, frameDy, cell);
-        octx.imageSmoothingEnabled = false;
-        octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
-      } else {
-        octx.imageSmoothingEnabled = false;
-        octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
-        drawHd256PetAccessory(octx, accSheet.img, config.species, config.outfit, anchor, frameDy, cell);
+          if (config.outfit === 'wings') {
+            drawHd256PetAccessory(octx, accSheet.img, config.species, 'wings', anchor, frameDy, cell);
+            octx.imageSmoothingEnabled = false;
+            octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
+          } else {
+            octx.imageSmoothingEnabled = false;
+            octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
+            drawHd256PetAccessory(octx, accSheet.img, config.species, config.outfit, anchor, frameDy, cell);
+          }
+        } finally {
+          octx.restore();
+        }
       }
-      octx.restore();
+    } catch {
+      out.width = 0;
+      out.height = 0;
+      recolorCanvas.width = 0;
+      recolorCanvas.height = 0;
+      return null;
     }
 
     recolorCanvas.width = 0;

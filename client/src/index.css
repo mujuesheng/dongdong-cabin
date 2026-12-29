@@ -211,9 +211,14 @@
     display: table;
     min-width: 100%;
   }
-  .prose th,
-  .prose td {
+  .prose th {
     white-space: nowrap;
+    padding: 0.45rem 0.65rem;
+  }
+  .prose td {
+    white-space: normal;
+    overflow-wrap: break-word;
+    min-width: 5.5rem;
     padding: 0.45rem 0.65rem;
   }
   .prose pre {

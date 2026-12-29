@@ -44,6 +44,31 @@ export interface KoiParticle {
 
 const DEFAULT_MAX_PARTICLES = 260;
 
+const SHADE_HEX_CACHE_MAX = 128;
+const shadeHexCache = new Map<string, string>();
+
+function cachedShadeHex(hex: string, factor: number): string {
+  const key = `${hex}|${factor}`;
+  const hit = shadeHexCache.get(key);
+  if (hit !== undefined) return hit;
+  const shaded = shadeHex(hex, factor);
+  if (shadeHexCache.size >= SHADE_HEX_CACHE_MAX) {
+    const oldestKey = shadeHexCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      shadeHexCache.delete(oldestKey);
+    }
+  }
+  shadeHexCache.set(key, shaded);
+  return shaded;
+}
+
+const PAW_TOES: ReadonlyArray<readonly [number, number]> = [
+  [-0.5, -0.14],
+  [-0.18, -0.38],
+  [0.18, -0.38],
+  [0.5, -0.14],
+];
+
 function trimPool(pool: KoiParticle[], maxCount = DEFAULT_MAX_PARTICLES): void {
   if (pool.length > maxCount) {
     pool.splice(0, pool.length - maxCount);
@@ -534,7 +559,7 @@ export function renderKoiParticles(
         ctx.fillStyle = col;
         ctx.fillRect(-s * 1.6, -s * 0.8, s * 3, s * 1.6);
         ctx.globalAlpha = particleAlpha;
-        ctx.fillStyle = typeof col === 'string' ? shadeHex(col, -0.35) : '#64748b';
+        ctx.fillStyle = typeof col === 'string' ? cachedShadeHex(col, -0.35) : '#64748b';
         ctx.fillRect(-s, -s * 0.65, s * 2, s * 1.3);
         ctx.fillStyle = col;
         ctx.fillRect(-s * 0.75, -s * 0.45, s * 1.5, s * 0.9);
@@ -557,7 +582,7 @@ export function renderKoiParticles(
         ctx.rotate(ang);
         ctx.globalAlpha = particleAlpha;
         // Dark aqua rim + teardrop silhouette
-        ctx.fillStyle = typeof p.color === 'string' ? shadeHex(p.color, -0.4) : '#0284c7';
+        ctx.fillStyle = typeof p.color === 'string' ? cachedShadeHex(p.color, -0.4) : '#0284c7';
         ctx.beginPath();
         ctx.moveTo(-r * 1.5, 0);
         ctx.quadraticCurveTo(0, -r * 1.05, r, 0);
@@ -615,7 +640,7 @@ export function renderKoiParticles(
         ctx.rotate(p.rot);
         ctx.globalAlpha = particleAlpha;
         // Shaded right facet
-        ctx.fillStyle = typeof p.color === 'string' ? shadeHex(p.color, -0.35) : '#94a3b8';
+        ctx.fillStyle = typeof p.color === 'string' ? cachedShadeHex(p.color, -0.35) : '#94a3b8';
         ctx.beginPath();
         ctx.moveTo(0, -r * 1.25);
         ctx.lineTo(r * 0.72, 0);
@@ -688,7 +713,7 @@ export function renderKoiParticles(
         ctx.scale(1, flip);
         ctx.globalAlpha = particleAlpha;
         // Notched sakura petal silhouette
-        ctx.fillStyle = typeof p.color === 'string' ? shadeHex(p.color, -0.25) : '#f472b6';
+        ctx.fillStyle = typeof p.color === 'string' ? cachedShadeHex(p.color, -0.25) : '#f472b6';
         ctx.fillRect(-r, -r * 0.55, r * 2, r * 1.1);
         ctx.fillStyle = safeColor;
         ctx.fillRect(-r * 0.82, -r * 0.42, r * 1.55, r * 0.84);
@@ -719,13 +744,8 @@ export function renderKoiParticles(
         ctx.beginPath();
         ctx.ellipse(0, s * 0.22, s * 0.46, s * 0.34, 0, 0, Math.PI * 2);
         ctx.fill();
-        const toes: ReadonlyArray<[number, number]> = [
-          [-0.5, -0.14],
-          [-0.18, -0.38],
-          [0.18, -0.38],
-          [0.5, -0.14],
-        ];
-        for (const [tx, ty] of toes) {
+        for (let j = 0; j < PAW_TOES.length; j++) {
+          const [tx, ty] = PAW_TOES[j];
           ctx.beginPath();
           ctx.arc(tx * s, ty * s, s * 0.18, 0, Math.PI * 2);
           ctx.fill();
@@ -749,7 +769,7 @@ export function renderKoiParticles(
         ctx.rotate(p.rot);
         ctx.globalAlpha = particleAlpha;
         ctx.fillStyle =
-          twist >= 0 ? safeColor : typeof p.color === 'string' ? shadeHex(p.color, -0.28) : '#94a3b8';
+          twist >= 0 ? safeColor : typeof p.color === 'string' ? cachedShadeHex(p.color, -0.28) : '#94a3b8';
         ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(-w * 0.2, -h * 0.5, w * 0.28, Math.max(1, h * 0.45));

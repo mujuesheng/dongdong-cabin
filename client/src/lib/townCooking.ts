@@ -18,6 +18,7 @@ import {
   getPetLevelInfo,
   getTodayDateKey,
   loadPetBondState,
+  preserveFuturePetDate,
   trySavePetBondState,
   type PetBondState,
   type PetLevelInfo,
@@ -548,10 +549,16 @@ function sanitizeDateStr(value: unknown): string | undefined {
   return undefined;
 }
 
+function isActiveOrFutureCookingDate(stored: string | undefined, today: string): boolean {
+  return Boolean(stored && /^\d{4}-\d{2}-\d{2}$/.test(stored) && stored >= today);
+}
+
 export function getTodayCookSellStatus(state?: CookingState): DailyCookSellStatus {
   const st = state ?? loadCookingState();
   const today = getCookingLocalDateStr();
-  const usedToday = st.dailySellDate === today ? toSafeNonNegInt(st.dailySellCount, 0) : 0;
+  const usedToday = isActiveOrFutureCookingDate(st.dailySellDate, today)
+    ? toSafeNonNegInt(st.dailySellCount, 0)
+    : 0;
   return {
     usedToday,
     limit: DAILY_COOK_SELL_PROFIT_LIMIT,
@@ -1242,13 +1249,17 @@ export function recordCookOutcome(
     const today = getCookingLocalDateStr();
     const sellCapped = prevSellStatus.usedToday >= DAILY_COOK_SELL_PROFIT_LIMIT;
     const nextUsedToday = prevSellStatus.usedToday + 1;
+    const nextSellDate =
+      currentState.dailySellDate && currentState.dailySellDate > today
+        ? currentState.dailySellDate
+        : today;
     const nextState = sanitizeCookingState({
       cookedCounts: nextCookedCounts,
       perfectCounts: nextPerfectCounts,
       cookedPantry: baseCookedPantry,
       totalCooked: currentState.totalCooked + 1,
       chefXp: currentState.chefXp + rewards.chefXp,
-      dailySellDate: today,
+      dailySellDate: nextSellDate,
       dailySellCount: nextUsedToday,
     });
     ensureLegacyPantryMigrationSettled();
@@ -1395,7 +1406,7 @@ export function recordCookOutcome(
       xp: nextPetXp,
       level: nextPetLevelInfo.level,
       feedsCount: petState.feedsCount + 1,
-      lastCareDate: getTodayDateKey(),
+      lastCareDate: preserveFuturePetDate(petState.lastCareDate, getTodayDateKey()),
       mood: nextMood,
     },
     { markExplored: false, emitEvent: false }

@@ -4490,6 +4490,7 @@ export function renderSnowstormManorRoom(
   ctx: CanvasRenderingContext2D,
   state: ManorRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 

@@ -3191,9 +3191,8 @@ export function FurryPixelRacerModal({
                     <span className="hidden truncate sm:inline">{t.name}</span>
                   </div>
                   <div className="flex items-center gap-0.5 truncate text-[10px] text-slate-300/90 [@media(max-height:480px)]:hidden">
-                    <span className="truncate">
-                      {t.subtitle} · +{t.basePrize}
-                    </span>
+                    <span className="hidden truncate sm:inline">{t.subtitle} · </span>
+                    <span className="shrink-0">+{t.basePrize}</span>
                     <PixelUiIcon name="honey" size={10} className="shrink-0" />
                   </div>
                 </div>
@@ -3215,7 +3214,7 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-cols-[minmax(0,1fr)_184px] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:items-stretch [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:overflow-hidden sm:grid sm:grid-cols-[minmax(0,1fr)_220px] sm:grid-rows-[minmax(0,1fr)] sm:items-stretch sm:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-cols-[minmax(0,1fr)_184px] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:items-stretch [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:overflow-hidden sm:grid sm:grid-cols-[minmax(0,1fr)_220px] sm:grid-rows-[minmax(0,1fr)] sm:items-stretch sm:overflow-hidden">
           {/* Left Canvas Stage + Compact On-Screen Controls */}
           <div className="flex min-w-0 shrink-0 flex-col items-stretch gap-1.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:h-full [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:shrink [@media(max-height:480px)_and_(min-width:520px)]:justify-center sm:h-full sm:min-h-0 sm:flex-1 sm:shrink sm:justify-center">
             <div
@@ -3472,25 +3471,25 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('left')}
-                    className="px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
+                    className="px-btn min-w-0 min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none !px-1 sm:!px-2.5 py-1 text-xs"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
                     <span>左</span>
                   </button>
                   <button
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('right')}
-                    className="px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
+                    className="px-btn min-w-0 min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none !px-1 sm:!px-2.5 py-1 text-xs"
                   >
                     <span>右</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                   </button>
                   <button
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('down')}
-                    className="px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs text-rose-200"
+                    className="px-btn min-w-0 min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none !px-1 sm:!px-2.5 py-1 text-xs text-rose-200"
                   >
                     刹车
                   </button>
@@ -3498,11 +3497,11 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('nitro')}
-                    className={`px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs ${
+                    className={`px-btn min-w-0 min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none !px-1 sm:!px-2.5 py-1 text-xs ${
                       hud.nitroActive ? 'px-btn-accent' : ''
                     }`}
                   >
-                    <Flame className="h-3.5 w-3.5 text-orange-300" />
+                    <Flame className="h-3.5 w-3.5 shrink-0 text-orange-300" />
                     <span>氮气</span>
                   </button>
                 </div>
@@ -3511,22 +3510,22 @@ export function FurryPixelRacerModal({
           </div>
 
           {/* Right Compact Telemetry & Track Info Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5">
+          <div className="grid w-full shrink-0 grid-cols-2 gap-1 [@media(max-height:480px)_and_(min-width:520px)]:flex [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-col [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5 sm:flex sm:min-h-0 sm:flex-col sm:gap-1.5 sm:overflow-y-auto sm:pr-0.5">
             {/* Speed & Time Telemetry */}
-            <div className="px-card p-2">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--px-muted)]">
-                  <Gauge className="h-3.5 w-3.5 text-cyan-300" />
-                  实时时速
+            <div className="px-card min-w-0 p-1.5 sm:p-2">
+              <div className="flex items-center justify-between gap-1">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold text-[var(--px-muted)]">
+                  <Gauge className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                  <span className="truncate">实时时速</span>
                 </span>
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-amber-300">
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-bold text-amber-300">
                   <Timer className="h-3 w-3" />
                   {formatRaceTime(hud.elapsedSec)}
                 </span>
               </div>
-              <div className="mt-0.5 flex items-baseline justify-between">
+              <div className="mt-0.5 flex items-baseline justify-between gap-1">
                 <span
-                  className={`font-mono text-xl font-black tracking-tight ${
+                  className={`font-mono text-lg font-black tracking-tight sm:text-xl ${
                     hud.nitroActive ? 'text-cyan-300' : 'text-white'
                   }`}
                 >
@@ -3534,7 +3533,7 @@ export function FurryPixelRacerModal({
                   <span className="ml-1 text-xs font-bold text-slate-400">km/h</span>
                 </span>
                 {hud.nitroActive && (
-                  <span className="inline-flex items-center gap-1 border border-cyan-400 bg-cyan-500/30 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">
+                  <span className="inline-flex shrink-0 items-center gap-0.5 border border-cyan-400 bg-cyan-500/30 px-1 py-0.5 text-[10px] font-black text-cyan-200 sm:gap-1 sm:px-1.5">
                     <Flame className="h-3 w-3 text-orange-300" />
                     <span>TURBO</span>
                   </span>
@@ -3543,11 +3542,11 @@ export function FurryPixelRacerModal({
 
               {/* Nitro Bar */}
               <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold">
-                <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Zap className="h-3 w-3 text-amber-300" />
-                  氮气槽 (N2O)
+                <span className="inline-flex min-w-0 items-center gap-1 truncate text-slate-300">
+                  <Zap className="h-3 w-3 shrink-0 text-amber-300" />
+                  <span className="truncate">氮气槽 (N2O)</span>
                 </span>
-                <span className="font-mono text-cyan-200">{hud.nitro}%</span>
+                <span className="shrink-0 font-mono text-cyan-200">{hud.nitro}%</span>
               </div>
               <div className="px-bar mt-0.5 h-2">
                 <div
@@ -3560,10 +3559,10 @@ export function FurryPixelRacerModal({
               </div>
 
               {/* Distance Bar */}
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-bold">
+              <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-bold sm:gap-2">
                 <span className="inline-flex min-w-0 items-center gap-1 truncate text-slate-300">
                   <Flag className="h-3 w-3 shrink-0 text-emerald-300" />
-                  <span>赛道里程</span>
+                  <span className="truncate">赛道里程</span>
                 </span>
                 <span className="shrink-0 font-mono text-emerald-200">
                   {hud.distanceM}/{hud.targetDistanceM}m
@@ -3578,68 +3577,94 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Score, Overtake Combo & Coins */}
-            <div className="px-card p-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-[var(--px-muted)]">赛道得分</span>
-                <span className="font-mono text-sm font-black text-white">
+            <div className="px-card flex min-w-0 flex-col justify-between p-1.5 sm:p-2">
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[11px] font-bold text-[var(--px-muted)]">赛道得分</span>
+                <span className="shrink-0 font-mono text-sm font-black text-white">
                   {hud.score.toLocaleString()}
                 </span>
               </div>
-              <div className="mt-1 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-1 text-[11px]">
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
-                  <div className="text-[10px] text-[var(--px-muted)]">超车 / 连击</div>
-                  <div className="font-mono font-black text-cyan-300">
+              <div className="mt-1 grid grid-cols-2 gap-1 border-t-2 border-[var(--px-ink)] pt-1 text-[11px] sm:gap-1.5">
+                <div className="min-w-0 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-0.5 sm:px-1.5">
+                  <div className="truncate text-[10px] text-[var(--px-muted)]">超车 / 连击</div>
+                  <div className="truncate font-mono font-black text-cyan-300">
                     <Flame className="mr-0.5 inline h-3 w-3 text-orange-400" />
-                    {hud.overtakes} · ×{hud.overtakeCombo}
+                    {hud.overtakes}·×{hud.overtakeCombo}
                   </div>
                 </div>
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
-                  <div className="text-[10px] text-[var(--px-muted)]">拾取蜜罐币</div>
-                  <div className="flex items-center gap-1 font-mono font-black text-amber-300">
-                    <PixelUiIcon name="honey" size={12} />
-                    <span>+{hud.coinsCollected}</span>
+                <div className="min-w-0 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-0.5 sm:px-1.5">
+                  <div className="truncate text-[10px] text-[var(--px-muted)]">拾取蜜罐币</div>
+                  <div className="flex items-center gap-0.5 truncate font-mono font-black text-amber-300 sm:gap-1">
+                    <PixelUiIcon name="honey" size={12} className="shrink-0" />
+                    <span className="truncate">+{hud.coinsCollected}</span>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Track Rank Targets & Best Record */}
-            <div className="px-card p-2">
-              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-amber-200">
-                <span className="inline-flex items-center gap-1">
-                  <Trophy className="h-3.5 w-3.5 text-amber-300" />
-                  本赛道纪录 & 评级
+            <div
+              className={`px-card col-span-2 min-w-0 p-1.5 sm:p-2 ${
+                hud.phase === 'playing' || hud.phase === 'countdown'
+                  ? '[@media(max-height:480px)_and_(max-width:519px)]:hidden'
+                  : ''
+              }`}
+            >
+              {/* Compact 1-row inline summary on short narrow viewports (e.g. 375x460 ready) */}
+              <div className="hidden items-center justify-between gap-2 text-[10px] [@media(max-height:480px)_and_(max-width:519px)]:flex">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate font-bold text-amber-200">
+                  <Trophy className="h-3 w-3 shrink-0 text-amber-300" />
+                  <span className="truncate">
+                    最快 {trackBest ? `${trackBest.bestRank}·${formatRaceTime(trackBest.bestTimeSec)}` : '暂无'}
+                  </span>
                 </span>
-                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-cyan-300">
-                  <span>+{cfg.basePrize}</span>
-                  <PixelUiIcon name="honey" size={11} />
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono text-slate-200">
+                  <span className="text-yellow-200">S≤{formatRaceTime(cfg.sRankTime)}</span>
+                  <span className="text-sky-200">A≤{formatRaceTime(cfg.aRankTime)}</span>
+                  <span className="inline-flex items-center gap-0.5 text-cyan-300">
+                    +{cfg.basePrize}
+                    <PixelUiIcon name="honey" size={10} />
+                  </span>
                 </span>
               </div>
-              <div className="space-y-1 text-[10px]">
-                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
-                  <span className="inline-flex items-center gap-1 font-bold text-amber-300">
-                    <PixelUiIcon name="trophy" size={11} />
-                    <span>个人最快</span>
+
+              <div className="[@media(max-height:480px)_and_(max-width:519px)]:hidden">
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-amber-200">
+                  <span className="inline-flex items-center gap-1">
+                    <Trophy className="h-3.5 w-3.5 text-amber-300" />
+                    本赛道纪录 & 评级
                   </span>
-                  <span className="font-mono font-bold text-white">
-                    {trackBest ? `${trackBest.bestRank} · ${formatRaceTime(trackBest.bestTimeSec)}` : '暂无纪录'}
+                  <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-cyan-300">
+                    <span>+{cfg.basePrize}</span>
+                    <PixelUiIcon name="honey" size={11} />
                   </span>
                 </div>
-                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
-                  <span className="inline-flex items-center gap-0.5 font-bold text-yellow-200">
-                    <span>S 级目标 (+20</span>
-                    <PixelUiIcon name="honey" size={10} />
-                    <span>)</span>
-                  </span>
-                  <span className="font-mono text-yellow-200">≤ {formatRaceTime(cfg.sRankTime)}</span>
-                </div>
-                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
-                  <span className="inline-flex items-center gap-0.5 font-bold text-sky-200">
-                    <span>A 级目标 (+10</span>
-                    <PixelUiIcon name="honey" size={10} />
-                    <span>)</span>
-                  </span>
-                  <span className="font-mono text-sky-200">≤ {formatRaceTime(cfg.aRankTime)}</span>
+                <div className="space-y-1 text-[10px]">
+                  <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                      <PixelUiIcon name="trophy" size={11} />
+                      <span>个人最快</span>
+                    </span>
+                    <span className="font-mono font-bold text-white">
+                      {trackBest ? `${trackBest.bestRank} · ${formatRaceTime(trackBest.bestTimeSec)}` : '暂无纪录'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
+                    <span className="inline-flex items-center gap-0.5 font-bold text-yellow-200">
+                      <span>S 级目标 (+20</span>
+                      <PixelUiIcon name="honey" size={10} />
+                      <span>)</span>
+                    </span>
+                    <span className="font-mono text-yellow-200">≤ {formatRaceTime(cfg.sRankTime)}</span>
+                  </div>
+                  <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
+                    <span className="inline-flex items-center gap-0.5 font-bold text-sky-200">
+                      <span>A 级目标 (+10</span>
+                      <PixelUiIcon name="honey" size={10} />
+                      <span>)</span>
+                    </span>
+                    <span className="font-mono text-sky-200">≤ {formatRaceTime(cfg.aRankTime)}</span>
+                  </div>
                 </div>
               </div>
             </div>

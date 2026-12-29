@@ -443,6 +443,10 @@ export function MidnightTrainGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    if (!nextMuted && phaseRef.current === 'playing') {
+      bgmPlayerRef.current?.unlock();
+      unlockInstanceAmbient();
+    }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
@@ -942,6 +946,7 @@ export function MidnightTrainGame({
       saveCheckpointFlag = true,
       opts?: { skipIntroIfVisited?: boolean }
     ) => {
+      if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
 
@@ -1231,8 +1236,8 @@ export function MidnightTrainGame({
   // ---- Complete the Carriage 06 Finale (Supports All 3 Endings: dawn / conductor / passenger404) ----
   const triggerDawnFinale = useCallback(
     (endingId: TrainEndingId = 'dawn') => {
+      if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       const s = liveRef.current;
-      if (s.dawnAnimating) return;
       setFinaleChoiceOpen(false);
       setActiveEndingId(endingId);
       s.endingDawnProgress = 0;
@@ -1422,6 +1427,7 @@ export function MidnightTrainGame({
   // ---- Trigger a Clue Inspection Story Sequence (or Bespoke Minigame!) ----
   const startClueCutscene = useCallback(
     (clue: K404CluePoint, skipPreMinigame = false) => {
+      if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       if (stageModeRef.current !== 'explore') return;
       if (!skipPreMinigame && throttleBeatTimerRef.current !== null) return;
       const s = liveRef.current;
@@ -1910,17 +1916,10 @@ export function MidnightTrainGame({
         textLen,
         Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        if (next >= textLen) {
-          window.clearInterval(id);
-        }
-        return next;
-      });
+      setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
+      if (target >= textLen) {
+        window.clearInterval(id);
+      }
     }, 24);
     return () => window.clearInterval(id);
   }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
@@ -2026,7 +2025,8 @@ export function MidnightTrainGame({
         }
         if (
           activeDeathId !== null ||
-          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+          (phaseRef.current === 'playing' &&
+            (dawnTimerRef.current !== null || liveRef.current.dawnAnimating))
         ) {
           return;
         }
@@ -2082,6 +2082,7 @@ export function MidnightTrainGame({
       }
 
       if (phaseRef.current !== 'playing') return;
+      if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
 
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
@@ -2962,7 +2963,7 @@ export function MidnightTrainGame({
             )}
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
             {manualTab === 'rules' ? (
               OFFICIAL_RULES.map((rule) => {
                 const noteId = contradictedRuleMap.get(rule.no);
@@ -3205,7 +3206,7 @@ export function MidnightTrainGame({
             </div>
           </div>
 
-          <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 [@media(max-height:660px)]:p-2.5">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 [@media(max-height:660px)]:p-2.5">
             {filteredAnomalies.length === 0 ? (
               <div className="px-card col-span-full p-4 text-center text-xs text-[var(--px-muted)]">
                 {archiveFilter === 'pending'
@@ -3496,7 +3497,7 @@ export function MidnightTrainGame({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 [@media(max-height:660px)]:mb-2">
               <p className="text-xs font-bold text-[var(--px-muted)]">{ending.subtitle}</p>
               <span className="px-plate !py-0.5 !text-[10px]">
@@ -4914,7 +4915,7 @@ export function MidnightTrainGame({
                 </div>
               </div>
 
-              <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs sm:p-4">
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs sm:p-4">
                 <p className="px-card p-2.5 leading-relaxed text-[var(--px-muted)]">
                   午夜 00:04 的浓雾正在前窗外剧烈翻涌。驾驶台前并列着蓝色晨曦制动阀、沈渡留下的原任黄铜哨，以及守则第 8 条大力鼓吹的猩红 404 号制动阀——请做出你的最终抉择：
                 </p>

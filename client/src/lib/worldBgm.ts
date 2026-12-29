@@ -288,7 +288,7 @@ class WorldBgmEngine {
   private listeners = new Set<(status: WorldBgmStatus) => void>();
 
   constructor() {
-    const loadedLegacyFallback = this.loadPersistence();
+    const { loadedLegacyMuted, loadedBgmVolume } = this.loadPersistence();
     this.player = new StudioAudioPlayer({
       volume: this.getEffectivePlayerVolume(),
       volumeCeiling: 0.78,
@@ -303,8 +303,11 @@ class WorldBgmEngine {
     this.bindSubBgmPrefsSync();
     this.bindReloadAudioPrefsSync();
     this.bindVisibilityListener();
-    if (loadedLegacyFallback) {
-      this.syncSubBgmEngines({ muted: this.muted, volume: this.volume });
+    if (loadedLegacyMuted) {
+      this.syncSubBgmEngines({
+        muted: this.muted,
+        ...(loadedBgmVolume ? { volume: this.volume } : {}),
+      });
     }
   }
 
@@ -328,7 +331,7 @@ class WorldBgmEngine {
     this.ambience = DEFAULT_AMBIENCE;
     this.ambienceVolume = DEFAULT_AMBIENCE_VOLUME;
     this.playbackMode = 'single';
-    const loadedLegacyFallback = this.loadPersistence();
+    const { loadedLegacyMuted, loadedBgmVolume } = this.loadPersistence();
     try {
       this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
       this.player.setMuted(this.isEffectivelyMuted(), 0.14);
@@ -347,8 +350,11 @@ class WorldBgmEngine {
     } catch {
       // Guard external ambient volume/mute sync
     }
-    if (loadedLegacyFallback) {
-      this.syncSubBgmEngines({ muted: this.muted, volume: this.volume });
+    if (loadedLegacyMuted) {
+      this.syncSubBgmEngines({
+        muted: this.muted,
+        ...(loadedBgmVolume ? { volume: this.volume } : {}),
+      });
     }
     this.applyNightGain(0.08);
     this.applyAmbienceGain(0.08);
@@ -669,9 +675,9 @@ class WorldBgmEngine {
   // Persistence (`dongdong_audio_prefs_v1`, with legacy fallback)
   // --------------------------------------------------------------------------
 
-  private loadPersistence(): boolean {
+  private loadPersistence(): { loadedLegacyMuted: boolean; loadedBgmVolume: boolean } {
     const storage = this.getSafeStorage();
-    if (!storage) return false;
+    if (!storage) return { loadedLegacyMuted: false, loadedBgmVolume: false };
     try {
       const modeRaw = storage.getItem(JUKEBOX_MODE_STORAGE_KEY);
       if (modeRaw) {
@@ -693,6 +699,7 @@ class WorldBgmEngine {
       // Ignore restricted storage
     }
 
+    let loadedBgmVolume = false;
     try {
       let loadedMuted = false;
       const raw = storage.getItem(AUDIO_PREFS_KEY);
@@ -710,6 +717,7 @@ class WorldBgmEngine {
         }
         if (typeof parsed.bgmVolume === 'number' && Number.isFinite(parsed.bgmVolume)) {
           this.volume = clamp(parsed.bgmVolume, 0, 1);
+          loadedBgmVolume = true;
         }
         if (parsed.lockedZone === null) {
           this.lockedZone = null;
@@ -725,20 +733,20 @@ class WorldBgmEngine {
         ) {
           this.ambienceVolume = clamp(parsed.ambienceVolume, 0, 1);
         }
-        if (loadedMuted) return false;
+        if (loadedMuted) return { loadedLegacyMuted: false, loadedBgmVolume };
       }
 
       const legacyRaw = storage.getItem(LEGACY_STORAGE_KEY);
-      if (!legacyRaw) return false;
+      if (!legacyRaw) return { loadedLegacyMuted: false, loadedBgmVolume };
       const legacy = JSON.parse(legacyRaw) as { muted?: unknown };
       if (typeof legacy.muted === 'boolean') {
         this.muted = legacy.muted;
-        return true;
+        return { loadedLegacyMuted: true, loadedBgmVolume };
       }
     } catch {
       // Ignore restricted or malformed storage
     }
-    return false;
+    return { loadedLegacyMuted: false, loadedBgmVolume };
   }
 
   private savePersistence(): void {
@@ -1403,7 +1411,45 @@ class WorldBgmEngine {
     const suspendCtx = () => {
       this.pauseSuspendTimer = null;
       if (!this.hasAudibleWebAudioBed() && this.ctx && this.ctx.state === 'running') {
-        this.ctx.suspend().catch(() => {});
+        const ctx = this.ctx;
+        try {
+          const res = ctx.suspend();
+          if (res && typeof res.then === 'function') {
+            res
+              .then(() => {
+                if (
+                  this.ctx === ctx &&
+                  (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') &&
+                  this.hasAudibleWebAudioBed() &&
+                  !(typeof document !== 'undefined' && document.hidden)
+                ) {
+                  try {
+                    const resumeRes = ctx.resume();
+                    if (resumeRes && typeof resumeRes.then === 'function') {
+                      resumeRes
+                        .then(() => {
+                          if (
+                            this.ctx === ctx &&
+                            ctx.state === 'running' &&
+                            this.hasAudibleWebAudioBed() &&
+                            !(typeof document !== 'undefined' && document.hidden)
+                          ) {
+                            this.syncNightAmbience();
+                            this.syncAmbienceLayer();
+                          }
+                        })
+                        .catch(() => {});
+                    }
+                  } catch {
+                    // Ignore resume errors
+                  }
+                }
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Ignore suspend errors
+        }
       }
     };
     if (typeof window === 'undefined') {

@@ -3684,6 +3684,7 @@ export function renderAnomalyTrainCarriage(
   ctx: CanvasRenderingContext2D,
   state: TrainRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 

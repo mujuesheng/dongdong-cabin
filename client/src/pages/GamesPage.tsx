@@ -98,10 +98,10 @@ export function GamesPage() {
   };
 
   return (
-    <div className="pixel-ui-scope mx-auto max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
-      <div className="pixel-panel rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50/70 to-indigo-50 p-4 sm:p-8 dark:from-zinc-900 dark:via-rose-950/20 dark:to-indigo-950/30">
+    <div className="pixel-ui-scope mx-auto w-full max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
+      <div className="pixel-panel min-w-0 overflow-hidden rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50/70 to-indigo-50 p-4 sm:p-8 dark:from-zinc-900 dark:via-rose-950/20 dark:to-indigo-950/30">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:flex-wrap">
-          <div className="min-w-0">
+          <div className="w-full min-w-0 max-w-full sm:flex-1">
             <div className="inline-flex max-w-full items-center gap-1.5 rounded-md border-2 border-rose-900/40 bg-rose-100 px-2.5 py-0.5 text-[11px] font-black text-rose-900 sm:text-xs dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200">
               <Gamepad2 className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">GAME CORNER · 东东的游戏机 & 29 款像素游艺厅</span>
@@ -138,7 +138,7 @@ export function GamesPage() {
             <Link
               key={item.title}
               to="/"
-              className="group flex min-h-[52px] items-center gap-2 rounded-xl border border-rose-200/90 bg-white/80 px-2.5 py-2 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white sm:gap-2.5 sm:px-3 dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:hover:border-violet-500"
+              className="group flex min-h-[52px] min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-rose-200/90 bg-white/80 px-2.5 py-2 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white sm:gap-2.5 sm:px-3 dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:hover:border-violet-500"
             >
               <PixelUiIcon name={item.icon} size={20} className="shrink-0" />
               <div className="min-w-0">
@@ -192,7 +192,7 @@ export function GamesPage() {
             {games.map((game) => (
               <div
                 key={game.id}
-                className="pixel-panel flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900"
+                className="pixel-panel flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900"
               >
                 {game.screenshot_url ? (
                   <button

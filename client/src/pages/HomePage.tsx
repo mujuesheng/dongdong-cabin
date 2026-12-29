@@ -303,7 +303,7 @@ export function HomePage() {
     GRADE_FILTERS.find((g) => g.id === selectedGrade) || GRADE_FILTERS[0];
 
   return (
-    <div className="mx-auto max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
+    <div className="mx-auto w-full max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
       {/* Hero section */}
       <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-gradient-to-br from-white via-indigo-50/40 to-stone-100/70 p-4 shadow-xs sm:p-9 dark:border-zinc-800 dark:from-zinc-900 dark:via-indigo-950/20 dark:to-zinc-900">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -390,8 +390,8 @@ export function HomePage() {
       <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-8 xl:col-span-9">
           {/* Grade & Category quick-filter panel */}
-          <div className="rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+          <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="no-scrollbar flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
               {GRADE_FILTERS.map((grade) => {
                 const active = selectedGrade === grade.id;
                 return (
@@ -429,7 +429,7 @@ export function HomePage() {
                     课程分类（左右滑动筛选）
                   </span>
                 </div>
-                <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+                <div className="no-scrollbar flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
                   <span className="hidden text-xs font-medium text-zinc-500 sm:inline dark:text-zinc-400">
                     课程分类：
                   </span>
@@ -476,7 +476,7 @@ export function HomePage() {
                 <div
                   role="group"
                   aria-label="笔记排序方式"
-                  className="no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 sm:flex-wrap sm:overflow-visible dark:border-zinc-700/80 dark:bg-zinc-800/70"
+                  className="no-scrollbar flex min-w-0 max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 sm:flex-wrap sm:overflow-visible dark:border-zinc-700/80 dark:bg-zinc-800/70"
                 >
                   {SORT_OPTIONS.map((opt) => {
                     const active = sortMode === opt.id;

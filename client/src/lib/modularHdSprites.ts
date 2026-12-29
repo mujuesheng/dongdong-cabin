@@ -177,6 +177,12 @@ function getFlashedSprite(
   if (!flashCanvas) {
     flashCanvas = document.createElement('canvas');
     flashCtx = flashCanvas.getContext('2d');
+    if (!flashCtx) {
+      flashCanvas.width = 0;
+      flashCanvas.height = 0;
+      flashCanvas = null;
+      return null;
+    }
   }
   if (!flashCanvas || !flashCtx) return null;
   if (flashCanvas.width < sw || flashCanvas.height < sh) {
@@ -211,6 +217,12 @@ function getTintedSprite(
   if (!tintCanvas) {
     tintCanvas = document.createElement('canvas');
     tintCtx = tintCanvas.getContext('2d');
+    if (!tintCtx) {
+      tintCanvas.width = 0;
+      tintCanvas.height = 0;
+      tintCanvas = null;
+      return null;
+    }
   }
   if (!tintCanvas || !tintCtx) return null;
   if (tintCanvas.width < sw || tintCanvas.height < sh) {
@@ -849,6 +861,13 @@ function get8fSheetFrameBboxes(cacheKey: string, img: HTMLImageElement): readonl
     if (!scan8fCanvas) {
       scan8fCanvas = document.createElement('canvas');
       scan8fCtx = scan8fCanvas.getContext('2d', { willReadFrequently: true });
+      if (!scan8fCtx) {
+        scan8fCanvas.width = 0;
+        scan8fCanvas.height = 0;
+        scan8fCanvas = null;
+        put8fBboxCache(cacheKey, fallback);
+        return fallback;
+      }
     }
     if (!scan8fCanvas || !scan8fCtx) {
       put8fBboxCache(cacheKey, fallback);

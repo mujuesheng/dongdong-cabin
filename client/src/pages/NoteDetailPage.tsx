@@ -298,7 +298,7 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   };
 
   return (
-    <div ref={proseRef} className="prose prose-sm prose-zinc max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-32 md:prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
+    <div ref={proseRef} className="prose prose-sm prose-zinc min-w-0 w-full max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-32 md:prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
       <ReactMarkdown
         urlTransform={sanitizeMarkdownUrl}
         remarkPlugins={[remarkGfm, remarkMath]}
@@ -323,8 +323,8 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
             </h3>
           ),
           table: ({ children, ...props }) => (
-            <div className="my-5 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
-              <table className="!my-0 w-full" {...props}>
+            <div className="my-5 w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
+              <table className="!my-0 w-max min-w-full" {...props}>
                 {children}
               </table>
             </div>
@@ -694,7 +694,7 @@ export function NoteDetailPage() {
         />
       </div>
 
-      <div className="mx-auto max-w-6xl overflow-x-clip px-3 py-5 pb-20 sm:px-6 sm:py-8 lg:pb-10">
+      <div className="mx-auto w-full max-w-6xl overflow-x-clip px-3 py-5 pb-20 sm:px-6 sm:py-8 lg:pb-10">
         {/* Top action toolbar */}
         <div className="no-print mb-5 flex flex-col gap-2.5 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -811,9 +811,9 @@ export function NoteDetailPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12">
+        <div className="grid min-w-0 w-full grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12">
           {/* Main article */}
-          <article className="min-w-0 overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-xs sm:p-8 lg:col-span-9 lg:p-10 dark:border-zinc-800 dark:bg-zinc-900">
+          <article className="min-w-0 w-full max-w-full overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-xs sm:p-8 lg:col-span-9 lg:p-10 dark:border-zinc-800 dark:bg-zinc-900">
             {/* Header metadata */}
             <header className="border-b border-zinc-200/80 pb-6 dark:border-zinc-800">
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -872,7 +872,7 @@ export function NoteDetailPage() {
             </header>
 
             {/* Markdown body */}
-            <div className="mt-7">
+            <div className="mt-7 min-w-0 w-full max-w-full">
               <StudyMarkdownRenderer
                 content={note.content}
                 headings={headings}

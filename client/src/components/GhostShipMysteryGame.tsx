@@ -696,6 +696,10 @@ export function GhostShipMysteryGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    if (!nextMuted && phaseRef.current === 'playing') {
+      bgmPlayerRef.current?.unlock();
+      unlockInstanceAmbient();
+    }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
@@ -1625,6 +1629,7 @@ export function GhostShipMysteryGame({
   // ---- Trigger Hotspot (Narrative Clue, Crew Testimony, or Interactive Minigame) ----
   const startHotspotCutscene = useCallback(
     (hs: GhostShipHotspotDef) => {
+      if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const s = liveRef.current;
       const box = getHotspotSpriteBox(hs, s.actors, s.deckId);
@@ -2197,30 +2202,23 @@ export function GhostShipMysteryGame({
       setTypedChars(textLen);
       return;
     }
-    setTypedChars((prev) => {
-      const next = prev >= textLen ? textLen : Math.max(prev, initialChars);
-      typedCharsRef.current = next;
-      return next;
-    });
+    const initialNext =
+      typedCharsRef.current >= textLen ? textLen : Math.max(typedCharsRef.current, initialChars);
+    typedCharsRef.current = initialNext;
+    setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
     const beatStartMs = Date.now();
     const id = window.setInterval(() => {
       const target = Math.min(
         textLen,
         Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          typedCharsRef.current = textLen;
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        typedCharsRef.current = next;
-        if (next >= textLen) {
-          window.clearInterval(id);
-        }
-        return next;
-      });
+      const nextRef =
+        typedCharsRef.current >= textLen ? textLen : Math.max(typedCharsRef.current, target);
+      typedCharsRef.current = nextRef;
+      setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
+      if (nextRef >= textLen || target >= textLen) {
+        window.clearInterval(id);
+      }
     }, 24);
     return () => window.clearInterval(id);
   }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
@@ -2330,7 +2328,8 @@ export function GhostShipMysteryGame({
         }
         if (
           activeDeathId !== null ||
-          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+          (phaseRef.current === 'playing' &&
+            (finaleTimerRef.current !== null || liveRef.current.dawnAnimating))
         ) {
           return;
         }
@@ -2372,6 +2371,7 @@ export function GhostShipMysteryGame({
       }
 
       if (phaseRef.current !== 'playing') return;
+      if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
 
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
@@ -3296,7 +3296,7 @@ export function GhostShipMysteryGame({
             )}
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3 [@media(max-height:660px)]:p-2.5">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3 [@media(max-height:660px)]:p-2.5">
             {notebookTab === 'clues' ? (
               filteredClues.length === 0 ? (
                 <div className="px-card p-4 text-center text-xs text-[var(--px-muted)]">
@@ -3490,7 +3490,7 @@ export function GhostShipMysteryGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
             <div className="relative mb-2.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
@@ -3629,7 +3629,7 @@ export function GhostShipMysteryGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
             <p className="mb-2 text-xs font-bold text-[var(--px-muted)]">
               {GHOST_SHIP_ENDING_META.subtitle}
             </p>
@@ -3805,13 +3805,7 @@ export function GhostShipMysteryGame({
                 onClick={() => enterDeck(did)}
                 data-active={active}
                 className={`px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
-                  active
-                    ? 'px-btn-accent'
-                    : locked
-                      ? 'opacity-50'
-                      : isRecommended
-                        ? 'animate-pulse'
-                        : ''
+                  active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                 } disabled:opacity-60`}
                 title={
                   locked
@@ -4683,7 +4677,7 @@ export function GhostShipMysteryGame({
                       aria-label={`前往${leftExit.label}`}
                       onClick={() => enterDeck(leftExit.targetDeck, { fromSide: 'left' })}
                       className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
-                        showWayfinder && wayfinderInfo.doorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
+                        showWayfinder && wayfinderInfo.doorSide === 'left' ? 'px-btn-accent' : ''
                       }`}
                     >
                       <span>←</span>
@@ -4703,7 +4697,7 @@ export function GhostShipMysteryGame({
                         rightExit.requiresVaultUnlock && !vaultUnlocked
                           ? 'opacity-50'
                           : showWayfinder && wayfinderInfo.doorSide === 'right'
-                            ? 'px-btn-accent animate-pulse'
+                            ? 'px-btn-accent'
                             : ''
                       }`}
                     >
@@ -4857,9 +4851,7 @@ export function GhostShipMysteryGame({
                   type="button"
                   onClick={() => enterDeck(leftExit.targetDeck, { fromSide: 'left' })}
                   className={`px-btn ${
-                    showWayfinder && wayfinderInfo.doorSide === 'left'
-                      ? 'px-btn-accent animate-pulse'
-                      : ''
+                    showWayfinder && wayfinderInfo.doorSide === 'left' ? 'px-btn-accent' : ''
                   }`}
                 >
                   <DoorOpen className="h-3.5 w-3.5" />
@@ -4876,7 +4868,7 @@ export function GhostShipMysteryGame({
                     rightExit.requiresVaultUnlock && !vaultUnlocked
                       ? 'opacity-50'
                       : showWayfinder && wayfinderInfo.doorSide === 'right'
-                        ? 'px-btn-accent animate-pulse'
+                        ? 'px-btn-accent'
                         : ''
                   }`}
                 >

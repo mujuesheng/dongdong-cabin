@@ -281,7 +281,11 @@ function getCachedBayerSky(
   canvas.width = w;
   canvas.height = h;
   const sctx = canvas.getContext('2d');
-  if (!sctx) return null;
+  if (!sctx) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
   sctx.imageSmoothingEnabled = false;
 
   const segCount = Math.max(1, stops.length - 1);
@@ -4407,6 +4411,7 @@ export function renderMapleParadeScene(
   ctx: CanvasRenderingContext2D,
   state: MapleRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 

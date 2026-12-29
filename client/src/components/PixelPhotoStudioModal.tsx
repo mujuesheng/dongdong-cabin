@@ -2296,19 +2296,19 @@ export function PixelPhotoStudioModal({
         <div
           className={
             activeTab === 'studio'
-              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 md:overflow-clip [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:overflow-clip [[data-px-fullscreen=true]_&]:lg:p-4'
+              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 min-[520px]:overflow-clip md:overflow-clip [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-4'
               : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-5'
           }
         >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:grid-cols-[1.15fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start md:h-full md:min-h-0 md:grid-rows-[minmax(0,1fr)] md:items-stretch [@media(max-height:480px)_and_(min-width:520px)]:h-full [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)]:items-stretch">
+            <div className="grid grid-cols-1 min-[520px]:grid-cols-[1.15fr_1fr] md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start min-[520px]:h-full min-[520px]:min-h-0 min-[520px]:grid-rows-[minmax(0,1fr)] min-[520px]:items-stretch">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
-              <div className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1 md:h-full md:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:h-full [@media(max-height:480px)_and_(min-width:520px)]:min-h-0">
-                <div className="relative flex flex-col p-2 [@media(max-height:480px)]:p-1 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] md:flex-1 md:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0">
+              <div className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1 min-[520px]:h-full min-[520px]:min-h-0">
+                <div className="relative flex flex-col p-2 [@media(max-height:480px)]:p-1 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] min-[520px]:flex-1 min-[520px]:min-h-0">
                   {/* Crisp 760x520 Output Canvas (ResizeObserver Aspect-Contain, zero 0px collapse) */}
                   <div
                     ref={previewStageRef}
-                    className="relative flex min-h-[220px] w-full flex-1 items-center justify-center overflow-hidden md:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(max-width:519px)]:min-h-[160px]"
+                    className="relative flex min-h-[160px] [@media(max-height:480px)_and_(max-width:519px)]:min-h-[136px] min-[520px]:min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
                   >
                     <div
                       className="px-fs-expand relative overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
@@ -2378,11 +2378,11 @@ export function PixelPhotoStudioModal({
                 )}
 
                 {/* Primary Export & Save Actions */}
-                <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 gap-2 [@media(max-height:480px)]:gap-1.5">
+                <div className="shrink-0 grid grid-cols-2 gap-2 [@media(max-height:480px)]:gap-1.5">
                   <button
                     type="button"
                     onClick={handleSaveToAlbum}
-                    className="px-btn px-btn-accent min-w-0 !py-2.5 !text-sm [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
+                    className="px-btn px-btn-accent min-w-0 !py-2.5 !text-sm max-md:!px-2 max-md:!py-1.5 max-md:!text-xs [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
                   >
                     {isSavedCurrent ? (
                       <>
@@ -2400,7 +2400,7 @@ export function PixelPhotoStudioModal({
                   <button
                     type="button"
                     onClick={handleDownloadCurrentPng}
-                    className="px-btn min-w-0 !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
+                    className="px-btn min-w-0 !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white max-md:!px-2 max-md:!py-1.5 max-md:!text-xs [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:!text-[11px]"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                     <span className="truncate">下载高清 PNG 留念</span>
@@ -2409,7 +2409,7 @@ export function PixelPhotoStudioModal({
               </div>
 
               {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
-              <div className="flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3 md:min-h-0 md:overflow-y-auto md:pr-0.5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5">
+              <div className="flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3 min-[520px]:min-h-0 min-[520px]:overflow-y-auto min-[520px]:pr-0.5">
                 {/* 1. Frame Picker */}
                 <section className="px-card p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                   <div className="flex items-center justify-between mb-1 [[data-px-fullscreen=true]_&]:lg:mb-1.5">

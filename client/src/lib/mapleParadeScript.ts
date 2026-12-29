@@ -191,6 +191,10 @@ function sanitizeMapleClearCount(raw: unknown): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
 }
 
+const hasOwnTrue = (obj: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key) &&
+  (obj as Record<string, unknown>)[key] === true;
+
 export function loadMapleParadeSave(): MapleParadeSave {
   try {
     const raw = localStorage.getItem(MAPLE_PARADE_SAVE_KEY);
@@ -202,8 +206,8 @@ export function loadMapleParadeSave(): MapleParadeSave {
       return { ...DEFAULT_MAPLE_PARADE_SAVE, discoveredRules: [], collectedNotes: [] };
     }
     return {
-      cleared: Boolean(parsed.cleared),
-      rewardClaimed: Boolean(parsed.rewardClaimed),
+      cleared: hasOwnTrue(parsed, 'cleared'),
+      rewardClaimed: hasOwnTrue(parsed, 'rewardClaimed'),
       discoveredRules: sanitizeMapleRules(parsed.discoveredRules),
       collectedNotes: sanitizeMapleNotes(parsed.collectedNotes),
       clearCount: sanitizeMapleClearCount(parsed.clearCount),
@@ -219,6 +223,8 @@ export function trySaveMapleParadeSave(next: MapleParadeSave): {
 } {
   const sanitized: MapleParadeSave = {
     ...next,
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredRules: sanitizeMapleRules(next.discoveredRules),
     collectedNotes: sanitizeMapleNotes(next.collectedNotes),
     clearCount: sanitizeMapleClearCount(next.clearCount),

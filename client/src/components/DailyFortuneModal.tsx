@@ -1454,6 +1454,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const confettiRef = useRef<PixelConfetti[]>([]);
   const vfxRef = useRef<PixelfxEffectEntity[]>([]);
   const lastFrameTimeRef = useRef<number>(0);
+  const hiddenAtRef = useRef<number>(0);
 
   const todayStr = getTodayDateStr();
   const hasDrawnToday = isDateAtOrAfter(fortuneState.lastFreeDate, todayStr);
@@ -1537,6 +1538,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       const spin = pendingSpinRef.current;
       if (!spin) return;
       pendingSpinRef.current = null;
+      hiddenAtRef.current = 0;
       wheelAngleRef.current = normalizeAngle(spin.targetAngle);
 
       const latest = loadDailyFortuneState();
@@ -1648,8 +1650,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     setFortuneState(latest);
     setHoneyCoins(recovery ? recovery.coinsTotal : getTownHoneyCoins());
     let blessing = getActiveDailyFortuneBlessing(today);
-    if (!blessing && latest.lastFreeDate === today && latest.todayLot) {
-      blessing = activateDailyFortuneBlessing(latest.todayLot.tier, today);
+    if (!blessing && isDateAtOrAfter(latest.lastFreeDate, today) && latest.todayLot) {
+      blessing = activateDailyFortuneBlessing(
+        latest.todayLot.tier,
+        latest.lastFreeDate ?? today
+      );
     }
     setActiveBlessing(blessing);
     setCheckInRewardFlash(null);
@@ -1690,6 +1695,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       // into the incoming slot; the outgoing slot's snapshot already preserved
       // `pendingWheelCoins` and will auto-settle safely when returning to that slot.
       pendingSpinRef.current = null;
+      hiddenAtRef.current = 0;
       confettiRef.current = [];
       vfxRef.current = [];
       highlightWedgeRef.current = null;
@@ -1716,9 +1722,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) return;
         if (!isElementTopmostDialog(modalRef.current)) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1730,7 +1737,6 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -1878,8 +1884,19 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
     const onVisibilityChange = () => {
       if (document.hidden) {
+        hiddenAtRef.current = performance.now();
         stopLoop();
       } else {
+        if (hiddenAtRef.current > 0) {
+          const hiddenDelta = Math.max(0, performance.now() - hiddenAtRef.current);
+          if (pendingSpinRef.current) {
+            pendingSpinRef.current.startTime += hiddenDelta;
+          }
+          if (highlightUntilRef.current > 0) {
+            highlightUntilRef.current += hiddenDelta;
+          }
+          hiddenAtRef.current = 0;
+        }
         startLoop();
       }
     };
@@ -1891,6 +1908,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
     return () => {
       disposed = true;
+      hiddenAtRef.current = 0;
       stopLoop();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);

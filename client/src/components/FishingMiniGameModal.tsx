@@ -519,6 +519,7 @@ export function FishingMiniGameModal({
   const [sessionCatches, setSessionCatches] = useState<number>(0);
   const [streak, setStreak] = useState<number>(0);
   const [milestoneNotice, setMilestoneNotice] = useState<string | null>(null);
+  const [milestoneNoticeTone, setMilestoneNoticeTone] = useState<'ok' | 'err'>('ok');
 
   const dailyForecast = useMemo(() => {
     void open;
@@ -755,7 +756,8 @@ export function FishingMiniGameModal({
           e.preventDefault();
           return;
         }
-        // Fullscreen-first Escape
+        // Native-fullscreen-first Escape
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -767,7 +769,6 @@ export function FishingMiniGameModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (tab === 'codex' && selectedCodexFish) {
           e.preventDefault();
           e.stopPropagation();
@@ -1477,6 +1478,7 @@ export function FishingMiniGameModal({
         if (res.ok === false) {
           setPhase('idle');
           soundEngine.playHurt();
+          setMilestoneNoticeTone('err');
           setMilestoneNotice('存档写入失败，未能保存本次渔获，请清理存储空间后重试');
           if (milestoneNoticeTimerRef.current !== null) {
             window.clearTimeout(milestoneNoticeTimerRef.current);
@@ -1672,6 +1674,7 @@ export function FishingMiniGameModal({
         (entry) => entry.milestone.id === tierId
       );
       const titleLabel = matched?.milestone.badgeTitle ?? '图鉴里程碑';
+      setMilestoneNoticeTone('ok');
       setMilestoneNotice(`已领取「${titleLabel}」奖励 +${res.reward} 蜜罐币！`);
       if (milestoneNoticeTimerRef.current !== null) {
         window.clearTimeout(milestoneNoticeTimerRef.current);
@@ -1681,7 +1684,16 @@ export function FishingMiniGameModal({
         milestoneNoticeTimerRef.current = null;
       }, 3200);
     } else {
-      soundEngine.playClick();
+      soundEngine.playHurt();
+      setMilestoneNoticeTone('err');
+      setMilestoneNotice(res.reason || '存档写入失败，请清理存储空间后重试');
+      if (milestoneNoticeTimerRef.current !== null) {
+        window.clearTimeout(milestoneNoticeTimerRef.current);
+      }
+      milestoneNoticeTimerRef.current = window.setTimeout(() => {
+        setMilestoneNotice(null);
+        milestoneNoticeTimerRef.current = null;
+      }, 3600);
     }
   }, [milestoneStatus.milestones]);
 
@@ -2483,7 +2495,14 @@ export function FishingMiniGameModal({
                     })}
                   </div>
                   {milestoneNotice && (
-                    <div className="mt-1 border border-[#166534] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]">
+                    <div
+                      role={milestoneNoticeTone === 'err' ? 'alert' : 'status'}
+                      className={
+                        milestoneNoticeTone === 'err'
+                          ? 'mt-1 border border-[#991b1b] bg-[#fee2e2] px-2 py-0.5 text-[10px] font-black text-[#7f1d1d]'
+                          : 'mt-1 border border-[#166534] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]'
+                      }
+                    >
                       {milestoneNotice}
                     </div>
                   )}
@@ -2597,6 +2616,19 @@ export function FishingMiniGameModal({
                   );
                 })}
               </div>
+
+              {milestoneNotice && (
+                <div
+                  role={milestoneNoticeTone === 'err' ? 'alert' : 'status'}
+                  className={
+                    milestoneNoticeTone === 'err'
+                      ? 'border-2 border-[#991b1b] bg-[#fee2e2] px-2.5 py-1 text-xs font-black text-[#7f1d1d]'
+                      : 'border-2 border-[#166534] bg-[#dcfce7] px-2.5 py-1 text-xs font-black text-[#14532d]'
+                  }
+                >
+                  {milestoneNotice}
+                </div>
+              )}
 
               {/* Selected Fish Spotlight (when user clicks a caught fish) */}
               {selectedCodexFish && (meta.caughtFish[selectedCodexFish.id] ?? 0) > 0 && (() => {

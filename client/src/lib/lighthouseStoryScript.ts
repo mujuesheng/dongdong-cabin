@@ -211,6 +211,10 @@ function sanitizeLighthouseClearCount(raw: unknown): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
 }
 
+const hasOwnTrue = (obj: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key) &&
+  (obj as Record<string, unknown>)[key] === true;
+
 export function loadLighthouseMysterySave(): LighthouseMysterySave {
   if (typeof window === 'undefined') {
     return { ...DEFAULT_LIGHTHOUSE_SAVE, discoveredClues: [], visitedFloors: [] };
@@ -227,8 +231,8 @@ export function loadLighthouseMysterySave(): LighthouseMysterySave {
     const discoveredClues = sanitizeLighthouseClues(parsed.discoveredClues);
     const visitedFloors = sanitizeLighthouseFloors(parsed.visitedFloors);
     return {
-      cleared: Boolean(parsed.cleared),
-      firstClearRewarded: Boolean(parsed.firstClearRewarded),
+      cleared: hasOwnTrue(parsed, 'cleared'),
+      firstClearRewarded: hasOwnTrue(parsed, 'firstClearRewarded'),
       clearCount: sanitizeLighthouseClearCount(parsed.clearCount),
       discoveredClues,
       visitedFloors,
@@ -245,6 +249,8 @@ export function trySaveLighthouseMysterySave(next: LighthouseMysterySave): {
 } {
   const sanitized: LighthouseMysterySave = {
     ...next,
+    cleared: next.cleared === true,
+    firstClearRewarded: next.firstClearRewarded === true,
     clearCount: sanitizeLighthouseClearCount(next.clearCount),
     discoveredClues: sanitizeLighthouseClues(next.discoveredClues),
     visitedFloors: sanitizeLighthouseFloors(next.visitedFloors),

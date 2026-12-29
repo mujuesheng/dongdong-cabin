@@ -427,6 +427,8 @@ function createCachedSpriteEntry(src: string, retries: number): CachedSprite {
   img.decoding = 'async';
   const entry: CachedSprite = { img, status: 'loading', retries };
   img.onload = () => {
+    img.onload = null;
+    img.onerror = null;
     if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       entry.status = 'ready';
     } else {
@@ -435,6 +437,8 @@ function createCachedSpriteEntry(src: string, retries: number): CachedSprite {
     }
   };
   img.onerror = () => {
+    img.onload = null;
+    img.onerror = null;
     entry.status = 'error';
     entry.errorAtMs = nowTimestampMs();
   };

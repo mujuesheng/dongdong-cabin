@@ -3466,7 +3466,7 @@ export function FurrySkyRunner3DModal({
                   <h3 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-white [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:text-base">
                     光影星穹滑翔跑酷
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-300 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[11px]">
+                  <p className="mt-0.5 text-xs text-slate-300 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
                     脚踏双涡轮霓虹滑板，穿越 5 大宇宙星域！收集金星环与
                     <PixelUiIcon name="honey" size={12} className="mx-0.5 align-[-2px]" />
                     蜜晶晶体，蓄满能量开启无敌涡轮冲刺！
@@ -3483,7 +3483,7 @@ export function FurrySkyRunner3DModal({
                           <PixelUiIcon name={z.icon} size={14} />
                         </div>
                         <div className="mt-0.5 font-bold text-slate-200 truncate">{z.name}</div>
-                        <div className="font-mono text-[10px] text-slate-400 [@media(max-height:460px)]:text-[9px] [@media(max-height:460px)]:leading-tight">{z.minDist}m+</div>
+                        <div className="font-mono text-[10px] text-slate-400 [@media(max-height:460px)]:leading-tight">{z.minDist}m+</div>
                       </div>
                     ))}
                   </div>

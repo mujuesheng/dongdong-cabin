@@ -265,7 +265,21 @@ function readRhythmClearedCount(): number {
     if (!raw) return 0;
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
-    return Object.keys(parsed).length;
+    let count = 0;
+    for (const entry of Object.values(parsed)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const rec = entry as Record<string, unknown>;
+      const hasPositiveScore =
+        (typeof rec.bestScore === 'number' && Number.isFinite(rec.bestScore) && rec.bestScore > 0) ||
+        (typeof rec.score === 'number' && Number.isFinite(rec.score) && rec.score > 0);
+      const hasValidRank =
+        (typeof rec.bestRank === 'string' && rec.bestRank.trim().length > 0) ||
+        (typeof rec.rank === 'string' && rec.rank.trim().length > 0);
+      if (hasPositiveScore || hasValidRank) {
+        count += 1;
+      }
+    }
+    return count;
   } catch {
     return 0;
   }
@@ -1182,11 +1196,29 @@ function readPinballBestScore(): number {
   }
 }
 
+function hasValidNpcGiftEntry(value: unknown, depth = 0): boolean {
+  if (value === true) return true;
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return true;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return true;
+  if (depth < 1 && value && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.values(value as Record<string, unknown>).some((v) =>
+      hasValidNpcGiftEntry(v, depth + 1)
+    );
+  }
+  return false;
+}
+
 function readNpcGreetedCount(): number {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     const raw = window.localStorage.getItem('dongdong_npc_gift_v1');
-    return raw ? 1 : 0;
+    if (!raw) return 0;
+    const trimmed = raw.trim();
+    if (!trimmed) return 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return 1;
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
+    return hasValidNpcGiftEntry(parsed, 0) ? 1 : 0;
   } catch {
     return 0;
   }

@@ -918,6 +918,22 @@ function sanitizeStringList(value: unknown): string[] {
   return out;
 }
 
+let cachedFishingMilestoneIdSet: ReadonlySet<string> | null = null;
+function getValidFishingMilestoneIdSet(): ReadonlySet<string> {
+  if (!cachedFishingMilestoneIdSet) {
+    cachedFishingMilestoneIdSet = new Set(FISHING_COLLECTION_MILESTONES.map((m) => m.id));
+  }
+  return cachedFishingMilestoneIdSet;
+}
+
+let cachedGachaSetIdSet: ReadonlySet<string> | null = null;
+function getValidGachaSetIdSet(): ReadonlySet<string> {
+  if (!cachedGachaSetIdSet) {
+    cachedGachaSetIdSet = new Set(GACHA_COLLECTION_SETS.map((s) => s.id));
+  }
+  return cachedGachaSetIdSet;
+}
+
 export function loadTownMeta(): TownMetaState {
   const createEmpty = (): TownMetaState => ({
     caughtFish: {},
@@ -948,13 +964,19 @@ export function loadTownMeta(): TownMetaState {
       return createEmpty();
     }
     const obj = parsed as Record<string, unknown>;
+    const validFishingMilestoneIds = getValidFishingMilestoneIdSet();
+    const validGachaSetIds = getValidGachaSetIdSet();
     return {
       caughtFish: sanitizeCountMap(obj.caughtFish, VALID_FISH_ID_SET),
       fishRecordSizes: sanitizeSizeMap(obj.fishRecordSizes, VALID_FISH_ID_SET),
       fishCrownCounts: sanitizeCountMap(obj.fishCrownCounts, VALID_FISH_ID_SET),
-      claimedFishingMilestones: sanitizeStringList(obj.claimedFishingMilestones),
+      claimedFishingMilestones: sanitizeStringList(obj.claimedFishingMilestones).filter((id) =>
+        validFishingMilestoneIds.has(id)
+      ),
       gachaOwned: sanitizeCountMap(obj.gachaOwned, VALID_GACHA_ID_SET),
-      claimedGachaSets: sanitizeStringList(obj.claimedGachaSets),
+      claimedGachaSets: sanitizeStringList(obj.claimedGachaSets).filter((id) =>
+        validGachaSetIds.has(id)
+      ),
       discoveredStars: sanitizeStringList(obj.discoveredStars).filter((id) =>
         VALID_STAR_ID_SET.has(id)
       ),
@@ -974,13 +996,19 @@ export function loadTownMeta(): TownMetaState {
 export function saveTownMeta(meta: TownMetaState): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
+    const validFishingMilestoneIds = getValidFishingMilestoneIdSet();
+    const validGachaSetIds = getValidGachaSetIdSet();
     const sanitized: TownMetaState = {
       caughtFish: sanitizeCountMap(meta.caughtFish, VALID_FISH_ID_SET),
       fishRecordSizes: sanitizeSizeMap(meta.fishRecordSizes, VALID_FISH_ID_SET),
       fishCrownCounts: sanitizeCountMap(meta.fishCrownCounts, VALID_FISH_ID_SET),
-      claimedFishingMilestones: sanitizeStringList(meta.claimedFishingMilestones),
+      claimedFishingMilestones: sanitizeStringList(meta.claimedFishingMilestones).filter((id) =>
+        validFishingMilestoneIds.has(id)
+      ),
       gachaOwned: sanitizeCountMap(meta.gachaOwned, VALID_GACHA_ID_SET),
-      claimedGachaSets: sanitizeStringList(meta.claimedGachaSets),
+      claimedGachaSets: sanitizeStringList(meta.claimedGachaSets).filter((id) =>
+        validGachaSetIds.has(id)
+      ),
       discoveredStars: sanitizeStringList(meta.discoveredStars).filter((id) =>
         VALID_STAR_ID_SET.has(id)
       ),
@@ -1117,6 +1145,9 @@ function hasBuiltProsperityProjectDirect(projectId: string): boolean {
   }
 }
 
+const isValidDateKey = (v: unknown): v is string =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
 function getLocalDateKeyDirect(now: Date = new Date()): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -1136,7 +1167,8 @@ function readTodayDailyFortuneBlessingIdDirect(): string | null {
     if (
       rec &&
       typeof rec === 'object' &&
-      rec.date === getLocalDateKeyDirect() &&
+      isValidDateKey(rec.date) &&
+      rec.date >= getLocalDateKeyDirect() &&
       typeof rec.blessingId === 'string'
     ) {
       return rec.blessingId;
@@ -2047,9 +2079,10 @@ export function hasClaimedDailyActivityToday(
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const raw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_KEY);
     if (!raw) return false;
-    const parsed = JSON.parse(raw) as { date?: string; counts?: Record<string, number> };
+    const parsed = JSON.parse(raw) as { date?: unknown; counts?: Record<string, number> };
     if (
-      parsed?.date !== today ||
+      !isValidDateKey(parsed?.date) ||
+      parsed.date < today ||
       !parsed.counts ||
       typeof parsed.counts !== 'object' ||
       Array.isArray(parsed.counts)
@@ -2094,30 +2127,34 @@ export function claimDailyActivityReward(
     baseCoins > 0 && hasFountain ? Math.max(baseCoins + 1, Math.round(baseCoins * 1.1)) : baseCoins;
 
   let counts: Record<string, number> = {};
+  let persistedDate = today;
   let prevRaw: string | null = null;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       prevRaw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_KEY);
       if (prevRaw) {
-        const parsed = JSON.parse(prevRaw) as { date?: string; counts?: Record<string, number> };
-        if (
-          parsed?.date === today &&
-          parsed.counts &&
-          typeof parsed.counts === 'object' &&
-          !Array.isArray(parsed.counts)
-        ) {
-          const cleanCounts: Record<string, number> = {};
-          for (const key of Object.keys(parsed.counts)) {
-            if (!VALID_DAILY_COZY_ACTIVITY_IDS.has(key)) continue;
-            const c = toSafeNonNegInt(parsed.counts[key], 0);
-            if (c > 0) cleanCounts[key] = c;
+        const parsed = JSON.parse(prevRaw) as { date?: unknown; counts?: Record<string, number> };
+        if (isValidDateKey(parsed?.date) && parsed.date >= today) {
+          persistedDate = parsed.date > today ? parsed.date : today;
+          if (
+            parsed.counts &&
+            typeof parsed.counts === 'object' &&
+            !Array.isArray(parsed.counts)
+          ) {
+            const cleanCounts: Record<string, number> = {};
+            for (const key of Object.keys(parsed.counts)) {
+              if (!VALID_DAILY_COZY_ACTIVITY_IDS.has(key)) continue;
+              const c = toSafeNonNegInt(parsed.counts[key], 0);
+              if (c > 0) cleanCounts[key] = c;
+            }
+            counts = cleanCounts;
           }
-          counts = cleanCounts;
         }
       }
     }
   } catch {
     counts = {};
+    persistedDate = today;
   }
 
   const prevCount = Object.prototype.hasOwnProperty.call(counts, activityId)
@@ -2142,7 +2179,7 @@ export function claimDailyActivityReward(
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(
         DAILY_ACTIVITY_REWARDS_KEY,
-        JSON.stringify({ date: today, counts })
+        JSON.stringify({ date: persistedDate, counts })
       );
       persisted = true;
     }

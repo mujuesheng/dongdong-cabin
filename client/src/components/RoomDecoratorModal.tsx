@@ -316,11 +316,12 @@ export function RoomDecoratorModal({
         ? (dialogRootRef.current ?? modalRef.current)
         : (modalRef.current ?? dialogRootRef.current);
       if (!isElementTopmostDialog(activeDialog)) return;
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) {
           e.preventDefault();
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (isPeekPreview) {
           e.preventDefault();
           e.stopPropagation();
@@ -340,7 +341,6 @@ export function RoomDecoratorModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();

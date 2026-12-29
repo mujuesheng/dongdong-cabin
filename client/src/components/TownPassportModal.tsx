@@ -863,7 +863,8 @@ export function TownPassportModal({
     (chapterNum: number, chapterTitle: string) => {
       const res = claimMainStoryChapterReward(chapterNum);
       if (!res.ok) {
-        soundEngine.playClick();
+        soundEngine.playHurt();
+        flashActionToast('存档写入失败，请清理存储空间后重试', 'warn');
         return;
       }
       soundEngine.playSecretUnlock();
@@ -880,12 +881,15 @@ export function TownPassportModal({
     (projectId: ProsperityProjectId, projectName: string) => {
       const res = purchaseProsperityProject(projectId);
       if (!res.ok) {
-        soundEngine.playClick();
         if (res.reason === 'insufficient_coins') {
+          soundEngine.playClick();
           flashActionToast(
             `蜜罐币不足！建设「${projectName}」需要 ${res.cost} 蜜罐币（当前 ${res.coinsLeft}）`,
             'warn'
           );
+        } else {
+          soundEngine.playHurt();
+          flashActionToast('存档写入失败，请清理存储空间后重试', 'warn');
         }
         return;
       }

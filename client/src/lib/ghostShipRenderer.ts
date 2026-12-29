@@ -203,7 +203,11 @@ function getBayerPattern(
   tile.width = 8;
   tile.height = 8;
   const tCtx = tile.getContext('2d');
-  if (!tCtx) return null;
+  if (!tCtx) {
+    tile.width = 0;
+    tile.height = 0;
+    return null;
+  }
   tCtx.fillStyle = color;
   for (let by = 0; by < 4; by++) {
     for (let bx = 0; bx < 4; bx++) {
@@ -4366,6 +4370,7 @@ export function renderGhostShipDeck(
   ctx: CanvasRenderingContext2D,
   state: GhostShipRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 

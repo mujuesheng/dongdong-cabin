@@ -91,7 +91,12 @@ function loadDailyFeedRecord(): AquariumDailyFeedRecord {
       return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };
     }
     const parsed = JSON.parse(raw) as Partial<AquariumDailyFeedRecord> | null;
-    if (!parsed || parsed.date !== today) {
+    if (
+      !parsed ||
+      typeof parsed.date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ||
+      parsed.date < today
+    ) {
       return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };
     }
     const rewardsClaimed =
@@ -103,7 +108,7 @@ function loadDailyFeedRecord(): AquariumDailyFeedRecord {
       Number.isFinite(parsed.pelletsTowardsNext)
         ? Math.max(0, Math.min(PELLETS_PER_REWARD - 1, Math.floor(parsed.pelletsTowardsNext)))
         : 0;
-    return { date: today, rewardsClaimed, pelletsTowardsNext };
+    return { date: parsed.date, rewardsClaimed, pelletsTowardsNext };
   } catch {
     return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };
   }
@@ -1126,7 +1131,7 @@ export function AquariumModal({
   const lastMunchSoundRef = useRef<number>(0);
   const pelletsEatenRef = useRef<number>(0);
   const feedingComboRef = useRef<number>(0);
-  const dailyFeedDateRef = useRef<string>(getAquariumLocalDateKey());
+  const dailyFeedDateRef = useRef<string>(loadDailyFeedRecord().date);
   const dailyRewardsRef = useRef<number>(loadDailyFeedRecord().rewardsClaimed);
   const pelletsTowardsNextRef = useRef<number>(loadDailyFeedRecord().pelletsTowardsNext);
   const bubbleCurtainTimerRef = useRef<number>(0);
@@ -1205,7 +1210,8 @@ export function AquariumModal({
         const titleLabel = matched?.milestone.badgeTitle ?? '鱼种里程碑';
         showToast(`里程碑达成！解锁「${titleLabel}」，获得 +${res.reward} 蜜罐币！`);
       } else {
-        soundEngine.playClick();
+        soundEngine.playHurt();
+        showToast(res.reason || '存档写入失败，请清理存储空间后重试');
       }
     },
     [milestoneStatus.milestones, showToast]
@@ -1791,6 +1797,7 @@ export function AquariumModal({
           activeEl.blur();
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1802,7 +1809,6 @@ export function AquariumModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -1849,9 +1855,9 @@ export function AquariumModal({
       feedingComboTimerRef.current = null;
     }, 4500);
 
-    // Handle local calendar date rollover cleanly
+    // Handle local calendar date rollover cleanly (strict forward rollover only)
     const today = getAquariumLocalDateKey();
-    if (dailyFeedDateRef.current !== today) {
+    if (today > dailyFeedDateRef.current) {
       dailyFeedDateRef.current = today;
       dailyRewardsRef.current = 0;
       pelletsTowardsNextRef.current = 0;
@@ -1859,6 +1865,7 @@ export function AquariumModal({
       setPelletsTowardsNext(0);
       saveDailyFeedRecord({ date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 });
     }
+    const activeDate = dailyFeedDateRef.current > today ? dailyFeedDateRef.current : today;
 
     // Every PELLETS_PER_REWARD pellets eaten -> grant persisted daily reward up to MAX_DAILY_REWARDS
     // After 3/3 daily cap, feeding stays freely playable with hearts/bubbles/combo & 0 coins.
@@ -1866,13 +1873,13 @@ export function AquariumModal({
       const nextTowards = pelletsTowardsNextRef.current + 1;
       if (nextTowards >= PELLETS_PER_REWARD) {
         const prevRecord: AquariumDailyFeedRecord = {
-          date: today,
+          date: activeDate,
           rewardsClaimed: dailyRewardsRef.current,
           pelletsTowardsNext: pelletsTowardsNextRef.current,
         };
         const nextRewards = Math.min(MAX_DAILY_REWARDS, dailyRewardsRef.current + 1);
         const saved = saveDailyFeedRecord({
-          date: today,
+          date: activeDate,
           rewardsClaimed: nextRewards,
           pelletsTowardsNext: 0,
         });
@@ -1909,7 +1916,7 @@ export function AquariumModal({
         pelletsTowardsNextRef.current = nextTowards;
         setPelletsTowardsNext(nextTowards);
         saveDailyFeedRecord({
-          date: today,
+          date: activeDate,
           rewardsClaimed: dailyRewardsRef.current,
           pelletsTowardsNext: nextTowards,
         });

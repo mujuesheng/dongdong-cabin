@@ -1376,7 +1376,7 @@ export function renderCloudObservatoryRoom(
           : '白昼云海 ☀ 04:04';
     const wmW = 104;
     const wmX = Math.round(OBS_W / 2 - wmW / 2);
-    const wmY = 8;
+    const wmY = 14;
     rect(ctx, wmX, wmY, wmW, 16, 'rgba(9, 13, 28, 0.76)');
     pixelFrame(
       ctx,

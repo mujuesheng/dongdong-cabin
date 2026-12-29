@@ -549,6 +549,10 @@ export function MidnightZooGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    if (!nextMuted && phaseRef.current === 'playing') {
+      bgmPlayerRef.current?.unlock();
+      unlockInstanceAmbient();
+    }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
@@ -1267,7 +1271,13 @@ export function MidnightZooGame({
   // ---- Trigger Hotspot (Rule Clue Inspection or Staff Conversation) ----
   const startHotspotCutscene = useCallback(
     (hs: ZooHotspotDef) => {
-      if (stageModeRef.current !== 'explore') return;
+      if (
+        stageModeRef.current !== 'explore' ||
+        finaleTimerRef.current !== null ||
+        liveRef.current.dawnAnimating
+      ) {
+        return;
+      }
       const s = liveRef.current;
       if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
         pushToast('血眼暗渠诡异正在逼近！快逃向左右通道出口！', 'info', 2400);
@@ -1932,17 +1942,10 @@ export function MidnightZooGame({
         textLen,
         Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        if (next >= textLen) {
-          window.clearInterval(id);
-        }
-        return next;
-      });
+      if (target >= textLen) {
+        window.clearInterval(id);
+      }
+      setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
     }, 24);
     return () => window.clearInterval(id);
   }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
@@ -3159,7 +3162,7 @@ export function MidnightZooGame({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
             {notebookTab === 'rules' ? (
               <>
                 <div className="flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto border-b border-[var(--px-card-border)]/50 pb-2">
@@ -3417,7 +3420,7 @@ export function MidnightZooGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
             <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
@@ -3555,7 +3558,7 @@ export function MidnightZooGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4">
             <div className="px-card space-y-1.5 p-3 text-xs leading-relaxed sm:text-sm">
               <p className="text-xs font-bold text-[var(--px-accent)]">{ZOO_ENDING_META.subtitle}</p>
               {ZOO_ENDING_META.epilogue.map((line, i) => (
@@ -3856,9 +3859,7 @@ export function MidnightZooGame({
                   ? 'px-btn-accent'
                   : locked
                     ? 'opacity-50'
-                    : isTargetZone
-                      ? 'animate-pulse'
-                      : ''
+                    : ''
               } disabled:opacity-60`}
                 title={
                   locked
@@ -4297,7 +4298,7 @@ export function MidnightZooGame({
                   onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
                   className={`px-btn ${
                     showWayfinder && recommendedDoorSide === 'left'
-                      ? 'px-btn-accent animate-pulse'
+                      ? 'px-btn-accent'
                       : ''
                   }`}
                 >
@@ -4315,7 +4316,7 @@ export function MidnightZooGame({
                     rightExit.requiresStaffUnlock && !staffRoomUnlocked
                       ? 'opacity-50'
                       : showWayfinder && recommendedDoorSide === 'right'
-                        ? 'px-btn-accent animate-pulse'
+                        ? 'px-btn-accent'
                         : ''
                   }`}
                 >
@@ -4765,7 +4766,7 @@ export function MidnightZooGame({
                       onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
                       className={`px-btn !h-8 !px-2 [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:!text-[10px] ${
                         showWayfinder && recommendedDoorSide === 'left'
-                          ? 'px-btn-accent animate-pulse'
+                          ? 'px-btn-accent'
                           : ''
                       }`}
                     >
@@ -4787,7 +4788,7 @@ export function MidnightZooGame({
                         rightExit.requiresStaffUnlock && !staffRoomUnlocked
                           ? 'opacity-50'
                           : showWayfinder && recommendedDoorSide === 'right'
-                            ? 'px-btn-accent animate-pulse'
+                            ? 'px-btn-accent'
                             : ''
                       }`}
                     >

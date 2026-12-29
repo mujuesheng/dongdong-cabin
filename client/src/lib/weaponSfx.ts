@@ -849,11 +849,29 @@ class WeaponSfxEngine {
   private readonly MAX_VOICES = 14;
   private readonly BASE_MASTER_GAIN = 0.42;
 
+  private resumeIfAudible(): void {
+    if (
+      !this.isEffectiveMuted() &&
+      this.getVolumeScale() > 0.001 &&
+      !(typeof document !== 'undefined' && document.hidden) &&
+      this.ctx &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
+      this.hiddenSuspended = false;
+      try {
+        this.ctx.resume().catch(() => {});
+      } catch {
+        // Ignore resume errors
+      }
+    }
+  }
+
   private readonly handleSfxVolumeChanged = (): void => {
     if (soundEngine.getEffectiveSfxVolume() > 0.001) {
       this.localMuted = false;
     }
     this.syncMasterGain();
+    this.resumeIfAudible();
   };
 
   private readonly handleVisibilityChange = (): void => {
@@ -1087,6 +1105,9 @@ class WeaponSfxEngine {
   public setMuted(muted: boolean): void {
     this.localMuted = Boolean(muted);
     this.syncMasterGain();
+    if (!this.localMuted) {
+      this.resumeIfAudible();
+    }
   }
 
   private getVolumeScale(): number {

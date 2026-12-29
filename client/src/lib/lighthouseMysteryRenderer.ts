@@ -3087,6 +3087,15 @@ function drawLanternDeckFloorHiRes(
 // Offscreen 1280×720 Static Floor Backdrop Cache
 // ============================================================================
 
+/** Release cached offscreen floor backdrop canvases to reclaim VRAM on unmount. */
+export function disposeLighthouseMysteryRendererCaches(): void {
+  for (const c of floorBackdropCache.values()) {
+    c.width = 0;
+    c.height = 0;
+  }
+  floorBackdropCache.clear();
+}
+
 function getCachedFloorBackdrop(floorId: LighthouseFloorId): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   const cached = floorBackdropCache.get(floorId);
@@ -3096,7 +3105,11 @@ function getCachedFloorBackdrop(floorId: LighthouseFloorId): HTMLCanvasElement |
   canvas.width = HIRES_W;
   canvas.height = HIRES_H;
   const c = canvas.getContext('2d');
-  if (!c) return null;
+  if (!c) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
 
   pFill(c, 0, 0, HIRES_W, HIRES_H, '#090e17');
@@ -4161,6 +4174,7 @@ export function renderLighthouseFloor(
   ctx: CanvasRenderingContext2D,
   state: LighthouseRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 

@@ -380,10 +380,10 @@ class InstanceAmbientAudioEngine {
       if (
         this.ctx &&
         this.isResumableState(this.ctx) &&
-        this.suspendedByVisibility &&
         !this.isEffectivelyMuted() &&
         this.volumeScale > 0.001 &&
-        this.activeGraph !== null
+        this.activeGraph !== null &&
+        this.canStartAudioContext()
       ) {
         this.suspendedByVisibility = false;
         const ctx = this.ctx;
@@ -396,12 +396,17 @@ class InstanceAmbientAudioEngine {
                   typeof document !== 'undefined' &&
                   !document.hidden &&
                   this.ctx === ctx &&
-                  ctx.state === 'running'
+                  ctx.state === 'running' &&
+                  !this.isEffectivelyMuted() &&
+                  this.volumeScale > 0.001 &&
+                  this.activeGraph !== null
                 ) {
                   this.resumeActiveGraphTimers();
                 }
               })
               .catch(() => {});
+          } else if (ctx.state === 'running') {
+            this.resumeActiveGraphTimers();
           }
         } catch {
           // Ignore resume errors
@@ -531,12 +536,14 @@ class InstanceAmbientAudioEngine {
       }
     }
 
-    if (
-      !(typeof document !== 'undefined' && document.hidden) &&
-      this.isResumableState(this.ctx) &&
-      (this.userGestureSeen || allowCreateWithoutGesture)
-    ) {
-      this.ctx.resume().catch(() => {});
+    if (this.isResumableState(this.ctx) && (this.userGestureSeen || allowCreateWithoutGesture)) {
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (!this.isEffectivelyMuted() && this.volumeScale > 0.001) {
+          this.suspendedByVisibility = true;
+        }
+      } else {
+        this.ctx.resume().catch(() => {});
+      }
     }
 
     return this.ctx;
@@ -590,6 +597,52 @@ class InstanceAmbientAudioEngine {
     }
   }
 
+  private suspendContextWithRecovery(ctx: AudioContext): void {
+    try {
+      const res = ctx.suspend();
+      if (res && typeof res.then === 'function') {
+        res
+          .then(() => {
+            if (
+              this.ctx === ctx &&
+              this.isResumableState(ctx) &&
+              !this.isEffectivelyMuted() &&
+              this.volumeScale > 0.001 &&
+              this.activeGraph !== null &&
+              !(typeof document !== 'undefined' && document.hidden)
+            ) {
+              try {
+                const resumeRes = ctx.resume();
+                if (resumeRes && typeof resumeRes.then === 'function') {
+                  resumeRes
+                    .then(() => {
+                      if (
+                        this.ctx === ctx &&
+                        ctx.state === 'running' &&
+                        !this.isEffectivelyMuted() &&
+                        this.volumeScale > 0.001 &&
+                        this.activeGraph !== null &&
+                        !(typeof document !== 'undefined' && document.hidden)
+                      ) {
+                        this.resumeActiveGraphTimers();
+                      }
+                    })
+                    .catch(() => {});
+                } else if (ctx.state === 'running') {
+                  this.resumeActiveGraphTimers();
+                }
+              } catch {
+                // Ignore resume errors
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Ignore suspend errors
+    }
+  }
+
   private applyMasterGain(rampSec = MUTE_RAMP_SEC): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     this.clearIdleSuspendTimer();
@@ -609,7 +662,7 @@ class InstanceAmbientAudioEngine {
             (!this.activeGraph && this.retiringGraphs.size === 0 && !this.desiredId))
         ) {
           this.pauseActiveGraphTimers();
-          this.ctx.suspend().catch(() => {});
+          this.suspendContextWithRecovery(this.ctx);
         }
       };
       if (typeof window === 'undefined') {
@@ -618,28 +671,31 @@ class InstanceAmbientAudioEngine {
         this.idleSuspendTimer = window.setTimeout(suspendIfSilent, delayMs);
       }
     } else if (
-      !(typeof document !== 'undefined' && document.hidden) &&
       this.isResumableState(this.ctx) &&
       this.canStartAudioContext() &&
       this.activeGraph !== null
     ) {
-      const ctx = this.ctx;
-      ctx
-        .resume()
-        .then(() => {
-          if (
-            typeof document !== 'undefined' &&
-            !document.hidden &&
-            this.ctx === ctx &&
-            ctx.state === 'running' &&
-            !this.isEffectivelyMuted() &&
-            this.volumeScale > 0.001 &&
-            this.activeGraph !== null
-          ) {
-            this.resumeActiveGraphTimers();
-          }
-        })
-        .catch(() => {});
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.suspendedByVisibility = true;
+      } else {
+        const ctx = this.ctx;
+        ctx
+          .resume()
+          .then(() => {
+            if (
+              typeof document !== 'undefined' &&
+              !document.hidden &&
+              this.ctx === ctx &&
+              ctx.state === 'running' &&
+              !this.isEffectivelyMuted() &&
+              this.volumeScale > 0.001 &&
+              this.activeGraph !== null
+            ) {
+              this.resumeActiveGraphTimers();
+            }
+          })
+          .catch(() => {});
+      }
     }
   }
 
@@ -656,8 +712,12 @@ class InstanceAmbientAudioEngine {
     const ctx = this.ensureContext(true);
     if (!ctx) return;
 
-    if (!(typeof document !== 'undefined' && document.hidden) && this.isResumableState(ctx)) {
-      ctx.resume().catch(() => {});
+    if (this.isResumableState(ctx)) {
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.suspendedByVisibility = true;
+      } else {
+        ctx.resume().catch(() => {});
+      }
     }
 
     if (this.desiredId && (!this.activeGraph || this.activeGraph.id !== this.desiredId)) {
@@ -1033,7 +1093,7 @@ class InstanceAmbientAudioEngine {
       this.ctx &&
       this.ctx.state === 'running'
     ) {
-      this.ctx.suspend().catch(() => {});
+      this.suspendContextWithRecovery(this.ctx);
     }
   }
 

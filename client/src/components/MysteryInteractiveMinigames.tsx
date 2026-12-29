@@ -1880,6 +1880,8 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         return;
       }
       if (e.code === 'Space') {
+        const targetEl = e.target instanceof Element ? e.target : null;
+        if (targetEl?.closest('button, a[href], summary, [role="button"]')) return;
         e.preventDefault();
         const active = document.activeElement;
         if (active instanceof HTMLElement && !isEditableKeyboardTarget(active)) {

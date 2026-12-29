@@ -241,7 +241,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
   };
 
   return (
-    <div className="prose prose-zinc max-w-none break-words dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:rounded-lg">
+    <div className="prose prose-zinc min-w-0 w-full max-w-none break-words dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:rounded-lg">
       <ReactMarkdown
         urlTransform={sanitizeMarkdownUrl}
         remarkPlugins={[remarkGfm, remarkMath]}
@@ -266,8 +266,8 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
             </h3>
           ),
           table: ({ children, ...props }) => (
-            <div className="my-5 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
-              <table className="!my-0 w-full" {...props}>
+            <div className="my-5 w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
+              <table className="!my-0 w-max min-w-full" {...props}>
                 {children}
               </table>
             </div>

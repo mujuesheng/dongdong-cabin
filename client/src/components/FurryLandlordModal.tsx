@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Crown,
   Flame,
@@ -1395,6 +1395,15 @@ function PlayingCardView({
     );
   }
 
+  const resolvedStyle =
+    style?.width != null
+      ? {
+          ...style,
+          minWidth: style.minWidth ?? style.width,
+          maxWidth: style.maxWidth ?? style.width,
+        }
+      : style;
+
   return (
     <button
       type="button"
@@ -1415,8 +1424,8 @@ function PlayingCardView({
           onKeyToggle?.();
         }
       }}
-      style={style}
-      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1 sm:p-1.5 [@media(max-height:480px)]:p-0.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] [@media(max-height:480px)]:h-[86px] [@media(max-height:480px)]:w-[60px] ${
+      style={resolvedStyle}
+      className={`group relative flex min-w-0 h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1 sm:p-1.5 [@media(max-height:480px)]:p-0.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] [@media(max-height:480px)]:h-[86px] [@media(max-height:480px)]:w-[60px] ${
         selected
           ? '-translate-y-[14px] [@media(max-height:480px)]:-translate-y-[10px] border-amber-400 shadow-[4px_6px_0_0_rgba(20,10,4,0.7),0_0_0_2px_rgba(251,191,36,0.95)]'
           : highlighted
@@ -1845,32 +1854,35 @@ export function FurryLandlordModal({
   settleForfeitIfActiveRef.current = settleForfeitIfActive;
 
   // Measure hand container width (including during lobby via modalRef) so all 17-20 cards always fit without horizontal scrollbar
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const measure = () => {
-      const modalW =
-        modalRef.current?.clientWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 640);
-      const maxInnerW = Math.max(200, modalW - 24);
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 640;
+      const modalW = modalRef.current?.clientWidth ?? Math.max(200, vw - 24);
+      const feltBudget = Math.max(200, Math.min(modalW - 24, vw - 46));
       const elW = handContainerRef.current?.clientWidth ?? 0;
-      const nextW = elW > 160 ? Math.min(elW, maxInnerW) : maxInnerW;
+      const nextW = elW > 160 ? Math.min(elW, feltBudget) : feltBudget;
       if (nextW > 160) setHandContainerWidth(nextW);
       if (typeof window !== 'undefined') {
         setIsShortLandscape(window.innerHeight <= 480 && window.innerWidth >= 480);
       }
     };
     measure();
+    const rafId =
+      typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(measure) : 0;
     window.addEventListener('resize', measure);
+    let obs: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
-      const obs = new ResizeObserver(measure);
+      obs = new ResizeObserver(measure);
       if (modalRef.current) obs.observe(modalRef.current);
       if (handContainerRef.current) obs.observe(handContainerRef.current);
-      return () => {
-        obs.disconnect();
-        window.removeEventListener('resize', measure);
-      };
     }
-    return () => window.removeEventListener('resize', measure);
-  }, [open, phase]);
+    return () => {
+      if (rafId && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(rafId);
+      obs?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [open, phase, hands[0].length]);
 
   // Release synchronous turn lock whenever phase or active seat transitions
   useEffect(() => {
@@ -2747,7 +2759,9 @@ export function FurryLandlordModal({
   // Dynamic card sizing + negative overlap so all 17-20 cards fit cleanly inside the table with ZERO horizontal scrollbar
   const isNarrowHand = handContainerWidth < 440;
   const isUltraNarrowHand = handContainerWidth < 380;
-  const handCardWidth = isShortLandscape
+  const usableW = Math.max(180, handContainerWidth - (isNarrowHand ? 16 : 24));
+  const handCount = playerHand.length;
+  const baseCardW = isShortLandscape
     ? 48
     : handContainerWidth >= 820
       ? 74
@@ -2756,6 +2770,12 @@ export function FurryLandlordModal({
         : isNarrowHand
           ? 46
           : 58;
+  const handCardWidth =
+    handCount >= 18 && usableW < 270
+      ? 34
+      : handCount >= 18 && usableW < 340
+        ? Math.min(baseCardW, 38)
+        : baseCardW;
   const handCardHeight = isShortLandscape
     ? 62
     : handContainerWidth >= 820
@@ -2764,16 +2784,12 @@ export function FurryLandlordModal({
         ? 80
         : 94;
   const cardOverlapPx = (() => {
-    const n = playerHand.length;
+    const n = handCount;
     if (n <= 1) return 0;
-    const availW = isNarrowHand
-      ? Math.max(200, handContainerWidth - 12)
-      : Math.max(280, handContainerWidth - 20);
-    const maxStride = Math.floor((availW - handCardWidth) / (n - 1));
+    const maxStride = Math.floor((usableW - handCardWidth) / (n - 1));
     const idealStride =
       n >= 18 ? 38 : n >= 14 ? 44 : n >= 10 ? 50 : Math.round(handCardWidth * 0.78);
-    const strideFloor = isUltraNarrowHand ? 11 : isNarrowHand ? 12 : 20;
-    const stride = Math.max(strideFloor, Math.min(idealStride, maxStride));
+    const stride = Math.max(8, Math.min(idealStride, maxStride));
     return stride - handCardWidth;
   })();
 
@@ -3217,7 +3233,7 @@ export function FurryLandlordModal({
           /* ACTIVE FELT CARD TABLE                                            */
           /* ================================================================= */
           <div
-            className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto sm:overflow-hidden [@media(max-height:540px)]:overflow-y-auto bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
+            className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto sm:overflow-hidden [@media(max-height:540px)]:overflow-x-hidden [@media(max-height:540px)]:overflow-y-auto bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
             onContextMenu={(e) => {
               e.preventDefault();
               if (phase === 'playing' && selectedIds.size > 0) {
@@ -3464,7 +3480,7 @@ export function FurryLandlordModal({
                       不出
                     </span>
                   ) : Array.isArray(tablePlays[0]) ? (
-                    <div className="flex items-center justify-center">
+                    <div className="flex max-w-full flex-wrap items-center justify-center">
                       {tablePlays[0].map((c, idx) => (
                         <PlayingCardView
                           key={c.id}
@@ -3786,6 +3802,8 @@ export function FurryLandlordModal({
                       narrowFan={isNarrowHand || isShortLandscape}
                       style={{
                         width: handCardWidth,
+                        minWidth: handCardWidth,
+                        maxWidth: handCardWidth,
                         height: handCardHeight,
                         marginLeft: idx === 0 ? 0 : cardOverlapPx,
                         zIndex: idx + 1,

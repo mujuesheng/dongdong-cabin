@@ -4435,6 +4435,7 @@ export function renderMidnightZooZone(
   ctx: CanvasRenderingContext2D,
   state: ZooRenderState
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 

@@ -39,6 +39,7 @@ class PixelSoundEngine {
   private bgmPrefsCleanup: (() => void) | null = null;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
+  private bgmGestureUnlockCleanup: (() => void) | null = null;
   public bgmPlaying = false;
 
   private static readonly BGM_MELODY = [
@@ -221,7 +222,12 @@ class PixelSoundEngine {
         this.bgmExternalMuted = detail.externalMuted;
       }
       if (this.isBgmAudible() && !(typeof document !== 'undefined' && document.hidden)) {
-        this.ensureContext();
+        const ctx = this.ensureContext();
+        if (ctx && ctx.state !== 'running') {
+          this.bindBgmGestureUnlock();
+        } else if (ctx && ctx.state === 'running') {
+          this.clearBgmGestureUnlock();
+        }
       }
       this.syncBgmBusGain(0.06);
     };
@@ -346,6 +352,63 @@ class PixelSoundEngine {
     return this.sfxMuted;
   }
 
+  private resumeContextIfResumable(): void {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      this.ctx &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
+      this.ctxSuspendedByVisibility = false;
+      try {
+        const res = this.ctx.resume();
+        if (res && typeof res.catch === 'function') {
+          void res.catch(() => {});
+        }
+      } catch {
+        // Ignore autoplay lock errors
+      }
+    }
+  }
+
+  private clearBgmGestureUnlock(): void {
+    if (this.bgmGestureUnlockCleanup) {
+      this.bgmGestureUnlockCleanup();
+      this.bgmGestureUnlockCleanup = null;
+    }
+  }
+
+  private bindBgmGestureUnlock(): void {
+    if (typeof window === 'undefined' || this.bgmGestureUnlockCleanup) return;
+    const onGesture = () => {
+      this.clearBgmGestureUnlock();
+      if (!this.bgmPlaying || !this.isBgmAudible()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const ctx = this.ensureContext();
+      if (ctx && (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')) {
+        this.ctxSuspendedByVisibility = false;
+        try {
+          const res = ctx.resume();
+          if (res && typeof res.catch === 'function') {
+            void res.catch(() => {});
+          }
+        } catch {
+          // Ignore autoplay lock errors
+        }
+      }
+      this.syncBgmBusGain(0.03);
+    };
+    window.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+    window.addEventListener('mousedown', onGesture, { capture: true, passive: true });
+    this.bgmGestureUnlockCleanup = () => {
+      window.removeEventListener('pointerdown', onGesture, { capture: true });
+      window.removeEventListener('keydown', onGesture, { capture: true });
+      window.removeEventListener('touchstart', onGesture, { capture: true });
+      window.removeEventListener('mousedown', onGesture, { capture: true });
+    };
+  }
+
   public setSfxMuted(muted: boolean): void {
     const next = Boolean(muted);
     if (this.sfxMuted === next) return;
@@ -355,6 +418,9 @@ class PixelSoundEngine {
       const effective = this.getEffectiveSfxVolume();
       const target = effective <= 0.001 ? 0.0001 : effective;
       this.smoothGainTo(this.masterGain.gain, target, 0.028);
+    }
+    if (!this.sfxMuted && this.isAudible()) {
+      this.resumeContextIfResumable();
     }
     this.dispatchEffectiveVolumeChanged();
   }
@@ -372,6 +438,9 @@ class PixelSoundEngine {
       const effective = this.getEffectiveSfxVolume();
       const target = effective <= 0.001 ? 0.0001 : effective;
       this.smoothGainTo(this.masterGain.gain, target, 0.028);
+    }
+    if (this.isAudible()) {
+      this.resumeContextIfResumable();
     }
     this.dispatchEffectiveVolumeChanged();
   }
@@ -1382,7 +1451,12 @@ class PixelSoundEngine {
     this.bgmPlaying = true;
     this.bgmPausedByVisibility = false;
     if (this.isBgmAudible()) {
-      this.ensureContext();
+      const ctx = this.ensureContext();
+      if (!ctx || ctx.state !== 'running') {
+        this.bindBgmGestureUnlock();
+      } else {
+        this.clearBgmGestureUnlock();
+      }
     }
     this.syncBgmBusGain(0.03);
     this.dispatchLegacyBgmState(true);
@@ -1440,6 +1514,7 @@ class PixelSoundEngine {
     const wasPlaying = this.bgmPlaying;
     this.bgmPlaying = false;
     this.bgmPausedByVisibility = false;
+    this.clearBgmGestureUnlock();
     this.clearBgmTimer();
     if (this.ctx && this.bgmGain && this.ctx.state !== 'closed') {
       this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.032);

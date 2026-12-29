@@ -271,10 +271,23 @@ function isActiveOrFuturePetDate(storedDate: string | undefined, todayKey: strin
   );
 }
 
-function preserveFuturePetDate(storedDate: string | undefined, todayKey: string): string {
-  return isActiveOrFuturePetDate(storedDate, todayKey) && storedDate! > todayKey
-    ? storedDate!
-    : todayKey;
+export function preserveFuturePetDate(
+  existing: string | undefined,
+  today: string
+): string {
+  return isActiveOrFuturePetDate(existing, today) && existing! > today
+    ? existing!
+    : today;
+}
+
+export function getTodayBrushXpCount(
+  state: PetBondState,
+  today: string = getTodayDateKey()
+): number {
+  if (isActiveOrFuturePetDate(state.lastBrushDate, today)) {
+    return toSafeNonNegInt(state.dailyBrushXpCount, 0);
+  }
+  return isActiveOrFuturePetDate(state.lastFreeBrushDate, today) ? 1 : 0;
 }
 
 export function getTodayDateKey(now: Date = new Date()): string {
@@ -582,13 +595,8 @@ export function performPetCareAction(
 
   const todayKey = getTodayDateKey();
   const isBrushAction = action.id === 'brush';
-  const brushDateActive = isActiveOrFuturePetDate(currentState.lastBrushDate, todayKey);
   const freeBrushDateActive = isActiveOrFuturePetDate(currentState.lastFreeBrushDate, todayKey);
-  const prevDailyBrushCount = brushDateActive
-    ? toSafeNonNegInt(currentState.dailyBrushXpCount, 0)
-    : freeBrushDateActive
-      ? 1
-      : 0;
+  const prevDailyBrushCount = getTodayBrushXpCount(currentState, todayKey);
   const usedDailyFreeBrush = isBrushAction && !freeBrushDateActive;
   const brushXpCapReached =
     isBrushAction && prevDailyBrushCount >= DAILY_FREE_BRUSH_XP_CAP;
@@ -735,10 +743,11 @@ export function recordPetPlayInteraction(): {
   reactionLine: string;
 } {
   const current = loadPetBondState();
+  const today = getTodayDateKey();
   const nextState = savePetBondState({
     ...current,
     playsCount: current.playsCount + 1,
-    lastCareDate: getTodayDateKey(),
+    lastCareDate: preserveFuturePetDate(current.lastCareDate, today),
     mood: current.mood === 'ecstatic' ? 'ecstatic' : 'happy',
   });
   const playLines = [

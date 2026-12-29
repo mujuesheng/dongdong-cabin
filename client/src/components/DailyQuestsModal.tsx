@@ -43,6 +43,7 @@ interface RewardToast {
   title: string;
   coins: number;
   isGrand?: boolean;
+  isError?: boolean;
 }
 
 const WEEKDAY_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
@@ -471,15 +472,15 @@ export function DailyQuestsModal({
   }, [clearTransientTimers]);
 
   const showToast = useCallback(
-    (title: string, coins: number, isGrand = false) => {
+    (title: string, coins: number, isGrand = false, isError = false) => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
-      setToast({ id: Date.now(), title, coins, isGrand });
+      setToast({ id: Date.now(), title, coins, isGrand, isError });
       toastTimerRef.current = window.setTimeout(() => {
         setToast(null);
         toastTimerRef.current = null;
-      }, 3200);
+      }, isError ? 3600 : 3200);
     },
     []
   );
@@ -498,7 +499,18 @@ export function DailyQuestsModal({
   const handleClaimQuest = useCallback(
     (questId: string) => {
       const res = claimDailyQuest(questId);
-      if (!res.ok || !res.quest) return;
+      if (!res.ok || !res.quest) {
+        soundEngine.playHurt();
+        showToast(
+          res.reason === 'storage_failed'
+            ? '存档写入失败，未能领取悬赏，请清理存储空间后重试'
+            : '该悬赏暂无法领取，请稍后重试',
+          0,
+          false,
+          true
+        );
+        return;
+      }
       soundEngine.playSecretUnlock();
       setBoard(res.board);
       setLoopSummary(getDailyLoopStreakSummary());
@@ -513,7 +525,18 @@ export function DailyQuestsModal({
 
   const handleClaimGrandChest = useCallback(() => {
     const res = claimDailyGrandChest();
-    if (!res.ok) return;
+    if (!res.ok) {
+      soundEngine.playHurt();
+      showToast(
+        res.reason === 'storage_failed'
+          ? '存档写入失败，未能开启全勤宝箱，请清理存储空间后重试'
+          : '全勤宝箱暂无法开启，请稍后重试',
+        0,
+        false,
+        true
+      );
+      return;
+    }
     soundEngine.playSecretUnlock();
     setBoard(res.board);
     setLoopSummary(getDailyLoopStreakSummary());
@@ -527,7 +550,18 @@ export function DailyQuestsModal({
   const handleClaimComboTier = useCallback(
     (requiredPillars: number) => {
       const res = claimDailyLoopComboBonus(requiredPillars);
-      if (!res.ok || !res.tier) return;
+      if (!res.ok || !res.tier) {
+        soundEngine.playHurt();
+        showToast(
+          res.reason === 'save_failed'
+            ? '存档写入失败，未能领取连击赏金，请清理存储空间后重试'
+            : '该连击赏金暂无法领取，请稍后重试',
+          0,
+          false,
+          true
+        );
+        return;
+      }
       soundEngine.playSecretUnlock();
       setLoopSummary(res.summary);
       setBonusBreakdown(getDailyQuestBonusBreakdown());
@@ -718,16 +752,26 @@ export function DailyQuestsModal({
             {toast && (
               <div
                 key={toast.id}
-                className="flex items-center justify-between gap-2 border border-[#b7d8c9] bg-[#e6f2ec] px-3.5 py-2 text-xs font-semibold text-[#154534]"
+                role={toast.isError ? 'alert' : 'status'}
+                className={
+                  toast.isError
+                    ? 'flex items-center justify-between gap-2 border border-[#d69e9e] bg-[#fdf2f2] px-3.5 py-2 text-xs font-semibold text-[#8c1d18]'
+                    : 'flex items-center justify-between gap-2 border border-[#b7d8c9] bg-[#e6f2ec] px-3.5 py-2 text-xs font-semibold text-[#154534]'
+                }
               >
                 <span className="flex items-center gap-2">
-                  <PixelUiIcon name={toast.isGrand ? 'crown' : 'check'} size={14} />
+                  <PixelUiIcon
+                    name={toast.isError ? 'warning' : toast.isGrand ? 'crown' : 'check'}
+                    size={14}
+                  />
                   <span>{toast.title}</span>
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-[#1e6b52] tabular-nums">
-                  <span>+{toast.coins}</span>
-                  <PixelUiIcon name="honey" size={12} />
-                </span>
+                {!toast.isError && (
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-[#1e6b52] tabular-nums">
+                    <span>+{toast.coins}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                  </span>
+                )}
               </div>
             )}
 

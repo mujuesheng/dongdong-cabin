@@ -518,6 +518,10 @@ export function MapleNightParadeGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    if (!nextMuted && phaseRef.current === 'playing') {
+      bgmPlayerRef.current?.unlock();
+      unlockInstanceAmbient();
+    }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
@@ -1872,17 +1876,10 @@ export function MapleNightParadeGame({
         textLen,
         Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        if (next >= textLen) {
-          window.clearInterval(id);
-        }
-        return next;
-      });
+      if (target >= textLen) {
+        window.clearInterval(id);
+      }
+      setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
     }, 24);
     return () => window.clearInterval(id);
   }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
@@ -2992,7 +2989,7 @@ export function MapleNightParadeGame({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3">
             {notebookTab === 'chapters'
               ? MAPLE_CHAPTERS.map((chap, idx) => {
                   const unlocked = idx <= notebookChapterIndex;
@@ -3248,7 +3245,7 @@ export function MapleNightParadeGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
             <div className="relative mb-2.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
@@ -3388,7 +3385,7 @@ export function MapleNightParadeGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
             <p className="mb-2 text-xs font-bold text-[var(--px-muted)]">
               {MAPLE_ENDING_META.subtitle}
             </p>
@@ -3546,9 +3543,7 @@ export function MapleNightParadeGame({
                     ? 'px-btn-accent'
                     : locked
                       ? 'opacity-50'
-                      : isNextObjective
-                        ? 'animate-pulse'
-                        : ''
+                      : ''
                 } disabled:cursor-not-allowed disabled:opacity-55`}
                 title={
                   stageMode === 'cutscene'
@@ -4137,7 +4132,7 @@ export function MapleNightParadeGame({
                   type="button"
                   onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
                   className={`px-btn ${
-                    recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
+                    recommendedDoorSide === 'left' ? 'px-btn-accent' : ''
                   }`}
                 >
                   <DoorOpen className="h-3.5 w-3.5" />
@@ -4157,7 +4152,7 @@ export function MapleNightParadeGame({
                     rightExit.requiresLowerRules && !altarUnlocked
                       ? 'opacity-50'
                       : recommendedDoorSide === 'right'
-                        ? 'px-btn-accent animate-pulse'
+                        ? 'px-btn-accent'
                         : ''
                   }`}
                 >
@@ -4603,7 +4598,7 @@ export function MapleNightParadeGame({
                         aria-label={`前往${leftExit.label}`}
                         onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
                         className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
-                          recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
+                          recommendedDoorSide === 'left' ? 'px-btn-accent' : ''
                         }`}
                       >
                         {recommendedDoorSide === 'left' ? (
@@ -4629,7 +4624,7 @@ export function MapleNightParadeGame({
                           rightExit.requiresLowerRules && !altarUnlocked
                             ? 'opacity-50'
                             : recommendedDoorSide === 'right'
-                              ? 'px-btn-accent animate-pulse'
+                              ? 'px-btn-accent'
                               : ''
                         }`}
                       >

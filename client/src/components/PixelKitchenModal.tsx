@@ -1207,6 +1207,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           active.blur();
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1218,7 +1219,6 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         handleClose();

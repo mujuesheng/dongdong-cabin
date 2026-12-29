@@ -22,11 +22,13 @@ import {
   getPetLevelInfo,
   getPetTrickStatus,
   getTierMetaForLevel,
+  getTodayBrushXpCount,
   getTodayDateKey,
   isDailyFreeBrushAvailable,
   loadPetBondState,
   performPetCareAction,
   performPetTrick,
+  preserveFuturePetDate,
   recordPetPlayInteraction,
   trySavePetBondState,
   type PetBondState,
@@ -76,6 +78,12 @@ interface FeedbackToast {
 const HOMEMADE_FEED_COOLDOWN_MS = 15_000;
 const homemadeCooldownUntilBySlot = new Map<string, number>();
 
+function getMonoNow(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('furrytown:save-slot-changed', () => {
     homemadeCooldownUntilBySlot.clear();
@@ -85,7 +93,7 @@ if (typeof window !== 'undefined') {
 function readSlotHomemadeCooldownUntil(): number {
   const slotKey = String(getActiveSlotId());
   const until = homemadeCooldownUntilBySlot.get(slotKey) ?? 0;
-  if (until <= Date.now()) {
+  if (until <= getMonoNow()) {
     homemadeCooldownUntilBySlot.delete(slotKey);
     return 0;
   }
@@ -450,7 +458,7 @@ export function PetCareModal({
     readSlotHomemadeCooldownUntil()
   );
   const homemadeCooldownUntilRef = useRef<number>(homemadeCooldownUntil);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => getMonoNow());
   const [dialogue, setDialogue] = useState<string>(
     `${pet.name}凑到脚边蹭了蹭，快来摸摸或喂小零食吧！`
   );
@@ -511,13 +519,10 @@ export function PetCareModal({
     () => isDailyFreeBrushAvailable(bondState),
     [bondState]
   );
-  const todayBrushXpCount = useMemo(() => {
-    const todayKey = getTodayDateKey();
-    if (bondState.lastBrushDate === todayKey) {
-      return Math.max(0, Math.floor(bondState.dailyBrushXpCount ?? 0));
-    }
-    return bondState.lastFreeBrushDate === todayKey ? 1 : 0;
-  }, [bondState.lastBrushDate, bondState.dailyBrushXpCount, bondState.lastFreeBrushDate]);
+  const todayBrushXpCount = useMemo(
+    () => getTodayBrushXpCount(bondState),
+    [bondState]
+  );
   const brushXpCapReached = todayBrushXpCount >= DAILY_FREE_BRUSH_XP_CAP;
   const trickStatus = useMemo(
     () => getPetTrickStatus(bondState),
@@ -576,7 +581,7 @@ export function PetCareModal({
     const slotCooldown = readSlotHomemadeCooldownUntil();
     homemadeCooldownUntilRef.current = slotCooldown;
     setHomemadeCooldownUntil(slotCooldown);
-    setNowMs(Date.now());
+    setNowMs(getMonoNow());
     setTrickRefreshTick((n) => n + 1);
     setDialogue(
       latest.mood === 'ecstatic'
@@ -643,7 +648,7 @@ export function PetCareModal({
       homemadeCooldownUntilBySlot.clear();
       homemadeCooldownUntilRef.current = 0;
       setHomemadeCooldownUntil(0);
-      setNowMs(Date.now());
+      setNowMs(getMonoNow());
       setTrickRefreshTick((n) => n + 1);
       setDialogue(
         nextBond.mood === 'ecstatic'
@@ -664,9 +669,9 @@ export function PetCareModal({
 
   // Gentle cooldown countdown ticker for homemade dish feeding
   useEffect(() => {
-    if (!open || homemadeCooldownUntil <= Date.now()) return;
+    if (!open || homemadeCooldownUntil <= getMonoNow()) return;
     const timer = window.setInterval(() => {
-      const current = Date.now();
+      const current = getMonoNow();
       setNowMs(current);
       if (current >= homemadeCooldownUntil) {
         homemadeCooldownUntilBySlot.delete(String(getActiveSlotId()));
@@ -702,6 +707,9 @@ export function PetCareModal({
           activeEl.blur();
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           event.preventDefault();
           event.stopPropagation();
@@ -711,9 +719,6 @@ export function PetCareModal({
             ?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        if (typeof document !== 'undefined' && document.fullscreenElement) {
           return;
         }
         event.preventDefault();
@@ -1113,7 +1118,11 @@ export function PetCareModal({
     if (!result.ok) {
       soundEngine.playHurt();
       setDialogue(result.reactionLine);
-      showToast('warn', '蜜罐币不足', result.reactionLine);
+      if (result.reason === 'save_failed') {
+        showToast('warn', '存档写入失败', '请清理存储空间后重试');
+      } else {
+        showToast('warn', '蜜罐币不足', result.reactionLine);
+      }
       return;
     }
 
@@ -1150,14 +1159,14 @@ export function PetCareModal({
   };
 
   const handleFeedHomemadeDish = (dish: CookingRecipeDef) => {
-    const nowEpoch = Date.now();
+    const nowMono = getMonoNow();
     const slotKey = String(getActiveSlotId());
     const effectiveCooldownUntil = Math.max(
       homemadeCooldownUntil,
       homemadeCooldownUntilRef.current,
       homemadeCooldownUntilBySlot.get(slotKey) ?? 0
     );
-    const remainingMs = effectiveCooldownUntil - nowEpoch;
+    const remainingMs = effectiveCooldownUntil - nowMono;
     if (remainingMs > 0) {
       const waitSec = Math.ceil(remainingMs / 1000);
       soundEngine.playClick();
@@ -1180,7 +1189,7 @@ export function PetCareModal({
 
     const prevCooldownUntil = homemadeCooldownUntilRef.current;
     const prevSlotCooldownUntil = homemadeCooldownUntilBySlot.get(slotKey) ?? 0;
-    const nextCooldown = nowEpoch + HOMEMADE_FEED_COOLDOWN_MS;
+    const nextCooldown = nowMono + HOMEMADE_FEED_COOLDOWN_MS;
     homemadeCooldownUntilRef.current = nextCooldown;
     homemadeCooldownUntilBySlot.set(slotKey, nextCooldown);
 
@@ -1219,7 +1228,7 @@ export function PetCareModal({
         xp: nextXp,
         level: nextLevelInfo.level,
         feedsCount: current.feedsCount + 1,
-        lastCareDate: getTodayDateKey(),
+        lastCareDate: preserveFuturePetDate(current.lastCareDate, getTodayDateKey()),
         mood: 'ecstatic',
       },
       { markExplored: false, emitEvent: false }
@@ -1268,7 +1277,7 @@ export function PetCareModal({
 
     setBondState(petSaveRes.state);
     setCoins(nextCoins);
-    setNowMs(nowEpoch);
+    setNowMs(nowMono);
     setHomemadeCooldownUntil(nextCooldown);
     bumpSessionStreak();
 

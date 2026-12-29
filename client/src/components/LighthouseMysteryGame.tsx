@@ -78,6 +78,7 @@ import {
   LIGHTHOUSE_W,
   STAIRS_DOWN_X,
   STAIRS_UP_X,
+  disposeLighthouseMysteryRendererCaches,
   hitTestLighthouseBox,
   renderLighthouseFloor,
   type LighthouseRenderActor,
@@ -485,6 +486,10 @@ export function LighthouseMysteryGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    if (!nextMuted && phaseRef.current === 'playing') {
+      bgmPlayerRef.current?.unlock();
+      unlockInstanceAmbient();
+    }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
@@ -758,6 +763,8 @@ export function LighthouseMysteryGame({
     };
   }, [clearTimers]);
 
+  useEffect(() => () => disposeLighthouseMysteryRendererCaches(), []);
+
   // Keep local death codex count in sync after HorrorDeathSequenceModal records a fatal taboo
   useEffect(() => {
     const syncId = window.setTimeout(() => {
@@ -789,7 +796,7 @@ export function LighthouseMysteryGame({
         {
           id: 'lighthouse-echo-mystery',
           primaryUrl: track.localPath,
-          fallbackUrl: track.remoteUrl,
+          fallbackUrl: EDITION.allowExternalAudio ? track.remoteUrl : undefined,
         },
         0.55
       );
@@ -1181,7 +1188,14 @@ export function LighthouseMysteryGame({
   // ---- Clue, Mini-Game, NPC & Prism Cutscene Triggers ----
   const startClueCutscene = useCallback(
     (clue: LighthouseClueDef) => {
-      if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
+      if (
+        stageModeRef.current !== 'explore' ||
+        modalOpenRef.current ||
+        finaleTimerRef.current !== null ||
+        liveRef.current.symphonyAnimating
+      ) {
+        return;
+      }
       if (cinematicCutsceneTimerRef.current !== null) {
         window.clearTimeout(cinematicCutsceneTimerRef.current);
         cinematicCutsceneTimerRef.current = null;
@@ -1933,17 +1947,10 @@ export function LighthouseMysteryGame({
         textLen,
         Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        if (next >= textLen) {
-          window.clearInterval(id);
-        }
-        return next;
-      });
+      if (target >= textLen) {
+        window.clearInterval(id);
+      }
+      setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
     }, 24);
     return () => window.clearInterval(id);
   }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
@@ -2884,9 +2891,7 @@ export function LighthouseMysteryGame({
     // 4F Fresnel Shutter Lever & Giant Fresnel Prism Lens (`lighthouse_fresnel` mini-game trigger!)
     if (s.floorId === 'lantern_deck') {
       const isShutterOpen =
-        beaconShutterOpenRef.current ||
-        fresnelCompletedRef.current ||
-        s.beaconIgniteProgress >= 0.92;
+        beaconShutterOpenRef.current || s.beaconIgniteProgress >= 0.92;
 
       if (
         hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever, LIGHTHOUSE_CLICK_PAD)
@@ -3255,7 +3260,7 @@ export function LighthouseMysteryGame({
             )}
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
             {notebookTab === 'clues' ? (
               <>
                 {/* 5-Act Summary Strip (unreached future chapters masked!) */}
@@ -3464,7 +3469,7 @@ export function LighthouseMysteryGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
             <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] [@media(max-height:660px)]:mb-2.5">
               <img
@@ -3598,7 +3603,7 @@ export function LighthouseMysteryGame({
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
             <div className="flex items-center gap-3">
               <div className="px-plate !h-11 !w-11 shrink-0 justify-center !p-0 [@media(max-height:660px)]:!h-9 [@media(max-height:660px)]:!w-9">
                 <PixelUiIcon name="star" size={22} />
@@ -4348,7 +4353,7 @@ export function LighthouseMysteryGame({
                   onClick={() => handleClimbStairs('down')}
                   className={`px-btn shrink-0 ${
                     showWayfinder && recommendedStairDir === 'down'
-                      ? 'px-btn-accent animate-pulse'
+                      ? 'px-btn-accent'
                       : ''
                   } disabled:opacity-55`}
                   title={`沿旋梯下至「${downFloorDef.name}」 (S / ↓)`}
@@ -4363,7 +4368,7 @@ export function LighthouseMysteryGame({
                   onClick={() => handleClimbStairs('up')}
                   className={`px-btn shrink-0 ${
                     showWayfinder && recommendedStairDir === 'up'
-                      ? 'px-btn-accent animate-pulse'
+                      ? 'px-btn-accent'
                       : ''
                   } disabled:opacity-55`}
                   title={`沿旋梯上至「${upFloorDef.name}」 (W / ↑)`}
@@ -4840,7 +4845,7 @@ export function LighthouseMysteryGame({
                         onClick={() => handleClimbStairs('down')}
                         className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
                           showWayfinder && recommendedStairDir === 'down'
-                            ? 'px-btn-accent animate-pulse'
+                            ? 'px-btn-accent'
                             : ''
                         } disabled:opacity-55`}
                       >
@@ -4854,7 +4859,7 @@ export function LighthouseMysteryGame({
                         onClick={() => handleClimbStairs('up')}
                         className={`px-btn !h-8 !px-2 !text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:!h-7 [@media(max-height:540px)_and_(orientation:landscape)]:!px-1.5 ${
                           showWayfinder && recommendedStairDir === 'up'
-                            ? 'px-btn-accent animate-pulse'
+                            ? 'px-btn-accent'
                             : ''
                         } disabled:opacity-55`}
                       >

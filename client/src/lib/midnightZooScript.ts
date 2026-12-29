@@ -198,6 +198,10 @@ function sanitizeZooClearCount(raw: unknown): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
 }
 
+const hasOwnTrue = (obj: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key) &&
+  (obj as Record<string, unknown>)[key] === true;
+
 export function loadMidnightZooSave(): MidnightZooSave {
   try {
     const raw = localStorage.getItem(MIDNIGHT_ZOO_SAVE_KEY);
@@ -209,8 +213,8 @@ export function loadMidnightZooSave(): MidnightZooSave {
       return { ...DEFAULT_MIDNIGHT_ZOO_SAVE, discoveredClues: [], collectedTestimonies: [] };
     }
     return {
-      cleared: Boolean(parsed.cleared),
-      rewardClaimed: Boolean(parsed.rewardClaimed),
+      cleared: hasOwnTrue(parsed, 'cleared'),
+      rewardClaimed: hasOwnTrue(parsed, 'rewardClaimed'),
       discoveredClues: sanitizeZooClues(parsed.discoveredClues),
       collectedTestimonies: sanitizeZooTestimonies(parsed.collectedTestimonies),
       clearCount: sanitizeZooClearCount(parsed.clearCount),
@@ -226,6 +230,8 @@ export function trySaveMidnightZooSave(next: MidnightZooSave): {
 } {
   const sanitized: MidnightZooSave = {
     ...next,
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredClues: sanitizeZooClues(next.discoveredClues),
     collectedTestimonies: sanitizeZooTestimonies(next.collectedTestimonies),
     clearCount: sanitizeZooClearCount(next.clearCount),

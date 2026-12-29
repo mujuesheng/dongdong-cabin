@@ -1412,16 +1412,16 @@ export function TownJukeboxModal({
         </div>
 
         {/* ==================== Scrollable Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-2 space-y-2 [[data-px-fullscreen=true]_&]:lg:px-6 [[data-px-fullscreen=true]_&]:lg:py-4 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,320px)_minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2.5 [@media(max-height:480px)_and_(min-width:640px)]:space-y-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden">
-          {/* Left Column (on short landscape <=480px & >=640px wide): Turntable + Transport + 3 Stacked Volume Sliders */}
-          <div className="min-w-0 space-y-2 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:pr-1">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-2 space-y-2 [[data-px-fullscreen=true]_&]:lg:px-6 [[data-px-fullscreen=true]_&]:lg:py-4 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)_and_(min-width:520px)]:grid [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-cols-[minmax(0,248px)_minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,300px)_minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)]:gap-2.5 [@media(max-height:480px)_and_(min-width:520px)]:space-y-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden">
+          {/* Left Column (on short landscape <=480px & >=520px wide): Turntable + Transport + 3 Stacked Volume Sliders */}
+          <div className="min-w-0 space-y-2 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:pr-1">
           {/* 1. Spinning Pixel Vinyl Record + Integrated Transport & Playback Mode Deck */}
           <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-1.5 sm:p-2 [@media(max-height:480px)]:p-1 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
               height={CANVAS_H}
-              className="mx-auto block h-auto w-full max-w-[540px] [@media(max-height:460px)]:max-h-[84px] [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-full [[data-px-fullscreen=true]_&]:max-w-[760px]"
+              className="mx-auto block h-auto w-full max-w-[540px] [@media(min-height:381px)_and_(max-height:480px)]:max-h-[84px] [@media(max-height:380px)]:max-h-[64px] [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:max-w-full [[data-px-fullscreen=true]_&]:max-w-[760px]"
               style={{ imageRendering: 'pixelated' }}
               aria-label="旋转像素黑胶唱片与16段实时音频频谱"
             />
@@ -1508,7 +1508,7 @@ export function TownJukeboxModal({
           </div>
 
           {/* 2. Triple Mixer Sliders (BGM + SFX + Cozy Ambience) */}
-          <div className="grid grid-cols-1 md:[@media(min-height:481px)]:grid-cols-3 gap-2 [@media(max-height:480px)]:gap-1.5">
+          <div className="grid grid-cols-1 sm:[@media(min-height:481px)]:grid-cols-3 gap-2 [@media(max-height:480px)]:gap-1.5">
             {/* BGM Volume Mixer */}
             <div className="px-card p-2 sm:p-2.5 [@media(max-height:480px)]:p-1.5 flex flex-col justify-between gap-1.5 [@media(max-height:480px)]:gap-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
@@ -1549,11 +1549,11 @@ export function TownJukeboxModal({
               </div>
 
               <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--px-muted)]">
-                <span>默认 75% · 自动记忆</span>
+                <span className="[@media(max-height:480px)]:hidden">默认 75% · 自动记忆</span>
                 <button
                   type="button"
                   onClick={() => handleBgmVolumeChange(0.75)}
-                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0"
+                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0 [@media(max-height:480px)]:ml-auto"
                 >
                   重置 75%
                 </button>
@@ -1594,13 +1594,13 @@ export function TownJukeboxModal({
               </div>
 
               <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[var(--px-muted)]">
-                <span className="truncate">
+                <span className="truncate [@media(max-height:480px)]:hidden">
                   {sfxPreviewHint ?? '按键、门铃与互动生效'}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleSfxVolumeChange(0.8)}
-                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0"
+                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0 [@media(max-height:480px)]:ml-auto"
                 >
                   重置 80%
                 </button>
@@ -1639,14 +1639,14 @@ export function TownJukeboxModal({
               </div>
 
               <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[var(--px-muted)]">
-                <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate [@media(max-height:480px)]:hidden">
                   <PixelUiIcon name={AMBIENCE_ICONS[activeAmbienceOption.id]} size={13} />
                   <span className="truncate">{activeAmbienceOption.label}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => handleAmbienceVolumeChange(0.45)}
-                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0"
+                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0 [@media(max-height:480px)]:ml-auto"
                 >
                   重置 45%
                 </button>
@@ -1655,12 +1655,12 @@ export function TownJukeboxModal({
           </div>
           </div>
 
-          {/* Right Column (on short landscape <=480px & >=640px wide): Ambience/Sky + 11-Track Catalog */}
-          <div className="min-w-0 space-y-2 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:pr-1">
+          {/* Right Column (on short landscape <=480px & >=520px wide): Ambience/Sky + 11-Track Catalog */}
+          <div className="min-w-0 space-y-2 [[data-px-fullscreen=true]_&]:lg:space-y-3.5 [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex [@media(max-height:480px)_and_(min-width:520px)]:flex-col [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:space-y-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:pr-1">
           {/* 2.5 Compact 2-Column Acoustic Bar (Ambience Presets + Sky Tone Filter) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+          <div className="grid grid-cols-1 sm:[@media(min-height:481px)]:grid-cols-12 gap-2">
             {/* Cozy Ambient Soundscape Mixer Layer Preset Bar */}
-            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 lg:col-span-7 min-w-0">
+            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 sm:[@media(min-height:481px)]:col-span-7 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="musicbox" size={15} />
@@ -1706,7 +1706,7 @@ export function TownJukeboxModal({
             </div>
 
             {/* Sky Tone Acoustic Preview Bar */}
-            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 lg:col-span-5 min-w-0">
+            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 sm:[@media(min-height:481px)]:col-span-5 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="text-xs font-black text-[var(--px-fg)] flex items-center gap-1.5">
                   <PixelUiIcon name="sun" size={15} />
@@ -1758,7 +1758,7 @@ export function TownJukeboxModal({
           </div>
 
           {/* 4. Full Town Vinyl Catalog with Genre Category Filter & Search */}
-          <div className="space-y-2">
+          <div className="space-y-2 [@media(max-height:480px)_and_(min-width:520px)]:order-first">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[var(--px-fg)]">
@@ -1857,7 +1857,7 @@ export function TownJukeboxModal({
                 })}
               </div>
 
-              <div className="relative flex items-center w-full sm:w-52 [@media(max-height:480px)_and_(min-width:640px)]:w-40 shrink-0">
+              <div className="relative flex items-center w-full sm:w-52 [@media(max-height:480px)_and_(min-width:520px)]:w-40 shrink-0">
                 <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#754a26]" />
                 <input
                   type="text"

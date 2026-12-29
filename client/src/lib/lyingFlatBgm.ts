@@ -697,6 +697,7 @@ class LyingFlatBgmEngine {
   private sfxVolumeListenerCleanup: (() => void) | null = null;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
+  private gestureUnlockCleanup: (() => void) | null = null;
   private listeners = new Set<(status: LyingFlatBgmStatus) => void>();
 
   // SFX Rate-Limit Timestamps (ms)
@@ -819,12 +820,70 @@ class LyingFlatBgmEngine {
     return state === 'suspended' || state === 'interrupted';
   }
 
+  private clearGestureUnlock(): void {
+    if (this.gestureUnlockCleanup) {
+      this.gestureUnlockCleanup();
+      this.gestureUnlockCleanup = null;
+    }
+  }
+
+  private bindGestureUnlock(): void {
+    if (typeof window === 'undefined' || this.gestureUnlockCleanup) return;
+    const onGesture = () => {
+      this.clearGestureUnlock();
+      if (!this.ctx || !this.isResumableContext(this.ctx)) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      let sfxAudible = false;
+      try {
+        sfxAudible = soundEngine.getEffectiveSfxVolume() > 0.001;
+      } catch {
+        sfxAudible = false;
+      }
+      if (!sfxAudible && !(this.isRunning && !this.isEffectivelyMuted())) return;
+      this.hiddenSuspendedCtx = false;
+      try {
+        this.ctx.resume().catch(() => {});
+      } catch {
+        // Ignore resume errors
+      }
+    };
+    window.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+    window.addEventListener('mousedown', onGesture, { capture: true, passive: true });
+    this.gestureUnlockCleanup = () => {
+      window.removeEventListener('pointerdown', onGesture, { capture: true });
+      window.removeEventListener('keydown', onGesture, { capture: true });
+      window.removeEventListener('touchstart', onGesture, { capture: true });
+      window.removeEventListener('mousedown', onGesture, { capture: true });
+    };
+  }
+
   private bindSfxVolumeListener(): void {
     if (typeof window === 'undefined' || this.sfxVolumeListenerCleanup) return;
     const onSfxVolumeChanged = () => {
       if (this.ctx && this.sfxMasterGain && this.ctx.state !== 'closed') {
         const now = this.ctx.currentTime;
         this.rampParamSmooth(this.sfxMasterGain.gain, now, this.computeSfxGain(), 0.04);
+      }
+      let sfxAudible = false;
+      try {
+        sfxAudible = soundEngine.getEffectiveSfxVolume() > 0.001;
+      } catch {
+        sfxAudible = false;
+      }
+      if (
+        sfxAudible &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        this.ctx &&
+        this.isResumableContext(this.ctx)
+      ) {
+        this.hiddenSuspendedCtx = false;
+        try {
+          this.ctx.resume().catch(() => {});
+        } catch {
+          // Ignore resume errors
+        }
       }
     };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
@@ -1117,7 +1176,27 @@ class LyingFlatBgmEngine {
       !(typeof document !== 'undefined' && document.hidden) &&
       this.isResumableContext(this.ctx)
     ) {
-      this.ctx.resume().catch(() => {});
+      const ctx = this.ctx;
+      try {
+        const res = ctx.resume();
+        if (res && typeof res.then === 'function') {
+          res
+            .then(() => {
+              if (this.ctx === ctx && ctx.state === 'running') {
+                this.clearGestureUnlock();
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // Ignore resume errors
+      }
+    }
+
+    if (this.ctx.state === 'running') {
+      this.clearGestureUnlock();
+    } else {
+      this.bindGestureUnlock();
     }
 
     return true;
@@ -1147,8 +1226,27 @@ class LyingFlatBgmEngine {
         this.ctx &&
         this.ctx.state === 'running'
       ) {
+        const ctx = this.ctx;
         try {
-          this.ctx.suspend().catch(() => {});
+          const res = ctx.suspend();
+          if (res && typeof res.then === 'function') {
+            res
+              .then(() => {
+                if (
+                  this.ctx === ctx &&
+                  this.isResumableContext(ctx) &&
+                  ((this.isRunning && !this.isEffectivelyMuted()) || this.activeSfxVoices > 0) &&
+                  !(typeof document !== 'undefined' && document.hidden)
+                ) {
+                  try {
+                    ctx.resume().catch(() => {});
+                  } catch {
+                    // Ignore resume errors
+                  }
+                }
+              })
+              .catch(() => {});
+          }
         } catch {
           // Ignore suspend errors
         }
@@ -1411,6 +1509,7 @@ class LyingFlatBgmEngine {
     this.desiredMood = null;
     this.externalMuted = false;
     this.hiddenSuspendedCtx = false;
+    this.clearGestureUnlock();
     this.studioPlayer.dispose();
 
     if (this.sfxVolumeListenerCleanup) {

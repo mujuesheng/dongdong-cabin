@@ -281,8 +281,8 @@ export function ResourcesPage() {
     GRADE_FILTERS.find((g) => g.id === selectedGrade) || GRADE_FILTERS[0];
 
   return (
-    <div className="mx-auto max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
-      <div className="rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-xs sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="mx-auto w-full max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
+      <div className="min-w-0 overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-xs sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
         {/* Header top bar */}
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
           <div className="min-w-0">
@@ -343,7 +343,7 @@ export function ResourcesPage() {
 
         {/* Grade Quick-Filter Pills */}
         <div className="mt-5 border-t border-zinc-100 pt-4 sm:mt-6 sm:pt-5 dark:border-zinc-800">
-          <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+          <div className="no-scrollbar flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
             {GRADE_FILTERS.map((grade) => {
               const active = selectedGrade === grade.id;
               return (
@@ -380,7 +380,7 @@ export function ResourcesPage() {
                 <div className="mb-1.5 text-[11px] font-semibold text-zinc-500 sm:hidden dark:text-zinc-400">
                   课程分类（左右滑动筛选）
                 </div>
-                <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+                <div className="no-scrollbar flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
                   <span className="hidden text-xs font-medium text-zinc-500 sm:inline dark:text-zinc-400">
                     课程分类：
                   </span>
@@ -418,7 +418,7 @@ export function ResourcesPage() {
             )}
 
             <div className="flex flex-col gap-3 border-t border-zinc-100/90 pt-3 lg:flex-row lg:items-center lg:justify-between dark:border-zinc-800/80">
-              <div className="no-scrollbar -mx-1 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+              <div className="no-scrollbar flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
                 <span className="shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   格式：
                 </span>
@@ -446,7 +446,7 @@ export function ResourcesPage() {
                 <div
                   role="group"
                   aria-label="资料排序方式"
-                  className="no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 sm:flex-wrap sm:overflow-visible dark:border-zinc-700/80 dark:bg-zinc-800/70"
+                  className="no-scrollbar flex min-w-0 max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 sm:flex-wrap sm:overflow-visible dark:border-zinc-700/80 dark:bg-zinc-800/70"
                 >
                   {SORT_OPTIONS.map((opt) => {
                     const active = sortMode === opt.id;

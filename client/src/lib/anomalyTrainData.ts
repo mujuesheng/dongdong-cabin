@@ -209,6 +209,10 @@ function ensureAnomalyTrainSaveListeners(): void {
   window.addEventListener('furrytown:save-slot-changed', invalidateAnomalyTrainSaveCache);
 }
 
+const hasOwnTrue = (obj: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key) &&
+  (obj as Record<string, unknown>)[key] === true;
+
 export function loadAnomalyTrainSave(): AnomalyTrainSave {
   ensureAnomalyTrainSaveListeners();
   try {
@@ -239,9 +243,10 @@ export function loadAnomalyTrainSave(): AnomalyTrainSave {
           )
         )
       : [];
-    const cleared = Boolean(
-      parsed.clearedTrueEnding || validEndings.includes('dawn') || validEndings.includes('conductor')
-    );
+    const cleared =
+      hasOwnTrue(parsed, 'clearedTrueEnding') ||
+      validEndings.includes('dawn') ||
+      validEndings.includes('conductor');
     const skin: TrainSkinId =
       cleared && parsed.equippedTrainSkin === 'k404_express'
         ? 'k404_express'
@@ -269,10 +274,11 @@ export function loadAnomalyTrainSave(): AnomalyTrainSave {
 
 export function trySaveAnomalyTrainSave(save: AnomalyTrainSave): boolean {
   ensureAnomalyTrainSaveListeners();
+  const clearedTrueEnding = save.clearedTrueEnding === true;
   const normalized: AnomalyTrainSave = {
-    clearedTrueEnding: Boolean(save.clearedTrueEnding),
+    clearedTrueEnding,
     equippedTrainSkin:
-      save.clearedTrueEnding && save.equippedTrainSkin === 'k404_express' ? 'k404_express' : 'normal',
+      clearedTrueEnding && save.equippedTrainSkin === 'k404_express' ? 'k404_express' : 'normal',
     unlockedEndings: Array.isArray(save.unlockedEndings)
       ? Array.from(new Set(save.unlockedEndings.filter(isValidTrainEndingId)))
       : [],

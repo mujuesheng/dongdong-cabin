@@ -162,6 +162,7 @@ class PixelFxAudioEngine {
     if (typeof window === 'undefined' || this.warmListenersCleanup) return;
     const warmOnce = () => {
       this.unbindWarmListeners();
+      this.ensureContext();
       this.preloadCore();
     };
     window.addEventListener('pointerdown', warmOnce, { passive: true, once: true });
@@ -204,16 +205,30 @@ class PixelFxAudioEngine {
       if (typeof detail === 'number' && Number.isFinite(detail)) {
         this.cachedSfxVolume = Math.max(0, Math.min(1, detail));
         this.syncMasterGain(this.cachedSfxVolume);
-        return;
-      }
-      try {
-        const v = soundEngine.getEffectiveSfxVolume();
-        if (Number.isFinite(v)) {
-          this.cachedSfxVolume = Math.max(0, Math.min(1, v));
-          this.syncMasterGain(this.cachedSfxVolume);
+      } else {
+        try {
+          const v = soundEngine.getEffectiveSfxVolume();
+          if (Number.isFinite(v)) {
+            this.cachedSfxVolume = Math.max(0, Math.min(1, v));
+            this.syncMasterGain(this.cachedSfxVolume);
+          }
+        } catch {
+          // Ignore if soundEngine is unavailable
         }
-      } catch {
-        // Ignore if soundEngine is unavailable
+      }
+      if (
+        this.cachedSfxVolume !== null &&
+        this.cachedSfxVolume > 0.001 &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        this.ctx &&
+        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+      ) {
+        this.hiddenSuspendedCtx = false;
+        try {
+          this.ctx.resume().catch(() => {});
+        } catch {
+          // Ignore resume errors
+        }
       }
     };
     window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
