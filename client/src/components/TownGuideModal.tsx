@@ -107,6 +107,10 @@ const ZONE_PIXEL_ICON: Record<WorldZone, PixelUiIconName> = {
   ramen_interior: 'honey',
   magic_shop_interior: 'wand',
   tavern_interior: 'hall',
+  cloud_observatory: 'star',
+  amber_museum: 'warning',
+  midnight_cinema: 'sparkle',
+  honey_mill: 'honey',
 };
 
 function getGuideZoneDesc(zone: (typeof WORLD_ZONES)[number]): string {
@@ -470,6 +474,38 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBorder: 'border-sky-700/50',
     accentBg: 'bg-sky-100/85',
     accentText: 'text-sky-950',
+  },
+  cloud_observatory: {
+    badge: '新奇境副本',
+    tagline: '《停摆的云钟天文馆》5 厅高空蒸汽星象解谜',
+    highlights: ['一键切换「白昼云海 / 星夜观测」双界天象拨盘发现隐藏线索', '挑战「铜钟星盘齿轮锁」与「星轨棱镜折射」两大机关', '重启停摆于 04:04 的云端天文钟，首次通关赢 +160 蜜罐币'],
+    accentBorder: 'border-sky-700/55',
+    accentBg: 'bg-sky-100/85',
+    accentText: 'text-sky-950',
+  },
+  amber_museum: {
+    badge: '新奇境副本',
+    tagline: '《第 0 号展厅：琥珀回声》地下晶窟规则怪谈',
+    highlights: ['操控「暖光手电 / 紫晶 UV 验真光」双模光锥扫描化石展柜', '破解「琥珀声纹调谐仪」与「夜班守则伪展品验真台」机关', '查明第 0 号封存展厅真相，首次通关赢 +160 蜜罐币'],
+    accentBorder: 'border-amber-700/55',
+    accentBg: 'bg-amber-100/85',
+    accentText: 'text-amber-950',
+  },
+  midnight_cinema: {
+    badge: '新奇境副本',
+    tagline: '《午夜加映：胶片第 13 排》三银幕穿越推理',
+    highlights: ['实时切换「黑白默片 / 霓虹街机 / 童话绘本」三大电影现实滤镜', '通关「35mm 胶片剪辑拼帧台」与「三色棱镜同步放映机」', '解救银幕内的放映员，首次通关赢 +160 蜜罐币'],
+    accentBorder: 'border-rose-700/55',
+    accentBg: 'bg-rose-100/85',
+    accentText: 'text-rose-950',
+  },
+  honey_mill: {
+    badge: '新奇境副本',
+    tagline: '《百年蜜酵失窃案 · 风车蜜坊谷》治愈系法庭推理',
+    highlights: ['零跳吓温暖阳光风车谷，开启「蜜香寻迹」追踪花粉与蜜渍脚印', '体验「百年蜜酵配比还原台」与「风车法庭·异议指证」三回合对质', '探秘小镇「蜜罐币」百年起源，首次通关赢 +160 蜜罐币'],
+    accentBorder: 'border-yellow-700/55',
+    accentBg: 'bg-yellow-100/85',
+    accentText: 'text-yellow-950',
   },
 };
 

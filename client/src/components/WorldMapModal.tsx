@@ -4822,6 +4822,42 @@ export function WorldMapModal({
           </div>
         )}
 
+        {/* ================= NEW EXPANSION INSTANCES QUICK-LAUNCH STRIP ================= */}
+        <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-[#8c5a2b]/60 bg-[#24160d] px-2 py-1 text-amber-100 sm:gap-1.5 sm:px-2.5 [@media(max-height:480px)]:py-0.5">
+          <span className="shrink-0 whitespace-nowrap border border-amber-400/40 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+            <span className="sm:hidden">✦ 新副本</span>
+            <span className="hidden sm:inline">✦ 四大新副本直达</span>
+          </span>
+          {(
+            [
+              { id: 'cloud_observatory', label: '云钟天文馆', shortLabel: '云钟馆', icon: 'star' },
+              { id: 'amber_museum', label: '第0号展厅', shortLabel: '琥珀厅', icon: 'warning' },
+              { id: 'midnight_cinema', label: '胶片第13排', shortLabel: '第13排', icon: 'sparkle' },
+              { id: 'honey_mill', label: '风车蜜坊谷', shortLabel: '蜜坊谷', icon: 'honey' },
+            ] as const
+          ).map((inst) => {
+            const isActive = currentZone === inst.id;
+            return (
+              <button
+                key={inst.id}
+                type="button"
+                onClick={() => handleGo(inst.id)}
+                onMouseEnter={() => scheduleZoneHoverInspect(inst.id)}
+                onFocus={() => setInspectedNode(buildHoveredZoneInfo(inst.id))}
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black transition-colors sm:px-2 sm:text-[10.5px] ${
+                  isActive
+                    ? 'border-amber-300 bg-amber-400 text-[#2b1507]'
+                    : 'border-amber-500/45 bg-[#362114] text-amber-100 hover:border-amber-300 hover:bg-[#4b2e1b]'
+                }`}
+              >
+                <PixelUiIcon name={inst.icon} size={11} />
+                <span className="sm:hidden">{inst.shortLabel}</span>
+                <span className="hidden sm:inline">{inst.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* ================= ULTRA-SLIM LOCATION FOOTER (SINGLE-LINE ON DESKTOP, COMPACT 2ND-LINE DESC ON MOBILE) ================= */}
         <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">

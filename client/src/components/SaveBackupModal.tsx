@@ -235,6 +235,10 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_zoo_mirror_maze_v1: { label: '动物园镜面迷宫破解记录', category: 'arcade_dungeon' },
   dongdong_ghost_ship_v1: { label: '星潮幽灵船探秘副本进度', category: 'arcade_dungeon' },
   dongdong_ghost_ship_morse_lamp_v1: { label: '幽灵船摩斯信号灯解谜记录', category: 'arcade_dungeon' },
+  dongdong_cloud_observatory_v1: { label: '停摆的云钟天文馆推理副本进度', category: 'arcade_dungeon' },
+  dongdong_amber_museum_v1: { label: '第 0 号展厅·琥珀回声怪谈进度', category: 'arcade_dungeon' },
+  dongdong_midnight_cinema_v1: { label: '午夜加映·胶片第 13 排副本进度', category: 'arcade_dungeon' },
+  dongdong_honey_mill_v1: { label: '百年蜜酵失窃案·风车蜜坊谷进度', category: 'arcade_dungeon' },
   dongdong_horror_death_codex_v1: { label: '怪谈副本异常结局图鉴', category: 'arcade_dungeon' },
   dongdong_horror_deaths_seen_v1: { label: '已触发怪谈异常演出记录', category: 'arcade_dungeon' },
   dongdong_hollow_save_v1: { label: '空洞地牢冒险进度存档', category: 'arcade_dungeon' },
@@ -320,7 +324,7 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
 
   const lower = key.toLowerCase();
   if (
-    /(_best(?:_|$)|_stats_|dungeon|hollow|lying_flat|tower|relic|hall_of_gods|boss_rush|arcade|game|landlord|liar|poker|chess|pacman|tetris|snake|racer|rhythm|breakout|archery|mahjong|memory|minesweeper|monopoly|gomoku|galaga|whack|skyrunner|bubble|pinball|blackjack|cipher|2048|quiz|lc100|anomaly_train|k404|lighthouse|snowstorm_manor|maple_parade|talisman|midnight_zoo|mirror_maze|ghost_ship|morse_lamp|horror_death)/.test(
+    /(_best(?:_|$)|_stats_|dungeon|hollow|lying_flat|tower|relic|hall_of_gods|boss_rush|arcade|game|landlord|liar|poker|chess|pacman|tetris|snake|racer|rhythm|breakout|archery|mahjong|memory|minesweeper|monopoly|gomoku|galaga|whack|skyrunner|bubble|pinball|blackjack|cipher|2048|quiz|lc100|anomaly_train|k404|lighthouse|snowstorm_manor|maple_parade|talisman|midnight_zoo|mirror_maze|ghost_ship|morse_lamp|cloud_observatory|amber_museum|midnight_cinema|honey_mill|horror_death)/.test(
       lower
     )
   ) {

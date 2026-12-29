@@ -49,6 +49,10 @@ const MYSTERY_SAVE_KEYS = [
   'dongdong_snowstorm_manor_v1',
   'dongdong_ghost_ship_v1',
   'dongdong_midnight_zoo_v1',
+  'dongdong_cloud_observatory_v1',
+  'dongdong_amber_museum_v1',
+  'dongdong_midnight_cinema_v1',
+  'dongdong_honey_mill_v1',
 ] as const;
 
 function readMysteryClearedByKey(key: string): boolean {

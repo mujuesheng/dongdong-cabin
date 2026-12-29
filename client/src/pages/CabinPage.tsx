@@ -172,6 +172,18 @@ const PixelCoralIsland = lazyWithRetry(() =>
 const GhostShipMysteryGame = lazyWithRetry(() =>
   import('../components/GhostShipMysteryGame').then((m) => ({ default: m.GhostShipMysteryGame })),
 );
+const CloudObservatoryGame = lazyWithRetry(() =>
+  import('../components/CloudObservatoryGame').then((m) => ({ default: m.CloudObservatoryGame })),
+);
+const AmberMuseumGame = lazyWithRetry(() =>
+  import('../components/AmberMuseumGame').then((m) => ({ default: m.AmberMuseumGame })),
+);
+const MidnightCinemaGame = lazyWithRetry(() =>
+  import('../components/MidnightCinemaGame').then((m) => ({ default: m.MidnightCinemaGame })),
+);
+const HoneyMillGame = lazyWithRetry(() =>
+  import('../components/HoneyMillGame').then((m) => ({ default: m.HoneyMillGame })),
+);
 const FurryArcadeHubModal = lazyWithRetry(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
@@ -432,6 +444,10 @@ const FULLSCREEN_MINIGAME_ZONES = new Set<WorldZone>([
   'maple_parade',
   'midnight_zoo',
   'ghost_ship',
+  'cloud_observatory',
+  'amber_museum',
+  'midnight_cinema',
+  'honey_mill',
 ]);
 
 const ZONE_PRESENCE_LABELS: Partial<Record<WorldZone, string>> = {
@@ -453,6 +469,10 @@ const ZONE_PRESENCE_LABELS: Partial<Record<WorldZone, string>> = {
   dungeon: '空洞肉鸽地牢',
   dorm: '猛鬼宿舍',
   train: 'K404 午夜列车',
+  cloud_observatory: '停摆的云钟天文馆',
+  amber_museum: '第 0 号展厅·琥珀回声',
+  midnight_cinema: '午夜加映·第 13 排',
+  honey_mill: '风车蜜坊谷',
 };
 
 const ZONE_TRANSITION_LABELS: Record<WorldZone, string> = {
@@ -492,6 +512,10 @@ const ZONE_TRANSITION_LABELS: Record<WorldZone, string> = {
   ramen_interior: '蓝熊猫拉面馆',
   magic_shop_interior: '星弦魔法铺',
   tavern_interior: '风语酒馆',
+  cloud_observatory: '云钟天文馆',
+  amber_museum: '第 0 号展厅',
+  midnight_cinema: '胶片第 13 排',
+  honey_mill: '风车蜜坊谷',
 };
 
 export function CabinPage() {
@@ -1699,6 +1723,10 @@ export function CabinPage() {
       zone === 'maple_parade' ||
       zone === 'midnight_zoo' ||
       zone === 'ghost_ship' ||
+      zone === 'cloud_observatory' ||
+      zone === 'amber_museum' ||
+      zone === 'midnight_cinema' ||
+      zone === 'honey_mill' ||
       arcadeOpen
     ) {
       worldBgmEngine.stop(0.65);
@@ -1709,7 +1737,11 @@ export function CabinPage() {
         zone === 'lighthouse_mystery' ||
         zone === 'maple_parade' ||
         zone === 'midnight_zoo' ||
-        zone === 'ghost_ship'
+        zone === 'ghost_ship' ||
+        zone === 'cloud_observatory' ||
+        zone === 'amber_museum' ||
+        zone === 'midnight_cinema' ||
+        zone === 'honey_mill'
       ) {
         soundEngine.stopBgm();
       }
@@ -2043,6 +2075,78 @@ export function CabinPage() {
             />
           </Suspense>
         </ErrorBoundary>
+      ) : zone === 'cloud_observatory' ? (
+        <ErrorBoundary
+          label="停摆的云钟天文馆"
+          resetKey={`${zone}-${saveSlotEpoch}`}
+          onClose={() => recoverToZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="搭乘蒸汽云梯登临云钟天文馆..." />}>
+            <CloudObservatoryGame
+              key={`cloud-observatory-${saveSlotEpoch}`}
+              character={character}
+              onExit={() => navigateToZone('yard')}
+              onCleared={() => {
+                handleMarkExplored('cloud_observatory');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'amber_museum' ? (
+        <ErrorBoundary
+          label="第 0 号展厅 · 琥珀回声"
+          resetKey={`${zone}-${saveSlotEpoch}`}
+          onClose={() => recoverToZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="点亮手电步入地下第 0 号展厅..." />}>
+            <AmberMuseumGame
+              key={`amber-museum-${saveSlotEpoch}`}
+              character={character}
+              onExit={() => navigateToZone('yard')}
+              onCleared={() => {
+                handleMarkExplored('amber_museum');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'midnight_cinema' ? (
+        <ErrorBoundary
+          label="午夜加映 · 胶片第 13 排"
+          resetKey={`${zone}-${saveSlotEpoch}`}
+          onClose={() => recoverToZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="检票步入午夜胶片第 13 排..." />}>
+            <MidnightCinemaGame
+              key={`midnight-cinema-${saveSlotEpoch}`}
+              character={character}
+              onExit={() => navigateToZone('yard')}
+              onCleared={() => {
+                handleMarkExplored('midnight_cinema');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'honey_mill' ? (
+        <ErrorBoundary
+          label="百年蜜酵失窃案 · 风车蜜坊谷"
+          resetKey={`${zone}-${saveSlotEpoch}`}
+          onClose={() => recoverToZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="漫步金麦风车蜜坊谷中..." />}>
+            <HoneyMillGame
+              key={`honey-mill-${saveSlotEpoch}`}
+              character={character}
+              onExit={() => navigateToZone('yard')}
+              onCleared={() => {
+                handleMarkExplored('honey_mill');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       ) : zone === 'aurora' ? (
         <ErrorBoundary
           label="极光雪松镇"
@@ -2306,7 +2410,11 @@ export function CabinPage() {
           zone === 'ghost_ship' ||
           zone === 'maple_parade' ||
           zone === 'snowstorm_manor' ||
-          zone === 'midnight_zoo'
+          zone === 'midnight_zoo' ||
+          zone === 'cloud_observatory' ||
+          zone === 'amber_museum' ||
+          zone === 'midnight_cinema' ||
+          zone === 'honey_mill'
         }
       />
 

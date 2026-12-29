@@ -255,6 +255,22 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '酒馆',
     keywords: 'tavern bar pub drink bounty board lingxun 0x dragon wind gacha niudan niudanji jiuguan fengyujiuguan weituoban xuanshang 风语酒馆 酒馆 喝酒 委托板 悬赏 凌巽 凌小龙 风系龙 扭蛋 扭蛋机 夜市 室内',
   },
+  cloud_observatory: {
+    badge: '星象副本',
+    keywords: 'cloud observatory clock steam star dial prism yunzong tianwenguan xingxiang fuben 停摆的云钟天文馆 云钟 天文馆 蒸汽 齿轮 星象 昼夜拨盘 新副本 推理',
+  },
+  amber_museum: {
+    badge: '怪谈副本',
+    keywords: 'amber museum vault zero fossil crystal uv flashlight rules hupo bowuguan guaitan 第0号展厅 琥珀回声 化石 博物馆 晶窟 手电筒 紫晶 规则怪谈 新副本 推理',
+  },
+  midnight_cinema: {
+    badge: '影院副本',
+    keywords: 'midnight cinema film reel seat 13 filter arcade storybook wuyedianying dianyingyuan jiaopian 午夜加映 胶片第13排 电影院 黑白默片 街机 绘本 三滤镜 新副本 推理',
+  },
+  honey_mill: {
+    badge: '治愈推理',
+    keywords: 'honey mill windmill valley cozy court objection brew fengche mifanggu mijiao 百年蜜酵失窃案 风车蜜坊谷 蜜罐币 治愈 异议 法庭 轻推理 新副本',
+  },
 };
 
 const ZONE_PRIMARY_ALIASES: Partial<Record<WorldZone, readonly string[]>> = {
@@ -264,6 +280,10 @@ const ZONE_PRIMARY_ALIASES: Partial<Record<WorldZone, readonly string[]>> = {
   magic_shop_interior: ['魔法铺', '魔法商店', '星弦魔法铺', 'mofapu'],
   tavern_interior: ['酒馆', '风语酒馆', '扭蛋', '扭蛋机', 'gacha', 'jiuguan', 'niudan', 'niudanji'],
   train: ['k404', '404', 'train', '列车', '火车', '午夜列车', '怪谈列车', 'k404列车', 'lieche', 'huoche'],
+  cloud_observatory: ['天文馆', '云钟', '云钟天文馆', 'tianwenguan', 'yunzhong'],
+  amber_museum: ['博物馆', '琥珀', '第0号展厅', '琥珀回声', 'hupo', 'bowuguan'],
+  midnight_cinema: ['影院', '电影院', '胶片', '第13排', '午夜加映', 'dianyingyuan', 'jiaopian'],
+  honey_mill: ['风车', '蜜坊', '蜜坊谷', '百年蜜酵', '风车蜜坊谷', 'mifanggu'],
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
@@ -319,7 +339,11 @@ function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
       case 'ramen_interior':
       case 'tavern_interior': return 'honey';
       case 'magic_shop_interior': return 'wand';
-      case 'sunroom': return 'star';
+      case 'sunroom':
+      case 'cloud_observatory': return 'star';
+      case 'amber_museum': return 'warning';
+      case 'midnight_cinema': return 'sparkle';
+      case 'honey_mill': return 'honey';
       case 'living':
       case 'loft':
       case 'yard': return 'door';

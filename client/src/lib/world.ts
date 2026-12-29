@@ -36,7 +36,11 @@ export type WorldZone =
   | 'fortress_interior'
   | 'ramen_interior'
   | 'magic_shop_interior'
-  | 'tavern_interior';
+  | 'tavern_interior'
+  | 'cloud_observatory'
+  | 'amber_museum'
+  | 'midnight_cinema'
+  | 'honey_mill';
 
 export type FurnitureStyleId = 'stardew' | 'candy' | 'space' | 'magic' | 'sakura' | 'cyber';
 
@@ -388,4 +392,8 @@ export const WORLD_ZONES: {
   { id: 'ramen_interior', name: '夜市·蓝熊猫拉面馆', emoji: '', group: 'indoor', desc: '沸腾豚骨汤锅、吧台嗦拉面、现摇波霸奶茶，拜访蓝熊猫店长「拉面」与赤狐主厨「阿焰」' },
   { id: 'magic_shop_interior', name: '夜市·RF崔铭哲星弦魔法铺', emoji: '', group: 'indoor', desc: '蓝白金瞳魔导狼「RF崔铭哲」经营的奇趣魔法杂货铺：选购魔法小玩意，聆听吟游诗人治愈弹唱！' },
   { id: 'tavern_interior', name: '夜市·风语酒馆', emoji: '', group: 'indoor', desc: '风系龙「凌巽(0x)」常驻小酌的华丽奇幻酒馆：橡木吧台品酒、冒险者委托悬赏板，夜晚全镇 NPC 还会自由来喝酒聊天！' },
+  { id: 'cloud_observatory', name: '停摆的云钟天文馆', emoji: '', group: 'underground', desc: '高空蒸汽星象推理副本：切换白昼云海与星夜观测双界、校准铜钟齿轮与星轨棱镜，重启停摆于 04:04 的云端天文钟！' },
+  { id: 'amber_museum', name: '第0号展厅·琥珀回声', emoji: '', group: 'underground', desc: '地下晶窟化石规则怪谈副本：手持暖光/紫晶UV双模手电筒，调谐琥珀声纹并对照夜班守则揪出伪装展品！' },
+  { id: 'midnight_cinema', name: '午夜加映·胶片第13排', emoji: '', group: 'underground', desc: '复古影院三银幕穿越推理副本：在黑白默片、霓虹街机与童话绘本三大胶片滤镜间实时切换，拼回第13排失落胶片！' },
+  { id: 'honey_mill', name: '百年蜜酵失窃案·风车蜜坊谷', emoji: '', group: 'underground', desc: '治愈零跳吓轻推理副本：开启蜜香寻迹漫游阳光风车谷、复原百年蜜酵配比并在风车法庭「异议！」指证暖心真相！' },
 ];

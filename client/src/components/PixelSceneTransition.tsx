@@ -38,6 +38,10 @@ const FLASH_WIPE_ZONES: ReadonlySet<string> = new Set([
   'ghost_ship',
   'maple_parade',
   'midnight_zoo',
+  'cloud_observatory',
+  'amber_museum',
+  'midnight_cinema',
+  'honey_mill',
   'story_theater',
 ]);
 
