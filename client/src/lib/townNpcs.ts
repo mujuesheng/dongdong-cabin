@@ -264,12 +264,12 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
   farm: [
     {
       id: 'corgi_farmer',
-      homeX: 146,
-      y: 296,
-      minX: 64,
-      maxX: 280,
+      homeX: 164,
+      y: 292,
+      minX: 104,
+      maxX: 224,
       minY: 276,
-      maxY: 336,
+      maxY: 312,
       initialDir: 1,
     },
     {
@@ -279,7 +279,7 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       minX: 360,
       maxX: 584,
       minY: 276,
-      maxY: 336,
+      maxY: 314,
       initialDir: -1,
     },
   ],

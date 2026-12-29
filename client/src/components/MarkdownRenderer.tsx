@@ -7,6 +7,34 @@ import 'katex/dist/katex.min.css';
 import rehypeHighlight from 'rehype-highlight';
 import { Check, Copy } from 'lucide-react';
 
+const SAFE_MARKDOWN_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+
+export function sanitizeMarkdownUrl(url: string): string {
+  if (typeof url !== 'string') return '';
+  if (/[\u0000-\u001f\u007f]/.test(url)) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('//') || trimmed.includes('\\')) return '';
+  if (trimmed.startsWith('#')) return trimmed;
+
+  const colonIdx = trimmed.indexOf(':');
+  if (colonIdx !== -1) {
+    const firstDelimIdx = trimmed.search(/[/?#]/);
+    if (firstDelimIdx === -1 || colonIdx < firstDelimIdx) {
+      const protocol = trimmed.slice(0, colonIdx + 1).toLowerCase();
+      if (!SAFE_MARKDOWN_PROTOCOLS.has(protocol)) {
+        return '';
+      }
+      if ((protocol === 'http:' || protocol === 'https:') && !/^https?:\/\/[^/\\]/i.test(trimmed)) {
+        return '';
+      }
+      return trimmed;
+    }
+  }
+
+  return trimmed;
+}
+
 export interface TocHeading {
   id: string;
   text: string;
@@ -123,6 +151,7 @@ function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
     } catch {
       ok = false;
     }
+    if (!mountedRef.current) return;
     if (!ok && typeof document !== 'undefined') {
       try {
         const ta = document.createElement('textarea');
@@ -214,6 +243,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
   return (
     <div className="prose prose-zinc max-w-none break-words dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:rounded-lg">
       <ReactMarkdown
+        urlTransform={sanitizeMarkdownUrl}
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
           [rehypeKatex, { strict: false, throwOnError: false, macros: { '\\oiint': '\\iint' } }],

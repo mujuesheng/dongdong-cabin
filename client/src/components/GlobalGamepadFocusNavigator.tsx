@@ -124,8 +124,15 @@ function isElementDisabledOrInert(el: FocusableEl): boolean {
   return Boolean(el.closest('[aria-hidden="true"], [inert], [hidden]'));
 }
 
-function hasBlockedAncestor(el: FocusableEl): boolean {
+function hasBlockedAncestor(
+  el: FocusableEl,
+  rect?: DOMRect,
+  boundary?: HTMLElement | null
+): boolean {
+  const stopAt = boundary ?? document.body;
   let parent: Element | null = el.parentElement;
+  let scrolledX = false;
+  let scrolledY = false;
   while (parent && parent !== document.body && parent !== document.documentElement) {
     const pStyle = window.getComputedStyle(parent);
     if (
@@ -136,12 +143,44 @@ function hasBlockedAncestor(el: FocusableEl): boolean {
     ) {
       return true;
     }
+    const pClipPath = (pStyle.clipPath || '').replace(/\s+/g, '');
+    if (pClipPath === 'inset(50%)' || pClipPath === 'inset(100%)') {
+      return true;
+    }
+    if (rect) {
+      if (pStyle.overflowX === 'auto' || pStyle.overflowX === 'scroll') {
+        scrolledX = true;
+      }
+      if (pStyle.overflowY === 'auto' || pStyle.overflowY === 'scroll') {
+        scrolledY = true;
+      }
+      const clipsX = pStyle.overflowX === 'hidden' || pStyle.overflowX === 'clip';
+      const clipsY = pStyle.overflowY === 'hidden' || pStyle.overflowY === 'clip';
+      if (clipsX || clipsY) {
+        const pRect = parent.getBoundingClientRect();
+        if (
+          clipsX &&
+          (pRect.width < 1 ||
+            (!scrolledX && (rect.right <= pRect.left + 1 || rect.left >= pRect.right - 1)))
+        ) {
+          return true;
+        }
+        if (
+          clipsY &&
+          (pRect.height < 1 ||
+            (!scrolledY && (rect.bottom <= pRect.top + 1 || rect.top >= pRect.bottom - 1)))
+        ) {
+          return true;
+        }
+      }
+    }
+    if (parent === stopAt) break;
     parent = parent.parentElement;
   }
   return false;
 }
 
-function isElementVisible(el: FocusableEl, _boundary?: HTMLElement | null): boolean {
+function isElementVisible(el: FocusableEl, boundary?: HTMLElement | null): boolean {
   if (!el.isConnected) return false;
   if (isElementDisabledOrInert(el)) return false;
   if (!(el instanceof SVGElement) && el.getClientRects().length === 0) return false;
@@ -155,12 +194,16 @@ function isElementVisible(el: FocusableEl, _boundary?: HTMLElement | null): bool
   ) {
     return false;
   }
+  const clipPath = (style.clipPath || '').replace(/\s+/g, '');
+  if (clipPath === 'inset(50%)' || clipPath === 'inset(100%)') {
+    return false;
+  }
   const rect = el.getBoundingClientRect();
   const minH = el instanceof HTMLInputElement && el.type === 'range' ? 4 : 10;
   if (rect.width < 10 || rect.height < minH) {
     return false;
   }
-  return !hasBlockedAncestor(el);
+  return !hasBlockedAncestor(el, rect, boundary);
 }
 
 function isValidModalCandidate(el: HTMLElement): boolean {
@@ -472,6 +515,21 @@ export function GlobalGamepadFocusNavigator() {
       if (!isFocusableDomEl(target)) return;
       if (scope.contains(target)) {
         const el: FocusableEl = target;
+        if (isElementDisabledOrInert(el)) {
+          const fallback = pickPreferredInitialFocus(getFocusableElements(scope));
+          if (fallback && fallback !== el) {
+            applyFocus(fallback, scope);
+          }
+          return;
+        }
+        if (el === scope || !isElementVisible(el, scope)) {
+          if (focusedRef.current && focusedRef.current !== el) {
+            focusedRef.current.removeAttribute('data-gp-focus');
+          }
+          el.removeAttribute('data-gp-focus');
+          focusedRef.current = null;
+          return;
+        }
         if (focusedRef.current && focusedRef.current !== el) {
           focusedRef.current.removeAttribute('data-gp-focus');
         }
@@ -650,8 +708,29 @@ export function GlobalGamepadFocusNavigator() {
           !hasEscSubstate &&
           scope.getAttribute('data-esc-substate') !== 'true'
         ) {
-          const closeBtn = scope.querySelector<Element>('.px-close, [aria-label*="关闭"]');
-          if (isFocusableDomEl(closeBtn) && isElementVisible(closeBtn, scope)) {
+          const findFallbackCloseBtn = (): FocusableEl | null => {
+            const primaryCandidates = [
+              ...Array.from(scope.querySelectorAll<Element>('.px-modal-head .px-close')),
+              ...Array.from(scope.querySelectorAll<Element>('.px-close')),
+            ];
+            for (const candidate of primaryCandidates) {
+              if (isFocusableDomEl(candidate) && isElementVisible(candidate, scope)) {
+                return candidate;
+              }
+            }
+            const ariaCandidates = Array.from(
+              scope.querySelectorAll<Element>('[aria-label*="关闭"]')
+            );
+            for (const candidate of ariaCandidates) {
+              if (!isFocusableDomEl(candidate) || !isElementVisible(candidate, scope)) continue;
+              const label = candidate.getAttribute('aria-label') ?? '';
+              if (/(音效|音乐|声音|bgm|提示|侧栏|抽屉|详情)/i.test(label)) continue;
+              return candidate;
+            }
+            return null;
+          };
+          const closeBtn = findFallbackCloseBtn();
+          if (closeBtn) {
             activateFocusTarget(closeBtn);
           }
         }

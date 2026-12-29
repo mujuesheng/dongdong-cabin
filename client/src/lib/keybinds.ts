@@ -176,10 +176,40 @@ const FALLBACK_INPUT_CODES: readonly InputCode[] = [
   'enter', 'tab', 'mouse1', 'mouse3', 'mouse4',
 ];
 
+const ALLOWED_NAMED_INPUT_CODES = new Set<string>([
+  'shift',
+  'enter',
+  'tab',
+  'backspace',
+  'delete',
+  'insert',
+  'home',
+  'end',
+  'pageup',
+  'pagedown',
+  'arrowup',
+  'arrowdown',
+  'arrowleft',
+  'arrowright',
+]);
+
+function isValidInputCode(code: string): boolean {
+  if (code.length === 1) {
+    const cp = code.charCodeAt(0);
+    return cp >= 0x20 && cp !== 0x7f;
+  }
+  return /^mouse[0-4]$/.test(code) || ALLOWED_NAMED_INPUT_CODES.has(code);
+}
+
 function sanitizeStoredInputCode(raw: unknown): InputCode | null {
   if (typeof raw !== 'string') return null;
   const normalized = raw === ' ' ? ' ' : raw.trim().toLowerCase();
-  if (!normalized || RESERVED_INPUT_CODES.has(normalized) || /^f([1-9]|1[0-2])$/.test(normalized)) {
+  if (
+    !normalized ||
+    RESERVED_INPUT_CODES.has(normalized) ||
+    /^f([1-9]|1[0-2])$/.test(normalized) ||
+    !isValidInputCode(normalized)
+  ) {
     return null;
   }
   return normalized;
@@ -399,12 +429,23 @@ export function rebindAction(
   conflictLabel: string | null;
   blockedBy?: DungeonActionId;
 } {
+  let normalizedCode: InputCode | null = null;
+  if (newCode !== null) {
+    normalizedCode = sanitizeStoredInputCode(newCode);
+    if (normalizedCode === null) {
+      return {
+        next: cloneKeybinds(map),
+        conflictLabel: null,
+      };
+    }
+  }
+
   const next = cloneKeybinds(map);
   const oldCode = next[actionId][slotIndex];
   const otherSlot: 0 | 1 = slotIndex === 0 ? 1 : 0;
   let conflictLabel: string | null = null;
 
-  if (newCode === null) {
+  if (normalizedCode === null) {
     // Prevent clearing the only remaining binding on this action
     if (next[actionId][otherSlot] === null) {
       return {
@@ -419,7 +460,7 @@ export function rebindAction(
       if (meta.id === actionId) continue;
       const slots = next[meta.id];
       for (let i = 0; i < 2; i++) {
-        if (slots[i] === newCode) {
+        if (slots[i] === normalizedCode) {
           const remaining = slots[i === 0 ? 1 : 0];
           if (remaining === null && oldCode === null) {
             return {
@@ -433,7 +474,7 @@ export function rebindAction(
     }
 
     // Prevent duplicate within the same action's other slot
-    if (next[actionId][otherSlot] === newCode) {
+    if (next[actionId][otherSlot] === normalizedCode) {
       next[actionId][otherSlot] = oldCode;
     }
 
@@ -442,7 +483,7 @@ export function rebindAction(
       if (meta.id === actionId) continue;
       const slots = next[meta.id];
       for (let i = 0; i < 2; i++) {
-        if (slots[i] === newCode) {
+        if (slots[i] === normalizedCode) {
           conflictLabel = meta.label;
           const remaining = slots[i === 0 ? 1 : 0];
           if (remaining !== null) {
@@ -458,7 +499,7 @@ export function rebindAction(
     }
   }
 
-  next[actionId][slotIndex] = newCode;
+  next[actionId][slotIndex] = normalizedCode;
   // Keep primary slot populated if secondary has a value and primary is null
   if (next[actionId][0] === null && next[actionId][1] !== null) {
     next[actionId][0] = next[actionId][1];

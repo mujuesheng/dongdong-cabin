@@ -48,11 +48,11 @@ export function AdminPage() {
   const [guestbook, setGuestbook] = useState<GuestbookEntry[]>([]);
   const [guestbookLoading, setGuestbookLoading] = useState(false);
   const [guestbookQuery, setGuestbookQuery] = useState('');
-  const [deletingGuestbookId, setDeletingGuestbookId] = useState<number | null>(null);
-  const [deletingNoteId, setDeletingNoteId] = useState<number | null>(null);
-  const [deletingResourceId, setDeletingResourceId] = useState<number | null>(null);
-  const [deletingGameId, setDeletingGameId] = useState<number | null>(null);
-  const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null);
+  const [deletingGuestbookIds, setDeletingGuestbookIds] = useState<Set<number>>(() => new Set());
+  const [deletingNoteIds, setDeletingNoteIds] = useState<Set<number>>(() => new Set());
+  const [deletingResourceIds, setDeletingResourceIds] = useState<Set<number>>(() => new Set());
+  const [deletingGameIds, setDeletingGameIds] = useState<Set<number>>(() => new Set());
+  const [deletingCategoryIds, setDeletingCategoryIds] = useState<Set<number>>(() => new Set());
 
   // Lifecycle & request sequencing / in-flight mutation guards
   const mountedRef = useRef(true);
@@ -151,7 +151,12 @@ export function AdminPage() {
         if (!mountedRef.current || gbSeq !== loadGuestbookSeqRef.current) return;
         setGuestbook(entries);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (mountedRef.current && gbSeq === loadGuestbookSeqRef.current) {
+          setGuestbookLoading(false);
+        }
+      });
   };
 
   useEffect(() => {
@@ -426,7 +431,11 @@ export function AdminPage() {
     if (busyActionsRef.current.has(key)) return;
     if (!confirm(`确定删除来自「${entry.nickname}」的这条访客留言吗？`)) return;
     busyActionsRef.current.add(key);
-    setDeletingGuestbookId(entry.id);
+    setDeletingGuestbookIds((prev) => {
+      const next = new Set(prev);
+      next.add(entry.id);
+      return next;
+    });
     try {
       await api.deleteGuestbook(entry.id);
       if (!mountedRef.current) return;
@@ -436,7 +445,14 @@ export function AdminPage() {
       if (mountedRef.current) notify(err instanceof Error ? err.message : '删除留言失败', 'error');
     } finally {
       busyActionsRef.current.delete(key);
-      if (mountedRef.current) setDeletingGuestbookId(null);
+      if (mountedRef.current) {
+        setDeletingGuestbookIds((prev) => {
+          if (!prev.has(entry.id)) return prev;
+          const next = new Set(prev);
+          next.delete(entry.id);
+          return next;
+        });
+      }
     }
   };
 
@@ -723,16 +739,22 @@ export function AdminPage() {
                       </Link>
                       <button
                         type="button"
-                        disabled={deletingNoteId === n.id}
+                        disabled={deletingNoteIds.has(n.id)}
                         onClick={async () => {
                           const key = `deleteNote:${n.id}`;
                           if (busyActionsRef.current.has(key)) return;
                           if (!confirm(`确定删除笔记「${n.title}」吗？`)) return;
                           busyActionsRef.current.add(key);
-                          setDeletingNoteId(n.id);
+                          setDeletingNoteIds((prev) => {
+                            const next = new Set(prev);
+                            next.add(n.id);
+                            return next;
+                          });
                           try {
                             await api.deleteNote(n.id);
+                            if (!mountedRef.current) return;
                             await loadAll();
+                            if (!mountedRef.current) return;
                             await refreshSettings();
                             if (mountedRef.current) notify('笔记已删除');
                           } catch (err: unknown) {
@@ -741,7 +763,14 @@ export function AdminPage() {
                             }
                           } finally {
                             busyActionsRef.current.delete(key);
-                            if (mountedRef.current) setDeletingNoteId(null);
+                            if (mountedRef.current) {
+                              setDeletingNoteIds((prev) => {
+                                if (!prev.has(n.id)) return prev;
+                                const next = new Set(prev);
+                                next.delete(n.id);
+                                return next;
+                              });
+                            }
                           }
                         }}
                         className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400"
@@ -772,7 +801,7 @@ export function AdminPage() {
                   type="file"
                   multiple
                   onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-                  className="rounded-xl border border-zinc-200 p-2 text-xs dark:border-zinc-700"
+                  className="w-full min-w-0 rounded-xl border border-zinc-200 p-2 text-xs dark:border-zinc-700"
                 />
                 <input
                   type="text"
@@ -842,16 +871,22 @@ export function AdminPage() {
                     </a>
                     <button
                       type="button"
-                      disabled={deletingResourceId === r.id}
+                      disabled={deletingResourceIds.has(r.id)}
                       onClick={async () => {
                         const key = `deleteResource:${r.id}`;
                         if (busyActionsRef.current.has(key)) return;
                         if (!confirm(`确定删除资料「${r.title}」吗？`)) return;
                         busyActionsRef.current.add(key);
-                        setDeletingResourceId(r.id);
+                        setDeletingResourceIds((prev) => {
+                          const next = new Set(prev);
+                          next.add(r.id);
+                          return next;
+                        });
                         try {
                           await api.deleteResource(r.id);
+                          if (!mountedRef.current) return;
                           await loadAll();
+                          if (!mountedRef.current) return;
                           await refreshSettings();
                           if (mountedRef.current) notify('资料已删除');
                         } catch (err: unknown) {
@@ -860,7 +895,14 @@ export function AdminPage() {
                           }
                         } finally {
                           busyActionsRef.current.delete(key);
-                          if (mountedRef.current) setDeletingResourceId(null);
+                          if (mountedRef.current) {
+                            setDeletingResourceIds((prev) => {
+                              if (!prev.has(r.id)) return prev;
+                              const next = new Set(prev);
+                              next.delete(r.id);
+                              return next;
+                            });
+                          }
                         }
                       }}
                       className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs text-rose-600 disabled:opacity-50 dark:border-rose-900"
@@ -927,7 +969,7 @@ export function AdminPage() {
                   type="file"
                   accept="image/*"
                   onChange={(e) => setGameScreenshot(e.target.files?.[0] || null)}
-                  className="rounded-xl border border-zinc-200 p-1.5 text-xs dark:border-zinc-700"
+                  className="w-full min-w-0 rounded-xl border border-zinc-200 p-1.5 text-xs dark:border-zinc-700"
                 />
               </div>
               <button
@@ -966,16 +1008,22 @@ export function AdminPage() {
                   </div>
                   <button
                     type="button"
-                    disabled={deletingGameId === g.id}
+                    disabled={deletingGameIds.has(g.id)}
                     onClick={async () => {
                       const key = `deleteGame:${g.id}`;
                       if (busyActionsRef.current.has(key)) return;
                       if (!confirm(`确定删除游戏「${g.name}」吗？`)) return;
                       busyActionsRef.current.add(key);
-                      setDeletingGameId(g.id);
+                      setDeletingGameIds((prev) => {
+                        const next = new Set(prev);
+                        next.add(g.id);
+                        return next;
+                      });
                       try {
                         await api.deleteGame(g.id);
+                        if (!mountedRef.current) return;
                         await loadAll();
+                        if (!mountedRef.current) return;
                         await refreshSettings();
                         if (mountedRef.current) notify('已删除该游戏名片');
                       } catch (err: unknown) {
@@ -984,7 +1032,14 @@ export function AdminPage() {
                         }
                       } finally {
                         busyActionsRef.current.delete(key);
-                        if (mountedRef.current) setDeletingGameId(null);
+                        if (mountedRef.current) {
+                          setDeletingGameIds((prev) => {
+                            if (!prev.has(g.id)) return prev;
+                            const next = new Set(prev);
+                            next.delete(g.id);
+                            return next;
+                          });
+                        }
                       }
                     }}
                     className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900"
@@ -1008,14 +1063,14 @@ export function AdminPage() {
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="新分类名称"
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                className="min-w-0 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:w-auto dark:border-zinc-700 dark:bg-zinc-950"
               />
               <input
                 type="text"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="分类简介（可选）"
-                className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                className="min-w-0 w-full flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:w-auto dark:border-zinc-700 dark:bg-zinc-950"
               />
               <button
                 type="submit"
@@ -1028,27 +1083,30 @@ export function AdminPage() {
 
             <div className="pixel-panel divide-y divide-zinc-100 rounded-2xl bg-white dark:divide-zinc-800 dark:bg-zinc-900">
               {categories.map((c) => (
-                <div key={c.id} className="flex items-center justify-between p-4">
-                  <div>
-                    <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{c.name}</div>
-                    <div className="text-xs text-zinc-500">
+                <div key={c.id} className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="break-words text-sm font-bold text-zinc-900 dark:text-zinc-100">{c.name}</div>
+                    <div className="break-words text-xs text-zinc-500">
                       {c.description || '无简介'} · {c.note_count ?? 0} 篇笔记 · {c.resource_count ?? 0} 份资料
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={deletingCategoryId === c.id}
+                    disabled={deletingCategoryIds.has(c.id)}
                     onClick={async () => {
                       const key = `deleteCategory:${c.id}`;
                       if (busyActionsRef.current.has(key)) return;
                       if (!confirm(`确定删除分类「${c.name}」吗？`)) return;
                       busyActionsRef.current.add(key);
-                      setDeletingCategoryId(c.id);
+                      setDeletingCategoryIds((prev) => {
+                        const next = new Set(prev);
+                        next.add(c.id);
+                        return next;
+                      });
                       try {
                         await api.deleteCategory(c.id);
-                        if (mountedRef.current) {
-                          setUploadCatId((prev) => (prev === String(c.id) ? '' : prev));
-                        }
+                        if (!mountedRef.current) return;
+                        setUploadCatId((prev) => (prev === String(c.id) ? '' : prev));
                         await loadAll();
                         if (!mountedRef.current) return;
                         await refreshSettings();
@@ -1059,10 +1117,17 @@ export function AdminPage() {
                         }
                       } finally {
                         busyActionsRef.current.delete(key);
-                        if (mountedRef.current) setDeletingCategoryId(null);
+                        if (mountedRef.current) {
+                          setDeletingCategoryIds((prev) => {
+                            if (!prev.has(c.id)) return prev;
+                            const next = new Set(prev);
+                            next.delete(c.id);
+                            return next;
+                          });
+                        }
                       }
                     }}
-                    className="rounded-lg border border-rose-200 p-2 text-rose-600 disabled:opacity-50 dark:border-rose-900"
+                    className="shrink-0 rounded-lg border border-rose-200 p-2 text-rose-600 disabled:opacity-50 dark:border-rose-900"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1153,12 +1218,12 @@ export function AdminPage() {
                       </div>
                       <button
                         type="button"
-                        disabled={deletingGuestbookId === entry.id}
+                        disabled={deletingGuestbookIds.has(entry.id)}
                         onClick={() => handleDeleteGuestbook(entry)}
                         className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-500 disabled:opacity-60 dark:bg-rose-600 dark:hover:bg-rose-500"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        {deletingGuestbookId === entry.id ? '删除中...' : '删除'}
+                        {deletingGuestbookIds.has(entry.id) ? '删除中...' : '删除'}
                       </button>
                     </div>
                   ))}

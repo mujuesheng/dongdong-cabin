@@ -21,7 +21,23 @@ export function isDialogElementVisible(el: Element): el is HTMLElement {
   ) {
     return false;
   }
-  return el.getClientRects().length > 0;
+  if (el.getClientRects().length === 0) return false;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  let parent: HTMLElement | null = el.parentElement;
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const pStyle = window.getComputedStyle(parent);
+    if (
+      pStyle.display === 'none' ||
+      pStyle.visibility === 'hidden' ||
+      pStyle.visibility === 'collapse' ||
+      Number.parseFloat(pStyle.opacity || '1') <= 0.01
+    ) {
+      return false;
+    }
+    parent = parent.parentElement;
+  }
+  return true;
 }
 
 interface StackingLayer {
@@ -98,6 +114,9 @@ export function isElementTopmostDialog(el: HTMLElement | null): boolean {
   if (!el || typeof document === 'undefined' || typeof window === 'undefined') {
     return true;
   }
+  if (!el.isConnected || !isDialogElementVisible(el)) {
+    return false;
+  }
   const raw = Array.from(document.querySelectorAll(MODAL_OR_DIALOG_SELECTOR)).filter(
     isDialogElementVisible
   );
@@ -112,7 +131,16 @@ export function isElementTopmostDialog(el: HTMLElement | null): boolean {
   const sorted = [...active].sort(compareDialogStackingOrder);
   const topmost = sorted[sorted.length - 1];
   if (!topmost) return true;
-  return topmost === el || el.contains(topmost) || topmost.contains(el);
+  if (topmost === el || topmost.contains(el)) return true;
+  if (
+    el.contains(topmost) &&
+    !el.classList.contains('px-modal') &&
+    topmost.classList.contains('px-modal') &&
+    topmost.parentElement?.closest(MODAL_OR_DIALOG_SELECTOR) === el
+  ) {
+    return true;
+  }
+  return false;
 }
 
 type Listener = () => void;
@@ -292,8 +320,11 @@ export function hasCachedVisibleDialog(options?: {
  */
 export function getFreshVisibleDialogs(includePxModal = false): readonly HTMLElement[] {
   ensureInitialized();
-  if (dirty) {
-    recomputeNow();
+  const pendingRecords = observer ? observer.takeRecords() : [];
+  if (dirty || pendingRecords.length > 0) {
+    if (recomputeNow()) {
+      notifyListeners();
+    }
   }
   return getCachedVisibleDialogs(includePxModal);
 }

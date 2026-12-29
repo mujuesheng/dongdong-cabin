@@ -3326,7 +3326,7 @@ export function FurryLandlordModal({
 
             {/* Floating Toast Notification (In-flow on <sm so it never overlaps rival cards; absolute below 神秘底牌 on sm+) */}
             {toastMsg && (
-              <div className="pointer-events-none z-30 max-w-[90%] truncate whitespace-nowrap border-2 border-amber-300 bg-[#1a110a]/94 px-4 py-1 text-xs font-bold text-amber-100 shadow-[4px_4px_0_0_#070412] max-sm:static max-sm:mx-auto max-sm:mt-1 max-sm:w-fit max-sm:translate-x-0 sm:absolute sm:left-1/2 sm:top-[72px] sm:-translate-x-1/2 [[data-px-fullscreen=true]_&]:sm:top-[82px]">
+              <div className="pointer-events-none z-30 max-w-[90%] truncate whitespace-nowrap border-2 border-amber-300 bg-[#1a110a]/94 px-4 py-1 text-xs font-bold text-amber-100 shadow-[4px_4px_0_0_#070412] max-sm:static max-sm:mx-auto max-sm:mt-1 max-sm:w-fit max-sm:translate-x-0 sm:absolute sm:left-1/2 sm:top-[72px] sm:-translate-x-1/2 [[data-px-fullscreen=true]_&]:sm:top-[82px] [@media(max-height:480px)_and_(min-width:640px)]:top-[46px] [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[11px]">
                 {toastMsg}
               </div>
             )}

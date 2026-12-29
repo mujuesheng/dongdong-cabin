@@ -2616,7 +2616,7 @@ export function FurryTetrisModal({
       aria-modal="true"
       aria-label="霓虹像素俄罗斯方块"
       data-px-theme="arcade"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2635,12 +2635,12 @@ export function FurryTetrisModal({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-4xl text-slate-100 focus:outline-none"
+        className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-4xl text-slate-100 focus:outline-none"
       >
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-4">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="tetris" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
+            <PixelArcadeCartridgeIcon id="tetris" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6" />
             <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               霓虹像素俄罗斯方块
             </h2>
@@ -2713,12 +2713,12 @@ export function FurryTetrisModal({
         </div>
 
         {/* Main 3-Column Arcade Cabinet Body */}
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto p-2 sm:flex-row sm:items-stretch sm:justify-center sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row sm:items-stretch sm:justify-center sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* LEFT PANEL: Hold Piece + Scoreboard + Speed Presets */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 sm:min-h-0 sm:w-[178px] sm:overflow-y-auto sm:pr-0.5 md:w-[214px] [[data-px-fullscreen=true]_&]:lg:w-[244px]">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 sm:min-h-0 sm:w-[178px] sm:overflow-y-auto sm:pr-0.5 md:w-[214px] [[data-px-fullscreen=true]_&]:lg:w-[244px]">
             {/* Hold Slot */}
-            <div className="px-card p-2">
-              <div className="mb-1 flex items-center justify-between text-[11px] font-black">
+            <div className="px-card p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-black [@media(max-height:480px)_and_(min-width:640px)]:mb-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
                 <span className="flex items-center gap-1 text-cyan-200">
                   <Repeat className="h-3.5 w-3.5" />
                   HOLD 暂存
@@ -2734,7 +2734,7 @@ export function FurryTetrisModal({
                   performHold();
                 }}
                 disabled={hud.phase !== 'playing' || !hud.canHold}
-                className="flex h-[46px] w-full items-center justify-center border-2 border-[var(--px-ink)] bg-[#080c1c] transition hover:border-cyan-400 disabled:cursor-default sm:h-[58px]"
+                className="flex h-[46px] w-full items-center justify-center border-2 border-[var(--px-ink)] bg-[#080c1c] transition hover:border-cyan-400 disabled:cursor-default sm:h-[58px] [@media(max-height:480px)_and_(min-width:640px)]:h-[34px]"
                 title="点击或按 C / Shift 暂存当前方块"
                 aria-label="暂存当前方块 (C)"
               >
@@ -2748,40 +2748,40 @@ export function FurryTetrisModal({
             </div>
 
             {/* Live Stats & Best Record */}
-            <div className="px-card p-2">
-              <div className="grid grid-cols-2 gap-1.5">
-                <div className="col-span-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-[var(--px-muted)]">
+            <div className="px-card p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
+              <div className="grid grid-cols-2 gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
+                <div className="col-span-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
+                  <div className="flex items-center justify-between text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">
                     <span>SCORE 当前得分</span>
                     <span className="font-mono text-amber-300">最高 {bestRecord.bestScore}</span>
                   </div>
-                  <div className="font-mono text-xl font-black tracking-tight text-white">
+                  <div className="font-mono text-xl [@media(max-height:480px)_and_(min-width:640px)]:text-base [@media(max-height:480px)_and_(min-width:640px)]:leading-tight font-black tracking-tight text-white">
                     {hud.score.toLocaleString()}
                   </div>
                 </div>
 
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <div className="text-[10px] font-bold text-[var(--px-muted)]">LINES 消行</div>
-                  <div className="font-mono text-base font-black text-emerald-300">{hud.lines}</div>
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
+                  <div className="text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">LINES 消行</div>
+                  <div className="font-mono text-base [@media(max-height:480px)_and_(min-width:640px)]:text-sm [@media(max-height:480px)_and_(min-width:640px)]:leading-tight font-black text-emerald-300">{hud.lines}</div>
                 </div>
 
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <div className="text-[10px] font-bold text-[var(--px-muted)]">LEVEL 等级</div>
-                  <div className="font-mono text-base font-black text-fuchsia-300">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
+                  <div className="text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">LEVEL 等级</div>
+                  <div className="font-mono text-base [@media(max-height:480px)_and_(min-width:640px)]:text-sm [@media(max-height:480px)_and_(min-width:640px)]:leading-tight font-black text-fuchsia-300">
                     Lv.{hud.level}
                   </div>
                 </div>
               </div>
 
               {/* Next Level Progress Bar */}
-              <div className="mt-1.5">
-                <div className="flex items-center justify-between text-[10px] font-bold text-[var(--px-muted)]">
+              <div className="mt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mt-1">
+                <div className="flex items-center justify-between text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">
                   <span>升级进度 (每10行)</span>
                   <span className="font-mono text-cyan-200">
                     {hud.level >= MAX_LEVEL ? 'MAX Lv.15' : `${linesIntoLevel}/10`}
                   </span>
                 </div>
-                <div className="px-bar mt-1 h-2">
+                <div className="px-bar mt-1 h-2 [@media(max-height:480px)_and_(min-width:640px)]:mt-0.5 [@media(max-height:480px)_and_(min-width:640px)]:h-1.5">
                   <div
                     className="px-bar-fill bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-300 transition-all duration-150"
                     style={{ width: `${levelProgressPct}%` }}
@@ -2790,9 +2790,9 @@ export function FurryTetrisModal({
               </div>
 
               {/* Combo & Back-to-Back Badges */}
-              <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-bold">
+              <div className="mt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mt-1 flex items-center justify-between gap-1 text-[10px] font-bold">
                 <span
-                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:px-1 [@media(max-height:480px)_and_(min-width:640px)]:py-0 ${
                     hud.combo >= 2
                       ? 'border-pink-400 bg-pink-950/70 text-pink-200'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
@@ -2802,7 +2802,7 @@ export function FurryTetrisModal({
                   {hud.combo >= 2 ? `${hud.combo} 连消!` : '连消 ×0'}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:px-1 [@media(max-height:480px)_and_(min-width:640px)]:py-0 ${
                     hud.backToBack
                       ? 'border-amber-300 bg-amber-950/70 text-amber-200'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
@@ -2814,7 +2814,7 @@ export function FurryTetrisModal({
               </div>
 
               {/* Personal Best Strip */}
-              <div className="mt-1.5 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-1 text-[10px] text-[var(--px-muted)]">
+              <div className="mt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mt-1 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-1 [@media(max-height:480px)_and_(min-width:640px)]:pt-0.5 text-[10px] text-[var(--px-muted)]">
                 <span className="inline-flex items-center gap-1 text-amber-300/90 font-bold">
                   <Trophy className="h-3 w-3" />
                   历史最佳
@@ -2826,8 +2826,8 @@ export function FurryTetrisModal({
             </div>
 
             {/* Starting Speed Selector */}
-            <div className="px-card p-2">
-              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300 [@media(max-height:480px)_and_(min-width:640px)]:mb-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
                 <span className="inline-flex items-center gap-1">
                   <PixelUiIcon name="play" size={12} />
                   <span>起始速度档位</span>
@@ -2845,16 +2845,16 @@ export function FurryTetrisModal({
                         if (e.detail > 0) e.currentTarget.blur();
                         selectStartLevel(preset.level);
                       }}
-                      className={`border-2 px-1 py-1 text-center transition ${
+                      className={`border-2 px-1 py-1 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 text-center transition ${
                         selected
                           ? 'border-cyan-300 bg-cyan-950/75 text-white'
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400 hover:border-slate-500 hover:text-slate-200'
                       }`}
                     >
-                      <div className="flex justify-center">
+                      <div className="flex justify-center [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                         <PixelUiIcon name={preset.icon} size={13} />
                       </div>
-                      <div className="mt-0.5 text-[10px] font-bold leading-tight">
+                      <div className="mt-0.5 [@media(max-height:480px)_and_(min-width:640px)]:mt-0 text-[10px] font-bold leading-tight">
                         {preset.shortLabel}
                       </div>
                     </button>
@@ -3269,10 +3269,10 @@ export function FurryTetrisModal({
           </div>
 
           {/* RIGHT PANEL: Next 3 Pieces + Rewards + Touch/Click Controls */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 sm:min-h-0 sm:w-[180px] sm:overflow-y-auto sm:pr-0.5 md:w-[218px] [[data-px-fullscreen=true]_&]:lg:w-[248px]">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 sm:min-h-0 sm:w-[180px] sm:overflow-y-auto sm:pr-0.5 md:w-[218px] [[data-px-fullscreen=true]_&]:lg:w-[248px]">
             {/* Next 3 Preview */}
-            <div className="px-card p-2">
-              <div className="mb-1 flex items-center justify-between text-[11px] font-black">
+            <div className="px-card p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-black [@media(max-height:480px)_and_(min-width:640px)]:mb-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
                 <span className="inline-flex items-center gap-1 text-fuchsia-200">
                   <PixelUiIcon name="fortune" size={13} />
                   <span>NEXT 下3块预览</span>
@@ -3285,8 +3285,8 @@ export function FurryTetrisModal({
                     key={idx}
                     className={`flex items-center justify-between border-2 px-2 ${
                       idx === 0
-                        ? 'h-[50px] border-cyan-400 bg-[#080d1f]'
-                        : 'h-[38px] border-[var(--px-ink)] bg-[#080c1a]'
+                        ? 'h-[50px] [@media(max-height:480px)_and_(min-width:640px)]:h-[38px] border-cyan-400 bg-[#080d1f]'
+                        : 'h-[38px] [@media(max-height:480px)_and_(min-width:640px)]:h-[28px] border-[var(--px-ink)] bg-[#080c1a]'
                     }`}
                   >
                     <span
@@ -3305,8 +3305,8 @@ export function FurryTetrisModal({
             </div>
 
             {/* Honey Coin Rules Card */}
-            <div className="px-card p-2 text-[10px]">
-              <div className="mb-1 flex items-center justify-between font-black text-amber-200">
+            <div className="px-card p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 text-[10px]">
+              <div className="mb-1 [@media(max-height:480px)_and_(min-width:640px)]:mb-0.5 flex items-center justify-between font-black text-amber-200">
                 <span className="inline-flex items-center gap-1">
                   <PixelUiIcon name="honey" size={13} />
                   <span>蜜罐币直通规则</span>
@@ -3342,7 +3342,7 @@ export function FurryTetrisModal({
             </div>
 
             {/* Desktop Clean 1-Line Keyboard Hint */}
-            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
+            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-[10px] text-slate-300 md:flex [@media(pointer:coarse)]:hidden">
               <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>AD移 · W转 · C存</span>
@@ -3519,7 +3519,7 @@ export function FurryTetrisModal({
         </div>
 
         {/* Footer Controls Legend */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)] [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]">
           <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">A/D/←/→</strong> 移动 ·{' '}
             <strong className="text-cyan-300">W/↑/X</strong> 顺转 ·{' '}
@@ -3541,7 +3541,7 @@ export function FurryTetrisModal({
                 if (e.detail > 0) e.currentTarget.blur();
                 setShowTouchPad((prev) => !prev);
               }}
-              className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+              className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex [@media(max-height:480px)]:!min-h-[22px]"
               title="显示或隐藏屏幕触控按键"
             >
               {showTouchPad ? '隐藏触控键' : '触控按键'}

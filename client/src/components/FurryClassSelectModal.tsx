@@ -431,12 +431,12 @@ export function FurryClassSelectModal({
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"
       data-px-theme="dungeon"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 max-md:items-start"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#07060d]/92 max-md:items-start [@media(max-height:540px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:540px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:540px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:540px)]:pl-[max(0.25rem,var(--safe-left))]"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="px-modal my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden outline-none max-md:my-0 max-md:max-h-[94dvh] [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
+        className="px-modal my-auto flex max-h-full w-full max-w-6xl flex-col overflow-hidden outline-none max-md:my-0"
       >
         {/* Dungeon Tavern Stone Header */}
         <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-4 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
@@ -967,8 +967,8 @@ export function FurryClassSelectModal({
         </div>
 
         {/* Sticky Compact Bottom Mode Selector & Primary Start Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
-          <div className="no-scrollbar flex min-w-0 flex-wrap items-center gap-1.5 py-0.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:overflow-x-auto">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1">
+          <div className="no-scrollbar flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-0.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:gap-1 [@media(max-height:540px)]:overflow-x-auto [@media(max-height:540px)]:[&>.px-btn]:!px-1.5 [@media(max-height:540px)]:[&>.px-btn]:!text-[10px]">
             <button
               type="button"
               onClick={handleRandomClass}
@@ -1055,7 +1055,7 @@ export function FurryClassSelectModal({
             )}
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 [@media(max-height:540px)]:gap-1">
             {savedRunSummary && onContinueRun && (
               <button
                 type="button"
@@ -1063,7 +1063,7 @@ export function FurryClassSelectModal({
                   soundEngine.playSecretUnlock();
                   onContinueRun();
                 }}
-                className="px-btn shrink-0 !text-emerald-200 sm:px-3.5 sm:text-xs"
+                className="px-btn shrink-0 !text-emerald-200 sm:px-3.5 sm:text-xs [@media(max-height:540px)]:!px-2 [@media(max-height:540px)]:!text-[10.5px]"
               >
                 <PixelUiIcon name="play" size={14} />
                 <span>继续 ({savedRunSummary.floorLabel})</span>
@@ -1076,7 +1076,7 @@ export function FurryClassSelectModal({
                 soundEngine.playSecretUnlock();
                 onStartRun(selected, selectedBindings);
               }}
-              className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs sm:px-4 sm:text-sm [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
+              className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs sm:px-4 sm:text-sm [@media(max-height:540px)]:!px-2.5 [@media(max-height:540px)]:!py-1 [@media(max-height:540px)]:!text-[11px]"
             >
               <PixelUiIcon name="sword" size={16} />
               <span>

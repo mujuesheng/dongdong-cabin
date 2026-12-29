@@ -1037,6 +1037,7 @@ class GamepadEngine {
 
   private tick = (now: number) => {
     this.rafId = null;
+    const overlayBefore = isUiOverlayActive();
 
     const isVisible =
       typeof document === 'undefined' || document.visibilityState === 'visible';
@@ -1073,6 +1074,9 @@ class GamepadEngine {
     }
 
     const snap = this.pollGamepad(now);
+    if (overlayBefore && this.synthStarted && this.directInputConsumerCount === 0) {
+      this.suppressCurrentlyPressedRawButtons(readNativeGamepad());
+    }
     const listeners = Array.from(this.frameListeners);
     for (const cb of listeners) {
       if (this.frameListeners.has(cb)) {

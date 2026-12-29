@@ -738,10 +738,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      try {
+        document.body.appendChild(anchor);
+        anchor.click();
+      } finally {
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
 
       soundEngine.playSecretUnlock();
       setExportNotice(

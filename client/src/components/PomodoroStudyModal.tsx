@@ -20,6 +20,7 @@ import {
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { getActiveSlotId, type SaveSlotId } from '../lib/saveSlotManager';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -1438,54 +1439,17 @@ export function PomodoroStudyModal({
     onClose();
   }, [onClose]);
 
-  // Guarded Fullscreen-First ESC key handling (topmost effective-z dialog guard, IME & editable inputs)
+  // Guarded Fullscreen-First ESC key handling (topmost stacking-context dialog guard, IME & editable inputs)
   useEffect(() => {
     if (!open) return;
 
-    const getEffectiveZ = (el: HTMLElement): number => {
-      let cur: HTMLElement | null = el;
-      let outerZ = 0;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-        if (Number.isFinite(z)) outerZ = z;
-        cur = cur.parentElement;
-      }
-      return outerZ;
-    };
-
-    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
-      if (!ownDialog) return true;
-      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-        (el) => {
-          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-            return false;
-          }
-          const style = window.getComputedStyle(el);
-          return (
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-          );
-        }
-      );
-      if (dialogs.length <= 1) return true;
-      let topDialog = dialogs[0];
-      let topZ = getEffectiveZ(topDialog);
-      for (let i = 1; i < dialogs.length; i += 1) {
-        const z = getEffectiveZ(dialogs[i]);
-        if (z >= topZ) {
-          topZ = z;
-          topDialog = dialogs[i];
-        }
-      }
-      return topDialog === ownDialog || ownDialog.contains(topDialog);
-    };
+    let resizeRafId: number | null = null;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (!isTopmostDialog(ownDialog)) return;
+      if (!isElementTopmostDialog(ownDialog)) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -1517,10 +1481,20 @@ export function PomodoroStudyModal({
         e.preventDefault();
         e.stopPropagation();
         modalRef.current.removeAttribute('data-px-fullscreen');
+        const parentWrapper = modalRef.current.parentElement;
+        if (parentWrapper?.hasAttribute('data-px-fullscreen-backdrop')) {
+          parentWrapper.removeAttribute('data-px-fullscreen-backdrop');
+        }
         const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
-        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        if (resizeRafId !== null) {
+          window.cancelAnimationFrame(resizeRafId);
+        }
+        resizeRafId = window.requestAnimationFrame(() => {
+          resizeRafId = null;
+          window.dispatchEvent(new Event('resize'));
+        });
         return;
       }
 
@@ -1529,7 +1503,13 @@ export function PomodoroStudyModal({
       handleClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId);
+        resizeRafId = null;
+      }
+    };
   }, [open, handleClose]);
 
   // Cozy Pixel Study Desk Companion Canvas (340 x 168, Crisp Pixel Art)
@@ -2190,7 +2170,7 @@ export function PomodoroStudyModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-[940px]"
+        className="px-modal max-h-full w-full max-w-[940px]"
       >
         {/* Single-line Cozy Oak Library Header */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">

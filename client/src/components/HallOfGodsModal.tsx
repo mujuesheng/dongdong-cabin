@@ -476,16 +476,16 @@ export function HallOfGodsModal({
           handleClose();
         }
       }}
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#120d08]/72"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#120d08]/72 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="px-modal my-auto flex max-h-[96%] w-full max-w-6xl flex-col overflow-hidden outline-none"
+        className="px-modal my-auto flex max-h-[96%] w-full max-w-6xl flex-col overflow-hidden outline-none [@media(max-height:480px)]:max-h-full"
       >
         {/* Strictly Single-Line Warm-Oak Header */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_0_0_1px_var(--px-accent)]">
               <PixelUiIcon name="crown" size={16} />
@@ -524,7 +524,7 @@ export function HallOfGodsModal({
           {/* Single Scrollable Body: Progress + Class/Binding/Filter Controls + 24 Boss Cards Grid */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {/* Mobile-Only Compact Summary + Collapsible Filter Drawer Toggle */}
-            <div className="flex items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F1EADC] px-2.5 py-1.5 sm:hidden">
+            <div className="flex items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F1EADC] px-2.5 py-1.5 sm:hidden [@media(max-height:480px)]:flex [@media(max-height:480px)]:py-1">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-[11px]">
                 <span className="inline-flex shrink-0 items-center gap-1 border border-[#1E6B52]/40 bg-[#EAF4EF] px-1.5 py-0.5 font-semibold text-[#1E6B52]">
                   <PixelUiIcon name={CLASS_ICON_MAP[selectedClass]} size={11} />
@@ -560,7 +560,7 @@ export function HallOfGodsModal({
               </button>
             </div>
 
-            <div className={mobileFiltersOpen ? 'block' : 'hidden sm:block'}>
+            <div className={mobileFiltersOpen ? 'block' : 'hidden sm:block [@media(max-height:480px)]:hidden'}>
             {/* Conquest Progress Overview Strip */}
             <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-6">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -769,12 +769,15 @@ export function HallOfGodsModal({
               )}
             </div>
 
+          </div>
+            </div>
+
             {/* Row 3: Stage Filter Tabs (Left) + Compact Medal Filter Pills (Right) */}
-            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#DFD6C5] pt-1.5">
+            <div className="no-scrollbar flex flex-wrap items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F8F3E8] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-6 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
               <div
                 role="tablist"
                 aria-label="生态大层筛选"
-                className="flex flex-wrap items-center gap-1"
+                className="flex flex-wrap items-center gap-1 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap"
               >
                 {stageTabs.map((tab, idx) => {
                   const active = stageFilter === tab.id;
@@ -810,22 +813,22 @@ export function HallOfGodsModal({
                         soundEngine.playClick();
                         setStageFilter(tab.id);
                       }}
-                      className={`shrink-0 cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      className={`shrink-0 cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] ${
                         active
                           ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
                           : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
                       }`}
                     >
                       <span>{tab.label}</span>
-                      <span className="ml-1 font-mono text-[11px] opacity-80">({tab.count})</span>
+                      <span className="ml-1 font-mono text-[11px] opacity-80 [@media(max-height:480px)]:text-[10.5px]">({tab.count})</span>
                     </button>
                   );
                 })}
               </div>
 
               {/* Compact Conquest / Medal Filter Pills */}
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-[11px] font-semibold text-[#6B6052]">筛选:</span>
+              <div className="flex flex-wrap items-center gap-1 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap">
+                <span className="shrink-0 text-[11px] font-semibold text-[#6B6052] [@media(max-height:480px)]:text-[10.5px]">筛选:</span>
                 {medalPills.map((pill) => {
                   const active = medalFilter === pill.id;
                   return (
@@ -837,24 +840,22 @@ export function HallOfGodsModal({
                         soundEngine.playClick();
                         setMedalFilter(pill.id);
                       }}
-                      className={`shrink-0 cursor-pointer border px-2 py-1 text-[11px] font-semibold transition ${
+                      className={`shrink-0 cursor-pointer border px-2 py-1 text-[11px] font-semibold transition [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] ${
                         active
                           ? pill.accentClass
                           : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]'
                       }`}
                     >
                       <span>{pill.label}</span>
-                      <span className="ml-1 font-mono text-[11px] opacity-85">{pill.count}</span>
+                      <span className="ml-1 font-mono text-[11px] opacity-85 [@media(max-height:480px)]:text-[10.5px]">{pill.count}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
-          </div>
-            </div>
 
             {/* 24 Boss Statue Cards Grid */}
-            <div className="p-2.5 sm:p-3.5 [[data-px-fullscreen=true]_&]:p-5">
+            <div className="p-2.5 sm:p-3.5 [[data-px-fullscreen=true]_&]:p-5 [@media(max-height:480px)]:p-2">
             {filteredBiomes.length === 0 ? (
               <div className="mx-auto my-8 flex max-w-md flex-col items-center gap-2.5 border border-dashed border-[#C8BEA9] bg-[#FFFDF8] p-6 text-center">
                 <PixelUiIcon name="crown" size={28} />
@@ -879,7 +880,7 @@ export function HallOfGodsModal({
             ) : (
               <div
                 ref={gridRef}
-                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:xl:grid-cols-4 [[data-px-fullscreen=true]_&]:2xl:grid-cols-5"
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:xl:grid-cols-4 [[data-px-fullscreen=true]_&]:2xl:grid-cols-5 [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-2"
               >
                 {filteredBiomes.map((biome) => {
                   const repBoss = biome.bossPool[0];
@@ -916,7 +917,7 @@ export function HallOfGodsModal({
                         }
                       }}
                       onDoubleClick={() => launchBossDuel(biome.id)}
-                      className={`relative flex cursor-pointer flex-col justify-between gap-2.5 border p-3 transition ${cardBorderClass} ${
+                      className={`relative flex cursor-pointer flex-col justify-between gap-2.5 border p-3 transition [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-2 ${cardBorderClass} ${
                         isSelected
                           ? 'ring-2 ring-[#1E6B52] ring-offset-1 ring-offset-[#F8F3E8]'
                           : 'hover:border-[#8C5A14]'
@@ -933,7 +934,7 @@ export function HallOfGodsModal({
                             setSelectedBiomeId(biome.id);
                           }
                         }}
-                        className="block w-full cursor-pointer space-y-2 text-left focus-visible:outline-2 focus-visible:outline-amber-400 focus-visible:outline-offset-2"
+                        className="block w-full cursor-pointer space-y-2 text-left focus-visible:outline-2 focus-visible:outline-amber-400 focus-visible:outline-offset-2 [@media(max-height:480px)]:space-y-1"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -1054,13 +1055,13 @@ export function HallOfGodsModal({
                         </div>
 
                         {/* Counterplay Guide Box */}
-                        <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-2.5 py-1.5 text-[11px] leading-relaxed text-[#1F1B16]">
+                        <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-2.5 py-1.5 text-[11px] leading-relaxed text-[#1F1B16] [@media(max-height:480px)]:line-clamp-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
                           <span className="mr-1 font-semibold text-[#8C5A14]">破招提示:</span>
                           <span>{tip}</span>
                         </div>
 
                         {/* Compact Boss Tactical Intel Strip */}
-                        <div className="space-y-1 border border-[#DFD6C5] bg-[#F1EADC] px-2.5 py-1.5 text-[11px]">
+                        <div className="space-y-1 border border-[#DFD6C5] bg-[#F1EADC] px-2.5 py-1.5 text-[11px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
                           <div className="flex flex-wrap items-center justify-between gap-1">
                             <span className="inline-flex items-center gap-1 font-semibold text-[#1F1B16]">
                               <PixelUiIcon name="warning" size={11} />
@@ -1082,11 +1083,11 @@ export function HallOfGodsModal({
                               </span>
                             </div>
                           </div>
-                          <div className="leading-snug text-[#B83B3B]">
+                          <div className="leading-snug text-[#B83B3B] [@media(max-height:480px)]:hidden">
                             <span className="mr-1 font-semibold">预警:</span>
                             <span>{intel.signatureWarning}</span>
                           </div>
-                          <div className="flex items-center gap-1 leading-snug text-[#1E6B52]">
+                          <div className="flex items-center gap-1 leading-snug text-[#1E6B52] [@media(max-height:480px)]:hidden">
                             <span className="shrink-0 font-semibold">克制建议:</span>
                             <span className="truncate font-medium">{intel.recommendedCounter}</span>
                           </div>
@@ -1101,7 +1102,7 @@ export function HallOfGodsModal({
                           setSelectedBiomeId(biome.id);
                           launchBossDuel(biome.id);
                         }}
-                        className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 border py-1.5 text-xs font-semibold transition ${
+                        className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 border py-1.5 text-xs font-semibold transition [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px] ${
                           bindingRules.isRadiant
                             ? 'border-[#B83B3B] bg-[#B83B3B] text-[#FAF6EE] hover:bg-[#992E2E]'
                             : isRadiantCleared
@@ -1138,7 +1139,7 @@ export function HallOfGodsModal({
           </div>
 
           {/* Compact Bottom Ergonomics Bar: Selected Boss + Keyboard Shortcuts + Quick Launch */}
-          <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[#C7B79C] bg-[#E9DFCA] px-3 py-1.5 sm:px-4">
+          <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[#C7B79C] bg-[#E9DFCA] px-3 py-1.5 sm:px-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
             <div className="hidden min-w-0 items-center gap-2 text-[11px] font-medium text-[#5C5346] md:flex [@media(pointer:coarse)]:hidden">
               <PixelUiIcon name="keyboard" size={13} />
               <span className="truncate">

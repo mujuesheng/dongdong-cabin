@@ -3084,7 +3084,7 @@ export function FurryPixelRacerModal({
       aria-modal="true"
       aria-label="福瑞像素赛车"
       data-px-theme="arcade"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3104,12 +3104,12 @@ export function FurryPixelRacerModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Header Bar */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 [@media(max-height:480px)]:py-0.5 sm:gap-2 sm:px-3">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="racer" size={24} className="!h-7 !w-7 shrink-0" />
+            <PixelArcadeCartridgeIcon id="racer" size={24} className="!h-7 !w-7 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6 shrink-0" />
             <h2 className="truncate text-sm font-black tracking-wide text-cyan-200 sm:text-base">
               霓虹星穹像素赛车
             </h2>
@@ -3192,7 +3192,7 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* 3 Progressive Tracks Selector Strip */}
-        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 sm:gap-1.5 sm:px-3">
+        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 [@media(max-height:480px)]:py-0.5 sm:gap-1.5 sm:px-3">
           {TRACK_ORDER.map((tid) => {
             const t = TRACK_CONFIGS[tid];
             const active = hud.trackId === tid;
@@ -3207,7 +3207,7 @@ export function FurryPixelRacerModal({
                   e.currentTarget.blur();
                   selectTrack(tid);
                 }}
-                className={`flex min-w-0 items-center justify-between border-2 px-1.5 py-1 text-left transition sm:px-2.5 ${
+                className={`flex min-w-0 items-center justify-between border-2 px-1.5 py-1 text-left transition sm:px-2.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 ${
                   active
                     ? 'border-cyan-400 bg-cyan-950/75 text-white'
                     : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-slate-300 hover:border-slate-400'
@@ -3228,7 +3228,7 @@ export function FurryPixelRacerModal({
                 </div>
                 <div className="ml-1.5 hidden shrink-0 flex-col items-end sm:flex">
                   {active && (
-                    <span className="border border-[var(--px-ink)] bg-cyan-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+                    <span className="border border-[var(--px-ink)] bg-cyan-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 [@media(max-height:480px)]:hidden">
                       已选
                     </span>
                   )}
@@ -3244,9 +3244,9 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:grid sm:grid-cols-[minmax(0,1fr)_220px] sm:grid-rows-[minmax(0,1fr)] sm:items-stretch sm:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:grid sm:grid-cols-[minmax(0,1fr)_220px] sm:grid-rows-[minmax(0,1fr)] sm:items-stretch sm:overflow-hidden">
           {/* Left Canvas Stage + Compact On-Screen Controls */}
-          <div className="flex min-w-0 shrink-0 flex-col items-stretch gap-1.5 sm:h-full sm:min-h-0 sm:flex-1 sm:shrink sm:justify-center">
+          <div className="flex min-w-0 shrink-0 flex-col items-stretch gap-1.5 [@media(max-height:480px)]:gap-1 sm:h-full sm:min-h-0 sm:flex-1 sm:shrink sm:justify-center">
             <div
               className={`relative flex w-full flex-1 items-center justify-center overflow-hidden sm:min-h-0 ${
                 hud.phase !== 'playing' ? 'min-h-[260px]' : 'min-h-[200px]'
@@ -3271,13 +3271,13 @@ export function FurryPixelRacerModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-2 text-center">
+                <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 text-center">
                   <div className="my-auto flex w-full max-w-md flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="racer" size={26} className="mb-0.5" />
-                  <h3 className="text-base font-black text-cyan-200 sm:text-lg">
+                  <PixelArcadeCartridgeIcon id="racer" size={26} className="mb-0.5 [@media(max-height:480px)]:hidden" />
+                  <h3 className="text-base font-black text-cyan-200 sm:text-lg [@media(max-height:480px)]:text-sm [@media(max-height:480px)]:leading-tight">
                     霓虹星穹像素赛车
                   </h3>
-                  <p className="mt-0.5 max-w-md text-[11px] leading-snug text-slate-200">
+                  <p className="mt-0.5 max-w-md text-[11px] leading-snug text-slate-200 [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight">
                     当前赛道：
                     <strong className="inline-flex items-center gap-1 align-bottom text-amber-300">
                       <PixelUiIcon name={cfg.icon} size={12} />
@@ -3293,8 +3293,8 @@ export function FurryPixelRacerModal({
                       <strong className="text-orange-300">长按氮气</strong> 启动冲刺！
                     </span>
                   </p>
-                  <div className="mt-1.5 hidden w-full max-w-md grid-cols-3 gap-1.5 text-[10px] sm:grid">
-                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1">
+                  <div className="mt-1.5 hidden w-full max-w-md grid-cols-3 gap-1.5 text-[10px] sm:grid [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:gap-1">
+                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 [@media(max-height:480px)]:py-0.5">
                       <div className="flex items-center justify-center gap-1 font-black text-amber-200">
                         <PixelUiIcon name="honey" size={11} />
                         <span>蜜罐币</span>
@@ -3304,14 +3304,14 @@ export function FurryPixelRacerModal({
                         <PixelUiIcon name="honey" size={10} />
                       </div>
                     </div>
-                    <div className="border-2 border-cyan-400/60 bg-[var(--px-bg-2)] px-1.5 py-1">
+                    <div className="border-2 border-cyan-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 [@media(max-height:480px)]:py-0.5">
                       <div className="flex items-center justify-center gap-1 font-black text-cyan-200">
                         <PixelUiIcon name="firework" size={11} />
                         <span>极速超车</span>
                       </div>
                       <div className="text-slate-300">连击 +100~500 分</div>
                     </div>
-                    <div className="border-2 border-fuchsia-400/60 bg-[var(--px-bg-2)] px-1.5 py-1">
+                    <div className="border-2 border-fuchsia-400/60 bg-[var(--px-bg-2)] px-1.5 py-1 [@media(max-height:480px)]:py-0.5">
                       <div className="flex items-center justify-center gap-1 font-black text-fuchsia-200">
                         <PixelUiIcon name="trophy" size={11} />
                         <span>冲线评级</span>
@@ -3322,7 +3322,7 @@ export function FurryPixelRacerModal({
                   <button
                     type="button"
                     onClick={() => startRace()}
-                    className="px-btn px-btn-accent mt-2 px-5 py-1.5 text-xs sm:text-sm"
+                    className="px-btn px-btn-accent mt-2 px-5 py-1.5 text-xs sm:text-sm [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:!min-h-[30px] [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>
@@ -3381,16 +3381,16 @@ export function FurryPixelRacerModal({
 
               {/* Finished Checkered Celebration Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#0e0b24]/94 px-4 py-3 text-center">
+                <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#0e0b24]/94 px-4 py-3 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 text-center">
                   <div className="my-auto flex w-full max-w-md flex-col items-center">
-                  <div className="mb-1.5 flex items-center justify-center gap-3">
+                  <div className="mb-1.5 [@media(max-height:480px)]:mb-1 flex items-center justify-center gap-3 [@media(max-height:480px)]:gap-2">
                     <div
-                      className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${finishRankStyle.badgeClass}`}
+                      className={`flex h-16 w-16 [@media(max-height:480px)]:h-11 [@media(max-height:480px)]:w-11 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${finishRankStyle.badgeClass}`}
                     >
                       <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
                         RANK
                       </span>
-                      <span className="font-mono text-3xl font-black leading-none">
+                      <span className="font-mono text-3xl [@media(max-height:480px)]:text-xl font-black leading-none">
                         {hud.finalRank}
                       </span>
                     </div>
@@ -3406,12 +3406,12 @@ export function FurryPixelRacerModal({
                           </span>
                         )}
                       </div>
-                      <h3 className="mt-1 font-mono text-2xl font-black leading-none text-white">
+                      <h3 className="mt-1 font-mono text-2xl [@media(max-height:480px)]:text-xl font-black leading-none text-white">
                         {formatRaceTime(hud.elapsedSec)}
                       </h3>
                     </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
+                  <div className="mt-2 [@media(max-height:480px)]:mt-1 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
                     <span className="inline-flex items-center gap-1">
                       <PixelUiIcon name="star" size={12} />
                       <span>得分</span>
@@ -3430,11 +3430,11 @@ export function FurryPixelRacerModal({
                     </span>
                   </div>
                   {hud.creditFailed ? (
-                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3.5 py-1.5 text-xs text-rose-200">
+                    <div className="px-plate mt-2 [@media(max-height:480px)]:mt-1 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3.5 py-1.5 [@media(max-height:480px)]:py-0.5 text-xs text-rose-200">
                       <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
                     </div>
                   ) : (
-                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3.5 py-1.5 text-xs text-amber-200">
+                    <div className="px-plate mt-2 [@media(max-height:480px)]:mt-1 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3.5 py-1.5 [@media(max-height:480px)]:py-0.5 text-xs text-amber-200">
                       <PixelUiIcon name="honey" size={14} />
                       <span>完赛奖励 +{hud.totalCoinsEarned} 蜜罐币</span>
                       {!hud.afkNoInputPenalty && (
@@ -3451,11 +3451,11 @@ export function FurryPixelRacerModal({
                       自动巡航全程未操作，本局不发放蜜罐币且不计入赛道纪录
                     </p>
                   )}
-                  <div className="mt-3 flex gap-2.5">
+                  <div className="mt-3 [@media(max-height:480px)]:mt-1.5 flex gap-2.5">
                     <button
                       type="button"
                       onClick={() => startRace()}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
+                      className="px-btn px-btn-accent px-5 py-2 [@media(max-height:480px)]:!min-h-[30px] [@media(max-height:480px)]:py-1 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>
@@ -3466,7 +3466,7 @@ export function FurryPixelRacerModal({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-btn px-4 py-2 text-xs"
+                      className="px-btn px-4 py-2 [@media(max-height:480px)]:!min-h-[30px] [@media(max-height:480px)]:py-1 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>
@@ -3477,7 +3477,7 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Compact On-Screen Touch/Click Controls + Callout Strip */}
-            <div className="mx-auto flex w-full max-w-[640px] shrink-0 flex-col gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-2.5 sm:py-1 [[data-px-fullscreen=true]_&]:max-w-none">
+            <div className="mx-auto flex w-full max-w-[640px] shrink-0 flex-col gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-2.5 sm:py-1 [@media(max-height:480px)]:py-0.5 [[data-px-fullscreen=true]_&]:max-w-none">
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 truncate text-xs font-bold text-cyan-200">
                   {hud.lastCallout}
@@ -3698,7 +3698,7 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* Footer Strip */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-0.5 text-[10px] text-[var(--px-muted)]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-0.5 text-[10px] text-[var(--px-muted)] [@media(max-height:480px)]:hidden">
           <span className="min-w-0 truncate">
             <span className="md:hidden [@media(pointer:coarse)]:inline">触控左/右过弯 · 刹车控速 · 长按氮气冲刺</span>
             <span className="hidden md:inline [@media(pointer:coarse)]:hidden">

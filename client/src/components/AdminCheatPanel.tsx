@@ -313,7 +313,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     flash('已拉满萌宠亲密度并催熟农场全 6 块菜地！');
   };
 
-  const toggleMysteryClear = (id: keyof typeof clears, nextVal: boolean) => {
+  const setMysteryClearFlag = (id: keyof typeof clears, nextVal: boolean) => {
     if (id === 'manor') {
       const s = loadSnowstormManorSave();
       saveSnowstormManorSave({ ...s, cleared: nextVal });
@@ -333,6 +333,10 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       const s = loadAnomalyTrainSave();
       saveAnomalyTrainSave({ ...s, clearedTrueEnding: nextVal });
     }
+  };
+
+  const toggleMysteryClear = (id: keyof typeof clears, nextVal: boolean) => {
+    setMysteryClearFlag(id, nextVal);
     soundEngine.playClick();
     refreshAll();
     flash(`副本状态已切换为：${nextVal ? '已净化' : '未净化'}`);
@@ -340,8 +344,9 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
 
   const handleSetAllMysteries = (nextVal: boolean) => {
     (['manor', 'lighthouse', 'maple', 'zoo', 'ship', 'train'] as const).forEach((k) => {
-      toggleMysteryClear(k, nextVal);
+      setMysteryClearFlag(k, nextVal);
     });
+    refreshAll();
     soundEngine.playSecretUnlock();
     flash(nextVal ? '全部 6 大副本已设为【已净化】状态！' : '全部 6 大副本已重置为【未净化】状态！');
   };

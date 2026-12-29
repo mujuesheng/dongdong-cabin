@@ -33,6 +33,23 @@ function isFocusableDomElement(el: unknown): el is FocusableDomElement {
   return el instanceof HTMLElement || el instanceof SVGElement;
 }
 
+function hasHiddenAncestor(el: Element): boolean {
+  let parent: Element | null = el.parentElement;
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const pStyle = window.getComputedStyle(parent);
+    if (
+      pStyle.display === 'none' ||
+      pStyle.visibility === 'hidden' ||
+      pStyle.visibility === 'collapse' ||
+      Number.parseFloat(pStyle.opacity || '1') <= 0.01
+    ) {
+      return true;
+    }
+    parent = parent.parentElement;
+  }
+  return false;
+}
+
 function getFocusableElements(container: HTMLElement): FocusableDomElement[] {
   const candidates = Array.from(container.querySelectorAll<Element>(FOCUSABLE_SELECTOR)).filter(
     isFocusableDomElement
@@ -65,7 +82,16 @@ function getFocusableElements(container: HTMLElement): FocusableDomElement[] {
       }
     }
     const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      style.pointerEvents === 'none' ||
+      Number.parseFloat(style.opacity || '1') <= 0.01
+    ) {
+      return false;
+    }
+    if (hasHiddenAncestor(el)) return false;
     if (
       el instanceof HTMLInputElement &&
       el.type === 'radio' &&
@@ -229,7 +255,15 @@ function isModalOverlayVisible(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
   if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
   const style = window.getComputedStyle(el);
-  return style.display !== 'none' && style.visibility !== 'hidden';
+  if (
+    style.display === 'none' ||
+    style.visibility === 'hidden' ||
+    style.visibility === 'collapse' ||
+    Number.parseFloat(style.opacity || '1') <= 0.01
+  ) {
+    return false;
+  }
+  return !hasHiddenAncestor(el);
 }
 
 function getActiveModalOverlays(): HTMLElement[] {
@@ -800,6 +834,7 @@ export function GlobalModalFullscreenEnhancer() {
       // unless focus is inside an editable input (let input-blur handlers run first) or a non-modal popover sits on top.
       if (
         e.key === 'Escape' &&
+        !e.repeat &&
         !e.altKey &&
         !e.ctrlKey &&
         !e.metaKey &&
@@ -809,6 +844,9 @@ export function GlobalModalFullscreenEnhancer() {
         topOverlay.getAttribute('data-no-fullscreen') !== 'true' &&
         topOverlay.getAttribute('data-px-fullscreen') === 'true'
       ) {
+        if (e.isTrusted && typeof document !== 'undefined' && document.fullscreenElement) {
+          return;
+        }
         if (topOverlay.getAttribute('data-esc-substate') === 'true') {
           return;
         }

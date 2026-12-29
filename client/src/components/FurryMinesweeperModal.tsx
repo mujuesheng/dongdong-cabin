@@ -1527,7 +1527,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         {/* Main Body (Zero-scroll flex layout across 1280x610 & fullscreen) */}
         <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)_and_(min-width:640px)]:items-stretch lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
           {/* Controls Chrome (Stacked top bar normally; compact left sidebar on short landscape) */}
-          <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:w-[248px] [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-0.5">
+          <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:w-[260px] [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-0.5">
           {/* Difficulty Selector Row */}
           <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
@@ -1541,26 +1541,26 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     soundEngine.playClick();
                     resetGame(diff.id);
                   }}
-                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
+                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
                     active
                       ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_2px_0_0_#3d2210]`
                       : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:bg-[#fff2ce]'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 text-xs font-black sm:text-[13px] truncate">
-                      <PixelUiIcon name={diff.icon} size={13} />
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black sm:text-[13px] truncate [@media(max-height:480px)_and_(min-width:640px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10.5px]">
+                      <PixelUiIcon name={diff.icon} size={13} className="shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:!h-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[11px]" />
                       <span>{diff.label}</span>
                     </span>
                     <span
-                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums ${
+                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums [@media(max-height:480px)_and_(min-width:640px)]:px-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] ${
                         active
                           ? 'bg-black/25 text-white'
                           : 'border border-[#d8ad72] bg-[#fef3c7] text-[#854d0e]'
                       }`}
                     >
                       <span>+{diff.reward}</span>
-                      <PixelUiIcon name="honey" size={10} />
+                      <PixelUiIcon name="honey" size={10} className="[@media(max-height:480px)_and_(min-width:640px)]:!h-[9px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[9px]" />
                     </span>
                   </div>
                   <div

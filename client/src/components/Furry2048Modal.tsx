@@ -2031,20 +2031,20 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
 
             {/* Endless 4096 Bonus Strip & Lifetime Stats */}
-            <div className="shrink-0 mt-1.5 pt-1.5 border-t-2 border-[var(--px-ink)] flex items-center justify-between gap-2 text-[11px]">
+            <div className="shrink-0 mt-1.5 pt-1.5 border-t-2 border-[var(--px-ink)] flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 text-[10px] lg:text-[11px]">
               <div
-                className={`flex items-center gap-1.5 border-2 px-2 py-0.5 min-w-0 ${
+                className={`flex items-center gap-1 border-2 px-1.5 py-0.5 min-w-0 ${
                   hasEndlessKing
                     ? 'border-amber-300 bg-amber-950 text-amber-100'
                     : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-amber-100/90'
                 }`}
               >
-                <PixelUiIcon name="crown" size={13} className="shrink-0" />
-                <span className="font-bold truncate">
+                <PixelUiIcon name="crown" size={12} className="shrink-0" />
+                <span className="font-bold whitespace-nowrap">
                   {hasEndlessKing ? '4096 万兽之王 · 已加冕' : '无尽彩蛋: 4096 万兽之王'}
                 </span>
               </div>
-              <span className="text-[11px] font-bold text-amber-200/85 shrink-0 tabular-nums">
+              <span className="text-[10px] lg:text-[11px] font-bold text-amber-200/85 shrink-0 tabular-nums">
                 2048通关 {saveData.wins2048}次
               </span>
             </div>

@@ -311,8 +311,8 @@ export function clampControlCenterPx(
   const insets = normalizeSafeAreaInsets(safeArea);
   const halfW = widthPx * 0.5;
   const halfH = heightPx * 0.5;
-  let padLeft = Math.max(10, Math.min(vw * 0.45, halfW + 8 + insets.left));
-  let padRight = Math.max(10, Math.min(vw * 0.45, halfW + 8 + insets.right));
+  let padLeft = Math.max(10, Math.min(vw * 0.45, halfW + 10 + insets.left));
+  let padRight = Math.max(10, Math.min(vw * 0.45, halfW + 10 + insets.right));
   const maxTotalPadX = Math.max(20, vw - 24);
   if (padLeft + padRight > maxTotalPadX) {
     const ratio = maxTotalPadX / (padLeft + padRight);
@@ -454,15 +454,17 @@ export function createDungeonPresetLayout(
   const gap = vScale * scaleMult;
   const interactScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.interact, scaleMult, vScale);
   const pillScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.spell, scaleMult, vScale);
+  const interactHalf = DUNGEON_CONTROL_META.interact.baseWidth * interactScale * 0.5;
+  const spellHalf = DUNGEON_CONTROL_META.spell.baseWidth * pillScale * 0.5;
   const jumpCx = atkCx - 90 * gap;
   const jumpCy = atkCy + 2 * gap;
   const dashCx = atkCx - 74 * gap;
   const dashCy = atkCy - 82 * gap;
-  const interactCx = atkCx + 2 * gap;
+  const interactCx = Math.min(atkCx + 2 * gap, safeW - edgePadRight - interactHalf - 4);
   const interactCy = atkCy - 88 * gap;
 
   const pillY = interactCy - Math.max(60 * gap, 35 * interactScale + 30 * pillScale + 4);
-  const spellCx = atkCx - 2 * gap;
+  const spellCx = Math.min(atkCx - 2 * gap, safeW - edgePadRight - spellHalf - 4);
   const healCx = spellCx - 92 * pillScale;
   const inlineSwitchCx = healCx - 98 * pillScale;
   const stackSwitchRow = safeW < 480 || inlineSwitchCx <= safeW * 0.5;

@@ -7377,7 +7377,7 @@ export function LyingFlatGame({
 
         {/* Live Camera Spectate Switcher + Free Zoom / Re-center Dock */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
-          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[216px] lg:max-w-[248px]">
+          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[216px] lg:max-w-[248px] [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:left-2 [@media(max-height:480px)]:max-w-[180px]">
             <div className="flex items-center justify-between gap-1.5 px-1 text-[11px] font-black text-amber-200">
               <span className="inline-flex min-w-0 items-center gap-1 truncate">
                 <PixelUiIcon name="camera" size={12} />
@@ -7500,54 +7500,54 @@ export function LyingFlatGame({
           </div>
         )}
 
-        {/* Floating Top Event Banner (sits cleanly below corner docks on compact portrait, anchored in corner-dock gap on sm+, centered on lg+) */}
-        {hud.phase === 'playing' && hud.bannerText && (
-          <div
-            className="px-hud-bar pointer-events-none absolute top-[158px] left-1/2 z-20 inline-flex max-w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:top-2 sm:right-[142px] sm:left-[232px] sm:max-w-none sm:translate-x-0 sm:px-3.5 sm:text-xs lg:top-3 lg:right-auto lg:left-1/2 lg:max-w-[min(460px,calc(100%-468px))] lg:-translate-x-1/2"
-            style={{ color: hud.bannerColor }}
-          >
-            <PixelUiIcon name={isHunterMode ? 'skull' : 'sparkle'} size={14} />
-            <span>{stripLyingFlatUiEmoji(hud.bannerText)}</span>
-          </div>
-        )}
+        {/* Floating Top Event Banner + Hotkey Toast stacked cleanly inside one safe-gap column so 2-line banners never collide with hotkeyToast or 宿舍雷达 */}
+        {hud.phase === 'playing' && (hud.bannerText || hotkeyToast) && (
+          <div className="pointer-events-none absolute inset-x-3 top-[158px] z-30 flex flex-col items-center gap-1.5 sm:inset-x-0 sm:top-2 sm:pr-[152px] sm:pl-[234px] [@media(max-height:480px)_and_(min-width:640px)]:pr-[132px] [@media(max-height:480px)_and_(min-width:640px)]:pl-[196px] lg:top-3 lg:px-[236px]">
+            {hud.bannerText && (
+              <div
+                className="px-hud-bar inline-flex max-w-[min(460px,100%)] items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:px-3.5 sm:text-xs [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] [@media(max-height:480px)]:leading-tight"
+                style={{ color: hud.bannerColor }}
+              >
+                <PixelUiIcon name={isHunterMode ? 'skull' : 'sparkle'} size={14} className="shrink-0" />
+                <span className="min-w-0">{stripLyingFlatUiEmoji(hud.bannerText)}</span>
+              </div>
+            )}
 
-        {/* Crisp Floating Hotkey Upgrade Feedback Toast ([1] / [2] / [3]) — anchored top-center below event banner so it never overlaps the bottom Build Menu */}
-        {hud.phase === 'playing' && hotkeyToast && (
-          <div
-            key={hotkeyToast.seq}
-            className={`px-hud-bar pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-4 py-1.5 text-center text-xs font-black tracking-wide transition-all duration-150 sm:right-[142px] sm:left-[232px] sm:max-w-none sm:translate-x-0 lg:right-auto lg:left-1/2 lg:max-w-[min(440px,calc(100%-468px))] lg:-translate-x-1/2 ${
-              hud.bannerText
-                ? 'top-[202px] sm:top-12 lg:top-14'
-                : 'top-[158px] sm:top-2 lg:top-3'
-            } ${
-              hotkeyToast.tone === 'success'
-                ? '!text-emerald-200'
-                : hotkeyToast.tone === 'warn'
-                  ? '!text-rose-200'
-                  : hotkeyToast.tone === 'max'
-                    ? '!text-amber-200'
-                    : '!text-sky-200'
-            }`}
-          >
-            <PixelUiIcon
-              name={
-                hotkeyToast.tone === 'success'
-                  ? 'check'
-                  : hotkeyToast.tone === 'warn'
-                    ? 'warning'
-                    : hotkeyToast.tone === 'max'
-                      ? 'crown'
-                      : 'sparkle'
-              }
-              size={13}
-            />
-            <span>{stripLyingFlatUiEmoji(hotkeyToast.text)}</span>
+            {hotkeyToast && (
+              <div
+                key={hotkeyToast.seq}
+                className={`px-hud-bar inline-flex max-w-[min(440px,100%)] items-center justify-center gap-1.5 px-4 py-1.5 text-center text-xs font-black tracking-wide transition-all duration-150 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px] ${
+                  hotkeyToast.tone === 'success'
+                    ? '!text-emerald-200'
+                    : hotkeyToast.tone === 'warn'
+                      ? '!text-rose-200'
+                      : hotkeyToast.tone === 'max'
+                        ? '!text-amber-200'
+                        : '!text-sky-200'
+                }`}
+              >
+                <PixelUiIcon
+                  name={
+                    hotkeyToast.tone === 'success'
+                      ? 'check'
+                      : hotkeyToast.tone === 'warn'
+                        ? 'warning'
+                        : hotkeyToast.tone === 'max'
+                          ? 'crown'
+                          : 'sparkle'
+                  }
+                  size={13}
+                  className="shrink-0"
+                />
+                <span className="min-w-0">{stripLyingFlatUiEmoji(hotkeyToast.text)}</span>
+              </div>
+            )}
           </div>
         )}
 
         {/* Live Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
-          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5">
+          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:right-2 [@media(max-height:480px)]:p-1">
             <div className="mb-1 flex items-center justify-between gap-1.5 px-0.5 text-[11px] font-black text-violet-200">
               <span className="inline-flex items-center gap-1">
                 <PixelUiIcon name="map" size={12} />
@@ -7561,7 +7561,7 @@ export function LyingFlatGame({
               viewBox={`0 0 ${MAP_COLS} ${MAP_ROWS}`}
               width={164}
               height={116}
-              className="block h-auto w-[112px] rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] lg:w-[164px]"
+              className="block h-auto w-[112px] rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] lg:w-[164px] [@media(max-height:480px)]:w-[100px]"
             >
               {/* Corridor faint grid guide (map-aware) */}
               {hud.mapId === 'twin_manor' ? (
@@ -8787,7 +8787,7 @@ export function LyingFlatGame({
                               </span>
                               <span className="min-w-0 truncate">{m.name}</span>
                             </div>
-                            <div className="text-[11px] leading-snug text-slate-200 [@media(max-height:460px)]:truncate [@media(max-height:460px)]:text-[10px]">
+                            <div className="text-[11px] leading-snug text-slate-200 [@media(max-height:460px)]:line-clamp-2 [@media(max-height:460px)]:leading-tight [@media(max-height:460px)]:text-[10px]">
                               {m.subtitle}
                             </div>
                           </div>
@@ -8834,44 +8834,44 @@ export function LyingFlatGame({
                   <button
                     type="button"
                     onClick={() => startGame('classic')}
-                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:py-1"
+                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1"
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-200 sm:text-[13px]">
+                    <div className="flex items-center justify-between gap-1.5 [@media(max-height:460px)]:gap-1">
+                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-black text-emerald-200 sm:text-[13px] [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:text-[11px]">
                         <PixelUiIcon name="shield" size={14} />
                         <span>开始 · 经典防守</span>
                       </div>
-                      <span className="shrink-0 border border-emerald-300/70 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] leading-none font-black text-emerald-100">
+                      <span className="shrink-0 whitespace-nowrap border border-emerald-300/70 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] leading-none font-black text-emerald-100 [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:text-[9.5px]">
                         推荐开局
                       </span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[10px]">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:text-[10px]">
                       坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('endless')}
-                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:py-1"
+                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1"
                   >
-                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-fuchsia-200 sm:text-[13px]">
+                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-black text-fuchsia-200 sm:text-[13px] [@media(max-height:460px)]:text-[11px]">
                       <PixelUiIcon name="sword" size={14} />
                       <span>无尽狂潮</span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-fuchsia-100/85 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[10px]">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-fuchsia-100/85 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:text-[10px]">
                       逐波迎战狂潮猛鬼，极限塔防爽刷蜜罐币
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('hunter')}
-                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:py-1"
+                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1"
                   >
-                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-rose-200 sm:text-[13px]">
+                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-black text-rose-200 sm:text-[13px] [@media(max-height:460px)]:text-[11px]">
                       <PixelUiIcon name="skull" size={14} />
                       <span>猎梦者模式</span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-rose-100/85 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:line-clamp-1 [@media(max-height:460px)]:text-[10px]">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-rose-100/85 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:text-[10px]">
                       扮演猛鬼释放 Q/E/R 技能，天亮前攻破全部 7 间宿舍
                     </div>
                   </button>

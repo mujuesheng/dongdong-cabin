@@ -1187,7 +1187,7 @@ export function CommandPaletteModal({
 
       if (e.key === 'Escape') {
         if (e.repeat) return;
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
+        if (e.isTrusted && typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -1360,12 +1360,12 @@ export function CommandPaletteModal({
           onClose();
         }
       }}
-      className="safe-modal-pad fixed inset-0 z-[80] flex items-start justify-center bg-black/60 pt-[max(1.25rem,var(--safe-top))] sm:pt-[max(1.75rem,var(--safe-top))]"
+      className="safe-modal-pad fixed inset-0 z-[80] flex items-start justify-center bg-black/60 pt-[max(1.25rem,var(--safe-top))] sm:pt-[max(1.75rem,var(--safe-top))] [@media(max-height:440px)]:pt-[max(0.5rem,var(--safe-top))]"
     >
       <div
         data-no-fullscreen="true"
         onClick={(e) => e.stopPropagation()}
-        className="px-modal max-h-[min(88dvh,540px)] w-full max-w-xl"
+        className="px-modal max-h-[min(100%,88dvh,540px)] w-full max-w-xl"
       >
         {/* Pixel RPG Ribbon Header */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-4 py-2">

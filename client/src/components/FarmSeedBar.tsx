@@ -462,13 +462,13 @@ export function FarmSeedBar({
   return (
     <>
       <div
-        className={`fixed top-[calc(max(0.45rem,var(--safe-top))+46px)] left-1/2 ${
+        className={`pointer-events-none fixed top-[calc(max(0.45rem,var(--safe-top))+46px)] left-[max(0.5rem,var(--safe-left))] right-[calc(max(0.5rem,var(--safe-right))+42px)] ${
           pickerOpen ? 'z-30' : 'z-20'
-        } flex w-max max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(min-width:1180px)_and_(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(min-width:1536px)_and_(min-height:860px)]:top-3`}
+        } flex flex-col items-center gap-1 md:left-1/2 md:right-auto md:w-max md:max-w-[calc(100%-16px)] md:-translate-x-1/2 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(min-width:1180px)_and_(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(min-width:1536px)_and_(min-height:860px)]:top-3`}
         aria-label="像素农场选种与一键耕作栏"
       >
       {/* Row 1: Compact Seed Picker + Live 鲜蔬入厨 Plate + Auto-Farm + Sprinkler */}
-      <div className="px-hud-bar no-scrollbar max-w-full flex-nowrap overflow-x-auto">
+      <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-nowrap overflow-x-auto max-sm:!gap-1 max-sm:!px-1.5">
         <button
           type="button"
           onClick={(e) => {
@@ -490,7 +490,7 @@ export function FarmSeedBar({
                 } · 点击切换作物`
               : `当前种子：${activeCrop.name}（${growthStatusLabel}）· 点击切换作物`
           }
-          className="px-btn shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b]"
+          className="px-btn shrink-0 whitespace-nowrap max-sm:!px-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b]"
         >
           <PixelUiIcon name={getCropIcon(activeCrop.id)} size={13} />
           <span>{activeCrop.name}</span>
@@ -507,7 +507,7 @@ export function FarmSeedBar({
 
         <span
           title={`农场鲜蔬库存 ×${freshCropStock} · 去像素厨房制作农产菜谱免食材费且完美火候 +25%`}
-          className={`px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap ${
+          className={`px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap max-sm:!px-1.5 ${
             freshCropStock > 0
               ? '!border-[#15803d] !bg-[#dcfce7] !text-[#14532d]'
               : ''
@@ -531,7 +531,7 @@ export function FarmSeedBar({
               ? `全自动托管运行中（累计躺赚 +${localFarmState.autoEarnedCoins} 蜜罐币）· 点击暂停`
               : '开启全自动农场托管（自动浇水/收获/售卖/补种）'
           }
-          className={`px-btn shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${autoOn ? 'px-btn-accent' : ''}`}
+          className={`px-btn shrink-0 whitespace-nowrap max-sm:!px-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${autoOn ? 'px-btn-accent' : ''}`}
         >
           <PixelUiIcon name={autoOn ? 'sparkle' : 'settings'} size={13} />
           <span>{autoOn ? '托管中' : '托管'}</span>
@@ -540,7 +540,7 @@ export function FarmSeedBar({
         {localFarmState.hasSprinkler ? (
           <span
             title="自动洒水器已启用（生长速度 1.5×）"
-            className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap"
+            className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap max-sm:!px-1.5"
           >
             <PixelUiIcon name="rain" size={13} />
             <span className="hidden font-mono sm:inline">1.5×</span>
@@ -554,7 +554,7 @@ export function FarmSeedBar({
               onBuySprinkler();
             }}
             title={`购买自动洒水器（${SPRINKLER_COST} 蜜罐币，全田生长速度 1.5×）`}
-            className={`px-btn shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${canAffordSprinkler ? '' : 'opacity-65'}`}
+            className={`px-btn shrink-0 whitespace-nowrap max-sm:!px-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${canAffordSprinkler ? '' : 'opacity-65'}`}
           >
             <PixelUiIcon name="rain" size={13} />
             <span className="whitespace-nowrap">洒水</span>
@@ -564,7 +564,7 @@ export function FarmSeedBar({
       </div>
 
       {/* Row 2: Ultra-Compact 1-Click Batch Farm QoL Strip */}
-      <div className="px-hud-bar no-scrollbar max-w-full flex-nowrap overflow-x-auto !py-0.5">
+      <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-nowrap overflow-x-auto !py-0.5">
         <button
           type="button"
           onClick={(e) => {
@@ -665,7 +665,7 @@ export function FarmSeedBar({
           data-farm-seed-popover="true"
           data-outdoor-inline-dialog="farm-seed"
           data-no-fullscreen="true"
-          className="px-modal mt-0.5 flex max-h-[calc(100dvh-140px)] w-[min(94vw,408px)] flex-col overflow-hidden"
+          className="px-modal pointer-events-auto mt-0.5 flex max-h-[calc(100dvh-140px)] w-[min(94vw,408px)] max-w-full flex-col overflow-hidden"
         >
           <div className="px-modal-head shrink-0 px-2.5 py-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black">

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -705,7 +705,7 @@ export function DungeonTouchControls({
   const measureContainerViewport = useCallback((): { w: number; h: number } => {
     const rect = rootRef.current?.getBoundingClientRect();
     if (rect && rect.width > 0 && rect.height > 0) {
-      return { w: Math.round(rect.width), h: Math.round(rect.height) };
+      return { w: Math.floor(rect.width), h: Math.floor(rect.height) };
     }
     if (typeof window !== 'undefined') {
       return { w: window.innerWidth, h: window.innerHeight };
@@ -773,7 +773,7 @@ export function DungeonTouchControls({
   const [editorNotice, setEditorNotice] = useState<string | null>(null);
 
   // Sync container viewport size (via ResizeObserver on rootRef), CSS safe-area insets & recalculate layout
-  useEffect(() => {
+  useLayoutEffect(() => {
     const syncViewportAndInsets = () => {
       const nextVp = measureContainerViewport();
       const nextInsets = readCssSafeAreaInsets();

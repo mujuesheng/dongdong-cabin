@@ -198,10 +198,13 @@ function downloadEmergencyJsonFile(jsonText: string): boolean {
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      document.body.appendChild(anchor);
+      anchor.click();
+    } finally {
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
     return true;
   } catch {
     return false;
@@ -253,6 +256,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   private handleEscapeKeyDown = (e: KeyboardEvent) => {
+    if (typeof document !== 'undefined' && document.fullscreenElement) return;
     if (e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229) return;
     if (e.key !== 'Escape') return;
     if (!this.props.overlay || !this.state.hasError) return;

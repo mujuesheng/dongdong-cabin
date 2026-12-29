@@ -68,6 +68,12 @@ export function NoteEditorPage() {
   }, []);
 
   useEffect(() => {
+    savingRef.current = false;
+    setSaving(false);
+    uploadingInlineImageRef.current = false;
+    setUploadingInlineImage(false);
+    uploadingAttachmentsRef.current = false;
+    setUploadingAttachments(false);
     return () => {
       editorSessionRef.current += 1;
     };
@@ -225,9 +231,11 @@ export function NoteEditorPage() {
         notify(err instanceof Error ? err.message : '保存失败', 'error');
       }
     } finally {
-      savingRef.current = false;
-      if (mountedRef.current) {
-        setSaving(false);
+      if (editorSessionRef.current === session) {
+        savingRef.current = false;
+        if (mountedRef.current) {
+          setSaving(false);
+        }
       }
     }
   }, [
@@ -302,7 +310,6 @@ export function NoteEditorPage() {
         e.defaultPrevented ||
         e.isComposing ||
         e.keyCode === 229 ||
-        e.repeat ||
         e.altKey ||
         e.shiftKey
       ) {
@@ -310,7 +317,9 @@ export function NoteEditorPage() {
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        void saveRef.current();
+        if (!e.repeat) {
+          void saveRef.current();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -398,9 +407,11 @@ export function NoteEditorPage() {
       if (!mountedRef.current || editorSessionRef.current !== session) return;
       notify('图片上传失败', 'error');
     } finally {
-      uploadingInlineImageRef.current = false;
-      if (mountedRef.current) {
-        setUploadingInlineImage(false);
+      if (editorSessionRef.current === session) {
+        uploadingInlineImageRef.current = false;
+        if (mountedRef.current) {
+          setUploadingInlineImage(false);
+        }
       }
     }
   };
@@ -486,9 +497,11 @@ export function NoteEditorPage() {
                       if (!mountedRef.current || editorSessionRef.current !== session) return;
                       notify('附件上传失败', 'error');
                     } finally {
-                      uploadingAttachmentsRef.current = false;
-                      if (mountedRef.current) {
-                        setUploadingAttachments(false);
+                      if (editorSessionRef.current === session) {
+                        uploadingAttachmentsRef.current = false;
+                        if (mountedRef.current) {
+                          setUploadingAttachments(false);
+                        }
                       }
                     }
                   }}

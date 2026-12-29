@@ -16,22 +16,35 @@ export function useVisibilityPause(
 
   useEffect(() => {
     if (!enabled || typeof document === 'undefined') return;
+    let pausedForHide = false;
+    const triggerHideOnce = () => {
+      if (pausedForHide) return;
+      pausedForHide = true;
+      cbRef.current();
+    };
     const handleVisibility = () => {
       if (document.hidden || document.visibilityState === 'hidden') {
-        cbRef.current();
+        triggerHideOnce();
+      } else {
+        pausedForHide = false;
       }
     };
     const handleBlur = () => {
-      cbRef.current();
+      triggerHideOnce();
+    };
+    const handleFocus = () => {
+      pausedForHide = false;
     };
     document.addEventListener('visibilitychange', handleVisibility);
     if (includeBlur && typeof window !== 'undefined') {
       window.addEventListener('blur', handleBlur);
+      window.addEventListener('focus', handleFocus);
     }
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
       if (includeBlur && typeof window !== 'undefined') {
         window.removeEventListener('blur', handleBlur);
+        window.removeEventListener('focus', handleFocus);
       }
     };
   }, [enabled, includeBlur]);

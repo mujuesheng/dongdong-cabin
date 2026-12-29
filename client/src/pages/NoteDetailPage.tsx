@@ -28,6 +28,7 @@ import { useApp } from '../context/AppContext';
 import type { NoteDetail, NoteSummary, ResourceItem } from '../types';
 import { ResourceCard } from '../components/ResourceCard';
 import { PreviewModal } from '../components/PreviewModal';
+import { sanitizeMarkdownUrl } from '../components/MarkdownRenderer';
 
 interface TocHeading {
   id: string;
@@ -299,6 +300,7 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   return (
     <div ref={proseRef} className="prose prose-sm prose-zinc max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-32 md:prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
       <ReactMarkdown
+        urlTransform={sanitizeMarkdownUrl}
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
           [rehypeKatex, { strict: false, throwOnError: false, macros: { '\\oiint': '\\iint' } }],

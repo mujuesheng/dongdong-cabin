@@ -95,7 +95,6 @@ function AppShell() {
       </main>
       <Footer />
       <GlobalModalFullscreenEnhancer />
-      {location.pathname === '/games' && <GlobalWebGL2Runtime />}
     </div>
   );
 }
