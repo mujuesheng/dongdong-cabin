@@ -112,6 +112,11 @@ import {
 } from '../lib/mysteryWayfinder';
 import { PixelUiIcon } from './PixelUiIcons';
 import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
+import {
   StoryBacklogModal,
   StoryBacklogTriggerButton,
   useStoryBacklog,
@@ -826,6 +831,21 @@ export function MapleNightParadeGame({
     talismanSealSolvedRef.current = nextSeal;
     talismanRewardClaimedRef.current = nextSeal;
     setUnlockedDeaths(loadHorrorDeaths());
+    setAltarUnlockPlayed(false);
+    setFoxStatueActive(false);
+    setOtherworldUnlocked(false);
+    otherworldUnlockedRef.current = false;
+    setInOtherworld(false);
+    resetOtherworldState(liveRef.current.otherworld);
+    minigameIntroSeenRef.current.clear();
+    hintPulseUntilRef.current = 0;
+    hintTierMapRef.current = {};
+    setActiveHotspot(null);
+    liveRef.current.nearbyHotspotId = null;
+    setNearbyHotspotId(null);
+    setActiveBeats([]);
+    setBeatIndex(0);
+    setTypedChars(0);
     setEarnedFirstClearCoins(0);
     clearBacklogEntries();
     setClueFilter('all');
@@ -1859,25 +1879,41 @@ export function MapleNightParadeGame({
     return () => window.clearInterval(id);
   }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
 
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getCachedVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getFreshVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    return subscribeVisibleDialogs(() => {
+      if (hasCachedExternalDialog()) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
+    });
+  }, [hasCachedExternalDialog]);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
-    const hasExternalDialog = () => {
-      const root = rootRef.current;
-      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-      for (let i = 0; i < dialogs.length; i += 1) {
-        const dialog = dialogs[i];
-        if (root && root.contains(dialog)) continue;
-        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-        const style = window.getComputedStyle(dialog);
-        if (style.display !== 'none' && style.visibility !== 'hidden') {
-          return true;
-        }
-      }
-      return false;
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -1891,6 +1927,7 @@ export function MapleNightParadeGame({
         return;
       }
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
@@ -1900,13 +1937,10 @@ export function MapleNightParadeGame({
             fsBtn.click();
           } else {
             fsModal.removeAttribute('data-px-fullscreen');
-            window.requestAnimationFrame(() => {
-              window.dispatchEvent(new Event('resize'));
-            });
+            window.dispatchEvent(new Event('resize'));
           }
           return;
         }
-        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.paradeAnimating)
@@ -1956,7 +1990,7 @@ export function MapleNightParadeGame({
         target?.closest('button, a[href], summary, [role="button"]')
       );
 
-      if (activeDeathId !== null || activeMinigame !== null) return;
+      if (activeDeathId !== null || activeMinigame !== null || finaleTimerRef.current !== null) return;
 
       if (exitConfirmOpen) {
         if (
@@ -1970,6 +2004,13 @@ export function MapleNightParadeGame({
           e.preventDefault();
           handleConfirmReturnToLobby();
         }
+        return;
+      }
+
+      if (
+        (e.key === 'h' || e.key === 'H' || e.key === 'l' || e.key === 'L' || e.key === 'Tab') &&
+        (liveRef.current.paradeAnimating || finaleTimerRef.current !== null)
+      ) {
         return;
       }
 
@@ -2145,6 +2186,7 @@ export function MapleNightParadeGame({
     handleConfirmReturnToLobby,
     handleExitParade,
     handleProgressiveHint,
+    hasFreshExternalDialog,
     mobileMenuOpen,
     muted,
     showBacklog,
@@ -2167,10 +2209,11 @@ export function MapleNightParadeGame({
       const tSec = now / 1000;
       const s = liveRef.current;
       const sc = MAPLE_SCENES[s.sceneId];
+      const externalOccluded = hasCachedExternalDialog();
 
       // 1. Player movement & hop arc
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -2179,7 +2222,7 @@ export function MapleNightParadeGame({
         s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * 176 * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2505,6 +2548,7 @@ export function MapleNightParadeGame({
     enterScene,
     handleOpenTalismanSeal,
     handleToggleFoxStatueMechanism,
+    hasCachedExternalDialog,
     phase,
     playerDisplayName,
     startHotspotCutscene,
@@ -3746,7 +3790,7 @@ export function MapleNightParadeGame({
                   isNarratorBeat || !bubbleAnchor
                     ? {
                         left: '50%',
-                        top: '6%',
+                        top: 'max(7%, 38px)',
                         transform: 'translateX(-50%)',
                         width: 'min(420px, 84cqw)',
                       }
@@ -3770,7 +3814,7 @@ export function MapleNightParadeGame({
                     lineHeight: 1.4,
                     maxHeight:
                       isNarratorBeat || !bubbleAnchor
-                        ? '64cqh'
+                        ? 'min(64cqh, calc(100cqh - 46px))'
                         : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
                   }}
                 >
@@ -3944,8 +3988,8 @@ export function MapleNightParadeGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="flex min-h-0 flex-1 flex-col justify-start pb-14">
-              <div className="flex flex-col gap-2 border-2 border-red-500/55 bg-[#190a18]/94 p-3 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+              <div className="flex flex-col gap-2 border-2 border-red-500/55 bg-[#190a18]/94 p-3 [@media(max-height:500px)]:p-2 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-amber-200">
                     {currentScene.name} · {currentChapter.pillLabel}

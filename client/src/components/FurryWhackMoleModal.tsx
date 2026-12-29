@@ -2683,10 +2683,10 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage relative min-h-[240px] w-full sm:min-h-0">
+            <div className="px-arcade-stage relative min-h-[240px] w-full sm:min-h-0 [@media(max-height:480px)]:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -2920,7 +2920,7 @@ export function FurryWhackMoleModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[224px] md:w-[244px] [[data-px-fullscreen=true]_&]:md:w-[268px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[224px] md:w-[244px] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:w-[196px] [@media(max-height:480px)_and_(min-width:520px)]:!max-h-none [[data-px-fullscreen=true]_&]:md:w-[268px]">
             {/* Score & Personal Best */}
             <div className="px-card p-2">
               <div className="flex items-center justify-between">

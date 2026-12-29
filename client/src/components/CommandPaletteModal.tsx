@@ -1373,15 +1373,15 @@ export function CommandPaletteModal({
           onClose();
         }
       }}
-      className="safe-modal-pad fixed inset-0 z-[80] flex items-start justify-center bg-black/60 pt-[max(1.25rem,var(--safe-top))] sm:pt-[max(1.75rem,var(--safe-top))] [@media(max-height:440px)]:pt-[max(0.5rem,var(--safe-top))]"
+      className="safe-modal-pad fixed inset-0 z-[80] flex items-start justify-center bg-black/60 pt-[max(1.25rem,var(--safe-top))] sm:pt-[max(1.75rem,var(--safe-top))] [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))]"
     >
       <div
         data-no-fullscreen="true"
         onClick={(e) => e.stopPropagation()}
-        className="px-modal max-h-[min(100%,88dvh,540px)] w-full max-w-xl"
+        className="px-modal max-h-[min(100%,88dvh,540px)] [@media(max-height:480px)]:max-h-full w-full max-w-xl"
       >
         {/* Pixel RPG Ribbon Header */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-4 py-2">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-4 py-2 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <PixelUiIcon name="compass" size={18} />
             <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -1408,7 +1408,7 @@ export function CommandPaletteModal({
         </div>
 
         {/* Search Input + Category Filter Tabs */}
-        <div className="shrink-0 space-y-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2.5">
+        <div className="shrink-0 space-y-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2.5 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5">
           <div className="relative flex items-center">
             <PixelUiIcon
               name="compass"
@@ -1430,7 +1430,7 @@ export function CommandPaletteModal({
               }
               autoComplete="off"
               spellCheck={false}
-              className={`w-full border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] py-2 ${
+              className={`w-full border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] py-2 [@media(max-height:480px)]:py-1 ${
                 query ? 'pr-9' : 'pr-3'
               } pl-9 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] outline-none focus:bg-[#fffdf6] sm:text-sm`}
             />
@@ -1484,7 +1484,7 @@ export function CommandPaletteModal({
               setSelectedIndex(0);
               categoryTabRefs.current[nextIdx]?.focus({ preventScroll: true });
             }}
-            className="flex flex-wrap items-center gap-1.5"
+            className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:gap-1"
           >
             <button
               ref={(el) => {
@@ -1501,7 +1501,7 @@ export function CommandPaletteModal({
                 setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
-              className="px-tab px-2.5 py-1 text-[11px]"
+              className="px-tab px-2.5 py-1 text-[11px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5"
             >
               <PixelUiIcon name="menu" size={12} />
               <span>全部 ({availableEntries.length})</span>
@@ -1526,7 +1526,7 @@ export function CommandPaletteModal({
                     setSelectedIndex(0);
                     inputRef.current?.focus();
                   }}
-                  className="px-tab px-2.5 py-1 text-[11px]"
+                  className="px-tab px-2.5 py-1 text-[11px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5"
                 >
                   <PixelUiIcon name={style.icon} size={12} />
                   <span>{cat}</span>
@@ -1540,18 +1540,22 @@ export function CommandPaletteModal({
         <div
           role="listbox"
           aria-label="快捷指令列表"
-          className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 text-[var(--px-fg)]"
+          className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 text-[var(--px-fg)]"
         >
           {visualEntries.length === 0 ? (
-            <div className="px-card flex flex-col items-center justify-center px-4 py-8 text-center">
-              <PixelUiIcon name="compass" size={26} className="mb-2" />
-              <div className="text-sm font-black text-[var(--px-fg)]">
+            <div className="px-card flex flex-col items-center justify-center px-4 py-8 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-2 text-center">
+              <PixelUiIcon
+                name="compass"
+                size={26}
+                className="mb-2 [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:!h-4 [@media(max-height:480px)]:!w-4"
+              />
+              <div className="text-sm font-black text-[var(--px-fg)] [@media(max-height:480px)]:text-xs">
                 星穹雷达暂未找到「{query}」
               </div>
-              <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">
+              <p className="mt-1 text-xs font-semibold text-[var(--px-muted)] [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[11px]">
                 试试切换分类或点击下方热门关键词直达：
               </p>
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              <div className="mt-3 flex flex-wrap justify-center gap-1.5 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:gap-1">
                 {QUICK_HINTS.map((hint) => (
                   <button
                     key={hint}
@@ -1562,7 +1566,7 @@ export function CommandPaletteModal({
                       setSelectedIndex(0);
                       inputRef.current?.focus();
                     }}
-                    className="px-btn text-xs"
+                    className="px-btn text-xs [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[11px]"
                   >
                     {hint}
                   </button>
@@ -1618,7 +1622,7 @@ export function CommandPaletteModal({
         </div>
 
         {/* Compact keyboard / touch hint footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 text-[11px] font-bold text-[var(--px-fg)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 text-[11px] font-bold text-[var(--px-fg)]">
           <div className="hidden flex-wrap items-center gap-1.5 md:flex [@media(pointer:coarse)]:hidden">
             <kbd className="px-badge font-mono text-[10px]">↑↓</kbd>
             <span>选择</span>

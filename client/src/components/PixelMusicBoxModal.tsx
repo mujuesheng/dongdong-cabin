@@ -2271,8 +2271,8 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* Row 2: 5 Cozy Presets + Randomize + Clear */}
-          <div className="px-card no-scrollbar flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:py-2">
-            <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1">
+          <div className="px-card no-scrollbar flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:lg:py-2">
+            <div role="group" aria-label="精选乐谱预设" className="flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-0.5">
               <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)] [@media(max-height:480px)]:hidden">
                 <PixelUiIcon name="music" size={13} />
                 <span>精选乐谱:</span>
@@ -2286,32 +2286,32 @@ export function PixelMusicBoxModal({
                     aria-pressed={isSelected}
                     data-active={isSelected ? 'true' : undefined}
                     onClick={() => handleApplyPreset(preset)}
-                    className="px-tab !px-2 !py-1 text-xs [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:whitespace-nowrap"
+                    className="px-tab !px-2 !py-1 text-xs [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1 [@media(max-height:480px)]:!gap-0.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:whitespace-nowrap"
                     title={`${preset.name} · ${preset.bpm} BPM`}
                   >
-                    <PixelUiIcon name={preset.icon} size={12} />
+                    <PixelUiIcon name={preset.icon} size={12} className="[@media(max-height:480px)]:!h-2.5 [@media(max-height:480px)]:!w-2.5" />
                     <span>{preset.name}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 [@media(max-height:480px)]:gap-1">
+            <div className="flex shrink-0 items-center gap-1.5 [@media(max-height:480px)]:gap-0.5">
               <button
                 type="button"
                 onClick={handleRandomize}
-                className="px-btn [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:whitespace-nowrap"
+                className="px-btn [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1 [@media(max-height:480px)]:!gap-0.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:whitespace-nowrap"
               >
-                <PixelUiIcon name="sparkle" size={13} />
+                <PixelUiIcon name="sparkle" size={13} className="[@media(max-height:480px)]:!h-2.5 [@media(max-height:480px)]:!w-2.5" />
                 <span>随机灵感</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleClear}
-                className="px-btn [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:whitespace-nowrap"
+                className="px-btn [@media(max-height:480px)]:!min-h-[22px] [@media(max-height:480px)]:!px-1 [@media(max-height:480px)]:!gap-0.5 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:whitespace-nowrap"
               >
-                <PixelUiIcon name="trash" size={13} />
+                <PixelUiIcon name="trash" size={13} className="[@media(max-height:480px)]:!h-2.5 [@media(max-height:480px)]:!w-2.5" />
                 <span>清空</span>
               </button>
             </div>

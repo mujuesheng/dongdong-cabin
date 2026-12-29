@@ -766,6 +766,7 @@ export function TownGuideModal({
       if (e.key !== 'Escape') return;
       if (e.repeat) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -776,7 +777,6 @@ export function TownGuideModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
@@ -976,10 +976,10 @@ export function TownGuideModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex h-[min(94dvh,740px)] max-h-full w-full max-w-4xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal flex h-[min(94dvh,740px)] max-h-full [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-4xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* Handcrafted Warm Oak Header */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <PixelUiIcon name="guide" size={18} />
             <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -1004,7 +1004,7 @@ export function TownGuideModal({
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Clean Pixel Navigation Tabs */}
           <nav
-            className="grid shrink-0 grid-cols-4 gap-1 border-b border-[#dfd6c5] bg-[#f1eadc] px-2 py-1.5 sm:flex sm:items-center sm:gap-2 sm:px-5 sm:py-2"
+            className="grid shrink-0 grid-cols-4 gap-1 border-b border-[#dfd6c5] bg-[#f1eadc] px-2 py-1.5 sm:flex sm:items-center sm:gap-2 sm:px-5 sm:py-2 [@media(max-height:480px)]:py-1"
             role="tablist"
             aria-label="百科指南栏目切换"
             onKeyDown={(e) => {

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { TriggerCameoResult } from '../lib/friendCameoEvents';
 import { PixelPortrait, useTypewriterText } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 export interface FriendCameoDialogCardProps {
@@ -89,66 +90,17 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
       const tag = el.tagName;
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
     };
-    const isTopmostDialog = (): boolean => {
-      const ownDialog = dialogRef.current;
-      if (!ownDialog) return true;
-      const getDialogZChain = (el: HTMLElement): number[] => {
-        const chain: number[] = [];
-        let cur: HTMLElement | null = el;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z)) chain.push(z);
-          cur = cur.parentElement;
-        }
-        if (chain.length === 0) return [0];
-        chain.reverse();
-        return chain;
-      };
-      const compareZChains = (a: readonly number[], b: readonly number[]): number => {
-        const len = Math.max(a.length, b.length);
-        for (let i = 0; i < len; i += 1) {
-          const av = a[i] ?? 0;
-          const bv = b[i] ?? 0;
-          if (av !== bv) return av - bv;
-        }
-        return 0;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
-        ),
-      ).filter((el) => {
-        if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-        if (el.getClientRects().length === 0) return false;
-        const style = window.getComputedStyle(el);
-        return (
-          style.display !== 'none' &&
-          style.visibility !== 'hidden' &&
-          style.visibility !== 'collapse' &&
-          Number.parseFloat(style.opacity) !== 0
-        );
-      });
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownChain = getDialogZChain(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog || other.contains(ownDialog)) return false;
-        if (ownDialog.contains(other)) return true;
-        const cmp = compareZChains(getDialogZChain(other), ownChain);
-        return cmp > 0 || (cmp === 0 && idx > ownIdx);
-      });
-    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (e.repeat || document.fullscreenElement) return;
-        if (!isTopmostDialog()) return;
+        if (!isElementTopmostDialog(dialogRef.current)) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
         onClose();
       } else if (e.key === ' ' || e.key === 'Enter') {
-        if (!isTopmostDialog()) return;
+        if (!isElementTopmostDialog(dialogRef.current)) return;
         const isInteractiveInsideDialog =
           e.target instanceof HTMLElement &&
           Boolean(dialogRef.current?.contains(e.target)) &&

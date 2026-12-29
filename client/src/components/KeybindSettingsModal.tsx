@@ -217,6 +217,7 @@ export function KeybindSettingsModal({
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
         const modalEl = modalRef.current;
         if (!isElementTopmostDialog(modalEl)) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -233,7 +234,6 @@ export function KeybindSettingsModal({
           }
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -313,6 +313,8 @@ export function KeybindSettingsModal({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!isElementTopmostDialog(modalRef.current)) return;
+
       // Never immediately bind standalone Control / Alt / Meta on keydown so OS/app chords
       // like Alt+Tab, Alt+Enter, and Ctrl+K are never hijacked (Shift remains bindable for Dash).
       if (isStandaloneBlockedModifier(e)) {
@@ -334,6 +336,10 @@ export function KeybindSettingsModal({
 
       // Let OS task-switching shortcuts (Alt+Tab) pass through untouched
       if (e.altKey && e.key === 'Tab') {
+        return;
+      }
+
+      if (e.key === 'Escape' && typeof document !== 'undefined' && document.fullscreenElement) {
         return;
       }
 
@@ -391,6 +397,7 @@ export function KeybindSettingsModal({
 
     const onMouseDown = (e: MouseEvent) => {
       if (!armed) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-cancel-keybind="true"]')) {
         e.preventDefault();
@@ -417,6 +424,7 @@ export function KeybindSettingsModal({
     };
 
     const onContextMenu = (e: MouseEvent) => {
+      if (!isElementTopmostDialog(modalRef.current)) return;
       e.preventDefault();
       e.stopPropagation();
     };
@@ -499,10 +507,10 @@ export function KeybindSettingsModal({
       <div
         ref={modalRef}
         data-keybind-capturing={listening ? 'true' : undefined}
-        className="px-modal flex max-h-[min(100%,92dvh,640px)] w-full max-w-4xl flex-col overflow-hidden"
+        className="px-modal flex max-h-[min(100%,92dvh,640px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-4xl flex-col overflow-hidden"
       >
         {/* ==================== Slim Single-Line Arcane Header ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2">
+        <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="keyboard" size={18} />
             <h2
@@ -528,7 +536,7 @@ export function KeybindSettingsModal({
         </div>
 
         {/* ==================== Presets & Quick Tools Bar ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#3d3452] bg-[#14111f] px-3.5 py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#3d3452] bg-[#14111f] px-3.5 py-2 [@media(max-height:480px)]:py-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -566,7 +574,7 @@ export function KeybindSettingsModal({
               </button>
             )}
           </div>
-          <span className="inline-flex items-center gap-1.5 border border-[#5e527a] bg-[#221d33] px-2 py-0.5 text-[10.5px] font-bold text-[#c7bddc]">
+          <span className="inline-flex items-center gap-1.5 border border-[#5e527a] bg-[#221d33] px-2 py-0.5 text-[10.5px] font-bold text-[#c7bddc] [@media(max-height:480px)]:hidden">
             <PixelUiIcon name="sword" size={11} />
             <span>
               武器栏：<strong className="font-mono text-[#fde8b8]">1-6</strong> /{' '}
@@ -741,8 +749,8 @@ export function KeybindSettingsModal({
         </div>
 
         {/* ==================== Footer ==================== */}
-        <div className="flex shrink-0 flex-col gap-1.5 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-          <span className="text-[11px] leading-snug font-bold text-[#c7bddc] sm:truncate">
+        <div className="flex shrink-0 flex-col gap-1.5 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-between [@media(max-height:480px)]:py-1">
+          <span className="text-[11px] leading-snug font-bold text-[#c7bddc] sm:truncate [@media(max-height:480px)]:truncate">
             {dungeonInternal ? '打开设置时地牢自动暂停' : '设置已自动保存'}
             <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">
               {' · 录制中按 Esc 取消录制 · Alt + Enter 切换弹窗全屏'}
@@ -758,7 +766,7 @@ export function KeybindSettingsModal({
               playTactileClick();
               onClose();
             }}
-            className="px-btn px-btn-accent w-full sm:w-auto shrink-0 !min-h-[30px] !px-3.5 text-xs font-black"
+            className="px-btn px-btn-accent w-full sm:w-auto [@media(max-height:480px)]:w-auto shrink-0 !min-h-[30px] !px-3.5 text-xs font-black"
           >
             <PixelUiIcon name="check" size={14} />
             <span>{dungeonInternal ? '完成并返回战斗' : '完成并返回'}</span>

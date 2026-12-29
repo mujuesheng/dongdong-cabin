@@ -129,6 +129,11 @@ import {
   StoryBacklogTriggerButton,
   useStoryBacklog,
 } from './StoryBacklogModal';
+import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 function getInitialTypedChars(textLen: number): number {
   if (textLen <= 0) return 0;
@@ -974,6 +979,18 @@ export function MidnightZooGame({
     setMirrorMazeSolved(nextMirror);
     mirrorMazeSolvedRef.current = nextMirror;
     setZooDeathCount(countZooDeaths());
+    setStaffUnlockPlayed(false);
+    setOtherworldUnlocked(false);
+    setOtherworldActive(false);
+    resetOtherworldState(liveRef.current.otherworld);
+    hintPulseUntilRef.current = 0;
+    hintProgressRef.current = { key: '', tier: 0 };
+    setActiveHotspot(null);
+    liveRef.current.nearbyHotspotId = null;
+    setNearbyHotspotId(null);
+    setActiveBeats([]);
+    setBeatIndex(0);
+    setTypedChars(0);
     setEarnedFirstClearCoins(0);
     clearBacklogEntries();
     setClueFilter('all');
@@ -1952,25 +1969,41 @@ export function MidnightZooGame({
     activeDeathId,
   ]);
 
-  const hasExternalDialog = useCallback(() => {
+  const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
-    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+    const dialogs = getCachedVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
       if (root && root.contains(dialog)) continue;
-      if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-      const style = window.getComputedStyle(dialog);
-      if (style.display !== 'none' && style.visibility !== 'hidden') {
-        return true;
-      }
+      return true;
     }
     return false;
   }, []);
 
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getFreshVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    return subscribeVisibleDialogs(() => {
+      if (hasCachedExternalDialog()) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
+    });
+  }, [hasCachedExternalDialog]);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -1986,6 +2019,7 @@ export function MidnightZooGame({
       }
 
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
@@ -1995,13 +2029,10 @@ export function MidnightZooGame({
             fsBtn.click();
           } else {
             fsModal.removeAttribute('data-px-fullscreen');
-            window.requestAnimationFrame(() => {
-              window.dispatchEvent(new Event('resize'));
-            });
+            window.dispatchEvent(new Event('resize'));
           }
           return;
         }
-        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
@@ -2239,7 +2270,7 @@ export function MidnightZooGame({
     handleConfirmReturnToLobby,
     handleExitZoo,
     handleRequestHint,
-    hasExternalDialog,
+    hasFreshExternalDialog,
     mobileMenuOpen,
     muted,
     pushToast,
@@ -2260,6 +2291,7 @@ export function MidnightZooGame({
       rafId = 0;
       if (disposed || document.hidden) return;
       const s = liveRef.current;
+      const externalOccluded = hasCachedExternalDialog();
       const chaseActive =
         s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
       const chasePaused =
@@ -2268,11 +2300,11 @@ export function MidnightZooGame({
         (chaseActive &&
           (modalOpenRef.current ||
             stageModeRef.current !== 'explore' ||
-            hasExternalDialog()));
+            externalOccluded));
       const worldPaused =
         document.hidden ||
         windowBlurredRef.current ||
-        (chaseActive && hasExternalDialog());
+        (chaseActive && externalOccluded);
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       const dt = worldPaused ? 0 : rawDt;
       let chaseDt = 0;
@@ -2292,7 +2324,7 @@ export function MidnightZooGame({
       const moveSpeed = chaseActive ? 215 : 176;
       const walkSpeed = chaseActive ? 225 : 192;
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -2303,7 +2335,7 @@ export function MidnightZooGame({
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
         movedThisFrame = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
         movedThisFrame = true;
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
@@ -2410,7 +2442,7 @@ export function MidnightZooGame({
       stepCinematicCamera(s.cinematicCam, dt);
       stepOtherworldState(s.otherworld, dt);
       const chaseTargetY = getZooFloorY(s.zoneId) - 46;
-      if (chaseDt > 0 && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (chaseDt > 0 && stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
         const chaseRes = stepHorrorChase(s.chase, chaseDt, s.playerX, chaseTargetY, s.zoneId, {
           muted: mutedRef.current,
         });
@@ -2647,7 +2679,7 @@ export function MidnightZooGame({
         rafId = 0;
       }
     };
-  }, [character, enterZone, hasExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
+  }, [character, enterZone, hasCachedExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -3914,7 +3946,7 @@ export function MidnightZooGame({
                   isNarratorBeat || !bubbleAnchor
                     ? {
                         left: '50%',
-                        top: '8%',
+                        top: 'max(7%, 38px)',
                         transform: 'translateX(-50%)',
                         width: 'min(420px, 84cqw)',
                       }
@@ -3938,7 +3970,7 @@ export function MidnightZooGame({
                     lineHeight: 1.4,
                     maxHeight:
                       isNarratorBeat || !bubbleAnchor
-                        ? '64cqh'
+                        ? 'min(64cqh, calc(100cqh - 46px))'
                         : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
                   }}
                 >
@@ -4112,8 +4144,8 @@ export function MidnightZooGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="flex min-h-0 flex-1 flex-col justify-start pb-14">
-              <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#08101a]/94 p-3 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+              <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#08101a]/94 p-3 [@media(max-height:500px)]:p-2 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-sky-200">
                     {activeChapter.badge} · {currentZone.name}

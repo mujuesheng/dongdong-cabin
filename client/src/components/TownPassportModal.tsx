@@ -528,6 +528,7 @@ export function TownPassportModal({
         return;
       }
       if (!isElementTopmostDialog(dialogRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const fsModal = dialogRef.current?.querySelector<HTMLElement>(
         '.px-modal[data-px-fullscreen="true"]'
       );
@@ -542,7 +543,6 @@ export function TownPassportModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();

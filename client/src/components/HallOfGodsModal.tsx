@@ -28,6 +28,7 @@ import {
   type HallOfGodsBossRecord,
   type HallOfGodsSummary,
 } from '../lib/hallOfGods';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 export interface HallOfGodsModalProps {
@@ -130,70 +131,6 @@ function matchesMedalFilter(
   }
 }
 
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
-  if (!ownDialog || !ownDialog.isConnected) return true;
-  const getStackingChain = (el: HTMLElement): Array<{ el: HTMLElement; z: number }> => {
-    const chain: Array<{ el: HTMLElement; z: number }> = [];
-    let cur: HTMLElement | null = el;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const style = window.getComputedStyle(cur);
-      if (style.zIndex !== 'auto') {
-        const z = Number.parseInt(style.zIndex, 10);
-        if (Number.isFinite(z)) {
-          chain.push({ el: cur, z });
-        }
-      }
-      cur = cur.parentElement;
-    }
-    chain.reverse();
-    return chain;
-  };
-  const compareOrder = (a: HTMLElement, b: HTMLElement): number => {
-    if (a === b) return 0;
-    const chainA = getStackingChain(a);
-    const chainB = getStackingChain(b);
-    const len = Math.max(chainA.length, chainB.length);
-    for (let i = 0; i < len; i += 1) {
-      const layerA = chainA[i];
-      const layerB = chainB[i];
-      if (layerA && layerB && layerA.el === layerB.el) continue;
-      const zA = layerA?.z ?? 0;
-      const zB = layerB?.z ?? 0;
-      if (zA !== zB) return zA - zB;
-      break;
-    }
-    const pos = a.compareDocumentPosition(b);
-    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-    if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-    return 0;
-  };
-  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
-      if ((el as HTMLElement & { inert?: boolean }).inert === true) return false;
-      if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
-      const style = window.getComputedStyle(el);
-      if (
-        style.display === 'none' ||
-        style.visibility === 'hidden' ||
-        style.visibility === 'collapse'
-      ) {
-        return false;
-      }
-      return el.getClientRects().length > 0;
-    }
-  );
-  if (dialogs.length <= 1 || !dialogs.includes(ownDialog)) return true;
-  let topDialog = dialogs[0];
-  for (let i = 1; i < dialogs.length; i += 1) {
-    if (compareOrder(topDialog, dialogs[i]) <= 0) {
-      topDialog = dialogs[i];
-    }
-  }
-  return topDialog === ownDialog;
-}
-
 export function HallOfGodsModal({
   initialClass,
   initialBindings,
@@ -289,7 +226,7 @@ export function HallOfGodsModal({
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
 
       if (e.key === 'Escape') {
         if (e.repeat) return;

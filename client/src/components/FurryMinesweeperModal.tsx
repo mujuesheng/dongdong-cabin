@@ -860,9 +860,10 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     const maxByH = Math.floor((availH - (config.rows - 1) * gap) / config.rows);
     const upperCap = Math.min(48, config.cellSizePx + 14);
     const fitted = Math.min(upperCap, maxByW, maxByH);
-    const isPortraitNarrow = typeof window !== 'undefined' && window.innerWidth < 640;
     const isShortLandscape =
-      typeof window !== 'undefined' && window.innerHeight < 500 && window.innerWidth >= 640;
+      typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth >= 520;
+    const isPortraitNarrow =
+      typeof window !== 'undefined' && window.innerWidth < 640 && !isShortLandscape;
     const minCell = isPortraitNarrow ? 26 : isShortLandscape ? 20 : isNarrowViewport ? 26 : 17;
     const cellPx = Math.max(minCell, fitted);
     const gridTotalW = config.cols * cellPx + (config.cols - 1) * gap + 12;
@@ -1502,11 +1503,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         </div>
 
         {/* Main Body (Zero-scroll flex layout across 1280x610 & fullscreen) */}
-        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)_and_(min-width:640px)]:items-stretch lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
+        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:items-stretch lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
           {/* Controls Chrome (Stacked top bar normally; compact left sidebar on short landscape) */}
-          <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:w-[260px] [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-0.5">
+          <div className="flex shrink-0 flex-col gap-1.5 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:w-[210px] [@media(max-height:480px)_and_(min-width:640px)]:w-[260px] [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5">
           {/* Difficulty Selector Row */}
-          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [@media(max-height:500px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
               const active = diff.id === difficultyId;
               const best = bestTimes[diff.id];
@@ -1525,19 +1526,19 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1">
-                    <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black sm:text-[13px] truncate [@media(max-height:480px)_and_(min-width:640px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10.5px]">
-                      <PixelUiIcon name={diff.icon} size={13} className="shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:!h-[11px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[11px]" />
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black sm:text-[13px] truncate [@media(max-height:480px)_and_(min-width:520px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:520px)]:text-[10.5px]">
+                      <PixelUiIcon name={diff.icon} size={13} className="shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:!h-[11px] [@media(max-height:480px)_and_(min-width:520px)]:!w-[11px]" />
                       <span>{diff.label}</span>
                     </span>
                     <span
-                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums [@media(max-height:480px)_and_(min-width:640px)]:px-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] ${
+                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums [@media(max-height:480px)_and_(min-width:520px)]:px-1 [@media(max-height:480px)_and_(min-width:520px)]:text-[9px] ${
                         active
                           ? 'bg-black/25 text-white'
                           : 'border border-[#d8ad72] bg-[#fef3c7] text-[#854d0e]'
                       }`}
                     >
                       <span>+{diff.reward}</span>
-                      <PixelUiIcon name="honey" size={10} className="[@media(max-height:480px)_and_(min-width:640px)]:!h-[9px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[9px]" />
+                      <PixelUiIcon name="honey" size={10} className="[@media(max-height:480px)_and_(min-width:520px)]:!h-[9px] [@media(max-height:480px)_and_(min-width:520px)]:!w-[9px]" />
                     </span>
                   </div>
                   <div
@@ -1702,7 +1703,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             {/* Live Toast / Controls Hint */}
             <div
               className={`text-[11px] font-bold text-[#754822] ${
-                statusTip ? '' : '[@media(max-height:480px)_and_(min-width:640px)]:hidden'
+                statusTip ? '' : '[@media(max-height:480px)_and_(min-width:520px)]:hidden'
               }`}
             >
               {statusTip ? (

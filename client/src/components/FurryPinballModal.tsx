@@ -3791,7 +3791,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               </span>
             </div>
 
-            <div className="px-arcade-stage w-full min-h-[240px] max-sm:!flex-none max-sm:h-[min(56dvh,455px)] sm:min-h-0 [@media(max-height:480px)]:min-h-[168px]">
+            <div className="px-arcade-stage w-full min-h-[240px] max-sm:!flex-none max-sm:h-[min(56dvh,455px)] sm:min-h-0 [@media(max-height:480px)_and_(max-width:639px)]:!h-[144px] [@media(max-height:480px)_and_(max-width:639px)]:min-h-[136px] [@media(max-height:480px)_and_(min-width:640px)]:min-h-[168px]">
             <div
               className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050512] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as React.CSSProperties}
@@ -3993,7 +3993,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onPointerUp={() => setLeftFlipper(false)}
                   onPointerCancel={() => setLeftFlipper(false)}
                   onLostPointerCapture={() => setLeftFlipper(false)}
-                  className={`min-h-[48px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
+                  className={`min-h-[48px] [@media(max-height:480px)]:min-h-[38px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.leftPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-cyan-400/75 bg-[#0e2a3a] text-cyan-100 active:brightness-115'
@@ -4018,7 +4018,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     onPointerUp={() => releasePlunger()}
                     onPointerCancel={() => releasePlunger()}
                     onLostPointerCapture={() => releasePlunger()}
-                    className="min-h-[48px] touch-none select-none border-2 border-amber-300 bg-gradient-to-b from-amber-500 to-rose-500 px-1 py-1.5 text-[11px] font-black leading-tight text-white transition active:scale-[0.98] disabled:opacity-45"
+                    className="min-h-[48px] [@media(max-height:480px)]:min-h-[38px] touch-none select-none border-2 border-amber-300 bg-gradient-to-b from-amber-500 to-rose-500 px-1 py-1.5 text-[11px] font-black leading-tight text-white transition active:scale-[0.98] disabled:opacity-45"
                   >
                     蓄力发射
                   </button>
@@ -4028,7 +4028,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     disabled={hud.phase !== 'playing' || hud.nudgeCooldown > 0}
                     onContextMenu={(e) => e.preventDefault()}
                     onClick={triggerNudge}
-                    className={`flex min-h-[48px] touch-none select-none flex-col items-center justify-center border-2 px-1 py-1 text-[11px] font-black leading-tight transition ${
+                    className={`flex min-h-[48px] [@media(max-height:480px)]:min-h-[38px] touch-none select-none flex-col items-center justify-center border-2 px-1 py-1 text-[11px] font-black leading-tight transition ${
                       hud.nudgeCooldown <= 0 && hud.phase === 'playing'
                         ? 'border-sky-400/75 bg-[#0e263b] text-sky-200 active:brightness-115'
                         : 'cursor-not-allowed border-[var(--px-ink)] bg-[#110c24] text-slate-500'
@@ -4056,7 +4056,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onPointerUp={() => setRightFlipper(false)}
                   onPointerCancel={() => setRightFlipper(false)}
                   onLostPointerCapture={() => setRightFlipper(false)}
-                  className={`min-h-[48px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
+                  className={`min-h-[48px] [@media(max-height:480px)]:min-h-[38px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.rightPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-fuchsia-400/75 bg-[#2d123d] text-fuchsia-100 active:brightness-115'

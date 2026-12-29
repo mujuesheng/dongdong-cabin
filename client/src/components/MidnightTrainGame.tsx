@@ -113,6 +113,11 @@ import {
 } from './MysteryInteractiveMinigames';
 import { PixelUiIcon } from './PixelUiIcons';
 import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
+import {
   StoryBacklogModal,
   StoryBacklogTriggerButton,
   useStoryBacklog,
@@ -905,6 +910,25 @@ export function MidnightTrainGame({
     runCoinRewardClaimedRef.current = false;
     runClearCountedRef.current = false;
     queuedPostMinigameClueRef.current = null;
+    setOtherworldUnlocked(false);
+    setInOtherworld(false);
+    resetOtherworldState(liveRef.current.otherworld);
+    seenMinigameIntroCluesRef.current.clear();
+    hintPulseUntilRef.current = 0;
+    hintClickRef.current = { key: '', tier: 0 };
+    setDoorUnlocked(false);
+    doorUnlockedRef.current = false;
+    setClearCutscenePlayed(false);
+    clearCutscenePlayedRef.current = false;
+    setActiveClueId(null);
+    liveRef.current.nearbyClueId = null;
+    setNearbyClueId(null);
+    setHighlightNoteId(null);
+    setNoteFilter('all');
+    setArchiveFilter('all');
+    setActiveBeats([]);
+    setBeatIndex(0);
+    setTypedChars(0);
     setEndingCoinsEarned(0);
     setEndingNewlyUnlocked(false);
     backlog.clearEntries();
@@ -1901,7 +1925,7 @@ export function MidnightTrainGame({
     });
   }, [phase, stageMode, currentBeat, currentChapter, playerDisplayName, character.species, backlog.pushEntry]);
 
-  // Pause held walk keys when opening Manual, Backlog, Archive, Lounge, Minigame, or Exit Confirm overlays
+  // Pause held walk keys when opening Manual, Backlog, Archive, Lounge, Finale Choice, Minigame, or Exit Confirm overlays
   useEffect(() => {
     if (
       !showManual &&
@@ -1909,6 +1933,7 @@ export function MidnightTrainGame({
       !showArchive &&
       !loungeOpen &&
       !exitConfirmOpen &&
+      !finaleChoiceOpen &&
       !mobileMenuOpen &&
       activeMinigame === null &&
       activeDeathId === null
@@ -1917,32 +1942,59 @@ export function MidnightTrainGame({
     }
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [showManual, showBacklog, showArchive, loungeOpen, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId]);
+  }, [
+    showManual,
+    showBacklog,
+    showArchive,
+    loungeOpen,
+    exitConfirmOpen,
+    finaleChoiceOpen,
+    mobileMenuOpen,
+    activeMinigame,
+    activeDeathId,
+  ]);
+
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getCachedVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getFreshVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    return subscribeVisibleDialogs(() => {
+      if (hasCachedExternalDialog()) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
+    });
+  }, [hasCachedExternalDialog]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
-    const hasExternalDialog = () => {
-      const root = rootRef.current;
-      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-      for (let i = 0; i < dialogs.length; i += 1) {
-        const dialog = dialogs[i];
-        if (root && root.contains(dialog)) continue;
-        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-        const style = window.getComputedStyle(dialog);
-        if (style.display !== 'none' && style.visibility !== 'hidden') {
-          return true;
-        }
-      }
-      return false;
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       if (showBacklog) {
         // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
         return;
       }
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fullscreenModal = document.querySelector<HTMLElement>(
           '.px-modal[data-px-fullscreen="true"]'
@@ -1954,10 +2006,10 @@ export function MidnightTrainGame({
             fsBtn.click();
           } else {
             fullscreenModal.removeAttribute('data-px-fullscreen');
+            window.dispatchEvent(new Event('resize'));
           }
           return;
         }
-        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
@@ -2240,6 +2292,7 @@ export function MidnightTrainGame({
     handleExitTrain,
     handleGoNextCarriage,
     handleTriggerHint,
+    hasFreshExternalDialog,
     loungeOpen,
     mobileMenuOpen,
     muted,
@@ -2266,10 +2319,16 @@ export function MidnightTrainGame({
       const s = liveRef.current;
       s.time = tSec;
       const chapter = getK404Chapter(s.carriageIndex);
+      const externalOccluded = hasCachedExternalDialog();
 
       // 1. Update player movement & hop
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !s.dawnAnimating) {
+      if (
+        stageModeRef.current === 'explore' &&
+        !modalOpenRef.current &&
+        !s.dawnAnimating &&
+        !externalOccluded
+      ) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -2278,7 +2337,7 @@ export function MidnightTrainGame({
         s.playerX = Math.max(56, Math.min(584, s.playerX + moveDir * 168 * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2560,6 +2619,7 @@ export function MidnightTrainGame({
   }, [
     character,
     handleGoNextCarriage,
+    hasCachedExternalDialog,
     phase,
     playerDisplayName,
     startClueCutscene,
@@ -3199,7 +3259,7 @@ export function MidnightTrainGame({
 
         <div data-no-fullscreen="true" data-gamepad-scope="modal" className="px-modal max-h-[96%] w-full max-w-2xl [@media(max-height:460px)]:max-h-full">
           {/* Header with unmistakable Return button */}
-          <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+          <div className="px-modal-head flex-nowrap [@media(min-height:461px)_and_(max-height:660px)]:!py-1.5 [@media(max-height:460px)]:!py-1">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="px-plate hidden !h-9 !w-9 shrink-0 justify-center !p-0 sm:inline-flex">
                 <PixelUiIcon name="clock" size={18} />
@@ -3237,14 +3297,14 @@ export function MidnightTrainGame({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(min-height:461px)_and_(max-height:660px)]:p-3 [@media(max-height:460px)]:p-2">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] [@media(max-height:660px)]:mb-2.5">
+            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] [@media(min-height:461px)_and_(max-height:660px)]:mb-2.5 [@media(max-height:460px)]:mb-1.5">
               <img
                 src="./scenes/hd/mystery_midnight_train.webp"
                 alt="《404 午夜专列 · 归途》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(min-height:361px)_and_(max-height:460px)]:h-24 [@media(max-height:360px)]:h-16"
+                className="h-40 w-full object-cover sm:h-48 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(min-height:361px)_and_(max-height:460px)]:h-24 [@media(max-height:360px)]:h-14"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3 flex items-end justify-between gap-2">
@@ -3255,7 +3315,7 @@ export function MidnightTrainGame({
             </div>
 
             {/* Concise Premise */}
-            <div className="px-card p-3.5 text-[13px] leading-relaxed [@media(max-height:660px)]:p-2.5">
+            <div className="px-card p-3.5 text-[13px] leading-relaxed [@media(min-height:461px)_and_(max-height:660px)]:p-2.5 [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-xs [@media(max-height:460px)]:leading-snug">
               <p>{K404_LOBBY_META.premise}</p>
               {save.clearedTrueEnding && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)] pt-2.5 text-xs text-[var(--px-badge-fg)]">
@@ -3287,8 +3347,8 @@ export function MidnightTrainGame({
             </div>
 
             {/* Progressive Disclosure: Cast & Carriages Drawer (Default Collapsed) */}
-            <details className="px-card mt-3.5 overflow-hidden [@media(max-height:660px)]:mt-2.5">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
+            <details className="px-card mt-3.5 overflow-hidden [@media(min-height:461px)_and_(max-height:660px)]:mt-2.5 [@media(max-height:460px)]:mt-1.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
                 <span className="inline-flex items-center gap-1.5">
                   <PixelUiIcon name="paw" size={13} />
                   <span>同行角色与 6 节车厢情报（点击展开）</span>
@@ -3914,7 +3974,7 @@ export function MidnightTrainGame({
                   isNarratorBeat || !bubbleAnchor
                     ? {
                         left: '50%',
-                        top: '7%',
+                        top: 'max(7%, 38px)',
                         transform: 'translateX(-50%)',
                         width: 'min(420px, 84cqw)',
                       }
@@ -3938,7 +3998,7 @@ export function MidnightTrainGame({
                     lineHeight: 1.4,
                     maxHeight:
                       isNarratorBeat || !bubbleAnchor
-                        ? '64cqh'
+                        ? 'min(64cqh, calc(100cqh - 46px))'
                         : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
                   }}
                 >
@@ -4114,8 +4174,8 @@ export function MidnightTrainGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="flex min-h-0 flex-1 flex-col justify-start pb-14">
-              <div className="flex flex-col gap-2 border-2 border-amber-500/50 bg-[#0b111c]/94 p-3 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+              <div className="flex flex-col gap-2 border-2 border-amber-500/50 bg-[#0b111c]/94 p-3 [@media(max-height:500px)]:p-2 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-amber-200">
                     {currentChapter.code} · {currentChapter.name}

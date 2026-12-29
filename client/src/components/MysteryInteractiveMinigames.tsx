@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { soundEngine as rawSoundEngine } from '../lib/sound';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ============================================================================
@@ -342,6 +343,7 @@ class MinigameAudioSynth {
       }
     } else if (this.suspendedByVisibility) {
       this.suspendedByVisibility = false;
+      if (this.isMuted() || rawSoundEngine.getEffectiveSfxVolume() <= 0.001) return;
       if (
         this.ctx.state === 'suspended' ||
         (this.ctx.state as string) === 'interrupted'
@@ -437,6 +439,30 @@ class MinigameAudioSynth {
 
   private getOutputNode(ctx: AudioContext): AudioNode {
     return this.masterGain ?? ctx.destination;
+  }
+
+  public unlock(): void {
+    if (typeof window === 'undefined') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (this.isMuted() || rawSoundEngine.getEffectiveSfxVolume() <= 0.001) return;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.masterGain = null;
+      this.compressor = null;
+      this.activeVoices = 0;
+    }
+    if (!this.ctx) {
+      this.getCtx();
+      return;
+    }
+    this.syncMasterGain();
+    if (
+      this.ctx.state === 'suspended' ||
+      (this.ctx.state as string) === 'interrupted'
+    ) {
+      this.suspendedByVisibility = false;
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   public suspend(): void {
@@ -934,32 +960,6 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   if (target.isContentEditable) return true;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-}
-
-function getEffectiveDialogZIndex(el: HTMLElement): number {
-  let cur: HTMLElement | null = el;
-  let maxZ = 0;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z) && z > maxZ) maxZ = z;
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl) return true;
-  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0,
-  );
-  const ownIdx = dialogs.indexOf(rootEl);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveDialogZIndex(rootEl);
-  return !dialogs.some((other, idx) => {
-    if (other === rootEl) return false;
-    const otherZ = getEffectiveDialogZIndex(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
 }
 
 function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
@@ -1876,7 +1876,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
       ) {
         return;
       }
-      if (!isTopmostDialog(clockworkContainerRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null)) {
+      if (!isElementTopmostDialog(clockworkContainerRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null)) {
         return;
       }
       if (e.code === 'Space') {
@@ -4292,6 +4292,11 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
     const id = window.setInterval(() => {
       if (document.hidden) return;
       if (completedRef.current) return;
+      const dialogEl =
+        svgRef.current?.closest<HTMLElement>(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
+        ) ?? null;
+      if (dialogEl && !isElementTopmostDialog(dialogEl)) return;
       minigameAudio.playWatchTick(true);
       setStaticPhase((p) => (p + 1) % 4);
     }, 1150);
@@ -6136,6 +6141,11 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     const id = window.setInterval(() => {
       if (document.hidden) return;
       if (boltsRef.current.every((v) => v >= 100)) return;
+      const dialogEl =
+        doorSvgRef.current?.closest<HTMLElement>(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
+        ) ?? null;
+      if (dialogEl && !isElementTopmostDialog(dialogEl)) return;
       setHordeBang(true);
       minigameAudio.playHeavyThunk();
       scheduleTimeout(() => setHordeBang(false), 260);
@@ -7035,11 +7045,6 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   onCompleteRef.current = onComplete;
   const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
 
-  // Keep minigameAudio mute flag synchronized synchronously while open
-  if (gameId) {
-    minigameAudio.setMuted(Boolean(muted));
-  }
-
   useEffect(() => {
     if (!gameId) {
       minigameAudio.setMuted(false);
@@ -7048,6 +7053,8 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     minigameAudio.setMuted(Boolean(muted));
     if (muted) {
       minigameAudio.suspend();
+    } else {
+      minigameAudio.unlock();
     }
     return () => {
       minigameAudio.setMuted(false);
@@ -7087,10 +7094,13 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) {
         return;
       }
-      if (!isTopmostDialog(dialogRootRef.current)) {
+      if (!isElementTopmostDialog(dialogRootRef.current)) {
         return;
       }
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          return;
+        }
         if (e.repeat) {
           e.preventDefault();
           e.stopPropagation();
@@ -7099,9 +7109,6 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         if (exitActiveModalFullscreen(modalRef.current)) {
           e.preventDefault();
           e.stopPropagation();
-          return;
-        }
-        if (document.fullscreenElement) {
           return;
         }
         e.preventDefault();

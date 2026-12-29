@@ -2740,7 +2740,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Handcrafted Oak Header */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:gap-1">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:gap-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <PixelUiIcon name="arcade" size={18} />
             <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
@@ -3224,23 +3224,23 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               </div>
 
               {/* Scrollable Playing Workbook Area */}
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-1.5 lg:[[data-px-fullscreen=true]_&]:px-8">
-                <div className="mx-auto max-w-4xl space-y-4 [@media(max-height:480px)]:space-y-1.5 csquiz-pop-in">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-1 lg:[[data-px-fullscreen=true]_&]:px-8">
+                <div className="mx-auto max-w-4xl space-y-4 [@media(max-height:480px)]:space-y-1 csquiz-pop-in">
                   {/* Compact Boss Progress & Companion Strip */}
-                  <div className="border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 space-y-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 space-y-1.5 [@media(max-height:480px)]:flex [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:space-y-0 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs [@media(max-height:480px)]:contents">
+                      <div className="flex items-center gap-2 min-w-0 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:order-1">
                         <PixelUiIcon name={bossSlain ? 'trophy' : activeBoss.icon} size={16} />
                         <span className="font-bold text-[#1f1b16] truncate">{activeBoss.name}</span>
                         <span
-                          className={`text-[11px] ${
+                          className={`text-[11px] [@media(max-height:480px)]:hidden ${
                             bossSlain ? 'font-semibold text-[#1e6b52]' : 'text-[#786c5c]'
                           }`}
                         >
                           · {bossSlain ? '已击败 · 宝箱解锁 +20 蜜罐币' : activeBoss.title}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                      <div className="flex items-center gap-2 text-xs font-semibold tabular-nums [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:order-3">
                         {lastBossHit && currentAnswer && (
                           <span
                             className={`px-2 py-0.5 text-[11px] border ${
@@ -3262,7 +3262,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       </div>
                     </div>
 
-                    <div className="h-1.5 w-full bg-[#e5ddd0] overflow-hidden">
+                    <div className="h-1.5 w-full bg-[#e5ddd0] overflow-hidden [@media(max-height:480px)]:order-2 [@media(max-height:480px)]:min-w-[44px] [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:h-1">
                       <div
                         className={`h-full transition-all duration-300 ${
                           bossSlain
@@ -3328,7 +3328,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     </div>
                   ) : (
                     <div className="space-y-1 [@media(max-height:480px)]:flex [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:space-y-0">
-                      <div className="flex items-center justify-between text-xs [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:gap-2">
+                      <div className="flex items-center justify-between text-xs [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:text-[11px]">
                         <span className="font-medium text-[#5c5346] flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5 text-[#8c5a14]" />
                           <span>剩余思考时间</span>
@@ -3353,7 +3353,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   {/* Question Prompt Sheet */}
                   <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1">
                     <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap [@media(max-height:480px)]:mb-0.5 [@media(max-height:480px)]:gap-1">
-                      <div className="flex items-center gap-2 flex-wrap text-xs [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:text-[11px]">
+                      <div className="flex items-center gap-2 flex-wrap text-xs [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:text-[10.5px]">
                         <span
                           className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
                         >
@@ -3370,7 +3370,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       </span>
                     </div>
 
-                    <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16] [@media(max-height:480px)]:!text-[12.5px] [@media(max-height:480px)]:!leading-snug">
+                    <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16] [@media(max-height:480px)]:!text-[12px] [@media(max-height:480px)]:!leading-tight">
                       {renderInlineCodeText(currentQuestion.prompt)}
                     </h3>
                   </div>
@@ -3413,14 +3413,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           type="button"
                           disabled={revealed || isEliminated}
                           onClick={() => submitAnswer(idx, false)}
-                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 ${cardClass}`}
+                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 ${cardClass}`}
                         >
                           <span
                             className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-semibold [@media(max-height:480px)]:h-5 [@media(max-height:480px)]:w-5 [@media(max-height:480px)]:text-[11px] ${keycapClass}`}
                           >
                             {OPTION_LETTERS[idx]}
                           </span>
-                          <span className="flex-1 text-[13.5px] sm:text-sm font-medium leading-relaxed [@media(max-height:480px)]:!text-xs [@media(max-height:480px)]:!leading-snug">
+                          <span className="flex-1 text-[13.5px] sm:text-sm font-medium leading-relaxed [@media(max-height:480px)]:!text-[11px] [@media(max-height:480px)]:!leading-tight">
                             {renderInlineCodeText(optText)}
                           </span>
                           {revealed && isCorrectOpt && (

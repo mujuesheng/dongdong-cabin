@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import {
   DEMIDOVICH_CHAPTERS,
   DEMIDOVICH_PROBLEMS,
@@ -433,6 +434,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const settingsDialogRef = useRef<HTMLDivElement | null>(null);
+  const sidebarDialogRef = useRef<HTMLElement | null>(null);
   const backdropPointerDownRef = useRef(false);
   const settingsBackdropDownRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -895,50 +898,15 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   useEffect(() => {
     if (!open) return;
 
-    const getEffectiveZ = (el: HTMLElement): number => {
-      let cur: HTMLElement | null = el;
-      let outerZ = 0;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-        if (Number.isFinite(z)) outerZ = z;
-        cur = cur.parentElement;
-      }
-      return outerZ;
-    };
-
-    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
-      if (!ownDialog) return true;
-      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-        (el) => {
-          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-            return false;
-          }
-          const style = window.getComputedStyle(el);
-          return (
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-          );
-        }
-      );
-      if (dialogs.length <= 1) return true;
-      let topDialog = dialogs[0];
-      let topZ = getEffectiveZ(topDialog);
-      for (let i = 1; i < dialogs.length; i += 1) {
-        const z = getEffectiveZ(dialogs[i]);
-        if (z >= topZ) {
-          topZ = z;
-          topDialog = dialogs[i];
-        }
-      }
-      return topDialog === ownDialog || ownDialog.contains(topDialog);
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (!isTopmostDialog(ownDialog)) return;
+      const activeOwnedDialog =
+        (settingsOpen ? settingsDialogRef.current : null) ??
+        (!isDesktopViewport && sidebarOpen ? sidebarDialogRef.current : null) ??
+        ownDialog;
+      if (!isElementTopmostDialog(activeOwnedDialog)) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         if (e.repeat || settingsOpen) return;
         e.preventDefault();
@@ -996,7 +964,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleGrade, settingsOpen, sidebarOpen, onClose]);
+  }, [open, handleGrade, settingsOpen, sidebarOpen, isDesktopViewport, onClose]);
 
   // Memoized KaTeX HTML renderings (including inline-math problem titles)
   const problemTitleHtmlMap = useMemo(() => {
@@ -1310,6 +1278,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               }}
             >
               <aside
+                ref={sidebarDialogRef}
                 role={!isDesktopViewport ? 'dialog' : undefined}
                 aria-modal={!isDesktopViewport ? true : undefined}
                 aria-label={!isDesktopViewport ? '吉米多维奇题单' : undefined}
@@ -2193,6 +2162,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             }}
           >
             <div
+              ref={settingsDialogRef}
               role="dialog"
               aria-modal="true"
               aria-label="AI 引擎设置"

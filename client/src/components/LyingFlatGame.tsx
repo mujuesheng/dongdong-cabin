@@ -78,7 +78,12 @@ import {
   drawTurretUpgradeSparkle,
   type HoneyPuddle,
 } from '../lib/lyingFlatFurryVfx';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import {
   getBuildingUpgradePreview,
@@ -812,11 +817,12 @@ export function LyingFlatGame({
   }, []);
   const hasExternalDialog = useCallback((): boolean => {
     return hasCachedVisibleDialog({
+      includePxModal: true,
       excludeSelector: '[data-dorm-root="true"] *',
     });
   }, []);
   const hasFreshExternalDialog = useCallback((): boolean => {
-    return getFreshVisibleDialogs().some((el) => !el.matches('[data-dorm-root="true"] *'));
+    return getFreshVisibleDialogs(true).some((el) => !el.matches('[data-dorm-root="true"] *'));
   }, []);
   const [shop, setShop] = useState<LyingFlatShopState>(() => loadLyingFlatSave());
   const shopRef = useRef(shop);
@@ -1196,6 +1202,9 @@ export function LyingFlatGame({
   const topMenuOpenRef = useRef(topMenuOpen);
   topMenuOpenRef.current = topMenuOpen;
   const topMenuRef = useRef<HTMLDivElement | null>(null);
+  const topMenuDialogRef = useRef<HTMLDivElement | null>(null);
+  const shopDialogRef = useRef<HTMLDivElement | null>(null);
+  const codexDialogRef = useRef<HTMLDivElement | null>(null);
   const touchDirKeysRef = useRef<Set<string>>(new Set());
   const gamepadDirKeysRef = useRef<Set<string>>(new Set());
 
@@ -1306,6 +1315,25 @@ export function LyingFlatGame({
     };
   }, [topMenuOpen]);
 
+  useEffect(() => {
+    let prevExternalDialog = hasExternalDialog();
+    return subscribeVisibleDialogs(() => {
+      const nextExternalDialog = hasExternalDialog();
+      if (!prevExternalDialog && nextExternalDialog) {
+        simRef.current.keys.clear();
+        clearTouchMovementKeys();
+        clearGamepadMovementKeys();
+        const ds = dragStateRef.current;
+        ds.activePointers.clear();
+        ds.primaryPointerId = null;
+        ds.isDragging = false;
+        ds.wasPinching = false;
+        setIsPanningCanvas(false);
+      }
+      prevExternalDialog = nextExternalDialog;
+    });
+  }, [hasExternalDialog, clearTouchMovementKeys, clearGamepadMovementKeys]);
+
   useVisibilityPause(
     () => {
       if (
@@ -1313,9 +1341,12 @@ export function LyingFlatGame({
         !shopOpenRef.current &&
         !codexOpenRef.current &&
         !topMenuOpenRef.current &&
-        !editingTouchLayoutRef.current
+        !editingTouchLayoutRef.current &&
+        !hasFreshExternalDialog() &&
+        !isEmptyTileModalOpen(simRef.current)
       ) {
         clearTouchMovementKeys();
+        clearGamepadMovementKeys();
         simRef.current.keys.clear();
         setTopMenuOpen(true);
       }
@@ -1849,6 +1880,7 @@ export function LyingFlatGame({
       setShop(fresh);
       refreshMapMastery();
       clearTouchMovementKeys();
+      clearGamepadMovementKeys();
       simRef.current.keys.clear();
       const ds = dragStateRef.current;
       ds.activePointers.clear();
@@ -1869,6 +1901,7 @@ export function LyingFlatGame({
         hotkeyToastTimerRef.current = null;
       }
       lyingFlatBgm.stop(0.25);
+      stopInstanceAmbient(0.25);
       resetPixelFx();
       simRef.current = createFreshSimulation(
         characterRef.current,
@@ -3692,6 +3725,26 @@ export function LyingFlatGame({
           }
         }
 
+        // Economy save guard: when door is healthy, save gold for Bed or first Console before turret/utility spending
+        if (doorHpRatio >= 0.72) {
+          if (
+            nextBed &&
+            room.bedLevel < maxBedLv &&
+            room.power >= nextBed.costPower &&
+            room.gold < nextBed.costGold
+          ) {
+            return;
+          }
+          if (
+            emptyTile &&
+            room.bedLevel >= 3 &&
+            consoleCount === 0 &&
+            room.gold < CONSOLE_LEVELS[0].costGold
+          ) {
+            return;
+          }
+        }
+
         // 5. Build Repair Station in mid/late game
         if (
           !earlyPace &&
@@ -3885,6 +3938,26 @@ export function LyingFlatGame({
           room.gold -= nc.costGold;
           room.power -= nc.costPower;
           upgradableConsole.level = nc.level;
+          return;
+        }
+      }
+
+      // Economy save guard: when door is healthy, save gold for Bed or first Console before turret/utility spending
+      if (doorHpRatio >= 0.72) {
+        if (
+          nextBed &&
+          room.bedLevel < 9 &&
+          room.power >= nextBed.costPower &&
+          room.gold < nextBed.costGold
+        ) {
+          return;
+        }
+        if (
+          emptyTile &&
+          room.bedLevel >= 3 &&
+          consoleCount === 0 &&
+          room.gold < CONSOLE_LEVELS[0].costGold
+        ) {
           return;
         }
       }
@@ -5919,8 +5992,6 @@ export function LyingFlatGame({
       if (isEditable(target) || isEditable(activeEl)) {
         return;
       }
-      if (hasFreshExternalDialog()) return;
-
       if (e.key === 'Escape') {
         if (document.fullscreenElement) return;
         if (e.repeat) {
@@ -5928,25 +5999,39 @@ export function LyingFlatGame({
           return;
         }
         if (editingTouchLayoutRef.current) {
+          if (hasFreshExternalDialog()) return;
           e.preventDefault();
           setEditingTouchLayout(false);
           return;
         }
         if (codexOpenRef.current) {
+          const activeDialogEl = codexDialogRef.current;
+          if (hasFreshExternalDialog() && (!activeDialogEl || !isElementTopmostDialog(activeDialogEl))) {
+            return;
+          }
           e.preventDefault();
           setCodexOpen(false);
           return;
         }
         if (shopOpenRef.current) {
+          const activeDialogEl = shopDialogRef.current;
+          if (hasFreshExternalDialog() && (!activeDialogEl || !isElementTopmostDialog(activeDialogEl))) {
+            return;
+          }
           e.preventDefault();
           setShopOpen(false);
           return;
         }
         if (topMenuOpenRef.current) {
+          const activeDialogEl = topMenuDialogRef.current;
+          if (hasFreshExternalDialog() && (!activeDialogEl || !isElementTopmostDialog(activeDialogEl))) {
+            return;
+          }
           e.preventDefault();
           setTopMenuOpen(false);
           return;
         }
+        if (hasFreshExternalDialog()) return;
         if (simRef.current.selectedTile) {
           e.preventDefault();
           simRef.current.selectedTile = null;
@@ -5956,6 +6041,7 @@ export function LyingFlatGame({
         if (simRef.current.phase === 'playing') {
           e.preventDefault();
           clearTouchMovementKeys();
+          clearGamepadMovementKeys();
           simRef.current.keys.clear();
           setTopMenuOpen(true);
           return;
@@ -5967,6 +6053,7 @@ export function LyingFlatGame({
         }
         return;
       }
+      if (hasFreshExternalDialog()) return;
       if (
         shopOpenRef.current ||
         codexOpenRef.current ||
@@ -6952,7 +7039,7 @@ export function LyingFlatGame({
       {/* Top Slim Pixel Stage Header Bar */}
       <div
         className={`px-stage-header flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 pt-[max(0.25rem,var(--safe-top))] pb-1 pl-[max(0.5rem,var(--safe-left))] pr-[max(0.5rem,var(--safe-right))] sm:flex-nowrap sm:pl-[max(0.625rem,var(--safe-left))] sm:pr-[max(0.625rem,var(--safe-right))] ${
-          topMenuOpen ? 'z-[75]' : 'z-30'
+          topMenuOpen ? 'z-[65]' : 'z-30'
         }`}
       >
         <div className="order-1 flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar sm:order-none sm:flex-initial sm:flex-wrap sm:overflow-visible">
@@ -7225,14 +7312,15 @@ export function LyingFlatGame({
               <div
                 aria-hidden="true"
                 onClick={() => setTopMenuOpen(false)}
-                className="fixed inset-0 z-[70] bg-[#06050c]/65"
+                className="fixed inset-0 z-[60] bg-[#06050c]/65"
               />
               <div
+                ref={topMenuDialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="暂停菜单"
                 data-gamepad-scope="modal"
-                className="px-float-drawer fixed top-12 right-2 z-[80] flex max-h-[calc(100%-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100%-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
+                className="px-float-drawer fixed top-12 right-2 z-[65] flex max-h-[calc(100%-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100%-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
               >
               {hud.phase === 'playing' && (
                 <button
@@ -7503,7 +7591,7 @@ export function LyingFlatGame({
 
         {/* Floating Top Event Banner + Hotkey Toast stacked cleanly inside one safe-gap column so 2-line banners never collide with hotkeyToast or 宿舍雷达 */}
         {hud.phase === 'playing' && (hud.bannerText || hotkeyToast) && (
-          <div className="pointer-events-none absolute inset-x-3 top-[158px] z-30 flex flex-col items-center gap-1.5 sm:inset-x-0 sm:top-2 sm:pr-[152px] sm:pl-[234px] [@media(max-height:480px)_and_(min-width:640px)]:!pr-[148px] [@media(max-height:480px)_and_(min-width:640px)]:!pl-[198px] lg:top-3 lg:px-[236px]">
+          <div className="pointer-events-none absolute inset-x-3 top-[158px] z-30 flex flex-col items-center gap-1.5 sm:inset-x-0 sm:top-2 sm:pr-[152px] sm:pl-[234px] [@media(max-height:480px)_and_(min-width:480px)_and_(max-width:639px)]:inset-x-0 [@media(max-height:480px)_and_(min-width:480px)_and_(max-width:639px)]:top-2 [@media(max-height:480px)_and_(min-width:480px)_and_(max-width:639px)]:!pl-[166px] [@media(max-height:480px)_and_(min-width:480px)_and_(max-width:639px)]:!pr-[124px] [@media(max-height:480px)_and_(min-width:640px)]:!pr-[148px] [@media(max-height:480px)_and_(min-width:640px)]:!pl-[198px] lg:top-3 lg:px-[236px]">
             {hud.bannerText && (
               <div
                 className="px-hud-bar inline-flex max-w-[min(460px,100%)] items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:px-3.5 sm:text-xs [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] [@media(max-height:480px)]:leading-tight"
@@ -7704,7 +7792,7 @@ export function LyingFlatGame({
                 />
               </g>
             </svg>
-            <div className="mt-1 flex items-center justify-between gap-1 whitespace-nowrap px-0.5 text-[10px] font-bold text-slate-100 sm:text-[11px] [@media(max-height:480px)]:grid [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-x-1 [@media(max-height:480px)]:gap-y-0.5 [@media(max-height:480px)]:!text-[9.5px]">
+            <div className="mt-1 flex items-center justify-between gap-1 whitespace-nowrap px-0.5 text-[10px] font-bold text-slate-100 sm:text-[11px] [@media(max-height:480px)_and_(min-height:381px)]:grid [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-x-1 [@media(max-height:480px)]:gap-y-0.5 [@media(max-height:480px)]:!text-[9.5px] [@media(max-height:380px)]:hidden">
               <span className="inline-flex items-center gap-0.5">
                 <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
                 猎梦者
@@ -7932,7 +8020,11 @@ export function LyingFlatGame({
 
         {/* Contextual Bottom Build / Upgrade Dock when in bed (Defender modes only) */}
         {hud.phase === 'playing' && !isHunterMode && hud.inBed && (
-          <div className="absolute right-[max(0.75rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-20 flex flex-col gap-1.5">
+          <div
+            className={`absolute right-[max(0.75rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] flex max-h-[calc(100%-12px)] flex-col gap-1.5 ${
+              hud.selectedKind === 'empty' ? 'z-30' : 'z-20'
+            }`}
+          >
             {/* Crisp 1-Line Turret Onboarding Hint when player has >= 8 gold & 0 turrets */}
             {hud.needsFirstTurretHint && hud.selectedKind !== 'empty' && (
               <div className="px-plate pointer-events-none mx-auto inline-flex items-center gap-1.5 border-emerald-400/80 bg-emerald-950/92 px-3 py-1 text-[11px] font-black whitespace-nowrap text-emerald-200">
@@ -7945,7 +8037,7 @@ export function LyingFlatGame({
             {hud.selectedKind === 'empty' && (
               <div
                 data-no-fullscreen="true"
-                className="px-modal flex max-h-[min(46dvh,240px)] w-full flex-col overflow-hidden p-2 [@media(max-height:500px)]:max-h-[calc(100dvh-176px)]"
+                className="px-modal flex min-h-0 flex-1 max-h-[min(46dvh,240px)] w-full flex-col overflow-hidden p-2 [@media(max-height:500px)]:max-h-[min(46dvh,calc(100dvh-210px))]"
               >
                 {(() => {
                   const previewKind: BuildingKind = hoveredBuildKind ?? 'turret';
@@ -8360,7 +8452,7 @@ export function LyingFlatGame({
               const curDoorSpec = getDoorSpec(hud.doorLevel);
 
               return (
-                <div className="px-hud-bar flex w-full flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-xs md:px-3 md:py-2">
+                <div className="px-hud-bar flex w-full shrink-0 flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-xs md:px-3 md:py-2 [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-1">
                   <div className="grid w-full grid-cols-3 gap-1.5 md:flex md:w-auto md:flex-wrap md:items-stretch md:gap-2">
                     {/* [1] 升级床铺 */}
                     <button
@@ -8659,7 +8751,7 @@ export function LyingFlatGame({
 
         {/* Compact Right-Side Touch Spectate/Recenter Quick Dock when lying in bed on touch screens (no redundant thumbstick) */}
         {showInBedTouchQuickDock && (
-          <div className="absolute right-[max(0.625rem,var(--safe-right))] bottom-[calc(92px+var(--safe-bottom))] z-20 flex flex-col gap-1.5">
+          <div className="absolute right-[max(0.625rem,var(--safe-right))] bottom-[calc(92px+var(--safe-bottom))] z-20 flex flex-col gap-1.5 [@media(max-height:460px)]:bottom-[calc(76px+var(--safe-bottom))] [@media(max-height:460px)]:flex-row">
             {inBedTouchActions.map((act) => (
               <button
                 key={act.id}
@@ -8949,8 +9041,8 @@ export function LyingFlatGame({
                       : '宿舍失守…'}
                 </h3>
               </div>
-              <div className="overflow-y-auto p-4">
-                <div className="flex items-center justify-center gap-3">
+              <div className="overflow-y-auto p-4 [@media(max-height:460px)]:p-2.5">
+                <div className="flex items-center justify-center gap-3 [@media(max-height:460px)]:hidden">
                   {isHunterMode ? (
                     hud.phase === 'victory' ? (
                       <>
@@ -8985,7 +9077,7 @@ export function LyingFlatGame({
                   const sSec = hud.elapsedNightSec % 60;
                   const survivalText = `${String(sMin).padStart(2, '0')}:${String(sSec).padStart(2, '0')}`;
                   return (
-                    <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                    <div className="mt-3 grid grid-cols-3 gap-1.5 text-center [@media(max-height:460px)]:mt-2">
                       <div className="px-card flex flex-col items-center gap-0.5 px-2 py-1.5">
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
                           <PixelUiIcon name="clock" size={11} />
@@ -9029,7 +9121,7 @@ export function LyingFlatGame({
                     </span>
                   )}
                 </div>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <div className="mt-5 flex flex-wrap justify-center gap-2 [@media(max-height:460px)]:mt-2">
                   <button
                     type="button"
                     onClick={() => startGame(hud.mode)}
@@ -9075,6 +9167,7 @@ export function LyingFlatGame({
         {/* Honey Coin Permanent Shop & Dormitory Skins Modal */}
         {shopOpen && (
           <div
+            ref={shopDialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="蜜罐币商店"
@@ -9367,6 +9460,7 @@ export function LyingFlatGame({
         {/* Interactive Dormitory Buildings & Dream Hunter Encyclopedia Modal */}
         {codexOpen && (
           <div
+            ref={codexDialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="宿舍建筑与猎梦者百科"

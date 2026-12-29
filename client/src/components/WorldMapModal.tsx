@@ -1197,6 +1197,7 @@ export function WorldMapModal({
           return;
         }
         if (!isElementTopmostDialog(modalRef.current)) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1207,7 +1208,6 @@ export function WorldMapModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();

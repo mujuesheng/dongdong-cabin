@@ -3190,7 +3190,7 @@ export function FurryPixelRacerModal({
                     <span className="truncate sm:hidden">{compactName}</span>
                     <span className="hidden truncate sm:inline">{t.name}</span>
                   </div>
-                  <div className="flex items-center gap-0.5 truncate text-[10px] text-slate-300/90">
+                  <div className="flex items-center gap-0.5 truncate text-[10px] text-slate-300/90 [@media(max-height:480px)]:hidden">
                     <span className="truncate">
                       {t.subtitle} · +{t.basePrize}
                     </span>
@@ -3215,13 +3215,13 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:grid sm:grid-cols-[minmax(0,1fr)_220px] sm:grid-rows-[minmax(0,1fr)] sm:items-stretch sm:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-cols-[minmax(0,1fr)_184px] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:items-stretch [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:overflow-hidden sm:grid sm:grid-cols-[minmax(0,1fr)_220px] sm:grid-rows-[minmax(0,1fr)] sm:items-stretch sm:overflow-hidden">
           {/* Left Canvas Stage + Compact On-Screen Controls */}
-          <div className="flex min-w-0 shrink-0 flex-col items-stretch gap-1.5 [@media(max-height:480px)]:gap-1 sm:h-full sm:min-h-0 sm:flex-1 sm:shrink sm:justify-center">
+          <div className="flex min-w-0 shrink-0 flex-col items-stretch gap-1.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:h-full [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:shrink [@media(max-height:480px)_and_(min-width:520px)]:justify-center sm:h-full sm:min-h-0 sm:flex-1 sm:shrink sm:justify-center">
             <div
               className={`relative flex w-full flex-1 items-center justify-center overflow-hidden sm:min-h-0 ${
                 hud.phase !== 'playing' ? 'min-h-[260px]' : 'min-h-[200px]'
-              } [@media(max-height:480px)]:min-h-[175px]`}
+              } [@media(max-height:480px)_and_(max-width:519px)]:min-h-[175px] [@media(max-height:480px)_and_(min-width:520px)]:min-h-0`}
               style={{ containerType: 'size', flex: '1 1 0px' }}
             >
               <div
@@ -3472,7 +3472,7 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('left')}
-                    className="px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
+                    className="px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>左</span>
@@ -3481,7 +3481,7 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('right')}
-                    className="px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
+                    className="px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs"
                   >
                     <span>右</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -3490,7 +3490,7 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('down')}
-                    className="px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs text-rose-200"
+                    className="px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs text-rose-200"
                   >
                     刹车
                   </button>
@@ -3498,7 +3498,7 @@ export function FurryPixelRacerModal({
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     {...bindHoldInput('nitro')}
-                    className={`px-btn min-h-[42px] sm:min-h-[40px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs ${
+                    className={`px-btn min-h-[42px] sm:min-h-[40px] [@media(max-height:480px)]:!min-h-[34px] touch-none select-none px-1.5 sm:px-2.5 py-1 text-xs ${
                       hud.nitroActive ? 'px-btn-accent' : ''
                     }`}
                   >
@@ -3511,7 +3511,7 @@ export function FurryPixelRacerModal({
           </div>
 
           {/* Right Compact Telemetry & Track Info Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5">
             {/* Speed & Time Telemetry */}
             <div className="px-card p-2">
               <div className="flex items-center justify-between">

@@ -1065,6 +1065,7 @@ export function TownDailyNewsModal({
       if (e.defaultPrevented || e.repeat) return;
       if (e.key !== 'Escape') return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -1075,7 +1076,6 @@ export function TownDailyNewsModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
@@ -1211,11 +1211,11 @@ export function TownDailyNewsModal({
       {/* Handcrafted Warm-Oak Outer Frame + Warm Cream Broadsheet Gazette */}
       <div
         ref={modalRef}
-        className="px-modal !animate-none !opacity-100 flex max-h-[94dvh] w-full max-w-5xl flex-col !bg-[#F8F3E8] !text-[#1f1b16]"
+        className="px-modal !animate-none !opacity-100 flex max-h-[94dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-5xl flex-col !bg-[#F8F3E8] !text-[#1f1b16]"
         style={{ backgroundColor: '#F8F3E8', opacity: 1, animation: 'none' }}
       >
         {/* ==================== 1. HANDCRAFTED WARM-OAK PIXEL TOP BAR ==================== */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="news" size={18} />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -1248,7 +1248,7 @@ export function TownDailyNewsModal({
         {/* ==================== 2. WARM CREAM BROADSHEET GAZETTE INTERIOR ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Restrained Newspaper Dateline & Masthead Folio Bar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-double border-[#cbbda6] bg-[#f1eadc] px-4 py-2 sm:px-5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-double border-[#cbbda6] bg-[#f1eadc] px-4 py-2 sm:px-5 [@media(max-height:480px)]:py-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5c5346]">
               <span className="inline-flex items-center gap-1.5 font-medium text-[#1f1b16]">
                 <PixelUiIcon name={weatherTip.icon} size={13} />

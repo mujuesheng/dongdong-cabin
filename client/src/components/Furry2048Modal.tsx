@@ -1373,6 +1373,11 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           width: min(100%, 360px, calc(94dvh - 148px));
           aspect-ratio: 1 / 1;
         }
+        @media (max-height: 480px) and (min-width: 520px) and (max-width: 767px) {
+          .f2048-board-box {
+            width: min(100%, 360px, calc(100dvh - 96px));
+          }
+        }
         @media (min-width: 768px) {
           .f2048-board-stage {
             container-type: size;
@@ -1403,7 +1408,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         role="dialog"
         aria-modal="true"
         aria-label="福瑞萌宠 2048 进化合成"
-        className="px-modal w-full max-w-4xl h-[min(94dvh,720px)] max-h-full text-amber-50"
+        className="px-modal w-full max-w-4xl h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full max-h-full text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Floating Milestone / Coin Reward Toasts */}
@@ -1476,7 +1481,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
 
         {/* Main Content Area */}
         <div className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden p-2.5 sm:p-3 [@media(max-height:500px)]:p-1.5">
-          <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_248px] lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_308px] gap-3 [@media(max-height:500px)]:gap-2 md:h-full md:min-h-0 items-start md:items-stretch">
+          <div className="grid grid-cols-1 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:grid-cols-[minmax(0,1fr)_212px] md:grid-cols-[minmax(0,1fr)_248px] lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_308px] gap-3 [@media(max-height:500px)]:gap-2 md:h-full md:min-h-0 items-start md:items-stretch">
           {/* Left Column: HUD + 4x4 Board + D-Pad */}
           <div className="min-w-0 w-full flex flex-col items-center gap-2 [@media(max-height:500px)]:gap-1 md:h-full md:min-h-0">
             {/* Compact HUD & Action Row */}
@@ -1866,7 +1871,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           </div>
 
           {/* Right Column: Evolution Codex & Progress Bar */}
-          <div className="px-card min-w-0 w-full flex flex-col p-2.5 [@media(max-height:500px)]:p-1.5 md:h-full md:min-h-0">
+          <div className="px-card min-w-0 w-full flex flex-col p-2.5 [@media(max-height:500px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:max-h-[calc(100dvh-56px)] md:h-full md:min-h-0">
             {/* Codex Header + Progress Bar */}
             <div className="shrink-0 mb-1.5">
               <div className="flex items-center justify-between gap-2">

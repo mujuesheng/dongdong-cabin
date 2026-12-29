@@ -3258,10 +3258,10 @@ export function FurrySpaceInvadersModal({
         </div>
 
         {/* Main Body: Vertical Arcade Canvas + Right HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden sm:flex-row sm:overflow-hidden">
           {/* Playfield Canvas */}
           <div className="flex min-h-[240px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 sm:min-h-0 [@media(max-height:480px)]:min-h-0">
-            <div className="px-arcade-stage relative min-h-[220px] w-full sm:min-h-0 [@media(max-height:480px)]:min-h-[176px]">
+            <div className="px-arcade-stage relative min-h-[220px] w-full sm:min-h-0 [@media(max-height:480px)_and_(max-width:519px)]:min-h-[176px] [@media(max-height:480px)_and_(min-width:520px)]:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -3592,7 +3592,7 @@ export function FurrySpaceInvadersModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[228px] md:w-[252px] [@media(max-height:480px)_and_(min-width:640px)]:w-[240px] [@media(max-height:480px)]:gap-1">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[228px] md:w-[252px] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:w-[196px] [@media(max-height:480px)_and_(min-width:520px)]:!max-h-none [@media(max-height:480px)_and_(min-width:640px)]:w-[240px] [@media(max-height:480px)]:gap-1">
             {/* Score, Lives & Smart Bombs Card */}
             <div className="px-card p-2 [@media(max-height:480px)]:p-1.5">
               <div className="flex items-center justify-between">

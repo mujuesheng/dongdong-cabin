@@ -3,67 +3,8 @@ import { X } from 'lucide-react';
 import { WORLD_LORE_EGG_MAP } from '../lib/storyArcs/worldLoreEggs';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { PixelUiIcon } from './PixelUiIcons';
-
-const TOPMOST_DIALOG_SELECTOR =
-  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function getDialogZChain(el: HTMLElement): number[] {
-  const chain: number[] = [];
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z)) {
-      chain.push(z);
-    }
-    cur = cur.parentElement;
-  }
-  if (chain.length === 0) return [0];
-  chain.reverse();
-  return chain;
-}
-
-function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const av = a[i] ?? 0;
-    const bv = b[i] ?? 0;
-    if (av !== bv) return av - bv;
-  }
-  return 0;
-}
-
-function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
-  if (!ownDialog || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const dialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
-  ).filter((el) => {
-    if (!el.isConnected || el.hidden) return false;
-    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-    if (el.getClientRects().length === 0) return false;
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity) === 0
-    ) {
-      return false;
-    }
-    return true;
-  });
-  const ownIdx = dialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownChain = getDialogZChain(ownDialog);
-  return !dialogs.some((other, idx) => {
-    if (other === ownDialog || other.contains(ownDialog)) return false;
-    if (ownDialog.contains(other)) return true;
-    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
-    return cmp > 0 || (cmp === 0 && idx > ownIdx);
-  });
-}
 
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -103,7 +44,7 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
       if (ev.ctrlKey || ev.metaKey || ev.altKey) {
         return;
       }
-      if (!isTopmostDialog(dialogRef.current)) {
+      if (!isElementTopmostDialog(dialogRef.current)) {
         return;
       }
       if (ev.key === 'Escape') {
@@ -156,7 +97,7 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
     if (!egg) return;
     return subscribeGamepadFrame((snap) => {
       if (!snap.connected) return;
-      if (!isTopmostDialog(dialogRef.current)) return;
+      if (!isElementTopmostDialog(dialogRef.current)) return;
       if (isEditableKeyboardTarget(document.activeElement)) return;
       if (snap.justPressed.confirm || snap.justPressed.cancel) {
         soundEngine.playClick();

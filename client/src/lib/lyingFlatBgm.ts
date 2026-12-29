@@ -690,6 +690,9 @@ class LyingFlatBgmEngine {
   private isRunning = false;
   private syncingPrefs = false;
   private hiddenSuspendedCtx = false;
+  private activeSfxVoices = 0;
+  private readonly maxSfxVoices = 16;
+  private suspendTimer: number | null = null;
   private sfxVolumeListenerCleanup: (() => void) | null = null;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
@@ -710,6 +713,8 @@ class LyingFlatBgmEngine {
   private lastDoorScratchMs = 0;
   private lastGhostRoarMs = 0;
   private lastAlarmMs = 0;
+  private lastVictoryMs = 0;
+  private lastDefeatMs = 0;
   private studioPlayer = new StudioAudioPlayer();
 
   constructor() {
@@ -1159,7 +1164,35 @@ class LyingFlatBgmEngine {
     return Math.min(0.85, Math.max(0.08, sfxVol * 0.85));
   }
 
+  private cancelSuspendTimer(): void {
+    if (this.suspendTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.suspendTimer);
+      this.suspendTimer = null;
+    }
+  }
+
+  private scheduleIdleSuspend(delayMs: number): void {
+    this.cancelSuspendTimer();
+    if (typeof window === 'undefined' || !this.ctx || this.ctx.state !== 'running') return;
+    this.suspendTimer = window.setTimeout(() => {
+      this.suspendTimer = null;
+      if (
+        !this.isRunning &&
+        this.activeSfxVoices === 0 &&
+        this.ctx &&
+        this.ctx.state === 'running'
+      ) {
+        try {
+          this.ctx.suspend().catch(() => {});
+        } catch {
+          // Ignore suspend errors
+        }
+      }
+    }, delayMs);
+  }
+
   public unlock(): void {
+    this.cancelSuspendTimer();
     this.studioPlayer.unlock();
     if (!this.ensureAudio()) return;
     if (
@@ -1355,6 +1388,7 @@ class LyingFlatBgmEngine {
   // --------------------------------------------------------------------------
 
   public setMood(mood: LyingFlatBgmMood, crossfadeSec = 0.7): void {
+    this.cancelSuspendTimer();
     this.desiredMood = mood;
 
     if (this.isRunning && this.currentMood === mood) {
@@ -1386,12 +1420,15 @@ class LyingFlatBgmEngine {
       }
     }
     this.hiddenSuspendedCtx = false;
+    this.scheduleIdleSuspend(Math.round(safeFade * 1000 + 250));
 
     this.emit();
   }
 
   /** Releases studio player, DOM listeners, timers, wind rigs, and closes the AudioContext. */
   public dispose(): void {
+    this.cancelSuspendTimer();
+    this.activeSfxVoices = 0;
     this.isRunning = false;
     this.desiredMood = null;
     this.externalMuted = false;
@@ -2543,13 +2580,29 @@ class LyingFlatBgmEngine {
   private getSfxDest(): { ctx: AudioContext; dest: AudioNode; now: number } | null {
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(sfxVol) || sfxVol <= 0.001) return null;
+    this.cancelSuspendTimer();
     if (!this.ensureAudio() || !this.ctx || !this.sfxMasterGain) return null;
     if (this.ctx.state !== 'running') return null;
     return { ctx: this.ctx, dest: this.sfxMasterGain, now: this.ctx.currentTime };
   }
 
   private disconnectOnEnded(source: AudioScheduledSourceNode, nodes: AudioNode[]): void {
+    this.activeSfxVoices += 1;
+    let released = false;
     source.onended = () => {
+      if (!released) {
+        released = true;
+        this.activeSfxVoices = Math.max(0, this.activeSfxVoices - 1);
+        if (
+          !this.isRunning &&
+          this.activeSfxVoices === 0 &&
+          this.suspendTimer === null &&
+          this.ctx &&
+          this.ctx.state === 'running'
+        ) {
+          this.scheduleIdleSuspend(350);
+        }
+      }
       for (const node of nodes) {
         try {
           node.disconnect();
@@ -2563,6 +2616,7 @@ class LyingFlatBgmEngine {
   /** Soft pleasant golden clink — rate-limited (140ms) so rapid coin ticks never spam. */
   public playCoinTick(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastCoinTickMs < 140) return;
       const sfx = this.getSfxDest();
@@ -2728,6 +2782,7 @@ class LyingFlatBgmEngine {
   /** Soft, non-fatiguing turret shot SFX — cleanly throttled per-kind and globally! */
   public playTurretShot(kind: TurretShotKind = 'basic'): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastTurretGlobalMs < 48) return;
       const minKindGap = kind === 'laser' || kind === 'lightning' ? 95 : 80;
@@ -3100,8 +3155,11 @@ class LyingFlatBgmEngine {
   /** Warm triumphant sunrise fanfare when surviving the night or defeating the Dream Hunter! */
   public playVictory(): void {
     try {
+      const nowMs = Date.now();
+      if (nowMs - this.lastVictoryMs < 1500) return;
       const sfx = this.getSfxDest();
       if (!sfx) return;
+      this.lastVictoryMs = nowMs;
       const { ctx, dest, now } = sfx;
 
       // Ascending sunlit fanfare: C4 -> G4 -> C5 -> E5 -> G5 -> B5 -> C6
@@ -3182,8 +3240,11 @@ class LyingFlatBgmEngine {
   /** Melancholic spooky game-over cadence when the Dream Hunter breaches your room! */
   public playDefeat(): void {
     try {
+      const nowMs = Date.now();
+      if (nowMs - this.lastDefeatMs < 1500) return;
       const sfx = this.getSfxDest();
       if (!sfx) return;
+      this.lastDefeatMs = nowMs;
       const { ctx, dest, now } = sfx;
 
       // Descending haunting music-box + organ cadence: A4 -> G#4 -> F4 -> E4 -> C4 -> A3

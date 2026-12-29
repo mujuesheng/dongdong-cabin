@@ -415,7 +415,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
+          <div className="px-modal-head flex-nowrap [@media(min-height:481px)_and_(max-height:660px)]:!py-1.5 [@media(max-height:480px)]:!py-1">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <HeaderIcon className="h-4 w-4 shrink-0 text-[#f5cd6e]" />
               <h2 className="truncate text-sm font-black sm:text-base">
@@ -423,7 +423,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
               {EDITION.hasStudyFeatures && onOpenPomodoro && active !== 'games' && (
                 <button
                   type="button"
@@ -449,7 +449,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   className="px-btn px-btn-accent whitespace-nowrap"
                 >
                   <PixelUiIcon name="trophy" size={14} />
-                  <span>刷题擂台 · 100 道计科期末真题</span>
+                  <span>
+                    刷题擂台
+                    <span className="hidden sm:inline"> · 100 道计科期末真题</span>
+                  </span>
                 </button>
               )}
               {EDITION.hasStudyFeatures && (
@@ -475,7 +478,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
 
           {/* Search / Filter bar for bookshelf & desk */}
           {active !== 'games' && (
-            <div className="editorial-surface shrink-0 space-y-2 border-b border-[#d4c3a3] bg-[#F8F3E8] px-4 py-2.5 text-[#1F1B16] sm:px-5 sm:py-3 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:py-2">
+            <div className="editorial-surface shrink-0 space-y-2 border-b border-[#d4c3a3] bg-[#F8F3E8] px-4 py-2.5 text-[#1F1B16] sm:px-5 sm:py-3 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:px-3 [@media(min-height:481px)_and_(max-height:660px)]:py-2 [@media(max-height:480px)]:py-1">
               {/* Grade Quick-Filter Chips (大三 / 大二 / 大一) */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {visibleGradeOptions.map((grade) => {

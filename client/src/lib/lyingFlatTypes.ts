@@ -1038,12 +1038,12 @@ export interface HunterLevelStats {
  * Computes balanced Dream Hunter combat stats for any level (Lv.1 -> Lv.20+ endless).
  */
 export function getHunterLevelStats(level: number): HunterLevelStats {
-  const lv = Math.max(1, Math.floor(level));
-  const maxHp = Math.round(280 * Math.pow(1.82, lv - 1));
-  const atkDamage = Math.round(14 * Math.pow(1.72, lv - 1));
+  const lv = Number.isFinite(level) ? Math.max(1, Math.min(100, Math.floor(level))) : 1;
+  const maxHp = Math.min(Number.MAX_SAFE_INTEGER, Math.round(280 * Math.pow(1.82, lv - 1)));
+  const atkDamage = Math.min(Number.MAX_SAFE_INTEGER, Math.round(14 * Math.pow(1.72, lv - 1)));
   const atkIntervalMs = Math.max(460, Math.round(1080 - (lv - 1) * 38));
   const speed = Math.min(188, Math.round(92 + (lv - 1) * 6));
-  const xpToNext = Math.round(90 * Math.pow(1.55, lv - 1));
+  const xpToNext = Math.min(Number.MAX_SAFE_INTEGER, Math.round(90 * Math.pow(1.55, lv - 1)));
   return { level: lv, maxHp, atkDamage, atkIntervalMs, speed, xpToNext };
 }
 

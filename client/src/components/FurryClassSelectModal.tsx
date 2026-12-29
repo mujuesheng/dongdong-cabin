@@ -11,6 +11,7 @@ import {
   type FurryClassId,
 } from '../lib/furryWeapons';
 import { TOTAL_BIOME_COUNT } from '../lib/dungeonBiomes';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { DUNGEON_RELICS, loadDiscoveredRelics } from '../lib/dungeonRelics';
 import {
   DUNGEON_BINDINGS,
@@ -243,70 +244,6 @@ function readTownDungeonBonuses() {
   };
 }
 
-function getEffectiveDialogZIndex(el: Element): number {
-  let maxZ = 0;
-  let cur: Element | null = el;
-  while (cur && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const selfDialog =
-    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
-    modalEl;
-  const rawDialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
-    )
-  );
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical =
-      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
-    if (
-      !dlg.isConnected ||
-      dlg.hidden ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
-      dlg.getClientRects().length === 0
-    ) {
-      continue;
-    }
-    const style = window.getComputedStyle(dlg);
-    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
-      continue;
-    }
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
-  }
-  return !topDialog || topDialog === selfDialog;
-}
-
 export function FurryClassSelectModal({
   initialClass = 'summoner',
   savedRunSummary = null,
@@ -374,7 +311,8 @@ export function FurryClassSelectModal({
       if (suspendedRef.current) return;
       if (e.repeat) return;
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -387,7 +325,6 @@ export function FurryClassSelectModal({
         });
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playDoorOpen();

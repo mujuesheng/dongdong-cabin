@@ -438,6 +438,7 @@ export function DailyQuestsModal({
           e.preventDefault();
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -450,7 +451,6 @@ export function DailyQuestsModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -660,10 +660,10 @@ export function DailyQuestsModal({
       {/* Warm Oak Outer Frame + Editorial Cream Paper Daily Quests Board */}
       <div
         ref={modalRef}
-        className="px-modal max-h-[94dvh] w-full max-w-4xl !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal max-h-[94dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-4xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         {/* ==================== Warm Oak Header ==================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="notes" size={18} />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">

@@ -2,30 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Download, ExternalLink, RefreshCw, X } from 'lucide-react';
 import type { ResourceItem } from '../types';
 import { formatBytes } from '../lib/api';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { sanitizePreviewUrl, sanitizeSafeResourceUrl } from '../lib/safeUrl';
 import { inferEffectiveFileType } from './ResourceCard';
 
 export { sanitizePreviewUrl, sanitizeSafeResourceUrl };
-
-function isDialogElementVisible(el: Element): el is HTMLElement {
-  if (!(el instanceof HTMLElement)) return false;
-  if (!el.isConnected || el.hidden) return false;
-  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return el.getClientRects().length > 0;
-}
-
-function getEffectiveDialogZ(el: HTMLElement): number {
-  let cur: HTMLElement | null = el;
-  let maxZ = 0;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z) && z > maxZ) maxZ = z;
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
 
 interface PreviewModalProps {
   resource: ResourceItem | null;
@@ -65,22 +46,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
         return;
       }
       if (e.key === 'Escape') {
-        const ownDialog = dialogRootRef.current;
-        if (ownDialog && typeof document !== 'undefined') {
-          const allDialogs = Array.from(
-            document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')
-          ).filter(isDialogElementVisible);
-          const ownIdx = allDialogs.indexOf(ownDialog);
-          if (ownIdx >= 0) {
-            const ownZ = getEffectiveDialogZ(ownDialog);
-            const hasHigherOrLater = allDialogs.some((other, idx) => {
-              if (other === ownDialog || ownDialog.contains(other)) return false;
-              const otherZ = getEffectiveDialogZ(other);
-              return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-            });
-            if (hasHigherOrLater) return;
-          }
-        }
+        if (!isElementTopmostDialog(dialogRootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();
         onClose();

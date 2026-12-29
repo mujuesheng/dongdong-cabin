@@ -18,6 +18,7 @@ import type {
   RhythmChimePuzzleSpec,
   StoryPuzzleSpec,
 } from '../lib/storyArcs/types';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
@@ -36,66 +37,8 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
-const TOPMOST_DIALOG_SELECTOR =
-  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
 const DASH_4_4: number[] = [4, 4];
 const DASH_EMPTY: number[] = [];
-
-function getDialogZChain(el: HTMLElement): number[] {
-  const chain: number[] = [];
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z)) {
-      chain.push(z);
-    }
-    cur = cur.parentElement;
-  }
-  if (chain.length === 0) return [0];
-  chain.reverse();
-  return chain;
-}
-
-function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const av = a[i] ?? 0;
-    const bv = b[i] ?? 0;
-    if (av !== bv) return av - bv;
-  }
-  return 0;
-}
-
-function isTopmostDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const dialogs = Array.from(
-    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
-  ).filter((el) => {
-    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-    if (el.getClientRects().length === 0) return false;
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity) === 0
-    ) {
-      return false;
-    }
-    return true;
-  });
-  const ownIdx = dialogs.indexOf(rootEl);
-  if (ownIdx < 0) return true;
-  const ownChain = getDialogZChain(rootEl);
-  return !dialogs.some((other, idx) => {
-    if (other === rootEl || other.contains(rootEl)) return false;
-    if (rootEl.contains(other)) return true;
-    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
-    return cmp > 0 || (cmp === 0 && idx > ownIdx);
-  });
-}
 
 function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
   if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
@@ -1554,7 +1497,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
       if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) {
         return;
       }
-      if (!isTopmostDialog(stageRef.current)) {
+      if (!isElementTopmostDialog(stageRef.current)) {
         return;
       }
       if (ev.key === 'Escape') {

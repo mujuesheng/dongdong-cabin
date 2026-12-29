@@ -146,6 +146,7 @@ export function TreasureHuntModal({
       if (e.defaultPrevented || e.repeat) return;
       if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -156,7 +157,6 @@ export function TreasureHuntModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -305,11 +305,11 @@ export function TreasureHuntModal({
 
       <div
         ref={modalRef}
-        className="px-modal max-h-[94dvh] w-full max-w-4xl"
+        className="px-modal max-h-[94dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Strict Single-Line Pixel RPG Header (zero subtitle) */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-2.5 py-1.5 sm:px-4">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-2.5 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="map" size={18} />
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -352,7 +352,7 @@ export function TreasureHuntModal({
         </div>
 
         {/* Clue Progress & Medallions Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-3.5 py-1.5 text-xs sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-3.5 py-1.5 text-xs sm:px-4 [@media(max-height:480px)]:py-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 font-black text-[#3b210e] tabular-nums">
               <PixelUiIcon name="treasure" size={14} />

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Sparkles, TrainFront, Volume2, VolumeX, X } from 'lucide-react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import { worldBgmEngine } from '../lib/worldBgm';
@@ -1378,58 +1379,9 @@ export function K404LuxuryLoungeModal({
       keysRef.current.clear();
     };
 
-    const isTopmostDialog = (): boolean => {
-      const semanticSelector = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-      const ownDialog =
-        dialogRootRef.current ??
-        modalRef.current?.closest<HTMLElement>(semanticSelector) ??
-        modalRef.current ??
-        null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
-        let cur: HTMLElement | null = el;
-        let maxZ = 0;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const zStr = window.getComputedStyle(cur).zIndex;
-          if (zStr && zStr !== 'auto') {
-            const z = Number.parseInt(zStr, 10);
-            if (Number.isFinite(z) && z > maxZ) maxZ = z;
-          }
-          cur = cur.parentElement;
-        }
-        return maxZ;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
-        )
-      ).filter((el) => {
-        if (!el.isConnected || el.hidden) return false;
-        if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-        if (
-          el.classList.contains('px-modal') &&
-          !el.matches(semanticSelector) &&
-          el.closest(semanticSelector)
-        ) {
-          return false;
-        }
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        return el.getClientRects().length > 0;
-      });
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-      });
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog()) return;
+      if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current ?? null)) return;
       if (e.key === 'Escape') {
         if (e.repeat) return;
         const fsModal =

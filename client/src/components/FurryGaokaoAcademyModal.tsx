@@ -37,6 +37,7 @@ import {
   type GaokaoSubjectId,
 } from '../lib/gaokaoQuizBank';
 import { soundEngine } from '../lib/sound';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { GaokaoRichText } from './GaokaoRichText';
 import { GaokaoCheatCardBanner, GaokaoDeepExplanationCard } from './GaokaoStudyWidgets';
@@ -432,6 +433,7 @@ export function FurryGaokaoAcademyModal({
   const blitzAnsweredRef = useRef<boolean>(false);
   const wrongAnsweredRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const chapterDrawerRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
   const modeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -726,7 +728,7 @@ export function FurryGaokaoAcademyModal({
     };
   }, []);
 
-  // Pause Blitz timer when leaving Blitz tab (e.g., "对照本节讲义") and shift blitzStartTs on return
+  // Pause Blitz timer when leaving Blitz tab, hidden/blurred, or occluded by another dialog, and shift blitzStartTs on return
   useEffect(() => {
     if (!open || blitzPhase !== 'playing') {
       blitzPausedAtRef.current = null;
@@ -739,19 +741,76 @@ export function FurryGaokaoAcademyModal({
       return;
     }
     let effectiveStartTs = blitzStartTs;
-    if (blitzPausedAtRef.current !== null) {
-      const pausedMs = Math.max(0, Date.now() - blitzPausedAtRef.current);
-      blitzPausedAtRef.current = null;
-      if (pausedMs > 0) {
-        effectiveStartTs = blitzStartTs + pausedMs;
-        setBlitzStartTs(effectiveStartTs);
+    let windowBlurred = typeof document !== 'undefined' ? !document.hasFocus() : false;
+
+    const isBlocked = () =>
+      (typeof document !== 'undefined' && document.hidden) ||
+      windowBlurred ||
+      (Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current));
+
+    const pauseClock = () => {
+      if (blitzPausedAtRef.current === null) {
+        blitzPausedAtRef.current = Date.now();
       }
-    }
-    setBlitzElapsedSec(Math.max(0, Math.floor((Date.now() - effectiveStartTs) / 1000)));
+    };
+
+    const resumeClock = () => {
+      if (isBlocked()) return;
+      if (blitzPausedAtRef.current !== null) {
+        const pausedMs = Math.max(0, Date.now() - blitzPausedAtRef.current);
+        blitzPausedAtRef.current = null;
+        if (pausedMs > 0) {
+          effectiveStartTs += pausedMs;
+          setBlitzStartTs(effectiveStartTs);
+        }
+      }
+      setBlitzElapsedSec(Math.max(0, Math.floor((Date.now() - effectiveStartTs) / 1000)));
+    };
+
+    const syncClockPauseState = () => {
+      if (isBlocked()) {
+        pauseClock();
+      } else {
+        resumeClock();
+      }
+    };
+
+    syncClockPauseState();
+
+    const handleVisibilityChange = () => {
+      syncClockPauseState();
+    };
+    const handleWindowBlur = () => {
+      windowBlurred = true;
+      pauseClock();
+    };
+    const handleWindowFocus = () => {
+      windowBlurred = false;
+      syncClockPauseState();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncClockPauseState);
     const id = window.setInterval(() => {
+      if (isBlocked()) {
+        pauseClock();
+        return;
+      }
+      if (blitzPausedAtRef.current !== null) {
+        resumeClock();
+        return;
+      }
       setBlitzElapsedSec(Math.max(0, Math.floor((Date.now() - effectiveStartTs) / 1000)));
     }, 500);
-    return () => window.clearInterval(id);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
+      unsubscribeDialogs();
+      window.clearInterval(id);
+    };
   }, [open, activeTab, blitzPhase, blitzStartTs]);
 
   const currentSubject = SUBJECT_BY_ID[selectedSubjectId] ?? SUBJECT_LIST[0];
@@ -1341,7 +1400,10 @@ export function FurryGaokaoAcademyModal({
     soundEngine.playClick();
     if (blitzIdx + 1 >= blitzDeck.length) {
       blitzSettledRef.current = true;
-      const elapsed = Math.max(1, Math.floor((Date.now() - blitzStartTs) / 1000));
+      const pausedMs =
+        blitzPausedAtRef.current !== null ? Math.max(0, Date.now() - blitzPausedAtRef.current) : 0;
+      blitzPausedAtRef.current = null;
+      const elapsed = Math.max(1, Math.floor((Date.now() - blitzStartTs - pausedMs) / 1000));
       setBlitzElapsedSec(elapsed);
       const total = Math.max(1, blitzDeck.length);
       const accuracy = blitzCorrect / total;
@@ -1564,54 +1626,17 @@ export function FurryGaokaoAcademyModal({
     showToast(`今日打卡宝箱已领取：+${res.appliedDelta} 蜜罐币 · +${DAILY_CHEST_XP} XP`);
   }, [commitRewardedSave, showToast]);
 
-  // Keyboard Shortcuts (bubble phase + topmost effective-z dialog guard)
+  // Keyboard Shortcuts (bubble phase + canonical topmost dialog guard)
   useEffect(() => {
     if (!open) return;
-
-    const getEffectiveZ = (el: HTMLElement): number => {
-      let cur: HTMLElement | null = el;
-      let outerZ = 0;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-        if (Number.isFinite(z)) outerZ = z;
-        cur = cur.parentElement;
-      }
-      return outerZ;
-    };
-
-    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
-      if (!ownDialog) return true;
-      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-        (el) => {
-          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-            return false;
-          }
-          const style = window.getComputedStyle(el);
-          return (
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-          );
-        },
-      );
-      if (dialogs.length <= 1) return true;
-      let topDialog = dialogs[0];
-      let topZ = getEffectiveZ(topDialog);
-      for (let i = 1; i < dialogs.length; i += 1) {
-        const z = getEffectiveZ(dialogs[i]);
-        if (z >= topZ) {
-          topZ = z;
-          topDialog = dialogs[i];
-        }
-      }
-      return topDialog === ownDialog || ownDialog.contains(topDialog);
-    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (!isTopmostDialog(ownDialog)) return;
+      const activeOwnedDialog =
+        chapterDrawerOpen && chapterDrawerRef.current ? chapterDrawerRef.current : ownDialog;
+      if (!isElementTopmostDialog(activeOwnedDialog)) return;
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
       const isEditable = (el: HTMLElement | null) =>
@@ -2109,6 +2134,7 @@ export function FurryGaokaoAcademyModal({
               {/* Collapsible Chapter Directory Sheet */}
               {chapterDrawerOpen && (
                 <div
+                  ref={chapterDrawerRef}
                   role="dialog"
                   aria-modal="false"
                   aria-label="章节目录"

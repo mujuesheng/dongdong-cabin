@@ -1019,7 +1019,7 @@ export function FurryMonopolyModal({
     () =>
       typeof window !== 'undefined' &&
       (window.innerWidth < 768 ||
-        (window.innerWidth >= 640 && window.innerWidth < 1024 && window.innerHeight < 520))
+        (window.innerWidth >= 480 && window.innerWidth < 1024 && window.innerHeight <= 520))
   );
   const wasOpenRef = useRef(false);
   const characterRef = useRef(character);
@@ -1121,6 +1121,33 @@ export function FurryMonopolyModal({
   const advanceTurnRef = useRef<(runId: number) => void>(() => {});
   const resolveLandingRef = useRef<(runId: number, tileIndex: number, fromCardTeleport?: boolean) => void>(() => {});
 
+  const resetScrollRafRef = useRef<number | null>(null);
+
+  const resetSplitScrollTop = useCallback(() => {
+    if (splitContainerRef.current) {
+      splitContainerRef.current.scrollTop = 0;
+    }
+    if (resetScrollRafRef.current !== null) {
+      window.cancelAnimationFrame(resetScrollRafRef.current);
+      resetScrollRafRef.current = null;
+    }
+    resetScrollRafRef.current = window.requestAnimationFrame(() => {
+      resetScrollRafRef.current = null;
+      if (splitContainerRef.current) {
+        splitContainerRef.current.scrollTop = 0;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (resetScrollRafRef.current !== null) {
+        window.cancelAnimationFrame(resetScrollRafRef.current);
+        resetScrollRafRef.current = null;
+      }
+    };
+  }, []);
+
   // Sync wallet, character, and recover any interrupted animation strictly on open transitions
   useEffect(() => {
     backdropDownRef.current = false;
@@ -1129,6 +1156,7 @@ export function FurryMonopolyModal({
     if (open && !wasOpen) {
       setHoneyCoins(getTownHoneyCoins());
       setSaveData(loadMonopolySave());
+      resetSplitScrollTop();
       window.requestAnimationFrame(() => {
         modalRef.current?.focus({ preventScroll: true });
       });
@@ -1229,7 +1257,7 @@ export function FurryMonopolyModal({
       runIdRef.current += 1;
       clearAllTimers();
     }
-  }, [open, clearAllTimers, commitState, makeBanner, pushLogEntry, schedule]);
+  }, [open, clearAllTimers, commitState, makeBanner, pushLogEntry, resetSplitScrollTop, schedule]);
 
   // Keep lobby preview synced when character or difficulty changes while idle in lobby
   useEffect(() => {
@@ -1277,16 +1305,23 @@ export function FurryMonopolyModal({
     if (w <= 0 && h <= 0) return;
     const vw = typeof window !== 'undefined' ? window.innerWidth : w;
     const vh = typeof window !== 'undefined' ? window.innerHeight : h;
-    const isShortLandscape = vw >= 640 && vw < 1024 && vh < 520;
+    const isShortLandscape = vw >= 480 && vw < 1024 && vh <= 520;
+    const isShortPortrait = vw < 480 && vh <= 520;
     let clamped: number;
-    if (vw < 640) {
+    if (isShortPortrait) {
+      const splitH = Math.floor(splitContainerRef.current?.clientHeight ?? 0);
+      clamped = Math.max(
+        210,
+        Math.min(w > 0 ? w : 280, splitH > 0 ? Math.floor(splitH * 0.6) : 220, 256)
+      );
+    } else if (isShortLandscape) {
+      if (w <= 0 || h <= 0) return;
+      clamped = Math.max(210, Math.min(w, h) - 2);
+    } else if (vw < 640) {
       clamped = w > 0 ? Math.max(280, Math.min(w, 540)) : 280;
     } else if (vw >= 1024) {
       if (w <= 0 || h <= 0) return;
       clamped = Math.max(280, Math.min(w, h) - 2);
-    } else if (isShortLandscape) {
-      if (w <= 0 || h <= 0) return;
-      clamped = Math.max(230, Math.min(w, h) - 2);
     } else {
       const avail = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
       const minFloor = w >= 480 ? 448 : 340;
@@ -2594,8 +2629,9 @@ export function FurryMonopolyModal({
       };
       stateRef.current = fresh;
       setGame(fresh);
+      resetSplitScrollTop();
     },
-    [character, clearAllTimers, makeBanner]
+    [character, clearAllTimers, makeBanner, resetSplitScrollTop]
   );
 
   const returnToLobby = useCallback(() => {
@@ -2608,7 +2644,8 @@ export function FurryMonopolyModal({
     const lobby = createLobbyState(character, selectedDifficulty);
     stateRef.current = lobby;
     setGame(lobby);
-  }, [character, clearAllTimers, selectedDifficulty]);
+    resetSplitScrollTop();
+  }, [character, clearAllTimers, resetSplitScrollTop, selectedDifficulty]);
 
   // Spacebar / Enter / F shortcuts for snappy human turns, Lobby start & Game Over replay
   useEffect(() => {
@@ -3110,7 +3147,7 @@ export function FurryMonopolyModal({
   return (
     <div
       data-px-theme="arcade"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3183,7 +3220,7 @@ export function FurryMonopolyModal({
         role="dialog"
         aria-modal="true"
         aria-label={`福瑞大富翁·${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记`}
-        className="px-modal relative w-full max-w-5xl h-[min(95dvh,760px)] max-h-[96dvh] text-amber-50 focus:outline-none"
+        className="px-modal relative w-full max-w-5xl h-[min(95dvh,760px)] max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full text-amber-50 focus:outline-none"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Compact Single-Line Header Bar */}
@@ -3340,15 +3377,15 @@ export function FurryMonopolyModal({
         {/* Main Content Split: Square 6x6 Perimeter Board + Right Info Sidebar */}
         <div
           ref={splitContainerRef}
-          className="flex-1 min-h-0 flex flex-col lg:flex-row [@media(max-height:520px)_and_(min-width:640px)]:flex-row gap-2 p-2 sm:p-2.5 [@media(max-height:520px)_and_(min-width:640px)]:gap-1.5 [@media(max-height:520px)_and_(min-width:640px)]:p-1.5 overflow-y-auto lg:overflow-hidden [@media(max-height:520px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3"
+          className="flex-1 min-h-0 flex flex-col lg:flex-row [@media(max-height:520px)_and_(min-width:480px)]:flex-row gap-2 p-2 sm:p-2.5 [@media(max-height:520px)_and_(min-width:480px)]:gap-1.5 [@media(max-height:520px)_and_(min-width:480px)]:p-1.5 overflow-y-auto lg:overflow-hidden [@media(max-height:520px)_and_(min-width:480px)]:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3"
         >
           {/* Left: 20-Tile Square Ring Board */}
           <div
             ref={boardStageRef}
-            className="shrink-0 lg:shrink lg:flex-1 [@media(max-height:520px)_and_(min-width:640px)]:shrink [@media(max-height:520px)_and_(min-width:640px)]:flex-1 min-w-0 lg:min-h-0 [@media(max-height:520px)_and_(min-width:640px)]:min-h-0 flex items-center justify-center overflow-hidden"
+            className="shrink-0 lg:shrink lg:flex-1 [@media(max-height:520px)_and_(min-width:480px)]:shrink [@media(max-height:520px)_and_(min-width:480px)]:flex-1 min-w-0 lg:min-h-0 [@media(max-height:520px)_and_(min-width:480px)]:min-h-0 flex items-center justify-center overflow-hidden"
           >
             <div
-              className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 [@media(max-height:520px)_and_(min-width:640px)]:gap-0.5 [@media(max-height:520px)_and_(min-width:640px)]:p-0.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] [@media(max-height:520px)_and_(min-width:640px)]:min-w-[230px] [@media(max-height:520px)_and_(min-width:640px)]:min-h-[230px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
+              className="relative grid grid-cols-6 grid-rows-6 gap-0.5 p-1 sm:gap-1 sm:p-1.5 [@media(max-height:520px)]:gap-0.5 [@media(max-height:520px)]:p-0.5 aspect-square w-[min(100%,540px)] min-w-[280px] min-h-[280px] sm:min-w-[340px] sm:min-h-[340px] [@media(max-height:520px)]:min-w-[210px] [@media(max-height:520px)]:min-h-[210px] shrink-0 border-2 border-[var(--px-ink)] bg-[#1b1224] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={boardSide ? { width: `${boardSide}px`, height: `${boardSide}px` } : undefined}
             >
               {/* 20 Perimeter Tiles */}
@@ -3388,13 +3425,13 @@ export function FurryMonopolyModal({
                             ? owner.color
                             : 'rgba(148,163,184,0.28)',
                     }}
-                    className={`relative flex flex-col justify-between overflow-hidden border-2 bg-gradient-to-b ${tile.tileBg} p-[1px] sm:p-1 [@media(max-height:520px)_and_(min-width:640px)]:p-[1px] text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
+                    className={`relative flex flex-col justify-between overflow-hidden border-2 bg-gradient-to-b ${tile.tileBg} p-[1px] sm:p-1 [@media(max-height:520px)]:p-[1px] text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
                       isActiveTarget ? 'ring-2 ring-amber-300/80 z-10' : ''
                     }`}
                   >
                     {/* Top District / Ownership Strip */}
                     <div
-                      className="flex items-center justify-between gap-0.5 px-0.5 py-0 sm:px-1 sm:py-0.5 [@media(max-height:520px)_and_(min-width:640px)]:px-0.5 [@media(max-height:520px)_and_(min-width:640px)]:py-0 text-[7.5px] sm:text-[10px] [@media(max-height:520px)_and_(min-width:640px)]:text-[7.5px] font-extrabold leading-none"
+                      className="flex items-center justify-between gap-0.5 px-0.5 py-0 sm:px-1 sm:py-0.5 [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 text-[7.5px] sm:text-[10px] [@media(max-height:520px)]:text-[7.5px] font-extrabold leading-none"
                       style={{
                         backgroundColor: owner ? owner.color : `${tile.bandColor}38`,
                         color: owner ? '#1e1008' : '#fef3c7',
@@ -3421,7 +3458,7 @@ export function FurryMonopolyModal({
                     {/* Center Pixel Icon & Tile Name (when players occupy tile, tokens sit in top icon slot so title stays 100% readable!) */}
                     <div className="flex w-full min-w-0 flex-col items-center justify-center text-center my-auto px-0">
                       {playersHere.length > 0 ? (
-                        <div className="flex items-center justify-center -space-x-1 sm:space-x-0 sm:gap-0.5 [@media(max-height:520px)_and_(min-width:640px)]:-space-x-1 [@media(max-height:520px)_and_(min-width:640px)]:gap-0 min-h-[12px] sm:min-h-[18px] [@media(max-height:520px)_and_(min-width:640px)]:min-h-[12px]">
+                        <div className="flex items-center justify-center -space-x-1 sm:space-x-0 sm:gap-0.5 [@media(max-height:520px)]:-space-x-1 [@media(max-height:520px)]:gap-0 min-h-[12px] sm:min-h-[18px] [@media(max-height:520px)]:min-h-[12px]">
                           {playersHere.map((p) => {
                             const isTurn =
                               game.phase !== 'lobby' &&
@@ -3430,7 +3467,7 @@ export function FurryMonopolyModal({
                               <span
                                 key={p.id}
                                 style={{ backgroundColor: p.color }}
-                                className={`flex h-3 w-3 sm:h-4 sm:w-4 [@media(max-height:520px)_and_(min-width:640px)]:h-3 [@media(max-height:520px)_and_(min-width:640px)]:w-3 items-center justify-center rounded-full px-keep-circle border border-white text-[7.5px] sm:text-[10px] [@media(max-height:520px)_and_(min-width:640px)]:text-[7.5px] font-black leading-none text-[#0f172a] shadow-sm ${
+                                className={`flex h-3 w-3 sm:h-4 sm:w-4 [@media(max-height:520px)]:h-3 [@media(max-height:520px)]:w-3 items-center justify-center rounded-full px-keep-circle border border-white text-[7.5px] sm:text-[10px] [@media(max-height:520px)]:text-[7.5px] font-black leading-none text-[#0f172a] shadow-sm ${
                                   isTurn ? 'fmp-pawn-active scale-110 z-20' : 'opacity-95'
                                 }`}
                                 title={p.name}
@@ -3444,10 +3481,10 @@ export function FurryMonopolyModal({
                         <PixelUiIcon
                           name={tile.icon}
                           size={15}
-                          className="max-sm:!h-3 max-sm:!w-3 [@media(max-height:520px)_and_(min-width:640px)]:!h-3 [@media(max-height:520px)_and_(min-width:640px)]:!w-3"
+                          className="max-sm:!h-3 max-sm:!w-3 [@media(max-height:520px)]:!h-3 [@media(max-height:520px)]:!w-3"
                         />
                       )}
-                      <span className="mt-0 sm:mt-0.5 [@media(max-height:520px)_and_(min-width:640px)]:mt-0 max-w-full truncate px-0.5 text-[8px] leading-[1.05] sm:text-[9.5px] md:text-[10px] [@media(max-height:520px)_and_(min-width:640px)]:text-[8px] font-extrabold tracking-tight text-amber-50">
+                      <span className="mt-0 sm:mt-0.5 [@media(max-height:520px)]:mt-0 max-w-full truncate px-0.5 text-[8px] leading-[1.05] sm:text-[9.5px] md:text-[10px] [@media(max-height:520px)]:text-[8px] font-extrabold tracking-tight text-amber-50">
                         {isCompactBoard ? (
                           tile.compactName
                         ) : (
@@ -3463,7 +3500,7 @@ export function FurryMonopolyModal({
                     <div className="flex items-center justify-center">
                       {tile.kind === 'property' ? (
                         <span
-                          className={`px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)_and_(min-width:640px)]:px-0.5 [@media(max-height:520px)_and_(min-width:640px)]:py-0 [@media(max-height:520px)_and_(min-width:640px)]:text-[7.5px] font-extrabold ${
+                          className={`px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 [@media(max-height:520px)]:text-[7.5px] font-extrabold ${
                             rentInfo
                               ? 'bg-[#362208] text-amber-200 border border-amber-300/50'
                               : 'bg-[var(--px-bg-2)] text-amber-100/90 border border-amber-800/55'
@@ -3472,11 +3509,11 @@ export function FurryMonopolyModal({
                           {rentInfo ? `租¥${rentInfo.rent}` : `¥${tile.price}`}
                         </span>
                       ) : (
-                        <span className="max-w-full truncate bg-[var(--px-bg-2)] px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)_and_(min-width:640px)]:px-0.5 [@media(max-height:520px)_and_(min-width:640px)]:py-0 [@media(max-height:520px)_and_(min-width:640px)]:text-[7.5px] font-bold text-amber-200/90 whitespace-nowrap">
+                        <span className="max-w-full truncate bg-[var(--px-bg-2)] px-0.5 py-0 text-[7.5px] leading-[1.05] sm:px-1 sm:py-0.5 sm:text-[10px] [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:py-0 [@media(max-height:520px)]:text-[7.5px] font-bold text-amber-200/90 whitespace-nowrap">
                           {tile.kind === 'start' ? (
                             <>
                               {!isCompactBoard && (
-                                <span className="hidden sm:inline [@media(max-height:520px)_and_(min-width:640px)]:hidden">
+                                <span className="hidden sm:inline [@media(max-height:520px)]:hidden">
                                   经过
                                 </span>
                               )}
@@ -3510,10 +3547,10 @@ export function FurryMonopolyModal({
                       {EDITION.isPureGame ? '福瑞大富翁' : '东东大富翁'}
                     </div>
                     <div className="text-[9.5px] font-bold leading-snug text-amber-200/80">
-                      <span className="hidden lg:inline [@media(max-height:520px)_and_(min-width:640px)]:inline">
+                      <span className="hidden lg:inline [@media(max-height:520px)_and_(min-width:480px)]:inline">
                         在右侧选赛制出发 →
                       </span>
-                      <span className="inline lg:hidden [@media(max-height:520px)_and_(min-width:640px)]:hidden">
+                      <span className="inline lg:hidden [@media(max-height:520px)_and_(min-width:480px)]:hidden">
                         在下方选赛制出发 ↓
                       </span>
                     </div>
@@ -3550,16 +3587,16 @@ export function FurryMonopolyModal({
 
           {/* Mobile Compact Courtyard Controls Card (full width, zero vertical clipping) */}
           {isCompactBoard && (
-            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5 md:hidden [@media(max-height:520px)_and_(min-width:640px)]:hidden">
+            <div className="px-card shrink-0 p-2 flex flex-col gap-1.5 md:hidden [@media(max-height:520px)_and_(min-width:480px)]:hidden">
               {courtyardControls}
             </div>
           )}
 
           {/* Right Sidebar: Tycoon Standings + Live Town Event Log */}
-          <div className="w-full lg:w-[276px] [[data-px-fullscreen=true]_&]:lg:w-[320px] [@media(max-height:520px)_and_(min-width:640px)_and_(max-width:1023px)]:w-[min(360px,52%)] [@media(max-height:520px)_and_(min-width:640px)]:overflow-y-auto shrink-0 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">
+          <div className="w-full lg:w-[276px] [[data-px-fullscreen=true]_&]:lg:w-[320px] [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:1023px)]:w-[min(360px,54%)] [@media(max-height:520px)_and_(min-width:480px)]:overflow-y-auto shrink-0 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">
             {/* Compact Courtyard Controls inside right scrollable column on short landscape / compact desktop */}
             {isCompactBoard && (
-              <div className="px-card hidden shrink-0 p-2 flex-col gap-1.5 md:flex [@media(max-height:520px)_and_(min-width:640px)]:flex">
+              <div className="px-card hidden shrink-0 p-2 flex-col gap-1.5 md:flex [@media(max-height:520px)_and_(min-width:480px)]:flex">
                 {courtyardControls}
               </div>
             )}

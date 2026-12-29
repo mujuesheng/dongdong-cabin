@@ -17,6 +17,11 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
 import { loadGameSettings } from '../lib/gameSettings';
+import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
@@ -873,6 +878,7 @@ export function LighthouseMysteryGame({
     activeMinigameRef.current = null;
     activeDeathIdRef.current = null;
     modalOpenRef.current = false;
+    toolsMenuRef.current?.removeAttribute('open');
     setShowNotebook(false);
     setShowBacklog(false);
     setMobileMenuOpen(false);
@@ -897,6 +903,13 @@ export function LighthouseMysteryGame({
     beaconShutterOpenRef.current = false;
     setSeenFloorIntros([]);
     seenIntrosRef.current = [];
+    setActiveClueId(null);
+    setNearbyHotspotId(null);
+    setActiveBeats([]);
+    activeBeatsRef.current = [];
+    setBeatIndex(0);
+    beatIndexRef.current = 0;
+    setTypedChars(0);
     hintTierRef.current = { key: '', tier: 0 };
     hintPulseUntilRef.current = 0;
     const allDeaths = loadHorrorDeaths();
@@ -1976,30 +1989,35 @@ export function LighthouseMysteryGame({
     return false;
   }, []);
 
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
+  useEffect(() => {
+    return subscribeVisibleDialogs(() => {
+      if (hasCachedExternalDialog()) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
+    });
+  }, [hasCachedExternalDialog]);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
-    const hasExternalDialog = () => {
-      const root = rootRef.current;
-      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-      for (let i = 0; i < dialogs.length; i += 1) {
-        const dialog = dialogs[i];
-        if (root && root.contains(dialog)) continue;
-        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-        const style = window.getComputedStyle(dialog);
-        if (style.display !== 'none' && style.visibility !== 'hidden') {
-          return true;
-        }
-      }
-      return false;
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       if (showBacklog) {
         // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
         return;
       }
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fullscreenModal = document.querySelector<HTMLElement>(
           '.px-modal[data-px-fullscreen="true"]'
@@ -2011,10 +2029,12 @@ export function LighthouseMysteryGame({
             fsBtn.click();
           } else {
             fullscreenModal.removeAttribute('data-px-fullscreen');
+            window.requestAnimationFrame(() => {
+              window.dispatchEvent(new Event('resize'));
+            });
           }
           return;
         }
-        if (document.fullscreenElement) return;
         if (
           activeDeathIdRef.current !== null ||
           (phaseRef.current === 'playing' && liveRef.current.symphonyAnimating)
@@ -2274,6 +2294,7 @@ export function LighthouseMysteryGame({
     handleConfirmReturnToLobby,
     handleExitLighthouse,
     handleRequestPuzzleHint,
+    hasFreshExternalDialog,
     mobileMenuOpen,
     showBacklog,
     showNotebook,
@@ -2295,6 +2316,7 @@ export function LighthouseMysteryGame({
       lastTime = now;
       const tSec = now / 1000;
       const s = liveRef.current;
+      const externalDialogOpen = hasCachedExternalDialog();
       const floor = getLighthouseFloor(s.floorId);
       const clues = getLighthouseFloorClues(s.floorId);
 
@@ -2303,6 +2325,7 @@ export function LighthouseMysteryGame({
       if (
         stageModeRef.current === 'explore' &&
         !modalOpenRef.current &&
+        !externalDialogOpen &&
         !s.symphonyAnimating
       ) {
         if (s.keyLeft) moveDir -= 1;
@@ -2313,7 +2336,7 @@ export function LighthouseMysteryGame({
         s.playerX = Math.max(66, Math.min(574, s.playerX + moveDir * 172 * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalDialogOpen) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2713,6 +2736,7 @@ export function LighthouseMysteryGame({
     handleInspectTabooTrap,
     handlePullFresnelShutterLever,
     handlePullGearClutchLever,
+    hasCachedExternalDialog,
     phase,
     playerDisplayName,
     startClueCutscene,
@@ -3982,7 +4006,7 @@ export function LighthouseMysteryGame({
                 isNarratorBeat || !bubbleAnchor
                   ? {
                       left: '50%',
-                      top: '6%',
+                      top: 'max(7%, 38px)',
                       transform: 'translateX(-50%)',
                       width: 'min(420px, 84cqw)',
                     }
@@ -4006,7 +4030,7 @@ export function LighthouseMysteryGame({
                   lineHeight: 1.4,
                   maxHeight:
                     isNarratorBeat || !bubbleAnchor
-                      ? '64cqh'
+                      ? 'min(64cqh, calc(100cqh - 46px))'
                       : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
                 }}
               >
@@ -4179,8 +4203,8 @@ export function LighthouseMysteryGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="flex min-h-0 flex-1 flex-col justify-start pb-14">
-              <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#08151c]/94 p-3 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+              <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#08151c]/94 p-3 [@media(max-height:500px)]:p-2 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-sky-200">
                     {currentFloor.floorNumber}F · {currentFloor.name} ·{' '}

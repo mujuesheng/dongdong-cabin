@@ -21,6 +21,11 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
 import { loadGameSettings } from '../lib/gameSettings';
+import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
@@ -1828,6 +1833,9 @@ export function SnowstormManorGame({
     resetHorrorChase(liveRef.current.chase, false);
     liveRef.current.dawnAnimating = false;
     modalOpenRef.current = false;
+    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+      d.removeAttribute('open');
+    });
     setShowNotebook(false);
     setShowBacklog(false);
     setMobileMenuOpen(false);
@@ -1861,6 +1869,21 @@ export function SnowstormManorGame({
     const nextCaskPulled = freshSave.discoveredClues.includes('clue_hollow_cask');
     setCaskPulled(nextCaskPulled);
     caskPulledRef.current = nextCaskPulled;
+    const nextCellarOpen =
+      freshSave.completedMinigames.includes('manor_clock_deduction') ||
+      freshSave.discoveredClues.includes('clue_frozen_clock');
+    cellarUnlockedRef.current = nextCellarOpen;
+    pendingCellarHatchRevealRef.current = false;
+    cellarHatchOpenRef.current = nextCellarOpen ? 1 : 0;
+    cellarHatchRevealedRef.current = nextCellarOpen;
+    hintPulseUntilRef.current = 0;
+    setActiveHotspot(null);
+    setNearbyHotspotId(null);
+    setActiveBeats([]);
+    activeBeatsRef.current = [];
+    setBeatIndex(0);
+    beatIndexRef.current = 0;
+    setTypedChars(0);
     setSavedManorDeaths(loadHorrorDeaths().filter((id) => MANOR_DEATH_IDS.includes(id)));
     setEarnedFirstClearCoins(0);
     clearBacklogEntries();
@@ -1921,20 +1944,24 @@ export function SnowstormManorGame({
     }
   }, [closeHeaderDetails, showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
 
-  const hasExternalDialog = useCallback(() => {
+  const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
-    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-    for (let i = 0; i < dialogs.length; i += 1) {
-      const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
-      if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-      const style = window.getComputedStyle(dialog);
-      if (style.display !== 'none' && style.visibility !== 'hidden') {
-        return true;
-      }
-    }
-    return false;
+    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
   }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
+  useEffect(() => {
+    return subscribeVisibleDialogs(() => {
+      if (hasCachedExternalDialog()) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
+    });
+  }, [hasCachedExternalDialog]);
 
   const blurFocusedHudControl = useCallback((): boolean => {
     const active = document.activeElement as HTMLElement | null;
@@ -1960,7 +1987,7 @@ export function SnowstormManorGame({
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -1976,6 +2003,7 @@ export function SnowstormManorGame({
       }
 
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
@@ -1991,7 +2019,6 @@ export function SnowstormManorGame({
           }
           return;
         }
-        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
@@ -2041,6 +2068,13 @@ export function SnowstormManorGame({
       }
 
       if (activeMinigame !== null || activeDeathId !== null) return;
+      if (finaleTimerRef.current !== null) return;
+      if (
+        liveRef.current.dawnAnimating &&
+        (e.key === 'h' || e.key === 'H' || e.key === 'l' || e.key === 'L' || e.key === 'Tab')
+      ) {
+        return;
+      }
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
       const inInteractiveControl = Boolean(
@@ -2249,7 +2283,7 @@ export function SnowstormManorGame({
     handleDrinkPoisonWine,
     handleExitManor,
     handleRequestPuzzleHint,
-    hasExternalDialog,
+    hasFreshExternalDialog,
     mobileMenuOpen,
     muted,
     pushToast,
@@ -2271,6 +2305,7 @@ export function SnowstormManorGame({
       rafId = 0;
       if (disposed || document.hidden) return;
       const s = liveRef.current;
+      const externalDialogOpen = hasCachedExternalDialog();
       const chaseActive =
         s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
       const chasePaused =
@@ -2280,12 +2315,12 @@ export function SnowstormManorGame({
         (chaseActive &&
           (modalOpenRef.current ||
             stageModeRef.current !== 'explore' ||
-            hasExternalDialog()));
+            externalDialogOpen));
       const worldPaused =
         document.hidden ||
         documentHiddenRef.current ||
         windowBlurredRef.current ||
-        (chaseActive && hasExternalDialog());
+        (chaseActive && externalDialogOpen);
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       const dt = worldPaused ? 0 : rawDt;
       let chaseDt = 0;
@@ -2305,7 +2340,7 @@ export function SnowstormManorGame({
       const moveSpeed = chaseActive ? 215 : 176;
       const walkSpeed = chaseActive ? 225 : 192;
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalDialogOpen) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -2316,7 +2351,7 @@ export function SnowstormManorGame({
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
         movedThisFrame = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalDialogOpen) {
         movedThisFrame = true;
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
@@ -2362,7 +2397,13 @@ export function SnowstormManorGame({
       const stillChased =
         liveRef.current.chase.phase === 'emerging' ||
         liveRef.current.chase.phase === 'chasing';
-      if (stillChased && movedThisFrame && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (
+        stillChased &&
+        movedThisFrame &&
+        stageModeRef.current === 'explore' &&
+        !modalOpenRef.current &&
+        !externalDialogOpen
+      ) {
         for (const ex of room.exits) {
           const doorX = ex.side === 'left' ? 68 : 572;
           if (Math.abs(s.playerX - doorX) <= 14) {
@@ -2444,7 +2485,12 @@ export function SnowstormManorGame({
         s.horrorIntensity = targetHorror;
       }
       stepCinematicCamera(s.cinematicCam, dt);
-      if (chaseDt > 0 && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (
+        chaseDt > 0 &&
+        stageModeRef.current === 'explore' &&
+        !modalOpenRef.current &&
+        !externalDialogOpen
+      ) {
         const chaseRes = stepHorrorChase(s.chase, chaseDt, s.playerX, 246, s.roomId, {
           muted: mutedRef.current,
         });
@@ -2705,7 +2751,7 @@ export function SnowstormManorGame({
   }, [
     character,
     enterRoom,
-    hasExternalDialog,
+    hasCachedExternalDialog,
     openPoisonWinePrompt,
     phase,
     playerDisplayName,
@@ -3956,7 +4002,7 @@ export function SnowstormManorGame({
                   isNarratorBeat || !bubbleAnchor
                     ? {
                         left: '50%',
-                        top: '8%',
+                        top: 'max(7%, 38px)',
                         transform: 'translateX(-50%)',
                         width: 'min(420px, 84cqw)',
                       }
@@ -3980,7 +4026,7 @@ export function SnowstormManorGame({
                     lineHeight: 1.4,
                     maxHeight:
                       isNarratorBeat || !bubbleAnchor
-                        ? '64cqh'
+                        ? 'min(64cqh, calc(100cqh - 46px))'
                         : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
                   }}
                 >
@@ -4154,8 +4200,8 @@ export function SnowstormManorGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="flex min-h-0 flex-1 flex-col justify-start pb-14">
-              <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#0d1220]/94 p-3 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+              <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#0d1220]/94 p-3 [@media(max-height:500px)]:p-2 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-sky-200">
                     {currentActMeta.badge.trim()} · {currentRoom.name}

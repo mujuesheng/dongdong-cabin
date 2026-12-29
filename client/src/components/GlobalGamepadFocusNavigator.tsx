@@ -684,6 +684,10 @@ export function GlobalGamepadFocusNavigator() {
       }
 
       if (snap.justPressed.cancel) {
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+          return;
+        }
         if (activeEditableInScope) {
           activeEditableInScope.blur();
           soundEngine.playClick();

@@ -20,6 +20,11 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { loadGameSettings } from '../lib/gameSettings';
+import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
@@ -1340,6 +1345,9 @@ export function GhostShipMysteryGame({
     showNotebookRef.current = false;
     showBacklogRef.current = false;
     modalOpenRef.current = false;
+    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+      d.removeAttribute('open');
+    });
     setShowNotebook(false);
     setShowBacklog(false);
     setMobileMenuOpen(false);
@@ -1371,6 +1379,21 @@ export function GhostShipMysteryGame({
     const nextMorse = loadMorseLampSolved();
     setMorseLampSolved(nextMorse);
     morseLampSolvedRef.current = nextMorse;
+    setVaultUnlockPlayed(false);
+    vaultUnlockPlayedRef.current = false;
+    vaultHatchRevealPlayedRef.current = false;
+    setVisitedCabin(false);
+    hintTierRef.current = { key: '', tier: 0 };
+    hintPulseUntilRef.current = 0;
+    setActiveHotspot(null);
+    activeHotspotRef.current = null;
+    setNearbyHotspotId(null);
+    setActiveBeats([]);
+    activeBeatsRef.current = [];
+    setBeatIndex(0);
+    beatIndexRef.current = 0;
+    setTypedChars(0);
+    typedCharsRef.current = 0;
     setRecordedDeaths(loadHorrorDeaths());
     setEarnedFirstClearCoins(0);
     backlog.clearEntries();
@@ -2251,30 +2274,35 @@ export function GhostShipMysteryGame({
     return false;
   }, []);
 
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
+  useEffect(() => {
+    return subscribeVisibleDialogs(() => {
+      if (hasCachedExternalDialog()) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
+    });
+  }, [hasCachedExternalDialog]);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
-    const hasExternalDialog = () => {
-      const root = rootRef.current;
-      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-      for (let i = 0; i < dialogs.length; i += 1) {
-        const dialog = dialogs[i];
-        if (root && root.contains(dialog)) continue;
-        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-        const style = window.getComputedStyle(dialog);
-        if (style.display !== 'none' && style.visibility !== 'hidden') {
-          return true;
-        }
-      }
-      return false;
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
       if (showBacklog) {
         // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
         return;
       }
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fullscreenModal = document.querySelector<HTMLElement>(
           '.px-modal[data-px-fullscreen="true"]'
@@ -2286,10 +2314,12 @@ export function GhostShipMysteryGame({
             fsBtn.click();
           } else {
             fullscreenModal.removeAttribute('data-px-fullscreen');
+            window.requestAnimationFrame(() => {
+              window.dispatchEvent(new Event('resize'));
+            });
           }
           return;
         }
-        if (document.fullscreenElement) return;
         if (
           activeDeathId !== null ||
           (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
@@ -2519,6 +2549,7 @@ export function GhostShipMysteryGame({
     exitConfirmOpen,
     handleConfirmReturnToLobby,
     handleExitShip,
+    hasFreshExternalDialog,
     mobileMenuOpen,
     showBacklog,
     showNotebook,
@@ -2540,11 +2571,12 @@ export function GhostShipMysteryGame({
       lastTime = now;
       const tSec = now / 1000;
       const s = liveRef.current;
+      const externalDialogOpen = hasCachedExternalDialog();
       const deck = GHOST_SHIP_DECKS[s.deckId];
 
       // 1. Player movement & hop arc
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalDialogOpen) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -2553,7 +2585,7 @@ export function GhostShipMysteryGame({
         s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * 176 * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalDialogOpen) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2866,7 +2898,14 @@ export function GhostShipMysteryGame({
         rafId = 0;
       }
     };
-  }, [character, enterDeck, phase, playerDisplayName, startHotspotCutscene]);
+  }, [
+    character,
+    enterDeck,
+    hasCachedExternalDialog,
+    phase,
+    playerDisplayName,
+    startHotspotCutscene,
+  ]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -3997,7 +4036,7 @@ export function GhostShipMysteryGame({
                   isNarratorBeat || !bubbleAnchor
                     ? {
                         left: '50%',
-                        top: '7%',
+                        top: 'max(7%, 38px)',
                         transform: 'translateX(-50%)',
                         width: 'min(420px, 84cqw)',
                       }
@@ -4021,7 +4060,7 @@ export function GhostShipMysteryGame({
                     lineHeight: 1.4,
                     maxHeight:
                       isNarratorBeat || !bubbleAnchor
-                        ? '64cqh'
+                        ? 'min(64cqh, calc(100cqh - 46px))'
                         : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
                   }}
                 >
@@ -4201,8 +4240,8 @@ export function GhostShipMysteryGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="flex min-h-0 flex-1 flex-col justify-start pb-14">
-              <div className="flex flex-col gap-2 border-2 border-cyan-400/50 bg-[#07141d]/94 p-3 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+              <div className="flex flex-col gap-2 border-2 border-cyan-400/50 bg-[#07141d]/94 p-3 [@media(max-height:500px)]:p-2 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-cyan-200">
                     {chapterInfo.pill} · {COMPACT_DECK_LABELS[deckId]}
