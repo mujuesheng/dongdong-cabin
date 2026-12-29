@@ -846,6 +846,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         tabIndex={-1}
         data-px-theme="cabin"
         data-no-scrim="true"
+        data-gamepad-owned="true"
         className="pointer-events-none fixed inset-0 z-[46] select-none outline-none"
         role="dialog"
         aria-modal="false"

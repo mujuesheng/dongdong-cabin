@@ -1180,6 +1180,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         tabIndex={-1}
         data-px-theme="cabin"
         data-no-scrim="true"
+        data-gamepad-owned="true"
         className="pointer-events-none fixed inset-0 z-[45] select-none outline-none"
         role="dialog"
         aria-modal="false"

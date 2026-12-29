@@ -178,6 +178,11 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   useEffect(() => {
     const onCoins = () => refreshAll();
     const onSaveSlotChanged = () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setToast(null);
       setSelectedKey('');
       setRawDraft('');
       rawDraftRef.current = '';

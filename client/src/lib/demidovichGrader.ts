@@ -179,10 +179,16 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function isEscapedDollar(text: string, dollarPos: number): boolean {
+  let backslashes = 0;
+  for (let k = dollarPos - 1; k >= 0 && text[k] === '\\'; k--) {
+    backslashes++;
+  }
+  return backslashes % 2 === 1;
+}
+
 function renderProseSegment(segment: string): string {
-  // Replace escaped \$ with literal $
-  const unescaped = segment.replace(/\\\$/g, '$');
-  return escapeHtml(unescaped).replace(/\n/g, '<br/>');
+  return escapeHtml(segment).replace(/\n/g, '<br/>');
 }
 
 /**
@@ -206,9 +212,9 @@ export function renderMixedLatexToHtml(text: string): { html: string; errors: st
   };
 
   while (i < n) {
-    // Escaped dollar \$
-    if (text[i] === '\\' && i + 1 < n && text[i + 1] === '$') {
-      proseBuf += '\\$';
+    // Escaped dollar \$ (only when preceded by an odd number of backslashes)
+    if (text[i] === '\\' && i + 1 < n && text[i + 1] === '$' && isEscapedDollar(text, i + 1)) {
+      proseBuf += '$';
       i += 2;
       continue;
     }
@@ -217,11 +223,7 @@ export function renderMixedLatexToHtml(text: string): { html: string; errors: st
     if (text[i] === '$' && i + 1 < n && text[i + 1] === '$') {
       let end = -1;
       for (let j = i + 2; j < n - 1; j++) {
-        if (text[j] === '\\' && text[j + 1] === '$') {
-          j++;
-          continue;
-        }
-        if (text[j] === '$' && text[j + 1] === '$') {
+        if (text[j] === '$' && text[j + 1] === '$' && !isEscapedDollar(text, j)) {
           end = j;
           break;
         }
@@ -260,11 +262,7 @@ export function renderMixedLatexToHtml(text: string): { html: string; errors: st
     if (text[i] === '$') {
       let end = -1;
       for (let j = i + 1; j < n; j++) {
-        if (text[j] === '\\' && j + 1 < n && text[j + 1] === '$') {
-          j++;
-          continue;
-        }
-        if (text[j] === '$') {
+        if (text[j] === '$' && !isEscapedDollar(text, j)) {
           end = j;
           break;
         }
@@ -1769,6 +1767,8 @@ export function checkNumericEquivalence(
   const evaluatePass = (extraEnv?: Readonly<Record<string, number>>): boolean => {
     const diffs: number[] = [];
     const targetVals: number[] = [];
+    const tVals: number[] = [];
+    const cVals: number[] = [];
     let validCount = 0;
 
     for (const pt of points) {
@@ -1788,6 +1788,8 @@ export function checkNumericEquivalence(
       }
       validCount++;
       targetVals.push(Math.abs(tVal));
+      tVals.push(tVal);
+      cVals.push(cVal);
       diffs.push(cVal - tVal);
     }
 
@@ -1796,11 +1798,25 @@ export function checkNumericEquivalence(
     const scale = Math.max(1, ...targetVals);
     if (evalSpec.upToConstant) {
       const meanDiff = diffs.reduce((acc, d) => acc + d, 0) / diffs.length;
+      if (!Number.isFinite(meanDiff) || Math.abs(meanDiff) > 1e6 * scale) {
+        return false;
+      }
       const maxDev = Math.max(...diffs.map((d) => Math.abs(d - meanDiff)));
-      return maxDev <= 1e-4 * scale;
+      if (!Number.isFinite(maxDev) || maxDev > 1e-4 * scale) {
+        return false;
+      }
+      if (tVals.length > 0) {
+        const maxPairDev = Math.max(
+          ...tVals.map((tv, idx) => Math.abs((cVals[idx] - cVals[0]) - (tv - tVals[0])))
+        );
+        if (!Number.isFinite(maxPairDev) || maxPairDev > 1e-4 * scale) {
+          return false;
+        }
+      }
+      return true;
     }
     const maxErr = Math.max(...diffs.map((d) => Math.abs(d)));
-    return maxErr <= 1e-4 * scale;
+    return Number.isFinite(maxErr) && maxErr <= 1e-4 * scale;
   };
 
   if (astStillHasC) {

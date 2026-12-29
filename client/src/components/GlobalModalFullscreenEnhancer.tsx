@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { compareDialogStackingOrder } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 const MAXIMIZE_SVG =
@@ -33,7 +34,7 @@ function isFocusableDomElement(el: unknown): el is FocusableDomElement {
   return el instanceof HTMLElement || el instanceof SVGElement;
 }
 
-function hasHiddenAncestor(el: Element): boolean {
+function hasHiddenAncestor(el: Element, ignoreOpacity = false): boolean {
   let parent: Element | null = el.parentElement;
   while (parent && parent !== document.body && parent !== document.documentElement) {
     const pStyle = window.getComputedStyle(parent);
@@ -41,7 +42,7 @@ function hasHiddenAncestor(el: Element): boolean {
       pStyle.display === 'none' ||
       pStyle.visibility === 'hidden' ||
       pStyle.visibility === 'collapse' ||
-      Number.parseFloat(pStyle.opacity || '1') <= 0.01
+      (!ignoreOpacity && Number.parseFloat(pStyle.opacity || '1') <= 0.01)
     ) {
       return true;
     }
@@ -54,13 +55,7 @@ function getFocusableElements(container: HTMLElement): FocusableDomElement[] {
   const candidates = Array.from(container.querySelectorAll<Element>(FOCUSABLE_SELECTOR)).filter(
     isFocusableDomElement
   );
-  const checkedRadioNames = new Set<string>();
-  for (const el of candidates) {
-    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name && el.checked) {
-      checkedRadioNames.add(el.name);
-    }
-  }
-  return candidates.filter((el) => {
+  const eligible = candidates.filter((el) => {
     if (!el.isConnected) return false;
     const rawTabIndex = el.getAttribute('tabindex');
     const parsedTabIndex = rawTabIndex !== null ? Number.parseInt(rawTabIndex, 10) : el.tabIndex;
@@ -73,7 +68,15 @@ function getFocusableElements(container: HTMLElement): FocusableDomElement[] {
       // ignore unsupported selector
     }
     if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
-    if (el.getClientRects().length === 0) {
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse'
+    ) {
+      return false;
+    }
+    if (style.display !== 'contents' && el.getClientRects().length === 0) {
       if (el instanceof SVGElement) {
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 && rect.height <= 0) return false;
@@ -81,25 +84,29 @@ function getFocusableElements(container: HTMLElement): FocusableDomElement[] {
         return false;
       }
     }
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      style.pointerEvents === 'none' ||
-      Number.parseFloat(style.opacity || '1') <= 0.01
-    ) {
-      return false;
+    if (hasHiddenAncestor(el, true)) return false;
+    return true;
+  });
+
+  const checkedRadioNames = new Map<HTMLFormElement | null, Set<string>>();
+  for (const el of eligible) {
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name && el.checked) {
+      const formKey = el.form ?? null;
+      let names = checkedRadioNames.get(formKey);
+      if (!names) {
+        names = new Set<string>();
+        checkedRadioNames.set(formKey, names);
+      }
+      names.add(el.name);
     }
-    if (hasHiddenAncestor(el)) return false;
-    if (
-      el instanceof HTMLInputElement &&
-      el.type === 'radio' &&
-      el.name &&
-      !el.checked &&
-      checkedRadioNames.has(el.name)
-    ) {
-      return false;
+  }
+
+  return eligible.filter((el) => {
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name && !el.checked) {
+      const names = checkedRadioNames.get(el.form ?? null);
+      if (names?.has(el.name)) {
+        return false;
+      }
     }
     return true;
   });
@@ -129,71 +136,6 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
-interface StackingLayer {
-  el: HTMLElement;
-  z: number;
-}
-
-function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
-  const opacity = Number.parseFloat(style.opacity || '1');
-  return (
-    (Boolean(style.transform) && style.transform !== 'none') ||
-    (Boolean(style.filter) && style.filter !== 'none') ||
-    (Boolean(style.backdropFilter) && style.backdropFilter !== 'none') ||
-    (Boolean(style.perspective) && style.perspective !== 'none') ||
-    style.isolation === 'isolate' ||
-    (Number.isFinite(opacity) && opacity < 1) ||
-    /\b(layout|paint|strict|content)\b/.test(style.contain || '')
-  );
-}
-
-function getStackingChain(el: HTMLElement): StackingLayer[] {
-  const chain: StackingLayer[] = [];
-  let cur: HTMLElement | null = el;
-  while (
-    cur &&
-    cur !== document.body &&
-    cur !== document.documentElement &&
-    cur.id !== 'root'
-  ) {
-    const style = window.getComputedStyle(cur);
-    if (style.zIndex !== 'auto') {
-      const parsed = Number.parseInt(style.zIndex, 10);
-      if (Number.isFinite(parsed)) {
-        chain.push({ el: cur, z: parsed });
-      }
-    } else if (createsNonZIndexStackingContext(style)) {
-      chain.push({ el: cur, z: 0 });
-    }
-    cur = cur.parentElement;
-  }
-  chain.reverse();
-  if (chain.length === 0 && el.matches('.px-modal[data-px-fullscreen="true"]')) {
-    chain.push({ el, z: 72 });
-  }
-  return chain;
-}
-
-function compareOverlayStackingOrder(a: HTMLElement, b: HTMLElement): number {
-  if (a === b) return 0;
-  const chainA = getStackingChain(a);
-  const chainB = getStackingChain(b);
-  const len = Math.max(chainA.length, chainB.length);
-  for (let i = 0; i < len; i++) {
-    const layerA = chainA[i];
-    const layerB = chainB[i];
-    if (layerA && layerB && layerA.el === layerB.el) continue;
-    const zA = layerA?.z ?? 0;
-    const zB = layerB?.z ?? 0;
-    if (zA !== zB) return zA - zB;
-    break;
-  }
-  const pos = a.compareDocumentPosition(b);
-  if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-  if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-  return 0;
-}
-
 function getTopmostActiveOverlay(requireModal = false): HTMLElement | null {
   const raw = Array.from(
     document.querySelectorAll<HTMLElement>(TOPMOST_OVERLAY_SELECTOR)
@@ -214,7 +156,7 @@ function getTopmostActiveOverlay(requireModal = false): HTMLElement | null {
   });
   if (active.length === 0) return null;
 
-  const sorted = [...active].sort(compareOverlayStackingOrder);
+  const sorted = [...active].sort(compareDialogStackingOrder);
   return sorted[sorted.length - 1];
 }
 
@@ -351,7 +293,7 @@ export function GlobalModalFullscreenEnhancer() {
       ) {
         return;
       }
-      if (isFs) {
+      if (isFs && isModalOverlayVisible(modal)) {
         if (parent.getAttribute('data-px-fullscreen-backdrop') !== 'true') {
           const parentZ = Number.parseInt(window.getComputedStyle(parent).zIndex, 10);
           // Never demote overlays already stacked at or above fullscreen z-72 (e.g. z-[75]/[76]/[80]/[90])
@@ -366,7 +308,8 @@ export function GlobalModalFullscreenEnhancer() {
             child !== modal &&
             child instanceof HTMLElement &&
             child.classList.contains('px-modal') &&
-            child.getAttribute('data-px-fullscreen') === 'true'
+            child.getAttribute('data-px-fullscreen') === 'true' &&
+            isModalOverlayVisible(child)
         );
         if (!hasOtherFsChild) {
           parent.removeAttribute('data-px-fullscreen-backdrop');
@@ -383,7 +326,8 @@ export function GlobalModalFullscreenEnhancer() {
           (child) =>
             child instanceof HTMLElement &&
             child.classList.contains('px-modal') &&
-            child.getAttribute('data-px-fullscreen') === 'true'
+            child.getAttribute('data-px-fullscreen') === 'true' &&
+            isModalOverlayVisible(child)
         );
         if (!hasFsChild) {
           backdrop.removeAttribute('data-px-fullscreen-backdrop');
@@ -573,7 +517,7 @@ export function GlobalModalFullscreenEnhancer() {
                 activeOwner &&
                 activeOwner !== modal &&
                 !modal.contains(activeOwner) &&
-                compareOverlayStackingOrder(activeOwner, modal) >= 0
+                compareDialogStackingOrder(activeOwner, modal) >= 0
               ) {
                 return;
               }
@@ -664,10 +608,24 @@ export function GlobalModalFullscreenEnhancer() {
       }
     };
 
+    let mountedModalsCache: HTMLElement[] = [];
+    let pendingModalAttrSync = false;
+
+    const refreshMountedModalsCache = () => {
+      mountedModalsCache = Array.from(
+        document.querySelectorAll<HTMLElement>(TOPMOST_OVERLAY_SELECTOR)
+      );
+    };
+
     const scheduleEnhance = () => {
       if (enhanceRafId !== null) return;
       enhanceRafId = window.requestAnimationFrame(() => {
         enhanceRafId = null;
+        if (pendingModalAttrSync) {
+          pendingModalAttrSync = false;
+          pruneStaleFullscreenBackdrops();
+          syncFocusStack();
+        }
         enhanceModalsInDom();
       });
     };
@@ -724,29 +682,53 @@ export function GlobalModalFullscreenEnhancer() {
       }
     };
 
+    refreshMountedModalsCache();
     syncFocusStack();
     enhanceModalsInDom();
 
     const observer = new MutationObserver((mutations) => {
       let hasChildListChange = false;
+      let hasModalAttrChange = false;
+
       for (const m of mutations) {
         if (m.type === 'childList') {
           hasChildListChange = true;
-        } else if (
-          m.type === 'attributes' &&
-          m.attributeName === 'data-px-fullscreen' &&
-          m.target instanceof HTMLElement
-        ) {
-          const isFs = m.target.getAttribute('data-px-fullscreen') === 'true';
-          syncFullscreenBackdrop(m.target, isFs);
-          const btn = m.target.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          if (btn && btn.closest('.px-modal') === m.target) {
-            syncButtonState(btn, isFs);
+        } else if (m.type === 'attributes' && m.target instanceof HTMLElement) {
+          if (m.attributeName === 'data-px-fullscreen') {
+            const isFs = m.target.getAttribute('data-px-fullscreen') === 'true';
+            syncFullscreenBackdrop(m.target, isFs);
+            const btn = m.target.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+            if (btn && btn.closest('.px-modal') === m.target) {
+              syncButtonState(btn, isFs);
+            }
+          } else if (!hasModalAttrChange && !hasChildListChange) {
+            const target = m.target;
+            const isTrackedOrModal =
+              target.matches(TOPMOST_OVERLAY_SELECTOR) ||
+              target.getAttribute('data-px-fullscreen-backdrop') === 'true' ||
+              focusStack.some((entry) => target === entry.modal || target.contains(entry.modal));
+            if (isTrackedOrModal) {
+              hasModalAttrChange = true;
+            } else if (target.childElementCount > 0 && mountedModalsCache.length > 0) {
+              for (let i = 0; i < mountedModalsCache.length; i++) {
+                const modal = mountedModalsCache[i];
+                if (modal.isConnected && target.contains(modal)) {
+                  hasModalAttrChange = true;
+                  break;
+                }
+              }
+            }
           }
         }
       }
       if (hasChildListChange) {
+        pendingModalAttrSync = false;
+        refreshMountedModalsCache();
+        pruneStaleFullscreenBackdrops();
         syncFocusStack();
+        scheduleEnhance();
+      } else if (hasModalAttrChange) {
+        pendingModalAttrSync = true;
         scheduleEnhance();
       }
     });
@@ -754,7 +736,15 @@ export function GlobalModalFullscreenEnhancer() {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-px-fullscreen'],
+      attributeFilter: [
+        'data-px-fullscreen',
+        'hidden',
+        'aria-hidden',
+        'inert',
+        'aria-modal',
+        'class',
+        'style',
+      ],
     });
 
     const onKeyUp = (e: KeyboardEvent) => {

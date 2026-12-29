@@ -1868,57 +1868,12 @@ export function FishingMiniGameModal({
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3 [@media(max-height:480px)]:p-1.5">
           {tab === 'play' ? (
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[232px_1fr] [@media(max-height:480px)]:gap-1.5">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[232px_1fr] [@media(min-height:361px)_and_(max-height:480px)]:gap-1.5 [@media(max-height:360px)]:gap-1.5 [@media(max-height:360px)_and_(min-width:768px)]:grid-cols-[310px_1fr]">
               {/* Left Column: Vertical Water Tank + Progress Column */}
               <div className="px-card flex flex-col items-center bg-[var(--px-bg-2)] p-2.5 [@media(max-height:480px)]:p-1.5">
-                {/* Status Banner */}
-                <div className="mb-1.5 flex h-6 w-full items-center justify-center [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:h-5">
-                  {phase === 'idle' && (
-                    <span className="px-badge border-[var(--px-ink)] bg-[#e0f2fe] text-xs text-[#0c4a6e]">
-                      <PixelUiIcon name="rain" size={12} />
-                      <span>湖面微风拂过</span>
-                    </span>
-                  )}
-                  {phase === 'waiting' && (
-                    <span className="px-badge border-[#075985] bg-[#bae6fd] text-xs text-[#0c4a6e]">
-                      <PixelUiIcon name="clock" size={12} />
-                      <span>浮标轻颤，等待咬钩...</span>
-                    </span>
-                  )}
-                  {phase === 'bite' && (
-                    <span className="px-badge animate-bounce border-[#7f1d1d] bg-[#fde047] px-3 text-xs text-[#7f1d1d]">
-                      <PixelUiIcon name="warning" size={12} />
-                      <span>咬钩了！快提竿！</span>
-                    </span>
-                  )}
-                  {phase === 'reeling' && (
-                    <span
-                      className={`px-badge text-xs transition-colors ${
-                        isOverlapping
-                          ? 'border-[#166534] bg-[#dcfce7] text-[#14532d]'
-                          : 'border-[#92400e] bg-[#fef3c7] text-[#78350f]'
-                      }`}
-                    >
-                      <PixelUiIcon name={isOverlapping ? 'check' : 'warning'} size={12} />
-                      <span>{isOverlapping ? '绿条锁定中！' : '快追上小鱼！'}</span>
-                    </span>
-                  )}
-                  {phase === 'caught' && (
-                    <span className="px-badge border-[#166534] bg-[#bbf7d0] text-xs text-[#14532d]">
-                      <PixelUiIcon name="trophy" size={12} />
-                      <span>成功钓起！</span>
-                    </span>
-                  )}
-                  {phase === 'escaped' && (
-                    <span className="px-badge border-[#991b1b] bg-[#fee2e2] text-xs text-[#7f1d1d]">
-                      <PixelUiIcon name="warning" size={12} />
-                      <span>鱼儿挣脱了！</span>
-                    </span>
-                  )}
-                </div>
-
+                <div className="flex w-full flex-col items-center [@media(max-height:360px)]:flex-row [@media(max-height:360px)]:items-center [@media(max-height:360px)]:justify-center [@media(max-height:360px)]:gap-3">
                 {/* Water Column + Progress Bar Side by Side */}
-                <div className="flex items-stretch justify-center gap-3 select-none">
+                <div className="flex shrink-0 items-stretch justify-center gap-3 select-none">
                   {/* Interactive Water Column */}
                   <div
                     onPointerDown={(e) => {
@@ -1988,8 +1943,56 @@ export function FishingMiniGameModal({
                   </div>
                 </div>
 
+                {/* Status Banner + Progress Readout + Action CTA */}
+                <div className="mt-1.5 flex w-full flex-col items-center [@media(max-height:360px)]:mt-0 [@media(max-height:360px)]:min-w-0 [@media(max-height:360px)]:flex-1">
+                {/* Status Banner */}
+                <div className="mb-1.5 flex h-6 w-full items-center justify-center [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:h-5">
+                  {phase === 'idle' && (
+                    <span className="px-badge border-[var(--px-ink)] bg-[#e0f2fe] text-xs text-[#0c4a6e]">
+                      <PixelUiIcon name="rain" size={12} />
+                      <span>湖面微风拂过</span>
+                    </span>
+                  )}
+                  {phase === 'waiting' && (
+                    <span className="px-badge border-[#075985] bg-[#bae6fd] text-xs text-[#0c4a6e]">
+                      <PixelUiIcon name="clock" size={12} />
+                      <span>浮标轻颤，等待咬钩...</span>
+                    </span>
+                  )}
+                  {phase === 'bite' && (
+                    <span className="px-badge animate-bounce border-[#7f1d1d] bg-[#fde047] px-3 text-xs text-[#7f1d1d]">
+                      <PixelUiIcon name="warning" size={12} />
+                      <span>咬钩了！快提竿！</span>
+                    </span>
+                  )}
+                  {phase === 'reeling' && (
+                    <span
+                      className={`px-badge text-xs transition-colors ${
+                        isOverlapping
+                          ? 'border-[#166534] bg-[#dcfce7] text-[#14532d]'
+                          : 'border-[#92400e] bg-[#fef3c7] text-[#78350f]'
+                      }`}
+                    >
+                      <PixelUiIcon name={isOverlapping ? 'check' : 'warning'} size={12} />
+                      <span>{isOverlapping ? '绿条锁定中！' : '快追上小鱼！'}</span>
+                    </span>
+                  )}
+                  {phase === 'caught' && (
+                    <span className="px-badge border-[#166534] bg-[#bbf7d0] text-xs text-[#14532d]">
+                      <PixelUiIcon name="trophy" size={12} />
+                      <span>成功钓起！</span>
+                    </span>
+                  )}
+                  {phase === 'escaped' && (
+                    <span className="px-badge border-[#991b1b] bg-[#fee2e2] text-xs text-[#7f1d1d]">
+                      <PixelUiIcon name="warning" size={12} />
+                      <span>鱼儿挣脱了！</span>
+                    </span>
+                  )}
+                </div>
+
                 {/* Numeric progress + Hold Action Button */}
-                <div className="mt-2 w-full space-y-1.5 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:space-y-1">
+                <div className="mt-1 w-full space-y-1.5 [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:space-y-1">
                   <div className="flex items-center justify-between px-1 text-[11px] font-black text-[var(--px-fg)]">
                     <span>收竿进度</span>
                     <span className="tabular-nums">
@@ -2065,6 +2068,8 @@ export function FishingMiniGameModal({
                       </span>
                     </button>
                   )}
+                </div>
+                </div>
                 </div>
               </div>
 

@@ -7,6 +7,7 @@ import { drawWorldPet, getPetSpriteCanvas } from '../lib/pixelRenderer';
 import { drawNb3Sprite, resolvePetNb3SpriteId } from '../lib/nb3SpriteEngine';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import {
   TOWN_RARITY_META,
   getTownHoneyCoins,
@@ -679,45 +680,9 @@ export function PetCareModal({
   useEffect(() => {
     if (!open) return;
 
-    const isTopmostDialog = (): boolean => {
-      const ownDialog =
-        dialogRootRef.current ??
-        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
-        null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
-        let cur: HTMLElement | null = el;
-        let effectiveZ = 0;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z)) effectiveZ = z;
-          cur = cur.parentElement;
-        }
-        return effectiveZ;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter((el) => {
-        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-          return false;
-        }
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        return el.getClientRects().length > 0;
-      });
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-      });
-    };
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
-      if (!isTopmostDialog()) return;
+      if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
       if (
         event.key === 'Escape' &&
         !event.altKey &&
@@ -1568,7 +1533,7 @@ export function PetCareModal({
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:grid sm:min-h-0 sm:flex-1 sm:grid-cols-[260px_1fr] md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[270px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
+          <div className="flex flex-col gap-2 sm:grid sm:min-h-0 sm:flex-1 sm:grid-rows-[minmax(0,1fr)] sm:grid-cols-[260px_1fr] md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[270px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
             {/* Left Column: Live Pet Stage + Affection & Next-Bond-Level Reward Preview */}
             <div className="flex min-w-0 flex-col gap-2 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
               {/* Interactive Pet Preview & Dialogue Card */}
@@ -1604,6 +1569,7 @@ export function PetCareModal({
                     aria-label={`摸摸${pet.name}贴贴互动`}
                     onClick={handleCanvasPat}
                     onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                       if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
                         e.preventDefault();
                         if (!e.repeat) {

@@ -14,6 +14,7 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 
@@ -1268,13 +1269,25 @@ export function AquariumModal({
 
   // Refresh town data and rebuild swimming fish whenever modal opens or save slot changes
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (feedingComboTimerRef.current !== null) {
+        window.clearTimeout(feedingComboTimerRef.current);
+        feedingComboTimerRef.current = null;
+      }
+      return;
+    }
 
     const resetAndReloadFromSave = () => {
       const freshMeta = loadTownMeta();
       const dailyRec = loadDailyFeedRecord();
       setMeta(freshMeta);
       setHoneyCoins(getTownHoneyCoins());
+      setThemeId(loadSavedTankTheme());
+      setCodexPage(0);
       setPelletsEaten(0);
       setFeedingCombo(0);
       setDailyRewardsClaimed(dailyRec.rewardsClaimed);
@@ -1750,45 +1763,9 @@ export function AquariumModal({
   useEffect(() => {
     if (!open) return;
 
-    const isTopmostDialog = (): boolean => {
-      const ownDialog =
-        dialogRootRef.current ??
-        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
-        null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
-        let cur: HTMLElement | null = el;
-        let effectiveZ = 0;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z)) effectiveZ = z;
-          cur = cur.parentElement;
-        }
-        return effectiveZ;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter((el) => {
-        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-          return false;
-        }
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        return el.getClientRects().length > 0;
-      });
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-      });
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog()) return;
+      if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -1797,6 +1774,10 @@ export function AquariumModal({
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         const activeEl = document.activeElement as HTMLElement | null;
         if (
           activeEl &&
@@ -1821,6 +1802,7 @@ export function AquariumModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -2682,12 +2664,19 @@ export function AquariumModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇实时像素水族馆' : '东东小镇实时像素水族馆'}
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget) {
+        if (
+          startedOnBackdrop &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }

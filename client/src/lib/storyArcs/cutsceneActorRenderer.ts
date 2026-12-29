@@ -130,8 +130,10 @@ export function buildCutsceneStageEntities(opts: {
     return [];
   }
 
-  const anchorX = cutscene.zone ? cutscene.triggerX : opts.playerX;
-  const anchorY = cutscene.zone ? cutscene.triggerY : opts.playerY;
+  const rawAnchorX = cutscene.zone ? cutscene.triggerX : opts.playerX;
+  const rawAnchorY = cutscene.zone ? cutscene.triggerY : opts.playerY;
+  const anchorX = Number.isFinite(rawAnchorX) ? rawAnchorX : 320;
+  const anchorY = Number.isFinite(rawAnchorY) ? rawAnchorY : 274;
 
   const occupied: { x: number; y: number }[] = [
     { x: opts.playerX, y: opts.playerY },
@@ -147,14 +149,18 @@ export function buildCutsceneStageEntities(opts: {
     existingMap.set(a.id.toLowerCase(), a);
   }
 
-  // Ensure all speakers in this act/side quest are accounted for on-stage
-  const speakersToProcess = [...cutscene.castSpeakers];
-  if (
-    cutscene.activeSpeakerId &&
-    !speakersToProcess.some((s) => s.speakerId === cutscene.activeSpeakerId)
-  ) {
+  // Ensure all speakers in this act/side quest are accounted for on-stage (deduplicated)
+  const seenSpeakerIds = new Set<string>();
+  const speakersToProcess: Array<{ speakerId: string; name?: string }> = [];
+  for (const sp of cutscene.castSpeakers) {
+    if (!sp.speakerId || seenSpeakerIds.has(sp.speakerId)) continue;
+    seenSpeakerIds.add(sp.speakerId);
+    speakersToProcess.push(sp);
+  }
+  if (cutscene.activeSpeakerId && !seenSpeakerIds.has(cutscene.activeSpeakerId)) {
     const spec = CUTSCENE_SPEAKER_SPRITE_MAP[cutscene.activeSpeakerId];
     if (spec) {
+      seenSpeakerIds.add(cutscene.activeSpeakerId);
       speakersToProcess.push({
         speakerId: cutscene.activeSpeakerId,
         name: spec.defaultName,
@@ -221,46 +227,47 @@ export function buildCutsceneStageEntities(opts: {
       const cx = Math.round(actor.x);
       const by = Math.round(actor.y);
       ctx.save();
+      try {
+        // Gentle golden highlight ring underfoot when this actor is currently speaking
+        if (actor.isSpeaking) {
+          const pulse = 0.65 + 0.35 * Math.sin(tSec * 5.2);
+          ctx.fillStyle = `rgba(250, 204, 21, ${(0.22 * pulse).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(cx, by, 16, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(254, 240, 138, ${(0.85 * pulse).toFixed(2)})`;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.ellipse(cx, by, 14, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
-      // Gentle golden highlight ring underfoot when this actor is currently speaking
-      if (actor.isSpeaking) {
-        const pulse = 0.65 + 0.35 * Math.sin(tSec * 5.2);
-        ctx.fillStyle = `rgba(250, 204, 21, ${(0.22 * pulse).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.ellipse(cx, by, 16, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(254, 240, 138, ${(0.85 * pulse).toFixed(2)})`;
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        ctx.ellipse(cx, by, 14, 5, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        // Draw crisp studio-grade NB3 8-frame character sprite (standing calmly with subtle breathing)
+        drawNb3Sprite(ctx, actor.spriteId, cx, by, {
+          facing: actor.facing,
+          moving: false,
+          timeMs: opts.timeMs,
+        });
+
+        // Crisp 16-bit name pill above head (warm amber highlight when speaking!)
+        ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+        const tw = Math.ceil(ctx.measureText(actor.name).width) + 10;
+        const px = Math.round(cx - tw / 2);
+        const py = by - 56;
+        ctx.fillStyle = actor.isSpeaking ? 'rgba(59, 30, 10, 0.94)' : 'rgba(20, 14, 10, 0.82)';
+        ctx.fillRect(px, py, tw, 13);
+        ctx.fillStyle = actor.isSpeaking ? '#fde047' : 'rgba(253, 230, 138, 0.55)';
+        ctx.fillRect(px, py, tw, 1);
+        ctx.fillRect(px, py + 12, tw, 1);
+        ctx.fillRect(px, py + 1, 1, 11);
+        ctx.fillRect(px + tw - 1, py + 1, 1, 11);
+        ctx.fillStyle = actor.isSpeaking ? '#fef08a' : '#fff7ed';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(actor.name, cx, py + 6.5);
+      } finally {
+        ctx.restore();
       }
-
-      // Draw crisp studio-grade NB3 8-frame character sprite (standing calmly with subtle breathing)
-      drawNb3Sprite(ctx, actor.spriteId, cx, by, {
-        facing: actor.facing,
-        moving: false,
-        timeMs: opts.timeMs,
-      });
-
-      // Crisp 16-bit name pill above head (warm amber highlight when speaking!)
-      ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
-      const tw = Math.ceil(ctx.measureText(actor.name).width) + 10;
-      const px = Math.round(cx - tw / 2);
-      const py = by - 56;
-      ctx.fillStyle = actor.isSpeaking ? 'rgba(59, 30, 10, 0.94)' : 'rgba(20, 14, 10, 0.82)';
-      ctx.fillRect(px, py, tw, 13);
-      ctx.fillStyle = actor.isSpeaking ? '#fde047' : 'rgba(253, 230, 138, 0.55)';
-      ctx.fillRect(px, py, tw, 1);
-      ctx.fillRect(px, py + 12, tw, 1);
-      ctx.fillRect(px, py + 1, 1, 11);
-      ctx.fillRect(px + tw - 1, py + 1, 1, 11);
-      ctx.fillStyle = actor.isSpeaking ? '#fef08a' : '#fff7ed';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(actor.name, cx, py + 6.5);
-
-      ctx.restore();
     },
   }));
 }

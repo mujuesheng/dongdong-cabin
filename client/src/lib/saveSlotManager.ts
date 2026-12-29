@@ -469,11 +469,17 @@ function parseSlotEnvelopeRaw(slotId: SaveSlotId, raw: string | null): StoredSav
     const rawCharacter =
       rawMeta?.character &&
       typeof rawMeta.character === 'object' &&
-      !Array.isArray(rawMeta.character)
+      !Array.isArray(rawMeta.character) &&
+      typeof rawMeta.character.species === 'string' &&
+      rawMeta.character.species.trim().length > 0
         ? rawMeta.character
         : undefined;
     const rawPet =
-      rawMeta?.pet && typeof rawMeta.pet === 'object' && !Array.isArray(rawMeta.pet)
+      rawMeta?.pet &&
+      typeof rawMeta.pet === 'object' &&
+      !Array.isArray(rawMeta.pet) &&
+      typeof rawMeta.pet.species === 'string' &&
+      rawMeta.pet.species.trim().length > 0
         ? rawMeta.pet
         : undefined;
     const character = rawCharacter ?? extractCharacterFromData(cleanData);

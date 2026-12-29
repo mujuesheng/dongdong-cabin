@@ -241,7 +241,9 @@ function advanceDailyHarvestFields(
 export function normalizeFarmCropId(cropId?: string | null): string {
   if (typeof cropId === 'string' && cropId.trim().length > 0) {
     const trimmed = cropId.trim();
-    const canonical = CROP_ID_ALIASES[trimmed] ?? trimmed;
+    const canonical = Object.prototype.hasOwnProperty.call(CROP_ID_ALIASES, trimmed)
+      ? CROP_ID_ALIASES[trimmed]
+      : trimmed;
     if (getFarmCropById(canonical)) {
       return canonical;
     }
@@ -1601,7 +1603,9 @@ function findFarmCropStrict(cropId: string): FarmCropDef | null {
   if (typeof cropId !== 'string') return null;
   const trimmed = cropId.trim();
   if (!trimmed) return null;
-  const canonical = CROP_ID_ALIASES[trimmed] ?? trimmed;
+  const canonical = Object.prototype.hasOwnProperty.call(CROP_ID_ALIASES, trimmed)
+    ? CROP_ID_ALIASES[trimmed]
+    : trimmed;
   return getFarmCropById(canonical) ?? null;
 }
 

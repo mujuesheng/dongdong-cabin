@@ -935,6 +935,7 @@ export function DungeonCodexModal({
   const backdropDownRef = useRef<boolean>(false);
   const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
   const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -1361,7 +1362,7 @@ export function DungeonCodexModal({
       role="dialog"
       aria-modal="true"
       aria-label="地牢图鉴"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         e.stopPropagation();
         backdropDownRef.current =
@@ -1388,7 +1389,7 @@ export function DungeonCodexModal({
         className="px-modal flex h-full max-h-full w-full max-w-6xl flex-col overflow-hidden"
       >
         {/* ======================== Header (Strictly Single-Line Warm-Oak) ======================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-2 sm:px-5">
+        <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-2 sm:px-5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)] sm:h-8 sm:w-8">
               <PixelUiIcon name="book" size={16} />
@@ -1413,14 +1414,14 @@ export function DungeonCodexModal({
           {/* ======================== Scrollable Body (Telemetry + Wrapped 5-Tab Switcher + Cards) ======================== */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {/* ======================== Career Telemetry Ribbon ======================== */}
-            <div className="border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 sm:px-5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-              <span className="inline-flex items-center gap-1 font-semibold tracking-wide text-[#8C5A14]">
+            <div className="border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 max-sm:px-2.5 max-sm:py-1 sm:px-5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
+            <div className="no-scrollbar flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] max-sm:flex-nowrap max-sm:overflow-x-auto [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold tracking-wide text-[#8C5A14]">
                 <PixelUiIcon name="passport" size={12} />
                 <span>生涯</span>
               </span>
 
-              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
                 <PixelUiIcon name="trophy" size={11} />
                 <span className="text-[#6B6052]">通关</span>
                 <span className="font-mono font-semibold text-[#8C5A14]">{lifetimeClears}</span>
@@ -1431,7 +1432,7 @@ export function DungeonCodexModal({
                 )}
               </span>
 
-              <span className="inline-flex items-center gap-1.5 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
                 <PixelUiIcon name="crown" size={11} />
                 <span className="text-[#6B6052]">众神殿堂</span>
                 <span className="font-mono font-semibold text-[#1E6B52]">
@@ -1450,7 +1451,7 @@ export function DungeonCodexModal({
                 </span>
               </span>
 
-              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
                 <PixelUiIcon name="sparkle" size={11} />
                 <span className="text-[#6B6052]">圣物收录</span>
                 <span className="font-mono font-semibold text-[#5B3A6E]">
@@ -1458,13 +1459,13 @@ export function DungeonCodexModal({
                 </span>
               </span>
 
-              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
                 <PixelUiIcon name="sword" size={11} />
                 <span className="text-[#6B6052]">Boss 车轮战</span>
                 <span className="font-mono font-semibold text-[#B83B3B]">{bossRushClears} 胜</span>
               </span>
 
-              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
                 <PixelUiIcon name="dungeon" size={11} />
                 <span className="text-[#6B6052]">无尽试炼塔</span>
                 <span className="font-mono font-semibold text-[#2C4E73]">
@@ -1535,7 +1536,27 @@ export function DungeonCodexModal({
                     target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   }
                 }}
-                className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto px-1 py-1.5 sm:gap-1.5 sm:px-2.5"
+                style={
+                  canScrollTabsLeft || canScrollTabsRight
+                    ? {
+                        maskImage: `linear-gradient(to right, ${
+                          canScrollTabsLeft ? 'transparent, black 24px' : 'black 0'
+                        }, ${
+                          canScrollTabsRight
+                            ? 'black calc(100% - 24px), transparent'
+                            : 'black 100%'
+                        })`,
+                        WebkitMaskImage: `linear-gradient(to right, ${
+                          canScrollTabsLeft ? 'transparent, black 24px' : 'black 0'
+                        }, ${
+                          canScrollTabsRight
+                            ? 'black calc(100% - 24px), transparent'
+                            : 'black 100%'
+                        })`,
+                      }
+                    : undefined
+                }
+                className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto px-1 py-1.5 max-sm:py-1 sm:gap-1.5 sm:px-2.5 [@media(max-height:480px)]:py-1"
               >
             {(
               [
@@ -1590,7 +1611,7 @@ export function DungeonCodexModal({
                     setActiveTab(tab.id);
                     e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   }}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border px-2 py-1 text-[11px] transition-colors sm:px-2.5 ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border px-2 py-1 text-[11px] transition-colors max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[10.5px] sm:px-2.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] ${
                     active
                       ? 'border-[#1E6B52] bg-[#1E6B52] font-semibold text-[#FAF6EE]'
                       : 'border-[#D8CEBC] bg-[#FFFDF8] font-medium text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
@@ -1627,12 +1648,35 @@ export function DungeonCodexModal({
             </div>
 
             {/* ======================== Tab Body ======================== */}
-            <div className="px-3 py-2.5 sm:px-5 sm:py-3 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4">
+            <div className="px-3 py-2.5 max-sm:px-2.5 max-sm:py-1.5 sm:px-5 sm:py-3 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5">
             {/* ---------------- TAB 0: 24 BOSSES ENCYCLOPEDIA ---------------- */}
             {activeTab === 'bosses' && (
-              <div className="space-y-3.5">
+              <div className="space-y-3.5 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+                {/* Compact Mobile / Short-Viewport Filter Toggle */}
+                <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
+                  <span className="truncate text-[11px] font-medium text-[#5C5346]">
+                    首领档案 · 显示{' '}
+                    <span className="font-mono font-semibold text-[#8C5A14]">
+                      {filteredBossEntries.length}
+                    </span>
+                    /{DUNGEON_BIOMES.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={mobileFiltersOpen}
+                    onClick={() => setMobileFiltersOpen((v) => !v)}
+                    className="shrink-0 cursor-pointer border border-[#8C5A14] bg-[#F8F3E8] px-2 py-0.5 text-[11px] font-semibold text-[#5C3D12] hover:bg-[#FBF3E2]"
+                  >
+                    {mobileFiltersOpen ? '收起筛选' : '展开筛选'}
+                  </button>
+                </div>
+
                 {/* Filter & Search Bar */}
-                <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3">
+                <div
+                  className={`${
+                    mobileFiltersOpen ? 'block' : 'hidden sm:block [@media(max-height:480px)]:hidden'
+                  } space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {/* Status Filter Pills */}
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1777,9 +1821,32 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 1: WEAPONS ---------------- */}
             {activeTab === 'weapons' && (
-              <div className="space-y-3.5">
+              <div className="space-y-3.5 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+                {/* Compact Mobile / Short-Viewport Filter Toggle */}
+                <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
+                  <span className="truncate text-[11px] font-medium text-[#5C5346]">
+                    武器图鉴 · 已匹配{' '}
+                    <span className="font-mono font-semibold text-[#8C5A14]">
+                      {filteredWeapons.length}
+                    </span>
+                    /{TOTAL_WEAPON_COUNT}
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={mobileFiltersOpen}
+                    onClick={() => setMobileFiltersOpen((v) => !v)}
+                    className="shrink-0 cursor-pointer border border-[#8C5A14] bg-[#F8F3E8] px-2 py-0.5 text-[11px] font-semibold text-[#5C3D12] hover:bg-[#FBF3E2]"
+                  >
+                    {mobileFiltersOpen ? '收起筛选' : '展开筛选'}
+                  </button>
+                </div>
+
                 {/* Filter Bar */}
-                <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3">
+                <div
+                  className={`${
+                    mobileFiltersOpen ? 'block' : 'hidden sm:block [@media(max-height:480px)]:hidden'
+                  } space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {/* Class chips */}
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1957,9 +2024,30 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 2: BIOME ENEMIES ---------------- */}
             {activeTab === 'enemies' && (
-              <div className="space-y-4">
+              <div className="space-y-4 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+                {/* Compact Mobile / Short-Viewport Filter Toggle */}
+                <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
+                  <span className="truncate text-[11px] font-medium text-[#5C5346]">
+                    {enemyQuery.trim()
+                      ? `检索 “${enemyQuery.trim()}” · ${displayedEnemies.length} 种`
+                      : `${selectedBiome.name} · ${displayedEnemies.length} 种魔物`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={mobileFiltersOpen}
+                    onClick={() => setMobileFiltersOpen((v) => !v)}
+                    className="shrink-0 cursor-pointer border border-[#8C5A14] bg-[#F8F3E8] px-2 py-0.5 text-[11px] font-semibold text-[#5C3D12] hover:bg-[#FBF3E2]"
+                  >
+                    {mobileFiltersOpen ? '收起筛选' : '展开筛选'}
+                  </button>
+                </div>
+
                 {/* Biome Selector grouped by Stage 1 / 2 / 3 */}
-                <div className="space-y-3 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5">
+                <div
+                  className={`${
+                    mobileFiltersOpen ? 'block' : 'hidden sm:block [@media(max-height:480px)]:hidden'
+                  } space-y-3 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#8C5A14]">
                       <PixelUiIcon name="map" size={14} />
@@ -2119,7 +2207,32 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 3: RELICS & LIVE DISCOVERY TRACKER ---------------- */}
             {activeTab === 'relics' && (
-              <div className="space-y-3">
+              <div className="space-y-3 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+                {/* Compact Mobile / Short-Viewport Filter Toggle */}
+                <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
+                  <span className="truncate text-[11px] font-medium text-[#5C5346]">
+                    圣物收录 {discoveryStats.discovered}/{discoveryStats.total} · 显示{' '}
+                    <span className="font-mono font-semibold text-[#8C5A14]">
+                      {filteredRelics.length}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={mobileFiltersOpen}
+                    onClick={() => setMobileFiltersOpen((v) => !v)}
+                    className="shrink-0 cursor-pointer border border-[#8C5A14] bg-[#F8F3E8] px-2 py-0.5 text-[11px] font-semibold text-[#5C3D12] hover:bg-[#FBF3E2]"
+                  >
+                    {mobileFiltersOpen ? '收起筛选' : '展开筛选'}
+                  </button>
+                </div>
+
+                <div
+                  className={
+                    mobileFiltersOpen
+                      ? 'space-y-3'
+                      : 'hidden space-y-3 sm:block [@media(max-height:480px)]:hidden'
+                  }
+                >
                 {/* Discovery Progress + Active Run Synergy Overview */}
                 <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2350,6 +2463,7 @@ export function DungeonCodexModal({
                     </div>
                   </div>
                 </div>
+                </div>
 
                 {/* Relic Grid */}
                 {filteredRelics.length === 0 ? (
@@ -2475,9 +2589,32 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 4: BUILD SYNERGIES CODEX ---------------- */}
             {activeTab === 'synergies' && (
-              <div className="space-y-3">
+              <div className="space-y-3 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+                {/* Compact Mobile / Short-Viewport Filter Toggle */}
+                <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
+                  <span className="truncate text-[11px] font-medium text-[#5C5346]">
+                    流派羁绊 · 显示{' '}
+                    <span className="font-mono font-semibold text-[#8C5A14]">
+                      {filteredSynergyEntries.length}
+                    </span>
+                    /{DUNGEON_BUILD_SYNERGIES.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={mobileFiltersOpen}
+                    onClick={() => setMobileFiltersOpen((v) => !v)}
+                    className="shrink-0 cursor-pointer border border-[#8C5A14] bg-[#F8F3E8] px-2 py-0.5 text-[11px] font-semibold text-[#5C3D12] hover:bg-[#FBF3E2]"
+                  >
+                    {mobileFiltersOpen ? '收起筛选' : '展开筛选'}
+                  </button>
+                </div>
+
                 {/* Top Filter, Live Discovery Bar & Search */}
-                <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5">
+                <div
+                  className={`${
+                    mobileFiltersOpen ? 'block' : 'hidden sm:block [@media(max-height:480px)]:hidden'
+                  } space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <PixelUiIcon name="star" size={16} />
@@ -2635,7 +2772,7 @@ export function DungeonCodexModal({
           </div>
 
           {/* ======================== Fixed Bottom Legend / Footer Hint ======================== */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 text-[11px] font-medium text-[#5C5346] sm:px-4">
+          <div className="hidden shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 text-[11px] font-medium text-[#5C5346] sm:flex sm:px-4 [@media(max-height:480px)]:hidden">
             <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span>全职业：</span>
               {FURRY_CLASSES.map((c, idx) => (

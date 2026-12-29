@@ -1295,7 +1295,7 @@ export function DungeonMiniMap({
         <div className="flex min-w-0 items-center gap-1">
           <div
             title={`${floorMap.floorCode} · ${currentRoom.name}`}
-            className="flex min-w-0 items-center gap-1 text-[10.5px] font-black text-sky-300 [@media(max-width:420px)_and_(orientation:portrait)]:hidden"
+            className={`${collapsed ? 'max-sm:hidden ' : ''}flex min-w-0 items-center gap-1 text-[10.5px] font-black text-sky-300 [@media(max-width:420px)_and_(orientation:portrait)]:hidden`}
           >
             <span className="shrink-0 border border-sky-400/50 bg-sky-500/20 px-1 py-0.5 font-mono text-[10px] leading-none text-sky-100 [@media(max-height:480px)]:hidden">
               {floorMap.floorCode}

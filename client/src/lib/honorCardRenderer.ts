@@ -336,7 +336,7 @@ function collectHonorCardSnapshot(): HonorCardSnapshot {
     const records = loadDungeonClearRecords();
     totalClears = Math.max(
       records.length,
-      records.reduce((m, r) => Math.max(m, r.runNumber || 0), 0)
+      records.reduce((m, r) => Math.max(m, asNonNegInt(r.runNumber)), 0)
     );
     for (const rec of records) {
       if (typeof rec.elapsedMs === 'number' && Number.isFinite(rec.elapsedMs) && rec.elapsedMs > 0) {
@@ -1357,8 +1357,11 @@ export function downloadHonorCardPng(existingDataUrl?: string): boolean {
     anchor.href = dataUrl;
     anchor.download = filename;
     document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
+    try {
+      anchor.click();
+    } finally {
+      anchor.remove();
+    }
     return true;
   } catch {
     return false;

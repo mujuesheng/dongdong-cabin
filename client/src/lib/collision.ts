@@ -49,14 +49,27 @@ export function findNearestWalkable(
   map: ZoneCollisionMap,
   maxRadius = 120
 ): WalkPoint | null {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(map.bounds.x) ||
+    !Number.isFinite(map.bounds.y) ||
+    !Number.isFinite(map.bounds.w) ||
+    !Number.isFinite(map.bounds.h) ||
+    map.bounds.w < 0 ||
+    map.bounds.h < 0
+  ) {
     return null;
   }
   const safeMaxRadius = Number.isFinite(maxRadius)
     ? Math.max(0, Math.min(2000, maxRadius))
     : 120;
-  const cx = Math.max(map.bounds.x + 1, Math.min(map.bounds.x + map.bounds.w - 1, x));
-  const cy = Math.max(map.bounds.y + 1, Math.min(map.bounds.y + map.bounds.h - 1, y));
+  const minX = map.bounds.w >= 2 ? map.bounds.x + 1 : map.bounds.x;
+  const maxX = map.bounds.w >= 2 ? map.bounds.x + map.bounds.w - 1 : map.bounds.x + map.bounds.w;
+  const minY = map.bounds.h >= 2 ? map.bounds.y + 1 : map.bounds.y;
+  const maxY = map.bounds.h >= 2 ? map.bounds.y + map.bounds.h - 1 : map.bounds.y + map.bounds.h;
+  const cx = Math.max(minX, Math.min(maxX, x));
+  const cy = Math.max(minY, Math.min(maxY, y));
   if (isPositionWalkable(cx, cy, map)) {
     return { x: cx, y: cy };
   }
@@ -128,6 +141,8 @@ export function computeWalkPath(
     !Number.isFinite(startY) ||
     !Number.isFinite(goalX) ||
     !Number.isFinite(goalY) ||
+    !Number.isFinite(map.bounds.x) ||
+    !Number.isFinite(map.bounds.y) ||
     !Number.isFinite(map.bounds.w) ||
     !Number.isFinite(map.bounds.h) ||
     map.bounds.w <= 0 ||
@@ -135,7 +150,7 @@ export function computeWalkPath(
   ) {
     return [];
   }
-  const safeCell = Number.isFinite(cellSize) && cellSize >= 2 ? cellSize : 8;
+  let safeCell = Number.isFinite(cellSize) && cellSize >= 2 ? cellSize : 8;
 
   const safeGoal = findNearestWalkable(goalX, goalY, map);
   if (!safeGoal) return [];
@@ -151,8 +166,27 @@ export function computeWalkPath(
   }
 
   const { bounds } = map;
-  const cols = Math.max(2, Math.ceil(bounds.w / safeCell));
-  const rows = Math.max(2, Math.ceil(bounds.h / safeCell));
+  const MAX_GRID_CELLS = 16384;
+  let cols = Math.max(2, Math.ceil(bounds.w / safeCell));
+  let rows = Math.max(2, Math.ceil(bounds.h / safeCell));
+  if (cols * rows > MAX_GRID_CELLS) {
+    safeCell = Math.max(
+      safeCell,
+      Math.ceil(Math.sqrt((bounds.w * bounds.h) / MAX_GRID_CELLS)),
+      Math.ceil(bounds.w / (MAX_GRID_CELLS / 2)),
+      Math.ceil(bounds.h / (MAX_GRID_CELLS / 2))
+    );
+    cols = Math.max(2, Math.ceil(bounds.w / safeCell));
+    rows = Math.max(2, Math.ceil(bounds.h / safeCell));
+    while (cols * rows > MAX_GRID_CELLS) {
+      safeCell = Math.max(
+        safeCell + 1,
+        Math.ceil(safeCell * Math.sqrt((cols * rows) / MAX_GRID_CELLS))
+      );
+      cols = Math.max(2, Math.ceil(bounds.w / safeCell));
+      rows = Math.max(2, Math.ceil(bounds.h / safeCell));
+    }
+  }
   const total = cols * rows;
 
   const toCol = (x: number) => Math.max(0, Math.min(cols - 1, Math.floor((x - bounds.x) / safeCell)));

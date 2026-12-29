@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import {
@@ -624,6 +625,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const goldCenterRef = useRef<number>(0.5);
   const particlesRef = useRef<KitchenParticle[]>([]);
   const toastTimerRef = useRef<number | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
 
   const selectedRecipe = useMemo(
     () => getCookingRecipeById(selectedRecipeId) ?? COOKING_RECIPES[0],
@@ -773,6 +775,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
       }
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
       setPhase('idle');
       setLockedGrade(null);
       setRamianUpgradedLastCook(false);
@@ -812,6 +818,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
       // Refund ingredients on unmount / !open ONLY while actively cooking (never after grade reveal!)
       if (phaseRef.current === 'cooking') {
         const refundFish = usedFreshFishRef.current;
@@ -849,6 +859,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+      }
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
       }
     };
   }, []);
@@ -919,7 +933,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     setPhase('cooking');
     soundEngine.playCookSizzle();
     spawnKitchenBurst('steam');
-    window.requestAnimationFrame(() => {
+    if (scrollRafRef.current !== null) {
+      window.cancelAnimationFrame(scrollRafRef.current);
+    }
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
       stoveSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
   }, [showToast, spawnKitchenBurst]);
@@ -1171,45 +1189,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   useEffect(() => {
     if (!open) return;
 
-    const isTopmostDialog = (): boolean => {
-      const ownDialog =
-        dialogRootRef.current ??
-        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
-        null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
-        let cur: HTMLElement | null = el;
-        let effectiveZ = 0;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z)) effectiveZ = z;
-          cur = cur.parentElement;
-        }
-        return effectiveZ;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter((el) => {
-        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-          return false;
-        }
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        return el.getClientRects().length > 0;
-      });
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-      });
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog()) return;
+      if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) return;
         const active = document.activeElement as HTMLElement | null;
@@ -2572,15 +2554,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
           {/* PHASE 3: COOKED -> Pack Pantry, Sell for Coins, or Feed Pet */}
           {phase === 'cooked' && lockedGrade && activeRewards && (
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 [@media(max-height:480px)]:space-y-1">
               <div
-                className="flex flex-wrap items-center justify-between gap-1.5 border-2 border-[#2a170b] px-2.5 py-1 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
+                className="flex flex-wrap items-center justify-between gap-1.5 border-2 border-[#2a170b] px-2.5 py-1 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5"
                 style={{
                   backgroundColor: COOK_GRADE_META[lockedGrade].badgeBg,
                   color: COOK_GRADE_META[lockedGrade].badgeText,
                 }}
               >
-                <div className="inline-flex flex-wrap items-center gap-1.5 text-xs font-black">
+                <div className="inline-flex flex-wrap items-center gap-1.5 text-xs font-black [@media(max-height:480px)]:text-[11px]">
                   <PixelUiIcon
                     name={
                       lockedGrade === 'perfect'
@@ -2602,23 +2584,23 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] font-bold">
+                <div className="text-[11px] font-bold [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight">
                   「{selectedRecipe.name}」出锅！选择装盘入库、摆摊售卖或投喂萌宠
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-1.5 [@media(max-height:480px)_and_(min-width:480px)]:grid-cols-3 [@media(max-height:480px)]:gap-1 sm:grid-cols-3">
                 <button
                   type="button"
                   data-kitchen-control="true"
                   onClick={() => handleResolveDish('pantry')}
-                  className="px-btn min-w-0 flex-col !whitespace-normal !bg-[#6d48c7] !bg-none !px-1.5 !py-1 text-center !text-white"
+                  className="px-btn min-w-0 flex-col !whitespace-normal !bg-[#6d48c7] !bg-none !px-1.5 !py-1 text-center !text-white [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1 [@media(max-height:480px)]:!py-0.5"
                 >
-                  <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap [@media(max-height:480px)]:text-[10px]">
                     <PixelUiIcon name="chest" size={12} />
                     <span>装盘入库</span>
                   </span>
-                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ede9fe]">
+                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ede9fe] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none">
                     {hasSakuraGazebo
                       ? `入库 +${pantryPackQty} · 萌宠/便当(+1)`
                       : `入库 +${pantryPackQty} · 萌宠/地牢/赠友`}
@@ -2629,13 +2611,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   type="button"
                   data-kitchen-control="true"
                   onClick={() => handleResolveDish('sell')}
-                  className={`px-btn min-w-0 flex-col !whitespace-normal !bg-none !px-1.5 !py-1 text-center !text-white ${
+                  className={`px-btn min-w-0 flex-col !whitespace-normal !bg-none !px-1.5 !py-1 text-center !text-white [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1 [@media(max-height:480px)]:!py-0.5 ${
                     sellStatus.remainingToday > 0
                       ? '!bg-[#3bb873]'
                       : '!bg-[#78716c]'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap [@media(max-height:480px)]:text-[10px]">
                     <PixelUiIcon name="coin" size={12} />
                     <span>
                       {sellStatus.remainingToday > 0
@@ -2645,7 +2627,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                           : `售卖上限 0/${sellStatus.limit}`}
                     </span>
                   </span>
-                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#dcfce7]">
+                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#dcfce7] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none">
                     {sellStatus.remainingToday > 0
                       ? usedFreshFishActive
                         ? `+${activeRewards.sellCoins} 币 · 鲜鱼纯赚`
@@ -2662,13 +2644,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   type="button"
                   data-kitchen-control="true"
                   onClick={() => handleResolveDish('giftPet')}
-                  className="px-btn min-w-0 flex-col !whitespace-normal !bg-[#e8587a] !bg-none !px-1.5 !py-1 text-center !text-white"
+                  className="px-btn min-w-0 flex-col !whitespace-normal !bg-[#e8587a] !bg-none !px-1.5 !py-1 text-center !text-white [@media(max-height:480px)]:!min-h-0 [@media(max-height:480px)]:!px-1 [@media(max-height:480px)]:!py-0.5"
                 >
-                  <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap [@media(max-height:480px)]:text-[10px]">
                     <PixelUiIcon name="paw" size={12} />
                     <span>投喂萌宠</span>
                   </span>
-                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ffe4e6]">
+                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ffe4e6] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none">
                     +{activeRewards.petXp} XP · +{activeRewards.tastingTipCoins} 币
                   </span>
                 </button>

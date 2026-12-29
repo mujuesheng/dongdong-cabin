@@ -17,6 +17,7 @@ import {
   type FriendKeepsakeDef,
 } from '../lib/friendBonding';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import {
   PixelPortrait,
@@ -961,41 +962,6 @@ const FriendBondTimelineStrip: React.FC<FriendBondTimelineStripProps> = ({
   );
 };
 
-function getEffectiveZIndex(el: HTMLElement | null): number {
-  let cur: HTMLElement | null = el;
-  let outerZ = 0;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const raw = window.getComputedStyle(cur).zIndex;
-    const parsed = Number.parseInt(raw, 10);
-    if (Number.isFinite(parsed)) outerZ = parsed;
-    cur = cur.parentElement;
-  }
-  return outerZ;
-}
-
-function hasHigherOverlayDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl) return false;
-  const ownZ = getEffectiveZIndex(rootEl);
-  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-    (el) =>
-      el.isConnected &&
-      !el.hidden &&
-      el.getAttribute('aria-hidden') !== 'true' &&
-      window.getComputedStyle(el).display !== 'none' &&
-      window.getComputedStyle(el).visibility !== 'hidden' &&
-      el.getClientRects().length > 0
-  );
-  const ownIdx = dialogs.indexOf(rootEl);
-  for (let i = 0; i < dialogs.length; i += 1) {
-    const dlg = dialogs[i];
-    if (dlg === rootEl || rootEl.contains(dlg)) continue;
-    const otherZ = getEffectiveZIndex(dlg);
-    if (otherZ > ownZ) return true;
-    if (otherZ === ownZ && ownIdx >= 0 && i > ownIdx) return true;
-  }
-  return false;
-}
-
 export interface FriendBondMemoryModalProps {
   open: boolean;
   friendId: FriendBondId | null;
@@ -1232,7 +1198,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (hasHigherOverlayDialog(dialogRootRef.current)) return;
+      if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
       if (e.key === 'Escape') {
         if (e.repeat) {
           e.preventDefault();

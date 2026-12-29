@@ -24,6 +24,7 @@ import {
   type DungeonClearRecord,
   type DungeonRunGradeTier,
 } from '../lib/dungeonClearRecords';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 const OS_EMOJI_RE = /[\p{Extended_Pictographic}\u2600-\u27BF\uFE0E\uFE0F\u200D]/gu;
@@ -402,73 +403,6 @@ export interface DungeonVictoryCertificateModalProps {
   onClose?: () => void;
 }
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function getEffectiveDialogZIndex(el: HTMLElement): number {
-  let maxZ = 0;
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const selfDialog = rootEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? rootEl;
-  const rawDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR));
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical = el.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
-    if (
-      !dlg.isConnected ||
-      dlg.hidden ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      Boolean(dlg.closest('[aria-hidden="true"], [hidden], [inert]')) ||
-      dlg.getClientRects().length === 0
-    ) {
-      continue;
-    }
-    const style = window.getComputedStyle(dlg);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity || '1') <= 0.01
-    ) {
-      continue;
-    }
-    const rect = dlg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
-  }
-  return !topDialog || topDialog === selfDialog;
-}
-
 export function DungeonVictoryCertificateModal({
   currentRecord,
   allRecords,
@@ -486,6 +420,19 @@ export function DungeonVictoryCertificateModal({
     setSelectedId(currentRecord.id);
     setClassFilter('all');
   }, [currentRecord.id]);
+
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      setClassFilter('all');
+      if (!isFreshVictory) {
+        onClose?.();
+      }
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [isFreshVictory, onClose]);
 
   const records = useMemo(() => {
     const exists = allRecords.some((r) => r.id === currentRecord.id);
@@ -644,7 +591,7 @@ export function DungeonVictoryCertificateModal({
     const handleKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.key !== 'Escape') return;
-      if (!isTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();

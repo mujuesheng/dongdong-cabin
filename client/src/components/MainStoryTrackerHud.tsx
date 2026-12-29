@@ -688,6 +688,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
         >
           <div
             data-no-fullscreen="true"
+            data-gamepad-scope="modal"
             className="pointer-events-auto max-h-[96dvh] w-full max-w-[376px] overflow-y-auto border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e]"
             style={{
               boxShadow:

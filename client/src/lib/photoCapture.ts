@@ -83,12 +83,20 @@ export function usePhotoCapture() {
   const pending = useRef<((backdrop?: PoseBackdrop) => void) | null>(null);
   return {
     request(canvas: HTMLCanvasElement | null, zone: string, onTakePhoto: TakePhoto) {
-      if (!canvas) return onTakePhoto(null, zone);
+      if (!canvas || canvas.width <= 0 || canvas.height <= 0) {
+        onTakePhoto(null, zone);
+        return;
+      }
       let snapshot: string;
       try {
         snapshot = canvas.toDataURL('image/png');
       } catch {
-        return onTakePhoto(null, zone);
+        onTakePhoto(null, zone);
+        return;
+      }
+      if (!snapshot.startsWith('data:image/')) {
+        onTakePhoto(null, zone);
+        return;
       }
       pending.current = (backdrop) => onTakePhoto(snapshot, zone, backdrop);
     },

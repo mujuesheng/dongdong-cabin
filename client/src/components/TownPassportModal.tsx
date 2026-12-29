@@ -951,11 +951,11 @@ export function TownPassportModal({
 
   const navTabMaskImage =
     canScrollLeft && canScrollRight
-      ? 'linear-gradient(to right, transparent 0px, black 16px, black calc(100% - 16px), transparent 100%)'
+      ? 'linear-gradient(to right, transparent 0px, black 28px, black calc(100% - 28px), transparent 100%)'
       : canScrollLeft
-        ? 'linear-gradient(to right, transparent 0px, black 16px, black 100%)'
+        ? 'linear-gradient(to right, transparent 0px, black 28px, black 100%)'
         : canScrollRight
-          ? 'linear-gradient(to right, black 0px, black calc(100% - 16px), transparent 100%)'
+          ? 'linear-gradient(to right, black 0px, black calc(100% - 28px), transparent 100%)'
           : undefined;
 
   return (
@@ -1109,9 +1109,9 @@ export function TownPassportModal({
                 target.click();
               }
             }}
-            className="no-scrollbar touch-pan-x-smooth scroll-px-6 snap-x snap-proximity flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 [@media(max-height:480px)]:py-1 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 lg:![mask-image:none] lg:![-webkit-mask-image:none] [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
+            className="no-scrollbar touch-pan-x-smooth scroll-px-6 scroll-pr-8 snap-x snap-proximity flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 [@media(max-height:480px)]:py-1 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 lg:![mask-image:none] lg:![-webkit-mask-image:none] [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 pr-4 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5 lg:pr-0">
+            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 pr-6 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5 lg:pr-0">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>

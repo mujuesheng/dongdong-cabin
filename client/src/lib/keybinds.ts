@@ -336,11 +336,9 @@ export function normalizeKeyboardEvent(e: KeyboardEvent): InputCode | null {
     return null;
   }
   if (k === ' ' || e.code === 'Space') return ' ';
-  if (k === 'control') return 'control';
   if (k === 'shift') return 'shift';
-  if (k === 'alt') return 'alt';
   if (k === 'meta' || k === 'os' || RESERVED_INPUT_CODES.has(k)) return null;
-  return k;
+  return isValidInputCode(k) ? k : null;
 }
 
 export function normalizeMouseButton(button: number): InputCode | null {

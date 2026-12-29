@@ -850,7 +850,7 @@ export function GamePauseModal({
 
   return (
     <div
-      className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-black/65"
+      className="safe-modal-pad fixed inset-0 z-[90] flex items-center justify-center bg-black/65 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         if (cloudBusyRef.current) {
           backdropDownRef.current = false;
@@ -884,11 +884,11 @@ export function GamePauseModal({
         role="dialog"
         aria-modal="true"
         aria-label="游戏暂停菜单"
-        className="px-modal flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
+        className="px-modal flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden [@media(max-height:480px)]:max-h-full"
       >
         {/* Slim Header Bar */}
         <div
-          className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 !text-[#fff9e6]"
+          className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 !text-[#fff9e6] [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1"
           style={{ color: '#fff9e6' }}
         >
           <div className="flex min-w-0 items-center gap-2.5">
@@ -966,7 +966,7 @@ export function GamePauseModal({
             setView(nextTab.id);
             tabButtonRefs.current[nextIdx]?.focus({ preventScroll: true });
           }}
-          className="grid shrink-0 grid-cols-4 gap-1 border-b-2 border-[#b88246] bg-[#ebd1a1] px-2 py-1.5 sm:gap-1.5 sm:px-3 sm:py-2"
+          className="grid shrink-0 grid-cols-4 gap-1 border-b-2 border-[#b88246] bg-[#ebd1a1] px-2 py-1.5 sm:gap-1.5 sm:px-3 sm:py-2 [@media(max-height:480px)]:py-1"
         >
           {VIEW_TABS.map((tab, idx) => {
             const active = view === tab.id;
@@ -989,7 +989,7 @@ export function GamePauseModal({
                   setConfirmDeleteSlot(null);
                   setView(tab.id);
                 }}
-                className="px-tab justify-center !px-1 !py-1.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50 sm:!px-1.5"
+                className="px-tab justify-center !px-1 !py-1.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50 sm:!px-1.5 [@media(max-height:480px)]:!py-1"
               >
                 <span className="hidden shrink-0 sm:inline-flex">
                   <PixelUiIcon name={tab.icon} size={13} />
@@ -1001,7 +1001,7 @@ export function GamePauseModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3.5 pb-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3.5 pb-5 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1.5">
           {toast && (
             <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
               <PixelUiIcon name="check" size={14} />
@@ -1011,7 +1011,7 @@ export function GamePauseModal({
 
           {/* VIEW 1: MAIN MENU */}
           {view === 'main' && (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1">
               {mainMenuItems.map((item, idx) => {
                 const focused = idx === focusedIdx;
                 return (
@@ -1025,7 +1025,7 @@ export function GamePauseModal({
                     onMouseEnter={() => setFocusedIdx(idx)}
                     onFocus={() => setFocusedIdx(idx)}
                     onClick={item.run}
-                    className={`px-touch-pill flex w-full items-center justify-between !px-3.5 !py-2.5 text-left ${
+                    className={`px-touch-pill flex w-full items-center justify-between !px-3.5 !py-2.5 text-left [@media(max-height:480px)]:!py-1.5 ${
                       item.primary ? 'px-touch-honey' : 'px-touch-parchment'
                     }`}
                     style={
@@ -1047,7 +1047,7 @@ export function GamePauseModal({
                 );
               })}
 
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#c79557] pt-2 text-[10px] font-bold text-[#754a26]">
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#c79557] pt-2 text-[10px] font-bold text-[#754a26] [@media(max-height:480px)]:hidden">
                 <span>所在区域：{zoneLabel || '福瑞小镇'}</span>
                 <span>↑↓ / 十字键 选择 · Enter / A 确认 · LB/RB 切换分页</span>
               </div>

@@ -6,7 +6,8 @@
  */
 
 const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const MODAL_OR_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+const MODAL_OR_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal:not([aria-modal="false"])';
 
 export function isDialogElementVisible(el: Element): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false;
@@ -48,18 +49,37 @@ interface StackingLayer {
 function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
   const opacity = Number.parseFloat(style.opacity || '1');
   return (
+    style.position === 'fixed' ||
     (Boolean(style.transform) && style.transform !== 'none') ||
     (Boolean(style.filter) && style.filter !== 'none') ||
     (Boolean(style.backdropFilter) && style.backdropFilter !== 'none') ||
     (Boolean(style.perspective) && style.perspective !== 'none') ||
+    (Boolean(style.mixBlendMode) && style.mixBlendMode !== 'normal') ||
+    (Boolean(style.clipPath) && style.clipPath !== 'none') ||
     style.isolation === 'isolate' ||
     (Number.isFinite(opacity) && opacity < 1) ||
     /\b(layout|paint|strict|content)\b/.test(style.contain || '')
   );
 }
 
+function canUseZIndex(el: HTMLElement, style: CSSStyleDeclaration): boolean {
+  if (Boolean(style.position) && style.position !== 'static') {
+    return true;
+  }
+  const parent = el.parentElement;
+  if (!parent) return false;
+  const parentDisplay = window.getComputedStyle(parent).display;
+  return (
+    parentDisplay === 'flex' ||
+    parentDisplay === 'inline-flex' ||
+    parentDisplay === 'grid' ||
+    parentDisplay === 'inline-grid'
+  );
+}
+
 function getDialogStackingChain(el: HTMLElement): StackingLayer[] {
   const chain: StackingLayer[] = [];
+  let positionedLeaf: HTMLElement | null = null;
   let cur: HTMLElement | null = el;
   while (
     cur &&
@@ -68,17 +88,29 @@ function getDialogStackingChain(el: HTMLElement): StackingLayer[] {
     cur.id !== 'root'
   ) {
     const style = window.getComputedStyle(cur);
-    if (style.zIndex !== 'auto') {
+    const hasEffectiveZIndex =
+      Boolean(style.zIndex) && style.zIndex !== 'auto' && canUseZIndex(cur, style);
+    if (hasEffectiveZIndex) {
       const parsed = Number.parseInt(style.zIndex, 10);
       if (Number.isFinite(parsed)) {
         chain.push({ el: cur, z: parsed });
       }
     } else if (createsNonZIndexStackingContext(style)) {
       chain.push({ el: cur, z: 0 });
+    } else if (
+      chain.length === 0 &&
+      !positionedLeaf &&
+      Boolean(style.position) &&
+      style.position !== 'static'
+    ) {
+      positionedLeaf = cur;
     }
     cur = cur.parentElement;
   }
   chain.reverse();
+  if (positionedLeaf) {
+    chain.push({ el: positionedLeaf, z: 0 });
+  }
   if (chain.length === 0 && el.matches('.px-modal[data-px-fullscreen="true"]')) {
     chain.push({ el, z: 72 });
   }
@@ -94,10 +126,16 @@ export function compareDialogStackingOrder(a: HTMLElement, b: HTMLElement): numb
     const layerA = chainA[i];
     const layerB = chainB[i];
     if (layerA && layerB && layerA.el === layerB.el) continue;
-    const zA = layerA?.z ?? 0;
-    const zB = layerB?.z ?? 0;
-    if (zA !== zB) return zA - zB;
-    break;
+    if (layerA && layerB) {
+      if (layerA.z !== layerB.z) return layerA.z - layerB.z;
+      break;
+    }
+    if (layerA) {
+      return layerA.z < 0 ? -1 : 1;
+    }
+    if (layerB) {
+      return layerB.z < 0 ? 1 : -1;
+    }
   }
   const pos = a.compareDocumentPosition(b);
   if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;

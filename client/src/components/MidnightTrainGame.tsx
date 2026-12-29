@@ -3193,11 +3193,11 @@ export function MidnightTrainGame({
       <div
         ref={rootRef}
         data-px-theme="train"
-        className="game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#070b14] via-[#0d1924] to-[#070b14] p-2 text-[var(--px-fg)]"
+        className="game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#070b14] via-[#0d1924] to-[#070b14] p-2 [@media(max-height:460px)]:p-1 text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div data-no-fullscreen="true" data-gamepad-scope="modal" className="px-modal max-h-[96%] w-full max-w-2xl">
+        <div data-no-fullscreen="true" data-gamepad-scope="modal" className="px-modal max-h-[96%] w-full max-w-2xl [@media(max-height:460px)]:max-h-full">
           {/* Header with unmistakable Return button */}
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -3237,14 +3237,14 @@ export function MidnightTrainGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
             <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] [@media(max-height:660px)]:mb-2.5">
               <img
                 src="./scenes/hd/mystery_midnight_train.webp"
                 alt="《404 午夜专列 · 归途》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(min-height:461px)_and_(max-height:660px)]:h-32 [@media(min-height:361px)_and_(max-height:460px)]:h-24 [@media(max-height:360px)]:h-16"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3 flex items-end justify-between gap-2">
@@ -3286,43 +3286,6 @@ export function MidnightTrainGame({
               )}
             </div>
 
-            {/* Primary CTA Row */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:660px)]:mt-2.5">
-              <button
-                type="button"
-                onClick={() => startStoryRun(save.checkpointCarriage > 0)}
-                className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
-              >
-                <TrainFront className="h-4 w-4" />
-                <span>
-                  {save.checkpointCarriage > 0
-                    ? `继续第 0${save.checkpointCarriage + 1} 号车厢`
-                    : '从 01 号车厢启程'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowArchive(true)}
-                className="px-btn !min-h-[40px] !py-2 !text-xs"
-              >
-                <BookOpen className="h-4 w-4" />
-                <span>异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})</span>
-              </button>
-            </div>
-
-            {save.checkpointCarriage > 0 && (
-              <div className="mt-2 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => startStoryRun(false)}
-                  className="text-xs font-bold text-[var(--px-muted)] underline-offset-4 hover:text-[var(--px-fg)] hover:underline"
-                >
-                  从 01 号车厢重新开始
-                </button>
-              </div>
-            )}
-
             {/* Progressive Disclosure: Cast & Carriages Drawer (Default Collapsed) */}
             <details className="px-card mt-3.5 overflow-hidden [@media(max-height:660px)]:mt-2.5">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
@@ -3357,6 +3320,45 @@ export function MidnightTrainGame({
                 </div>
               </div>
             </details>
+          </div>
+
+          {/* Pinned Primary CTA Footer */}
+          <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:py-1.5">
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startStoryRun(save.checkpointCarriage > 0)}
+                className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm [@media(max-height:660px)]:!min-h-[34px] [@media(max-height:660px)]:!py-1.5"
+              >
+                <TrainFront className="h-4 w-4" />
+                <span>
+                  {save.checkpointCarriage > 0
+                    ? `继续第 0${save.checkpointCarriage + 1} 号车厢`
+                    : '从 01 号车厢启程'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowArchive(true)}
+                className="px-btn !min-h-[40px] !py-2 !text-xs [@media(max-height:660px)]:!min-h-[34px] [@media(max-height:660px)]:!py-1.5"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})</span>
+              </button>
+            </div>
+
+            {save.checkpointCarriage > 0 && (
+              <div className="mt-1.5 flex justify-end [@media(max-height:660px)]:mt-1">
+                <button
+                  type="button"
+                  onClick={() => startStoryRun(false)}
+                  className="text-xs font-bold text-[var(--px-muted)] underline-offset-4 hover:text-[var(--px-fg)] hover:underline"
+                >
+                  从 01 号车厢重新开始
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

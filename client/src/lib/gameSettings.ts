@@ -78,12 +78,29 @@ function ensureCacheInvalidationListeners(): void {
   }
   cacheInvalidationListenersBound = true;
   window.addEventListener('storage', (ev: StorageEvent) => {
+    try {
+      if (ev.storageArea && ev.storageArea !== window.localStorage) {
+        return;
+      }
+    } catch {
+      return;
+    }
     if (!ev.key || ev.key === GAME_SETTINGS_STORAGE_KEY) {
       invalidateGameSettingsCache();
+      window.dispatchEvent(
+        new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, {
+          detail: loadGameSettings(),
+        }),
+      );
     }
   });
   window.addEventListener('furrytown:save-slot-changed', () => {
     invalidateGameSettingsCache();
+    window.dispatchEvent(
+      new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, {
+        detail: loadGameSettings(),
+      }),
+    );
   });
 }
 
@@ -94,11 +111,15 @@ export function loadGameSettings(): GameSettings {
   if (memoryOverrideActive && cachedSettings) {
     return cachedSettings;
   }
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return { ...DEFAULT_GAME_SETTINGS };
   }
   try {
-    const raw = window.localStorage.getItem(GAME_SETTINGS_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) {
+      return { ...DEFAULT_GAME_SETTINGS };
+    }
+    const raw = storage.getItem(GAME_SETTINGS_STORAGE_KEY);
     if (raw === cachedSettingsRaw && cachedSettings) {
       return cachedSettings;
     }

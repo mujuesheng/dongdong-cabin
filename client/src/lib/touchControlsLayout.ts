@@ -261,6 +261,7 @@ export function clampNumber(value: number, min: number, max: number): number {
 }
 
 export function getViewportMetricScale(vw: number, vh: number): number {
+  if (vh <= 360) return 0.78;
   if (vh <= 460) return 0.84;
   if (vw <= 420) return 0.9;
   return 1;
@@ -430,11 +431,17 @@ export function createDungeonPresetLayout(
   const scaleMult =
     preset === 'tabletLarge' ? 1.24 : preset === 'compactPro' ? 0.88 : 1.0;
   const opacity = preset === 'compactPro' ? 0.76 : 0.92;
-  const baseEdgePadX = (preset === 'tabletLarge' ? 28 : 16) * vScale;
+  const compactHeight = safeH <= 460;
+  const baseEdgePadX = compactHeight
+    ? safeH <= 360
+      ? 10
+      : 12
+    : (preset === 'tabletLarge' ? 28 : 16) * vScale;
   const edgePadLeft = baseEdgePadX + (preset === 'leftHanded' ? insets.right : insets.left);
   const edgePadRight = baseEdgePadX + (preset === 'leftHanded' ? insets.left : insets.right);
-  const edgePadY =
-    (Math.max(12, bottomOffsetPx) + (preset === 'tabletLarge' ? 16 : 6)) * vScale + insets.bottom;
+  const edgePadY = compactHeight
+    ? (safeH <= 360 ? Math.min(8, bottomOffsetPx * 0.5) : Math.min(12, bottomOffsetPx)) + insets.bottom
+    : (Math.max(12, bottomOffsetPx) + (preset === 'tabletLarge' ? 16 : 6)) * vScale + insets.bottom;
 
   const stickHalf =
     DUNGEON_CONTROL_META.joystick.baseWidth *
@@ -454,22 +461,38 @@ export function createDungeonPresetLayout(
   const gap = vScale * scaleMult;
   const interactScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.interact, scaleMult, vScale);
   const pillScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.spell, scaleMult, vScale);
+  const switchScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.switchWeapon, scaleMult, vScale);
   const interactHalf = DUNGEON_CONTROL_META.interact.baseWidth * interactScale * 0.5;
   const spellHalf = DUNGEON_CONTROL_META.spell.baseWidth * pillScale * 0.5;
-  const jumpCx = atkCx - 90 * gap;
-  const jumpCy = atkCy + 2 * gap;
-  const dashCx = atkCx - 74 * gap;
-  const dashCy = atkCy - 82 * gap;
-  const interactCx = Math.min(atkCx + 2 * gap, safeW - edgePadRight - interactHalf - 4);
-  const interactCy = atkCy - 88 * gap;
+  const switchHalf = DUNGEON_CONTROL_META.switchWeapon.baseWidth * switchScale * 0.5;
+  const switchHalfH = DUNGEON_CONTROL_META.switchWeapon.baseHeight * switchScale * 0.5;
+  const pillHalfH = DUNGEON_CONTROL_META.spell.baseHeight * pillScale * 0.5;
 
-  const pillY = interactCy - Math.max(60 * gap, 35 * interactScale + 30 * pillScale + 4);
+  const jumpCx = compactHeight ? atkCx - 66 * scaleMult : atkCx - 90 * gap;
+  const jumpCy = atkCy + 2 * gap;
+  const dashCx = compactHeight ? atkCx - 62 * scaleMult : atkCx - 74 * gap;
+  const dashCy = compactHeight ? atkCy - 56 * scaleMult : atkCy - 82 * gap;
+  const interactCx = Math.min(atkCx + 2 * gap, safeW - edgePadRight - interactHalf - 4);
+  const interactCy = compactHeight ? atkCy - 56 * scaleMult : atkCy - 88 * gap;
+
+  const pillY = compactHeight
+    ? interactCy - Math.max(49, interactHalf + pillHalfH + 5)
+    : interactCy - Math.max(60 * gap, 35 * interactScale + 30 * pillScale + 4);
   const spellCx = Math.min(atkCx - 2 * gap, safeW - edgePadRight - spellHalf - 4);
   const healCx = spellCx - 92 * pillScale;
   const inlineSwitchCx = healCx - 98 * pillScale;
-  const stackSwitchRow = safeW < 480 || inlineSwitchCx <= safeW * 0.5;
-  const switchCx = stackSwitchRow ? spellCx : inlineSwitchCx;
-  const switchY = stackSwitchRow ? pillY - 62 * pillScale : pillY;
+  const placeSwitchOnLeft = safeW < 480 || safeH <= 360;
+  const stackSwitchRow = !placeSwitchOnLeft && inlineSwitchCx <= safeW * 0.5;
+  const switchCx = placeSwitchOnLeft
+    ? Math.max(edgePadLeft + switchHalf + 2, stickCx)
+    : stackSwitchRow
+      ? spellCx
+      : inlineSwitchCx;
+  const switchY = placeSwitchOnLeft
+    ? stickCy - stickHalf - Math.max(22, switchHalfH) - 8
+    : stackSwitchRow
+      ? pillY - 62 * pillScale
+      : pillY;
 
   const mirror = (xPx: number) => (preset === 'leftHanded' ? safeW - xPx : xPx);
 
@@ -710,9 +733,14 @@ export function normalizeDungeonLayoutForViewport(
   if (!sameBandAsHeal && !sameBandAsSpell) return layout;
 
   const spellOnRight = spellPos.cx >= safeW * 0.5;
-  const crossesMidline = spellOnRight
-    ? switchPos.cx - switchSize.width * 0.5 < safeW * 0.5
-    : switchPos.cx + switchSize.width * 0.5 > safeW * 0.5;
+  const switchOnOppositeEdge = spellOnRight
+    ? switchPos.cx + switchSize.width * 0.5 <= safeW * 0.5
+    : switchPos.cx - switchSize.width * 0.5 >= safeW * 0.5;
+  const crossesMidline =
+    !switchOnOppositeEdge &&
+    (spellOnRight
+      ? switchPos.cx - switchSize.width * 0.5 < safeW * 0.5
+      : switchPos.cx + switchSize.width * 0.5 > safeW * 0.5);
   const overlapsHeal =
     sameBandAsHeal &&
     Math.abs(switchPos.cx - healPos.cx) < (switchSize.width + healSize.width) * 0.5 + 4;

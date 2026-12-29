@@ -1345,9 +1345,9 @@ export function FurryArcadeHubModal({
                 )}
               <div
                 ref={toolbarRef}
-                className="no-scrollbar flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:overflow-x-auto [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1"
+                className="no-scrollbar flex flex-col gap-1.5 px-2.5 py-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:px-4 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1"
               >
-                <div className="flex flex-wrap items-center gap-1 [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:flex-nowrap">
+                <div className="flex flex-wrap items-center gap-1">
                   {ARCADE_CATEGORIES.map((cat) => {
                     const isActive = activeCat === cat.id;
                     const count =
@@ -1364,7 +1364,7 @@ export function FurryArcadeHubModal({
                           soundEngine.playClick();
                           setActiveCat(cat.id);
                         }}
-                        className={`shrink-0 inline-flex items-baseline gap-1 px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                        className={`shrink-0 inline-flex items-baseline gap-1 px-1.5 py-0.5 text-[11px] sm:px-2.5 sm:py-1 sm:text-xs transition-colors cursor-pointer ${
                           isActive
                             ? 'bg-[#e6f2ec] text-[#175440] font-semibold'
                             : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16] font-medium'
@@ -1377,7 +1377,7 @@ export function FurryArcadeHubModal({
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 ml-auto [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:flex-nowrap">
+                <div className="flex w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto sm:gap-2">
                   {/* Quiet Mastery Filter */}
                   <div className="inline-flex shrink-0 items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px]">
                     {ARCADE_MASTERY_FILTERS.map((mf) => {
@@ -1393,7 +1393,7 @@ export function FurryArcadeHubModal({
                             soundEngine.playClick();
                             setMasteryFilter(mf.id);
                           }}
-                          className={`px-2 py-1 transition-colors cursor-pointer tabular-nums ${
+                          className={`px-1.5 py-0.5 sm:px-2 sm:py-1 transition-colors cursor-pointer tabular-nums ${
                             isActive
                               ? 'bg-[#1e6b52] text-[#faf6ee] font-semibold'
                               : 'text-[#5c5346] hover:bg-[#f1eadc] font-medium'
@@ -1406,7 +1406,7 @@ export function FurryArcadeHubModal({
                   </div>
 
                   {/* Clean Search Box */}
-                  <div className="relative flex w-40 shrink-0 sm:w-44 items-center">
+                  <div className="relative flex min-w-[100px] flex-1 sm:w-44 sm:flex-none items-center">
                     <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#8a7f6f]" />
                     <input
                       ref={searchInputRef}

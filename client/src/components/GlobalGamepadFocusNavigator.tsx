@@ -214,14 +214,25 @@ function isValidModalCandidate(el: HTMLElement): boolean {
     style.display === 'none' ||
     style.visibility === 'hidden' ||
     style.visibility === 'collapse' ||
-    style.pointerEvents === 'none' ||
     Number.parseFloat(style.opacity || '1') <= 0.01
   ) {
     return false;
   }
   if (hasBlockedAncestor(el)) return false;
   const rect = el.getBoundingClientRect();
-  return rect.width >= 120 && rect.height >= 60;
+  if (rect.width < 120 || rect.height < 60) return false;
+  if (style.pointerEvents === 'none') {
+    const descendants = el.querySelectorAll<Element>(FOCUSABLE_SELECTOR);
+    let hasInteractiveFocusable = false;
+    for (const desc of descendants) {
+      if (isFocusableDomEl(desc) && isElementVisible(desc, el)) {
+        hasInteractiveFocusable = true;
+        break;
+      }
+    }
+    if (!hasInteractiveFocusable) return false;
+  }
+  return true;
 }
 
 function findTopmostGamepadScope(): HTMLElement | null {

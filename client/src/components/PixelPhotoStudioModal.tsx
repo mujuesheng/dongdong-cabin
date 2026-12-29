@@ -12,6 +12,7 @@ import {
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { drawWorldCharacter } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import {
@@ -1617,6 +1618,7 @@ export function PixelPhotoStudioModal({
   const backdropDownRef = useRef<boolean>(false);
   const lightboxBackdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const lightboxModalRef = useRef<HTMLDivElement | null>(null);
   const previewStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
@@ -1935,45 +1937,12 @@ export function PixelPhotoStudioModal({
   useEffect(() => {
     if (!open) return;
 
-    const isTopmostDialog = (): boolean => {
-      const ownDialog =
-        dialogRootRef.current ??
-        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
-        null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
-        let cur: HTMLElement | null = el;
-        let effectiveZ = 0;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z)) effectiveZ = z;
-          cur = cur.parentElement;
-        }
-        return effectiveZ;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter((el) => {
-        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
-          return false;
-        }
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        return el.getClientRects().length > 0;
-      });
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog || ownDialog.contains(other)) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-      });
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog()) return;
+      const activeDialog = lightboxPhoto
+        ? (lightboxModalRef.current ?? modalRef.current)
+        : (modalRef.current ?? dialogRootRef.current);
+      if (!isElementTopmostDialog(activeDialog)) return;
       if (e.key !== 'Escape' || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
         e.preventDefault();
@@ -2367,15 +2336,15 @@ export function PixelPhotoStudioModal({
                   </div>
 
                   {/* Preview Status Bar */}
-                  <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a] [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:text-[10px]">
-                    <span className="px-plate !py-0.5 !text-[10px] tabular-nums [@media(max-height:460px)]:truncate">
+                  <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a] [@media(max-height:460px)]:mt-1 [@media(max-height:460px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:text-[10px]">
+                    <span className="px-plate min-w-0 max-w-full !py-0.5 !text-[10px] tabular-nums [@media(max-height:460px)]:truncate">
                       <PixelUiIcon name={townSeason} size={12} />
-                      <span>
+                      <span className="min-w-0 [@media(max-height:460px)]:truncate">
                         {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonMeta.label}
                         {showPostmark ? ' · 邮戳已开' : ''}
                       </span>
                     </span>
-                    <span className="text-[#fde59c] [@media(max-height:460px)]:truncate">
+                    <span className="min-w-0 text-[#fde59c] [@media(max-height:460px)]:truncate">
                       出镜：{[charName, petName, ...coStars.map((sp) =>
                         PHOTO_COSTAR_OPTIONS.find((c) => c.species === sp)?.name
                       )].join(' & ')}
@@ -2893,6 +2862,7 @@ export function PixelPhotoStudioModal({
             }}
           >
             <div
+              ref={lightboxModalRef}
               data-no-fullscreen="true"
               className="px-modal max-h-full w-full max-w-2xl lg:h-[min(90dvh,640px)] [@media(max-height:560px)]:h-full"
             >

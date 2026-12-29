@@ -6,6 +6,7 @@ import {
   X,
 } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
@@ -469,10 +470,26 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   const isOpenRef = useRef<boolean>(open);
   isOpenRef.current = open;
   const syncVerifySeqRef = useRef<number>(0);
+  const syncExportSeqRef = useRef<number>(0);
   const syncGeneratingRef = useRef<boolean>(false);
   const copyTimerRef = useRef<number | null>(null);
   const syncCopyTimerRef = useRef<number | null>(null);
   const exportTimerRef = useRef<number | null>(null);
+
+  const clearTransientTimers = useCallback(() => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    if (syncCopyTimerRef.current !== null) {
+      window.clearTimeout(syncCopyTimerRef.current);
+      syncCopyTimerRef.current = null;
+    }
+    if (exportTimerRef.current !== null) {
+      window.clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = null;
+    }
+  }, []);
 
   const refreshScan = useCallback(() => {
     setEntries(scanLocalStorageSaves());
@@ -503,8 +520,14 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     if (!open) {
       fileReadSeqRef.current += 1;
       syncVerifySeqRef.current += 1;
+      syncExportSeqRef.current += 1;
+      syncGeneratingRef.current = false;
+      clearTransientTimers();
       setSyncGenerating(false);
       setSyncVerifying(false);
+      setPasteText('');
+      setSyncPasteInput('');
+      setShowPasteArea(false);
       return;
     }
     refreshScan();
@@ -517,11 +540,23 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setSyncExport(null);
     setConfirmSyncRestore(false);
     refreshHonorCard();
-  }, [open, refreshScan, refreshHonorCard]);
+  }, [open, refreshScan, refreshHonorCard, clearTransientTimers]);
 
   useEffect(() => {
     if (!open) return;
     const handleSlotChanged = () => {
+      fileReadSeqRef.current += 1;
+      syncVerifySeqRef.current += 1;
+      syncExportSeqRef.current += 1;
+      syncGeneratingRef.current = false;
+      clearTransientTimers();
+      setSyncGenerating(false);
+      setSyncVerifying(false);
+      setPasteText('');
+      setSyncPasteInput('');
+      setShowPasteArea(false);
+      setCopiedBadge(false);
+      setSyncCopiedBadge(false);
       refreshScan();
       setImportError(null);
       setRestoreResult(null);
@@ -536,7 +571,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
     };
-  }, [open, refreshScan, refreshHonorCard]);
+  }, [open, refreshScan, refreshHonorCard, clearTransientTimers]);
 
   useEffect(() => {
     if (open && activeTab === 'card' && !honorCardUrl && !honorCardError) {
@@ -586,39 +621,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       if (e.key !== 'Escape') return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (ownDialog) {
-        const getEffectiveZ = (el: HTMLElement): number => {
-          let cur: HTMLElement | null = el;
-          let outerZ = 0;
-          while (cur && cur !== document.body && cur !== document.documentElement) {
-            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-            if (Number.isFinite(z)) outerZ = z;
-            cur = cur.parentElement;
-          }
-          return outerZ;
-        };
-        const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-          (el) =>
-            el.isConnected &&
-            !el.hidden &&
-            el.getAttribute('aria-hidden') !== 'true' &&
-            window.getComputedStyle(el).display !== 'none' &&
-            window.getComputedStyle(el).visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-        );
-        if (dialogs.length > 1) {
-          let topDialog = dialogs[0];
-          let topZ = getEffectiveZ(topDialog);
-          for (let i = 1; i < dialogs.length; i += 1) {
-            const z = getEffectiveZ(dialogs[i]);
-            if (z >= topZ) {
-              topZ = z;
-              topDialog = dialogs[i];
-            }
-          }
-          if (topDialog !== ownDialog) return;
-        }
-      }
+      if (!isElementTopmostDialog(ownDialog)) return;
       const active = document.activeElement as HTMLElement | null;
       if (
         active &&
@@ -670,11 +673,12 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     return () => {
       isOpenRef.current = false;
       fileReadSeqRef.current += 1;
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      if (syncCopyTimerRef.current !== null) window.clearTimeout(syncCopyTimerRef.current);
-      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
+      syncVerifySeqRef.current += 1;
+      syncExportSeqRef.current += 1;
+      syncGeneratingRef.current = false;
+      clearTransientTimers();
     };
-  }, []);
+  }, [clearTransientTimers]);
 
   const visibleInventoryEntries = useMemo(
     () =>
@@ -777,16 +781,17 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
   const handleGenerateAndCopySyncCode = useCallback(async () => {
     if (syncGeneratingRef.current) return;
+    const seq = ++syncExportSeqRef.current;
     syncGeneratingRef.current = true;
     setImportError(null);
     setSyncGenerating(true);
     try {
       const result = await exportCompactSyncCode();
-      if (!isOpenRef.current) return;
+      if (!isOpenRef.current || seq !== syncExportSeqRef.current) return;
       setSyncExport(result);
       refreshScan();
       const copied = await copyTextToClipboard(result.code);
-      if (!isOpenRef.current) return;
+      if (!isOpenRef.current || seq !== syncExportSeqRef.current) return;
       soundEngine.playSecretUnlock();
       if (copied) {
         setSyncCopiedBadge(true);
@@ -803,13 +808,15 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
       exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
     } catch {
-      if (!isOpenRef.current) return;
+      if (!isOpenRef.current || seq !== syncExportSeqRef.current) return;
       soundEngine.playHurt();
       setImportError('生成跨设备同步码时发生异常，请改用「JSON 文件备份」导出。');
     } finally {
-      syncGeneratingRef.current = false;
-      if (isOpenRef.current) {
-        setSyncGenerating(false);
+      if (seq === syncExportSeqRef.current) {
+        syncGeneratingRef.current = false;
+        if (isOpenRef.current) {
+          setSyncGenerating(false);
+        }
       }
     }
   }, [refreshScan]);

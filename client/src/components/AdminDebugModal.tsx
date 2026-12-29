@@ -35,6 +35,7 @@ import {
 } from '../lib/furryWeapons';
 import type { DungeonStage, DungeonSubFloor, EventKind } from '../lib/roguelikeDungeon';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, setTownHoneyCoins } from '../lib/townEconomy';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -292,73 +293,6 @@ const STAGES: DungeonStage[] = [1, 2, 3];
 const SUBFLOORS: DungeonSubFloor[] = [1, 2, 3, 4, 5];
 const SPAWN_COUNTS = [1, 3, 5] as const;
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function getEffectiveDialogZIndex(el: HTMLElement): number {
-  let maxZ = 0;
-  let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const zStr = window.getComputedStyle(cur).zIndex;
-    if (zStr && zStr !== 'auto') {
-      const parsed = Number.parseInt(zStr, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return maxZ;
-}
-
-function isTopmostDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const selfDialog = rootEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? rootEl;
-  const rawDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR));
-  const seen = new Set<HTMLElement>();
-  const dialogs: HTMLElement[] = [];
-  for (const el of rawDialogs) {
-    const canonical = el.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? el;
-    if (!seen.has(canonical)) {
-      seen.add(canonical);
-      dialogs.push(canonical);
-    }
-  }
-  if (dialogs.length <= 1) return true;
-  let topDialog: HTMLElement | null = null;
-  let topZ = -Infinity;
-  for (const dlg of dialogs) {
-    if (
-      !dlg.isConnected ||
-      dlg.hidden ||
-      dlg.getAttribute('aria-hidden') === 'true' ||
-      Boolean(dlg.closest('[aria-hidden="true"], [hidden], [inert]')) ||
-      dlg.getClientRects().length === 0
-    ) {
-      continue;
-    }
-    const style = window.getComputedStyle(dlg);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity || '1') <= 0.01
-    ) {
-      continue;
-    }
-    const rect = dlg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
-    const z = getEffectiveDialogZIndex(dlg);
-    if (z >= topZ) {
-      topZ = z;
-      topDialog = dlg;
-    }
-  }
-  return !topDialog || topDialog === selfDialog;
-}
-
 export function AdminDebugModal({
   unlocked,
   currentStage,
@@ -464,10 +398,25 @@ export function AdminDebugModal({
     const syncTownCoins = () => {
       setTownCoinsInput(String(getTownHoneyCoins()));
     };
-    window.addEventListener('furrytown:save-slot-changed', syncTownCoins);
+    const handleSaveSlotChanged = () => {
+      setTownCoinsInput(String(getTownHoneyCoins()));
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (grantTimerRef.current !== null) {
+        window.clearTimeout(grantTimerRef.current);
+        grantTimerRef.current = null;
+      }
+      setToast(null);
+      setLastGrantedId(null);
+      setPassword('');
+      setAuthError(null);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener('dongdong:coins-changed', syncTownCoins);
     return () => {
-      window.removeEventListener('furrytown:save-slot-changed', syncTownCoins);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener('dongdong:coins-changed', syncTownCoins);
     };
   }, []);
@@ -476,7 +425,7 @@ export function AdminDebugModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key !== 'Escape') return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
-      if (!isTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -1178,7 +1127,7 @@ export function AdminDebugModal({
                 {enemyBrowseMode === 'biome480' ? (
                   <div className="flex min-h-0 flex-1 flex-col gap-3">
                     {/* 24-Biome Quick Picker */}
-                    <div className="flex max-h-[34%] shrink-0 flex-wrap gap-1.5 overflow-y-auto border border-[#D8CEBC] bg-[#FFFDF8] p-2.5">
+                    <div className="flex max-h-[34%] min-h-[64px] shrink-0 flex-wrap gap-1.5 overflow-y-auto border border-[#D8CEBC] bg-[#FFFDF8] p-2.5">
                       {DUNGEON_BIOMES.map((b) => {
                         const active = enemyBiomeFilter === b.backdropStyle;
                         return (

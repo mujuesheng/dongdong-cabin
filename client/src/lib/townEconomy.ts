@@ -1992,6 +1992,35 @@ export interface DailyActivityRewardResult {
   coinsTotal: number;
 }
 
+const VALID_DAILY_COZY_ACTIVITY_ID_MAP: Readonly<Record<DailyCozyActivityId, true>> = {
+  hotspring_soak: true,
+  sunroom_tea: true,
+  onsen_scrub: true,
+  landmark_fountain_wish: true,
+  landmark_gazebo_tea: true,
+  landmark_arcade_trophy: true,
+  k404_lounge_drink: true,
+  rf_bard_heal: true,
+  aurora_cocoa: true,
+  barn_milk: true,
+  windmill_grind: true,
+  seaside_latte: true,
+  fortress_soup: true,
+  market_ramen: true,
+  coral_coconut: true,
+  maple_taiyaki: true,
+  observatory_wish: true,
+  cuicuisha_cuddle: true,
+  dongdong_cuddle: true,
+  story_school_checkin: true,
+  story_zhaosheng_checkin: true,
+  story_fortress_checkin: true,
+};
+
+const VALID_DAILY_COZY_ACTIVITY_IDS: ReadonlySet<string> = new Set<string>(
+  Object.keys(VALID_DAILY_COZY_ACTIVITY_ID_MAP)
+);
+
 const DAILY_ACTIVITY_REWARDS_KEY = 'dongdong_daily_activity_rewards_v1';
 
 function getEconomyLocalDateStr(): string {
@@ -2009,6 +2038,9 @@ export function hasClaimedDailyActivityToday(
   activityId: DailyCozyActivityId,
   dailyLimit = 1
 ): boolean {
+  if (typeof activityId !== 'string' || !VALID_DAILY_COZY_ACTIVITY_IDS.has(activityId)) {
+    return false;
+  }
   const today = getEconomyLocalDateStr();
   const safeLimit = Number.isFinite(dailyLimit) ? Math.max(1, Math.floor(dailyLimit)) : 1;
   try {
@@ -2024,7 +2056,10 @@ export function hasClaimedDailyActivityToday(
     ) {
       return false;
     }
-    return toSafeNonNegInt(parsed.counts[activityId], 0) >= safeLimit;
+    const rawCount = Object.prototype.hasOwnProperty.call(parsed.counts, activityId)
+      ? parsed.counts[activityId]
+      : 0;
+    return toSafeNonNegInt(rawCount, 0) >= safeLimit;
   } catch {
     return false;
   }
@@ -2040,8 +2075,19 @@ export function claimDailyActivityReward(
   rewardCoins: number,
   dailyLimit = 2
 ): DailyActivityRewardResult {
-  const today = getEconomyLocalDateStr();
   const safeLimit = Number.isFinite(dailyLimit) ? Math.max(1, Math.floor(dailyLimit)) : 2;
+  if (typeof activityId !== 'string' || !VALID_DAILY_COZY_ACTIVITY_IDS.has(activityId)) {
+    return {
+      ok: false,
+      granted: false,
+      coinsEarned: 0,
+      usedToday: 0,
+      dailyLimit: safeLimit,
+      remainingToday: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
+  }
+  const today = getEconomyLocalDateStr();
   const baseCoins = Number.isFinite(rewardCoins) ? Math.max(0, Math.floor(rewardCoins)) : 0;
   const hasFountain = hasBuiltProsperityProjectDirect('golden_fountain');
   const safeCoins =
@@ -2060,7 +2106,13 @@ export function claimDailyActivityReward(
           typeof parsed.counts === 'object' &&
           !Array.isArray(parsed.counts)
         ) {
-          counts = { ...parsed.counts };
+          const cleanCounts: Record<string, number> = {};
+          for (const key of Object.keys(parsed.counts)) {
+            if (!VALID_DAILY_COZY_ACTIVITY_IDS.has(key)) continue;
+            const c = toSafeNonNegInt(parsed.counts[key], 0);
+            if (c > 0) cleanCounts[key] = c;
+          }
+          counts = cleanCounts;
         }
       }
     }
@@ -2068,7 +2120,9 @@ export function claimDailyActivityReward(
     counts = {};
   }
 
-  const prevCount = toSafeNonNegInt(counts[activityId], 0);
+  const prevCount = Object.prototype.hasOwnProperty.call(counts, activityId)
+    ? toSafeNonNegInt(counts[activityId], 0)
+    : 0;
   if (prevCount >= safeLimit) {
     return {
       ok: false,

@@ -428,6 +428,7 @@ class GamepadEngine {
     connected: boolean,
     padName: string,
     padIndex: number | null = null,
+    emitIdleOnDisconnect = true,
   ): void {
     if (connected !== this.lastConnected) {
       const prevName = this.lastConnectedPadName;
@@ -456,6 +457,9 @@ class GamepadEngine {
         const departedName = prevName || padName || 'Standard Gamepad';
         this.lastConnectedPadName = '';
         this.lastConnectedPadIndex = null;
+        if (emitIdleOnDisconnect && this.latestSnapshot.connected) {
+          this.emitDisconnectedIdleSnapshot();
+        }
         this.syncWatchers();
         this.emitConnectionChange({
           connected: false,
@@ -910,6 +914,13 @@ class GamepadEngine {
   }
 
   public pollGamepad(nowMs?: number): GamepadSnapshot {
+    return this.pollGamepadInternal(nowMs, true);
+  }
+
+  private pollGamepadInternal(
+    nowMs?: number,
+    emitIdleOnDisconnect = true,
+  ): GamepadSnapshot {
     const now = this.getNow(nowMs);
     const virtual = readVirtualGamepad();
 
@@ -962,7 +973,7 @@ class GamepadEngine {
       }
     }
 
-    this.checkConnectionTransition(connected, padName, padIndex);
+    this.checkConnectionTransition(connected, padName, padIndex, emitIdleOnDisconnect);
 
     const justPressed = createButtonRecord(false);
     let navUp = false;
@@ -1073,7 +1084,7 @@ class GamepadEngine {
       return;
     }
 
-    const snap = this.pollGamepad(now);
+    const snap = this.pollGamepadInternal(now, false);
     if (overlayBefore && this.synthStarted && this.directInputConsumerCount === 0) {
       this.suppressCurrentlyPressedRawButtons(readNativeGamepad());
     }

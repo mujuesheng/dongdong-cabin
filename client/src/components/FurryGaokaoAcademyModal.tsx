@@ -1994,8 +1994,8 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'study' && (
             <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
               {/* Subject Underline Strip + Collapsible Chapter Picker */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:gap-1.5">
-                <div className="no-scrollbar grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2 w-full sm:w-auto sm:flex-nowrap sm:min-w-0 sm:flex-1 sm:overflow-x-auto [@media(max-height:480px)]:flex [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:items-center [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:pr-2">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:gap-1.5">
+                <div className="no-scrollbar grid w-full grid-cols-3 gap-1 min-[480px]:grid-cols-6 lg:flex lg:w-auto lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:items-center lg:gap-2 lg:overflow-x-auto">
                   {SUBJECT_LIST.map((sub) => {
                     const active = sub.id === selectedSubjectId;
                     const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
@@ -2006,7 +2006,7 @@ export function FurryGaokaoAcademyModal({
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleSelectSubject(sub.id)}
-                        className={`shrink-0 inline-flex items-baseline gap-1.5 px-2.5 py-1 text-[13px] transition-colors cursor-pointer [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-xs ${
+                        className={`shrink-0 inline-flex items-baseline justify-center gap-1 px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs lg:gap-1.5 lg:px-2.5 lg:py-1 lg:text-[13px] transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#e6f2ec] text-[#175440] font-semibold'
                             : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16] font-medium'
@@ -2022,7 +2022,7 @@ export function FurryGaokaoAcademyModal({
                 </div>
 
                 {/* Chapter Drawer Trigger + Prev/Next + Mobile Toggle */}
-                <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-none sm:shrink-0 [@media(max-height:480px)]:flex-none [@media(max-height:480px)]:shrink-0">
+                <div className="flex w-full min-w-0 items-center gap-1.5 lg:w-auto lg:shrink-0">
                   <button
                     type="button"
                     aria-expanded={chapterDrawerOpen}
@@ -2030,7 +2030,7 @@ export function FurryGaokaoAcademyModal({
                       soundEngine.playClick();
                       setChapterDrawerOpen((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer min-w-0 flex-1 sm:flex-none sm:max-w-[290px] [@media(max-height:480px)]:max-w-[140px] ${
+                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer min-w-0 flex-1 lg:flex-none lg:max-w-[290px] ${
                       chapterDrawerOpen
                         ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                         : 'border-[#d8cebc] bg-[#fffdf8] text-[#2a251f] hover:border-[#1e6b52]'

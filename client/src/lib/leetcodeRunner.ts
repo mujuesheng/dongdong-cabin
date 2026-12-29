@@ -114,18 +114,30 @@ if (typeof self !== 'undefined') {
     'postMessage',
     'close',
     'navigator',
+    'Worker',
+    'SharedWorker',
+    'WebTransport',
+    'FileReaderSync',
   ];
-  for (let i = 0; i < _blockedGlobals.length; i++) {
-    const _name = _blockedGlobals[i];
-    try {
-      Object.defineProperty(self, _name, {
-        value: undefined,
-        writable: false,
-        configurable: false,
-      });
-    } catch {
-      // Ignore non-configurable host properties
+  const _blockOnTarget = (target) => {
+    for (let i = 0; i < _blockedGlobals.length; i++) {
+      const _name = _blockedGlobals[i];
+      try {
+        Object.defineProperty(target, _name, {
+          value: undefined,
+          writable: false,
+          configurable: false,
+        });
+      } catch {
+        // Ignore non-configurable host properties
+      }
     }
+  };
+  _blockOnTarget(self);
+  let _proto = Object.getPrototypeOf(self);
+  while (_proto && _proto !== Object.prototype) {
+    _blockOnTarget(_proto);
+    _proto = Object.getPrototypeOf(_proto);
   }
 }
 
@@ -402,6 +414,18 @@ function runJudgePayload(payload) {
   for (let idx = 0; idx < testCases.length; idx++) {
     const tc = testCases[idx];
     if (idx > 0) logsRef.list = [];
+    if (!tc || typeof tc !== 'object' || !_ArrayIsArray(tc.args)) {
+      hasRuntimeError = true;
+      _ArrayPush.call(cases, {
+        index: idx,
+        passed: false,
+        input: '无效测试用例',
+        expected: '',
+        actual: '',
+        error: '测试用例格式无效（缺少 args 数组）',
+      });
+      continue;
+    }
     const inputDisplay = tc.displayInput || _ArrayJoin.call(_ArrayMap.call(tc.args, safeStringify), ', ');
     const expectedDisplay = safeStringify(tc.expected);
 
@@ -674,7 +698,7 @@ if (typeof self !== 'undefined' && typeof self.onmessage !== 'undefined') {
               input: '判题引擎异常',
               expected: '',
               actual: '',
-              error: err && err.message ? err.message : String(err),
+              error: err && err.message ? err.message : _String(err),
             },
           ],
         });

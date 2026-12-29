@@ -19672,10 +19672,10 @@ export function HollowDungeonGame({
           }}
           className={`pointer-events-none fixed z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1.5 [@media(max-height:480px)]:gap-1 ${
             trainingMode
-              ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-10.5rem)]'
+              ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-8.5rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-10.5rem)]'
               : isParkourMode
-                ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-25.5rem)]'
-                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-22rem)]'
+                ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-12rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-18rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-25.5rem)]'
+                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-8.5rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-14.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-22rem)]'
           }`}
         >
           <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-2.5 py-1.5 [@media(max-height:480px)]:!gap-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
@@ -20297,7 +20297,7 @@ export function HollowDungeonGame({
             menuOpen ? 'z-[75]' : 'z-20'
           }`}
         >
-          <div className="pointer-events-auto flex shrink-0 items-start gap-1.5">
+          <div className="pointer-events-auto flex shrink-0 items-start gap-1.5 [@media(max-height:480px)_and_(max-width:460px)]:flex-col-reverse [@media(max-height:480px)_and_(max-width:460px)]:items-end [@media(max-height:480px)_and_(max-width:460px)]:gap-1">
             {!trainingMode && (
               <DungeonMiniMap
                 floorMap={floorMap}
@@ -20410,7 +20410,7 @@ export function HollowDungeonGame({
                     data-gamepad-scope="modal"
                     data-dungeon-internal-dialog="true"
                     onClick={(e) => e.stopPropagation()}
-                    className="px-float-drawer grid max-h-full w-[min(372px,100%)] grid-cols-2 gap-1 overflow-y-auto overscroll-contain p-1.5 [&>.px-btn]:!min-h-[26px] [&>.px-btn]:!py-1 [&>.px-btn]:text-[11px]"
+                    className="px-float-drawer grid max-h-full w-[min(372px,100%)] grid-cols-2 gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:480px)_and_(min-width:480px)]:w-[min(520px,100%)] [@media(max-height:480px)_and_(min-width:480px)]:grid-cols-3 [&>.px-btn]:!min-h-[26px] [&>.px-btn]:!py-1 [&>.px-btn]:text-[11px]"
                   >
                   <button
                     type="button"
@@ -20418,7 +20418,7 @@ export function HollowDungeonGame({
                       soundEngine.playClick();
                       setMenuOpen(false);
                     }}
-                    className="px-btn px-btn-accent col-span-2 justify-between"
+                    className="px-btn px-btn-accent col-span-2 justify-between [@media(max-height:480px)_and_(min-width:480px)]:col-span-3"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <PixelUiIcon name="play" size={13} />
@@ -20752,7 +20752,7 @@ export function HollowDungeonGame({
                     </button>
                   )}
 
-                  <div className="col-span-2 my-0.5 h-[2px] bg-[var(--px-ink)]" />
+                  <div className="col-span-2 my-0.5 h-[2px] bg-[var(--px-ink)] [@media(max-height:480px)_and_(min-width:480px)]:col-span-3" />
 
                   <button
                     type="button"
@@ -20818,7 +20818,7 @@ export function HollowDungeonGame({
                       setMenuOpen(false);
                       handleExitToCabin(true);
                     }}
-                    className="px-btn px-btn-accent col-span-2 justify-center"
+                    className="px-btn px-btn-accent col-span-2 justify-center [@media(max-height:480px)_and_(min-width:480px)]:col-span-3"
                   >
                     <Home className="h-3.5 w-3.5" />
                     {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active && !hallOfGodsRef.current.active

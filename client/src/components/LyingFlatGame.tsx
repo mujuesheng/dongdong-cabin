@@ -8741,7 +8741,7 @@ export function LyingFlatGame({
                     </span>
                     <span className="text-[10.5px] font-semibold text-violet-100">实时预览</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 [@media(max-height:460px)]:gap-1">
+                  <div className="grid grid-cols-1 gap-1.5 min-[480px]:grid-cols-3 [@media(max-height:460px)]:gap-1">
                     {DORM_MAPS.map((m) => {
                       const active = selectedMapId === m.id;
                       const mastery = mapMastery[m.id];
@@ -8787,7 +8787,7 @@ export function LyingFlatGame({
                               </span>
                               <span className="min-w-0 truncate">{m.name}</span>
                             </div>
-                            <div className="text-[11px] leading-snug text-slate-200 [@media(max-height:460px)]:line-clamp-2 [@media(max-height:460px)]:leading-tight [@media(max-height:460px)]:text-[10px]">
+                            <div className="text-[11px] leading-snug text-slate-200 [@media(max-height:460px)]:hidden">
                               {m.subtitle}
                             </div>
                           </div>
@@ -8830,7 +8830,7 @@ export function LyingFlatGame({
                   </div>
                 </div>
 
-                <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
+                <div className="mt-1.5 grid grid-cols-1 gap-1.5 min-[480px]:grid-cols-3 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
                   <button
                     type="button"
                     onClick={() => startGame('classic')}
@@ -8845,7 +8845,7 @@ export function LyingFlatGame({
                         推荐开局
                       </span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:text-[10px]">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85 [@media(max-height:460px)]:hidden">
                       坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜
                     </div>
                   </button>
@@ -8858,7 +8858,7 @@ export function LyingFlatGame({
                       <PixelUiIcon name="sword" size={14} />
                       <span>无尽狂潮</span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-fuchsia-100/85 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:text-[10px]">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-fuchsia-100/85 [@media(max-height:460px)]:hidden">
                       逐波迎战狂潮猛鬼，极限塔防爽刷蜜罐币
                     </div>
                   </button>
@@ -8871,7 +8871,7 @@ export function LyingFlatGame({
                       <PixelUiIcon name="skull" size={14} />
                       <span>猎梦者模式</span>
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-rose-100/85 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:text-[10px]">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-rose-100/85 [@media(max-height:460px)]:hidden">
                       扮演猛鬼释放 Q/E/R 技能，天亮前攻破全部 7 间宿舍
                     </div>
                   </button>

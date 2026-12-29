@@ -650,9 +650,12 @@ export interface ConsumeCookedPantryResult {
 export function decrementCookedPantryCount(recipeId: string, count = 1): number {
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-  if (!safeId || safeCount <= 0) return 0;
+  if (!safeId || !VALID_RECIPE_ID_SET.has(safeId) || safeCount <= 0) return 0;
   const current = loadCookingState();
-  const prevCount = current.cookedPantry?.[safeId] ?? 0;
+  const cookedPantry = current.cookedPantry ?? {};
+  const prevCount = Object.prototype.hasOwnProperty.call(cookedPantry, safeId)
+    ? toSafeNonNegInt(cookedPantry[safeId], 0)
+    : 0;
   if (prevCount <= 0) return 0;
   const nextCount = Math.max(0, prevCount - safeCount);
   const nextPantry: Record<string, number> = {
@@ -678,16 +681,21 @@ export function decrementCookedPantryCount(recipeId: string, count = 1): number 
 export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryResult {
   const current = loadCookingState();
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
-  if (!safeId) {
+  if (!safeId || !VALID_RECIPE_ID_SET.has(safeId)) {
     return {
       ok: false,
       remaining: 0,
       state: current,
     };
   }
-  const prevCooked = current.cookedPantry?.[safeId] ?? 0;
+  const cookedPantry = current.cookedPantry ?? {};
+  const prevCooked = Object.prototype.hasOwnProperty.call(cookedPantry, safeId)
+    ? toSafeNonNegInt(cookedPantry[safeId], 0)
+    : 0;
   const loopState = loadGameplayLoopState();
-  const prevLoop = loopState.dishPantry[safeId] ?? 0;
+  const prevLoop = Object.prototype.hasOwnProperty.call(loopState.dishPantry, safeId)
+    ? toSafeNonNegInt(loopState.dishPantry[safeId], 0)
+    : 0;
   if (prevCooked <= 0 && prevLoop <= 0) {
     return {
       ok: false,
@@ -777,7 +785,7 @@ export function restoreCookedPantryDish(
 ): boolean {
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-  if (!safeId || safeCount <= 0) return false;
+  if (!safeId || !VALID_RECIPE_ID_SET.has(safeId) || safeCount <= 0) return false;
 
   const restoreLoop = options?.restoreLoop ?? true;
   const restoreCooked = options?.restoreCooked ?? true;
@@ -787,7 +795,10 @@ export function restoreCookedPantryDish(
   let cookSaved = true;
   if (restoreLoop) {
     const loopState = loadGameplayLoopState();
-    const nextLoopCount = Math.min(999, (loopState.dishPantry[safeId] ?? 0) + safeCount);
+    const prevLoopCount = Object.prototype.hasOwnProperty.call(loopState.dishPantry, safeId)
+      ? toSafeNonNegInt(loopState.dishPantry[safeId], 0)
+      : 0;
+    const nextLoopCount = Math.min(999, prevLoopCount + safeCount);
     const nextLoopState: GameplayLoopState = {
       ...loopState,
       dishPantry: {
@@ -799,14 +810,15 @@ export function restoreCookedPantryDish(
   }
   if (restoreCooked) {
     const current = loadCookingState();
-    const nextCookedCount = Math.min(
-      999,
-      (current.cookedPantry?.[safeId] ?? 0) + safeCount
-    );
+    const cookedPantry = current.cookedPantry ?? {};
+    const prevCookedCount = Object.prototype.hasOwnProperty.call(cookedPantry, safeId)
+      ? toSafeNonNegInt(cookedPantry[safeId], 0)
+      : 0;
+    const nextCookedCount = Math.min(999, prevCookedCount + safeCount);
     const nextCookState = sanitizeCookingState({
       ...current,
       cookedPantry: {
-        ...(current.cookedPantry ?? {}),
+        ...cookedPantry,
         [safeId]: nextCookedCount,
       },
     });

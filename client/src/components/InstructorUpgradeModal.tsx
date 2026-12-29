@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { FURRY_CLASSES, MAX_SUMMON_SLOTS, type FurryClassId } from '../lib/furryWeapons';
 import { resolveBindingRules, type DungeonBindingId } from '../lib/dungeonBindings';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -464,48 +465,25 @@ export function InstructorUpgradeModal({
   useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
 
-    const isTopmostDialog = (): boolean => {
-      const ownDialog =
-        dialogRootRef.current ??
-        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
-        null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
-        let cur: HTMLElement | null = el;
-        let maxZ = 0;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z) && z > maxZ) maxZ = z;
-          cur = cur.parentElement;
-        }
-        return maxZ;
-      };
-      const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter(
-        (el) =>
-          !el.hidden &&
-          el.getAttribute('aria-hidden') !== 'true' &&
-          el.getClientRects().length > 0
-      );
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-      });
-    };
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.repeat) {
         e.preventDefault();
         return;
       }
-      if (!isTopmostDialog()) return;
-      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+      if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      const modalEl = modalRef.current;
+      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalEl.removeAttribute('data-px-fullscreen');
+        modalEl
+          .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
+          ?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
@@ -514,6 +492,24 @@ export function InstructorUpgradeModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
+      const modalEl = modalRef.current;
+      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+        modalEl.removeAttribute('data-px-fullscreen');
+        modalEl
+          .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
+          ?.setAttribute('aria-pressed', 'false');
+      }
+      onCloseRef.current();
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
   }, []);
 
   const handleClose = () => {

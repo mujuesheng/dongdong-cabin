@@ -773,11 +773,11 @@ export function HallOfGodsModal({
             </div>
 
             {/* Row 3: Stage Filter Tabs (Left) + Compact Medal Filter Pills (Right) */}
-            <div className="no-scrollbar flex flex-wrap items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F8F3E8] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-6 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#DFD6C5] bg-[#F8F3E8] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-6 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
               <div
                 role="tablist"
                 aria-label="生态大层筛选"
-                className="flex flex-wrap items-center gap-1 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap"
+                className="flex flex-wrap items-center gap-1"
               >
                 {stageTabs.map((tab, idx) => {
                   const active = stageFilter === tab.id;
@@ -813,22 +813,22 @@ export function HallOfGodsModal({
                         soundEngine.playClick();
                         setStageFilter(tab.id);
                       }}
-                      className={`shrink-0 cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] ${
+                      className={`shrink-0 cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                         active
                           ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
                           : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
                       }`}
                     >
                       <span>{tab.label}</span>
-                      <span className="ml-1 font-mono text-[11px] opacity-80 [@media(max-height:480px)]:text-[10.5px]">({tab.count})</span>
+                      <span className="ml-1 font-mono text-[11px] opacity-80 [@media(max-height:480px)]:text-[10px]">({tab.count})</span>
                     </button>
                   );
                 })}
               </div>
 
               {/* Compact Conquest / Medal Filter Pills */}
-              <div className="flex flex-wrap items-center gap-1 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap">
-                <span className="shrink-0 text-[11px] font-semibold text-[#6B6052] [@media(max-height:480px)]:text-[10.5px]">筛选:</span>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="shrink-0 text-[11px] font-semibold text-[#6B6052] [@media(max-height:480px)]:text-[10px]">筛选:</span>
                 {medalPills.map((pill) => {
                   const active = medalFilter === pill.id;
                   return (
@@ -840,14 +840,14 @@ export function HallOfGodsModal({
                         soundEngine.playClick();
                         setMedalFilter(pill.id);
                       }}
-                      className={`shrink-0 cursor-pointer border px-2 py-1 text-[11px] font-semibold transition [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10.5px] ${
+                      className={`shrink-0 cursor-pointer border px-2 py-1 text-[11px] font-semibold transition [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                         active
                           ? pill.accentClass
                           : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]'
                       }`}
                     >
                       <span>{pill.label}</span>
-                      <span className="ml-1 font-mono text-[11px] opacity-85 [@media(max-height:480px)]:text-[10.5px]">{pill.count}</span>
+                      <span className="ml-1 font-mono text-[11px] opacity-85 [@media(max-height:480px)]:text-[10px]">{pill.count}</span>
                     </button>
                   );
                 })}
