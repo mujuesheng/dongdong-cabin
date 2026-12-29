@@ -759,6 +759,16 @@ export function PixelBuildingInterior({
       setLogbookModalOpen(false);
       setMagicShopModalTab(null);
       setEmoteBarOpen(false);
+      keysRef.current.clear();
+      clearGamepadDirs();
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      clearPlayerActionRef.current();
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setToastMsg(null);
     };
     window.addEventListener(BARD_BGM_EVENT, syncBard);
     window.addEventListener('dongdong:coins-changed', syncCoins);
@@ -1519,6 +1529,7 @@ export function PixelBuildingInterior({
   // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first capture-phase ESC stand-up / close / exit!
   useEffect(() => {
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (document.fullscreenElement) return;
       if (e.key !== 'Escape') return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.defaultPrevented || document.documentElement.dataset.titleScreenOpen === 'true') {
@@ -2543,7 +2554,7 @@ export function PixelBuildingInterior({
 
       {/* ========== WELCOME / FEEDBACK TOAST BANNER ========== */}
       {toastMsg && !playerAction && !activeNpcDialog && !logbookModalOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 w-[min(calc(100%-1.5rem),480px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:right-[calc(max(0.5rem,var(--safe-right))+2.25rem)] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-15.5rem),410px)]">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 w-[min(calc(100%-1.5rem),480px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:!right-[calc(max(max(0.5rem,var(--safe-right)),max(0px,(100vw-min(100vw,100dvh*16/9))/2)+6px)+2.25rem)] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-15.5rem),410px)]">
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]">
             {stripLeadingEmoji(toastMsg)}
           </div>
@@ -2763,7 +2774,7 @@ export function PixelBuildingInterior({
                 </span>
                 <span
                   title={activeNpcDialog.npc.title}
-                  className="px-plate max-w-full min-w-0 truncate text-[10px] leading-tight"
+                  className="px-plate max-w-full min-w-0 !whitespace-normal text-[10px] leading-snug"
                 >
                   {activeNpcDialog.npc.title}
                 </span>

@@ -5043,10 +5043,12 @@ export function LyingFlatGame({
               if (d < 8) {
                 h.path.shift();
               } else {
+                const moveSpeed = effSpeed * 1.15;
+                const stepSpeed = Math.min(moveSpeed, d / Math.max(dtSec, 0.001));
                 const moved = stepHunterWithCollision(
                   sim,
-                  (dx / d) * effSpeed * 1.15,
-                  (dy / d) * effSpeed * 1.15,
+                  (dx / d) * stepSpeed,
+                  (dy / d) * stepSpeed,
                   dtSec
                 );
                 if (!moved) {
@@ -5139,10 +5141,12 @@ export function LyingFlatGame({
                 if (wd < 8) {
                   h.path.shift();
                 } else {
+                  const moveSpeed = effSpeed;
+                  const stepSpeed = Math.min(moveSpeed, wd / Math.max(dtSec, 0.001));
                   const moved = stepHunterWithCollision(
                     sim,
-                    (wdx / wd) * effSpeed,
-                    (wdy / wd) * effSpeed,
+                    (wdx / wd) * stepSpeed,
+                    (wdy / wd) * stepSpeed,
                     dtSec
                   );
                   if (!moved) {
@@ -5196,10 +5200,12 @@ export function LyingFlatGame({
                 if (d < 8) {
                   h.path.shift();
                 } else {
+                  const moveSpeed = effSpeed;
+                  const stepSpeed = Math.min(moveSpeed, d / Math.max(dtSec, 0.001));
                   const moved = stepHunterWithCollision(
                     sim,
-                    (dx / d) * effSpeed,
-                    (dy / d) * effSpeed,
+                    (dx / d) * stepSpeed,
+                    (dy / d) * stepSpeed,
                     dtSec
                   );
                   if (!moved) {
@@ -8872,7 +8878,7 @@ export function LyingFlatGame({
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-white/10 bg-black/25 px-3 py-1.5 sm:gap-2 [@media(max-height:460px)]:py-1">
+              <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 sm:gap-2 [@media(max-height:460px)]:py-1">
                 <button
                   type="button"
                   onClick={() => {

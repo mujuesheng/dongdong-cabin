@@ -895,7 +895,7 @@ export function GameSettingsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75 safe-modal-pad"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75 safe-modal-pad [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="game-settings-center-title"
@@ -920,7 +920,7 @@ export function GameSettingsModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-[min(92dvh,680px)] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal flex max-h-[min(92dvh,680px)] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* ==================== Warm Oak Outer Header ==================== */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2.5 px-4 py-2 sm:px-5">
@@ -1008,7 +1008,7 @@ export function GameSettingsModal({
           </div>
 
           {/* Scrollable Studio Control Sheet */}
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 [@media(max-height:480px)]:p-2.5">
             <div className="mx-auto w-full max-w-5xl space-y-4">
               {activeTab === 'settings' ? (
                 <>
@@ -1876,7 +1876,7 @@ export function GameSettingsModal({
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 sm:px-5">
+          <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-4 py-2.5 shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-5 [@media(max-height:480px)]:py-1.5">
             <span className="truncate text-xs text-[#6b6052]">
               所有音画设置实时保存
               <span className="hidden sm:inline"> · Alt + Enter 弹窗全屏 · Esc 优先退出全屏再关闭</span>

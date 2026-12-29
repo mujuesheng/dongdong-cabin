@@ -1639,6 +1639,7 @@ export function PixelSeasideTown({
     const onEscapeCapture = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (isEditableElement(e.target as HTMLElement | null)) return;
       if (
         document.documentElement.dataset.titleScreenOpen === 'true' ||
@@ -1651,6 +1652,22 @@ export function PixelSeasideTown({
       const fsModal = document.querySelector<HTMLElement>(
         '[data-seaside-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
       );
+      if (e.repeat) {
+        if (
+          fsModal ||
+          cameoResultRef.current ||
+          trainCutsceneRef.current ||
+          activePanelRef.current ||
+          emoteBarOpenRef.current ||
+          moreMenuOpenRef.current ||
+          playerActionRef.current
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+        }
+        return;
+      }
       if (fsModal) {
         e.preventDefault();
         e.stopPropagation();
@@ -2428,6 +2445,7 @@ export function PixelSeasideTown({
   useEffect(() => {
     if (activePanel !== 'fishing' || fishTab !== 'play' || fishPhase !== 'bite' || !hookedFish) return;
     let rafId = 0;
+    let disposed = false;
     let last = performance.now();
     // Speed scales gently with fish difficulty (fair & fun on mobile + desktop)
     const speedPerSec = 54 + hookedFish.difficulty * 15;
@@ -2436,6 +2454,8 @@ export function PixelSeasideTown({
       cursorElRef.current.style.left = `${barCursorRef.current}%`;
     }
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       let next = barCursorRef.current + barDirRef.current * speedPerSec * dt;
@@ -2452,8 +2472,31 @@ export function PixelSeasideTown({
       }
       rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (disposed || document.hidden || rafId !== 0) return;
+      last = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    };
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopLoop();
+    };
   }, [activePanel, fishTab, fishPhase, hookedFish]);
 
   const handleCastFishingLine = useCallback(() => {

@@ -3320,7 +3320,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         </div>
 
         {/* Subtle Footer */}
-        <div className="relative z-20 hidden shrink-0 px-4 py-1 border-t border-amber-900/50 bg-[#140a06]/95 sm:flex items-center justify-between text-[11px] text-amber-300/65">
+        <div className="relative z-10 hidden shrink-0 px-4 py-1 border-t border-amber-900/50 bg-[#140a06] sm:flex items-center justify-between text-[11px] text-amber-300/65">
           <span className="flex items-center gap-1.5">
             <Crown className="w-3.5 h-3.5 text-amber-400/80" />
             <span>福瑞骗子酒馆 · 趣味软弹奶油派版（无暴力，纯欢脱）</span>

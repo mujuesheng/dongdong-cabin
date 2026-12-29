@@ -986,7 +986,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       aria-label="星弦魔法铺"
       data-px-theme="magic"
       style={MAGIC_THEME_VARS}
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onPointerDown={(e) => {
         backdropPointerDownRef.current =
           e.button === 0 &&
@@ -1003,7 +1003,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-full w-full max-w-[680px] flex-col overflow-hidden"
+        className="px-modal flex max-h-full w-full max-w-[680px] flex-col overflow-hidden [@media(max-height:480px)]:h-full"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -1015,6 +1015,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
               dialogueText={feedback}
               size="sm"
               tone="amber"
+              className="[@media(max-height:460px)]:!h-9 [@media(max-height:460px)]:!w-9"
             />
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)]">
@@ -1037,7 +1038,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
           <div
             role="tablist"
             aria-label="星弦魔法铺分页"
@@ -1111,7 +1112,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* RF Cui Dialogue Banner */}
-        <div className="border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100 [@media(max-height:460px)]:truncate [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
+        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100 [@media(max-height:460px)]:truncate [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
           <span className="px-badge mr-1.5 inline-flex items-center gap-1 border-sky-400/70 bg-[#0d1430] text-[10px] text-sky-200">
             <PixelUiIcon name="paw" size={11} />
             <span>RF崔铭哲</span>
@@ -1120,7 +1121,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto bg-[var(--px-bg)] p-3.5 [@media(max-height:460px)]:p-2">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--px-bg)] p-3.5 [@media(max-height:460px)]:p-2">
           {tab === 'shop' ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {RF_MAGIC_TRINKETS.map((item) => {

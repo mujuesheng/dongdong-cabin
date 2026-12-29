@@ -7132,7 +7132,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
 
         {/* Collapsible Strategy Hint Banner */}
         {showTip && !completedBanner && (
-          <div className="shrink-0 flex items-start gap-2 border-t-2 border-amber-400/40 bg-amber-950/55 px-3.5 py-1.5 text-[11px] leading-snug text-amber-100">
+          <div className="relative z-10 shrink-0 flex items-start gap-2 border-t-2 border-amber-400/40 bg-[#2b1708] px-3.5 py-1.5 text-[11px] leading-snug text-amber-100">
             <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
             <span className="min-w-0 flex-1">{meta.helperTip}</span>
           </div>

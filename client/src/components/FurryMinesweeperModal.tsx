@@ -1564,7 +1564,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     </span>
                   </div>
                   <div
-                    className={`mt-0.5 flex w-full items-center justify-between text-[10px] font-bold ${
+                    className={`mt-0.5 [@media(max-height:500px)]:mt-0 flex w-full items-center justify-between text-[10px] font-bold ${
                       active ? 'opacity-90' : 'text-[#84552d]'
                     }`}
                   >
@@ -1584,13 +1584,13 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Arcade HUD Bar: Mine Counter | Mascot Instant-Restart | Timer + Best */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3.5 lg:[[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 [@media(max-height:500px)]:gap-1 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 lg:[[data-px-fullscreen=true]_&]:px-3.5 lg:[[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
             {/* Left LED: Remaining Mines */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
                 <PixelUiIcon name="skull" size={14} />
                 <span
-                  className={`font-mono text-base font-black tracking-wider tabular-nums ${
+                  className={`font-mono text-base [@media(max-height:500px)]:text-sm font-black tracking-wider tabular-nums ${
                     remainingMines < 0 ? 'text-amber-400' : 'text-rose-400'
                   }`}
                 >
@@ -1621,7 +1621,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 resetGame();
               }}
               title="点击小狐狸立即重新开始 (快捷键 R)"
-              className={`stardew-btn flex items-center gap-2 px-3 py-1 text-xs font-black sm:text-sm cursor-pointer ${
+              className={`stardew-btn flex items-center gap-2 px-3 py-1 [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 text-xs font-black sm:text-sm cursor-pointer ${
                 status === 'won'
                   ? 'ring-2 ring-amber-300 ring-offset-1 ring-offset-[#e0bc7a]'
                   : status === 'lost'
@@ -1635,6 +1635,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 dialogueText={mascotInfo.dialogue}
                 size="xs"
                 tone="amber"
+                className="[@media(max-height:500px)]:!h-7 [@media(max-height:500px)]:!w-7"
               />
               <div className="flex flex-col items-start leading-tight">
                 <span className="text-xs font-black text-[#3d2210] sm:text-sm">
@@ -1661,9 +1662,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   </span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 [@media(max-height:500px)]:px-1.5 [@media(max-height:500px)]:py-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
                 <PixelUiIcon name="clock" size={14} />
-                <span className="font-mono text-base font-black tracking-wider text-amber-300 tabular-nums">
+                <span className="font-mono text-base [@media(max-height:500px)]:text-sm font-black tracking-wider text-amber-300 tabular-nums">
                   {formatLedNumber(elapsedSecondsInt)}
                 </span>
               </div>

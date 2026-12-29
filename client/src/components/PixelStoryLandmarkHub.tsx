@@ -786,6 +786,11 @@ export function PixelStoryLandmarkHub({
       setActiveModal(null);
       setCheckinBanner(null);
       setTheaterOpen(false);
+      setMoreMenuOpen(false);
+      setEmoteBarOpen(false);
+      keysRef.current.clear();
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
     };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
@@ -1249,6 +1254,7 @@ export function PixelStoryLandmarkHub({
       );
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (document.fullscreenElement) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (isEditableElement(e.target as HTMLElement | null)) return;
@@ -1263,6 +1269,20 @@ export function PixelStoryLandmarkHub({
       const fsModal = document.querySelector<HTMLElement>(
         '[data-landmark-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
       );
+      if (e.repeat) {
+        if (
+          fsModal ||
+          activeModalRef.current ||
+          emoteBarOpenRef.current ||
+          moreMenuOpenRef.current ||
+          playerActionRef.current
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+        }
+        return;
+      }
       if (fsModal) {
         e.preventDefault();
         e.stopPropagation();
@@ -2437,7 +2457,7 @@ export function PixelStoryLandmarkHub({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:right-[calc(max(0.5rem,var(--safe-right))+2.25rem)] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-15.5rem),410px)] ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 max-md:top-[calc(max(0.5rem,var(--safe-top))+5.75rem)] max-md:bottom-auto [@media(max-height:460px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.65rem)] [@media(max-height:460px)]:!bottom-auto [@media(max-height:460px)]:left-auto [@media(max-height:460px)]:!right-[calc(max(max(0.5rem,var(--safe-right)),max(0px,(100vw-min(100vw,100dvh*16/9))/2)+6px)+2.25rem)] [@media(max-height:460px)]:translate-x-0 [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-[min(calc(100%-15.5rem),410px)] ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))]'
               : 'bottom-[max(1rem,var(--safe-bottom))]'

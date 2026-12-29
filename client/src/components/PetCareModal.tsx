@@ -1419,7 +1419,7 @@ export function PetCareModal({
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -1444,13 +1444,13 @@ export function PetCareModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-5xl !bg-[#f6e6c4]"
+        className="px-modal max-h-[96dvh] w-full max-w-5xl !bg-[#f6e6c4] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Crisp Single-Line Header */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 py-1.5">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 py-1.5 [@media(max-height:480px)]:py-0.5">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6">
               <PixelUiIcon name="pet" size={18} />
             </div>
             <h2 className="truncate text-base font-black sm:text-lg">
@@ -1484,7 +1484,7 @@ export function PetCareModal({
         </div>
 
         {/* Viewport-Fit Body: Daily Mood & Friend Remark Strip + 2-Column Stage */}
-        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden !bg-[#f6e6c4] px-2.5 py-1.5 text-[#3b210e] sm:overflow-hidden sm:px-3 [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden !bg-[#f6e6c4] px-2.5 py-1.5 text-[#3b210e] sm:overflow-hidden sm:px-3 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Non-Layout-Shifting Floating Feedback Toast */}
           {toast && (
             <div
@@ -1520,7 +1520,7 @@ export function PetCareModal({
           )}
 
           {/* Compact Daily Mood & Town Friend Remark Strip + Tactile Session Care-Streak Counter */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 !bg-[#fff8e6] px-2 py-1">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 !bg-[#fff8e6] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-nowrap">
               <span className="hidden shrink-0 items-center gap-1 text-[10px] font-black text-[#754a26] lg:inline-flex">
                 <PixelUiIcon name="mail" size={11} />
@@ -1568,11 +1568,11 @@ export function PetCareModal({
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:grid sm:min-h-0 sm:flex-1 sm:grid-cols-[260px_1fr] md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [[data-px-fullscreen=true]_&]:lg:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
+          <div className="flex flex-col gap-2 sm:grid sm:min-h-0 sm:flex-1 sm:grid-cols-[260px_1fr] md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[270px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
             {/* Left Column: Live Pet Stage + Affection & Next-Bond-Level Reward Preview */}
-            <div className="flex min-w-0 flex-col gap-2 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5">
+            <div className="flex min-w-0 flex-col gap-2 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
               {/* Interactive Pet Preview & Dialogue Card */}
-              <div className="px-card flex shrink-0 flex-col gap-1.5 p-2 [[data-px-fullscreen=true]_&]:lg:gap-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
+              <div className="px-card flex shrink-0 flex-col gap-1.5 p-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 {/* Name + Mood + Passive Bonus */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black text-[#2a170b]">
@@ -1612,7 +1612,7 @@ export function PetCareModal({
                       }
                     }}
                     title="点击摸摸萌宠互动"
-                    className="pixel-art block h-[116px] w-[160px] max-w-full cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] focus-visible:ring-offset-1 motion-reduce:transition-none motion-reduce:active:scale-100 md:h-[130px] md:w-[180px] [[data-px-fullscreen=true]_&]:lg:h-[192px] [[data-px-fullscreen=true]_&]:lg:w-[264px]"
+                    className="pixel-art block h-[116px] w-[160px] max-w-full cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] focus-visible:ring-offset-1 motion-reduce:transition-none motion-reduce:active:scale-100 md:h-[130px] md:w-[180px] [@media(max-height:480px)_and_(min-width:640px)]:!h-[86px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[118px] [[data-px-fullscreen=true]_&]:lg:h-[192px] [[data-px-fullscreen=true]_&]:lg:w-[264px]"
                   />
                   <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] tabular-nums">
                     Lv.{levelInfo.level}
@@ -1633,14 +1633,14 @@ export function PetCareModal({
                 </div>
 
                 {/* Live Cute Dialogue Reaction Bubble */}
-                <div className="flex min-h-[34px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold leading-snug text-[#3b210e]">
+                <div className="flex min-h-[34px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold leading-snug text-[#3b210e] [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
                   <PixelUiIcon name="emote" size={13} className="mt-0.5 shrink-0" />
-                  <span className="line-clamp-2 [text-wrap:pretty]">“{dialogue}”</span>
+                  <span className="line-clamp-2 [text-wrap:pretty] [@media(max-height:480px)_and_(min-width:640px)]:line-clamp-1">“{dialogue}”</span>
                 </div>
               </div>
 
               {/* Affection Bar & Clear Next-Bond-Level Reward Preview */}
-              <div className="px-card flex shrink-0 flex-col justify-between gap-1.5 p-2 [[data-px-fullscreen=true]_&]:lg:p-3">
+              <div className="px-card flex shrink-0 flex-col justify-between gap-1.5 p-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 <div>
                   <div className="flex items-center justify-between text-xs font-black tabular-nums text-[#3b210e]">
                     <span className="inline-flex items-center gap-1">
@@ -1656,7 +1656,7 @@ export function PetCareModal({
                     </span>
                   </div>
 
-                  <div className="px-bar mt-1.5 h-3 w-full">
+                  <div className="px-bar mt-1.5 h-3 w-full [@media(max-height:480px)_and_(min-width:640px)]:mt-1 [@media(max-height:480px)_and_(min-width:640px)]:h-2.5">
                     <div
                       className="px-bar-fill transition-all duration-300"
                       style={{
@@ -1669,7 +1669,7 @@ export function PetCareModal({
 
                 {/* Next-Bond-Level Reward Preview Box */}
                 {nextLevelPreview ? (
-                  <div className="border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-1.5 text-[11px]">
+                  <div className="border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-1.5 text-[11px] [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
                     <div className="flex items-center justify-between gap-1 font-black text-[#351b09]">
                       <span className="inline-flex items-center gap-1">
                         <PixelUiIcon name="chest" size={13} />
@@ -1694,7 +1694,7 @@ export function PetCareModal({
                     </div>
 
                     {nextLevelPreview.unlocksNewTitleNow ? (
-                      <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#7c2d12]">
+                      <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#7c2d12] [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                         <PixelUiIcon name="crown" size={11} />
                         <span>
                           升级即解锁新称号「{nextLevelPreview.nextTier.title}」！
@@ -1702,7 +1702,7 @@ export function PetCareModal({
                       </div>
                     ) : (
                       nextLevelPreview.upcomingTier && (
-                        <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                        <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#754a26] [@media(max-height:480px)_and_(min-width:640px)]:hidden">
                           <PixelUiIcon name="star" size={11} />
                           <span>
                             Lv.{nextLevelPreview.upcomingTier.minLevel} 解锁下一称号「
@@ -1713,7 +1713,7 @@ export function PetCareModal({
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#ede9fe] px-2.5 py-2 text-[11px] font-black text-[#5b21b6]">
+                  <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#ede9fe] px-2.5 py-2 text-[11px] font-black text-[#5b21b6] [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
                     <PixelUiIcon name="crown" size={14} />
                     <span>
                       已达成满级灵魂羁绊！全镇幸运拉满 +{bondBonus.bonusPercent}%
@@ -2053,7 +2053,7 @@ export function PetCareModal({
         </div>
 
         {/* Compact Single-Line Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-3.5 py-1.5 sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-3.5 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1">
           <div className="flex flex-wrap items-center gap-2">
             {onOpenPetStudio ? (
               <button
@@ -2062,7 +2062,7 @@ export function PetCareModal({
                   soundEngine.playClick();
                   onOpenPetStudio();
                 }}
-                className="px-btn px-btn-accent px-3 py-1.5 text-xs"
+                className="px-btn px-btn-accent px-3 py-1.5 text-xs [@media(max-height:480px)]:py-1"
               >
                 <PixelUiIcon name="dressup" size={14} />
                 <span>宠物换装与品种工坊</span>
@@ -2084,7 +2084,7 @@ export function PetCareModal({
               soundEngine.playClick();
               onClose();
             }}
-            className="px-btn px-3.5 py-1.5 text-xs"
+            className="px-btn px-3.5 py-1.5 text-xs [@media(max-height:480px)]:py-1"
           >
             稍后再陪它
           </button>

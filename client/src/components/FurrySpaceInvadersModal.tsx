@@ -3174,7 +3174,7 @@ export function FurrySpaceInvadersModal({
       role="dialog"
       aria-modal="true"
       aria-label="星穹像素弹幕防御战"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -3194,12 +3194,12 @@ export function FurrySpaceInvadersModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-nowrap gap-1.5 px-2 py-2 sm:gap-2 sm:px-3.5">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2 py-2 sm:gap-2 sm:px-3.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-5 !w-5 shrink-0 sm:!h-8 sm:!w-8" />
+            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-5 !w-5 shrink-0 sm:!h-8 sm:!w-8 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6" />
             <h2 className="truncate whitespace-nowrap text-[13px] font-black tracking-normal text-[var(--px-head-fg)] sm:text-base sm:tracking-wide">
               星穹像素弹幕防御战
             </h2>
@@ -3292,7 +3292,7 @@ export function FurrySpaceInvadersModal({
         </div>
 
         {/* Main Body: Vertical Arcade Canvas + Right HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row">
           {/* Playfield Canvas */}
           <div className="flex min-h-[240px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 sm:min-h-0">
             <div className="px-arcade-stage relative min-h-[220px] w-full sm:min-h-0">
@@ -3349,10 +3349,10 @@ export function FurrySpaceInvadersModal({
 
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2.5 text-center sm:p-4 [@media(max-height:480px)]:p-2">
                   <div className="m-auto flex w-full max-w-md flex-col items-center">
-                  <PixelArcadeCartridgeIcon id="galaga" size={32} className="mb-1 sm:mb-1.5" />
-                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-cyan-200 sm:px-3 sm:text-[11px]">
+                  <PixelArcadeCartridgeIcon id="galaga" size={32} className="mb-1 sm:mb-1.5 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6 [@media(max-height:480px)]:mb-0.5" />
+                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] text-cyan-200 sm:px-3 sm:text-[11px] [@media(max-height:480px)]:mb-0.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px]">
                     <Sparkles className="h-3.5 w-3.5" />
                     <StorySpeakerPortrait
                       speakerId={resolvePlayerPortraitSpeakerId(character.species)}
@@ -3362,15 +3362,15 @@ export function FurrySpaceInvadersModal({
                     />
                     <span>{character.nickname} · 王牌福瑞战机已就绪</span>
                   </div>
-                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl">
+                  <h3 className="text-lg font-black tracking-wide text-white sm:text-3xl [@media(max-height:480px)]:text-base [@media(max-height:480px)]:leading-tight">
                     星穹像素弹幕防御战
                   </h3>
-                  <p className="mt-1 max-w-sm text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs">
+                  <p className="mt-1 max-w-sm text-[11px] text-slate-300 sm:mt-1.5 sm:text-xs [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-snug">
                     5大波次渐进弹幕战 · 暗影巨舰母体 Boss · 4种强力星穹掉落道具与清屏星爆弹！
                   </p>
 
                   {/* Quick Wave Selector */}
-                  <div className="mt-2 flex flex-wrap justify-center gap-1 sm:mt-3.5 sm:gap-1.5">
+                  <div className="mt-2 flex flex-wrap justify-center gap-1 sm:mt-3.5 sm:gap-1.5 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)]:gap-1">
                     {WAVES.map((w) => {
                       const unlocked = w.number <= maxUnlockedWave;
                       return (
@@ -3382,7 +3382,7 @@ export function FurrySpaceInvadersModal({
                             e.stopPropagation();
                             startFreshRun(w.number);
                           }}
-                          className={`px-btn text-[11px] ${
+                          className={`px-btn text-[11px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                             unlocked ? '' : 'cursor-not-allowed opacity-45'
                           }`}
                         >
@@ -3399,13 +3399,13 @@ export function FurrySpaceInvadersModal({
                       e.stopPropagation();
                       startFreshRun(1);
                     }}
-                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm"
+                    className="px-btn px-btn-accent mt-2.5 px-5 py-2 text-xs sm:mt-4 sm:px-6 sm:py-2.5 sm:text-sm [@media(max-height:480px)]:mt-2 [@media(max-height:480px)]:px-4 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>起飞出击（Wave 1）</span>
                   </button>
 
-                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5 sm:text-[11px]">
+                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2.5 sm:text-[11px] [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:text-[10px]">
                     <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                       鼠标跟随 / WASD 闪避 · 默认自动开火 · Space / 右键 释放清屏星爆弹
                     </span>
@@ -3626,9 +3626,9 @@ export function FurrySpaceInvadersModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[228px] md:w-[252px]">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 max-sm:max-h-[34%] sm:w-[228px] md:w-[252px] [@media(max-height:480px)_and_(min-width:640px)]:w-[240px] [@media(max-height:480px)]:gap-1">
             {/* Score, Lives & Smart Bombs Card */}
-            <div className="px-card p-2">
+            <div className="px-card p-2 [@media(max-height:480px)]:p-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
@@ -3646,7 +3646,7 @@ export function FurrySpaceInvadersModal({
               </div>
 
               {/* Lives */}
-              <div className="mt-1.5 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-1.5">
+              <div className="mt-1.5 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-1.5 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:pt-1">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">战机耐久</span>
                 <div className="flex items-center gap-1">
                   {Array.from({ length: MAX_LIVES }).map((_, idx) => (
@@ -3670,7 +3670,7 @@ export function FurrySpaceInvadersModal({
                     e.currentTarget.blur();
                     triggerSmartBomb();
                   }}
-                  className="px-btn px-btn-accent min-h-[36px] px-3 py-1 text-[10px] disabled:opacity-40"
+                  className="px-btn px-btn-accent min-h-[36px] [@media(max-height:480px)]:min-h-[28px] px-3 py-1 [@media(max-height:480px)]:py-0.5 text-[10px] disabled:opacity-40"
                   title="Space / 右键释放清屏星爆弹"
                 >
                   <Zap className="h-3 w-3 fill-current" />
@@ -3680,7 +3680,7 @@ export function FurrySpaceInvadersModal({
             </div>
 
             {/* Active Weapon & Buff Status */}
-            <div className="px-card p-2">
+            <div className="px-card p-2 [@media(max-height:480px)]:p-1.5">
               <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
                   <PixelUiIcon name="sword" size={11} />
@@ -3756,7 +3756,7 @@ export function FurrySpaceInvadersModal({
             </div>
 
             {/* 4 Power-Ups Legend */}
-            <div className="px-card p-2">
+            <div className="px-card p-2 [@media(max-height:480px)]:hidden">
               <div className="mb-1 flex items-center gap-1 text-[10px] font-bold text-slate-300">
                 <PixelUiIcon name="chest" size={11} />
                 <span>4种星穹掉落</span>
@@ -3778,7 +3778,7 @@ export function FurrySpaceInvadersModal({
             </div>
 
             {/* 5-Wave Roadmap */}
-            <div className="px-card p-2">
+            <div className="px-card p-2 [@media(max-height:480px)]:p-1.5">
               <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
                   <PixelUiIcon name="star" size={11} />
@@ -3821,7 +3821,7 @@ export function FurrySpaceInvadersModal({
         </div>
 
         {/* Footer Controls Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)] [@media(max-height:480px)]:hidden">
           <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
             控制：<strong className="text-slate-200">鼠标跟随</strong> /{' '}
             <strong className="text-slate-200">WASD·方向键</strong> ·{' '}

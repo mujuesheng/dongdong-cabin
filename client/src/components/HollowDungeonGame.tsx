@@ -2722,18 +2722,73 @@ export function HollowDungeonGame({
     const onSaveSlotChanged = () => {
       const nextClearRecords = loadDungeonClearRecords();
       setClearRecords(nextClearRecords);
-      setVictoryCertificate((prev) =>
-        prev && nextClearRecords.some((r) => r.id === prev.current.id) ? prev : null
-      );
       setSavedRunSummary(readPersistedRoguelikeRun()?.summary ?? null);
       const nextBest = loadEndlessBestFloor();
-      endlessTowerRef.current = { ...endlessTowerRef.current, bestFloor: nextBest };
-      setEndlessTowerInfo((prev) => ({ ...prev, bestFloor: nextBest }));
       const nextBindings = loadSavedBindingPrefs();
       setHallOfGodsDraft((prev) => ({ ...prev, bindings: nextBindings }));
-      if (selectedClassRef.current === null) {
-        activeBindingsRef.current = nextBindings;
-        setActiveBindings(nextBindings);
+      activeBindingsRef.current = nextBindings;
+      setActiveBindings(nextBindings);
+      if (selectedClassRef.current !== null) {
+        // Abort the live run cleanly WITHOUT persisting cross-slot state
+        clearAllInputsRef.current();
+        dungeonBgmEngine.stop(0.25);
+        setTrainingMode(false);
+        trainingModeRef.current = false;
+        setTrainingPickerOpen(false);
+        trainingPickerOpenRef.current = false;
+        setIsParkourMode(false);
+        isParkourModeRef.current = false;
+        bossRushRef.current = { active: false, round: 0, totalRounds: BOSS_RUSH_TOTAL_ROUNDS };
+        bossRushClearedRef.current = false;
+        setBossRushInfo({
+          active: false,
+          round: 0,
+          totalRounds: BOSS_RUSH_TOTAL_ROUNDS,
+          cleared: false,
+          totalHoneyEarned: 0,
+        });
+        hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
+        const idleEndless: EndlessTowerState = {
+          active: false,
+          floor: 0,
+          affixId: '',
+          affixName: '',
+          affixDesc: '',
+          bestFloor: nextBest,
+        };
+        endlessTowerRef.current = idleEndless;
+        setEndlessTowerInfo(idleEndless);
+        setEndlessIntermission(null);
+        endlessIntermissionRef.current = null;
+        setEndlessGameOver(null);
+        endlessGameOverRef.current = null;
+        endlessTotalHoneyRef.current = 0;
+        endlessSoulAccumRef.current = 0;
+        savedRunRef.current = null;
+        setSavedFloorCode(null);
+        setTrialWeaponIds([]);
+        trialWeaponIdsRef.current = [];
+        setBossPostDraft(null);
+        bossPostDraftRef.current = null;
+        setRelicDraftChoices(null);
+        relicDraftRef.current = null;
+        setPopup(null);
+        popupRef.current = null;
+        setShowInstructor(false);
+        setMenuOpen(false);
+        if (victoryCertTimerRef.current !== null) {
+          window.clearTimeout(victoryCertTimerRef.current);
+          victoryCertTimerRef.current = null;
+        }
+        setVictoryCertificate(null);
+        showClassSelectRef.current = true;
+        setSelectedClass(null);
+      } else {
+        setVictoryCertificate((prev) =>
+          prev && nextClearRecords.some((r) => r.id === prev.current.id) ? prev : null
+        );
+        endlessTowerRef.current = { ...endlessTowerRef.current, bestFloor: nextBest };
+        setEndlessTowerInfo((prev) => ({ ...prev, bestFloor: nextBest }));
       }
       const nextKb = loadKeybinds();
       keybindsRef.current = nextKb;
@@ -3827,9 +3882,10 @@ export function HollowDungeonGame({
       }
       return;
     }
-    const owned = inventoryRef.current;
+    let owned = inventoryRef.current;
+    const trialSet = new Set(trialWeaponIdsRef.current);
     const existingIdx = owned.indexOf(rolled.id);
-    if (existingIdx !== -1) {
+    if (existingIdx !== -1 && !trialSet.has(rolled.id)) {
       const nextLv = (upgradesRef.current[rolled.id] ?? 0) + 1;
       const nextUp = { ...upgradesRef.current, [rolled.id]: nextLv };
       setWeaponUpgrades(nextUp);
@@ -3855,14 +3911,47 @@ export function HollowDungeonGame({
       persistRunFnRef.current(false);
       return;
     }
+    if (existingIdx !== -1 && trialSet.has(rolled.id)) {
+      // Promote temporary Path of Pain trial relic out of trial list before permanent equip/swap
+      const nextTrial = trialWeaponIdsRef.current.filter((id) => id !== rolled.id);
+      trialWeaponIdsRef.current = nextTrial;
+      setTrialWeaponIds(nextTrial);
+      trialSet.delete(rolled.id);
+      owned = owned.filter((_, idx) => idx !== existingIdx);
+    }
+    const permCount = owned.filter((id) => !trialSet.has(id)).length;
     let nextInv: FurryWeaponId[];
     let newSlot: number;
     let replacedOldDef: FurryWeaponDef | null = null;
-    if (owned.length < 6) {
-      nextInv = [...owned, rolled.id];
-      newSlot = nextInv.length - 1;
+    if (permCount < 6) {
+      const firstTrialIdx = owned.findIndex((id) => trialSet.has(id));
+      if (firstTrialIdx !== -1) {
+        nextInv = [
+          ...owned.slice(0, firstTrialIdx),
+          rolled.id,
+          ...owned.slice(firstTrialIdx),
+        ];
+        newSlot = firstTrialIdx;
+      } else {
+        nextInv = [...owned, rolled.id];
+        newSlot = nextInv.length - 1;
+      }
     } else {
-      const heldIdx = Math.max(0, Math.min(owned.length - 1, activeSlotRef.current));
+      let heldIdx = Math.max(0, Math.min(owned.length - 1, activeSlotRef.current));
+      if (trialSet.has(owned[heldIdx])) {
+        // Never swap out or drop a temporary trial relic; fall back to nearest permanent slot
+        let fallbackIdx = -1;
+        for (let i = heldIdx - 1; i >= 0; i--) {
+          if (!trialSet.has(owned[i])) {
+            fallbackIdx = i;
+            break;
+          }
+        }
+        if (fallbackIdx === -1) {
+          fallbackIdx = owned.findIndex((id) => !trialSet.has(id));
+        }
+        heldIdx = fallbackIdx !== -1 ? fallbackIdx : 0;
+      }
       const oldWeaponId = owned[heldIdx];
       replacedOldDef = getFurryWeaponDef(oldWeaponId);
       const oldForgeLv = upgradesRef.current[oldWeaponId] ?? 0;
@@ -5911,9 +6000,12 @@ export function HollowDungeonGame({
     const rarityScore: Record<WeaponRarity, number> = { common: 0, fine: 1, epic: 2, legendary: 3 };
     let defaultReplaceIdx = activeSlotRef.current;
     const curInv = inventoryRef.current;
-    if (curInv.length >= 6) {
+    const draftInitTrialSet = new Set(trialWeaponIdsRef.current);
+    const curPermCount = curInv.filter((id) => !draftInitTrialSet.has(id)).length;
+    if (curPermCount >= 6) {
       let bestScore = Infinity;
       for (let idx = 0; idx < curInv.length; idx++) {
+        if (draftInitTrialSet.has(curInv[idx])) continue;
         const sc = rarityScore[getFurryWeaponDef(curInv[idx]).rarity];
         if (sc < bestScore) {
           bestScore = sc;
@@ -13351,10 +13443,11 @@ export function HollowDungeonGame({
                 didInteract = true;
               } else {
               const pickedDef = getFurryWeaponDef(picked.weaponId);
-              const owned = inventoryRef.current;
+              let owned = inventoryRef.current;
+              const trialSet = new Set(trialWeaponIdsRef.current);
               const dupIdx = owned.indexOf(picked.weaponId);
 
-              if (dupIdx !== -1) {
+              if (dupIdx !== -1 && !trialSet.has(picked.weaponId)) {
                 roomDrops.splice(bestIdx, 1);
                 const nextLv = Math.max(upgradesRef.current[picked.weaponId] ?? 0, picked.forgeLv) + 1;
                 const nextUp = { ...upgradesRef.current, [picked.weaponId]: nextLv };
@@ -13389,6 +13482,13 @@ export function HollowDungeonGame({
                 persistRunFnRef.current(false);
                 didInteract = true;
               } else {
+                if (dupIdx !== -1 && trialSet.has(picked.weaponId)) {
+                  const nextTrial = trialWeaponIdsRef.current.filter((id) => id !== picked.weaponId);
+                  trialWeaponIdsRef.current = nextTrial;
+                  setTrialWeaponIds(nextTrial);
+                  trialSet.delete(picked.weaponId);
+                  owned = owned.filter((_, idx) => idx !== dupIdx);
+                }
                 // Restore picked weapon's forge level
                 if (picked.forgeLv > 0) {
                   const nextUp = {
@@ -13399,16 +13499,43 @@ export function HollowDungeonGame({
                   upgradesRef.current = nextUp;
                 }
 
-                if (owned.length < 6) {
+                const permCount = owned.filter((id) => !trialSet.has(id)).length;
+                if (permCount < 6) {
                   roomDrops.splice(bestIdx, 1);
-                  const nextInv = [...owned, picked.weaponId];
+                  const firstTrialIdx = owned.findIndex((id) => trialSet.has(id));
+                  let nextInv: FurryWeaponId[];
+                  let newSlot: number;
+                  if (firstTrialIdx !== -1) {
+                    nextInv = [
+                      ...owned.slice(0, firstTrialIdx),
+                      picked.weaponId,
+                      ...owned.slice(firstTrialIdx),
+                    ];
+                    newSlot = firstTrialIdx;
+                  } else {
+                    nextInv = [...owned, picked.weaponId];
+                    newSlot = nextInv.length - 1;
+                  }
                   setInventory(nextInv);
                   inventoryRef.current = nextInv;
-                  setActiveSlot(nextInv.length - 1);
-                  activeSlotRef.current = nextInv.length - 1;
+                  setActiveSlot(newSlot);
+                  activeSlotRef.current = newSlot;
                 } else {
-                  // Swap directly with currently held weapon!
-                  const heldIdx = Math.max(0, Math.min(owned.length - 1, activeSlotRef.current));
+                  // Swap directly with currently held permanent weapon (never drop a trial relic!)
+                  let heldIdx = Math.max(0, Math.min(owned.length - 1, activeSlotRef.current));
+                  if (trialSet.has(owned[heldIdx])) {
+                    let fallbackIdx = -1;
+                    for (let i = heldIdx - 1; i >= 0; i--) {
+                      if (!trialSet.has(owned[i])) {
+                        fallbackIdx = i;
+                        break;
+                      }
+                    }
+                    if (fallbackIdx === -1) {
+                      fallbackIdx = owned.findIndex((id) => !trialSet.has(id));
+                    }
+                    heldIdx = fallbackIdx !== -1 ? fallbackIdx : 0;
+                  }
                   const oldWeaponId = owned[heldIdx];
                   const oldForgeLv = upgradesRef.current[oldWeaponId] ?? 0;
                   // Replace the ground item in-place with our previously held weapon
@@ -13424,6 +13551,8 @@ export function HollowDungeonGame({
                   const nextInv = owned.map((wid, idx) => (idx === heldIdx ? picked.weaponId : wid));
                   setInventory(nextInv);
                   inventoryRef.current = nextInv;
+                  setActiveSlot(heldIdx);
+                  activeSlotRef.current = heldIdx;
                 }
 
                 soundEngine.playClick();
@@ -16003,6 +16132,12 @@ export function HollowDungeonGame({
         for (const fl of sim.cameraFlashCones) fl.life -= dt;
         compactInPlace(sim.cameraFlashCones, (f) => f.life > 0);
       }
+
+      // Sweep enemies defeated by Boomerang Shield or Grappling Hook on this same frame
+      for (const en of sim.enemies) {
+        if (en.hp <= 0) lastKilledX = en.x;
+      }
+      sim.enemies = sim.enemies.filter((e) => e.hp > 0);
 
       // Any room cleared of enemies stays permanently clear on this floor (Soul Knight style — never respawns mobs!)
       if (prevAliveCount > 0 && sim.enemies.length === 0 && !sim.clearedCombatRooms.has(room.id)) {
@@ -20952,7 +21087,7 @@ export function HollowDungeonGame({
           <div
             className={`pointer-events-none fixed inset-x-0 z-20 mx-auto max-w-xl px-4 ${
               showTouchGamepad
-                ? 'bottom-14 max-sm:bottom-[calc(50dvh+28.125vw+8px)] max-sm:top-auto max-sm:px-2 [@media(max-height:480px)]:top-auto [@media(max-height:480px)]:bottom-2 [@media(max-height:480px)]:max-w-[calc(100%-260px)] [@media(max-height:480px)]:px-1'
+                ? 'bottom-14 max-sm:bottom-[calc(50dvh+28.125vw+8px)] max-sm:top-auto max-sm:px-2 [@media(max-height:480px)]:top-auto [@media(max-height:480px)]:bottom-2 [@media(max-height:480px)]:max-w-[calc(100%-340px-env(safe-area-inset-left)-env(safe-area-inset-right))] [@media(max-height:480px)]:px-1'
                 : 'bottom-14'
             }`}
           >
@@ -22255,8 +22390,10 @@ export function HollowDungeonGame({
         const weaponDone = bossPostDraft.weaponPicked !== null;
         const bothReady = talentDone && weaponDone;
         const isRush = bossPostDraft.source === 'boss_rush';
-        const invFull = inventory.length >= 6;
-        const replaceDef = invFull && inventory[bossPostDraft.replaceSlotIdx]
+        const draftTrialSet = new Set(trialWeaponIds);
+        const permCount = inventory.filter((id) => !draftTrialSet.has(id)).length;
+        const invFull = permCount >= 6;
+        const replaceDef = invFull && inventory[bossPostDraft.replaceSlotIdx] && !draftTrialSet.has(inventory[bossPostDraft.replaceSlotIdx])
           ? getFurryWeaponDef(inventory[bossPostDraft.replaceSlotIdx])
           : null;
 
@@ -22518,6 +22655,7 @@ export function HollowDungeonGame({
                         武器栏已满 (6/6)，选择替换槽位（默认最弱槽）：
                       </span>
                       {inventory.map((wid, idx) => {
+                        if (draftTrialSet.has(wid)) return null;
                         const w = getFurryWeaponDef(wid);
                         const rm = RARITY_META[w.rarity];
                         const isTarget = bossPostDraft.replaceSlotIdx === idx;
@@ -22608,6 +22746,7 @@ export function HollowDungeonGame({
                         const rm = RARITY_META[w.rarity];
                         const isGold = w.rarity === 'legendary';
                         const picked = bossPostDraft.weaponPicked === w.id;
+                        const alreadyOwned = inventory.includes(w.id) && !draftTrialSet.has(w.id);
                         const disabled = weaponDone;
                         return (
                           <button
@@ -22619,7 +22758,9 @@ export function HollowDungeonGame({
                               if (!cur || cur.weaponPicked !== null) return;
                               bossPostDraftRef.current = { ...cur, weaponPicked: w.id };
                               soundEngine.playSecretUnlock();
-                              if (inventoryRef.current.length >= 6) {
+                              const curTrialSet = new Set(trialWeaponIdsRef.current);
+                              const curPermCount = inventoryRef.current.filter((id) => !curTrialSet.has(id)).length;
+                              if (curPermCount >= 6 && !(inventoryRef.current.includes(w.id) && !curTrialSet.has(w.id))) {
                                 setActiveSlot(cur.replaceSlotIdx);
                                 activeSlotRef.current = cur.replaceSlotIdx;
                               }
@@ -22667,10 +22808,12 @@ export function HollowDungeonGame({
                                 {picked
                                   ? `已装备到第 ${bossPostDraft.replaceSlotIdx + 1} 槽`
                                   : weaponDone ? null
-                                  : invFull && replaceDef ? `替换[${bossPostDraft.replaceSlotIdx + 1}]${replaceDef.name}` : '加入武器栏'}
+                                  : alreadyOwned
+                                    ? '融合强化 +1'
+                                    : invFull && replaceDef ? `替换[${bossPostDraft.replaceSlotIdx + 1}]${replaceDef.name}` : '加入武器栏'}
                               </span>
                               <span className={`shrink-0 ${picked ? 'font-black text-emerald-300' : 'text-amber-200'}`}>
-                                {picked ? <PixelUiIcon name="check" size={12} /> : weaponDone ? null : '选用 →'}
+                                {picked ? <PixelUiIcon name="check" size={12} /> : weaponDone ? null : alreadyOwned ? '强化 →' : '选用 →'}
                               </span>
                             </div>
                           </button>

@@ -2405,6 +2405,12 @@ export function PixelOutdoorWorld({
       setMobileMenuOpen(false);
       setYardCharmToast(null);
       setLockHintToast(null);
+      keysRef.current.clear();
+      clearGamepadDirs();
+      pathQueueRef.current = [];
+      pendingActionRef.current = null;
+      clearActiveActionRef.current(true);
+      setSoaking(false);
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
@@ -5938,9 +5944,10 @@ export function PixelOutdoorWorld({
     const minCx = visWorldX.clipped
       ? visWorldX.min + boxW / 2 + 6
       : Math.max(80, boxW / 2 + 16);
+    const rightMargin = opts.cx >= 580 ? 6 : 16;
     const maxCx = visWorldX.clipped
       ? visWorldX.max - boxW / 2 - 6
-      : 640 - Math.max(24, boxW / 2 + 16);
+      : 640 - Math.max(24, boxW / 2 + rightMargin);
     const clampedX =
       minCx <= maxCx
         ? Math.max(minCx, Math.min(maxCx, opts.cx))
@@ -7068,10 +7075,10 @@ export function PixelOutdoorWorld({
                     />
                     {renderOutdoorTag({
                       id: 'marketZoo',
-                      cx: 604,
-                      y: 208,
+                      cx: 608,
+                      y: 222,
                       text: !zooLock.unlocked
-                        ? '404动物园 · 未解锁'
+                        ? '404动物园·锁'
                         : zooCleared
                           ? '404星海动物园'
                           : '404午夜动物园',

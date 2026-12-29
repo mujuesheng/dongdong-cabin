@@ -2590,7 +2590,7 @@ export function FurryWhackMoleModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素疾风打地鼠"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2610,12 +2610,12 @@ export function FurryWhackMoleModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Header Bar */}
-        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-4">
+        <div className="px-modal-head flex-nowrap gap-1.5 px-2.5 py-2 [@media(max-height:480px)]:py-1 sm:gap-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8" />
+            <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-6 !w-6 shrink-0 sm:!h-8 sm:!w-8 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6" />
             <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-amber-200 sm:text-base">
               福瑞像素疾风打地鼠
             </h2>
@@ -2681,7 +2681,7 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* 3 Progressive Modes Selector Bar */}
-        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 sm:gap-1.5 sm:px-2.5 sm:py-1.5">
+        <div className="grid shrink-0 grid-cols-3 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 sm:gap-1.5 sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:py-1">
           {MODE_ORDER.map((modeId) => {
             const m = MODE_CONFIGS[modeId];
             const active = hud.mode === modeId;
@@ -2690,7 +2690,7 @@ export function FurryWhackMoleModal({
                 key={modeId}
                 type="button"
                 onClick={() => selectMode(modeId)}
-                className={`flex items-center justify-between border-2 px-1.5 py-1 text-left transition sm:px-2 ${
+                className={`flex items-center justify-between border-2 px-1.5 py-1 [@media(max-height:480px)]:py-0.5 text-left transition sm:px-2 ${
                   active
                     ? 'border-amber-400 bg-amber-950/75 text-white'
                     : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-slate-300 hover:border-slate-400'
@@ -2701,7 +2701,7 @@ export function FurryWhackMoleModal({
                     <PixelUiIcon name={m.icon} size={13} />
                     <span className="truncate">{m.name}</span>
                   </div>
-                  <div className="truncate text-[9px] text-slate-300/90 sm:text-[10px]">
+                  <div className="truncate text-[9px] text-slate-300/90 sm:text-[10px] [@media(max-height:480px)]:hidden">
                     <span className="lg:hidden">{m.shortSubtitle}</span>
                     <span className="hidden lg:inline">{m.subtitle}</span>
                   </div>
@@ -2717,7 +2717,7 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div className="px-arcade-stage relative min-h-[240px] w-full sm:min-h-0">
@@ -2740,15 +2740,15 @@ export function FurryWhackMoleModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2 text-center sm:p-4">
+                <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#0e0c1d]/92 p-2 text-center sm:p-4 [@media(max-height:480px)]:p-2">
                   <div className="my-auto mx-auto flex w-full max-w-md flex-col items-center">
-                  <div className="flex items-center justify-center gap-1.5 sm:flex-col sm:gap-0">
-                    <PixelArcadeCartridgeIcon id="whack" size={32} className="!h-6 !w-6 sm:!h-8 sm:!w-8 sm:mb-1" />
-                    <h3 className="text-base font-black text-amber-200 sm:mt-1 sm:text-xl">
+                  <div className="flex items-center justify-center gap-1.5 sm:flex-col sm:gap-0 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-1.5">
+                    <PixelArcadeCartridgeIcon id="whack" size={32} className="!h-6 !w-6 sm:!h-8 sm:!w-8 sm:mb-1 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6 [@media(max-height:480px)]:mb-0" />
+                    <h3 className="text-base font-black text-amber-200 sm:mt-1 sm:text-xl [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-base">
                       福瑞像素疾风打地鼠
                     </h3>
                   </div>
-                  <p className="mt-0.5 max-w-md text-pretty text-[11px] leading-snug text-slate-200 sm:mt-1 sm:text-xs sm:leading-relaxed">
+                  <p className="mt-0.5 max-w-md text-pretty text-[11px] leading-snug text-slate-200 sm:mt-1 sm:text-xs sm:leading-relaxed [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[11px] [@media(max-height:480px)]:leading-snug">
                     当前模式：
                     <strong className="text-amber-300">
                       <span className="sm:hidden">{currentModeCfg.name} · {currentModeCfg.shortSubtitle}</span>
@@ -2764,8 +2764,8 @@ export function FurryWhackMoleModal({
                     </span>
                     <span className="whitespace-nowrap">极速出锤！</span>
                   </p>
-                  <div className="mt-1.5 grid w-full max-w-md grid-cols-1 gap-0.5 text-[10px] sm:mt-3 sm:gap-1 lg:grid-cols-3 lg:gap-2">
-                    <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5">
+                  <div className="mt-1.5 grid w-full max-w-md grid-cols-1 gap-0.5 text-[10px] sm:mt-3 sm:gap-1 lg:grid-cols-3 lg:gap-2 [@media(max-height:480px)]:mt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-3 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
+                    <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-amber-200">
                         <PixelUiIcon name="paw" size={11} />
                         <span className="whitespace-nowrap">宝藏狐</span>
@@ -2778,14 +2778,14 @@ export function FurryWhackMoleModal({
                         <PixelUiIcon name="honey" size={11} />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5">
+                    <div className="flex items-center justify-between gap-2 border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-sky-200">
                         <PixelUiIcon name="clock" size={11} />
                         <span>发条时钟兔</span>
                       </div>
                       <div className="whitespace-nowrap text-slate-300">延长 +4 秒时间</div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5">
+                    <div className="flex items-center justify-between gap-2 border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-rose-200">
                         <PixelUiIcon name="warning" size={11} />
                         <span>避开炸弹哥布林</span>
@@ -2796,7 +2796,7 @@ export function FurryWhackMoleModal({
                   <button
                     type="button"
                     onClick={() => startRound()}
-                    className="px-btn px-btn-accent mt-2 px-5 py-1.5 text-xs sm:mt-4 sm:px-6 sm:py-2 sm:text-sm"
+                    className="px-btn px-btn-accent mt-2 px-5 py-1.5 text-xs sm:mt-4 sm:px-6 sm:py-2 sm:text-sm [@media(max-height:480px)]:mt-2 [@media(max-height:480px)]:px-5 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-xs"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>
@@ -2942,7 +2942,7 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="flex w-full max-w-[580px] shrink-0 flex-col gap-0.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] sm:flex-row sm:items-center sm:justify-between [[data-px-fullscreen=true]_&]:max-w-[780px]">
+            <div className="flex w-full max-w-[580px] shrink-0 flex-col gap-0.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] sm:flex-row sm:items-center sm:justify-between [[data-px-fullscreen=true]_&]:max-w-[780px]">
               <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-amber-200 sm:truncate">
                 <PixelUiIcon name={currentModeCfg.icon} size={13} className="shrink-0" />
                 <span className="sm:truncate">{hud.lastCallout}</span>
@@ -3098,7 +3098,7 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Footer Hint Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)] [@media(max-height:480px)]:hidden">
           <span>
             操作：
             <strong className="hidden text-slate-200 md:inline [@media(pointer:coarse)]:hidden">

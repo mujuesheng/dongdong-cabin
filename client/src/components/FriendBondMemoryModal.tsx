@@ -1406,7 +1406,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         </div>
 
         {/* ==================== Scroll-Safe Editorial Warm-Cream Journal Body ==================== */}
-        <div className="editorial-surface min-h-0 flex-1 overflow-y-auto bg-[#f8f3e8] p-2.5 text-[#1f1b16] sm:p-3 group-data-[px-fullscreen=true]/modal:flex group-data-[px-fullscreen=true]/modal:flex-col group-data-[px-fullscreen=true]/modal:justify-center group-data-[px-fullscreen=true]/modal:p-5">
+        <div className="editorial-surface relative z-0 min-h-0 flex-1 overflow-y-auto bg-[#f8f3e8] p-2.5 text-[#1f1b16] sm:p-3 group-data-[px-fullscreen=true]/modal:flex group-data-[px-fullscreen=true]/modal:flex-col group-data-[px-fullscreen=true]/modal:justify-center group-data-[px-fullscreen=true]/modal:p-5">
           <div className="mx-auto flex w-full flex-col gap-2 group-data-[px-fullscreen=true]/modal:max-w-4xl group-data-[px-fullscreen=true]/modal:gap-3">
             {/* Compact Bond Tier Progress, Favorite Dish Wishlist & Chapter Stepper Strip */}
             <div className="flex flex-col gap-1.5 border border-[#dfd6c5] bg-[#fffdf8] px-3 py-2">
@@ -1767,7 +1767,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         </div>
 
         {/* ==================== Compact Editorial Footer Bar ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 text-[11px] font-medium text-[#5c5346] sm:px-4">
+        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-3 py-2 text-[11px] font-medium text-[#5c5346] shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-4">
           <span className="inline-flex items-center gap-1">
             <PixelUiIcon name="sparkle" size={12} />
             <span>

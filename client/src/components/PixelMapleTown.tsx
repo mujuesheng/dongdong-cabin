@@ -1309,6 +1309,7 @@ export function PixelMapleTown({
     const onEscapeCapture = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (isEditableElement(e.target as HTMLElement | null)) return;
       if (document.documentElement.dataset.titleScreenOpen === 'true' || hasOtherExternalDialog()) {
         keysRef.current.clear();
@@ -1317,6 +1318,20 @@ export function PixelMapleTown({
       const fsModal = document.querySelector<HTMLElement>(
         '[data-maple-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
       );
+      if (e.repeat) {
+        if (
+          fsModal ||
+          cameoResultRef.current ||
+          activePanelRef.current ||
+          emoteBarOpenRef.current ||
+          playerActionRef.current
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+        }
+        return;
+      }
       if (fsModal) {
         e.preventDefault();
         e.stopPropagation();

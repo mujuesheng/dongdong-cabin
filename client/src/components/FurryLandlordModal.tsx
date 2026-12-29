@@ -1337,7 +1337,7 @@ function PlayingCardView({
   if (mini) {
     return (
       <div
-        className={`relative flex flex-col items-center justify-center border-2 border-[#2a170b] bg-gradient-to-b from-[#fffdf7] to-[#f4ebd9] shadow-[2px_2px_0_0_rgba(20,10,4,0.55)] select-none ${
+        className={`relative flex flex-col items-center justify-center border-2 border-[#2a170b] bg-gradient-to-b from-[#fffdf7] to-[#f4ebd9] shadow-[2px_2px_0_0_rgba(20,10,4,0.55)] select-none [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-6 ${
           isJoker
             ? 'h-11 w-8 px-0.5'
             : 'h-11 w-8'
@@ -1346,17 +1346,17 @@ function PlayingCardView({
       >
         {isJoker ? (
           <>
-            <span className={`text-[10px] font-black leading-none ${colorClass}`}>
+            <span className={`text-[10px] [@media(max-height:480px)]:text-[9px] font-black leading-none ${colorClass}`}>
               {card.rank === 17 ? '大' : '小'}
             </span>
             <PixelUiIcon name={card.rank === 17 ? 'crown' : 'star'} size={11} />
           </>
         ) : (
           <>
-            <span className={`text-[11px] font-black leading-none ${colorClass}`}>
+            <span className={`text-[11px] [@media(max-height:480px)]:text-[9px] font-black leading-none ${colorClass}`}>
               {card.label}
             </span>
-            <span className={`text-[11px] leading-none ${colorClass}`}>{card.suit}</span>
+            <span className={`text-[11px] [@media(max-height:480px)]:text-[9px] leading-none ${colorClass}`}>{card.suit}</span>
           </>
         )}
       </div>
@@ -1366,26 +1366,26 @@ function PlayingCardView({
   if (compact) {
     return (
       <div
-        className={`relative flex flex-col justify-between border-2 border-[#2a170b] bg-gradient-to-b from-[#fffef9] to-[#f3ead6] p-1 shadow-[3px_3px_0_0_rgba(16,8,4,0.5)] select-none ${
+        className={`relative flex flex-col justify-between border-2 border-[#2a170b] bg-gradient-to-b from-[#fffef9] to-[#f3ead6] p-1 [@media(max-height:480px)]:h-[48px] [@media(max-height:480px)]:w-[36px] [@media(max-height:480px)]:p-0.5 shadow-[3px_3px_0_0_rgba(16,8,4,0.5)] select-none ${
           isJoker ? 'h-[72px] w-[50px]' : 'h-[72px] w-[50px]'
         }`}
         style={style}
       >
         <div className={`flex flex-col items-center self-start leading-none ${colorClass}`}>
           {isJoker ? (
-            <span className="text-[10px] font-black tracking-tighter">
+            <span className="text-[10px] [@media(max-height:480px)]:text-[8px] font-black tracking-tighter">
               {card.rank === 17 ? '大王' : '小王'}
             </span>
           ) : (
             <>
-              <span className="text-xs font-black">{card.label}</span>
-              <span className="text-[11px]">{card.suit}</span>
+              <span className="text-xs [@media(max-height:480px)]:text-[10px] font-black">{card.label}</span>
+              <span className="text-[11px] [@media(max-height:480px)]:text-[9px]">{card.suit}</span>
             </>
           )}
         </div>
-        <div className={`self-center text-xl leading-none ${colorClass}`}>
+        <div className={`self-center text-xl [@media(max-height:480px)]:text-sm leading-none ${colorClass}`}>
           {isJoker ? (
-            <PixelUiIcon name={card.rank === 17 ? 'crown' : 'star'} size={18} />
+            <PixelUiIcon name={card.rank === 17 ? 'crown' : 'star'} size={18} className="[@media(max-height:480px)]:!h-3.5 [@media(max-height:480px)]:!w-3.5" />
           ) : (
             card.suit
           )}
@@ -1415,9 +1415,9 @@ function PlayingCardView({
         }
       }}
       style={style}
-      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1 sm:p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] [@media(max-height:480px)]:h-[86px] [@media(max-height:480px)]:w-[60px] ${
+      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between overflow-hidden border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1 sm:p-1.5 [@media(max-height:480px)]:p-0.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] [@media(max-height:480px)]:h-[86px] [@media(max-height:480px)]:w-[60px] ${
         selected
-          ? '-translate-y-[14px] border-amber-400 shadow-[4px_6px_0_0_rgba(20,10,4,0.7),0_0_0_2px_rgba(251,191,36,0.95)]'
+          ? '-translate-y-[14px] [@media(max-height:480px)]:-translate-y-[10px] border-amber-400 shadow-[4px_6px_0_0_rgba(20,10,4,0.7),0_0_0_2px_rgba(251,191,36,0.95)]'
           : highlighted
             ? '-translate-y-[5px] border-emerald-400 shadow-[4px_4px_0_0_rgba(16,8,4,0.65)]'
             : 'border-[#2a170b] shadow-[3px_4px_0_0_rgba(16,8,4,0.6)] hover:-translate-y-[4px]'
@@ -1439,8 +1439,8 @@ function PlayingCardView({
           </div>
         ) : (
           <>
-            <span className="text-xs font-black tracking-tight sm:text-base">{card.label}</span>
-            <span className="text-[11px] sm:text-sm">{card.suit}</span>
+            <span className="text-xs font-black tracking-tight sm:text-base [@media(max-height:480px)]:text-xs">{card.label}</span>
+            <span className="text-[11px] sm:text-sm [@media(max-height:480px)]:text-[10px]">{card.suit}</span>
           </>
         )}
       </div>
@@ -1459,14 +1459,14 @@ function PlayingCardView({
             </div>
           )
         ) : (
-          <span className={`text-xl leading-none opacity-90 sm:text-2xl ${colorClass}`}>{card.suit}</span>
+          <span className={`text-xl leading-none opacity-90 sm:text-2xl [@media(max-height:480px)]:text-base ${colorClass}`}>{card.suit}</span>
         )}
       </div>
 
       {/* Bottom-Right Tiny Corner */}
       {!isJoker && (
         <div
-          className={`self-end rotate-180 text-[10px] font-bold leading-none opacity-65 ${colorClass}`}
+          className={`self-end rotate-180 text-[10px] font-bold leading-none opacity-65 [@media(max-height:480px)]:hidden ${colorClass}`}
         >
           {card.label}
           {card.suit}
@@ -1483,22 +1483,22 @@ function PlayingCardView({
 
 function CardBackMini({ count }: { count: number }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <div className="relative flex h-11 w-8 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 via-red-800 to-amber-900 shadow-[2px_2px_0_0_rgba(16,8,4,0.65)]">
-        <div className="flex h-8 w-5 items-center justify-center border border-amber-200/50 bg-red-950/50">
-          <PixelUiIcon name="paw" size={12} />
+    <div className="flex items-center gap-1.5 shrink-0">
+      <div className="relative flex h-11 w-8 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-5 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 via-red-800 to-amber-900 shadow-[2px_2px_0_0_rgba(16,8,4,0.65)]">
+        <div className="flex h-8 w-5 [@media(max-height:480px)]:h-5 [@media(max-height:480px)]:w-3.5 items-center justify-center border border-amber-200/50 bg-red-950/50">
+          <PixelUiIcon name="paw" size={12} className="[@media(max-height:480px)]:!h-2.5 [@media(max-height:480px)]:!w-2.5" />
         </div>
       </div>
       <div className="flex flex-col">
         <span
-          className={`text-sm font-black leading-none ${
+          className={`text-sm [@media(max-height:480px)]:text-xs font-black leading-none whitespace-nowrap ${
             count <= 2 ? 'text-rose-300' : 'text-amber-100'
           }`}
         >
           {count} 张
         </span>
         {count <= 2 && count > 0 && (
-          <span className="mt-0.5 border border-[#2a170b] bg-rose-600 px-1 py-0.5 text-[10px] font-black text-white">
+          <span className="mt-0.5 border border-[#2a170b] bg-rose-600 px-1 py-0.5 text-[10px] font-black text-white whitespace-nowrap">
             {count === 1 ? '报单!' : '报双!'}
           </span>
         )}
@@ -1713,6 +1713,9 @@ export function FurryLandlordModal({
   const [handContainerWidth, setHandContainerWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? Math.min(640, Math.max(260, window.innerWidth - 46)) : 640
   );
+  const [isShortLandscape, setIsShortLandscape] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerHeight <= 480 && window.innerWidth >= 640 : false
+  );
   const activeMatchRef = useRef<{
     phase: GamePhase;
     landlordSeat: SeatIndex | null;
@@ -1895,14 +1898,20 @@ export function FurryLandlordModal({
     const measure = () => {
       const w = el.clientWidth;
       if (w > 160) setHandContainerWidth(w);
+      if (typeof window !== 'undefined') {
+        setIsShortLandscape(window.innerHeight <= 480 && window.innerWidth >= 640);
+      }
     };
     measure();
+    window.addEventListener('resize', measure);
     if (typeof ResizeObserver !== 'undefined') {
       const obs = new ResizeObserver(measure);
       obs.observe(el);
-      return () => obs.disconnect();
+      return () => {
+        obs.disconnect();
+        window.removeEventListener('resize', measure);
+      };
     }
-    window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [open, phase]);
 
@@ -2775,8 +2784,8 @@ export function FurryLandlordModal({
 
   // Dynamic card sizing + negative overlap so all 17-20 cards fit cleanly inside the table with ZERO horizontal scrollbar
   const isNarrowHand = handContainerWidth < 440;
-  const handCardWidth = handContainerWidth >= 820 ? 74 : isNarrowHand ? 46 : 58;
-  const handCardHeight = handContainerWidth >= 820 ? 110 : isNarrowHand ? 82 : 94;
+  const handCardWidth = isShortLandscape ? 50 : handContainerWidth >= 820 ? 74 : isNarrowHand ? 46 : 58;
+  const handCardHeight = isShortLandscape ? 72 : handContainerWidth >= 820 ? 110 : isNarrowHand ? 82 : 94;
   const cardOverlapPx = (() => {
     const n = playerHand.length;
     if (n <= 1) return 0;
@@ -2799,7 +2808,7 @@ export function FurryLandlordModal({
       aria-modal="true"
       aria-label="福瑞斗地主"
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.button === 0 &&
@@ -2861,7 +2870,7 @@ export function FurryLandlordModal({
 
       <div
         ref={modalRef}
-        className={`px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl text-amber-50 ${
+        className={`px-modal h-[min(95dvh,760px)] max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-5xl text-amber-50 ${
           tableShaking ? 'landlord-table-shake' : ''
         }`}
       >
@@ -2869,9 +2878,9 @@ export function FurryLandlordModal({
         {/* =================================================================== */}
         {/* HEADER BAR                                                          */}
         {/* =================================================================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 sm:gap-1.5 sm:px-3">
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-1 px-2.5 py-1.5 [@media(max-height:480px)]:py-0.5 sm:gap-1.5 sm:px-3">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelArcadeCartridgeIcon id="landlord" size={24} className="!h-7 !w-7 shrink-0" />
+            <PixelArcadeCartridgeIcon id="landlord" size={24} className="!h-7 !w-7 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
               福瑞欢乐斗地主
             </h2>
@@ -2885,7 +2894,7 @@ export function FurryLandlordModal({
           <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap sm:gap-1.5">
             {/* Live Stake & Multiplier HUD */}
             {phase !== 'lobby' && (
-              <div className="px-plate hidden shrink-0 py-0.5 text-xs lg:inline-flex">
+              <div className="px-plate hidden shrink-0 py-0.5 text-xs lg:inline-flex [@media(max-height:480px)_and_(min-width:640px)]:inline-flex">
                 <span className="inline-flex items-center gap-0.5 text-amber-200">
                   <span>底分 {arena.baseStake}</span>
                   <PixelUiIcon name="honey" size={11} />
@@ -3032,17 +3041,17 @@ export function FurryLandlordModal({
         {/* MAIN BODY: LOBBY OR ACTIVE CARD TABLE                               */}
         {/* =================================================================== */}
         {phase === 'lobby' ? (
-          <div className="relative flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1f5c45_0%,#0e3326_55%,#071e16_100%)] p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-6">
-            <div className="mx-auto flex h-full flex-col justify-between gap-2 [[data-px-fullscreen=true]_&]:max-w-5xl">
+          <div className="relative flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1f5c45_0%,#0e3326_55%,#071e16_100%)] p-2.5 sm:p-3 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-6">
+            <div className="mx-auto flex h-full flex-col justify-between gap-2 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:max-w-5xl">
             {/* Welcome Banner */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3 py-1.5 max-sm:px-2.5 max-sm:py-1 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3 py-1.5 max-sm:px-2.5 max-sm:py-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
               <div className="flex items-center gap-2.5 max-sm:gap-2">
-                <PixelArcadeCartridgeIcon id="landlord" size={28} className="!h-9 !w-9 max-sm:!h-7 max-sm:!w-7 sm:!h-10 sm:!w-10 shrink-0" />
+                <PixelArcadeCartridgeIcon id="landlord" size={28} className="!h-9 !w-9 max-sm:!h-7 max-sm:!w-7 sm:!h-10 sm:!w-10 [@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6 shrink-0" />
                 <div>
                   <div className="text-xs font-black text-amber-100 sm:text-sm">
                     欢迎来到{EDITION.isPureGame ? '福瑞小镇' : '东东'}福瑞棋牌茶馆，{character.nickname || '旅人'}！
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-200/85 max-sm:hidden">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-200/85 max-sm:hidden [@media(max-height:480px)]:hidden">
                     <span>你的两位牌友</span>
                     <span className="inline-flex items-center gap-1 font-bold text-amber-200">
                       <StorySpeakerPortrait speakerId="chiwei" speakerName="算盘狐·小九" size="xs" tone="amber" />
@@ -3086,7 +3095,7 @@ export function FurryLandlordModal({
             </div>
 
             {/* 3 Progressive Difficulty Arena Cards */}
-            <div className="grid grid-cols-1 gap-2 max-sm:gap-1.5 sm:grid-cols-3 sm:gap-2.5">
+            <div className="grid grid-cols-1 gap-2 max-sm:gap-1.5 sm:grid-cols-3 sm:gap-2.5 [@media(max-height:480px)]:gap-1.5">
               {ARENA_CONFIGS.map((item) => {
                 const isSelected = arenaId === item.id;
                 return (
@@ -3097,7 +3106,7 @@ export function FurryLandlordModal({
                       soundEngine.playClick();
                       setArenaId(item.id);
                     }}
-                    className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b p-2.5 max-sm:p-2 sm:p-3 [[data-px-fullscreen=true]_&]:p-4 text-left transition-all duration-150 ${
+                    className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b p-2.5 max-sm:p-2 sm:p-3 [@media(max-height:480px)]:p-2 [[data-px-fullscreen=true]_&]:p-4 text-left transition-all duration-150 ${
                       item.accentBg
                     } ${
                       isSelected
@@ -3108,7 +3117,7 @@ export function FurryLandlordModal({
                     <div>
                       <div className="flex items-start justify-between gap-1.5 max-sm:items-center">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex h-9 w-9 max-sm:h-8 max-sm:w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#103128] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                          <span className="flex h-9 w-9 max-sm:h-8 max-sm:w-8 sm:h-10 sm:w-10 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#103128] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                             <PixelUiIcon
                               name={
                                 item.id === 'champion'
@@ -3118,7 +3127,7 @@ export function FurryLandlordModal({
                                     : 'star'
                               }
                               size={22}
-                              className="max-sm:h-[18px] max-sm:w-[18px]"
+                              className="max-sm:h-[18px] max-sm:w-[18px] [@media(max-height:480px)]:h-[16px] [@media(max-height:480px)]:w-[16px]"
                             />
                           </span>
                           <div className="min-w-0 sm:hidden">
@@ -3155,20 +3164,20 @@ export function FurryLandlordModal({
                         </div>
                       </div>
 
-                      <h3 className="mt-2 hidden text-base font-black text-white sm:block">{item.name}</h3>
-                      <p className="hidden text-[11px] font-bold text-amber-200/85 sm:block">{item.subtitle}</p>
+                      <h3 className="mt-2 hidden text-base font-black text-white sm:block [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:text-sm [@media(max-height:480px)]:leading-tight">{item.name}</h3>
+                      <p className="hidden text-[11px] font-bold text-amber-200/85 sm:block [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight">{item.subtitle}</p>
 
-                      <div className="mt-1.5 max-sm:mt-1 inline-flex items-center gap-1 border border-amber-300/40 bg-black/35 px-2 py-0.5 text-[10px] font-bold text-amber-100">
+                      <div className="mt-1.5 max-sm:mt-1 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:py-0 inline-flex items-center gap-1 border border-amber-300/40 bg-black/35 px-2 py-0.5 text-[10px] font-bold text-amber-100">
                         <Sparkles className="h-3 w-3 shrink-0 text-amber-300" />
                         <span className="truncate">{item.badgeText}</span>
                       </div>
 
-                      <p className="mt-1.5 max-sm:mt-1 text-[11px] leading-snug text-amber-50/80 line-clamp-1 sm:line-clamp-2 md:line-clamp-3">
+                      <p className="mt-1.5 max-sm:mt-1 [@media(max-height:480px)]:mt-1 text-[11px] [@media(max-height:480px)]:text-[10px] leading-snug text-amber-50/80 line-clamp-1 sm:line-clamp-2 md:line-clamp-3 [@media(max-height:480px)]:line-clamp-1">
                         {item.aiDesc}
                       </p>
                     </div>
 
-                    <div className="mt-2.5 hidden flex-wrap items-center justify-between gap-1 border-t border-white/15 pt-2 sm:flex">
+                    <div className="mt-2.5 [@media(max-height:480px)]:mt-1.5 hidden flex-wrap items-center justify-between gap-1 border-t border-white/15 pt-2 [@media(max-height:480px)]:pt-1 sm:flex">
                       <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-200/75">
                         <span>最高可赢 {item.baseStake * 3 * 4 * 2}+</span>
                         <PixelUiIcon name="honey" size={10} />
@@ -3193,7 +3202,7 @@ export function FurryLandlordModal({
               <button
                 type="button"
                 onClick={() => startNewMatch(arenaId)}
-                className="stardew-btn flex items-center gap-2.5 px-7 py-2 text-base font-black tracking-wide sm:text-lg"
+                className="stardew-btn flex items-center gap-2.5 px-7 py-2 text-base font-black tracking-wide sm:text-lg [@media(max-height:480px)]:px-5 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-sm"
               >
                 <PixelUiIcon
                   name={arena.id === 'champion' ? 'crown' : arena.id === 'parlor' ? 'trophy' : 'star'}
@@ -3206,7 +3215,7 @@ export function FurryLandlordModal({
                   Space
                 </kbd>
               </button>
-              <p className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/75">
+              <p className="inline-flex items-center gap-1.5 text-[11px] [@media(max-height:480px)]:text-[10px] text-emerald-200/75">
                 <PixelUiIcon name="sparkle" size={12} />
                 <span>
                   {coins < arena.baseStake ? (
@@ -3231,7 +3240,7 @@ export function FurryLandlordModal({
           /* ACTIVE FELT CARD TABLE                                            */
           /* ================================================================= */
           <div
-            className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto sm:overflow-hidden [@media(max-height:540px)]:overflow-y-auto bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
+            className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto sm:overflow-hidden [@media(max-height:540px)]:overflow-y-auto bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
             onContextMenu={(e) => {
               e.preventDefault();
               if (phase === 'playing' && selectedIds.size > 0) {
@@ -3249,7 +3258,7 @@ export function FurryLandlordModal({
             {/* --------------------------------------------------------------- */}
             {/* COMPACT <LG TELEMETRY BAR (BASE STAKE / BID / MULTIPLIER / COIN) */}
             {/* --------------------------------------------------------------- */}
-            <div className="relative z-10 mb-1 flex items-center justify-center lg:hidden">
+            <div className="relative z-10 mb-1 flex items-center justify-center lg:hidden [@media(max-height:480px)_and_(min-width:640px)]:hidden">
               <div className="px-plate no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto px-2 py-0.5 text-[11px] font-bold whitespace-nowrap">
                 <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-200">
                   <span>底分 {arena.baseStake}</span>
@@ -3298,9 +3307,9 @@ export function FurryLandlordModal({
                     ) : (
                       <div
                         key={idx}
-                        className="flex h-11 w-8 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 to-amber-900 shadow-[2px_2px_0_0_rgba(12,6,4,0.6)]"
+                        className="flex h-11 w-8 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-6 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 to-amber-900 shadow-[2px_2px_0_0_rgba(12,6,4,0.6)]"
                       >
-                        <PixelUiIcon name="paw" size={14} />
+                        <PixelUiIcon name="paw" size={14} className="[@media(max-height:480px)]:!h-3 [@media(max-height:480px)]:!w-3" />
                       </div>
                     )
                   )}
@@ -3325,11 +3334,11 @@ export function FurryLandlordModal({
             {/* --------------------------------------------------------------- */}
             {/* MIDDLE ROW: LEFT AI · CENTER TRICK ARENA · RIGHT AI             */}
             {/* --------------------------------------------------------------- */}
-            <div className="relative z-10 my-1 grid flex-1 grid-cols-2 sm:grid-cols-12 items-start sm:items-center gap-2 min-h-0">
+            <div className="relative z-10 my-1 [@media(max-height:480px)]:my-0.5 grid flex-1 grid-cols-2 sm:grid-cols-12 items-start sm:items-center gap-2 [@media(max-height:480px)]:gap-1.5 min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden">
               {/* LEFT AI: Seat 2 (算盘狐·小九) */}
               <div className="col-span-1 min-w-0 flex flex-col items-start gap-2 sm:col-span-3">
                 <div
-                  className={`relative flex w-full max-w-[220px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 px-2 py-1.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
+                  className={`relative flex w-full max-w-[220px] flex-col gap-1.5 [@media(max-height:480px)]:gap-1 border-2 bg-[#0a221a]/90 px-2 py-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 2 && phase !== 'settled'
                       ? 'border-amber-400 shadow-[4px_4px_0_0_#2a170b]'
                       : 'border-[var(--px-ink)]'
@@ -3337,7 +3346,13 @@ export function FurryLandlordModal({
                 >
                   <div className="flex items-center gap-1.5">
                     <div className="relative shrink-0">
-                      <StorySpeakerPortrait speakerId="chiwei" speakerName={seatMetas[2].name} size="xs" tone="amber" />
+                      <StorySpeakerPortrait
+                        speakerId="chiwei"
+                        speakerName={seatMetas[2].name}
+                        size="xs"
+                        tone="amber"
+                        className="[@media(max-height:480px)]:!h-7 [@media(max-height:480px)]:!w-7"
+                      />
                       {landlordSeat !== null && (
                         <span
                           className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] ${
@@ -3371,30 +3386,32 @@ export function FurryLandlordModal({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <CardBackMini count={hands[2].length} />
-                  </div>
+                  <div className="flex flex-col gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)_and_(min-width:640px)]:items-center [@media(max-height:480px)_and_(min-width:640px)]:justify-between">
+                    <div className="flex items-center justify-between shrink-0">
+                      <CardBackMini count={hands[2].length} />
+                    </div>
 
-                  <div className="flex min-h-[26px] items-center">
-                    {currentTurn === 2 && phase !== 'settled' ? (
-                      <div className="inline-flex w-full items-center justify-center border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                        思考中...
-                      </div>
-                    ) : seatBubbles[2] ? (
-                      <div className="w-full truncate border-2 border-[var(--px-ink)] bg-amber-100 px-2 py-0.5 text-[11px] font-black text-[#3d2210] shadow-[2px_2px_0_0_#2a170b]">
-                        {seatBubbles[2]}
-                      </div>
-                    ) : null}
+                    <div className="flex min-h-[26px] [@media(max-height:480px)]:min-h-[20px] min-w-0 items-center">
+                      {currentTurn === 2 && phase !== 'settled' ? (
+                        <div className="inline-flex w-full items-center justify-center border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+                          思考中...
+                        </div>
+                      ) : seatBubbles[2] ? (
+                        <div className="w-full truncate border-2 border-[var(--px-ink)] bg-amber-100 px-2 py-0.5 text-[11px] font-black text-[#3d2210] shadow-[2px_2px_0_0_#2a170b]">
+                          {seatBubbles[2]}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* CENTER PLAYED CARDS ZONE */}
-              <div className="col-span-2 order-3 flex min-h-[126px] flex-col items-center justify-center gap-1.5 sm:order-none sm:col-span-6">
+              <div className="col-span-2 order-3 flex min-h-[126px] [@media(max-height:480px)]:min-h-0 flex-col items-center justify-center gap-1.5 [@media(max-height:480px)]:gap-1 sm:order-none sm:col-span-6">
                 {/* Left & Right AI's Played Cards Row */}
-                <div className="flex w-full items-center justify-between gap-2 px-1">
+                <div className={`flex w-full items-center justify-between gap-2 px-1 ${phase === 'bidding' ? '[@media(max-height:480px)]:hidden' : ''}`}>
                   {/* Seat 2 (Left) Play */}
-                  <div className="flex min-h-[74px] flex-1 items-center justify-start">
+                  <div className="flex min-h-[74px] [@media(max-height:480px)]:min-h-[48px] flex-1 items-center justify-start">
                     {tablePlays[2] === 'pass' ? (
                       <span className="border-2 border-[var(--px-ink)] bg-[#0c1d17]/90 px-3 py-1 text-xs font-black text-amber-100/80">
                         不出
@@ -3414,7 +3431,7 @@ export function FurryLandlordModal({
                   </div>
 
                   {/* Seat 1 (Right) Play */}
-                  <div className="flex min-h-[74px] flex-1 items-center justify-end">
+                  <div className="flex min-h-[74px] [@media(max-height:480px)]:min-h-[48px] flex-1 items-center justify-end">
                     {tablePlays[1] === 'pass' ? (
                       <span className="border-2 border-[var(--px-ink)] bg-[#0c1d17]/90 px-3 py-1 text-xs font-black text-amber-100/80">
                         不出
@@ -3435,9 +3452,9 @@ export function FurryLandlordModal({
                 </div>
 
                 {/* Player's Last Played Cards (Bottom Center) */}
-                <div className="flex min-h-[76px] w-full items-center justify-center">
+                <div className="flex min-h-[76px] [@media(max-height:480px)]:min-h-[44px] w-full items-center justify-center">
                   {phase === 'bidding' ? (
-                    <div className="border-2 border-amber-400/70 bg-[#0b231b]/92 px-4 py-1.5 text-center shadow-[3px_3px_0_0_#1a0f08]">
+                    <div className="border-2 border-amber-400/70 bg-[#0b231b]/92 px-4 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 text-center shadow-[3px_3px_0_0_#1a0f08]">
                       <div className="inline-flex items-center gap-1 text-xs font-black text-amber-200">
                         <PixelUiIcon name="crown" size={12} />
                         <span>叫地主阶段 · 当前最高分：{highestBid} 分</span>
@@ -3474,7 +3491,7 @@ export function FurryLandlordModal({
               {/* RIGHT AI: Seat 1 (豪爽棕熊·大壮) */}
               <div className="col-span-1 min-w-0 flex flex-col items-end gap-2 sm:col-span-3">
                 <div
-                  className={`relative flex w-full max-w-[220px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 px-2 py-1.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
+                  className={`relative flex w-full max-w-[220px] flex-col gap-1.5 [@media(max-height:480px)]:gap-1 border-2 bg-[#0a221a]/90 px-2 py-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 1 && phase !== 'settled'
                       ? 'border-amber-400 shadow-[4px_4px_0_0_#2a170b]'
                       : 'border-[var(--px-ink)]'
@@ -3482,7 +3499,13 @@ export function FurryLandlordModal({
                 >
                   <div className="flex items-center gap-1.5">
                     <div className="relative shrink-0">
-                      <StorySpeakerPortrait speakerId="bingyan" speakerName={seatMetas[1].name} size="xs" tone="amber" />
+                      <StorySpeakerPortrait
+                        speakerId="bingyan"
+                        speakerName={seatMetas[1].name}
+                        size="xs"
+                        tone="amber"
+                        className="[@media(max-height:480px)]:!h-7 [@media(max-height:480px)]:!w-7"
+                      />
                       {landlordSeat !== null && (
                         <span
                           className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] ${
@@ -3516,20 +3539,22 @@ export function FurryLandlordModal({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <CardBackMini count={hands[1].length} />
-                  </div>
+                  <div className="flex flex-col gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)_and_(min-width:640px)]:items-center [@media(max-height:480px)_and_(min-width:640px)]:justify-between">
+                    <div className="flex items-center justify-between shrink-0">
+                      <CardBackMini count={hands[1].length} />
+                    </div>
 
-                  <div className="flex min-h-[26px] items-center">
-                    {currentTurn === 1 && phase !== 'settled' ? (
-                      <div className="inline-flex w-full items-center justify-center border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                        思考中...
-                      </div>
-                    ) : seatBubbles[1] ? (
-                      <div className="w-full truncate border-2 border-[var(--px-ink)] bg-amber-100 px-2 py-0.5 text-[11px] font-black text-[#3d2210] shadow-[2px_2px_0_0_#2a170b]">
-                        {seatBubbles[1]}
-                      </div>
-                    ) : null}
+                    <div className="flex min-h-[26px] [@media(max-height:480px)]:min-h-[20px] min-w-0 items-center">
+                      {currentTurn === 1 && phase !== 'settled' ? (
+                        <div className="inline-flex w-full items-center justify-center border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+                          思考中...
+                        </div>
+                      ) : seatBubbles[1] ? (
+                        <div className="w-full truncate border-2 border-[var(--px-ink)] bg-amber-100 px-2 py-0.5 text-[11px] font-black text-[#3d2210] shadow-[2px_2px_0_0_#2a170b]">
+                          {seatBubbles[1]}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3538,18 +3563,20 @@ export function FurryLandlordModal({
             {/* --------------------------------------------------------------- */}
             {/* BOTTOM SECTION: CONTROLS + PLAYER INFO + INTERACTIVE HAND       */}
             {/* --------------------------------------------------------------- */}
-            <div className="relative z-20 flex flex-col gap-1.5 pt-0.5">
+            <div className="relative z-20 flex flex-col gap-1.5 [@media(max-height:480px)]:gap-1 pt-0.5">
+              {/* Merged Action Controls Bar + Player Info Strip */}
+              <div className="flex flex-col gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row-reverse [@media(max-height:480px)_and_(min-width:640px)]:items-center [@media(max-height:480px)_and_(min-width:640px)]:justify-between [@media(max-height:480px)_and_(min-width:640px)]:gap-2">
               {/* Action Controls Bar */}
-              <div className="flex min-h-[38px] flex-wrap items-center justify-center gap-2">
+              <div className="flex min-h-[38px] [@media(max-height:480px)]:min-h-[30px] flex-wrap items-center justify-center gap-2 [@media(max-height:480px)]:gap-1.5">
                 {phase === 'bidding' && isPlayerTurn && (
                   <>
                     <button
                       type="button"
                       onClick={() => handleBidAction(0, 0)}
-                      className="px-btn px-4 py-1.5 text-sm"
+                      className="px-btn px-4 py-1.5 text-sm [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs"
                     >
                       <span>不叫</span>
-                      <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
+                      <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)]:hidden">
                         0
                       </kbd>
                     </button>
@@ -3561,7 +3588,7 @@ export function FurryLandlordModal({
                           type="button"
                           disabled={disabled}
                           onClick={() => handleBidAction(0, score)}
-                          className={`px-btn px-4 py-1.5 text-sm ${
+                          className={`px-btn px-4 py-1.5 text-sm [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs ${
                             disabled
                               ? 'cursor-not-allowed opacity-35'
                               : score === 3
@@ -3577,7 +3604,7 @@ export function FurryLandlordModal({
                           ) : (
                             <span>叫 {score} 分</span>
                           )}
-                          <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
+                          <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)]:hidden">
                             {score}
                           </kbd>
                         </button>
@@ -3593,14 +3620,14 @@ export function FurryLandlordModal({
                       type="button"
                       disabled={!canPass}
                       onClick={() => executePass(0)}
-                      className={`px-btn px-3.5 py-1.5 text-sm ${
+                      className={`px-btn px-3.5 py-1.5 text-sm [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs ${
                         canPass
                           ? ''
                           : 'cursor-not-allowed opacity-35'
                       }`}
                     >
                       <span>跳过不出</span>
-                      <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
+                      <kbd className="ml-0.5 hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)]:hidden">
                         P
                       </kbd>
                     </button>
@@ -3609,13 +3636,13 @@ export function FurryLandlordModal({
                     <button
                       type="button"
                       onClick={handleSmartHint}
-                      className={`px-btn px-3.5 py-1.5 text-sm ${
+                      className={`px-btn px-3.5 py-1.5 text-sm [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs ${
                         arena.hintHighlight ? 'px-btn-accent' : ''
                       }`}
                     >
-                      <Lightbulb className="h-4 w-4" />
+                      <Lightbulb className="h-4 w-4 [@media(max-height:480px)]:h-3.5 [@media(max-height:480px)]:w-3.5" />
                       <span>{arena.hintHighlight ? '智能提示' : '提示'}</span>
-                      <kbd className="hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
+                      <kbd className="hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)]:hidden">
                         H
                       </kbd>
                       {playerHintOptions.length > 0 && (
@@ -3633,10 +3660,10 @@ export function FurryLandlordModal({
                           soundEngine.playClick();
                           setSelectedIds(new Set());
                         }}
-                        className="px-btn px-3 py-1.5 text-xs"
+                        className="px-btn px-3 py-1.5 text-xs [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1"
                       >
                         重选
-                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden"> [C]</span>
+                        <span className="hidden md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)]:hidden"> [C]</span>
                       </button>
                     )}
 
@@ -3645,7 +3672,7 @@ export function FurryLandlordModal({
                       type="button"
                       disabled={!selectedEval}
                       onClick={handlePlayerPlayClick}
-                      className={`px-btn px-4 py-1.5 text-sm ${
+                      className={`px-btn px-4 py-1.5 text-sm [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs ${
                         selectedEval
                           ? selectedEval.isBombLike
                             ? 'bg-rose-600 text-white'
@@ -3654,14 +3681,14 @@ export function FurryLandlordModal({
                       }`}
                     >
                       {selectedEval?.isBombLike ? (
-                        <Zap className="h-4 w-4" />
+                        <Zap className="h-4 w-4 [@media(max-height:480px)]:h-3.5 [@media(max-height:480px)]:w-3.5" />
                       ) : (
                         <PixelUiIcon name="play" size={13} />
                       )}
                       <span>
                         {selectedEval ? `出牌 · ${selectedEval.label}` : '出牌'}
                       </span>
-                      <kbd className="hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden">
+                      <kbd className="hidden border border-black/30 bg-black/20 px-1 font-mono text-[10px] md:inline [@media(pointer:coarse)]:hidden [@media(max-height:480px)]:hidden">
                         Space
                       </kbd>
                     </button>
@@ -3669,7 +3696,7 @@ export function FurryLandlordModal({
                 )}
 
                 {phase === 'playing' && !isPlayerTurn && (
-                  <div className="px-plate inline-flex items-center gap-1.5 px-4 py-1 text-xs text-amber-200">
+                  <div className="px-plate inline-flex items-center gap-1.5 px-4 py-1 text-xs text-amber-200 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5">
                     <PixelUiIcon name="clock" size={12} />
                     <span>正在等待 {seatMetas[currentTurn].name} 出牌...</span>
                   </div>
@@ -3677,14 +3704,15 @@ export function FurryLandlordModal({
               </div>
 
               {/* Player Info Strip */}
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between px-1 [@media(max-height:480px)_and_(min-width:640px)]:px-0">
+                <div className="flex shrink-0 items-center gap-2 [@media(max-height:480px)]:gap-2.5">
                   <div className="relative shrink-0">
                     <StorySpeakerPortrait
                       speakerId={resolvePlayerPortraitSpeakerId(character.species)}
                       speakerName={seatMetas[0].name}
                       size="xs"
                       tone="amber"
+                      className="[@media(max-height:480px)]:!h-7 [@media(max-height:480px)]:!w-7"
                     />
                     {landlordSeat !== null && (
                       <span
@@ -3696,13 +3724,13 @@ export function FurryLandlordModal({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-black text-amber-100">
+                  <div className="flex shrink-0 items-center gap-2 [@media(max-height:480px)]:gap-1.5">
+                    <span className="shrink-0 whitespace-nowrap text-sm [@media(max-height:480px)]:max-w-[72px] [@media(max-height:480px)]:truncate [@media(max-height:480px)]:text-xs font-black text-amber-100">
                       {seatMetas[0].name}
                     </span>
                     {landlordSeat !== null && (
                       <span
-                        className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-2 py-0.5 text-[11px] font-black ${
+                        className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 border border-[var(--px-ink)] px-2 py-0.5 text-[11px] font-black ${
                           landlordSeat === 0
                             ? 'bg-amber-500 text-[#3d2210]'
                             : 'bg-emerald-600 text-white'
@@ -3712,14 +3740,14 @@ export function FurryLandlordModal({
                         <span>{landlordSeat === 0 ? '地主 (×2)' : '农民'}</span>
                       </span>
                     )}
-                    <span className="px-plate text-xs text-amber-200">
+                    <span className="px-plate shrink-0 whitespace-nowrap text-xs text-amber-200">
                       手牌 {playerHand.length} 张
                     </span>
                   </div>
                 </div>
 
                 <div
-                  className={`hidden text-[11px] sm:block ${
+                  className={`hidden text-[11px] sm:block [@media(max-height:480px)]:hidden ${
                     selectedIds.size > 0 && !selectedEval
                       ? selectedHandEvals.length === 0
                         ? 'font-bold text-rose-300'
@@ -3747,11 +3775,12 @@ export function FurryLandlordModal({
                     )}
                 </div>
               </div>
+              </div>
 
               {/* Interactive Card Hand Fan (Fits All 17-20 Cards Without Horizontal Scrollbar) */}
               <div
                 ref={handContainerRef}
-                className="flex min-h-[96px] items-end justify-center overflow-x-clip pb-2 pt-3.5 sm:min-h-[124px]"
+                className="flex min-h-[96px] items-end justify-center overflow-x-clip pb-2 pt-3.5 sm:min-h-[124px] [@media(max-height:480px)]:min-h-[86px] [@media(max-height:480px)]:pt-3 [@media(max-height:480px)]:pb-0.5"
               >
                 <div className="flex items-end justify-center px-1 sm:px-2">
                   {playerHand.map((card, idx) => (
@@ -3760,7 +3789,7 @@ export function FurryLandlordModal({
                       card={card}
                       interactive={phase === 'playing'}
                       selected={selectedIds.has(card.id)}
-                      narrowFan={isNarrowHand}
+                      narrowFan={isNarrowHand || isShortLandscape}
                       style={{
                         width: handCardWidth,
                         height: handCardHeight,

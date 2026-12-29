@@ -1169,7 +1169,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-[85] flex items-center justify-center bg-[#18120c]/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"
@@ -1195,7 +1195,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       <div
         ref={modalRef}
         data-esc-substate={pendingJsonImport || confirmSyncRestore ? 'true' : undefined}
-        className="px-modal max-h-[94dvh] w-full max-w-3xl !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* ==================== Warm Oak Header ==================== */}
         <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2 !px-4 !py-2 sm:!px-5">
@@ -1317,7 +1317,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
 
           {/* Scrollable Editorial Body */}
-          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 pb-4 sm:space-y-3.5 sm:p-5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
+          <div className="relative z-0 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 pb-4 sm:space-y-3.5 sm:p-5 [@media(max-height:480px)]:p-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
             {/* Restored Banner */}
             {restoreResult && (
               <div className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]">
@@ -2134,7 +2134,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-3 py-2 text-[11px] text-[#6b6052] shadow-[0_-2px_6px_rgba(31,27,22,0.06)] sm:px-5 sm:py-2.5 sm:text-xs">
+          <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-3 py-2 text-[11px] text-[#6b6052] shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-5 sm:py-2.5 sm:text-xs [@media(max-height:480px)]:py-1.5">
             <span className="leading-snug">
               建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」载入全部进度
             </span>

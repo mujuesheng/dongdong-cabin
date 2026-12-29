@@ -831,9 +831,23 @@ function readLiveFortuneSnapshot(todayKey: string): LiveFortuneSnapshot {
 
     const checkedInToday = parsed.lastFreeDate === todayKey;
     const spunWheelToday = parsed.lastFreeSpinDate === todayKey;
-    const streakDays =
+    const rawStreak =
       typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays)
         ? Math.max(0, Math.floor(parsed.streakDays))
+        : 0;
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = getLocalTodayKey(yesterday);
+    const isStreakActive =
+      checkedInToday ||
+      parsed.lastFreeDate === yesterdayKey ||
+      (typeof parsed.lastFreeDate === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastFreeDate) &&
+        parsed.lastFreeDate > todayKey);
+    const streakDays = checkedInToday
+      ? Math.max(1, rawStreak)
+      : isStreakActive
+        ? rawStreak
         : 0;
 
     const todayLotTitle =

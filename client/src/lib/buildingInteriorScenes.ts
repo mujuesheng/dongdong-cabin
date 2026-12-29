@@ -1747,6 +1747,21 @@ export function claimInteriorNpcDailyGift(
   npcId: string,
   coins: number
 ): { granted: boolean; coinsEarned: number; coinsTotal: number } {
+  const safeNpcId = typeof npcId === 'string' ? npcId.trim() : '';
+  const safeCoins =
+    typeof coins === 'number' && Number.isFinite(coins)
+      ? Math.max(0, Math.floor(coins))
+      : 0;
+  if (
+    !safeNpcId ||
+    safeNpcId === '__proto__' ||
+    safeNpcId === 'constructor' ||
+    safeNpcId === 'prototype' ||
+    safeCoins <= 0
+  ) {
+    return { granted: false, coinsEarned: 0, coinsTotal: getTownHoneyCoins() };
+  }
+
   const today = getTodayStr();
   const claimed: Record<string, boolean> = Object.create(null);
   let prevRaw: string | null = null;
@@ -1778,11 +1793,11 @@ export function claimInteriorNpcDailyGift(
     // start with clean claimed map on parse error
   }
 
-  if (claimed[npcId]) {
+  if (claimed[safeNpcId]) {
     return { granted: false, coinsEarned: 0, coinsTotal: getTownHoneyCoins() };
   }
 
-  claimed[npcId] = true;
+  claimed[safeNpcId] = true;
   let persisted = false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -1800,7 +1815,7 @@ export function claimInteriorNpcDailyGift(
     return { granted: false, coinsEarned: 0, coinsTotal: getTownHoneyCoins() };
   }
 
-  const credit = tryAddTownHoneyCoins(coins, { skipArcadeMultiplier: true });
+  const credit = tryAddTownHoneyCoins(safeCoins, { skipArcadeMultiplier: true });
   if (!credit.ok) {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {

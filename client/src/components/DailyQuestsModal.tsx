@@ -713,7 +713,7 @@ export function DailyQuestsModal({
 
         {/* ==================== Editorial Cream Paper Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden p-3 sm:p-5">
+          <div className="relative z-0 min-h-0 flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden p-3 sm:p-5">
             {/* Calm Reward Confirmation Banner */}
             {toast && (
               <div
@@ -1120,7 +1120,7 @@ export function DailyQuestsModal({
           </div>
 
           {/* ==================== Editorial Footer ==================== */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 text-xs text-[#6b6052] sm:px-5">
+          <div className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-t-2 border-[#c7b79c] bg-[#e9dfca] px-4 py-2 text-xs text-[#6b6052] shadow-[0_-2px_0_rgba(42,23,11,0.08)] sm:px-5">
             <span className="truncate">
               委托进度随小镇活动实时同步 · 次日 00:00 自动刷新
             </span>

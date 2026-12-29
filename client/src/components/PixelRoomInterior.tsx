@@ -1194,6 +1194,12 @@ export function PixelRoomInterior({
       setDialogue(null);
       setActiveModal(null);
       setEmotePickerOpen(false);
+      setMobileMenuOpen(false);
+      setResting(false);
+      clearActiveAction();
+      keysRef.current.clear();
+      clearGamepadDirs();
+      pathQueueRef.current = [];
     };
     window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncBlessing);
@@ -2050,6 +2056,7 @@ export function PixelRoomInterior({
       ).some((el) => !el.closest('[data-room-inline-dialog]') && isElementVisible(el));
 
     const onEscape = (e: KeyboardEvent) => {
+      if (document.fullscreenElement) return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isTitleScreenOpen()) return;
       // Let any higher-level external modal (e.g. WorldMap, Pause, Settings, Kitchen) handle Escape itself
@@ -4135,7 +4142,7 @@ export function PixelRoomInterior({
         )}
 
       {/* ========== DESKTOP SLIM PIXEL TOP-LEFT HUD (>= 768px) ========== */}
-      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] left-[max(0.75rem,var(--safe-left))] z-20 hidden md:inline-flex">
+      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] left-[max(0.75rem,var(--safe-left))] z-20 hidden md:inline-flex [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))] [@media(max-height:460px)]:left-[max(0.5rem,var(--safe-left))]">
         <button
           type="button"
           onClick={() => {
@@ -4196,7 +4203,7 @@ export function PixelRoomInterior({
       </div>
 
       {/* ========== DESKTOP SLIM PIXEL TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] right-[max(0.75rem,var(--safe-right))] z-20 hidden md:inline-flex">
+      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] right-[max(0.75rem,var(--safe-right))] z-20 hidden md:inline-flex [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))] [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))]">
         <button
           type="button"
           onClick={() => {

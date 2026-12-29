@@ -1322,9 +1322,9 @@ export function addDishToPantry(
   opts?: { recordDailyPillar?: boolean },
 ): GameplayLoopState {
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
-  const safeQty = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
+  const safeQty = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
   const st = loadGameplayLoopState();
-  if (!safeId || !getValidRecipeIdSet().has(safeId)) return st;
+  if (!safeId || safeQty <= 0 || !getValidRecipeIdSet().has(safeId)) return st;
   const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
   const prevCount = Object.prototype.hasOwnProperty.call(st.dishPantry, safeId)
     ? st.dishPantry[safeId]

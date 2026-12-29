@@ -2286,9 +2286,11 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               </div>
 
               {/* Speech Bubble */}
-              <div className="relative mt-1.5 border-2 border-amber-400/45 bg-[#22140a] px-2.5 py-1.5 text-[11px] sm:text-xs leading-snug text-amber-100 [@media(max-height:480px)_and_(min-width:640px)]:mt-1 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:line-clamp-1">
-                <span className="font-bold text-amber-300 mr-1">「{opponent.shortName}」</span>
-                <span>{speech}</span>
+              <div className="relative mt-1.5 border-2 border-amber-400/45 bg-[#22140a] px-2.5 py-1.5 text-[11px] sm:text-xs leading-snug text-amber-100 [@media(max-height:480px)_and_(min-width:640px)]:mt-1 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1">
+                <div className="[@media(max-height:480px)_and_(min-width:640px)]:line-clamp-1">
+                  <span className="font-bold text-amber-300 mr-1">「{opponent.shortName}」</span>
+                  <span>{speech}</span>
+                </div>
               </div>
             </div>
 

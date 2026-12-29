@@ -355,8 +355,33 @@ function FpsCounterBadge() {
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (rafId || document.hidden) return;
+      frames = 0;
+      windowStart = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
+      if (!rafId) return;
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    startLoop();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopLoop();
+    };
   }, [visible]);
 
   if (!visible) return null;
@@ -1233,6 +1258,7 @@ export function CabinPage() {
         }
       }
       if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
+        if (document.fullscreenElement) return;
         e.preventDefault();
         setPauseOpen(true);
         return;
@@ -1426,6 +1452,7 @@ export function CabinPage() {
   const handleSaveSlotChanged = (options?: {
     preservePause?: boolean;
     preserveBackup?: boolean;
+    skipBroadcastSlotEvent?: boolean;
   }) => {
     if (isHandlingSaveSlotChangeRef.current) return;
     isHandlingSaveSlotChangeRef.current = true;
@@ -1461,7 +1488,9 @@ export function CabinPage() {
       setZoneLockToast(null);
       setSaveSlotEpoch((n) => n + 1);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('furrytown:save-slot-changed'));
+        if (!options?.skipBroadcastSlotEvent) {
+          window.dispatchEvent(new Event('furrytown:save-slot-changed'));
+        }
         window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
         window.dispatchEvent(
           new CustomEvent('dongdong:season-changed', { detail: loadTownSeason() }),
@@ -1496,9 +1525,18 @@ export function CabinPage() {
         setExplored(loadExplorationProgress());
       }
     };
+    const onExternalSlotChanged = () => {
+      handleSaveSlotChangedRef.current({
+        preservePause: true,
+        preserveBackup: true,
+        skipBroadcastSlotEvent: true,
+      });
+    };
     window.addEventListener('storage', onCrossTabStorage);
+    window.addEventListener('furrytown:save-slot-changed', onExternalSlotChanged);
     return () => {
       window.removeEventListener('storage', onCrossTabStorage);
+      window.removeEventListener('furrytown:save-slot-changed', onExternalSlotChanged);
     };
   }, []);
 
@@ -1805,7 +1843,7 @@ export function CabinPage() {
                 ? '昭盛绒光集团大楼'
                 : '雾岭三层老宅堡垒'
           }
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => recoverToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载剧情副本广场中..." />}>
@@ -1848,7 +1886,7 @@ export function CabinPage() {
       ) : zone === 'coral_island' ? (
         <ErrorBoundary
           label="珊瑚珍珠岛"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() =>
             navigateToZone(getWorldZoneLockInfo('seaside').unlocked ? 'seaside' : 'station')
           }
@@ -1873,7 +1911,7 @@ export function CabinPage() {
       ) : zone === 'zoo_plaza' ? (
         <ErrorBoundary
           label="404 午夜动物园 · 正门广场"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => navigateToZone('market')}
         >
           <Suspense fallback={<LazyModalFallback label="步入 404 午夜动物园正门广场..." />}>
@@ -1926,7 +1964,7 @@ export function CabinPage() {
       ) : zone === 'maple_town' ? (
         <ErrorBoundary
           label="赤枫古镇"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => navigateToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="红叶专列正驶入赤枫古镇..." />}>
@@ -1983,7 +2021,7 @@ export function CabinPage() {
       ) : zone === 'aurora' ? (
         <ErrorBoundary
           label="极光雪松镇"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => navigateToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="北方雪松列车正驶入极光雪松镇..." />}>
@@ -2013,7 +2051,7 @@ export function CabinPage() {
         zone === 'tavern_interior' ? (
         <ErrorBoundary
           label="可漫步建筑内部"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => navigateToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="推门进入室内场景中..." />}>
@@ -2044,7 +2082,7 @@ export function CabinPage() {
       ) : zone === 'seaside' ? (
         <ErrorBoundary
           label="潮汐灯塔海滨镇"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => recoverToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="观光专列正驶向潮汐灯塔海滨镇..." />}>
@@ -2073,7 +2111,7 @@ export function CabinPage() {
       ) : zone === 'arcade' ? (
         <ErrorBoundary
           label={EDITION.isPureGame ? '福瑞像素游艺厅' : '东东像素游艺厅'}
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() => recoverToZone('loft')}
         >
           <Suspense fallback={<LazyModalFallback label={EDITION.isPureGame ? '加载福瑞像素游艺厅中...' : '加载东东像素游艺厅中...'} />}>

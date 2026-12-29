@@ -1138,7 +1138,7 @@ export function HallOfGodsModal({
           </div>
 
           {/* Compact Bottom Ergonomics Bar: Selected Boss + Keyboard Shortcuts + Quick Launch */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 sm:px-4">
+          <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[#C7B79C] bg-[#E9DFCA] px-3 py-1.5 sm:px-4">
             <div className="hidden min-w-0 items-center gap-2 text-[11px] font-medium text-[#5C5346] md:flex [@media(pointer:coarse)]:hidden">
               <PixelUiIcon name="keyboard" size={13} />
               <span className="truncate">

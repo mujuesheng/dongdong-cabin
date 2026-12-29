@@ -369,7 +369,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
       {friendPerk && (
         <div
           title={`专属被动：${friendPerk.perkTitle} | Lv.3: ${friendPerk.lv3Summary} | Lv.5: ${friendPerk.lv5Summary} | 最爱料理：${friendPerk.favoriteDishLabel}`}
-          className={`mt-1 flex items-center gap-1 truncate border px-1.5 py-0.5 text-[10px] font-black ${
+          className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 border px-1.5 py-0.5 text-[10px] font-black sm:flex-nowrap ${
             perkActiveTier === 2
               ? 'border-[#d97706] bg-[#fef08a] text-[#78350f]'
               : perkActiveTier === 1
@@ -377,8 +377,8 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
                 : 'border-[#c8a26a]/70 bg-[#f6ebd3]/90 text-[#8c5a2b]'
           }`}
         >
-          <PixelUiIcon name={perkActiveTier >= 1 ? 'crown' : 'star'} size={11} />
-          <span className="min-w-0 flex-1 truncate">
+          <PixelUiIcon name={perkActiveTier >= 1 ? 'crown' : 'star'} size={11} className="shrink-0" />
+          <span className="min-w-0 flex-1 leading-snug sm:truncate">
             {perkActiveTier === 2
               ? `Lv.5 特权生效：${friendPerk.perkTitle}（${friendPerk.lv5Summary}）`
               : perkActiveTier === 1
@@ -386,7 +386,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
                 : `Lv.3/Lv.5 特权：${friendPerk.lv3Summary} / ${friendPerk.lv5Summary}`}
           </span>
           {!info.isMax && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#c8a26a] bg-[#fff8e4] px-1 text-[9px] font-black text-[#92400e]">
+            <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 border border-[#c8a26a] bg-[#fff8e4] px-1 text-[9px] font-black text-[#92400e]">
               <PixelUiIcon name="book" size={9} />
               <span>Lv.5 解锁专属回忆剧场</span>
             </span>

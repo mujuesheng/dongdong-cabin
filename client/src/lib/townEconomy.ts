@@ -1730,7 +1730,7 @@ export interface GachaSpinResult {
  * and automatic duplicate Honey Coin refunds, updates the collection codex, and returns the outcome.
  */
 export function spinGachapon(cost = 15): GachaSpinResult {
-  const safeCost = typeof cost === 'number' && Number.isFinite(cost) ? Math.max(0, Math.floor(cost)) : 15;
+  const safeCost = typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? Math.floor(cost) : 15;
   const currentCoins = getTownHoneyCoins();
   const meta = loadTownMeta();
   if (currentCoins < safeCost) {
