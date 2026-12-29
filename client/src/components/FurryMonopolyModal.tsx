@@ -21,6 +21,7 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 
 export interface FurryMonopolyModalProps {
   open: boolean;
@@ -975,53 +976,6 @@ function PixelDice({
 // 3. Main Component
 // ---------------------------------------------------------------------------
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
-  const getEffectiveZ = (el: HTMLElement): number => {
-    let cur: HTMLElement | null = el;
-    let maxZ = 0;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const zStr = window.getComputedStyle(cur).zIndex;
-      if (zStr && zStr !== 'auto') {
-        const z = Number.parseInt(zStr, 10);
-        if (Number.isFinite(z) && z > maxZ) maxZ = z;
-      }
-      cur = cur.parentElement;
-    }
-    return maxZ;
-  };
-  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden) return false;
-      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-      if (
-        el.classList.contains('px-modal') &&
-        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
-        el.closest(SEMANTIC_DIALOG_SELECTOR)
-      ) {
-        return false;
-      }
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return el.getClientRects().length > 0;
-    }
-  );
-  const ownIdx = allDialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveZ(ownDialog);
-  return !allDialogs.some((other, idx) => {
-    if (other === ownDialog) return false;
-    const otherZ = getEffectiveZ(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
-}
-
 function isCoarseOrCompactViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -1042,11 +996,6 @@ export function FurryMonopolyModal({
   character,
   onClose,
 }: FurryMonopolyModalProps) {
-  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>('classic');
-  const [fastMode, setFastMode] = useState<boolean>(() => loadMonopolyFastMode());
-  const [honeyCoins, setHoneyCoins] = useState(() => getTownHoneyCoins());
-  const [saveData, setSaveData] = useState<MonopolySaveData>(() => loadMonopolySave());
-  const [inspectedTile, setInspectedTile] = useState<number | null>(null);
   const [game, setGame] = useState<MonopolyGameState>(() =>
     suspendedMonopolyState &&
     suspendedMonopolyState.phase !== 'lobby' &&
@@ -1054,6 +1003,11 @@ export function FurryMonopolyModal({
       ? suspendedMonopolyState
       : createLobbyState(character, 'classic')
   );
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>(() => game.difficulty);
+  const [fastMode, setFastMode] = useState<boolean>(() => loadMonopolyFastMode());
+  const [honeyCoins, setHoneyCoins] = useState(() => getTownHoneyCoins());
+  const [saveData, setSaveData] = useState<MonopolySaveData>(() => loadMonopolySave());
+  const [inspectedTile, setInspectedTile] = useState<number | null>(null);
 
   // Authoritative refs for race-free async turn orchestration
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -1075,8 +1029,8 @@ export function FurryMonopolyModal({
   const stateRef = useRef<MonopolyGameState>(game);
   const fastModeRef = useRef(fastMode);
   const runIdRef = useRef(0);
-  const logIdRef = useRef(2);
-  const bannerIdRef = useRef(1);
+  const logIdRef = useRef(Math.max(2, ...game.logs.map((l) => l.id + 1)));
+  const bannerIdRef = useRef((game.banner?.id ?? 0) + 1);
   const rewardGrantedRef = useRef(false);
   const timersRef = useRef<Set<number>>(new Set());
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1387,7 +1341,7 @@ export function FurryMonopolyModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -2661,7 +2615,7 @@ export function FurryMonopolyModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&

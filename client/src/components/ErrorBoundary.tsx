@@ -1,6 +1,7 @@
 import { Component, Fragment, createRef, type ErrorInfo, type ReactNode } from 'react';
 import { IS_STATIC_MODE } from '../lib/api';
 import { EDITION } from '../lib/editionConfig';
+import { resetFailedLazyComponents } from '../lib/lazyWithRetry';
 import { exportCompactSyncCode } from '../lib/saveSyncCodec';
 import {
   buildSaveBackupEnvelope,
@@ -266,6 +267,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     e.preventDefault();
     e.stopPropagation();
     this.rescueGen += 1;
+    resetFailedLazyComponents();
     this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
     dismiss();
   };
@@ -286,6 +288,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private handleRetry = () => {
     this.rescueGen += 1;
+    resetFailedLazyComponents();
     this.setState((prev) => ({
       hasError: false,
       error: null,
@@ -298,6 +301,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private handleReturnCabin = () => {
     this.rescueGen += 1;
+    resetFailedLazyComponents();
     this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
     if (this.props.onClose) {
       this.props.onClose();

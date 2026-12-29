@@ -773,13 +773,13 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         aria-modal="true"
         aria-label={modalHeading}
         onClick={(e) => e.stopPropagation()}
-        className="px-modal h-[min(94%,720px)] max-h-[96%] w-full max-w-3xl"
+        className="px-modal h-[min(94%,720px)] max-h-[96%] w-full max-w-3xl [@media(max-height:460px)]:h-[96%]"
       >
         {/* Compact Single-Line Pixel Header (zero <p> subtitles, auto-compatible with fullscreen enhancer) */}
-        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4 [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-1">
+          <div className="flex min-w-0 items-center gap-2 [@media(max-height:460px)]:gap-1.5">
             <div
-              className={`flex h-7 w-7 shrink-0 items-center justify-center border-2 ${
+              className={`flex h-7 w-7 shrink-0 items-center justify-center border-2 [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6 ${
                 isWarm
                   ? 'border-[#3d2210] bg-[#fde68a]'
                   : 'border-amber-400/65 bg-amber-950/75'
@@ -787,10 +787,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
             >
               <PixelUiIcon name="book" size={15} />
             </div>
-            <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
+            <h2 className="truncate text-sm font-black tracking-wide sm:text-base [@media(max-height:460px)]:text-xs">
               {modalHeading}
             </h2>
-            <span className="px-badge shrink-0 text-[11px] font-black tabular-nums">
+            <span className="px-badge shrink-0 text-[11px] font-black tabular-nums [@media(max-height:460px)]:text-[10px]">
               {entries.length} 条
             </span>
           </div>
@@ -820,15 +820,15 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         </div>
 
         {/* Category Filter + Search Bar + Speaker Quick-Filter Chips */}
-        <div className="editorial-surface shrink-0 border-b border-[#d4c3a3] bg-[#F1EADC] px-3 py-2 text-[#1F1B16] sm:px-4 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-2.5">
-          <div className="space-y-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl">
+        <div className="editorial-surface shrink-0 border-b border-[#d4c3a3] bg-[#F1EADC] px-3 py-2 text-[#1F1B16] sm:px-4 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-2.5">
+          <div className="space-y-1.5 [@media(max-height:460px)]:space-y-1 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl">
             {/* Row 1: Category Tabs + Bookmark Toggle + Live Match Counter + Search Input */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 [@media(max-height:460px)]:gap-1">
+              <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:gap-1">
                 <div
                   role="tablist"
                   aria-label="剧情回放分类筛选"
-                  className="flex flex-wrap items-center gap-1.5"
+                  className="flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:gap-1"
                 >
                   {(
                     [
@@ -871,10 +871,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                           soundEngine.playPageTurn();
                           setFilter(tab.id);
                         }}
-                        className="px-tab !px-2 !py-1 !text-[11px]"
+                        className="px-tab !px-2 !py-1 !text-[11px] [@media(max-height:460px)]:!px-1.5 [@media(max-height:460px)]:!py-0.5 [@media(max-height:460px)]:!text-[10px]"
                       >
                         <span>{tab.label}</span>
-                        <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                        <span className="font-mono text-[11px] opacity-80 tabular-nums [@media(max-height:460px)]:text-[10px]">
                           {tab.count}
                         </span>
                       </button>
@@ -894,7 +894,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       ? '取消仅看已收藏的伏笔与台词'
                       : '只看已收藏的伏笔与台词（自动保存在本地）'
                   }
-                  className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-black transition ${
+                  className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-black transition [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
                     onlyBookmarked
                       ? 'border-[#78350f] bg-[#fde047] text-[#1F1B16]'
                       : 'border-[#cbb899] bg-[#FFFDF8] text-[#7c370f] hover:bg-[#f3e6cc]'
@@ -906,17 +906,17 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                     }`}
                   />
                   <span>已收藏</span>
-                  <span className="font-mono text-[11px] opacity-85 tabular-nums">
+                  <span className="font-mono text-[11px] opacity-85 tabular-nums [@media(max-height:460px)]:text-[10px]">
                     ({tabCounts.bookmarked})
                   </span>
                 </button>
               </div>
 
-              <div className="flex flex-1 items-center justify-end gap-1.5 sm:flex-initial">
+              <div className="flex flex-1 items-center justify-end gap-1.5 sm:flex-initial [@media(max-height:460px)]:gap-1">
                 {hasActiveFilter && (
                   <>
                     <span
-                      className={`shrink-0 border px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums ${
+                      className={`shrink-0 border px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px] ${
                         filteredEntries.length === 0
                           ? 'border-rose-600/60 bg-rose-100 text-rose-800'
                           : 'border-[#b45309]/60 bg-[#fef3c7] text-[#78350f]'
@@ -928,7 +928,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       <button
                         type="button"
                         onClick={resetAllFilters}
-                        className="shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a]"
+                        className="shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a] [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px]"
                       >
                         重置
                       </button>
@@ -936,14 +936,14 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   </>
                 )}
 
-                <div className="relative w-full max-w-[235px] [[data-px-fullscreen=true]_&]:max-w-[300px]">
+                <div className="relative w-full max-w-[235px] [@media(max-height:460px)]:max-w-[165px] [[data-px-fullscreen=true]_&]:max-w-[300px]">
                   <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-[#7c5c39]" />
                   <input
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="搜索角色、台词或章节..."
-                    className="w-full border border-[#b4834b] bg-[#FFFDF8] py-1 pr-6 pl-7 text-xs font-semibold text-[#1F1B16] outline-none placeholder:text-[#8c7355] focus:border-[#593318]"
+                    className="w-full border border-[#b4834b] bg-[#FFFDF8] py-1 pr-6 pl-7 text-xs font-semibold text-[#1F1B16] outline-none placeholder:text-[#8c7355] focus:border-[#593318] [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[11px]"
                   />
                   {query && (
                     <button
@@ -964,8 +964,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
 
             {/* Row 2: Chapter Quick-Jump Selector (shown whenever multiple chapters/acts exist) */}
             {chapterStats.length >= 2 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#5c4328]">
+              <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#5c4328] [@media(max-height:460px)]:text-[10px]">
                   <PixelUiIcon name="books" size={11} />
                   <span>章节跳转</span>
                 </span>
@@ -973,7 +973,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   aria-label="按章节或幕次快速跳转筛选"
                   value={activeChapter}
                   onChange={(e) => handleSelectChapter(e.target.value)}
-                  className="min-w-0 max-w-[280px] flex-1 border border-[#b4834b] bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-bold text-[#1F1B16] tabular-nums outline-none focus:border-[#593318] sm:flex-initial sm:min-w-[220px] [[data-px-fullscreen=true]_&]:max-w-[380px]"
+                  className="min-w-0 max-w-[280px] flex-1 border border-[#b4834b] bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-bold text-[#1F1B16] tabular-nums outline-none focus:border-[#593318] sm:flex-initial sm:min-w-[220px] [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px] [[data-px-fullscreen=true]_&]:max-w-[380px]"
                 >
                   <option value="all" className="bg-[#FFFDF8] text-[#1F1B16]">
                     全部章节（{chapterStats.length} 章 · {entries.length} 条）
@@ -994,7 +994,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       type="button"
                       onClick={() => handleJumpChapterInTimeline(activeChapter)}
                       title={`退出单章筛选，并在完整时间线中直接定位到「${activeChapter}」`}
-                      className="inline-flex shrink-0 items-center gap-1 border border-[#b45309]/55 bg-[#fef3c7] px-2 py-0.5 text-[11px] font-black text-[#78350f] transition hover:bg-[#fde68a]"
+                      className="inline-flex shrink-0 items-center gap-1 border border-[#b45309]/55 bg-[#fef3c7] px-2 py-0.5 text-[11px] font-black text-[#78350f] transition hover:bg-[#fde68a] [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px]"
                     >
                       <LocateFixed className="h-3 w-3 shrink-0" />
                       <span>全文定位</span>
@@ -1003,7 +1003,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       type="button"
                       onClick={() => handleSelectChapter('all')}
                       title="显示全部章节"
-                      className="inline-flex shrink-0 items-center gap-0.5 border border-[#cbb899] bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-black text-[#4a3520] transition hover:bg-[#f3e6cc]"
+                      className="inline-flex shrink-0 items-center gap-0.5 border border-[#cbb899] bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-black text-[#4a3520] transition hover:bg-[#f3e6cc] [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px]"
                     >
                       <X className="h-3 w-3 shrink-0" />
                       <span>全部章</span>
@@ -1014,7 +1014,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="ml-auto shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a]"
+                    className="ml-auto shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a] [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px]"
                   >
                     重置筛选
                   </button>
@@ -1024,8 +1024,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
 
             {/* Row 3: Speaker Quick-Filter Chips (auto-derived from unique speakers) */}
             {speakerStats.length >= 2 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#5c4328]">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0 [@media(max-height:460px)]:!flex-nowrap [@media(max-height:460px)]:!overflow-x-auto [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:!pb-0">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#5c4328] [@media(max-height:460px)]:text-[10px]">
                   <PixelUiIcon name="emote" size={11} />
                   <span>角色</span>
                 </span>
@@ -1035,7 +1035,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                     soundEngine.playClick();
                     setSelectedSpeaker('all');
                   }}
-                  className={`shrink-0 border px-2 py-0.5 text-[11px] font-black transition ${
+                  className={`shrink-0 border px-2 py-0.5 text-[11px] font-black transition [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px] ${
                     activeSpeaker === 'all'
                       ? 'border-[#593318] bg-[#593318] text-[#FFFDF8]'
                       : 'border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
@@ -1058,14 +1058,14 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                           ? `取消筛选「${chip.speaker}」`
                           : `只看「${chip.speaker}」的 ${chip.count} 条记录`
                       }
-                      className={`inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[11px] font-black transition ${
+                      className={`inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[11px] font-black transition [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px] ${
                         active
                           ? 'border-[#593318] bg-[#e5a93c] text-[#1F1B16]'
                           : 'border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
                       }`}
                     >
                       <span className="max-w-[96px] truncate">{chip.speaker}</span>
-                      <span className="font-mono text-[11px] opacity-75 tabular-nums">
+                      <span className="font-mono text-[11px] opacity-75 tabular-nums [@media(max-height:460px)]:text-[10px]">
                         {chip.count}
                       </span>
                     </button>
@@ -1075,7 +1075,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="ml-auto shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a]"
+                    className="ml-auto shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a] [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px]"
                   >
                     重置筛选
                   </button>
@@ -1090,11 +1090,11 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
           <div
             ref={scrollRef}
             onScroll={syncScrollState}
-            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 ${
-              showQuickScroll ? 'pb-14' : ''
+            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 [@media(max-height:460px)]:p-2 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 ${
+              showQuickScroll ? 'pb-14 [@media(max-height:460px)]:pb-9' : ''
             }`}
           >
-            <div className="space-y-2 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:space-y-2.5">
+            <div className="space-y-2 [@media(max-height:460px)]:space-y-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:space-y-2.5">
               {filteredEntries.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 border border-dashed border-[#cbb899] bg-[#FFFDF8]/85 py-12 text-center text-[#5c4328]">
                   <PixelUiIcon name="book" size={22} />
@@ -1296,18 +1296,18 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
 
           {/* 1-Click Quick-Scroll Pill (shown when backlog has >8 entries) */}
           {showQuickScroll && (
-            <div className="pointer-events-none absolute right-3 bottom-2.5 z-10 flex justify-end sm:right-4 [[data-px-fullscreen=true]_&]:right-6">
+            <div className="pointer-events-none absolute right-3 bottom-2.5 z-10 flex justify-end sm:right-4 [@media(max-height:460px)]:bottom-1.5 [[data-px-fullscreen=true]_&]:right-6">
               <div className="pointer-events-auto inline-flex items-center border-2 border-[#593318] bg-[#FFF8EA] text-[#1F1B16] shadow-[3px_3px_0_rgba(43,28,18,0.4)]">
                 <button
                   type="button"
                   onClick={scrollToTop}
                   disabled={scrollPos.atTop}
                   title="一键回到剧情开头"
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
                     scrollPos.atTop ? 'cursor-default opacity-45' : 'hover:bg-[#fde68a]'
                   }`}
                 >
-                  <ArrowUpToLine className="h-3.5 w-3.5" />
+                  <ArrowUpToLine className="h-3.5 w-3.5 [@media(max-height:460px)]:h-3 [@media(max-height:460px)]:w-3" />
                   <span>回到开头</span>
                 </button>
                 <span aria-hidden="true" className="h-4 w-[1px] bg-[#cbb899]" />
@@ -1316,13 +1316,13 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   onClick={scrollToLatest}
                   disabled={scrollPos.atBottom}
                   title="一键跳至最新一句"
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
                     scrollPos.atBottom
                       ? 'cursor-default opacity-45'
                       : 'bg-[#fde08d]/75 hover:bg-[#e5a93c]/60'
                   }`}
                 >
-                  <ArrowDownToLine className="h-3.5 w-3.5" />
+                  <ArrowDownToLine className="h-3.5 w-3.5 [@media(max-height:460px)]:h-3 [@media(max-height:460px)]:w-3" />
                   <span>跳至最新</span>
                 </button>
               </div>
@@ -1331,7 +1331,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         </div>
 
         {/* Compact Footer */}
-        <div className="editorial-surface flex shrink-0 items-center justify-between gap-2 border-t border-[#d4c3a3] bg-[#F1EADC] px-3 py-1.5 text-[11px] font-bold text-[#5c4328] sm:px-4 [[data-px-fullscreen=true]_&]:px-6">
+        <div className="editorial-surface flex shrink-0 items-center justify-between gap-2 border-t border-[#d4c3a3] bg-[#F1EADC] px-3 py-1.5 text-[11px] font-bold text-[#5c4328] sm:px-4 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10px] [[data-px-fullscreen=true]_&]:px-6">
           <span className="truncate tabular-nums">
             {hasActiveFilter
               ? `当前显示 ${filteredEntries.length} / ${entries.length} 条筛选结果 · 已收藏 ${tabCounts.bookmarked} 条伏笔`
@@ -1343,7 +1343,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
               soundEngine.playClick();
               onClose();
             }}
-            className="px-btn px-btn-accent shrink-0"
+            className="px-btn px-btn-accent shrink-0 [@media(max-height:460px)]:!min-h-[26px] [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-0.5 [@media(max-height:460px)]:!text-[11px]"
           >
             继续游玩
           </button>

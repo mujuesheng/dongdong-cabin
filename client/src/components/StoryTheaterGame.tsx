@@ -419,29 +419,6 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   const climaxSpec = CLIMAX_MINIGAME_MAP[book.id];
 
-  // Reset per-run mini-game completion & auto-play state cleanly if book prop switches
-  useEffect(() => {
-    setSave(loadStoryTheaterSave());
-    setPhase('lobby');
-    setActIndex(0);
-    setActStep('intro');
-    setBeatIndex(0);
-    setSuccessBeats([]);
-    setActiveDeath(null);
-    setDeathCardReady(false);
-    setFirstClearBonus(false);
-    setClearSaveError(null);
-    setClimaxSolvedThisRun(false);
-    climaxSolvedRef.current = false;
-    setActiveMinigame(null);
-    setMinigameRewardToast(null);
-    setShowBacklog(false);
-    setAutoPlay(false);
-    setAutoSpeed(loadVnAutoSpeed());
-    backlog.clearEntries();
-    pendingPostWalkRef.current = false;
-  }, [book.id, backlog.clearEntries]);
-
   useEffect(() => {
     if (phase !== 'playing') {
       setAutoPlay(false);
@@ -558,6 +535,48 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     walkTriggered: false,
     lastSpeakerAnchor: null,
   });
+
+  // Reset per-run mini-game completion, timers, drawers, liveRef & auto-play state cleanly if book prop switches
+  useEffect(() => {
+    if (rewardToastTimerRef.current !== null) {
+      window.clearTimeout(rewardToastTimerRef.current);
+      rewardToastTimerRef.current = null;
+    }
+    climaxSolvedRef.current = false;
+    pendingPostWalkRef.current = false;
+    liveRef.current.keys = { up: false, down: false, left: false, right: false };
+    liveRef.current.walkTarget = null;
+    liveRef.current.deathGag = null;
+    liveRef.current.walkTriggered = false;
+    liveRef.current.activeFx = 'none';
+    liveRef.current.projectorRevealed = false;
+    liveRef.current.climaxMechanismOpen = false;
+    liveRef.current.climaxMechanismProgress = 0;
+    liveRef.current.lastSpeakerAnchor = null;
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    setSave(loadStoryTheaterSave());
+    setPhase('lobby');
+    setActIndex(0);
+    setActStep('intro');
+    setBeatIndex(0);
+    setSuccessBeats([]);
+    setTypedChars(0);
+    setWalkNear(false);
+    setActiveDeath(null);
+    setDeathCardReady(false);
+    setFirstClearBonus(false);
+    setClearSaveError(null);
+    setClimaxSolvedThisRun(false);
+    setActiveMinigame(null);
+    setMinigameRewardToast(null);
+    setShowBacklog(false);
+    setShowDeathGallery(false);
+    setShowActDrawer(false);
+    setMobileMenuOpen(false);
+    setAutoPlay(false);
+    setAutoSpeed(loadVnAutoSpeed());
+    backlog.clearEntries();
+  }, [book.id, backlog.clearEntries]);
 
   useEffect(() => {
     const onSaveSlotChanged = () => {
@@ -3078,10 +3097,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     transform: 'translateX(-50%)',
                     width: 'min(480px, 86cqw)',
                   }}
-                  className="absolute z-25 max-md:portrait:hidden"
+                  className="absolute z-25 max-md:portrait:hidden max-md:!top-[calc(max(0.375rem,var(--safe-top))+2.5rem)] [@media(max-height:540px)]:!top-[calc(max(0.375rem,var(--safe-top))+2.5rem)]"
                 >
                   <div
-                    className="max-h-[64cqh] overflow-y-auto border-2 border-amber-300/85 bg-[#140c26]/96 px-3 py-2 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] transition hover:border-amber-200"
+                    className="max-h-[64cqh] max-md:max-h-[calc(100cqh-max(0.375rem,var(--safe-top))-3.125rem)] [@media(max-height:540px)]:max-h-[calc(100cqh-max(0.375rem,var(--safe-top))-3.125rem)] overflow-y-auto border-2 border-amber-300/85 bg-[#140c26]/96 px-3 py-2 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] transition hover:border-amber-200"
                     style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
                   >
                     {/* Sibling Header Slot (outside role="button") */}

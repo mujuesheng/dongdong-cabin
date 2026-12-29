@@ -1519,7 +1519,11 @@ export function CabinPage() {
 
   useEffect(() => {
     const onCrossTabStorage = (ev: StorageEvent) => {
-      if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
       if (ev.key === 'furry_town_active_slot_v1' || ev.key === null) {
         handleSaveSlotChangedRef.current({ preservePause: true, preserveBackup: true });
         return;
@@ -1810,7 +1814,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="猛鬼宿舍战局"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('yard')}
+          onClose={() => recoverToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载猛鬼宿舍战局中..." />}>
             <LyingFlatGame
@@ -1827,7 +1831,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="K404 午夜规则怪谈列车"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('station')}
+          onClose={() => recoverToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="K404 次午夜列车进站中..." />}>
             <MidnightTrainGame
@@ -1878,7 +1882,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="星潮幽灵船 · 珍珠罗盘航海录"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('coral_island')}
+          onClose={() => recoverToZone('coral_island')}
         >
           <Suspense fallback={<LazyModalFallback label="登上星潮幽灵古帆船中..." />}>
             <GhostShipMysteryGame
@@ -1897,7 +1901,7 @@ export function CabinPage() {
           label="珊瑚珍珠岛"
           resetKey={`${zone}-${saveSlotEpoch}`}
           onClose={() =>
-            navigateToZone(getWorldZoneLockInfo('seaside').unlocked ? 'seaside' : 'station')
+            recoverToZone(getWorldZoneLockInfo('seaside').unlocked ? 'seaside' : 'station')
           }
         >
           <Suspense fallback={<LazyModalFallback label="远洋帆船正驶入珊瑚珍珠岛..." />}>
@@ -1921,7 +1925,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="404 午夜动物园 · 正门广场"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('market')}
+          onClose={() => recoverToZone('market')}
         >
           <Suspense fallback={<LazyModalFallback label="步入 404 午夜动物园正门广场..." />}>
             <PixelZooPlaza
@@ -1938,7 +1942,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="404 午夜动物园 · 守则怪谈漫游"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('zoo_plaza')}
+          onClose={() => recoverToZone('zoo_plaza')}
         >
           <Suspense fallback={<LazyModalFallback label="推开 404 午夜动物园铁门中..." />}>
             <MidnightZooGame
@@ -1956,7 +1960,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="赤枫百鬼夜行 · 红灯笼守则录"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('maple_town')}
+          onClose={() => recoverToZone('maple_town')}
         >
           <Suspense fallback={<LazyModalFallback label="步入赤枫红灯笼鸟居巷中..." />}>
             <MapleNightParadeGame
@@ -1974,7 +1978,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="赤枫古镇"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('station')}
+          onClose={() => recoverToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="红叶专列正驶入赤枫古镇..." />}>
             <PixelMapleTown
@@ -1995,7 +1999,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="雾海灯塔 · 守夜人回声"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('lighthouse_interior')}
+          onClose={() => recoverToZone('lighthouse_interior')}
         >
           <Suspense fallback={<LazyModalFallback label="登临雾海古灯塔中..." />}>
             <LighthouseMysteryGame
@@ -2013,7 +2017,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="暴风雪山庄 · 雪松古堡密室录"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('aurora')}
+          onClose={() => recoverToZone('aurora')}
         >
           <Suspense fallback={<LazyModalFallback label="踏入暴风雪山庄古堡中..." />}>
             <SnowstormManorGame
@@ -2031,7 +2035,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="极光雪松镇"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('station')}
+          onClose={() => recoverToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="北方雪松列车正驶入极光雪松镇..." />}>
             <PixelAuroraTown
@@ -2061,7 +2065,7 @@ export function CabinPage() {
         <ErrorBoundary
           label="可漫步建筑内部"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => navigateToZone('yard')}
+          onClose={() => recoverToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="推门进入室内场景中..." />}>
             <PixelBuildingInterior

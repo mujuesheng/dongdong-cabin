@@ -1481,19 +1481,19 @@ export function TownJukeboxModal({
               ref={canvasRef}
               width={CANVAS_W}
               height={CANVAS_H}
-              className="mx-auto block h-auto w-full max-w-[540px] [[data-px-fullscreen=true]_&]:max-w-[760px]"
+              className="mx-auto block h-auto w-full max-w-[540px] [@media(max-height:460px)]:max-h-[84px] [@media(max-height:460px)]:w-auto [@media(max-height:460px)]:max-w-full [[data-px-fullscreen=true]_&]:max-w-[760px]"
               style={{ imageRendering: 'pixelated' }}
               aria-label="旋转像素黑胶唱片与16段实时音频频谱"
             />
 
             {/* Integrated Brass Transport & Playback Mode Strip */}
-            <div className="mt-1.5 [@media(max-height:480px)]:mt-1 flex flex-wrap items-center justify-between gap-2 [@media(max-height:480px)]:gap-1.5 border-t-2 border-[#5c3114] bg-[#1a0c06] px-2.5 py-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
+            <div className="mt-1.5 [@media(max-height:480px)]:mt-0.5 flex flex-wrap items-center justify-between gap-2 [@media(max-height:480px)]:gap-1 border-t-2 border-[#5c3114] bg-[#1a0c06] px-2.5 py-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5">
               {/* Left: Prev / Play-Pause / Next + Progress */}
               <div className="flex min-w-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handlePrevTrack}
-                  className="px-btn px-btn-icon !h-7 !w-7 !min-w-[28px]"
+                  className="px-btn px-btn-icon !h-7 !w-7 !min-w-[28px] [@media(max-height:460px)]:!h-6 [@media(max-height:460px)]:!w-6 [@media(max-height:460px)]:!min-h-[24px] [@media(max-height:460px)]:!min-w-[24px]"
                   title="上一曲 (←)"
                   aria-label="上一曲"
                 >
@@ -1502,7 +1502,7 @@ export function TownJukeboxModal({
                 <button
                   type="button"
                   onClick={handleTogglePlayPause}
-                  className="px-btn px-btn-accent !min-h-[28px] !px-2.5 !py-0.5 text-xs"
+                  className="px-btn px-btn-accent !min-h-[28px] !px-2.5 !py-0.5 text-xs [@media(max-height:460px)]:!min-h-[24px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0 [@media(max-height:460px)]:text-[11px]"
                   title={isAudiblyPlaying ? '暂停播放 (Space)' : '继续播放 (Space)'}
                   aria-label="播放背景音乐"
                   aria-pressed={isAudiblyPlaying}
@@ -1517,14 +1517,14 @@ export function TownJukeboxModal({
                 <button
                   type="button"
                   onClick={handleNextTrack}
-                  className="px-btn px-btn-icon !h-7 !w-7 !min-w-[28px]"
+                  className="px-btn px-btn-icon !h-7 !w-7 !min-w-[28px] [@media(max-height:460px)]:!h-6 [@media(max-height:460px)]:!w-6 [@media(max-height:460px)]:!min-h-[24px] [@media(max-height:460px)]:!min-w-[24px]"
                   title="下一曲 (→)"
                   aria-label="下一曲"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                 </button>
 
-                <span className="px-plate ml-1 !py-0.5 text-[11px] font-mono tabular-nums text-[#fde68a]">
+                <span className="px-plate ml-1 !py-0.5 text-[11px] font-mono tabular-nums text-[#fde68a] [@media(max-height:460px)]:ml-0.5 [@media(max-height:460px)]:!px-1.5 [@media(max-height:460px)]:!py-0 [@media(max-height:460px)]:text-[10px]">
                   {formatDuration(progress.currentTime)} /{' '}
                   {formatDuration(progress.duration || activeCatalogItem.durationSec)}
                 </span>
@@ -1550,7 +1550,7 @@ export function TownJukeboxModal({
                       aria-pressed={active}
                       onClick={() => handleSelectPlaybackMode(opt.id)}
                       title={opt.desc}
-                      className="px-tab !px-2 !py-1 text-[11px]"
+                      className="px-tab !px-2 !py-1 text-[11px] [@media(max-height:460px)]:!min-h-[24px] [@media(max-height:460px)]:!px-1.5 [@media(max-height:460px)]:!py-0.5 [@media(max-height:460px)]:text-[10px]"
                     >
                       {opt.id === 'single' ? (
                         <Repeat1 className="h-3.5 w-3.5 shrink-0" />

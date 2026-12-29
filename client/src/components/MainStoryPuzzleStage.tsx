@@ -1628,7 +1628,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`机关互动 · ${puzzle.title}`}
-      className="px-modal mx-auto flex max-h-[min(92%,calc(100%-64px))] w-full max-w-[680px] flex-col overflow-hidden text-[#3b210e]"
+      className="px-modal mx-auto flex max-h-full w-full max-w-[680px] flex-col overflow-hidden text-[#3b210e]"
       style={
         {
           '--px-ink': '#2a170b',

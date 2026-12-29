@@ -1545,7 +1545,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      const cssSize = Math.max(180, Math.floor(rect.width));
+      const cssSize = Math.max(140, Math.floor(rect.width));
       const targetPx = Math.floor(cssSize * dpr);
 
       if (canvas.width !== targetPx || canvas.height !== targetPx) {
@@ -2126,9 +2126,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         </div>
 
         {/* Main Content Grid */}
-        <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-start sm:justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+        <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-start sm:justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [@media(max-height:480px)]:p-1 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* Left: Dedicated Status Bar + Handcrafted 15x15 Wooden-Starlight Goban */}
-          <div className="flex-1 min-w-0 min-h-[370px] max-h-[370px] sm:min-h-0 sm:max-h-none shrink-0 sm:shrink flex flex-col gap-1.5">
+          <div className="min-w-0 shrink-0 sm:flex-1 sm:min-h-0 sm:shrink flex flex-col gap-1.5 [@media(max-height:480px)]:gap-1">
             {/* Compact Status Bar Placed Strictly Outside Board Canvas (Never Occludes Rows 12-15) */}
             <div className="shrink-0 flex items-center justify-center">
               <div className="inline-flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-3 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
@@ -2164,9 +2164,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               </div>
             </div>
 
-            <div className="px-arcade-stage min-h-[336px] max-h-[336px] sm:min-h-0 sm:max-h-none">
+            <div className="px-arcade-stage max-sm:!flex-none max-sm:w-full max-sm:h-[clamp(188px,calc(100dvh-130px),336px)] sm:min-h-0">
               <div
-                className="px-arcade-frame p-1.5 [[data-px-fullscreen=true]_&]:p-2 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
+                className="px-arcade-frame p-1.5 [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:p-2 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
                 style={{ ['--px-aspect' as string]: '1' }}
               >
                 <canvas
@@ -2436,12 +2436,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             )}
 
             {/* 5. Action Buttons Bar (悔棋 / 棋圣提示 / 重开) */}
-            <div className="order-first sm:order-none grid grid-cols-3 gap-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5">
+            <div className="order-first sm:order-none sticky bottom-0 z-10 bg-[var(--px-bg)] pt-0.5 sm:static sm:bg-transparent sm:pt-0 grid grid-cols-3 gap-2 [@media(max-height:480px)]:gap-1.5">
               <button
                 type="button"
                 disabled={!canUndo}
                 onClick={handleUndo}
-                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 [@media(max-height:480px)]:py-1 text-xs font-extrabold transition-all ${
                   canUndo
                     ? 'border-sky-400/75 bg-[#112a40] text-sky-100 hover:brightness-115 cursor-pointer'
                     : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
@@ -2455,7 +2455,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 type="button"
                 disabled={!isPlayerTurn}
                 onClick={handleHint}
-                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 [@media(max-height:480px)]:py-1 text-xs font-extrabold transition-all ${
                   isPlayerTurn
                     ? 'border-emerald-400/75 bg-[#103025] text-emerald-100 hover:brightness-115 cursor-pointer'
                     : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
@@ -2468,7 +2468,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               <button
                 type="button"
                 onClick={() => startNewGame(opponentId, playerSide)}
-                className="px-btn px-btn-accent py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-1 text-xs"
+                className="px-btn px-btn-accent py-1.5 [@media(max-height:480px)]:py-1 text-xs"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>重开</span>

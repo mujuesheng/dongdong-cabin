@@ -349,12 +349,14 @@ export function NoteEditorPage() {
   }
 
   const handleUploadInlineImage = async (file: File) => {
-    if (uploadingInlineImageRef.current) return;
+    if (loadingNote || loadError || uploadingInlineImageRef.current) return;
     const session = editorSessionRef.current;
     uploadingInlineImageRef.current = true;
     setUploadingInlineImage(true);
     try {
-      const targetNoteId = isEdit && id ? Number(id) : null;
+      const parsedId = isEdit && id ? Number(id) : NaN;
+      const targetNoteId =
+        Number.isSafeInteger(parsedId) && parsedId > 0 ? parsedId : null;
       const [res] = await api.uploadResources([file], {
         note_id: targetNoteId,
         is_public: targetNoteId ? isPublished : false,
@@ -441,7 +443,7 @@ export function NoteEditorPage() {
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <label
               className={`inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 ${
-                uploadingInlineImage
+                uploadingInlineImage || loadingNote || Boolean(loadError)
                   ? 'cursor-not-allowed opacity-60'
                   : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800'
               }`}
@@ -451,7 +453,7 @@ export function NoteEditorPage() {
               <input
                 type="file"
                 accept="image/*"
-                disabled={uploadingInlineImage}
+                disabled={uploadingInlineImage || loadingNote || Boolean(loadError)}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -464,7 +466,7 @@ export function NoteEditorPage() {
             {isEdit && id && (
               <label
                 className={`inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 ${
-                  uploadingAttachments
+                  uploadingAttachments || loadingNote || Boolean(loadError)
                     ? 'cursor-not-allowed opacity-60'
                     : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800'
                 }`}
@@ -474,18 +476,24 @@ export function NoteEditorPage() {
                 <input
                   type="file"
                   multiple
-                  disabled={uploadingAttachments}
+                  disabled={uploadingAttachments || loadingNote || Boolean(loadError)}
                   className="hidden"
                   onChange={async (e) => {
                     const files = Array.from(e.target.files || []);
                     e.target.value = '';
+                    if (loadingNote || loadError) return;
                     if (!files.length || uploadingAttachmentsRef.current) return;
+                    const parsedNoteId = Number(id);
+                    if (!Number.isSafeInteger(parsedNoteId) || parsedNoteId <= 0) {
+                      notify('无效的笔记编号，无法挂接附件', 'error');
+                      return;
+                    }
                     const session = editorSessionRef.current;
                     uploadingAttachmentsRef.current = true;
                     setUploadingAttachments(true);
                     try {
                       await api.uploadResources(files, {
-                        note_id: Number(id),
+                        note_id: parsedNoteId,
                         category_id: categoryId ? Number(categoryId) : null,
                         is_public: isPublished,
                       });
@@ -634,6 +642,7 @@ export function NoteEditorPage() {
               value={content}
               onChange={(e) => setContent(e.target.value)}
               onPaste={(e) => {
+                if (loadingNote || loadError) return;
                 const img = Array.from(e.clipboardData.items).find((it) =>
                   it.type.startsWith('image/')
                 );

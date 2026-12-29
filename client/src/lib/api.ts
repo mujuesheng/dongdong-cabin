@@ -9,35 +9,24 @@ import type {
   SiteSettings,
   TagItem,
 } from '../types';
+import { ApiError, parsePositiveNoteId } from './apiShared';
 import { resolveStaticAssetUrl, STARTER_GUESTBOOK_ENTRIES, staticApi } from './staticApi';
 
-export { STARTER_GUESTBOOK_ENTRIES };
+export { ApiError, parsePositiveNoteId, STARTER_GUESTBOOK_ENTRIES };
+
+const rawAppTarget = String(import.meta.env.VITE_APP_TARGET ?? '').trim().toLowerCase();
+const isNativeCapacitor =
+  typeof window !== 'undefined' &&
+  Boolean(
+    (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+  );
 
 export const IS_STATIC_MODE =
   import.meta.env.VITE_STATIC_MODE === 'true' ||
-  import.meta.env.VITE_APP_TARGET === 'steam' ||
-  import.meta.env.VITE_APP_TARGET === 'mobile-game' ||
-  import.meta.env.VITE_APP_TARGET === 'mobile-study';
-
-export function parsePositiveNoteId(id: string | number): number {
-  if (typeof id === 'number') {
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      throw new ApiError('无效的笔记编号', 400, false);
-    }
-    return id;
-  }
-  if (typeof id === 'string') {
-    if (!/^[1-9]\d*$/.test(id)) {
-      throw new ApiError('无效的笔记编号', 400, false);
-    }
-    const parsed = Number(id);
-    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-      throw new ApiError('无效的笔记编号', 400, false);
-    }
-    return parsed;
-  }
-  throw new ApiError('无效的笔记编号', 400, false);
-}
+  rawAppTarget === 'steam' ||
+  rawAppTarget === 'mobile-game' ||
+  rawAppTarget === 'mobile-study' ||
+  isNativeCapacitor;
 
 export function getNoteDownloadUrl(noteId: number | string): string {
   const safeId = parsePositiveNoteId(noteId);
@@ -68,18 +57,6 @@ export interface CreateGuestbookPayload {
   mood_sticker?: string;
   card_color?: GuestbookCardColor;
   message: string;
-}
-
-export class ApiError extends Error {
-  status: number;
-  isJson: boolean;
-
-  constructor(message: string, status: number, isJson: boolean) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.isJson = isJson;
-  }
 }
 
 export function isAbortError(err: unknown): boolean {

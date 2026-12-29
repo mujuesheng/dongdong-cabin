@@ -4290,6 +4290,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
   // Ambient eerie ticking while trapped in the 00:04 midnight loop
   useEffect(() => {
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       if (completedRef.current) return;
       minigameAudio.playWatchTick(true);
       setStaticPhase((p) => (p + 1) % 4);
@@ -4305,9 +4306,16 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
   }, []);
 
   useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopHoldRewind();
+      }
+    };
     window.addEventListener('blur', stopHoldRewind);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('blur', stopHoldRewind);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       stopHoldRewind();
     };
   }, [stopHoldRewind]);
@@ -4390,6 +4398,10 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
     if (completedRef.current || holdTimerRef.current !== null) return;
     applyRewindDelta(0.45);
     holdTimerRef.current = window.setInterval(() => {
+      if (document.hidden) {
+        stopHoldRewind();
+        return;
+      }
       applyRewindDelta(0.32);
     }, 75);
   };
@@ -6122,6 +6134,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
   useEffect(() => {
     if (stage !== 1) return;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       if (boltsRef.current.every((v) => v >= 100)) return;
       setHordeBang(true);
       minigameAudio.playHeavyThunk();

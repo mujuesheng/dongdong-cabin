@@ -2943,7 +2943,13 @@ export function FurryNeonSnakeModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5 sm:flex-row sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 max-sm:flex-none">
-            <div className="px-arcade-stage relative min-h-[240px] w-full max-sm:!flex-none max-sm:h-[min(46dvh,360px)] sm:min-h-0">
+            <div
+              className={`px-arcade-stage relative min-h-[240px] w-full max-sm:!flex-none sm:min-h-0 [@media(max-height:480px)]:min-h-[208px] ${
+                hud.phase === 'ready'
+                  ? 'max-sm:h-[min(58dvh,300px)]'
+                  : 'max-sm:h-[min(46dvh,360px)]'
+              }`}
+            >
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -2969,7 +2975,7 @@ export function FurryNeonSnakeModal({
                   <h3 className="text-lg font-black tracking-wide text-white sm:text-2xl [@media(max-height:480px)]:text-base [@media(max-height:480px)]:leading-tight">
                     霓虹星穹福瑞贪吃蛇
                   </h3>
-                  <p className="mt-0.5 max-w-md text-[10px] text-slate-300 sm:mt-1 sm:text-[11px] [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-tight [@media(max-height:480px)]:truncate">
+                  <p className="mt-0.5 max-w-md text-[10px] text-slate-300 sm:mt-1 sm:text-[11px] [@media(max-height:480px)]:hidden">
                     {currentArena.subtitle}
                   </p>
 
@@ -2983,7 +2989,7 @@ export function FurryNeonSnakeModal({
                           key={ar.id}
                           type="button"
                           onClick={() => prepareArena(ar.id, false)}
-                          className={`border-2 px-2 py-1 transition sm:px-2.5 sm:py-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 ${
+                          className={`border-2 px-2 py-1 transition sm:px-2.5 sm:py-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:px-1.5 ${
                             selected
                               ? 'border-emerald-300 bg-emerald-950/75 text-white shadow-[3px_3px_0_0_#070412]'
                               : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:border-slate-400'
@@ -2999,7 +3005,7 @@ export function FurryNeonSnakeModal({
                               <PixelUiIcon name="honey" size={10} />
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[10px] text-slate-400">
+                          <div className="mt-0.5 text-[10px] text-slate-400 [@media(max-height:480px)]:truncate [@media(max-height:480px)]:text-[9.5px]">
                             {ar.badge} · 最高 {rec.bestScore}分 / {rec.maxLength}节
                           </div>
                         </button>
@@ -3020,7 +3026,7 @@ export function FurryNeonSnakeModal({
                     </span>
                   </button>
 
-                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:leading-tight">
+                  <p className="mt-1.5 text-[10px] text-slate-400 sm:mt-2 [@media(max-height:480px)]:hidden">
                     <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
                       WASD / 方向键转向 · 按住 Shift / Space 极速冲刺（×2高风险积分！）
                     </span>
@@ -3337,100 +3343,96 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* Compact Touch / Click D-Pad + Turbo (Auto on mobile/coarse; toggleable on all viewports) */}
-            <div
-              className={
-                showTouchPad
-                  ? 'px-card order-first block p-2 sm:order-last [@media(max-height:520px)]:order-first'
-                  : 'px-card order-first hidden p-2 sm:order-last [@media(max-height:520px)]:order-first'
-              }
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="grid grid-cols-3 gap-1">
-                  <div />
+            {(hud.phase === 'playing' || hud.phase === 'paused') && showTouchPad && (
+              <div className="px-card order-first block p-2 sm:order-last [@media(max-height:520px)]:order-first">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="grid grid-cols-3 gap-1">
+                    <div />
+                    <button
+                      type="button"
+                      onContextMenu={(e) => e.preventDefault()}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        queueDirection({ x: 0, y: -1 });
+                      }}
+                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      aria-label="向上"
+                    >
+                      <ArrowUp className="h-4 w-4" />
+                    </button>
+                    <div />
+                    <button
+                      type="button"
+                      onContextMenu={(e) => e.preventDefault()}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        queueDirection({ x: -1, y: 0 });
+                      }}
+                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      aria-label="向左"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onContextMenu={(e) => e.preventDefault()}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        queueDirection({ x: 0, y: 1 });
+                      }}
+                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      aria-label="向下"
+                    >
+                      <ArrowDown className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onContextMenu={(e) => e.preventDefault()}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        queueDirection({ x: 1, y: 0 });
+                      }}
+                      className="px-btn h-10 w-10 touch-none select-none p-0"
+                      aria-label="向右"
+                    >
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
-                      queueDirection({ x: 0, y: -1 });
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors on synthetic/unsupported pointers
+                      }
+                      stateRef.current.boostInputTouch = true;
                     }}
-                    className="px-btn h-10 w-10 touch-none select-none p-0"
-                    aria-label="向上"
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </button>
-                  <div />
-                  <button
-                    type="button"
-                    onContextMenu={(e) => e.preventDefault()}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      queueDirection({ x: -1, y: 0 });
+                    onPointerUp={() => {
+                      stateRef.current.boostInputTouch = false;
                     }}
-                    className="px-btn h-10 w-10 touch-none select-none p-0"
-                    aria-label="向左"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onContextMenu={(e) => e.preventDefault()}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      queueDirection({ x: 0, y: 1 });
+                    onPointerCancel={() => {
+                      stateRef.current.boostInputTouch = false;
                     }}
-                    className="px-btn h-10 w-10 touch-none select-none p-0"
-                    aria-label="向下"
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onContextMenu={(e) => e.preventDefault()}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      queueDirection({ x: 1, y: 0 });
+                    onLostPointerCapture={() => {
+                      stateRef.current.boostInputTouch = false;
                     }}
-                    className="px-btn h-10 w-10 touch-none select-none p-0"
-                    aria-label="向右"
+                    className={`px-btn h-[84px] flex-1 flex-col touch-none select-none text-xs ${
+                      hud.boosting ? 'px-btn-accent' : ''
+                    }`}
                   >
-                    <ArrowRight className="h-4 w-4" />
+                    <Zap className="h-5 w-5" />
+                    <span className="mt-0.5">按住冲刺</span>
+                    <span className="hidden text-[10px] font-semibold opacity-80 md:inline [@media(pointer:coarse)]:hidden">
+                      Shift/Space
+                    </span>
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onContextMenu={(e) => e.preventDefault()}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                    } catch {
-                      // Ignore pointer capture errors on synthetic/unsupported pointers
-                    }
-                    stateRef.current.boostInputTouch = true;
-                  }}
-                  onPointerUp={() => {
-                    stateRef.current.boostInputTouch = false;
-                  }}
-                  onPointerCancel={() => {
-                    stateRef.current.boostInputTouch = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    stateRef.current.boostInputTouch = false;
-                  }}
-                  className={`px-btn h-[84px] flex-1 flex-col touch-none select-none text-xs ${
-                    hud.boosting ? 'px-btn-accent' : ''
-                  }`}
-                >
-                  <Zap className="h-5 w-5" />
-                  <span className="mt-0.5">按住冲刺</span>
-                  <span className="hidden text-[10px] font-semibold opacity-80 md:inline [@media(pointer:coarse)]:hidden">
-                    Shift/Space
-                  </span>
-                </button>
               </div>
-            </div>
+            )}
           </div>
         </div>
 

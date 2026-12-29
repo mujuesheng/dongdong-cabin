@@ -9,13 +9,13 @@ import type {
   SiteSettings,
   TagItem,
 } from '../types';
-import {
-  ApiError,
-  type CreateGuestbookPayload,
-  type GetNoteOptions,
-  type GuestbookCardColor,
-  type GuestbookEntry,
-  type RequestSignalOptions,
+import { ApiError, parsePositiveNoteId } from './apiShared';
+import type {
+  CreateGuestbookPayload,
+  GetNoteOptions,
+  GuestbookCardColor,
+  GuestbookEntry,
+  RequestSignalOptions,
 } from './api';
 
 interface StaticIndexPayload {
@@ -474,22 +474,26 @@ export const staticApi = {
     const cat = params.category && params.category !== 'all' ? params.category : '';
     const tag = (params.tag || '').trim();
 
-    return idx.notes
+    const notesList = Array.isArray(idx.notes) ? idx.notes : [];
+
+    return notesList
       .filter((n) => {
+        const noteTags = Array.isArray(n.tags) ? n.tags : [];
         if (cat && String(n.category_id) !== String(cat) && n.category_name !== cat) {
           return false;
         }
-        if (tag && !n.tags.includes(tag)) {
+        if (tag && !noteTags.includes(tag)) {
           return false;
         }
         if (q) {
-          const hay = `${n.title} ${n.summary} ${n.category_name || ''} ${n.tags.join(' ')}`.toLowerCase();
+          const hay = `${n.title} ${n.summary} ${n.category_name || ''} ${noteTags.join(' ')}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       })
       .map((n) => ({
         ...n,
+        tags: Array.isArray(n.tags) ? n.tags : [],
         views: n.views + (viewMap[String(n.id)] || 0),
       }));
   },
@@ -506,10 +510,7 @@ export const staticApi = {
       throw createAbortError();
     }
 
-    const numId = Number(id);
-    if (!Number.isInteger(numId) || numId <= 0) {
-      throw new ApiError('无效的笔记编号', 400, true);
-    }
+    const numId = parsePositiveNoteId(id);
 
     let detail = cachedNoteDetails.get(numId);
     if (!detail) {

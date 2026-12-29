@@ -2338,7 +2338,10 @@ export function GhostShipMysteryGame({
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
-          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
       );
       if (inInput) return;
       const inInteractiveControl = Boolean(

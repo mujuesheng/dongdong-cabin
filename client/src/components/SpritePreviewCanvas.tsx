@@ -344,19 +344,19 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         className="pixel-art h-36 w-32"
         style={{ imageRendering: 'pixelated' }}
       />
-      <div className="mt-0.5 grid grid-cols-3 gap-0.5 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5 [@media(max-height:480px)]:gap-px [@media(max-height:480px)]:p-px [[data-px-fullscreen=true]_&]:mt-1">
+      <div className="mt-0.5 grid grid-cols-3 gap-0.5 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5 [[data-px-fullscreen=true]_&]:mt-1">
         {CHAR_PREVIEW_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setPreviewMode(tab.id)}
-            className={`inline-flex items-center justify-center gap-1 px-1.5 py-0.5 text-[10px] font-black transition-colors [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-tight ${
+            className={`inline-flex min-h-[24px] items-center justify-center gap-1 px-1.5 py-1 text-[10px] font-black leading-none transition-colors [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0.5 ${
               previewMode === tab.id
                 ? 'bg-[#fde08d] text-[#3d2210]'
                 : 'text-[#754822] hover:bg-[#f7ebd2]'
             }`}
           >
-            <PixelUiIcon name={tab.icon} size={11} className="[@media(max-height:480px)]:!h-2.5 [@media(max-height:480px)]:!w-2.5" />
+            <PixelUiIcon name={tab.icon} size={11} />
             <span>{tab.label}</span>
           </button>
         ))}
@@ -518,7 +518,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         <button
           type="button"
           onClick={() => setPreviewMode('idle')}
-          className={`inline-flex items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 text-[10px] [@media(max-height:480px)]:text-[9.5px] font-black transition-colors ${
+          className={`inline-flex min-h-[24px] items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 text-[10px] [@media(max-height:480px)]:text-[9.5px] font-black transition-colors ${
             previewMode === 'idle'
               ? 'bg-[#fde08d] text-[#3d2210]'
               : 'text-[#754822] hover:bg-[#f7ebd2]'
@@ -530,7 +530,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         <button
           type="button"
           onClick={() => setPreviewMode('walk')}
-          className={`inline-flex items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0 text-[10px] [@media(max-height:480px)]:text-[9.5px] font-black transition-colors ${
+          className={`inline-flex min-h-[24px] items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 text-[10px] [@media(max-height:480px)]:text-[9.5px] font-black transition-colors ${
             previewMode === 'walk'
               ? 'bg-[#fde08d] text-[#3d2210]'
               : 'text-[#754822] hover:bg-[#f7ebd2]'

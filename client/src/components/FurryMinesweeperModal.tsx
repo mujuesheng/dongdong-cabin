@@ -7,6 +7,7 @@ import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 
 export interface FurryMinesweeperModalProps {
   open: boolean;
@@ -473,53 +474,6 @@ function generateConfettiBurst(count = 44): ConfettiPiece[] {
   }));
 }
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
-  const getEffectiveZ = (el: HTMLElement): number => {
-    let cur: HTMLElement | null = el;
-    let maxZ = 0;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const zStr = window.getComputedStyle(cur).zIndex;
-      if (zStr && zStr !== 'auto') {
-        const z = Number.parseInt(zStr, 10);
-        if (Number.isFinite(z) && z > maxZ) maxZ = z;
-      }
-      cur = cur.parentElement;
-    }
-    return maxZ;
-  };
-  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden) return false;
-      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-      if (
-        el.classList.contains('px-modal') &&
-        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
-        el.closest(SEMANTIC_DIALOG_SELECTOR)
-      ) {
-        return false;
-      }
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return el.getClientRects().length > 0;
-    }
-  );
-  const ownIdx = allDialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveZ(ownDialog);
-  return !allDialogs.some((other, idx) => {
-    if (other === ownDialog) return false;
-    const otherZ = getEffectiveZ(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
-}
-
 export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalProps) {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('easy');
   const difficultyIdRef = useRef<DifficultyId>(difficultyId);
@@ -539,7 +493,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const startTimeRef = useRef<number | null>(null);
   const elapsedBeforePauseRef = useRef<number>(0);
   const pausedAtRef = useRef<number | null>(null);
-  const victorySettledRef = useRef(false);
+  const roundSettledRef = useRef(false);
   const revealBatchRef = useRef(0);
 
   const [isPressingCell, setIsPressingCell] = useState(false);
@@ -626,7 +580,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const resetGame = useCallback(
     (targetDiffId: DifficultyId = difficultyIdRef.current) => {
       clearAllTimers();
-      victorySettledRef.current = false;
+      roundSettledRef.current = false;
       pausedAtRef.current = null;
       const target = DIFFICULTY_MAP[targetDiffId];
       setDifficultyId(targetDiffId);
@@ -720,8 +674,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalCardRef.current)) return;
+      if (!isElementTopmostDialog(modalCardRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -771,7 +726,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose, resetGame, status]);
 
-  // High-precision game timer while playing & modal is open; pauses cleanly on tab hidden or window blur
+  // High-precision game timer while playing & modal is open; pauses cleanly on tab hidden, window blur, or external dialog occlusion
   useEffect(() => {
     if (!open || status !== 'playing') {
       if (startTimeRef.current !== null) {
@@ -788,9 +743,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     if (startTimeRef.current === null) {
       startTimeRef.current = performance.now();
     }
-    if (document.hidden && pausedAtRef.current === null) {
-      pausedAtRef.current = performance.now();
-    }
+
+    let windowBlurred = false;
+
+    const isOccludedByExternalDialog = () =>
+      Boolean(modalCardRef.current) && !isElementTopmostDialog(modalCardRef.current);
 
     const pauseClock = () => {
       if (pausedAtRef.current === null) {
@@ -799,7 +756,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     };
 
     const resumeClock = () => {
-      if (document.hidden) return;
+      if (document.hidden || windowBlurred || isOccludedByExternalDialog()) return;
       if (pausedAtRef.current !== null) {
         const pausedDur = Math.max(0, performance.now() - pausedAtRef.current);
         pausedAtRef.current = null;
@@ -809,17 +766,34 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       }
     };
 
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
+    const syncClockPauseState = () => {
+      if (document.hidden || windowBlurred || isOccludedByExternalDialog()) {
         pauseClock();
       } else {
         resumeClock();
       }
     };
 
+    syncClockPauseState();
+
+    const handleVisibilityChange = () => {
+      syncClockPauseState();
+    };
+
+    const handleWindowBlur = () => {
+      windowBlurred = true;
+      pauseClock();
+    };
+
+    const handleWindowFocus = () => {
+      windowBlurred = false;
+      syncClockPauseState();
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', pauseClock);
-    window.addEventListener('focus', resumeClock);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncClockPauseState);
     const timer = window.setInterval(() => {
       if (document.hidden || pausedAtRef.current !== null) return;
       if (startTimeRef.current !== null) {
@@ -828,8 +802,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     }, 100);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', pauseClock);
-      window.removeEventListener('focus', resumeClock);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
+      unsubscribeDialogs();
       window.clearInterval(timer);
     };
   }, [open, status]);
@@ -906,8 +881,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const triggerVictory = useCallback(
     (nextBoard: CellState[][]) => {
-      if (victorySettledRef.current) return;
-      victorySettledRef.current = true;
+      if (roundSettledRef.current) return;
+      roundSettledRef.current = true;
       finalizeWinBoard(nextBoard);
       const endRef = pausedAtRef.current ?? performance.now();
       const finalMs =
@@ -955,6 +930,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const triggerLoss = useCallback(
     (nextBoard: CellState[][], hitRow: number, hitCol: number) => {
+      if (roundSettledRef.current) return;
+      roundSettledRef.current = true;
       finalizeLossBoard(nextBoard);
       if (startTimeRef.current !== null) {
         const endRef = pausedAtRef.current ?? performance.now();
@@ -985,7 +962,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const cycleCellMark = useCallback(
     (row: number, col: number) => {
-      if (status === 'won' || status === 'lost') return;
+      if (roundSettledRef.current || status === 'won' || status === 'lost') return;
       const target = board[row]?.[col];
       if (!target || target.revealed) return;
 
@@ -1015,7 +992,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const handleChordClick = useCallback(
     (row: number, col: number) => {
-      if (status !== 'playing') return;
+      if (roundSettledRef.current || status !== 'playing') return;
       const cell = board[row]?.[col];
       if (!cell || !cell.revealed || cell.adjacentMines <= 0) return;
 
@@ -1101,7 +1078,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const handleCellLeftClick = useCallback(
     (row: number, col: number) => {
-      if (status === 'won' || status === 'lost') return;
+      if (roundSettledRef.current || status === 'won' || status === 'lost') return;
       const cell = board[row]?.[col];
       if (!cell) return;
 
@@ -1197,7 +1174,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const handleRadarHint = useCallback(() => {
     if (radarHintBusyRef.current) return;
-    if (status === 'won' || status === 'lost') return;
+    if (roundSettledRef.current || status === 'won' || status === 'lost') return;
     if (status === 'ready') {
       soundEngine.playClick();
       showToastTip('首击必定安全，先随意点开一格再启用雷达吧！');

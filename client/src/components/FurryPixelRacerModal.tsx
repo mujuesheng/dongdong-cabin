@@ -36,6 +36,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1688,53 +1689,6 @@ function drawCanvasOverlayHud(
   }
 }
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
-  const getEffectiveZ = (el: HTMLElement): number => {
-    let cur: HTMLElement | null = el;
-    let maxZ = 0;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const zStr = window.getComputedStyle(cur).zIndex;
-      if (zStr && zStr !== 'auto') {
-        const z = Number.parseInt(zStr, 10);
-        if (Number.isFinite(z) && z > maxZ) maxZ = z;
-      }
-      cur = cur.parentElement;
-    }
-    return maxZ;
-  };
-  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden) return false;
-      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-      if (
-        el.classList.contains('px-modal') &&
-        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
-        el.closest(SEMANTIC_DIALOG_SELECTOR)
-      ) {
-        return false;
-      }
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return el.getClientRects().length > 0;
-    }
-  );
-  const ownIdx = allDialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveZ(ownDialog);
-  return !allDialogs.some((other, idx) => {
-    if (other === ownDialog) return false;
-    const otherZ = getEffectiveZ(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Main Component
 // ---------------------------------------------------------------------------
@@ -1931,6 +1885,17 @@ export function FurryPixelRacerModal({
 
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
+  useEffect(() => {
+    if (!open) return;
+    const checkOcclusion = () => {
+      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+        pauseIfPlaying();
+      }
+    };
+    checkOcclusion();
+    return subscribeVisibleDialogs(checkOcclusion);
+  }, [open, pauseIfPlaying]);
+
   const toggleAutoCruise = useCallback(() => {
     setAutoCruise((prev) => {
       const next = !prev;
@@ -2105,7 +2070,7 @@ export function FurryPixelRacerModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -2258,6 +2223,7 @@ export function FurryPixelRacerModal({
     if (!open) return;
 
     let disposed = false;
+    let inTick = false;
     let rafId = 0;
     let lastTs = performance.now();
     let hudAccum = 0;
@@ -2282,6 +2248,8 @@ export function FurryPixelRacerModal({
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
+      inTick = true;
+      try {
       const cfg = TRACK_CONFIGS[eng.trackId];
       const inp = inputRef.current;
 
@@ -3005,14 +2973,17 @@ export function FurryPixelRacerModal({
           syncHudFromEngine();
         }
       }
+      } finally {
+        inTick = false;
+      }
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
     const startRaf = () => {
-      if (disposed || rafId !== 0) return;
+      if (disposed || inTick || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(tick);
@@ -3250,7 +3221,7 @@ export function FurryPixelRacerModal({
             <div
               className={`relative flex w-full flex-1 items-center justify-center overflow-hidden sm:min-h-0 ${
                 hud.phase !== 'playing' ? 'min-h-[260px]' : 'min-h-[200px]'
-              }`}
+              } [@media(max-height:480px)]:min-h-[175px]`}
               style={{ containerType: 'size', flex: '1 1 0px' }}
             >
               <div
@@ -3494,7 +3465,8 @@ export function FurryPixelRacerModal({
                   {showTouchPedals ? '隐藏踏板' : '触控踏板'}
                 </button>
               </div>
-              {showTouchPedals && (
+              {showTouchPedals &&
+                (hud.phase === 'playing' || hud.phase === 'countdown' || hud.phase === 'paused') && (
                 <div className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:shrink-0 sm:items-center">
                   <button
                     type="button"

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { api, formatBytes, formatDate, IS_STATIC_MODE, type GuestbookEntry } from '../lib/api';
 import { AdminCheatPanel } from '../components/AdminCheatPanel';
+import { sanitizeSafeResourceUrl } from '../lib/safeUrl';
 import { useApp } from '../context/AppContext';
 import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 
@@ -739,6 +740,7 @@ export function AdminPage() {
                       </Link>
                       <button
                         type="button"
+                        aria-label={`删除笔记 ${n.title}`}
                         disabled={deletingNoteIds.has(n.id)}
                         onClick={async () => {
                           const key = `deleteNote:${n.id}`;
@@ -811,6 +813,7 @@ export function AdminPage() {
                   className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
                 />
                 <select
+                  aria-label="资料分类"
                   value={uploadCatId}
                   onChange={(e) => setUploadCatId(e.target.value)}
                   className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
@@ -843,7 +846,9 @@ export function AdminPage() {
             </form>
 
             <div className="pixel-panel divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white dark:divide-zinc-800 dark:bg-zinc-900">
-              {resources.map((r) => (
+              {resources.map((r) => {
+                const safeDownloadUrl = sanitizeSafeResourceUrl(r.download_url);
+                return (
                 <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="min-w-0 flex-1">
                     <div
@@ -862,15 +867,18 @@ export function AdminPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <a
-                      href={r.download_url}
-                      download={r.original_name || true}
-                      className="rounded-lg border border-zinc-200 px-3 py-1 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
-                    >
-                      下载
-                    </a>
+                    {safeDownloadUrl && (
+                      <a
+                        href={safeDownloadUrl}
+                        download={r.original_name || true}
+                        className="rounded-lg border border-zinc-200 px-3 py-1 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
+                      >
+                        下载
+                      </a>
+                    )}
                     <button
                       type="button"
+                      aria-label={`删除资料 ${r.title}`}
                       disabled={deletingResourceIds.has(r.id)}
                       onClick={async () => {
                         const key = `deleteResource:${r.id}`;
@@ -911,7 +919,8 @@ export function AdminPage() {
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -983,15 +992,19 @@ export function AdminPage() {
             </form>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {games.map((g) => (
+              {games.map((g) => {
+                const safeScreenshotUrl = sanitizeSafeResourceUrl(g.screenshot_url, {
+                  allowDataImage: true,
+                });
+                return (
                 <div
                   key={g.id}
                   className="pixel-panel flex items-center justify-between gap-3 rounded-2xl bg-white p-4 dark:bg-zinc-900"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    {g.screenshot_url && (
+                    {safeScreenshotUrl && (
                       <img
-                        src={g.screenshot_url}
+                        src={safeScreenshotUrl}
                         alt={g.name}
                         className="h-14 w-24 shrink-0 rounded-lg object-cover"
                       />
@@ -1008,6 +1021,7 @@ export function AdminPage() {
                   </div>
                   <button
                     type="button"
+                    aria-label={`删除游戏 ${g.name}`}
                     disabled={deletingGameIds.has(g.id)}
                     onClick={async () => {
                       const key = `deleteGame:${g.id}`;
@@ -1047,7 +1061,8 @@ export function AdminPage() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1092,6 +1107,7 @@ export function AdminPage() {
                   </div>
                   <button
                     type="button"
+                    aria-label={`删除分类 ${c.name}`}
                     disabled={deletingCategoryIds.has(c.id)}
                     onClick={async () => {
                       const key = `deleteCategory:${c.id}`;
@@ -1154,6 +1170,7 @@ export function AdminPage() {
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                   <input
                     type="text"
+                    aria-label="搜索访客留言"
                     value={guestbookQuery}
                     onChange={(e) => setGuestbookQuery(e.target.value)}
                     placeholder="搜索昵称、头衔或留言内容..."

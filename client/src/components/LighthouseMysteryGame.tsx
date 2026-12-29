@@ -891,6 +891,14 @@ export function LighthouseMysteryGame({
     const hasPin = freshSave.discoveredClues.includes('counterweight_pin');
     setGearClutchEngaged(hasPin);
     gearClutchEngagedRef.current = hasPin;
+    setFresnelCompleted(false);
+    fresnelCompletedRef.current = false;
+    setBeaconShutterOpen(false);
+    beaconShutterOpenRef.current = false;
+    setSeenFloorIntros([]);
+    seenIntrosRef.current = [];
+    hintTierRef.current = { key: '', tier: 0 };
+    hintPulseUntilRef.current = 0;
     const allDeaths = loadHorrorDeaths();
     setLighthouseDeathCount(LIGHTHOUSE_DEATH_IDS.filter((id) => allDeaths.includes(id)).length);
     setEndingCoinsEarned(0);
@@ -2063,7 +2071,10 @@ export function LighthouseMysteryGame({
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
-          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
       );
       if (inInput) return;
       const inInteractiveControl = Boolean(

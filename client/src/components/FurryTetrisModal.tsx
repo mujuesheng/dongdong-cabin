@@ -2867,6 +2867,7 @@ export function FurryTetrisModal({
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
           <div className="order-first flex w-full shrink-0 flex-none flex-col items-center justify-center gap-1.5 sm:order-none sm:min-h-0 sm:min-w-0 sm:flex-1 sm:shrink sm:gap-0">
             {/* Compact Mobile Top Mini-HUD Strip (HOLD + SCORE/LINES/Lv + NEXT #1) */}
+            {hud.phase !== 'ready' && (
             <div className="grid w-full grid-cols-[auto_1fr_auto] items-stretch gap-1.5 sm:hidden">
               <button
                 type="button"
@@ -2907,6 +2908,7 @@ export function FurryTetrisModal({
                 </div>
               </div>
             </div>
+            )}
 
             <div
               ref={stageRef}
@@ -2947,7 +2949,7 @@ export function FurryTetrisModal({
                   </p>
 
                   {/* Starting Speed Cards inside Ready Overlay */}
-                  <div className="mt-1.5 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5 [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:!gap-1">
+                  <div className="mt-1.5 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5 [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:grid [@media(max-height:480px)]:grid-cols-3 [@media(max-height:480px)]:!gap-1">
                     {START_PRESETS.map((preset) => {
                       const active = hud.startLevel === preset.level;
                       return (
@@ -2958,19 +2960,19 @@ export function FurryTetrisModal({
                             if (e.detail > 0) e.currentTarget.blur();
                             selectStartLevel(preset.level);
                           }}
-                          className={`border-2 px-2 py-0.5 transition sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 ${
+                          className={`border-2 px-2 py-0.5 transition sm:px-2.5 sm:py-1.5 [@media(max-height:480px)]:!px-1 [@media(max-height:480px)]:!py-1 ${
                             active
                               ? 'border-cyan-300 bg-cyan-950/75 text-white'
                               : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:border-slate-500'
                           }`}
                         >
-                          <div className="flex items-center justify-between text-xs font-black">
+                          <div className="flex items-center justify-between text-xs font-black [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:text-[10px]">
                             <span className="inline-flex items-center gap-1">
                               <PixelUiIcon name={preset.icon} size={13} />
                               <span>{preset.label}</span>
                             </span>
                             {active && (
-                              <span className="text-[10px] text-cyan-300">已选</span>
+                              <span className="text-[10px] text-cyan-300 [@media(max-height:480px)]:hidden">已选</span>
                             )}
                           </div>
                           <div className="text-[10px] text-slate-400 [@media(max-height:480px)]:hidden">{preset.desc}</div>
@@ -3116,8 +3118,8 @@ export function FurryTetrisModal({
             </div>
 
             {/* Compact Mobile Touch-Control Bar Directly Beneath Board */}
-            {showTouchPad && (
-              <div className="px-card w-full p-1.5 sm:hidden">
+            {showTouchPad && (hud.phase === 'playing' || hud.phase === 'paused') && (
+              <div className="px-card w-full p-1.5 [@media(max-height:480px)]:p-1 sm:hidden">
                 <div className="grid grid-cols-3 gap-1">
                   <button
                     type="button"
@@ -3126,7 +3128,7 @@ export function FurryTetrisModal({
                       e.preventDefault();
                       tryRotate(-1);
                     }}
-                    className="px-btn h-9 touch-none select-none px-1 text-[11px]"
+                    className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none px-1 text-[11px]"
                     title="逆时针旋转 (Z)"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -3139,7 +3141,7 @@ export function FurryTetrisModal({
                       e.preventDefault();
                       tryRotate(1);
                     }}
-                    className="px-btn px-btn-accent h-9 touch-none select-none px-1 text-[11px]"
+                    className="px-btn px-btn-accent h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none px-1 text-[11px]"
                     title="顺时针旋转 (W / ↑ / X)"
                   >
                     <RotateCw className="h-3.5 w-3.5" />
@@ -3152,7 +3154,7 @@ export function FurryTetrisModal({
                       e.preventDefault();
                       performHold();
                     }}
-                    className="px-btn h-9 touch-none select-none px-1 text-[11px]"
+                    className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none px-1 text-[11px]"
                     title="暂存方块 (C / Shift)"
                   >
                     <Repeat className="h-3.5 w-3.5" />
@@ -3186,7 +3188,7 @@ export function FurryTetrisModal({
                       st.heldLeft = false;
                       st.horizDir = st.heldRight ? 1 : 0;
                     }}
-                    className="px-btn h-9 touch-none select-none"
+                    className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none"
                     aria-label="左移"
                   >
                     <ArrowLeft className="h-4 w-4" />
@@ -3211,7 +3213,7 @@ export function FurryTetrisModal({
                     onPointerCancel={() => {
                       stateRef.current.heldDown = false;
                     }}
-                    className="px-btn h-9 touch-none select-none"
+                    className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none"
                     aria-label="缓降"
                   >
                     <ArrowDown className="h-4 w-4" />
@@ -3244,7 +3246,7 @@ export function FurryTetrisModal({
                       st.heldRight = false;
                       st.horizDir = st.heldLeft ? -1 : 0;
                     }}
-                    className="px-btn h-9 touch-none select-none"
+                    className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none"
                     aria-label="右移"
                   >
                     <ArrowRight className="h-4 w-4" />
@@ -3257,7 +3259,7 @@ export function FurryTetrisModal({
                       e.preventDefault();
                       performHardDrop();
                     }}
-                    className="px-btn px-btn-accent col-span-3 h-9 touch-none select-none text-xs"
+                    className="px-btn px-btn-accent col-span-3 h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none text-xs"
                     title="瞬间落底硬降 (Space)"
                   >
                     <ArrowDownToLine className="h-4 w-4" />
@@ -3351,6 +3353,7 @@ export function FurryTetrisModal({
             </div>
 
             {/* Compact Touch / Mouse Arcade Pad (Auto on touch/coarse; toggleable on pointer:fine; hidden on <sm since mobile uses beneath-board pad) */}
+            {(hud.phase === 'playing' || hud.phase === 'paused') && (
             <div
               className={
                 showTouchPad
@@ -3515,6 +3518,7 @@ export function FurryTetrisModal({
                 </button>
               </div>
             </div>
+            )}
           </div>
         </div>
 

@@ -18,6 +18,7 @@ import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 
 // ============================================================================
 // 1. Types, Constants & Arena Configs
@@ -1592,54 +1593,6 @@ function DramaticVfxOverlay({ banner }: { banner: BannerVfx | null }) {
   );
 }
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
-  const getEffectiveZ = (el: HTMLElement): number => {
-    let cur: HTMLElement | null = el;
-    let maxZ = 0;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const zStr = window.getComputedStyle(cur).zIndex;
-      if (zStr && zStr !== 'auto') {
-        const z = Number.parseInt(zStr, 10);
-        if (Number.isFinite(z) && z > maxZ) maxZ = z;
-      }
-      cur = cur.parentElement;
-    }
-    return maxZ;
-  };
-  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden) return false;
-      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-      if (
-        el.classList.contains('px-modal') &&
-        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
-        el.closest(SEMANTIC_DIALOG_SELECTOR)
-      ) {
-        return false;
-      }
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return el.getClientRects().length > 0;
-    }
-  );
-  const ownIdx = allDialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveZ(ownDialog);
-  return !allDialogs.some((other, idx) => {
-    if (other === ownDialog) return false;
-    if (ownDialog.contains(other)) return false;
-    const otherZ = getEffectiveZ(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
-}
-
 // ============================================================================
 // 7. Main Modal Component
 // ============================================================================
@@ -1705,6 +1658,7 @@ export function FurryLandlordModal({
   // Refs for timers, drag selection & stale-callback prevention
   const timersRef = useRef<number[]>([]);
   const matchIdRef = useRef<number>(0);
+  const settledAtRef = useRef<number>(0);
   const turnActionLockRef = useRef<boolean>(false);
   const dragModeRef = useRef<'add' | 'remove' | null>(null);
   const vfxIdRef = useRef<number>(0);
@@ -2214,6 +2168,7 @@ export function FurryLandlordModal({
       activeMatchRef.current.settled = true;
       activeMatchRef.current.phase = 'settled';
       activeMatchRef.current.pendingWinnerSeat = null;
+      settledAtRef.current = performance.now();
 
       const winnerTeam: 'landlord' | 'peasant' =
         winnerSeat === activeLandlord ? 'landlord' : 'peasant';
@@ -2671,8 +2626,9 @@ export function FurryLandlordModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -2713,6 +2669,9 @@ export function FurryLandlordModal({
         if (e.code === 'Space' || e.key === 'Enter') {
           if (target?.closest?.('button, a, [role="button"]')) return;
           e.preventDefault();
+          if (phase === 'settled' && performance.now() - settledAtRef.current < 600) {
+            return;
+          }
           startNewMatch(arenaId);
         }
         return;

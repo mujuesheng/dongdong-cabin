@@ -41,6 +41,10 @@ import {
   useStoryBacklog,
 } from './StoryBacklogModal';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 export interface MainStoryTheaterModalProps {
   open: boolean;
@@ -225,6 +229,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
   const [autoSpeed, setAutoSpeed] = useState<VnAutoPlaySpeed>(() => loadVnAutoSpeed());
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.hidden : false,
+  );
+  const [isDialogTopmost, setIsDialogTopmost] = useState<boolean>(true);
   const [wasNodeCompleted, setWasNodeCompleted] = useState<boolean>(() =>
     loadMainStoryState().completedNodeIds.includes(nodeId),
   );
@@ -331,6 +339,34 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onVisibilityChange = () => {
+      setIsTabHidden(document.hidden);
+    };
+    setIsTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setIsDialogTopmost(true);
+      return;
+    }
+    const syncTopmost = () => {
+      const root = dialogRootRef.current;
+      setIsDialogTopmost(isTopmostDialog(root) && isElementTopmostDialog(root));
+    };
+    syncTopmost();
+    const rafId = window.requestAnimationFrame(syncTopmost);
+    const unsub = subscribeVisibleDialogs(syncTopmost);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      unsub();
+    };
+  }, [open, backlogOpen, puzzleOpen, completionResult]);
 
   useEffect(() => {
     if (!consequenceToast) return;
@@ -752,11 +788,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     advanceToNextBeatOrFinish,
   ]);
 
-  // Persisted VN Auto-Play dwell timer (1x / 1.5x / 2x), pauses cleanly on choices, puzzles, backlog, or typing
+  // Persisted VN Auto-Play dwell timer (1x / 1.5x / 2x), pauses cleanly on hidden tab, occluded modal, choices, puzzles, backlog, or typing
   useEffect(() => {
     if (
       !open ||
       !autoPlay ||
+      isTabHidden ||
+      !isDialogTopmost ||
       finished ||
       backlogOpen ||
       puzzleOpen ||
@@ -769,6 +807,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     const baseDelayMs = Math.min(4600, Math.max(1350, 1100 + formattedText.length * 36));
     const delayMs = Math.max(550, Math.round(baseDelayMs / autoSpeed));
     const timer = window.setTimeout(() => {
+      if (
+        document.hidden ||
+        !isTopmostDialog(dialogRootRef.current) ||
+        !isElementTopmostDialog(dialogRootRef.current)
+      ) {
+        return;
+      }
       handleAdvance();
     }, delayMs);
     return () => window.clearTimeout(timer);
@@ -776,6 +821,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     open,
     autoPlay,
     autoSpeed,
+    isTabHidden,
+    isDialogTopmost,
     finished,
     backlogOpen,
     puzzleOpen,
@@ -894,7 +941,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         !backlogOpen &&
         finished &&
         !puzzleOpen &&
-        !ev.repeat &&
         (ev.key === ' ' || ev.key === 'Enter')
       ) {
         if (
@@ -906,7 +952,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         }
         ev.preventDefault();
         ev.stopPropagation();
-        if (Date.now() - finishedAtRef.current < 400) {
+        if (ev.repeat || Date.now() - finishedAtRef.current < 400) {
           return;
         }
         soundEngine.playClick();
@@ -917,7 +963,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         !backlogOpen &&
         !finished &&
         !puzzleOpen &&
-        !ev.repeat &&
         (ev.key === ' ' || ev.key === 'Enter')
       ) {
         if (
@@ -929,6 +974,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         }
         ev.preventDefault();
         ev.stopPropagation();
+        if (ev.repeat) {
+          return;
+        }
         handleAdvance();
       }
     };
@@ -1559,10 +1607,15 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed z-20 flex max-h-[calc(96%-62px)] cursor-pointer flex-col transition-all duration-200"
-          style={
+          className={`pointer-events-auto fixed z-20 flex max-h-[calc(96%-62px)] cursor-pointer flex-col transition-all duration-200 ${
             isNarratorBeat
+              ? '[@media(max-height:460px)]:!top-[var(--narrator-top,64px)] [@media(max-height:460px)]:!max-h-[calc(100%-var(--narrator-top,64px)-max(8px,var(--safe-bottom))-8px)]'
+              : '[@media(max-height:460px)]:!bottom-[max(8px,var(--safe-bottom))] [@media(max-height:460px)]:!max-h-[calc(100%-var(--narrator-top,64px)-max(8px,var(--safe-bottom))-8px)]'
+          }`}
+          style={
+            (isNarratorBeat
               ? {
+                  '--narrator-top': `${narratorTopPx}px`,
                   left: '50%',
                   top: `max(${narratorTopPx}px, ${hasTopBanner ? '22%' : '16%'})`,
                   transform: 'translateX(-50%)',
@@ -1570,12 +1623,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   maxHeight: `calc(100% - ${narratorTopPx + 16}px)`,
                 }
               : {
+                  '--narrator-top': `${narratorTopPx}px`,
                   left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,
                   bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
                   width: 'min(410px, 92vw)',
                   maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
-                }
+                }) as React.CSSProperties & Record<'--narrator-top', string>
           }
         >
           <div

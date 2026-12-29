@@ -3071,9 +3071,9 @@ export function GachaViewer3DModal({
             {/* 3D Stage Container (controls docked outside viewport on <md or short landscape, overlaid on tall md+) */}
             <div className="relative flex flex-col md:min-h-0 md:flex-1 [@media(max-height:480px)]:order-1 [@media(max-height:480px)]:!flex-none">
               {/* Top Stage Control Bar: Showroom Lighting Presets + Turntable Controls */}
-              <div className="no-scrollbar flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#141020] px-2 py-1.5 md:pointer-events-none md:absolute md:inset-x-2.5 md:top-2.5 md:z-10 md:border-b-0 md:bg-transparent md:p-0 [@media(max-height:480px)]:!static [@media(max-height:480px)]:!pointer-events-auto [@media(max-height:480px)]:!flex-nowrap [@media(max-height:480px)]:!overflow-x-auto [@media(max-height:480px)]:!border-b-2 [@media(max-height:480px)]:!bg-[#141020] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#141020] px-2 py-1.5 md:pointer-events-none md:absolute md:inset-x-2.5 md:top-2.5 md:z-10 md:border-b-0 md:bg-transparent md:p-0 [@media(max-height:480px)]:!static [@media(max-height:480px)]:!pointer-events-auto [@media(max-height:480px)]:!border-b-2 [@media(max-height:480px)]:!bg-[#141020] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:gap-1">
                 <div
-                  className="pointer-events-auto flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1"
+                  className="pointer-events-auto flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:gap-1"
                   role="group"
                   aria-label="展柜灯光氛围切换"
                 >
@@ -3100,7 +3100,7 @@ export function GachaViewer3DModal({
                 </div>
 
                 {/* Turntable Controls (Auto-Spin & Reset Hero View) */}
-                <div className="pointer-events-auto flex items-center gap-1.5 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:gap-1">
+                <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 [@media(max-height:480px)]:gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -3157,7 +3157,7 @@ export function GachaViewer3DModal({
 
               {/* WebGL Viewport */}
               <div
-                className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:!h-[136px] [@media(max-height:480px)]:!flex-none"
+                className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1 [@media(max-height:480px)_and_(max-width:639px)]:!h-[152px] [@media(max-height:480px)_and_(min-width:640px)]:!h-[136px] [@media(max-height:480px)]:!flex-none"
                 style={{ background: activeStudio.bgStyle }}
               >
                 {/* Three.js Canvas Mount */}

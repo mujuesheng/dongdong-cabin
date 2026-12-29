@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1354,53 +1355,6 @@ function drawPixelFurryFace(
   }
 }
 
-const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
-
-function isTopmostDialog(modalEl: HTMLElement | null): boolean {
-  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
-    return true;
-  }
-  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
-  const getEffectiveZ = (el: HTMLElement): number => {
-    let cur: HTMLElement | null = el;
-    let maxZ = 0;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const zStr = window.getComputedStyle(cur).zIndex;
-      if (zStr && zStr !== 'auto') {
-        const z = Number.parseInt(zStr, 10);
-        if (Number.isFinite(z) && z > maxZ) maxZ = z;
-      }
-      cur = cur.parentElement;
-    }
-    return maxZ;
-  };
-  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
-    (el) => {
-      if (!el.isConnected || el.hidden) return false;
-      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-      if (
-        el.classList.contains('px-modal') &&
-        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
-        el.closest(SEMANTIC_DIALOG_SELECTOR)
-      ) {
-        return false;
-      }
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return el.getClientRects().length > 0;
-    }
-  );
-  const ownIdx = allDialogs.indexOf(ownDialog);
-  if (ownIdx < 0) return true;
-  const ownZ = getEffectiveZ(ownDialog);
-  return !allDialogs.some((other, idx) => {
-    if (other === ownDialog) return false;
-    const otherZ = getEffectiveZ(other);
-    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -1410,6 +1364,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const stateRef = useRef<PinballGameState>(createInitialState(loadBestScore()));
   const synthRef = useRef<PinballSynth | null>(null);
   const rafRef = useRef<number | null>(null);
+  const pausedFrameDrawnRef = useRef<boolean>(false);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const themeRef = useRef<TableThemeId>('cyber');
   const mutedRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -1446,9 +1402,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     };
   });
 
-  // Keep themeRef synced
+  // Keep themeRef synced & repaint paused frame on theme change
   useEffect(() => {
     themeRef.current = themeId;
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
   }, [themeId]);
 
   // Keep synth & ref muted synced
@@ -1723,13 +1681,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     setWalletCoins(getTownHoneyCoins());
     if (!muted) soundEngine.playClick();
     syncHud();
-  }, [muted, syncHud]);
-
-  const pausedFrameDrawnRef = useRef<boolean>(false);
-
-  useEffect(() => {
     pausedFrameDrawnRef.current = false;
-  }, [themeId]);
+    wakeLoopRef.current?.();
+  }, [muted, syncHud]);
 
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
@@ -1743,6 +1697,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       s.plungerCharge = 0;
     }
     syncHud();
+    wakeLoopRef.current?.();
   }, [syncHud]);
 
   const togglePause = useCallback(() => {
@@ -1755,10 +1710,22 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       s.phase = 'playing';
       if (!muted) soundEngine.playClick();
       syncHud();
+      wakeLoopRef.current?.();
     }
   }, [muted, pauseIfPlaying, syncHud]);
 
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
+
+  useEffect(() => {
+    if (!open) return;
+    const checkOcclusion = () => {
+      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+        pauseIfPlaying();
+      }
+    };
+    checkOcclusion();
+    return subscribeVisibleDialogs(checkOcclusion);
+  }, [open, pauseIfPlaying]);
 
   // Reset on open & dispose audio cleanly on close/unmount
   useEffect(() => {
@@ -1780,6 +1747,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       stateRef.current = createInitialState(loadBestScore());
       setWalletCoins(getTownHoneyCoins());
       syncHud();
+      pausedFrameDrawnRef.current = false;
+      wakeLoopRef.current?.();
     };
 
     resetForActiveSlot();
@@ -1809,8 +1778,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog(modalRef.current)) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.defaultPrevented) return;
         if (e.repeat) {
           e.preventDefault();
@@ -3519,6 +3489,16 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
     pausedFrameDrawnRef.current = false;
 
+    let disposed = false;
+    let inTick = false;
+
+    const stopRaf = () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+
     const renderNow = (nowMs: number): boolean => {
       const canvas = canvasRef.current;
       if (!canvas) return false;
@@ -3535,9 +3515,73 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       }
     };
 
+    const loop = (now: number) => {
+      rafRef.current = null;
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
+      const s = stateRef.current;
+      if (s.phase === 'paused') {
+        lastTime = now;
+        if (pausedFrameDrawnRef.current) {
+          rafRef.current = null;
+          return;
+        }
+        if (renderNow(now)) {
+          pausedFrameDrawnRef.current = true;
+          rafRef.current = null;
+          return;
+        }
+        if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafRef.current === null) {
+          rafRef.current = requestAnimationFrame(loop);
+        }
+        return;
+      }
+      pausedFrameDrawnRef.current = false;
+
+      inTick = true;
+      try {
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        const dt = Math.min(0.05, Math.max(0, rawDt));
+
+        try {
+          stepSimulation(dt);
+        } catch (err) {
+          if (import.meta.env.DEV) {
+            console.error('[FurryPinballModal] stepSimulation error:', err);
+          }
+        }
+
+        renderNow(now);
+
+        hudAccumulator += dt;
+        if (hudAccumulator >= 0.08) {
+          hudAccumulator = 0;
+          syncHud();
+        }
+      } finally {
+        inTick = false;
+      }
+
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafRef.current === null) {
+        rafRef.current = requestAnimationFrame(loop);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || inTick || rafRef.current !== null) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastTime = performance.now();
+      rafRef.current = requestAnimationFrame(loop);
+    };
+
+    wakeLoopRef.current = startLoop;
+
     const handleResize = () => {
       pausedFrameDrawnRef.current = false;
       renderNow(performance.now());
+      startLoop();
     };
     window.addEventListener('resize', handleResize);
 
@@ -3546,77 +3590,35 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       canvasResizeObserver = new ResizeObserver(() => {
         pausedFrameDrawnRef.current = false;
         renderNow(performance.now());
+        startLoop();
       });
       canvasResizeObserver.observe(canvasRef.current);
     }
 
-    const loop = (now: number) => {
-      const s = stateRef.current;
-      if (s.phase === 'paused') {
-        lastTime = now;
-        if (!pausedFrameDrawnRef.current) {
-          if (renderNow(now)) {
-            pausedFrameDrawnRef.current = true;
-          }
-        }
-        rafRef.current = requestAnimationFrame(loop);
-        return;
-      }
-      pausedFrameDrawnRef.current = false;
-
-      const rawDt = (now - lastTime) / 1000;
-      lastTime = now;
-      const dt = Math.min(0.05, Math.max(0, rawDt));
-
-      try {
-        stepSimulation(dt);
-      } catch (err) {
-        if (import.meta.env.DEV) {
-          console.error('[FurryPinballModal] stepSimulation error:', err);
-        }
-      }
-
-      renderNow(now);
-
-      hudAccumulator += dt;
-      if (hudAccumulator >= 0.08) {
-        hudAccumulator = 0;
-        syncHud();
-      }
-
-      rafRef.current = requestAnimationFrame(loop);
-    };
-
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        if (rafRef.current !== null) {
-          cancelAnimationFrame(rafRef.current);
-          rafRef.current = null;
-        }
+        stopRaf();
         return;
       }
       pausedFrameDrawnRef.current = false;
       lastTime = performance.now();
       renderNow(lastTime);
-      if (rafRef.current === null) {
-        rafRef.current = requestAnimationFrame(loop);
-      }
+      startLoop();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Draw initial frame synchronously so the canvas is never blank on mount or while paused
     renderNow(performance.now());
     if (!document.hidden) {
-      rafRef.current = requestAnimationFrame(loop);
+      startLoop();
     }
     return () => {
+      disposed = true;
+      wakeLoopRef.current = null;
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       canvasResizeObserver?.disconnect();
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
+      stopRaf();
     };
   }, [addScore, open, spawnBurst, spawnPopup, spawnRing, syncHud]);
 
@@ -3789,7 +3791,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               </span>
             </div>
 
-            <div className="px-arcade-stage w-full min-h-[240px] max-sm:!flex-none max-sm:h-[min(56dvh,455px)] sm:min-h-0">
+            <div className="px-arcade-stage w-full min-h-[240px] max-sm:!flex-none max-sm:h-[min(56dvh,455px)] sm:min-h-0 [@media(max-height:480px)]:min-h-[168px]">
             <div
               className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050512] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as React.CSSProperties}
@@ -3960,6 +3962,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           </div>
 
             {/* Ergonomic Mobile Touch Flipper + Plunger/Nudge Bar directly below canvas */}
+            {hud.phase !== 'gameover' && (
             <div className="flex shrink-0 flex-col gap-1 sm:hidden">
               {hud.waitingLaunch && hud.phase === 'playing' && (
                 <div className="flex items-center gap-1.5 px-0.5">
@@ -4063,6 +4066,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 </button>
               </div>
             </div>
+            )}
           </div>
 
           {/* Right: Compact Telemetry HUD & Interactive Tactile Controls (Zero-Scroll at 1280×610) */}

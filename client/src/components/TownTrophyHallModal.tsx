@@ -631,8 +631,8 @@ export function TownTrophyHallModal({
           </div>
 
           {/* Clean Underline Category Tabs + Quiet Status Quick-Filter Bar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-2.5 sm:px-5 lg:flex-nowrap [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2.5">
-            <div className="flex min-w-0 w-full items-center gap-1 lg:w-auto lg:flex-1 [@media(max-height:480px)]:w-auto [@media(max-height:480px)]:flex-1">
+          <div className="flex shrink-0 flex-col items-stretch gap-1 border-b border-[#dfd6c5] bg-[#f8f3e8] px-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:px-5 lg:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5">
+            <div className="flex min-w-0 w-full items-center gap-1 lg:w-auto lg:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:w-auto [@media(max-height:480px)_and_(min-width:640px)]:flex-1">
               {(canScrollTabsLeft || canScrollTabsRight) && (
                 <button
                   type="button"
@@ -776,7 +776,7 @@ export function TownTrophyHallModal({
             <div
               role="group"
               aria-label="按解锁状态筛选成就"
-              className="my-1.5 inline-flex shrink-0 items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px] [@media(max-height:480px)]:my-1"
+              className="mb-1.5 mt-0 inline-flex shrink-0 self-start items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px] sm:my-1.5 sm:self-auto [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:mt-0 [@media(max-height:480px)_and_(min-width:640px)]:my-1"
             >
               {(
                 [

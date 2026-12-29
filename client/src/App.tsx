@@ -56,7 +56,7 @@ function AppShell() {
 
   if (isFullscreenWorld) {
     return (
-      <div className="world-viewport h-dvh w-screen overflow-hidden bg-[#1b1512] select-none">
+      <main className="world-viewport h-dvh w-screen overflow-hidden bg-[#1b1512] select-none">
         <ErrorBoundary label="小镇主场景" resetKey={location.pathname}>
           <CabinPage />
         </ErrorBoundary>
@@ -64,7 +64,7 @@ function AppShell() {
         <GlobalGamepadFocusNavigator />
         <GlobalModalFullscreenEnhancer />
         <GlobalWebGL2Runtime />
-      </div>
+      </main>
     );
   }
 

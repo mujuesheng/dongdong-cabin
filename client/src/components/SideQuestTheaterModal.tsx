@@ -613,6 +613,22 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         onClose();
         return;
       }
+      if (!hasModifier && !finished && (ev.key === ' ' || ev.key === 'Enter')) {
+        if (
+          ev.target instanceof Node &&
+          dialogRootRef.current?.contains(ev.target) &&
+          isInteractiveControlTarget(ev.target)
+        ) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.repeat) {
+          return;
+        }
+        handleAdvance();
+        return;
+      }
       if (ev.repeat) {
         return;
       }
@@ -653,18 +669,6 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           handleSelectChoice(picked);
           return;
         }
-      }
-      if (!hasModifier && !finished && (ev.key === ' ' || ev.key === 'Enter')) {
-        if (
-          ev.target instanceof Node &&
-          dialogRootRef.current?.contains(ev.target) &&
-          isInteractiveControlTarget(ev.target)
-        ) {
-          return;
-        }
-        ev.preventDefault();
-        ev.stopPropagation();
-        handleAdvance();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -973,7 +977,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             ref={completionCardRef}
             data-gamepad-scope="modal"
             data-gamepad-owned="true"
-            className="flex max-h-[min(92%,calc(100%-64px))] w-full max-w-[480px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf4dc]/97 text-center text-[#3b210e]"
+            className="flex max-h-full w-full max-w-[480px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf4dc]/97 text-center text-[#3b210e]"
             style={{
               boxShadow: 'inset 0 0 0 2px #7e22ce, 0 6px 0 rgba(10,6,3,0.75)',
             }}
@@ -1025,10 +1029,15 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed z-20 flex max-h-[calc(96%-62px)] cursor-pointer flex-col transition-all duration-200"
-          style={
+          className={`pointer-events-auto fixed z-20 flex max-h-[calc(96%-62px)] cursor-pointer flex-col transition-all duration-200 ${
             isNarratorBeat
+              ? '[@media(max-height:460px)]:!top-[var(--narrator-top,64px)] [@media(max-height:460px)]:!max-h-[calc(100%-var(--narrator-top,64px)-max(8px,var(--safe-bottom))-8px)]'
+              : '[@media(max-height:460px)]:!bottom-[max(8px,var(--safe-bottom))] [@media(max-height:460px)]:!max-h-[calc(100%-var(--narrator-top,64px)-max(8px,var(--safe-bottom))-8px)]'
+          }`}
+          style={
+            (isNarratorBeat
               ? {
+                  '--narrator-top': `${narratorTopPx}px`,
                   left: '50%',
                   top: `max(${toolbarBottom + 10}px, 14%)`,
                   transform: 'translateX(-50%)',
@@ -1036,12 +1045,13 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                   maxHeight: `calc(100% - ${toolbarBottom + 26}px)`,
                 }
               : {
+                  '--narrator-top': `${narratorTopPx}px`,
                   left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,
                   bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
                   width: 'min(410px, 92vw)',
                   maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
-                }
+                }) as React.CSSProperties & Record<'--narrator-top', string>
           }
         >
           <div

@@ -158,12 +158,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="no-print pointer-events-none fixed right-[max(1rem,var(--safe-right))] bottom-[max(1.25rem,var(--safe-bottom))] z-[90] flex flex-col gap-2"
+        className="no-print pointer-events-none fixed right-[max(1rem,var(--safe-right))] bottom-[max(1.25rem,var(--safe-bottom))] z-[90] flex max-w-[calc(100vw-2rem)] flex-col gap-2"
       >
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg backdrop-blur transition-all ${
+            className={`break-words rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg backdrop-blur transition-all ${
               t.type === 'error'
                 ? 'border-rose-200 bg-rose-50/95 text-rose-700 dark:border-rose-800 dark:bg-rose-950/95 dark:text-rose-200'
                 : t.type === 'info'

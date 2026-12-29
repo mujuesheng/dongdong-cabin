@@ -330,6 +330,7 @@ export function HomePage() {
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
+              aria-label="搜索笔记"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索笔记标题、正文关键词或标签..."

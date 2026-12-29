@@ -35,6 +35,26 @@ function withTimeout<R>(promise: Promise<R>, timeoutMs: number): Promise<R> {
   });
 }
 
+const failedLazyResetters = new Set<() => void>();
+
+/**
+ * Clears all terminally rejected React.lazy caches registered by lazyWithRetry.
+ * Invoked synchronously by ErrorBoundary right before resetting hasError so the
+ * very first Retry / Return click triggers a fresh dynamic import without racing
+ * React 19's MessageChannel Suspense RetryLane.
+ */
+export function resetFailedLazyComponents(): void {
+  const snapshot = Array.from(failedLazyResetters);
+  failedLazyResetters.clear();
+  for (const reset of snapshot) {
+    try {
+      reset();
+    } catch {
+      // Ignore individual reset errors
+    }
+  }
+}
+
 /**
  * Wraps React.lazy with automatic retries and brief backoff to recover
  * from transient dynamic-import / chunk load interruptions.
@@ -53,6 +73,13 @@ export function lazyWithRetry<T extends ComponentType<any>>(
 
   const createLazy = (): LazyExoticComponent<T> => {
     let current: LazyExoticComponent<T> | null = null;
+    const clearIfCurrent = () => {
+      failedLazyResetters.delete(clearIfCurrent);
+      if (LazyComp === current) {
+        LazyComp = null;
+        failedLazy = null;
+      }
+    };
     current = lazy(async () => {
       let lastError: unknown;
       const totalAttempts = Math.max(0, Math.floor(retries)) + 1;
@@ -67,6 +94,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
         }
       }
       failedLazy = current;
+      failedLazyResetters.add(clearIfCurrent);
       throw lastError;
     });
     return current;
