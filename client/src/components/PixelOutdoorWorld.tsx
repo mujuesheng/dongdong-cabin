@@ -2937,6 +2937,71 @@ export function PixelOutdoorWorld({
     }
   }, [externalDialogOpen]);
 
+  // Auto-close emote picker whenever blocking overlays, soaking, fishing, dialogue, or cutscenes activate
+  useEffect(() => {
+    if (
+      emotePickerOpen &&
+      (externalDialogOpen ||
+        mobileMenuOpen ||
+        soaking ||
+        fishingModalOpen ||
+        Boolean(dialogue) ||
+        storyCutsceneActive)
+    ) {
+      setEmotePickerOpen(false);
+    }
+  }, [
+    emotePickerOpen,
+    externalDialogOpen,
+    mobileMenuOpen,
+    soaking,
+    fishingModalOpen,
+    dialogue,
+    storyCutsceneActive,
+  ]);
+
+  // Outside-click dismiss for emote picker popover so it never soft-locks movement or scene clicks
+  useEffect(() => {
+    if (!emotePickerOpen) return;
+    const onOutsidePointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (
+        target?.closest?.(
+          '[data-outdoor-inline-dialog="emote-picker"], [data-outdoor-emote-toggle="true"]'
+        )
+      ) {
+        return;
+      }
+      setEmotePickerOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutsidePointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+    };
+  }, [emotePickerOpen]);
+
+  const backdropDownRef = useRef(false);
+  const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    backdropDownRef.current =
+      e.button === 0 &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
+  };
+  const handleBackdropClick = (
+    e: React.MouseEvent<HTMLDivElement>,
+    onClose: () => void
+  ) => {
+    const startedOnBackdrop = backdropDownRef.current;
+    backdropDownRef.current = false;
+    if (
+      startedOnBackdrop &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+    ) {
+      onClose();
+    }
+  };
+
   // Live animation refs in 640x360 world coordinates
   const avatarRef = useRef({ x: 272, y: 300, facing: 'right' as 'left' | 'right', moving: false });
   const pathQueueRef = useRef<WalkPoint[]>([]);
@@ -3750,6 +3815,7 @@ export function PixelOutdoorWorld({
 
   // Clear held movement keys whenever any overlay/dialog opens so WASD never leaks in background
   useEffect(() => {
+    backdropDownRef.current = false;
     if (
       dialogue ||
       activeCameo ||
@@ -4107,7 +4173,7 @@ export function PixelOutdoorWorld({
         }
       }
 
-      if (snap.justPressed.spell && !s.hasDialogue) {
+      if (snap.justPressed.spell && !s.hasDialogue && !s.soaking && !s.fishing) {
         setEmotePickerOpen((v) => !v);
       }
 
@@ -4158,13 +4224,18 @@ export function PixelOutdoorWorld({
   // Unified 60fps movement + high-res 640x360 Terraria pixel render loop
   useEffect(() => {
     let raf = 0;
+    let inTick = false;
     let mounted = true;
     const isLoopPaused = () => {
       const flag = document.documentElement.dataset.titleScreenOpen;
       return (
         document.hidden ||
         flag === 'true' ||
-        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]'))) ||
+        hasCachedVisibleDialog({
+          excludeSelector:
+            '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"], [data-outdoor-inline-dialog="dialogue"], [data-outdoor-inline-dialog="emote-picker"], [data-outdoor-inline-dialog="mobile-menu"]',
+        })
       );
     };
     const scheduleNext = () => {
@@ -4175,6 +4246,8 @@ export function PixelOutdoorWorld({
     const loop = (timeMs: number) => {
       raf = 0;
       if (!mounted || isLoopPaused()) return;
+      inTick = true;
+      try {
       const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(0, timeMs - lastFrameMsRef.current)) : 16.67;
       lastFrameMsRef.current = timeMs;
 
@@ -5231,30 +5304,40 @@ export function PixelOutdoorWorld({
           shot?.finish();
         }
       }
+      } finally {
+        inTick = false;
+      }
 
       scheduleNext();
     };
-    const syncLoopActivity = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
       if (isLoopPaused()) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingActionRef.current) pendingActionRef.current = null;
+        avatarRef.current.moving = false;
         if (raf) {
           cancelAnimationFrame(raf);
           raf = 0;
         }
-      } else if (!raf) {
+      } else if (!inTick && !raf) {
         lastFrameMsRef.current = performance.now();
         raf = requestAnimationFrame(loop);
       }
     };
-    document.addEventListener('visibilitychange', syncLoopActivity);
-    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       raf = requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', syncLoopActivity);
-      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -5574,6 +5657,27 @@ export function PixelOutdoorWorld({
     if (isSceneClickBlocked()) {
       e.stopPropagation();
       e.preventDefault();
+      const onlyDialogueOpen =
+        Boolean(dialogue) &&
+        !emotePickerOpen &&
+        !activeCameo &&
+        !fishingModalOpen &&
+        !stationBoardOpen &&
+        !k404LoungeOpen &&
+        !entranceConfirm &&
+        !mobileMenuOpen &&
+        !externalDialogOpen &&
+        document.documentElement.dataset.titleScreenOpen !== 'true' &&
+        !getFreshVisibleDialogs(true).some((el) => !el.closest('[data-outdoor-inline-dialog]')) &&
+        !getActiveStoryCutscene().active;
+      if (onlyDialogueOpen) {
+        if (dialogueTypingRef.current) {
+          setDialogueReveal((n) => n + 1);
+        } else {
+          soundEngine.playClick();
+          setDialogue(null);
+        }
+      }
       return;
     }
     const targetEl = e.target as Element | null;
@@ -8545,11 +8649,8 @@ export function PixelOutdoorWorld({
           <div
             data-px-theme="cabin"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-[2px] md:items-start md:justify-end md:bg-black/65 md:backdrop-blur-[2px] md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) {
-                setMobileMenuOpen(false);
-              }
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setMobileMenuOpen(false))}
             role="dialog"
             aria-modal="true"
             aria-label="小镇菜单"
@@ -8559,7 +8660,7 @@ export function PixelOutdoorWorld({
               data-no-fullscreen="true"
               className="px-modal safe-pb !animate-none !opacity-100 !bg-[#f6e6c4] !text-[#3b210e] max-h-[min(86dvh,calc(100dvh-24px))] md:max-h-[calc(100dvh-4.5rem)] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
               style={{ backgroundColor: '#f6e6c4', opacity: 1, animation: 'none' }}
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
             <div className="px-modal-head flex-nowrap">
               <div className="flex min-w-0 items-center gap-2 text-xs font-black tracking-wide sm:text-sm">
@@ -9292,6 +9393,20 @@ export function PixelOutdoorWorld({
           data-outdoor-inline-dialog="emote-picker"
           className={`stardew-wood fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(max(0.75rem,var(--safe-bottom))+3rem)] z-30 flex max-h-[calc(100%-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[calc(max(0.5rem,var(--safe-bottom))+2.75rem)] ${soaking || fishingModalOpen ? 'hidden md:flex' : ''}`}
         >
+          <div className="flex items-center justify-between gap-1 border-b border-[#b07b3c]/45 px-1 pb-1">
+            <span className="truncate text-[10px] font-black text-[var(--px-muted)]">动作与表情</span>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setEmotePickerOpen(false);
+              }}
+              aria-label="关闭动作与表情"
+              className="px-close !h-5 !w-5 !min-h-0 !min-w-0 shrink-0 !p-0"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
           {PLAYER_EMOTES.map((em) => (
             <button
               key={em.id}
@@ -9330,6 +9445,7 @@ export function PixelOutdoorWorld({
           <div className={soaking || fishingModalOpen ? 'relative hidden md:block' : 'relative'}>
             <button
               type="button"
+              data-outdoor-emote-toggle="true"
               onClick={() => {
                 soundEngine.playClick();
                 setEmotePickerOpen((v) => !v);
@@ -9372,7 +9488,7 @@ export function PixelOutdoorWorld({
       {dialogue && (
         <div
           role="dialog"
-          aria-modal="true"
+          aria-modal="false"
           aria-label={stripLeadingEmoji(dialogue.speaker)}
           data-outdoor-inline-dialog="dialogue"
           data-gamepad-scope="modal"
@@ -9732,14 +9848,13 @@ export function PixelOutdoorWorld({
             data-outdoor-inline-dialog="station-board"
             data-px-theme="train"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setStationBoardOpen(false);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setStationBoardOpen(false))}
           >
             <div
               data-no-fullscreen="true"
               className="px-modal game-no-select max-h-[calc(100dvh-20px)] w-full max-w-lg"
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
               <div className="px-modal-head shrink-0 flex-nowrap">
                 <div className="flex min-w-0 items-center gap-2 text-xs font-black sm:text-sm">
@@ -10152,13 +10267,14 @@ export function PixelOutdoorWorld({
                 aria-modal="true"
                 aria-label={modalTitle}
                 data-outdoor-inline-dialog="entrance-confirm"
-                className="safe-modal-pad fixed inset-0 z-[60] flex items-center justify-center bg-black/70"
-                onMouseDown={(e) => {
-                  if (e.target === e.currentTarget) {
+                className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+                onMouseDown={handleBackdropMouseDown}
+                onClick={(e) =>
+                  handleBackdropClick(e, () => {
                     soundEngine.playClick();
                     setEntranceConfirm(null);
-                  }
-                }}
+                  })
+                }
               >
                 <div
                   data-px-theme={isCinema ? 'lantern' : 'cabin'}
@@ -10280,7 +10396,7 @@ export function PixelOutdoorWorld({
             role="status"
             aria-live="polite"
             data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
-            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[46] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))]"
+            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))]"
           >
             <div className="px-hud-bar w-full justify-center gap-1.5 border-amber-400/90 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] shadow-xl">
               <PixelUiIcon name="lock" size={13} className="shrink-0" />

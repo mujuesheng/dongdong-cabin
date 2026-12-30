@@ -151,6 +151,25 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         if (ownDialog && !isElementTopmostDialog(ownDialog)) {
           return;
         }
+        const activeEl =
+          typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+        if (
+          activeEl &&
+          modalRef.current?.contains(activeEl) &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (query.length > 0) {
+            setQuery('');
+          } else {
+            activeEl.blur();
+          }
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -169,7 +188,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, onClose, previewResource, previewImage]);
+  }, [active, onClose, previewResource, previewImage, query]);
 
   useEffect(() => {
     if (!active) {

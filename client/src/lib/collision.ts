@@ -414,16 +414,23 @@ export function moveWithCollision(
   map: ZoneCollisionMap
 ): { x: number; y: number; moved: boolean } {
   if (!Number.isFinite(curX) || !Number.isFinite(curY)) {
+    const bx = Number.isFinite(map.bounds?.x) ? map.bounds.x : 0;
+    const by = Number.isFinite(map.bounds?.y) ? map.bounds.y : 0;
+    const bw = Number.isFinite(map.bounds?.w) && map.bounds.w > 0 ? map.bounds.w : 0;
+    const bh = Number.isFinite(map.bounds?.h) && map.bounds.h > 0 ? map.bounds.h : 0;
+    const nearest = findNearestWalkable(
+      bx + bw * 0.5,
+      by + bh * 0.5,
+      map,
+      Math.max(bw, bh)
+    );
     const fallback =
-      findNearestWalkable(
-        map.bounds.x + map.bounds.w * 0.5,
-        map.bounds.y + map.bounds.h * 0.5,
-        map,
-        Math.max(map.bounds.w, map.bounds.h)
-      ) ?? {
-        x: map.bounds.x + Math.min(1, map.bounds.w * 0.5),
-        y: map.bounds.y + Math.min(1, map.bounds.h * 0.5),
-      };
+      nearest && Number.isFinite(nearest.x) && Number.isFinite(nearest.y)
+        ? nearest
+        : {
+            x: bx + Math.min(1, bw * 0.5),
+            y: by + Math.min(1, bh * 0.5),
+          };
     return { x: fallback.x, y: fallback.y, moved: false };
   }
   dx = Number.isFinite(dx) ? dx : 0;

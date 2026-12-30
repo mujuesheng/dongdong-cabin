@@ -50,7 +50,7 @@ function isEditableElement(el: Element | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
   if (el.isContentEditable) return true;
   const tag = el.tagName;
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'TEXTAREA') return true;
   if (tag === 'INPUT') {
     const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
     return (
@@ -63,6 +63,45 @@ function isEditableElement(el: Element | null): boolean {
     );
   }
   return false;
+}
+
+function stepSelectElement(
+  select: HTMLSelectElement,
+  delta: -1 | 1,
+  wrap = false
+): boolean {
+  const len = select.options.length;
+  if (len === 0) return false;
+  const prevIdx = select.selectedIndex;
+  const prevValue = select.value;
+  const start = prevIdx >= 0 ? prevIdx : delta > 0 ? -1 : len;
+  let nextIdx = -1;
+  for (let step = 1; step <= len; step++) {
+    const raw = start + delta * step;
+    if (!wrap && (raw < 0 || raw >= len)) break;
+    const candidate = ((raw % len) + len) % len;
+    if (candidate === prevIdx) break;
+    const opt = select.options[candidate];
+    if (!opt || opt.disabled) continue;
+    const parentGroup = opt.parentElement;
+    if (parentGroup instanceof HTMLOptGroupElement && parentGroup.disabled) continue;
+    nextIdx = candidate;
+    break;
+  }
+  if (nextIdx < 0 || nextIdx === prevIdx) return false;
+  const nativeIndexSetter = Object.getOwnPropertyDescriptor(
+    window.HTMLSelectElement.prototype,
+    'selectedIndex'
+  )?.set;
+  if (nativeIndexSetter) {
+    nativeIndexSetter.call(select, nextIdx);
+  } else {
+    select.selectedIndex = nextIdx;
+  }
+  if (select.selectedIndex === prevIdx && select.value === prevValue) return false;
+  select.dispatchEvent(new Event('input', { bubbles: true }));
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
 }
 
 function stepRangeInput(input: HTMLInputElement, dir: 'left' | 'right'): boolean {
@@ -210,11 +249,17 @@ function isElementVisible(el: FocusableEl, boundary?: HTMLElement | null): boole
   return !hasBlockedAncestor(el, rect, boundary);
 }
 
+function isSemanticDialogElement(el: HTMLElement): boolean {
+  const role = el.getAttribute('role');
+  return role === 'dialog' || role === 'alertdialog';
+}
+
 function isValidModalCandidate(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
   if (
     el.getAttribute('aria-modal') === 'false' &&
-    el.getAttribute('data-gamepad-scope') !== 'modal'
+    el.getAttribute('data-gamepad-scope') !== 'modal' &&
+    !isSemanticDialogElement(el)
   ) {
     return false;
   }
@@ -276,7 +321,12 @@ function getHigherModalOverlays(scope: HTMLElement): Array<{ el: HTMLElement; re
   for (const overlay of overlays) {
     if (overlay === scope || overlay.contains(scope)) continue;
     if (!isValidModalCandidate(overlay)) continue;
-    if (overlay.getAttribute('aria-modal') === 'false') continue;
+    if (
+      overlay.getAttribute('aria-modal') === 'false' &&
+      !isSemanticDialogElement(overlay)
+    ) {
+      continue;
+    }
     if (compareDialogStackingOrder(scope, overlay) < 0) {
       higher.push({ el: overlay, rect: overlay.getBoundingClientRect() });
     }
@@ -845,7 +895,6 @@ export function GlobalGamepadFocusNavigator() {
         const blockDirWhileEditing =
           activeEditableInScope !== null &&
           (activeEditableInScope.tagName === 'TEXTAREA' ||
-            activeEditableInScope.tagName === 'SELECT' ||
             activeEditableInScope.isContentEditable);
 
         if (dir && current && !blockDirWhileEditing) {
@@ -859,6 +908,15 @@ export function GlobalGamepadFocusNavigator() {
             }
             return;
           }
+          if (
+            (dir === 'left' || dir === 'right') &&
+            current instanceof HTMLSelectElement
+          ) {
+            if (stepSelectElement(current, dir === 'right' ? 1 : -1)) {
+              soundEngine.playClick();
+            }
+            return;
+          }
           const next = pickSpatialNext(current, focusables, dir);
           if (next !== current) {
             soundEngine.playClick();
@@ -868,6 +926,12 @@ export function GlobalGamepadFocusNavigator() {
         }
 
         if (!activeEditableInScope && snap.justPressed.confirm && current) {
+          if (current instanceof HTMLSelectElement) {
+            if (stepSelectElement(current, 1, true)) {
+              soundEngine.playClick();
+            }
+            return;
+          }
           soundEngine.playClick();
           activateFocusTarget(current);
           return;

@@ -1987,7 +1987,12 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
   // Only trigger when not in cutscene, player is within range, and room isn't already saturated with bullets
   if (
     cutscenePlaying ||
+    !Number.isFinite(dist) ||
     dist > 440 ||
+    !Number.isFinite(en.x) ||
+    !Number.isFinite(en.y) ||
+    !Number.isFinite(px) ||
+    !Number.isFinite(py) ||
     (activeRoomProjCount !== undefined && activeRoomProjCount >= diff.maxRoomProjectiles)
   ) {
     en.biomeSkillTimer = 320;
@@ -2575,6 +2580,7 @@ export function triggerBiomeEnemyDeathSkill(
   floorDepth = 1
 ): void {
   if (spec.combat.skill !== 'splitDeath') return;
+  if (!Number.isFinite(en.x) || !Number.isFinite(en.y) || !Number.isFinite(en.h)) return;
 
   const diff = getFloorDifficultyProfile(floorDepth);
   const cy = en.y - en.h * 0.5;

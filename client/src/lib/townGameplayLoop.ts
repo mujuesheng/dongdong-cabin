@@ -1029,7 +1029,7 @@ export function loadGameplayLoopState(): GameplayLoopState {
         parsed.equippedMealFromCookedPantry === true,
       mealsEquippedCount:
         typeof parsed?.mealsEquippedCount === 'number' && Number.isFinite(parsed.mealsEquippedCount)
-          ? Math.max(0, Math.floor(parsed.mealsEquippedCount))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(parsed.mealsEquippedCount)))
           : equippedMealBuffId
             ? 1
             : 0,
@@ -1045,7 +1045,7 @@ export function loadGameplayLoopState(): GameplayLoopState {
       dailyLoopCategories: sanitizeDailyPillars(parsed?.dailyLoopCategories),
       dailyLoopStreakDays:
         typeof parsed?.dailyLoopStreakDays === 'number' && Number.isFinite(parsed.dailyLoopStreakDays)
-          ? Math.max(0, Math.floor(parsed.dailyLoopStreakDays))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(parsed.dailyLoopStreakDays)))
           : 0,
       lastLoopStreakDate: isValidCalendarDateKey(parsed?.lastLoopStreakDate)
         ? parsed.lastLoopStreakDate

@@ -397,11 +397,11 @@ export function loadMainStoryState(): MainStorySaveState {
     const stance = {
       truth:
         typeof rawStance.truth === 'number' && Number.isFinite(rawStance.truth)
-          ? Math.max(0, Math.floor(rawStance.truth))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(rawStance.truth)))
           : 0,
       shelter:
         typeof rawStance.shelter === 'number' && Number.isFinite(rawStance.shelter)
-          ? Math.max(0, Math.floor(rawStance.shelter))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(rawStance.shelter)))
           : 0,
     };
 
@@ -413,7 +413,10 @@ export function loadMainStoryState(): MainStorySaveState {
     ) {
       for (const [k, v] of Object.entries(parsed.characterTrust as Record<string, unknown>)) {
         if (isSafeStoryKey(k) && typeof v === 'number' && Number.isFinite(v)) {
-          characterTrust[k] = v;
+          characterTrust[k] = Math.max(
+            -Number.MAX_SAFE_INTEGER,
+            Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(v)),
+          );
         }
       }
     }
@@ -616,18 +619,21 @@ export function recordStoryChoiceOutcome(
   const nextStance = {
     truth:
       typeof cur.stance?.truth === 'number' && Number.isFinite(cur.stance.truth)
-        ? Math.max(0, cur.stance.truth)
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(cur.stance.truth)))
         : 0,
     shelter:
       typeof cur.stance?.shelter === 'number' && Number.isFinite(cur.stance.shelter)
-        ? Math.max(0, cur.stance.shelter)
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(cur.stance.shelter)))
         : 0,
   };
   const nextTrust: Record<string, number> = {};
   if (cur.characterTrust && typeof cur.characterTrust === 'object') {
     for (const [charId, val] of Object.entries(cur.characterTrust)) {
       if (!isSafeStoryKey(charId)) continue;
-      nextTrust[charId] = typeof val === 'number' && Number.isFinite(val) ? val : 0;
+      nextTrust[charId] =
+        typeof val === 'number' && Number.isFinite(val)
+          ? Math.max(-Number.MAX_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(val)))
+          : 0;
     }
   }
   if (!alreadyRecorded) {
@@ -647,7 +653,7 @@ export function recordStoryChoiceOutcome(
           ) {
             const updatedTruth = nextStance.truth - sibling.stanceDelta.truth;
             nextStance.truth = Number.isFinite(updatedTruth)
-              ? Math.max(0, updatedTruth)
+              ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(updatedTruth)))
               : nextStance.truth;
           }
           if (
@@ -656,7 +662,7 @@ export function recordStoryChoiceOutcome(
           ) {
             const updatedShelter = nextStance.shelter - sibling.stanceDelta.shelter;
             nextStance.shelter = Number.isFinite(updatedShelter)
-              ? Math.max(0, updatedShelter)
+              ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(updatedShelter)))
               : nextStance.shelter;
           }
           if (sibling.trustDelta && typeof sibling.trustDelta === 'object') {
@@ -669,7 +675,12 @@ export function recordStoryChoiceOutcome(
               const prevTrust =
                 typeof rawPrev === 'number' && Number.isFinite(rawPrev) ? rawPrev : 0;
               const updatedTrust = prevTrust - delta;
-              nextTrust[charId] = Number.isFinite(updatedTrust) ? updatedTrust : prevTrust;
+              nextTrust[charId] = Number.isFinite(updatedTrust)
+                ? Math.max(
+                    -Number.MAX_SAFE_INTEGER,
+                    Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(updatedTrust)),
+                  )
+                : prevTrust;
             }
           }
           delete nextChoices[siblingKey];
@@ -682,7 +693,7 @@ export function recordStoryChoiceOutcome(
     ) {
       const updatedTruth = nextStance.truth + choice.stanceDelta.truth;
       nextStance.truth = Number.isFinite(updatedTruth)
-        ? Math.max(0, updatedTruth)
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(updatedTruth)))
         : nextStance.truth;
     }
     if (
@@ -691,7 +702,7 @@ export function recordStoryChoiceOutcome(
     ) {
       const updatedShelter = nextStance.shelter + choice.stanceDelta.shelter;
       nextStance.shelter = Number.isFinite(updatedShelter)
-        ? Math.max(0, updatedShelter)
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(updatedShelter)))
         : nextStance.shelter;
     }
     if (choice.trustDelta && typeof choice.trustDelta === 'object') {
@@ -704,7 +715,12 @@ export function recordStoryChoiceOutcome(
         const prevTrust =
           typeof rawPrev === 'number' && Number.isFinite(rawPrev) ? rawPrev : 0;
         const updatedTrust = prevTrust + delta;
-        nextTrust[charId] = Number.isFinite(updatedTrust) ? updatedTrust : prevTrust;
+        nextTrust[charId] = Number.isFinite(updatedTrust)
+          ? Math.max(
+              -Number.MAX_SAFE_INTEGER,
+              Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(updatedTrust)),
+            )
+          : prevTrust;
       }
     }
   }

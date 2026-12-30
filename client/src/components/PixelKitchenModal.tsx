@@ -1230,6 +1230,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           active.blur();
           return;
         }
+        if (giftingRecipeId) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          setGiftingRecipeId(null);
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1290,7 +1297,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleClose, handleLiftPot, handleStartCook]);
+  }, [open, giftingRecipeId, handleClose, handleLiftPot, handleStartCook]);
 
   // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur, dt-normalized, pauses on hidden tab or dialog occlusion)
   useEffect(() => {
@@ -1640,6 +1647,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     >
       <div
         ref={modalRef}
+        data-esc-substate={giftingRecipeId ? 'true' : undefined}
         className="px-modal h-[min(100%,760px)] max-h-full w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >

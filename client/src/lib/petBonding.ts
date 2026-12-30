@@ -307,7 +307,7 @@ export function getTodayDateKey(now: Date = new Date()): string {
 
 function toSafeNonNegInt(value: unknown, fallback = 0): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.max(0, Math.floor(value));
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
 }
 
 function sanitizeMood(value: unknown): PetMood {

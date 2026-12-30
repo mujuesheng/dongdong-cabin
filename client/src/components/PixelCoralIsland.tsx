@@ -64,7 +64,11 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { getPantryDishList } from '../lib/townGameplayLoop';
@@ -1315,6 +1319,7 @@ export function PixelCoralIsland({
   const isSceneClickBlocked = () =>
     activePanel !== null ||
     Boolean(cameoResult) ||
+    emoteBarOpen ||
     document.documentElement.dataset.titleScreenOpen === 'true' ||
     hasExternalModalOpen() ||
     getActiveStoryCutscene().active;
@@ -1486,8 +1491,31 @@ export function PixelCoralIsland({
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
 
+  const backdropDownRef = useRef(false);
+  const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    backdropDownRef.current =
+      e.button === 0 &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
+  };
+  const handleBackdropClick = (
+    e: React.MouseEvent<HTMLDivElement>,
+    onClose: () => void
+  ) => {
+    const startedOnBackdrop = backdropDownRef.current;
+    backdropDownRef.current = false;
+    if (
+      startedOnBackdrop &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+    ) {
+      onClose();
+    }
+  };
+
   // Clear held movement keys, stale paths & pending actions whenever an inline modal or cameo card opens
   useEffect(() => {
+    backdropDownRef.current = false;
     if (activePanel || cameoResult || emoteBarOpen) {
       keysRef.current.clear();
       clearGamepadDirs();
@@ -1768,16 +1796,24 @@ export function PixelCoralIsland({
   // Main 60fps Coral Pearl Island canvas loop (1280x720 native HiDPI pixel art)
   useEffect(() => {
     let rafId = 0;
+    let inTick = false;
     let mounted = true;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
     const isLoopPaused = () =>
-      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
+      document.hidden ||
+      document.documentElement.dataset.titleScreenOpen === 'true' ||
+      hasCachedVisibleDialog({
+        excludeSelector:
+          '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"], [data-coral-inline-dialog="true"]',
+      });
 
     const loop = (now: number) => {
       rafId = 0;
       if (!mounted || isLoopPaused()) return;
+      inTick = true;
+      try {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -2263,34 +2299,46 @@ export function PixelCoralIsland({
           shot?.finish();
         }
       }
+      } finally {
+        inTick = false;
+      }
 
-      if (mounted && !isLoopPaused()) {
+      if (mounted && !isLoopPaused() && !rafId) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    const syncLoopActivity = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
       if (isLoopPaused()) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingHotspotRef.current) pendingHotspotRef.current = null;
+        if (pendingNpcRef.current) pendingNpcRef.current = null;
+        if (pendingCameoRef.current) pendingCameoRef.current = null;
+        avatarRef.current.moving = false;
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (!rafId) {
+      } else if (!inTick && !rafId) {
         lastTs = performance.now();
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    document.addEventListener('visibilitychange', syncLoopActivity);
-    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', syncLoopActivity);
-      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2821,52 +2869,55 @@ export function PixelCoralIsland({
       )}
 
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
-      {emoteBarOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="角色气泡表情"
-          data-coral-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setEmoteBarOpen(false);
-          }}
-        >
+      {emoteBarOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="角色气泡表情"
+            data-coral-inline-dialog="true"
+            data-px-theme="coral"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setEmoteBarOpen(false))}
           >
-            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
-                <PixelUiIcon name="emote" size={14} className="shrink-0" />
-                <span className="truncate">角色气泡表情</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setEmoteBarOpen(false)}
-                aria-label="关闭"
-                className="px-close shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
-              {PLAYER_EMOTES.map((em) => (
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name="emote" size={14} className="shrink-0" />
+                  <span className="truncate">角色气泡表情</span>
+                </span>
                 <button
-                  key={em.id}
                   type="button"
-                  onClick={() => triggerEmote(em.id)}
-                  className="px-btn gap-1"
+                  onClick={() => setEmoteBarOpen(false)}
+                  aria-label="关闭"
+                  className="px-close shrink-0"
                 >
-                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
-                  <span>{em.label}</span>
+                  <X className="h-4 w-4" />
                 </button>
-              ))}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
+                {PLAYER_EMOTES.map((em) => (
+                  <button
+                    key={em.id}
+                    type="button"
+                    onClick={() => triggerEmote(em.id)}
+                    className="px-btn gap-1"
+                  >
+                    <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
+                    <span>{em.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
@@ -2907,19 +2958,25 @@ export function PixelCoralIsland({
       )}
 
       {/* ========== FLOATING TOAST BANNER ========== */}
-      {toastMsg && (
-        <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
-            playerAction
-              ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
-              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
-          }`}
-        >
-          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
-            {toastMsg}
-          </div>
-        </div>
-      )}
+      {toastMsg &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-px-theme="coral"
+            role="status"
+            aria-live="polite"
+            className={`pixel-ui-scope pointer-events-none fixed left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
+              playerAction
+                ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
+                : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
+            }`}
+          >
+            <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
+              {toastMsg}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
       <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1 sm:gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
@@ -3052,17 +3109,19 @@ export function PixelCoralIsland({
       </div>
 
       {/* ========== MODAL 1: 彩羽椰汁吧 · 热带鹦鹉调饮师「彩羽」 ========== */}
-      {activePanel === 'coconut_bar_menu' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="彩羽椰汁吧"
-          data-coral-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'coconut_bar_menu' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="彩羽椰汁吧"
+            data-coral-inline-dialog="true"
+            data-px-theme="coral"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             data-px-theme="coral"
             className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
@@ -3138,21 +3197,24 @@ export function PixelCoralIsland({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========== MODAL 2: 星潮幽灵帆船栈桥 (NON-SPOILER ENTRANCE CARD) ========== */}
-      {activePanel === 'ghost_ship_entrance' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="星潮幽灵帆船栈桥"
-          data-coral-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'ghost_ship_entrance' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="星潮幽灵帆船栈桥"
+            data-coral-inline-dialog="true"
+            data-px-theme="coral"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             data-px-theme="ghostship"
             className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
@@ -3244,21 +3306,24 @@ export function PixelCoralIsland({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========== MODAL 3: 珊瑚帆船码头 RETURN CONFIRMATION ========== */}
-      {activePanel === 'dock_confirm' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="珊瑚帆船码头"
-          data-coral-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'dock_confirm' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="珊瑚帆船码头"
+            data-coral-inline-dialog="true"
+            data-px-theme="coral"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[calc(100%-16px)] w-full max-w-sm"
@@ -3305,21 +3370,24 @@ export function PixelCoralIsland({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========== MODAL 4: EXCLUSIVE CORAL ISLAND NPC CHAT (海龟老船匠「青壳」 / 珊瑚海豚向导「泡泡」) ========== */}
-      {activeNpcProfile && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
-          data-coral-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activeNpcProfile &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
+            data-coral-inline-dialog="true"
+            data-px-theme="coral"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/60"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
@@ -3421,8 +3489,9 @@ export function PixelCoralIsland({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {typeof document !== 'undefined' &&
         createPortal(

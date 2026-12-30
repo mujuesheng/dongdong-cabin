@@ -1420,71 +1420,93 @@ export function PixelSeasideTown({
     const stopRailAudio = playGentleRailRhythm();
     let mounted = true;
     let rafId = 0;
+    let inTick = false;
     let elapsedMs = 0;
     let lastTs = performance.now();
-    const isLoopPaused = () =>
-      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
+    let completed = false;
+    const isLoopPaused = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        document.hidden ||
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]'))) ||
+        hasCachedVisibleDialog({
+          excludeSelector:
+            '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"], [data-seaside-inline-dialog="true"]',
+        })
+      );
+    };
     if (trainProgressBarRef.current) {
       trainProgressBarRef.current.style.width = '0%';
     }
 
     const tick = (now: number) => {
       rafId = 0;
-      if (!mounted || isLoopPaused()) return;
-      const dtMs = Math.min(100, Math.max(0, now - lastTs));
-      lastTs = now;
-      elapsedMs += dtMs;
-      const p = Math.min(1, elapsedMs / durationMs);
-      if (trainProgressBarRef.current) {
-        trainProgressBarRef.current.style.width = `${Math.round(p * 100)}%`;
-      }
-      const canvas = trainCanvasRef.current;
-      if (canvas && canvas.width > 0 && canvas.height > 0) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
-          renderScenicTrainWindow(ctx, p, toSeaside, skyModeRef.current, isPixelcoreReducedMotion());
+      if (!mounted || completed || isLoopPaused()) return;
+      let shouldContinue = false;
+      inTick = true;
+      try {
+        const dtMs = Math.min(100, Math.max(0, now - lastTs));
+        lastTs = now;
+        elapsedMs += dtMs;
+        const p = Math.min(1, elapsedMs / durationMs);
+        if (trainProgressBarRef.current) {
+          trainProgressBarRef.current.style.width = `${Math.round(p * 100)}%`;
         }
-      }
-      if (p < 1) {
-        if (mounted && !isLoopPaused()) {
-          rafId = window.requestAnimationFrame(tick);
+        const canvas = trainCanvasRef.current;
+        if (canvas && canvas.width > 0 && canvas.height > 0) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.setTransform(2, 0, 0, 2, 0, 0);
+            renderScenicTrainWindow(ctx, p, toSeaside, skyModeRef.current, isPixelcoreReducedMotion());
+          }
         }
-      } else {
-        if (toSeaside) {
-          soundEngine.playDoorOpen();
-          setTrainCutscene(null);
-          showToast('欢迎抵达「潮汐灯塔海滨镇」！去赶海、垂钓或拜访海獭阿浪吧～');
+        if (p < 1) {
+          shouldContinue = true;
         } else {
-          soundEngine.playDoorOpen();
-          setTrainCutscene(null);
-          onChangeZoneRef.current('station');
+          completed = true;
+          if (toSeaside) {
+            soundEngine.playDoorOpen();
+            setTrainCutscene(null);
+            showToast('欢迎抵达「潮汐灯塔海滨镇」！去赶海、垂钓或拜访海獭阿浪吧～');
+          } else {
+            soundEngine.playDoorOpen();
+            setTrainCutscene(null);
+            onChangeZoneRef.current('station');
+          }
         }
+      } finally {
+        inTick = false;
+      }
+      if (shouldContinue && !completed && mounted && !isLoopPaused() && !rafId) {
+        rafId = window.requestAnimationFrame(tick);
       }
     };
 
-    const syncLoopActivity = () => {
-      if (!mounted) return;
+    const syncLoopPauseState = () => {
+      if (!mounted || completed) return;
       if (isLoopPaused()) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (!rafId) {
+      } else if (!inTick && !rafId) {
         lastTs = performance.now();
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
-    document.addEventListener('visibilitychange', syncLoopActivity);
-    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(tick);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', syncLoopActivity);
-      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -1731,11 +1753,35 @@ export function PixelSeasideTown({
   const isSceneClickBlocked = () =>
     Boolean(trainCutscene) ||
     activePanel !== null ||
+    emoteBarOpen ||
+    moreMenuOpen ||
     Boolean(cameoResult) ||
     k404LoungeOpen ||
     document.documentElement.dataset.titleScreenOpen === 'true' ||
     hasExternalModalOpen() ||
     getActiveStoryCutscene().active;
+
+  const backdropDownRef = useRef(false);
+  const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    backdropDownRef.current =
+      e.button === 0 &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
+  };
+  const handleBackdropClick = (
+    e: React.MouseEvent<HTMLDivElement>,
+    onClose: () => void
+  ) => {
+    const startedOnBackdrop = backdropDownRef.current;
+    backdropDownRef.current = false;
+    if (
+      startedOnBackdrop &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+    ) {
+      onClose();
+    }
+  };
 
   const handleHotspotClick = (spot: SeasideHotspotDef, immediate = false) => {
     if (isSceneClickBlocked()) return;
@@ -1876,6 +1922,7 @@ export function PixelSeasideTown({
       avatarRef.current.moving = false;
       clearPendingPanelTimer();
     }
+    backdropDownRef.current = false;
     if (activePanel !== 'fishing') {
       if (biteTimerRef.current !== null) {
         window.clearTimeout(biteTimerRef.current);
@@ -2217,16 +2264,29 @@ export function PixelSeasideTown({
   // Main 60fps Seaside Town canvas loop
   useEffect(() => {
     let rafId = 0;
+    let inTick = false;
     let mounted = true;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
-    const isLoopPaused = () =>
-      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
+    const isLoopPaused = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        document.hidden ||
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]'))) ||
+        hasCachedVisibleDialog({
+          excludeSelector:
+            '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"], [data-seaside-inline-dialog="true"]',
+        })
+      );
+    };
 
     const loop = (now: number) => {
       rafId = 0;
       if (!mounted || isLoopPaused()) return;
+      inTick = true;
+      try {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -2695,34 +2755,45 @@ export function PixelSeasideTown({
           shot?.finish();
         }
       }
+      } finally {
+        inTick = false;
+      }
 
-      if (mounted && !isLoopPaused()) {
+      if (mounted && !isLoopPaused() && !rafId) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    const syncLoopActivity = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
       if (isLoopPaused()) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingHotspotRef.current) pendingHotspotRef.current = null;
+        if (pendingCameoRef.current) pendingCameoRef.current = null;
+        avatarRef.current.moving = false;
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (!rafId) {
+      } else if (!inTick && !rafId) {
         lastTs = performance.now();
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    document.addEventListener('visibilitychange', syncLoopActivity);
-    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', syncLoopActivity);
-      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -3716,62 +3787,66 @@ export function PixelSeasideTown({
       )}
 
       {/* ========== SCENIC COASTAL EXPRESS TRAIN WINDOW CUTSCENE ========== */}
-      {trainCutscene && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="观海专列过场"
-          data-seaside-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#120906]"
-        >
-          <div className="relative aspect-video w-[min(100%,calc(100dvh*16/9))] h-auto max-h-full overflow-hidden">
-            <canvas
-              ref={trainCanvasRef}
-              width={SEASIDE_W * 2}
-              height={SEASIDE_H * 2}
-              className="pixel-art block h-full w-full"
-              style={{ imageRendering: 'pixelated' }}
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-[max(0.5rem,var(--safe-bottom))] flex flex-col items-center gap-1.5 pr-[max(0.625rem,var(--safe-right))] pl-[max(0.625rem,var(--safe-left))] sm:bottom-[max(1.25rem,var(--safe-bottom))] sm:gap-2 sm:pr-[max(1rem,var(--safe-right))] sm:pl-[max(1rem,var(--safe-left))]">
-              <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2">
-                <PixelUiIcon name={trainSkin === 'k404_express' ? 'sparkle' : 'compass'} size={15} />
-                <div className="min-w-0 text-[11px] leading-snug font-black text-[var(--px-fg)] sm:text-xs md:text-sm">
-                  {trainSkin === 'k404_express'
-                    ? trainCutscene === 'arrival'
-                      ? 'K404 星穹幻影专列巡航中 · 正在穿越星海极光驶向潮汐灯塔海滨镇…'
-                      : 'K404 星穹幻影专列返程中 · 正在沿着星辉海岸线驶回森林车站…'
-                    : trainCutscene === 'arrival'
-                      ? `${EDITION.isPureGame ? '福瑞观海专列' : '东东观海专列'}行驶中 · 正在穿越松林驶向潮汐灯塔海滨镇…`
-                      : `${EDITION.isPureGame ? '福瑞观海专列' : '东东观海专列'}返程中 · 正在沿着海岸线驶回森林车站…`}
+      {trainCutscene &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="观海专列过场"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#120906]"
+          >
+            <div className="relative aspect-video w-[min(100%,calc(100dvh*16/9))] h-auto max-h-full overflow-hidden">
+              <canvas
+                ref={trainCanvasRef}
+                width={SEASIDE_W * 2}
+                height={SEASIDE_H * 2}
+                className="pixel-art block h-full w-full"
+                style={{ imageRendering: 'pixelated' }}
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-[max(0.5rem,var(--safe-bottom))] flex flex-col items-center gap-1.5 pr-[max(0.625rem,var(--safe-right))] pl-[max(0.625rem,var(--safe-left))] sm:bottom-[max(1.25rem,var(--safe-bottom))] sm:gap-2 sm:pr-[max(1rem,var(--safe-right))] sm:pl-[max(1rem,var(--safe-left))]">
+                <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2">
+                  <PixelUiIcon name={trainSkin === 'k404_express' ? 'sparkle' : 'compass'} size={15} />
+                  <div className="min-w-0 text-[11px] leading-snug font-black text-[var(--px-fg)] sm:text-xs md:text-sm">
+                    {trainSkin === 'k404_express'
+                      ? trainCutscene === 'arrival'
+                        ? 'K404 星穹幻影专列巡航中 · 正在穿越星海极光驶向潮汐灯塔海滨镇…'
+                        : 'K404 星穹幻影专列返程中 · 正在沿着星辉海岸线驶回森林车站…'
+                      : trainCutscene === 'arrival'
+                        ? `${EDITION.isPureGame ? '福瑞观海专列' : '东东观海专列'}行驶中 · 正在穿越松林驶向潮汐灯塔海滨镇…`
+                        : `${EDITION.isPureGame ? '福瑞观海专列' : '东东观海专列'}返程中 · 正在沿着海岸线驶回森林车站…`}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      if (trainCutscene === 'arrival') {
+                        setTrainCutscene(null);
+                      } else {
+                        setTrainCutscene(null);
+                        onChangeZone('station');
+                      }
+                    }}
+                    className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1"
+                  >
+                    <span>{trainCutscene === 'arrival' ? '跳过' : '立即返回'}</span>
+                    <PixelUiIcon name="play" size={12} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    if (trainCutscene === 'arrival') {
-                      setTrainCutscene(null);
-                    } else {
-                      setTrainCutscene(null);
-                      onChangeZone('station');
-                    }
-                  }}
-                  className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1"
-                >
-                  <span>{trainCutscene === 'arrival' ? '跳过' : '立即返回'}</span>
-                  <PixelUiIcon name="play" size={12} />
-                </button>
-              </div>
-              <div className="h-1.5 w-40 overflow-hidden rounded-full bg-black/50 sm:w-48">
-                <div
-                  ref={trainProgressBarRef}
-                  className="h-full rounded-full bg-amber-300 transition-[width] duration-75"
-                  style={{ width: '0%' }}
-                />
+                <div className="h-1.5 w-40 overflow-hidden rounded-full bg-black/50 sm:w-48">
+                  <div
+                    ref={trainProgressBarRef}
+                    className="h-full rounded-full bg-amber-300 transition-[width] duration-75"
+                    style={{ width: '0%' }}
+                  />
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !trainCutscene && !activePanel && !k404LoungeOpen && (
@@ -3825,19 +3900,26 @@ export function PixelSeasideTown({
       )}
 
       {/* ========== FLOATING TOAST BANNER ========== */}
-      {toastMsg && !trainCutscene && (
-        <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
-            playerAction
-              ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
-              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
-          }`}
-        >
-          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
-            {toastMsg}
-          </div>
-        </div>
-      )}
+      {toastMsg &&
+        !trainCutscene &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            data-px-theme="seaside"
+            className={`pixel-ui-scope pointer-events-none fixed left-1/2 z-[80] w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
+              playerAction
+                ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
+                : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))]'
+            }`}
+          >
+            <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
+              {toastMsg}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
       <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1 sm:gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
@@ -3972,65 +4054,70 @@ export function PixelSeasideTown({
       </div>
 
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
-      {emoteBarOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="角色气泡表情"
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setEmoteBarOpen(false);
-          }}
-        >
+      {emoteBarOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="角色气泡表情"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setEmoteBarOpen(false))}
           >
-            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
-                <PixelUiIcon name="emote" size={14} className="shrink-0" />
-                <span className="truncate">角色气泡表情</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setEmoteBarOpen(false)}
-                aria-label="关闭"
-                className="px-close shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
-              {PLAYER_EMOTES.map((em) => (
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name="emote" size={14} className="shrink-0" />
+                  <span className="truncate">角色气泡表情</span>
+                </span>
                 <button
-                  key={em.id}
                   type="button"
-                  onClick={() => triggerEmote(em.id)}
-                  className="px-btn gap-1"
+                  onClick={() => setEmoteBarOpen(false)}
+                  aria-label="关闭"
+                  className="px-close shrink-0"
                 >
-                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
-                  <span>{em.label}</span>
+                  <X className="h-4 w-4" />
                 </button>
-              ))}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
+                {PLAYER_EMOTES.map((em) => (
+                  <button
+                    key={em.id}
+                    type="button"
+                    onClick={() => triggerEmote(em.id)}
+                    className="px-btn gap-1"
+                  >
+                    <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
+                    <span>{em.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* ========== UNIFIED "更多" COLLAPSED DRAWER ========== */}
-      {moreMenuOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="潮汐灯塔海滨镇快捷工具"
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setMoreMenuOpen(false);
-          }}
-        >
+      {moreMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="潮汐灯塔海滨镇快捷工具"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setMoreMenuOpen(false))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal safe-pb max-h-[calc(100%-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
@@ -4249,23 +4336,26 @@ export function PixelSeasideTown({
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========================================================================
           MINI-PANEL 1: 赶海寻宝 & 12种海岸贝壳图鉴
          ======================================================================== */}
-      {activePanel === 'beachcomb' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="潮汐赶海滩"
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'beachcomb' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="潮汐赶海滩"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -4427,23 +4517,26 @@ export function PixelSeasideTown({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========================================================================
           MINI-PANEL 2: 深海栈桥垂钓 (Interactive 1-Button Timing-Bar + Codex)
          ======================================================================== */}
-      {activePanel === 'fishing' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="深海灯塔栈桥海钓挑战"
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'fishing' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="深海灯塔栈桥海钓挑战"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -4701,23 +4794,26 @@ export function PixelSeasideTown({
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========================================================================
           MINI-PANEL 3: 潮汐灯塔观星台 (Panoramic Sky Switch + Daily 海风星愿)
          ======================================================================== */}
-      {activePanel === 'lighthouse' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="灯塔顶层观景台"
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'lighthouse' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="灯塔顶层观景台"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             data-px-theme="lighthouse"
             className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-lg"
@@ -4838,23 +4934,26 @@ export function PixelSeasideTown({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========================================================================
           MINI-PANEL 4: 浪花海鲜小馆 (Furry Sea-Otter Chef 阿浪)
          ======================================================================== */}
-      {activePanel === 'cafe' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="浪花海鲜小馆"
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'cafe' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="浪花海鲜小馆"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -4963,23 +5062,26 @@ export function PixelSeasideTown({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========================================================================
           MINI-PANEL 5: 东东观海车站 · 返程专列确认 + K404 涂装 & 豪华观景车厢
          ======================================================================== */}
-      {activePanel === 'station_confirm' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={EDITION.isPureGame ? '福瑞观海车站专列时刻表' : '东东观海车站专列时刻表'}
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'station_confirm' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={EDITION.isPureGame ? '福瑞观海车站专列时刻表' : '东东观海车站专列时刻表'}
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-md"
@@ -5141,23 +5243,26 @@ export function PixelSeasideTown({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========================================================================
           MINI-PANEL 6: 第 0 号展厅：琥珀回声 · SUB-0 地下琥珀月台入口确认
          ======================================================================== */}
-      {activePanel === 'amber_entrance' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="第 0 号展厅：琥珀回声"
-          data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActivePanel(null);
-          }}
-        >
+      {activePanel === 'amber_entrance' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="第 0 号展厅：琥珀回声"
+            data-seaside-inline-dialog="true"
+            data-px-theme="seaside"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActivePanel(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-md"
@@ -5259,8 +5364,9 @@ export function PixelSeasideTown({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========================================================================
           EXTRA INTERIOR SCENE: K404 星穹豪华观景车厢 (VIP Starlight Lounge)

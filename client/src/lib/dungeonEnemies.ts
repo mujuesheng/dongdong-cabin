@@ -1109,6 +1109,25 @@ function updateEnemyAICore(params: {
   } = params;
 
   if (!en.isTrainingDummy && (!Number.isFinite(en.hp) || en.hp <= 0)) return;
+  const fallbackX = Number.isFinite(en.patrolMin)
+    ? en.patrolMin
+    : Number.isFinite(params.room.width)
+      ? params.room.width * 0.5
+      : 0;
+  const fallbackY = Number.isFinite(en.homeFloorY)
+    ? en.homeFloorY
+    : Number.isFinite(params.room.height)
+      ? params.room.height - 32
+      : 0;
+  if (!Number.isFinite(en.homeFloorY)) en.homeFloorY = fallbackY;
+  if (!Number.isFinite(en.x)) en.x = fallbackX;
+  if (!Number.isFinite(en.y)) en.y = fallbackY;
+  if (!Number.isFinite(en.vx)) en.vx = 0;
+  if (!Number.isFinite(en.vy)) en.vy = 0;
+  if (en.aimAngle !== undefined && !Number.isFinite(en.aimAngle)) {
+    en.aimAngle = undefined;
+  }
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return;
   const rawDt = Number.isFinite(inRawDt) && inRawDt > 0 ? Math.min(inRawDt, 100) : 0;
   const rawStep =
     Number.isFinite(inRawStep) && inRawStep >= 0
@@ -1183,19 +1202,41 @@ function updateEnemyAICore(params: {
   let waveEmitted = 0;
   let roomProjCount = activeRoomProjCount;
   const spawnProjectile = (rawP: EnemyProjectile): void => {
+    if (
+      !Number.isFinite(rawP.x) ||
+      !Number.isFinite(rawP.y) ||
+      !Number.isFinite(rawP.vx) ||
+      !Number.isFinite(rawP.vy)
+    ) {
+      return;
+    }
     const p = applyFirstShotWarningMiss(rawP);
+    if (
+      !Number.isFinite(p.x) ||
+      !Number.isFinite(p.y) ||
+      !Number.isFinite(p.vx) ||
+      !Number.isFinite(p.vy)
+    ) {
+      return;
+    }
     if (isBoss) {
       const bossSpd = diff.stage === 1 ? 0.98 : diff.stage === 2 ? 1.06 : 1.14;
+      const vx = p.vx * bossSpd;
+      const vy = p.vy * bossSpd;
+      if (!Number.isFinite(vx) || !Number.isFinite(vy)) return;
       rawSpawnProjectile({
         ...p,
-        vx: p.vx * bossSpd,
-        vy: p.vy * bossSpd,
+        vx,
+        vy,
       });
       return;
     }
     if (waveEmitted >= diff.maxBulletsPerWave || roomProjCount >= diff.maxRoomProjectiles) {
       return;
     }
+    const vx = p.vx * diff.projSpeedMult;
+    const vy = p.vy * diff.projSpeedMult;
+    if (!Number.isFinite(vx) || !Number.isFinite(vy)) return;
     waveEmitted += 1;
     roomProjCount += 1;
     // Push biome signature skill back slightly when base chassis fires so two volleys never overlap!
@@ -1204,8 +1245,8 @@ function updateEnemyAICore(params: {
     }
     rawSpawnProjectile({
       ...p,
-      vx: p.vx * diff.projSpeedMult,
-      vy: p.vy * diff.projSpeedMult,
+      vx,
+      vy,
       homing: p.homing ? diff.allowHoming : undefined,
       splitCount: p.splitOnExpire
         ? Math.min(p.splitCount ?? diff.maxSplitCount, diff.maxSplitCount)
@@ -1275,9 +1316,26 @@ function updateEnemyAICore(params: {
       activeRoomProjCount: roomProjCount,
       cutscenePlaying,
       spawnProjectile: (p) => {
+        if (
+          !Number.isFinite(p.x) ||
+          !Number.isFinite(p.y) ||
+          !Number.isFinite(p.vx) ||
+          !Number.isFinite(p.vy)
+        ) {
+          return;
+        }
         if (roomProjCount >= diff.maxRoomProjectiles) return;
+        const out = applyFirstShotWarningMiss(p);
+        if (
+          !Number.isFinite(out.x) ||
+          !Number.isFinite(out.y) ||
+          !Number.isFinite(out.vx) ||
+          !Number.isFinite(out.vy)
+        ) {
+          return;
+        }
         roomProjCount += 1;
-        rawSpawnProjectile(applyFirstShotWarningMiss(p));
+        rawSpawnProjectile(out);
       },
       spawnRing,
       spawnAfterimage,

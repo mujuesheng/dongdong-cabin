@@ -76,8 +76,8 @@ export function getDormMapMeta(mapId: DormMapId): DormMapMeta {
 }
 
 export function tileToWorldCenter(tx: number, ty: number): { x: number; y: number } {
-  const safeTx = Number.isFinite(tx) ? tx : 0;
-  const safeTy = Number.isFinite(ty) ? ty : 0;
+  const safeTx = Number.isFinite(tx) ? Math.max(-1_000_000, Math.min(1_000_000, tx)) : 0;
+  const safeTy = Number.isFinite(ty) ? Math.max(-1_000_000, Math.min(1_000_000, ty)) : 0;
   return {
     x: (safeTx + 0.5) * TILE_SIZE,
     y: (safeTy + 0.5) * TILE_SIZE,

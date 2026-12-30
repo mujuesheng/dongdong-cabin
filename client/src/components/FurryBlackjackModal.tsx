@@ -527,6 +527,8 @@ function PixelPlayingCard({
 
 export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjackModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const confirmExitRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const shoeRef = useRef<PlayingCard[]>(createShuffledShoe());
   const timersRef = useRef<number[]>([]);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -570,6 +572,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const [stats, setStats] = useState<BlackjackPersistentStats>(() => loadStats());
   const [sessionNetProfit, setSessionNetProfit] = useState<number>(0);
   const [showRules, setShowRules] = useState<boolean>(false);
+  const [confirmExit, setConfirmExit] = useState<boolean>(false);
 
   const playerDisplayName = character.nickname?.trim() || '小镇访客';
 
@@ -721,6 +724,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setActiveBet(0);
       setIsDoubled(false);
       setPhase('betting');
+      setConfirmExit(false);
       setDealerHand([]);
       setPlayerHand([]);
       setHoleRevealed(false);
@@ -750,7 +754,9 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   // if closed mid-resolution (dealer_turn or pending Natural BJ / Double settle),
   // deterministically settle silently and reset table to 'betting' so reopening never softlocks.
   useEffect(() => {
+    backdropDownRef.current = false;
     if (!open) {
+      setConfirmExit(false);
       settlePendingRoundSilently(false);
       return;
     }
@@ -798,6 +804,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setActiveBet(0);
       setIsDoubled(false);
       setPhase('betting');
+      setConfirmExit(false);
       setDealerHand([]);
       setPlayerHand([]);
       setHoleRevealed(false);
@@ -840,6 +847,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       };
       setHoleRevealed(true);
       setPhase('settled');
+      setConfirmExit(false);
 
       const isPractice = betAmount === 0;
       let payout = 0;
@@ -1308,13 +1316,44 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     scheduleTimeout(() => setReshuffleFlash(false), 1800);
   }, [phase, scheduleTimeout]);
 
+  useEffect(() => {
+    if (phase === 'betting' || phase === 'settled') {
+      setConfirmExit(false);
+    }
+  }, [phase]);
+
+  const hasActivePaidRound = useCallback(
+    () =>
+      roundRef.current.activeBet > 0 &&
+      (roundRef.current.phase === 'player_turn' || roundRef.current.phase === 'dealer_turn'),
+    []
+  );
+
+  const handleRequestClose = useCallback(() => {
+    soundEngine.playClick();
+    if (hasActivePaidRound()) {
+      setConfirmExit(true);
+      return;
+    }
+    setConfirmExit(false);
+    onClose();
+  }, [hasActivePaidRound, onClose]);
+
+  const handleConfirmExit = useCallback(() => {
+    soundEngine.playClick();
+    setConfirmExit(false);
+    onClose();
+  }, [onClose]);
+
   // Guarded keyboard shortcuts: Fullscreen-first Esc, H/Space Hit, S Stand, D Double, Space/Enter Deal, 1-4 Stake, R Reshuffle
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isElementTopmostDialog(modalRef.current)) return;
+      const topmostTarget =
+        confirmExit && confirmExitRef.current ? confirmExitRef.current : modalRef.current;
+      if (!isElementTopmostDialog(topmostTarget)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -1324,6 +1363,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         }
         e.preventDefault();
         e.stopPropagation();
+        if (confirmExit) {
+          soundEngine.playClick();
+          setConfirmExit(false);
+          return;
+        }
         if (showRules) {
           soundEngine.playClick();
           setShowRules(false);
@@ -1337,10 +1381,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        soundEngine.playClick();
-        onClose();
+        handleRequestClose();
         return;
       }
+
+      if (showRules || confirmExit) return;
 
       if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
       const target = e.target as HTMLElement | null;
@@ -1399,6 +1444,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   }, [
     open,
     showRules,
+    confirmExit,
     phase,
     coins,
     canDoubleDown,
@@ -1408,7 +1454,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     handleDeal,
     handleSelectStake,
     handleManualReshuffle,
-    onClose,
+    handleRequestClose,
   ]);
 
   const playerEval = useMemo(() => evaluateHand(playerHand), [playerHand]);
@@ -1429,10 +1475,27 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       role="dialog"
       aria-modal="true"
       aria-label="福瑞幸运 21 点 · 小镇茶馆牌局"
+      onMouseDown={(e) => {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (
+          startedOnBackdrop &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          handleRequestClose();
+        }
+      }}
     >
       <div
         ref={modalRef}
-        data-esc-substate={showRules ? 'true' : undefined}
+        data-esc-substate={showRules || confirmExit ? 'true' : undefined}
         className="px-modal relative w-full max-w-4xl h-[min(95dvh,760px)] max-h-full [@media(max-height:480px)]:h-full bg-[#2a150a] text-[#fef3c7]"
       >
         <KoiParticleOverlay ref={koiRef} />
@@ -1509,10 +1572,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             {/* Close Button */}
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onClose();
-              }}
+              onClick={handleRequestClose}
               className="px-close shrink-0"
               title="离开牌桌 (Esc)"
               aria-label="关闭"
@@ -1521,6 +1581,44 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </button>
           </div>
         </header>
+
+        {/* Paid Mid-Round Exit Confirmation Bar */}
+        {confirmExit && (
+          <div
+            ref={confirmExitRef}
+            role="alertdialog"
+            aria-label="确认退出牌局"
+            data-esc-substate="true"
+            className="relative z-30 shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-amber-400/80 bg-[#33130e] px-4 py-2 text-xs text-amber-50"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <PixelUiIcon name="warning" size={16} className="shrink-0" />
+              <span className="font-bold leading-snug">
+                当前有 <span className="text-amber-300 tabular-nums">{activeBet}</span> 蜜罐币正在牌局中，确定要离开牌桌吗？
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  soundEngine.playClick();
+                  setConfirmExit(false);
+                }}
+                className="px-btn px-btn-accent whitespace-nowrap text-xs"
+              >
+                继续本局
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmExit}
+                className="px-btn whitespace-nowrap border-rose-400/70 bg-rose-950/80 text-xs text-rose-100 hover:bg-rose-900/90"
+              >
+                确认退出
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Compact Rules Overlay Drawer */}
         {showRules && (

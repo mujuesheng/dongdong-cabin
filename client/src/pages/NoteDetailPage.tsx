@@ -582,6 +582,32 @@ export function NoteDetailPage() {
   }, [isMobileDrawerActive]);
 
   useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    if (typeof window === 'undefined') return;
+    if (window.innerWidth >= 1024) {
+      setMobileDrawerOpen(false);
+      return;
+    }
+    if (typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    if (mql.matches) {
+      setMobileDrawerOpen(false);
+      return;
+    }
+    const onMediaChange = (ev: MediaQueryListEvent) => {
+      if (ev.matches) {
+        setMobileDrawerOpen(false);
+      }
+    };
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onMediaChange);
+      return () => mql.removeEventListener('change', onMediaChange);
+    }
+    mql.addListener(onMediaChange);
+    return () => mql.removeListener(onMediaChange);
+  }, [mobileDrawerOpen]);
+
+  useEffect(() => {
     if (!isMobileDrawerActive) return;
     const FOCUSABLE_SELECTOR =
       'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -590,7 +616,6 @@ export function NoteDetailPage() {
         e.defaultPrevented ||
         e.isComposing ||
         e.keyCode === 229 ||
-        document.fullscreenElement ||
         previewResource ||
         previewImage
       ) {
@@ -629,6 +654,7 @@ export function NoteDetailPage() {
       }
       if (e.key === 'Escape') {
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (typeof document !== 'undefined' && Boolean(document.fullscreenElement)) return;
         if (!isElementTopmostDialog(drawerRootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();

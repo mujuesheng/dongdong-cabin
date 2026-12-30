@@ -458,7 +458,10 @@ function sanitizePositiveIntMap(
     if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
     if (allowedIds && !allowedIds.has(k)) continue;
     if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-    const n = typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+    const n =
+      typeof v === 'number' && Number.isFinite(v)
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(v)))
+        : 0;
     if (n > 0) out[k] = n;
   }
   return out;
@@ -472,8 +475,14 @@ function sanitizeFishMap(raw: unknown): Record<string, SeasideFishRecord> {
     if (!VALID_SEASIDE_FISH_IDS.has(k)) continue;
     if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
     const obj = v as { count?: unknown; bestCm?: unknown };
-    const count = typeof obj.count === 'number' && Number.isFinite(obj.count) ? Math.max(0, Math.floor(obj.count)) : 0;
-    const bestCm = typeof obj.bestCm === 'number' && Number.isFinite(obj.bestCm) ? Math.max(1, Math.round(obj.bestCm)) : 10;
+    const count =
+      typeof obj.count === 'number' && Number.isFinite(obj.count)
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(obj.count)))
+        : 0;
+    const bestCm =
+      typeof obj.bestCm === 'number' && Number.isFinite(obj.bestCm)
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(obj.bestCm)))
+        : 10;
     if (count > 0) out[k] = { count, bestCm };
   }
   return out;
@@ -503,23 +512,23 @@ export function loadSeasideSave(): SeasideSaveState {
       cafeTreatDate: sameCafeDay && typeof parsed.cafeTreatDate === 'string' ? parsed.cafeTreatDate : null,
       cafeTreatCountToday:
         sameCafeDay && typeof parsed.cafeTreatCountToday === 'number' && Number.isFinite(parsed.cafeTreatCountToday)
-          ? Math.max(0, Math.floor(parsed.cafeTreatCountToday))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(parsed.cafeTreatCountToday)))
           : 0,
       beachcombDate: sameBeachcombDay ? parsed.beachcombDate : undefined,
       beachcombRewardedToday:
         sameBeachcombDay &&
         typeof parsed.beachcombRewardedToday === 'number' &&
         Number.isFinite(parsed.beachcombRewardedToday)
-          ? Math.max(0, Math.floor(parsed.beachcombRewardedToday))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(parsed.beachcombRewardedToday)))
           : 0,
       tastedDishes: sanitizePositiveIntMap(parsed.tastedDishes, VALID_CAFE_DISH_IDS),
       totalBeachcombs:
         typeof parsed.totalBeachcombs === 'number' && Number.isFinite(parsed.totalBeachcombs)
-          ? Math.max(0, Math.floor(parsed.totalBeachcombs))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(parsed.totalBeachcombs)))
           : 0,
       totalCatches:
         typeof parsed.totalCatches === 'number' && Number.isFinite(parsed.totalCatches)
-          ? Math.max(0, Math.floor(parsed.totalCatches))
+          ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(parsed.totalCatches)))
           : 0,
     };
   } catch {
@@ -574,9 +583,9 @@ export function recordBeachcombFind(treasureId: string): {
     ...cur,
     treasures: {
       ...cur.treasures,
-      [treasureId]: prevCount + 1,
+      [treasureId]: Math.min(Number.MAX_SAFE_INTEGER, prevCount + 1),
     },
-    totalBeachcombs: cur.totalBeachcombs + 1,
+    totalBeachcombs: Math.min(Number.MAX_SAFE_INTEGER, cur.totalBeachcombs + 1),
     beachcombDate: isActiveBeachcombDay ? cur.beachcombDate : today,
     beachcombRewardedToday: nextRewardedToday,
   };
@@ -619,7 +628,7 @@ export function recordSeasideFishCatch(
   const fishDef = SEASIDE_FISH.find((f) => f.id === fishId);
   const fallbackSize = fishDef ? fishDef.sizeCm[0] : 10;
   const safeSize = typeof sizeCm === 'number' && Number.isFinite(sizeCm) ? sizeCm : fallbackSize;
-  const rounded = Math.max(1, Math.round(safeSize));
+  const rounded = Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.round(safeSize)));
   const isNew = !prev;
   const isRecord = !prev || rounded > prev.bestCm;
   const next: SeasideSaveState = {
@@ -627,11 +636,11 @@ export function recordSeasideFishCatch(
     caughtFish: {
       ...cur.caughtFish,
       [fishId]: {
-        count: (prev?.count ?? 0) + 1,
-        bestCm: prev ? Math.max(prev.bestCm, rounded) : rounded,
+        count: Math.min(Number.MAX_SAFE_INTEGER, (prev?.count ?? 0) + 1),
+        bestCm: Math.min(Number.MAX_SAFE_INTEGER, prev ? Math.max(prev.bestCm, rounded) : rounded),
       },
     },
-    totalCatches: cur.totalCatches + 1,
+    totalCatches: Math.min(Number.MAX_SAFE_INTEGER, cur.totalCatches + 1),
   };
   if (!saveSeasideSave(next)) {
     return { save: cur, saved: false, isNew: false, isRecord: false };
@@ -686,7 +695,7 @@ export function recordCafeTreat(dishId: string): {
     cafeTreatCountToday: nextCount,
     tastedDishes: {
       ...cur.tastedDishes,
-      [dishId]: prevTasted + 1,
+      [dishId]: Math.min(Number.MAX_SAFE_INTEGER, prevTasted + 1),
     },
   };
   if (!saveSeasideSave(next)) {

@@ -25,7 +25,11 @@ import {
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import {
@@ -1982,6 +1986,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   useEffect(() => {
     let rafId = 0;
+    let inTick = false;
     let mounted = true;
     let last = performance.now();
     const petFollowMem = createCompanionFollowMemory(-1);
@@ -1992,10 +1997,16 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       state: liveRef.current.petState,
     };
     const isLoopPaused = () =>
-      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
+      document.hidden ||
+      document.documentElement.dataset.titleScreenOpen === 'true' ||
+      hasCachedVisibleDialog({
+        excludeSelector: '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]',
+      });
     const tick = (now: number) => {
       rafId = 0;
       if (!mounted || isLoopPaused()) return;
+      inTick = true;
+      try {
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const s = liveRef.current;
@@ -2210,31 +2221,42 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           }
         }
       }
-      if (mounted && !isLoopPaused()) {
+      } finally {
+        inTick = false;
+      }
+      if (mounted && !isLoopPaused() && !rafId) {
         rafId = requestAnimationFrame(tick);
       }
     };
-    const syncLoopActivity = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
       if (isLoopPaused()) {
+        const s = liveRef.current;
+        if (s.keys.size > 0) s.keys.clear();
+        clearGamepadDirs();
+        if (s.pathQueue.length > 0) s.pathQueue = [];
+        s.pendingEnterZoo = false;
+        s.walking = false;
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (!rafId) {
+      } else if (!inTick && !rafId) {
         last = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     };
-    document.addEventListener('visibilitychange', syncLoopActivity);
-    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       rafId = requestAnimationFrame(tick);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', syncLoopActivity);
-      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;

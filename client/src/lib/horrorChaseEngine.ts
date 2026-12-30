@@ -861,14 +861,21 @@ export function stepHorrorChase(
   if (!Number.isFinite(playerX) || !Number.isFinite(playerY)) {
     return chase.phase;
   }
-  const dt = Number.isFinite(rawDt) ? Math.min(0.045, Math.max(0.001, rawDt)) : 0.016;
+  if (!Number.isFinite(rawDt) || rawDt <= 0) {
+    return chase.phase;
+  }
+  const dt = Math.min(0.045, rawDt);
   chase.elapsed += dt;
   chase.burstShake = Math.max(0, chase.burstShake - dt * 1.6);
 
   // Track player sprint velocity & stamina with zero per-frame allocations
+  if (!Number.isFinite(chase.playerSpeed)) {
+    chase.playerSpeed = 0;
+  }
   if (chase.lastPlayerX >= 0) {
     const moveDelta = playerX - chase.lastPlayerX;
-    const instSpeed = Math.abs(moveDelta) / dt;
+    const rawInstSpeed = Math.abs(moveDelta) / dt;
+    const instSpeed = Number.isFinite(rawInstSpeed) ? Math.min(2000, rawInstSpeed) : 0;
     chase.playerSpeed += (instSpeed - chase.playerSpeed) * Math.min(1, dt * 12);
     if (moveDelta > 0.35) {
       chase.lastMoveDir = 1;
@@ -893,9 +900,11 @@ export function stepHorrorChase(
   const dx = playerX - chase.x;
   const dy = playerY - chase.y;
   const dist = Math.hypot(dx, dy);
-  chase.lastDist = dist;
+  if (Number.isFinite(dist)) {
+    chase.lastDist = dist;
+  }
   chase.facing = dx >= 0 ? 1 : -1;
-  chase.proximity = Math.max(0, Math.min(1, 1 - dist / 280));
+  chase.proximity = Number.isFinite(dist) ? Math.max(0, Math.min(1, 1 - dist / 280)) : 0;
 
   if (chase.phase === 'emerging') {
     // Crawls slightly forward out of the hearth/hatch while roaring (fair reaction window!)
@@ -917,11 +926,11 @@ export function stepHorrorChase(
   const lungePulse = 0.78 + 0.44 * lungePos * lungePos;
   const stepDist = rubberSpeed * lungePulse * dt;
 
-  if (dist > 1) {
+  if (Number.isFinite(dist) && dist > 1) {
     chase.x += (dx / dist) * stepDist;
     // Align gently to player's walkway Y
     const dyAbs = Math.abs(playerY - chase.y);
-    if (dyAbs > 0.01) {
+    if (Number.isFinite(dyAbs) && dyAbs > 0.01) {
       chase.y += ((playerY - chase.y) / dyAbs) * Math.min(dyAbs, 48 * dt);
     }
   }

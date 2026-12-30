@@ -423,15 +423,34 @@ export function resolveBossIncomingDamage(
  */
 export function updateCalamityBossAI(rawCtx: CalamityBossUpdateCtx): void {
   if (!Number.isFinite(rawCtx.en.hp) || rawCtx.en.hp <= 0) return;
+  const safeRoomW =
+    Number.isFinite(rawCtx.room.width) && rawCtx.room.width > 0 ? rawCtx.room.width : 960;
+  const safeRoomH =
+    Number.isFinite(rawCtx.room.height) && rawCtx.room.height > 0 ? rawCtx.room.height : 420;
+  const fallbackFloorY = Number.isFinite(rawCtx.en.homeFloorY)
+    ? rawCtx.en.homeFloorY
+    : safeRoomH - 32;
+  if (!Number.isFinite(rawCtx.en.homeFloorY)) rawCtx.en.homeFloorY = fallbackFloorY;
+  if (!Number.isFinite(rawCtx.en.x)) rawCtx.en.x = safeRoomW * 0.5;
+  if (!Number.isFinite(rawCtx.en.y)) rawCtx.en.y = fallbackFloorY;
+  if (!Number.isFinite(rawCtx.en.vx)) rawCtx.en.vx = 0;
+  if (!Number.isFinite(rawCtx.en.vy)) rawCtx.en.vy = 0;
+
+  const playerCoordsValid = Number.isFinite(rawCtx.px) && Number.isFinite(rawCtx.py);
+  const safePx = Number.isFinite(rawCtx.px) ? rawCtx.px : rawCtx.en.x;
+  const safePy = Number.isFinite(rawCtx.py) ? rawCtx.py : fallbackFloorY;
   const safeDt = Number.isFinite(rawCtx.dt) && rawCtx.dt > 0 ? Math.min(rawCtx.dt, 100) : 0;
   const safeStep =
     Number.isFinite(rawCtx.step) && rawCtx.step >= 0
       ? Math.min(rawCtx.step, 6)
       : safeDt / 16.667;
   const ctx: CalamityBossUpdateCtx =
-    safeDt === rawCtx.dt && safeStep === rawCtx.step
+    safeDt === rawCtx.dt &&
+    safeStep === rawCtx.step &&
+    safePx === rawCtx.px &&
+    safePy === rawCtx.py
       ? rawCtx
-      : { ...rawCtx, dt: safeDt, step: safeStep };
+      : { ...rawCtx, px: safePx, py: safePy, dt: safeDt, step: safeStep };
   const {
     en,
     room,
@@ -485,6 +504,8 @@ export function updateCalamityBossAI(rawCtx: CalamityBossUpdateCtx): void {
       rt.dangerGlintKind = 'none';
     }
   }
+
+  if (!playerCoordsValid) return;
 
   // Advance timers
   const tempo = script.tempoMult * (rt.phase === 3 ? 1.32 : rt.phase === 2 ? 1.18 : 1.04);
@@ -2771,16 +2792,27 @@ export function updateAndCheckBossHazards(
   pullX: number;
   pullY: number;
 } {
+  const playerCoordsValid = Number.isFinite(px) && Number.isFinite(py);
+  const safeRoomWidth = Number.isFinite(roomWidth) && roomWidth > 0 ? roomWidth : 960;
+  const safePx = Number.isFinite(px)
+    ? px
+    : boss && Number.isFinite(boss.x)
+      ? boss.x
+      : safeRoomWidth * 0.5;
+  const safePy = Number.isFinite(py)
+    ? py
+    : boss && Number.isFinite(boss.y)
+      ? boss.y
+      : 0;
   let hit = false;
-  let sourceX = px;
+  let sourceX = safePx;
   let hitKind: BossArenaHazard['kind'] | undefined;
   let pullX = 0;
   let pullY = 0;
-  const pCx = px;
-  const pCy = py - 15;
+  const pCx = safePx;
+  const pCy = safePy - 15;
   void dashInvulnMs;
   const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 100) : 0;
-  const safeRoomWidth = Number.isFinite(roomWidth) && roomWidth > 0 ? roomWidth : 960;
   const step = safeDt / 16.667;
 
   const bossInterrupted =
@@ -2793,8 +2825,16 @@ export function updateAndCheckBossHazards(
 
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i]!;
+    if (
+      !Number.isFinite(h.ageMs) ||
+      !Number.isFinite(h.telegraphMs) ||
+      !Number.isFinite(h.activeMs)
+    ) {
+      hazards.splice(i, 1);
+      continue;
+    }
     h.ageMs += safeDt;
-    if (h.ageMs >= h.telegraphMs + h.activeMs) {
+    if (!Number.isFinite(h.ageMs) || h.ageMs >= h.telegraphMs + h.activeMs) {
       hazards.splice(i, 1);
       continue;
     }
@@ -2852,19 +2892,21 @@ export function updateAndCheckBossHazards(
         continue;
       }
     } else if (h.kind === 'gravity_vortex') {
-      const gdx = h.x - pCx;
-      const gdy = h.y - pCy;
-      const gdist = Math.hypot(gdx, gdy);
-      if (gdist > 18 && gdist < 360) {
-        const falloff = 1 - gdist / 360;
-        // Gentle, escapable suction: strictly weaker than player walk accel (0.88) and gravity (0.36)
-        const strength = h.pullStrength * (0.38 + falloff * 0.62);
-        pullX += (gdx / gdist) * strength * step;
-        pullY += (gdy / gdist) * Math.min(0.20, strength * 0.36) * step;
+      if (playerCoordsValid) {
+        const gdx = h.x - pCx;
+        const gdy = h.y - pCy;
+        const gdist = Math.hypot(gdx, gdy);
+        if (gdist > 18 && gdist < 360) {
+          const falloff = 1 - gdist / 360;
+          // Gentle, escapable suction: strictly weaker than player walk accel (0.88) and gravity (0.36)
+          const strength = h.pullStrength * (0.38 + falloff * 0.62);
+          pullX += (gdx / gdist) * strength * step;
+          pullY += (gdy / gdist) * Math.min(0.20, strength * 0.36) * step;
+        }
       }
     }
 
-    if (hit) continue;
+    if (hit || !playerCoordsValid) continue;
 
     if (h.kind === 'laser_line') {
       const dist = pointToSegmentDist(pCx, pCy, h.x1, h.y1, h.x2, h.y2);

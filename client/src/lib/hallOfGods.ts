@@ -120,11 +120,11 @@ function sanitizeRecord(biomeId: string, raw: unknown): HallOfGodsBossRecord {
         : 0,
     clears:
       typeof r.clears === 'number' && Number.isFinite(r.clears)
-        ? Math.max(0, Math.floor(r.clears))
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(r.clears)))
         : 0,
     attempts:
       typeof r.attempts === 'number' && Number.isFinite(r.attempts)
-        ? Math.max(0, Math.floor(r.attempts))
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(r.attempts)))
         : 0,
     lastClearedAt:
       typeof r.lastClearedAt === 'number' &&
@@ -181,8 +181,8 @@ export function loadHallOfGodsRecords(): Record<string, HallOfGodsBossRecord> {
               ? existing.bestTimeMs
               : Math.min(existing.bestTimeMs, next.bestTimeMs),
           bestBindingsCount: Math.max(existing.bestBindingsCount, next.bestBindingsCount),
-          clears: existing.clears + next.clears,
-          attempts: existing.attempts + next.attempts,
+          clears: Math.min(Number.MAX_SAFE_INTEGER, existing.clears + next.clears),
+          attempts: Math.min(Number.MAX_SAFE_INTEGER, existing.attempts + next.attempts),
           lastClearedAt:
             existing.lastClearedAt === null
               ? next.lastClearedAt
@@ -208,7 +208,7 @@ export function recordHallOfGodsAttempt(biomeId: string): void {
     : createEmptyRecord(canonical);
   all[canonical] = {
     ...prev,
-    attempts: prev.attempts + 1,
+    attempts: Math.min(Number.MAX_SAFE_INTEGER, prev.attempts + 1),
   };
   saveHallOfGodsRecords(all);
 }
@@ -266,8 +266,8 @@ export function recordHallOfGodsClear(
     radiant: nextRadiant,
     bestTimeMs: nextBestTimeMs,
     bestBindingsCount: Math.max(prev.bestBindingsCount, rules.count),
-    clears: prev.clears + 1,
-    attempts: Math.max(prev.attempts, prev.clears + 1),
+    clears: Math.min(Number.MAX_SAFE_INTEGER, prev.clears + 1),
+    attempts: Math.min(Number.MAX_SAFE_INTEGER, Math.max(prev.attempts, prev.clears + 1)),
     lastClearedAt: Date.now(),
   };
 

@@ -72,12 +72,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
       return;
     }
     const onKey = (e: KeyboardEvent) => {
-      if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        e.keyCode === 229 ||
-        (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
-      ) {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) {
         return;
       }
       if (e.key === 'Tab') {
@@ -109,7 +104,8 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
         return;
       }
       if (e.key === 'Escape') {
-        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (typeof document !== 'undefined' && Boolean(document.fullscreenElement)) return;
         if (!isElementTopmostDialog(dialogRootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -124,7 +120,9 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
 
   const effectiveType = resource ? inferEffectiveFileType(resource) : null;
   const title = resource?.title || imageUrl?.alt || '图片预览';
-  const downloadUrl = sanitizeSafeResourceUrl(resource?.download_url || imageUrl?.src);
+  const downloadUrl = sanitizeSafeResourceUrl(resource?.download_url || imageUrl?.src, {
+    allowDataImage: Boolean(imageUrl) || effectiveType === 'image',
+  });
   const hasViewUrl = Boolean(viewUrl);
   const hasDownloadUrl = Boolean(downloadUrl);
   const downloadFilename = resource?.original_name || imageUrl?.alt || true;

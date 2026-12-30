@@ -402,8 +402,29 @@ export function updateExtraEnemyAI(params: ExtraEnemyAIParams): boolean {
     : undefined;
   if (!meta) return false;
 
-  const step = Number.isFinite(rawStep) && rawStep >= 0 ? rawStep : 1;
-  const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 100) : 16;
+  const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 100) : 0;
+  const step =
+    Number.isFinite(rawStep) && rawStep >= 0
+      ? Math.min(rawStep, 6)
+      : safeDt / 16.667;
+  const fallbackX = Number.isFinite(en.patrolMin)
+    ? en.patrolMin
+    : Number.isFinite(room.width)
+      ? room.width * 0.5
+      : 0;
+  const fallbackY = Number.isFinite(en.homeFloorY)
+    ? en.homeFloorY
+    : Number.isFinite(room.height)
+      ? room.height - 48
+      : 0;
+  if (!Number.isFinite(en.homeFloorY)) en.homeFloorY = fallbackY;
+  if (!Number.isFinite(en.x)) en.x = fallbackX;
+  if (!Number.isFinite(en.y)) en.y = fallbackY;
+  if (!Number.isFinite(en.vx)) en.vx = 0;
+  if (!Number.isFinite(en.vy)) en.vy = 0;
+  if ((safeDt === 0 && step === 0) || !Number.isFinite(px) || !Number.isFinite(py)) {
+    return true;
+  }
   if (!Number.isFinite(en.aiTimer)) en.aiTimer = 450;
   const prevTimer = en.aiTimer + safeDt;
 

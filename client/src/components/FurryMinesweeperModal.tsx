@@ -631,13 +631,22 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   // Global mouseup guard so mascot never gets stuck in "tense" face
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setIsPressingCell(false);
+      return;
+    }
     const handlePointerUp = () => setIsPressingCell(false);
     window.addEventListener('mouseup', handlePointerUp);
     window.addEventListener('touchend', handlePointerUp);
+    window.addEventListener('touchcancel', handlePointerUp);
+    window.addEventListener('blur', handlePointerUp);
+    document.addEventListener('visibilitychange', handlePointerUp);
     return () => {
       window.removeEventListener('mouseup', handlePointerUp);
       window.removeEventListener('touchend', handlePointerUp);
+      window.removeEventListener('touchcancel', handlePointerUp);
+      window.removeEventListener('blur', handlePointerUp);
+      document.removeEventListener('visibilitychange', handlePointerUp);
     };
   }, [open]);
 

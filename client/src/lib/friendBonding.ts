@@ -573,11 +573,11 @@ function sanitizeProgress(raw: unknown): FriendBondProgress | null {
   const obj = raw as Record<string, unknown>;
   const xp =
     typeof obj.xp === 'number' && Number.isFinite(obj.xp)
-      ? Math.max(0, Math.floor(obj.xp))
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(obj.xp)))
       : 0;
   const giftsGiven =
     typeof obj.giftsGiven === 'number' && Number.isFinite(obj.giftsGiven)
-      ? Math.max(0, Math.floor(obj.giftsGiven))
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(obj.giftsGiven)))
       : 0;
   const lastGiftAt =
     typeof obj.lastGiftAt === 'number' && Number.isFinite(obj.lastGiftAt)
@@ -591,7 +591,7 @@ function sanitizeProgress(raw: unknown): FriendBondProgress | null {
     for (const gid of ['warm_tea', 'ramen_bowl', 'honey_cake'] as const) {
       const val = gcObj[gid];
       if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
-        cleaned[gid] = Math.floor(val);
+        cleaned[gid] = Math.min(Number.MAX_SAFE_INTEGER, Math.floor(val));
       }
     }
     if (Object.keys(cleaned).length > 0) {
@@ -606,7 +606,7 @@ function sanitizeProgress(raw: unknown): FriendBondProgress | null {
     : undefined;
   const freeTeaCount =
     typeof obj.freeTeaCount === 'number' && Number.isFinite(obj.freeTeaCount)
-      ? Math.max(0, Math.floor(obj.freeTeaCount))
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(obj.freeTeaCount)))
       : undefined;
 
   return {
@@ -921,11 +921,11 @@ export function giveFriendGift(
 
   const garlandMult = hasBuiltStarlightGarlandDirect() ? 1.2 : 1;
   const xpGained = Math.round(gift.bondXp * garlandMult);
-  const nextXp = prev.xp + xpGained;
-  const nextGiftsGiven = prev.giftsGiven + 1;
+  const nextXp = Math.min(Number.MAX_SAFE_INTEGER, prev.xp + xpGained);
+  const nextGiftsGiven = Math.min(Number.MAX_SAFE_INTEGER, prev.giftsGiven + 1);
   const nextGiftCounts: Partial<Record<FriendGiftId, number>> = {
     ...(prev.giftCounts ?? {}),
-    [giftId]: (prev.giftCounts?.[giftId] ?? 0) + 1,
+    [giftId]: Math.min(Number.MAX_SAFE_INTEGER, (prev.giftCounts?.[giftId] ?? 0) + 1),
   };
   const nextFreeTeaDate =
     giftId === 'warm_tea'
@@ -1047,7 +1047,9 @@ export function awardFriendBondXp(
   milestoneMessage?: string;
 } {
   const canonical = resolveFriendBondId(friendId);
-  const safeAdd = Number.isFinite(xpAmount) ? Math.max(0, Math.floor(xpAmount)) : 0;
+  const safeAdd = Number.isFinite(xpAmount)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(xpAmount)))
+    : 0;
   if (!canonical || safeAdd <= 0) {
     return { ok: false, friendId: canonical, xpGained: 0, leveledUp: false, newLevel: 1 };
   }
@@ -1055,7 +1057,7 @@ export function awardFriendBondXp(
   const state = loadFriendBondState();
   const prev = state[canonical] ?? { xp: 0, giftsGiven: 0 };
   const prevLevel = computeLevelFromXp(prev.xp).level;
-  const nextXp = prev.xp + safeAdd;
+  const nextXp = Math.min(Number.MAX_SAFE_INTEGER, prev.xp + safeAdd);
   const nextLevelInfo = computeLevelFromXp(nextXp);
 
   if (!saveFriendBondState({

@@ -785,6 +785,7 @@ export function DungeonTouchControls({
 
   // Sync container viewport size (via ResizeObserver on rootRef), CSS safe-area insets & recalculate layout
   useLayoutEffect(() => {
+    if (!isVisible) return;
     const syncViewportAndInsets = () => {
       const nextVp = measureContainerViewport();
       const nextInsets = readCssSafeAreaInsets();
@@ -792,7 +793,14 @@ export function DungeonTouchControls({
       setViewport((prev) =>
         prev.w === nextVp.w && prev.h === nextVp.h ? prev : nextVp
       );
-      setSafeArea(nextInsets);
+      setSafeArea((prev) =>
+        prev.top === nextInsets.top &&
+        prev.right === nextInsets.right &&
+        prev.bottom === nextInsets.bottom &&
+        prev.left === nextInsets.left
+          ? prev
+          : nextInsets
+      );
       const reloaded = loadLayoutForViewport(nextVp.w, nextVp.h, nextInsets);
       setSavedLayout(reloaded);
       setDraftLayout((prev) => {

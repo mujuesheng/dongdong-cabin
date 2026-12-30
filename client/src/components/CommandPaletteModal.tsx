@@ -957,6 +957,7 @@ export function CommandPaletteModal({
   useEffect(() => {
     if (!open) return;
 
+    dialogRef.current?.removeAttribute('data-no-focus-restore');
     const activeEl = document.activeElement;
     prevFocusRef.current =
       activeEl instanceof HTMLElement &&
@@ -1179,6 +1180,7 @@ export function CommandPaletteModal({
     (entry: CommandEntry) => {
       // Never restore focus back to an old HUD button right as a new destination/modal is launching
       skipRestoreFocusRef.current = true;
+      dialogRef.current?.setAttribute('data-no-focus-restore', 'true');
       const prevOpener = prevFocusRef.current;
       prevFocusRef.current = null;
       suppressUnderlyingFocusLeak(prevOpener);

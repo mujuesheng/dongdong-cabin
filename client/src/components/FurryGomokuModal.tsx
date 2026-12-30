@@ -7,7 +7,7 @@ import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryGomokuModalProps {
@@ -1516,6 +1516,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     if (!open) return;
     let rafId = 0;
     let disposed = false;
+    let occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
     let cssSize = 140;
 
     const measureCssSize = () => {
@@ -1544,7 +1545,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
     const render = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || occluded) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -2021,18 +2022,18 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }
 
       ctx.restore();
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !occluded) {
         rafId = window.requestAnimationFrame(render);
       }
     };
 
     const scheduleFrame = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || occluded || rafId !== 0) return;
       rafId = window.requestAnimationFrame(render);
     };
 
     const handleVisibilityChange = () => {
-      if (document.hidden) {
+      if (document.hidden || occluded) {
         if (rafId !== 0) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -2042,10 +2043,26 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }
     };
 
+    const unsubscribeDialogs = subscribeVisibleDialogs(() => {
+      if (disposed) return;
+      const nextOccluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      if (nextOccluded === occluded) return;
+      occluded = nextOccluded;
+      if (occluded) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        scheduleFrame();
+      }
+    });
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     scheduleFrame();
     return () => {
       disposed = true;
+      unsubscribeDialogs();
       window.removeEventListener('resize', measureCssSize);
       resizeObserver?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);

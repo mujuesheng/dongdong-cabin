@@ -621,7 +621,8 @@ export function triggerOtherworldShift(
 
 /** Advance Otherworld transition & decay timers each animation frame. */
 export function stepOtherworldState(ow: OtherworldState, rawDt: number): void {
-  const dt = Number.isFinite(rawDt) ? Math.min(0.045, Math.max(0.001, rawDt)) : 0.016;
+  if (!Number.isFinite(rawDt) || rawDt <= 0) return;
+  const dt = Math.min(0.045, rawDt);
   if (ow.transitionT < ow.transitionDur) {
     ow.transitionT = Math.min(ow.transitionDur, ow.transitionT + dt);
   }

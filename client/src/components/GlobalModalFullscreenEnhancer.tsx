@@ -382,7 +382,10 @@ export function GlobalModalFullscreenEnhancer() {
         modal.removeAttribute('data-px-fullscreen');
       }
       syncFullscreenBackdrop(modal, next);
-      const targetBtn = btn ?? modal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+      const head = modal.querySelector<HTMLElement>('.px-modal-head');
+      const ownHead = head && head.closest('.px-modal') === modal ? head : null;
+      const targetBtn =
+        btn ?? ownHead?.querySelector<HTMLButtonElement>('.px-fullscreen-btn') ?? null;
       if (targetBtn) {
         syncButtonState(targetBtn, next);
         if (document.activeElement === targetBtn) {
@@ -614,6 +617,14 @@ export function GlobalModalFullscreenEnhancer() {
           // walk it to find the first restorable opener allowed by the remaining stack.
           let target: FocusableDomElement | null = null;
           for (const removed of removedEntries) {
+            if (
+              removed.entry.modal.getAttribute('data-no-focus-restore') === 'true' ||
+              removed.entry.modal
+                .closest('[role="dialog"]')
+                ?.getAttribute('data-no-focus-restore') === 'true'
+            ) {
+              continue;
+            }
             const candidate = removed.entry.returnFocusTo;
             if (!candidate || !isRestorableFocusTarget(candidate)) continue;
             const allowedByStack = !remainingTop || remainingTop.contains(candidate);

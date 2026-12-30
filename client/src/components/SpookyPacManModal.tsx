@@ -1834,6 +1834,10 @@ export function SpookyPacManModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        if (worldRef.current?.phase === 'playing') {
+          togglePause();
+          return;
+        }
         onClose();
         return;
       }

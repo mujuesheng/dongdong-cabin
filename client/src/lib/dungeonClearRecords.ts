@@ -51,7 +51,7 @@ const VALID_WEAPON_RARITIES = new Set<WeaponRarity>([
 
 function sanitizeNonNegInt(raw: unknown, fallback = 0): number {
   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0
-    ? Math.floor(raw)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(raw)))
     : fallback;
 }
 
@@ -631,16 +631,19 @@ export function computeDungeonLifetimeTelemetry(
   for (const rec of source) {
     if (!rec || typeof rec !== 'object') continue;
 
-    recordCount += 1;
+    recordCount = Math.min(Number.MAX_SAFE_INTEGER, recordCount + 1);
     if (typeof rec.runNumber === 'number' && Number.isFinite(rec.runNumber)) {
-      maxRunNumber = Math.max(maxRunNumber, Math.floor(rec.runNumber));
+      maxRunNumber = Math.max(
+        maxRunNumber,
+        Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(rec.runNumber)))
+      );
     }
 
     const enemies =
       typeof rec.enemiesDefeated === 'number' && Number.isFinite(rec.enemiesDefeated)
-        ? Math.max(0, Math.floor(rec.enemiesDefeated))
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(rec.enemiesDefeated)))
         : 0;
-    totalEnemiesDefeated += enemies;
+    totalEnemiesDefeated = Math.min(Number.MAX_SAFE_INTEGER, totalEnemiesDefeated + enemies);
 
     const elapsedMs =
       typeof rec.elapsedMs === 'number' &&
@@ -661,7 +664,7 @@ export function computeDungeonLifetimeTelemetry(
 
     const maxCombo =
       typeof rec.maxCombo === 'number' && Number.isFinite(rec.maxCombo)
-        ? Math.max(0, Math.floor(rec.maxCombo))
+        ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(rec.maxCombo)))
         : 0;
 
     const rawClassId =
@@ -695,8 +698,8 @@ export function computeDungeonLifetimeTelemetry(
       stat.className = className;
     }
 
-    stat.clearCount += 1;
-    stat.totalEnemies += enemies;
+    stat.clearCount = Math.min(Number.MAX_SAFE_INTEGER, stat.clearCount + 1);
+    stat.totalEnemies = Math.min(Number.MAX_SAFE_INTEGER, stat.totalEnemies + enemies);
     if (maxCombo > stat.bestCombo) {
       stat.bestCombo = maxCombo;
     }

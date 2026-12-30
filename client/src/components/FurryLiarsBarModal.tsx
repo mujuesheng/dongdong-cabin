@@ -1238,6 +1238,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const [isFreePractice, setIsFreePractice] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [confirmExitTarget, setConfirmExitTarget] = useState<'close' | 'lobby' | null>(null);
+  const [isOccluded, setIsOccluded] = useState(false);
 
   const [roundNumber, setRoundNumber] = useState(1);
   const [targetRank, setTargetRank] = useState<TargetRank>('K');
@@ -1405,6 +1406,22 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
   }, [clearAllTimers, setPhaseSync]);
+
+  // Track whether another visible dialog occludes this modal so AI timers pause while covered
+  useEffect(() => {
+    if (!open) {
+      setIsOccluded(false);
+      return;
+    }
+    const syncOccluded = () => {
+      setIsOccluded(Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current)));
+    };
+    syncOccluded();
+    const unsubscribe = subscribeVisibleDialogs(syncOccluded);
+    return () => {
+      unsubscribe();
+    };
+  }, [open]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -2099,7 +2116,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
   /** AI Turn Decision Effect */
   useEffect(() => {
-    if (!open || phase !== 'playing' || isAutoResolving) return;
+    if (!open || phase !== 'playing' || isAutoResolving || confirmExitTarget !== null || isOccluded) return;
     if (currentTurn === 0) return;
 
     const seat = seats[currentTurn];
@@ -2231,7 +2248,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [open, phase, isAutoResolving, currentTurn, seats, lastPlay, scheduleTimeout, resolveChallenge, executePlayCards]);
+  }, [open, phase, isAutoResolving, confirmExitTarget, isOccluded, currentTurn, seats, lastPlay, scheduleTimeout, resolveChallenge, executePlayCards]);
 
   // Derived player turn flags
   const playerSeat = seats[0];
