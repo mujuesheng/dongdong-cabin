@@ -62,6 +62,7 @@ export function NoteEditorPage() {
   const allowPopstateRef = useRef(false);
   const pendingSentinelPopRef = useRef(false);
   const editSeqRef = useRef(0);
+  const createdNoteIdRef = useRef<number | null>(null);
   const lastRouteKeyRef = useRef<string>(isEdit ? `edit:${id ?? ''}` : 'new');
 
   useEffect(() => {
@@ -81,6 +82,7 @@ export function NoteEditorPage() {
     setUploadingAttachments(false);
     allowPopstateRef.current = false;
     pendingSentinelPopRef.current = false;
+    createdNoteIdRef.current = null;
     try {
       const st = window.history.state as Record<string, unknown> | null;
       dirtyGuardPushedRef.current = Boolean(st?.__noteEditorDirtyGuard);
@@ -222,6 +224,10 @@ export function NoteEditorPage() {
       notify('图片正在上传，请稍候再保存', 'info');
       return;
     }
+    if (uploadingAttachmentsRef.current) {
+      notify('附件正在上传，请稍候再保存', 'info');
+      return;
+    }
     if (!title.trim()) {
       notify('请输入笔记标题', 'error');
       return;
@@ -243,8 +249,13 @@ export function NoteEditorPage() {
         is_published: isPublished,
         is_pinned: isPinned,
       };
-      const saved = isEdit && id ? await api.updateNote(id, payload) : await api.createNote(payload);
+      const targetId = isEdit && id ? id : createdNoteIdRef.current;
+      const saved =
+        targetId !== null ? await api.updateNote(targetId, payload) : await api.createNote(payload);
       if (!mountedRef.current || editorSessionRef.current !== session) return;
+      if (!isEdit) {
+        createdNoteIdRef.current = saved.id;
+      }
       await refreshSettings();
       if (!mountedRef.current || editorSessionRef.current !== session) return;
       setSavedSnapshot({
@@ -657,7 +668,7 @@ export function NoteEditorPage() {
 
             <button
               type="submit"
-              disabled={saving || uploadingInlineImage || loadingNote || Boolean(loadError)}
+              disabled={saving || uploadingInlineImage || uploadingAttachments || loadingNote || Boolean(loadError)}
               title="保存笔记（快捷键 Ctrl+S / Cmd+S）"
               className="pixel-btn inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-amber-950 hover:bg-amber-300 disabled:opacity-60 sm:px-5"
             >

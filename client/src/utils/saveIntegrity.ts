@@ -221,14 +221,14 @@ function safeJsonParse(raw: string | undefined): unknown {
 
 function toSafeNonNegInt(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.max(0, Math.floor(value));
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
   }
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed.length > 0) {
       const parsed = Number(trimmed);
       if (Number.isFinite(parsed)) {
-        return Math.max(0, Math.floor(parsed));
+        return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(parsed)));
       }
     }
   }
@@ -604,7 +604,7 @@ export function summarizeSaveEntries(
   if (isPlainRecord(townMetaParsed) && isPlainRecord(townMetaParsed.fishCrownCounts)) {
     for (const [fishId, count] of Object.entries(townMetaParsed.fishCrownCounts)) {
       if (isDangerousSaveKey(fishId) || !CANONICAL_FISH_IDS.has(fishId)) continue;
-      fishCrowns += toSafeNonNegInt(count);
+      fishCrowns = Math.min(Number.MAX_SAFE_INTEGER, fishCrowns + toSafeNonNegInt(count));
     }
   }
 

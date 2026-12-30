@@ -424,10 +424,17 @@ export function readPlayerWorldAchievements(): PlayerWorldAchievements {
       !Array.isArray(meta.fishCrownCounts)
         ? (meta.fishCrownCounts as Record<string, unknown>)
         : {};
-    for (const count of Object.values(crownMap)) {
+    for (const [fishId, count] of Object.entries(crownMap)) {
+      if (fishId === '__proto__' || fishId === 'constructor' || fishId === 'prototype') continue;
       if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
-        crownGiantFishTotalCount += Math.floor(count);
-        crownGiantFishSpeciesCount += 1;
+        const safeCount = Math.min(999_999_999, Math.floor(count));
+        if (safeCount > 0) {
+          crownGiantFishTotalCount = Math.min(
+            Number.MAX_SAFE_INTEGER,
+            crownGiantFishTotalCount + safeCount
+          );
+          crownGiantFishSpeciesCount += 1;
+        }
       }
     }
   } catch {
@@ -468,15 +475,15 @@ export function readPlayerWorldAchievements(): PlayerWorldAchievements {
   const discoveredStarsCount = Array.isArray(meta?.discoveredStars) ? meta.discoveredStars.length : 0;
   const farmHarvests =
     typeof meta?.farmHarvests === 'number' && Number.isFinite(meta.farmHarvests)
-      ? Math.max(0, Math.floor(meta.farmHarvests))
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(meta.farmHarvests)))
       : 0;
   const hotSpringSoaks =
     typeof meta?.hotSpringSoaks === 'number' && Number.isFinite(meta.hotSpringSoaks)
-      ? Math.max(0, Math.floor(meta.hotSpringSoaks))
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(meta.hotSpringSoaks)))
       : 0;
   const gachaSpins =
     typeof meta?.gachaSpins === 'number' && Number.isFinite(meta.gachaSpins)
-      ? Math.max(0, Math.floor(meta.gachaSpins))
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(meta.gachaSpins)))
       : 0;
 
   return {

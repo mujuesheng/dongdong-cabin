@@ -1038,201 +1038,203 @@ export function drawKoiHorrorFurryWraith(
   const bloodBright = '#dc2626';
 
   ctx.save();
-  ctx.translate(Math.round(cx + twitchX), Math.round(footY));
-  if (sc !== 1) {
-    ctx.scale(sc, sc);
-  }
+  try {
+    ctx.translate(Math.round(cx + twitchX), Math.round(footY));
+    if (sc !== 1) {
+      ctx.scale(sc, sc);
+    }
 
-  if (emergeFrac < 0.99) {
-    ctx.beginPath();
-    ctx.rect(-52, -96, 104, Math.round(98 * emergeFrac) + 4);
-    ctx.clip();
-  }
+    if (emergeFrac < 0.99) {
+      ctx.beginPath();
+      ctx.rect(-52, -96, 104, Math.round(98 * emergeFrac) + 4);
+      ctx.clip();
+    }
 
-  // 1. Dark creeping mist & crimson floor pool beneath clawed feet
-  p(ctx, -20, -4, 40, 7, 'rgba(8, 2, 7, 0.78)');
-  p(ctx, -14, -2, 28, 4, 'rgba(136, 19, 55, 0.52)');
+    // 1. Dark creeping mist & crimson floor pool beneath clawed feet
+    p(ctx, -20, -4, 40, 7, 'rgba(8, 2, 7, 0.78)');
+    p(ctx, -14, -2, 28, 4, 'rgba(136, 19, 55, 0.52)');
 
-  // 2. Matted ragged wolf tail dragging behind opposite to facing direction
-  const tailDir = -facing;
-  const tailSway = Math.round(Math.sin(t * 5.1) * 2);
-  p(ctx, tailDir * 10 - (tailDir < 0 ? 18 : 0), -24 + tailSway, 18, 9, '#09040a');
-  p(ctx, tailDir * 11 - (tailDir < 0 ? 15 : 0), -23 + tailSway, 15, 7, furDark);
-  p(ctx, tailDir * 15 - (tailDir < 0 ? 13 : 0), -25 + tailSway, 11, 5, furMid);
-  p(ctx, tailDir * 22 - (tailDir < 0 ? 6 : 0), -22 + tailSway, 6, 4, bloodDark);
+    // 2. Matted ragged wolf tail dragging behind opposite to facing direction
+    const tailDir = -facing;
+    const tailSway = Math.round(Math.sin(t * 5.1) * 2);
+    p(ctx, tailDir * 10 - (tailDir < 0 ? 18 : 0), -24 + tailSway, 18, 9, '#09040a');
+    p(ctx, tailDir * 11 - (tailDir < 0 ? 15 : 0), -23 + tailSway, 15, 7, furDark);
+    p(ctx, tailDir * 15 - (tailDir < 0 ? 13 : 0), -25 + tailSway, 11, 5, furMid);
+    p(ctx, tailDir * 22 - (tailDir < 0 ? 6 : 0), -22 + tailSway, 6, 4, bloodDark);
 
-  // 3. Digitigrade gaunt wolf legs & dark-red clawed hind paws
-  const legL = -10 + stride;
-  const legR = 3 - stride;
-  // Left leg
-  p(ctx, legL - 1, -22, 9, 21, '#09040a');
-  p(ctx, legL, -21, 7, 19, furDark);
-  p(ctx, legL + 1, -18, 4, 11, furMid);
-  p(ctx, legL - 1, -4, 9, 4, furLight);
-  p(ctx, legL + (facing > 0 ? 5 : -2), -3, 4, 3, bloodBright);
-  // Right leg
-  p(ctx, legR - 1, -22, 9, 21, '#09040a');
-  p(ctx, legR, -21, 7, 19, furDark);
-  p(ctx, legR + 1, -18, 4, 11, furMid);
-  p(ctx, legR - 1, -4, 9, 4, furLight);
-  p(ctx, legR + (facing > 0 ? 5 : -2), -3, 4, 3, bloodBright);
+    // 3. Digitigrade gaunt wolf legs & dark-red clawed hind paws
+    const legL = -10 + stride;
+    const legR = 3 - stride;
+    // Left leg
+    p(ctx, legL - 1, -22, 9, 21, '#09040a');
+    p(ctx, legL, -21, 7, 19, furDark);
+    p(ctx, legL + 1, -18, 4, 11, furMid);
+    p(ctx, legL - 1, -4, 9, 4, furLight);
+    p(ctx, legL + (facing > 0 ? 5 : -2), -3, 4, 3, bloodBright);
+    // Right leg
+    p(ctx, legR - 1, -22, 9, 21, '#09040a');
+    p(ctx, legR, -21, 7, 19, furDark);
+    p(ctx, legR + 1, -18, 4, 11, furMid);
+    p(ctx, legR - 1, -4, 9, 4, furLight);
+    p(ctx, legR + (facing > 0 ? 5 : -2), -3, 4, 3, bloodBright);
 
-  // 4. Hunched tattered aristocratic Victorian tailcoat & exposed shaggy chest fur
-  const torsoY = -56 + breathe;
-  // Shredded coattails swaying at hem
-  p(ctx, -17, torsoY + 24, 34, 14, '#09040a');
-  p(ctx, -15, torsoY + 25, 9, 13, coatDark);
-  p(ctx, -4, torsoY + 25, 8, 10, coatLining);
-  p(ctx, 6, torsoY + 25, 9, 14, coatDark);
-  // Main hunched torso
-  p(ctx, -17, torsoY, 34, 28, '#09040a');
-  p(ctx, -15, torsoY + 2, 30, 25, coatDark);
-  p(ctx, -13, torsoY + 3, 10, 22, coatMid);
-  p(ctx, 3, torsoY + 3, 10, 22, coatMid);
-  // Torn jagged crimson coat lapels + shaggy ash-fur chest ruff & blood-stained ribs
-  p(ctx, -5, torsoY + 4, 10, 18, furDark);
-  p(ctx, -3, torsoY + 5, 6, 13, furMid);
-  p(ctx, -2, torsoY + 6, 4, 6, furLight);
-  p(ctx, -6, torsoY + 4, 2, 16, coatLining);
-  p(ctx, 4, torsoY + 4, 2, 16, coatLining);
-  // Tarnished brass buttons & blood stains on coat front
-  p(ctx, -9, torsoY + 9, 2, 2, '#b45309');
-  p(ctx, -9, torsoY + 15, 2, 2, '#b45309');
-  p(ctx, 7, torsoY + 10, 3, 5, bloodDark);
-  p(ctx, -1, torsoY + 11, 3, 4, bloodBright);
-  // Broad hunched fur collar shoulders
-  p(ctx, -20, torsoY - 2, 40, 8, '#09040a');
-  p(ctx, -18, torsoY, 36, 5, furDark);
-  p(ctx, -16, torsoY - 1, 10, 3, furLight);
-  p(ctx, 6, torsoY - 1, 10, 3, furLight);
+    // 4. Hunched tattered aristocratic Victorian tailcoat & exposed shaggy chest fur
+    const torsoY = -56 + breathe;
+    // Shredded coattails swaying at hem
+    p(ctx, -17, torsoY + 24, 34, 14, '#09040a');
+    p(ctx, -15, torsoY + 25, 9, 13, coatDark);
+    p(ctx, -4, torsoY + 25, 8, 10, coatLining);
+    p(ctx, 6, torsoY + 25, 9, 14, coatDark);
+    // Main hunched torso
+    p(ctx, -17, torsoY, 34, 28, '#09040a');
+    p(ctx, -15, torsoY + 2, 30, 25, coatDark);
+    p(ctx, -13, torsoY + 3, 10, 22, coatMid);
+    p(ctx, 3, torsoY + 3, 10, 22, coatMid);
+    // Torn jagged crimson coat lapels + shaggy ash-fur chest ruff & blood-stained ribs
+    p(ctx, -5, torsoY + 4, 10, 18, furDark);
+    p(ctx, -3, torsoY + 5, 6, 13, furMid);
+    p(ctx, -2, torsoY + 6, 4, 6, furLight);
+    p(ctx, -6, torsoY + 4, 2, 16, coatLining);
+    p(ctx, 4, torsoY + 4, 2, 16, coatLining);
+    // Tarnished brass buttons & blood stains on coat front
+    p(ctx, -9, torsoY + 9, 2, 2, '#b45309');
+    p(ctx, -9, torsoY + 15, 2, 2, '#b45309');
+    p(ctx, 7, torsoY + 10, 3, 5, bloodDark);
+    p(ctx, -1, torsoY + 11, 3, 4, bloodBright);
+    // Broad hunched fur collar shoulders
+    p(ctx, -20, torsoY - 2, 40, 8, '#09040a');
+    p(ctx, -18, torsoY, 36, 5, furDark);
+    p(ctx, -16, torsoY - 1, 10, 3, furLight);
+    p(ctx, 6, torsoY - 1, 10, 3, furLight);
 
-  // 5. Long gaunt furry wolf arms with blood-drenched splayed claws!
-  const armY = torsoY + 5;
-  if (mode === 'execute_grab' || mode === 'execute_loom') {
-    const spread = mode === 'execute_loom' ? 18 : 14;
+    // 5. Long gaunt furry wolf arms with blood-drenched splayed claws!
+    const armY = torsoY + 5;
+    if (mode === 'execute_grab' || mode === 'execute_loom') {
+      const spread = mode === 'execute_loom' ? 18 : 14;
+      for (let si = 0; si < 2; si++) {
+        const side = SIDES[si];
+        const ax = side * spread;
+        p(ctx, ax - 4, armY, 8, 22, '#09040a');
+        p(ctx, ax - 3, armY + 1, 6, 18, coatMid);
+        // Shaggy fur wrist & bloody claws reaching down
+        p(ctx, ax - 4, armY + 17, 8, 6, furLight);
+        p(ctx, ax - 4, armY + 23, 2, 5, bloodBright);
+        p(ctx, ax - 1, armY + 24, 2, 5, bloodBright);
+        p(ctx, ax + 2, armY + 23, 2, 5, bloodBright);
+      }
+    } else {
+      // Trailing back arm
+      const backX = -facing * 15;
+      p(ctx, backX - 4, armY + 4, 8, 17, '#09040a');
+      p(ctx, backX - 3, armY + 5, 6, 14, coatDark);
+      p(ctx, backX - 3, armY + 17, 6, 4, furMid);
+      // Lunging front wolf-claw arm stretching aggressively toward player!
+      const reachLen = 20 + (tick % 2) * 3;
+      const fx = facing > 0 ? 11 : -11 - reachLen;
+      p(ctx, fx, armY + 1, reachLen, 8, '#09040a');
+      p(ctx, fx + 1, armY + 2, reachLen - 2, 6, coatMid);
+      // Paw + razor crimson-stained wolf claws
+      const pawX = facing > 0 ? 11 + reachLen - 4 : -11 - reachLen - 3;
+      p(ctx, pawX, armY, 7, 9, furLight);
+      p(ctx, pawX + (facing > 0 ? 6 : -4), armY - 1, 5, 2, bloodBright);
+      p(ctx, pawX + (facing > 0 ? 7 : -5), armY + 3, 5, 2, bloodBright);
+      p(ctx, pawX + (facing > 0 ? 6 : -4), armY + 7, 5, 2, bloodBright);
+    }
+
+    // 6. KOI-GRADE CORRUPTED FURRY HEAD (Pointed Wolf Ears, Broken Stag Antlers,
+    //    Cheek Fur Tufts, Tapered Snarling Muzzle, Hollow Bleeding Eyes!)
+    const hx = facing * 3;
+    const hy = torsoY - 26;
+
+    // 6a. Jagged Asymmetrical Broken Bone Antlers (Wendigo-Stag horror silhouette!)
+    // Left antler (tall jagged 3-tine branch)
+    p(ctx, hx - 12, hy - 14, 3, 14, '#09040a');
+    p(ctx, hx - 11, hy - 13, 2, 12, boneLight);
+    p(ctx, hx - 18, hy - 18, 7, 3, boneLight);
+    p(ctx, hx - 19, hy - 23, 3, 6, boneLight);
+    p(ctx, hx - 14, hy - 11, 4, 2, boneShade);
+    p(ctx, hx - 19, hy - 24, 3, 2, bloodDark);
+    // Right antler (snapped violently mid-branch with crimson stain!)
+    p(ctx, hx + 9, hy - 10, 3, 10, '#09040a');
+    p(ctx, hx + 10, hy - 9, 2, 9, boneLight);
+    p(ctx, hx + 12, hy - 13, 6, 3, boneShade);
+    p(ctx, hx + 16, hy - 15, 3, 3, bloodBright);
+
+    // 6b. Pointed Torn Furry Wolf Ears (distinctly Furry, notched tip!)
+    // Left ear
+    p(ctx, hx - 17, hy - 10, 9, 13, '#09040a');
+    p(ctx, hx - 16, hy - 9, 7, 11, furDark);
+    p(ctx, hx - 15, hy - 8, 5, 8, furMid);
+    p(ctx, hx - 14, hy - 6, 3, 6, '#4c1422'); // inner torn ear flesh
+    p(ctx, hx - 17, hy - 7, 2, 2, '#09040a'); // ear notch!
+    // Right ear
+    p(ctx, hx + 8, hy - 10, 9, 13, '#09040a');
+    p(ctx, hx + 9, hy - 9, 7, 11, furDark);
+    p(ctx, hx + 10, hy - 8, 5, 8, furMid);
+    p(ctx, hx + 11, hy - 6, 3, 6, '#4c1422');
+    p(ctx, hx + 15, hy - 5, 2, 2, '#09040a');
+
+    // 6c. Shaggy Layered Furry Cranium + Flared Cheek Fur Tufts (zero square box!)
+    p(ctx, hx - 15, hy, 30, 24, '#09040a');
+    // Rounded stepped furry dome
+    p(ctx, hx - 12, hy - 2, 24, 4, '#09040a');
+    p(ctx, hx - 11, hy - 1, 22, 22, furDark);
+    p(ctx, hx - 13, hy + 2, 26, 17, furMid);
+    // Moonlight brow highlight & matted tuft streaks
+    p(ctx, hx - 10, hy, 20, 4, furLight);
+    p(ctx, hx - 6, hy - 1, 12, 2, furRim);
+    // Flared pointed cheek-fur ruffs extending left & right!
+    p(ctx, hx - 19, hy + 11, 6, 4, '#09040a');
+    p(ctx, hx - 18, hy + 12, 5, 2, furLight);
+    p(ctx, hx - 17, hy + 15, 5, 3, furMid);
+    p(ctx, hx + 13, hy + 11, 6, 4, '#09040a');
+    p(ctx, hx + 13, hy + 12, 5, 2, furLight);
+    p(ctx, hx + 12, hy + 15, 5, 3, furMid);
+
+    // 6d. Deep Hollow Shadow Eye Sockets + Burning Crimson Pinpricks + Wet Blood Tears!
     for (let si = 0; si < 2; si++) {
       const side = SIDES[si];
-      const ax = side * spread;
-      p(ctx, ax - 4, armY, 8, 22, '#09040a');
-      p(ctx, ax - 3, armY + 1, 6, 18, coatMid);
-      // Shaggy fur wrist & bloody claws reaching down
-      p(ctx, ax - 4, armY + 17, 8, 6, furLight);
-      p(ctx, ax - 4, armY + 23, 2, 5, bloodBright);
-      p(ctx, ax - 1, armY + 24, 2, 5, bloodBright);
-      p(ctx, ax + 2, armY + 23, 2, 5, bloodBright);
+      const ex = hx + side * 6;
+      const ey = hy + 7;
+      // Furrowed angry brow ridge
+      p(ctx, ex - 4, ey - 4, 8, 2, '#09040a');
+      p(ctx, ex - 3, ey - 3, 6, 1, furRim);
+      // Deep sunken black orbital hollow
+      p(ctx, ex - 4, ey - 2, 8, 6, '#030105');
+      // Glowing crimson iris + 1px white predator glint locked onto player!
+      p(ctx, ex - 2, ey, 4, 2, bloodBright);
+      p(ctx, ex + (facing > 0 ? 1 : -1), ey, 1, 1, '#ffffff');
+      // Streaming wet crimson blood tears coursing down through cheek fur!
+      const dripH = 8 + ((tick * 3 + (side > 0 ? 4 : 0)) % 8);
+      p(ctx, ex - 1, ey + 4, 2, dripH, bloodDark);
+      p(ctx, ex, ey + 5, 1, Math.max(3, dripH - 3), bloodBright);
     }
-  } else {
-    // Trailing back arm
-    const backX = -facing * 15;
-    p(ctx, backX - 4, armY + 4, 8, 17, '#09040a');
-    p(ctx, backX - 3, armY + 5, 6, 14, coatDark);
-    p(ctx, backX - 3, armY + 17, 6, 4, furMid);
-    // Lunging front wolf-claw arm stretching aggressively toward player!
-    const reachLen = 20 + (tick % 2) * 3;
-    const fx = facing > 0 ? 11 : -11 - reachLen;
-    p(ctx, fx, armY + 1, reachLen, 8, '#09040a');
-    p(ctx, fx + 1, armY + 2, reachLen - 2, 6, coatMid);
-    // Paw + razor crimson-stained wolf claws
-    const pawX = facing > 0 ? 11 + reachLen - 4 : -11 - reachLen - 3;
-    p(ctx, pawX, armY, 7, 9, furLight);
-    p(ctx, pawX + (facing > 0 ? 6 : -4), armY - 1, 5, 2, bloodBright);
-    p(ctx, pawX + (facing > 0 ? 7 : -5), armY + 3, 5, 2, bloodBright);
-    p(ctx, pawX + (facing > 0 ? 6 : -4), armY + 7, 5, 2, bloodBright);
+
+    // 6e. Tapered Snarling Furry Wolf Snout + Wide Ripped Jaw Packed with Sharp Fangs!
+    const snoutX = hx + facing * 2;
+    const snoutY = hy + 13;
+    // Upper furry muzzle bridge + dark wolf nose
+    p(ctx, snoutX - 8, snoutY, 16, 6, furLight);
+    p(ctx, snoutX - 6, snoutY + 1, 12, 4, furRim);
+    p(ctx, snoutX - 3, snoutY + 1, 6, 3, '#09040a'); // dark wolf nose
+    p(ctx, snoutX - 2, snoutY + 1, 2, 1, '#64748b'); // wet nose glint
+    // Unhinged snarling crimson jaw & jagged ivory fangs!
+    const jawOpen = mode === 'execute_loom' ? 7 : 6 + (tick % 2) * 3;
+    p(ctx, snoutX - 9, snoutY + 5, 18, jawOpen + 2, '#09040a');
+    p(ctx, snoutX - 7, snoutY + 6, 14, jawOpen, '#3b0712');
+    // Upper & lower needle-sharp wolf canines + fangs
+    p(ctx, snoutX - 7, snoutY + 5, 2, 4, '#f8fafc'); // left upper canine
+    p(ctx, snoutX + 5, snoutY + 5, 2, 4, '#f8fafc'); // right upper canine
+    p(ctx, snoutX - 3, snoutY + 5, 2, 2, '#e2e8f0');
+    p(ctx, snoutX + 1, snoutY + 5, 2, 2, '#e2e8f0');
+    p(ctx, snoutX - 5, snoutY + 5 + jawOpen - 3, 2, 3, '#f8fafc'); // lower canine
+    p(ctx, snoutX + 3, snoutY + 5 + jawOpen - 3, 2, 3, '#f8fafc');
+    // Dripping crimson saliva from jaws
+    p(ctx, snoutX - 2, snoutY + 6 + jawOpen, 2, 5 + (tick % 3), bloodBright);
+    p(ctx, snoutX + 4, snoutY + 6 + jawOpen, 1, 4, bloodDark);
+  } finally {
+    ctx.restore();
   }
-
-  // 6. KOI-GRADE CORRUPTED FURRY HEAD (Pointed Wolf Ears, Broken Stag Antlers,
-  //    Cheek Fur Tufts, Tapered Snarling Muzzle, Hollow Bleeding Eyes!)
-  const hx = facing * 3;
-  const hy = torsoY - 26;
-
-  // 6a. Jagged Asymmetrical Broken Bone Antlers (Wendigo-Stag horror silhouette!)
-  // Left antler (tall jagged 3-tine branch)
-  p(ctx, hx - 12, hy - 14, 3, 14, '#09040a');
-  p(ctx, hx - 11, hy - 13, 2, 12, boneLight);
-  p(ctx, hx - 18, hy - 18, 7, 3, boneLight);
-  p(ctx, hx - 19, hy - 23, 3, 6, boneLight);
-  p(ctx, hx - 14, hy - 11, 4, 2, boneShade);
-  p(ctx, hx - 19, hy - 24, 3, 2, bloodDark);
-  // Right antler (snapped violently mid-branch with crimson stain!)
-  p(ctx, hx + 9, hy - 10, 3, 10, '#09040a');
-  p(ctx, hx + 10, hy - 9, 2, 9, boneLight);
-  p(ctx, hx + 12, hy - 13, 6, 3, boneShade);
-  p(ctx, hx + 16, hy - 15, 3, 3, bloodBright);
-
-  // 6b. Pointed Torn Furry Wolf Ears (distinctly Furry, notched tip!)
-  // Left ear
-  p(ctx, hx - 17, hy - 10, 9, 13, '#09040a');
-  p(ctx, hx - 16, hy - 9, 7, 11, furDark);
-  p(ctx, hx - 15, hy - 8, 5, 8, furMid);
-  p(ctx, hx - 14, hy - 6, 3, 6, '#4c1422'); // inner torn ear flesh
-  p(ctx, hx - 17, hy - 7, 2, 2, '#09040a'); // ear notch!
-  // Right ear
-  p(ctx, hx + 8, hy - 10, 9, 13, '#09040a');
-  p(ctx, hx + 9, hy - 9, 7, 11, furDark);
-  p(ctx, hx + 10, hy - 8, 5, 8, furMid);
-  p(ctx, hx + 11, hy - 6, 3, 6, '#4c1422');
-  p(ctx, hx + 15, hy - 5, 2, 2, '#09040a');
-
-  // 6c. Shaggy Layered Furry Cranium + Flared Cheek Fur Tufts (zero square box!)
-  p(ctx, hx - 15, hy, 30, 24, '#09040a');
-  // Rounded stepped furry dome
-  p(ctx, hx - 12, hy - 2, 24, 4, '#09040a');
-  p(ctx, hx - 11, hy - 1, 22, 22, furDark);
-  p(ctx, hx - 13, hy + 2, 26, 17, furMid);
-  // Moonlight brow highlight & matted tuft streaks
-  p(ctx, hx - 10, hy, 20, 4, furLight);
-  p(ctx, hx - 6, hy - 1, 12, 2, furRim);
-  // Flared pointed cheek-fur ruffs extending left & right!
-  p(ctx, hx - 19, hy + 11, 6, 4, '#09040a');
-  p(ctx, hx - 18, hy + 12, 5, 2, furLight);
-  p(ctx, hx - 17, hy + 15, 5, 3, furMid);
-  p(ctx, hx + 13, hy + 11, 6, 4, '#09040a');
-  p(ctx, hx + 13, hy + 12, 5, 2, furLight);
-  p(ctx, hx + 12, hy + 15, 5, 3, furMid);
-
-  // 6d. Deep Hollow Shadow Eye Sockets + Burning Crimson Pinpricks + Wet Blood Tears!
-  for (let si = 0; si < 2; si++) {
-    const side = SIDES[si];
-    const ex = hx + side * 6;
-    const ey = hy + 7;
-    // Furrowed angry brow ridge
-    p(ctx, ex - 4, ey - 4, 8, 2, '#09040a');
-    p(ctx, ex - 3, ey - 3, 6, 1, furRim);
-    // Deep sunken black orbital hollow
-    p(ctx, ex - 4, ey - 2, 8, 6, '#030105');
-    // Glowing crimson iris + 1px white predator glint locked onto player!
-    p(ctx, ex - 2, ey, 4, 2, bloodBright);
-    p(ctx, ex + (facing > 0 ? 1 : -1), ey, 1, 1, '#ffffff');
-    // Streaming wet crimson blood tears coursing down through cheek fur!
-    const dripH = 8 + ((tick * 3 + (side > 0 ? 4 : 0)) % 8);
-    p(ctx, ex - 1, ey + 4, 2, dripH, bloodDark);
-    p(ctx, ex, ey + 5, 1, Math.max(3, dripH - 3), bloodBright);
-  }
-
-  // 6e. Tapered Snarling Furry Wolf Snout + Wide Ripped Jaw Packed with Sharp Fangs!
-  const snoutX = hx + facing * 2;
-  const snoutY = hy + 13;
-  // Upper furry muzzle bridge + dark wolf nose
-  p(ctx, snoutX - 8, snoutY, 16, 6, furLight);
-  p(ctx, snoutX - 6, snoutY + 1, 12, 4, furRim);
-  p(ctx, snoutX - 3, snoutY + 1, 6, 3, '#09040a'); // dark wolf nose
-  p(ctx, snoutX - 2, snoutY + 1, 2, 1, '#64748b'); // wet nose glint
-  // Unhinged snarling crimson jaw & jagged ivory fangs!
-  const jawOpen = mode === 'execute_loom' ? 7 : 6 + (tick % 2) * 3;
-  p(ctx, snoutX - 9, snoutY + 5, 18, jawOpen + 2, '#09040a');
-  p(ctx, snoutX - 7, snoutY + 6, 14, jawOpen, '#3b0712');
-  // Upper & lower needle-sharp wolf canines + fangs
-  p(ctx, snoutX - 7, snoutY + 5, 2, 4, '#f8fafc'); // left upper canine
-  p(ctx, snoutX + 5, snoutY + 5, 2, 4, '#f8fafc'); // right upper canine
-  p(ctx, snoutX - 3, snoutY + 5, 2, 2, '#e2e8f0');
-  p(ctx, snoutX + 1, snoutY + 5, 2, 2, '#e2e8f0');
-  p(ctx, snoutX - 5, snoutY + 5 + jawOpen - 3, 2, 3, '#f8fafc'); // lower canine
-  p(ctx, snoutX + 3, snoutY + 5 + jawOpen - 3, 2, 3, '#f8fafc');
-  // Dripping crimson saliva from jaws
-  p(ctx, snoutX - 2, snoutY + 6 + jawOpen, 2, 5 + (tick % 3), bloodBright);
-  p(ctx, snoutX + 4, snoutY + 6 + jawOpen, 1, 4, bloodDark);
-
-  ctx.restore();
 }
 
 /** Draw a crisp integer-pixel stepped flashlight aperture (ZERO gradient/string allocations). */
@@ -1391,259 +1393,261 @@ export function renderHorrorChaseOverlay(
   const reducedMotion = opts?.reducedMotion ?? isPixelcoreReducedMotion();
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 1. Floor crimson blood-trail drops left by the pursuer (zero-allocation pool iteration)
-  const dropCount =
-    chase.bloodDropCount < chase.bloodDrops.length
-      ? chase.bloodDropCount
-      : chase.bloodDrops.length;
-  for (let i = 0; i < dropCount; i++) {
-    const drop = chase.bloodDrops[i];
-    const dx = Math.round(drop.x);
-    const dy = Math.round(drop.y);
-    const dw = Math.max(1, Math.round(drop.w));
-    const dh = Math.max(1, Math.round(drop.h));
-    ctx.fillStyle = BLOOD_DROP_MAIN_STYLE;
-    ctx.fillRect(dx, dy, dw, dh);
-    ctx.fillStyle = BLOOD_DROP_HI_STYLE;
-    ctx.fillRect(dx + 1, dy, dw > 2 ? dw - 2 : 1, 1);
-  }
-
-  // 2. Crisp integer-pixel sprint speed lines trailing behind player boots while fleeing
-  if (sprinting && chase.lastMoveDir !== 0) {
-    const trailDir = -chase.lastMoveDir;
-    const phaseShift = Math.floor(t * 24) % 4;
-    ctx.fillStyle = '#a7f3d0';
-    for (let s = 0; s < 3; s++) {
-      const len = 8 - s * 2;
-      const sx =
-        trailDir > 0
-          ? pxCenter + 12 + s * 4 + phaseShift
-          : pxCenter - 12 - len - s * 4 - phaseShift;
-      const sy = pyCenter - 2 - s * 5;
-      ctx.fillRect(Math.round(sx), Math.round(sy), len, 1);
+    // 1. Floor crimson blood-trail drops left by the pursuer (zero-allocation pool iteration)
+    const dropCount =
+      chase.bloodDropCount < chase.bloodDrops.length
+        ? chase.bloodDropCount
+        : chase.bloodDrops.length;
+    for (let i = 0; i < dropCount; i++) {
+      const drop = chase.bloodDrops[i];
+      const dx = Math.round(drop.x);
+      const dy = Math.round(drop.y);
+      const dw = Math.max(1, Math.round(drop.w));
+      const dh = Math.max(1, Math.round(drop.h));
+      ctx.fillStyle = BLOOD_DROP_MAIN_STYLE;
+      ctx.fillRect(dx, dy, dw, dh);
+      ctx.fillStyle = BLOOD_DROP_HI_STYLE;
+      ctx.fillRect(dx + 1, dy, dw > 2 ? dw - 2 : 1, 1);
     }
-  }
 
-  // 3. Render the Koi-grade Corrupted Horror Furry Stag-Wolf Wraith (integer 1:1 pixel scale)
-  const emergeFrac =
-    chase.phase === 'emerging'
-      ? Math.min(1, chase.elapsed / Math.max(0.1, chase.emergeDur))
-      : 1;
-  _stalkDrawOpts.kind = chase.kind;
-  _stalkDrawOpts.facing = chase.facing;
-  _stalkDrawOpts.t = t;
-  _stalkDrawOpts.scale = 1;
-  _stalkDrawOpts.emergeFrac = emergeFrac;
-  _stalkDrawOpts.mode = 'stalk';
-  drawKoiHorrorFurryWraith(ctx, chaseX, chaseY, _stalkDrawOpts);
+    // 2. Crisp integer-pixel sprint speed lines trailing behind player boots while fleeing
+    if (sprinting && chase.lastMoveDir !== 0) {
+      const trailDir = -chase.lastMoveDir;
+      const phaseShift = Math.floor(t * 24) % 4;
+      ctx.fillStyle = '#a7f3d0';
+      for (let s = 0; s < 3; s++) {
+        const len = 8 - s * 2;
+        const sx =
+          trailDir > 0
+            ? pxCenter + 12 + s * 4 + phaseShift
+            : pxCenter - 12 - len - s * 4 - phaseShift;
+        const sy = pyCenter - 2 - s * 5;
+        ctx.fillRect(Math.round(sx), Math.round(sy), len, 1);
+      }
+    }
 
-  // 4. Diegetic danger indicator above the pursuer & directional threat bracket beside player
-  if (chase.phase === 'emerging' || chase.proximity > 0.48) {
-    const bob = Math.floor(t * 8) % 2 === 0 ? 0 : -2;
-    drawPixelDangerBang(ctx, chaseX, chaseY - 110 + bob, chase.proximity > 0.68);
-  }
-  if (chase.proximity > 0.45) {
-    const threatSide: -1 | 1 = chaseX < pxCenter ? -1 : 1;
-    const bracketX = pxCenter + threatSide * 24;
-    const bracketY = pyCenter - 24;
-    const flash = !reducedMotion && Math.floor(t * (8 + chase.proximity * 8)) % 2 === 0;
-    drawPixelChevron(
-      ctx,
-      bracketX - (threatSide > 0 ? 0 : 6),
-      bracketY,
-      threatSide,
-      chase.proximity > 0.72 && flash ? '#fef2f2' : '#ef4444'
+    // 3. Render the Koi-grade Corrupted Horror Furry Stag-Wolf Wraith (integer 1:1 pixel scale)
+    const emergeFrac =
+      chase.phase === 'emerging'
+        ? Math.min(1, chase.elapsed / Math.max(0.1, chase.emergeDur))
+        : 1;
+    _stalkDrawOpts.kind = chase.kind;
+    _stalkDrawOpts.facing = chase.facing;
+    _stalkDrawOpts.t = t;
+    _stalkDrawOpts.scale = 1;
+    _stalkDrawOpts.emergeFrac = emergeFrac;
+    _stalkDrawOpts.mode = 'stalk';
+    drawKoiHorrorFurryWraith(ctx, chaseX, chaseY, _stalkDrawOpts);
+
+    // 4. Diegetic danger indicator above the pursuer & directional threat bracket beside player
+    if (chase.phase === 'emerging' || chase.proximity > 0.48) {
+      const bob = Math.floor(t * 8) % 2 === 0 ? 0 : -2;
+      drawPixelDangerBang(ctx, chaseX, chaseY - 110 + bob, chase.proximity > 0.68);
+    }
+    if (chase.proximity > 0.45) {
+      const threatSide: -1 | 1 = chaseX < pxCenter ? -1 : 1;
+      const bracketX = pxCenter + threatSide * 24;
+      const bracketY = pyCenter - 24;
+      const flash = !reducedMotion && Math.floor(t * (8 + chase.proximity * 8)) % 2 === 0;
+      drawPixelChevron(
+        ctx,
+        bracketX - (threatSide > 0 ? 0 : 6),
+        bracketY,
+        threatSide,
+        chase.proximity > 0.72 && flash ? '#fef2f2' : '#ef4444'
+      );
+    }
+
+    // 5. Classic 16-Bit Indie Pixel Horror Stepped Flashlight Aperture (ZERO RadialGradient allocation)
+    const flicker =
+      !reducedMotion && Math.sin(t * 31.4) * Math.sin(t * 11.7) > 0.72 ? 1 : 0;
+    const innerR = Math.round(Math.max(54, 92 - chase.proximity * 24 - flicker * 16));
+    const outerR = Math.round(Math.max(118, 178 - chase.proximity * 38 - flicker * 24));
+    const darkLevel = Math.min(
+      15,
+      Math.max(0, Math.round((chase.proximity * 0.72 + flicker * 0.28) * 15))
     );
+    drawSteppedFlashlightDarkness(
+      ctx,
+      rw,
+      rh,
+      pxCenter,
+      pyCenter - 14,
+      innerR,
+      outerR,
+      DARK_OUTER_STYLES[darkLevel],
+      DARK_MID_STYLES[darkLevel]
+    );
+
+    // 6. Proximity blood-edge panic pulse (quantized static RGBA LUT, integer edges)
+    const pulseNorm = reducedMotion
+      ? (0.18 + chase.proximity * 0.52) * 0.62
+      : (0.18 + chase.proximity * 0.82) *
+        (0.62 + 0.38 * Math.sin(t * (7 + chase.proximity * 10)));
+    const pulseIdx = Math.min(15, Math.max(0, Math.round(pulseNorm * 15)));
+    const edgeW = 14 + Math.round(chase.proximity * 16);
+    ctx.fillStyle = PULSE_RED_STYLES[pulseIdx];
+    ctx.fillRect(0, 0, rw, edgeW);
+    ctx.fillRect(0, rh - edgeW, rw, edgeW);
+    ctx.fillRect(0, edgeW, edgeW, rh - edgeW * 2);
+    ctx.fillRect(rw - edgeW, edgeW, edgeW, rh - edgeW * 2);
+
+    // 7. Pulsing Framed Pixel Escape Door Cues at far left & far right edges
+    const arrowPulse = reducedMotion ? 0.75 : 0.5 + 0.5 * Math.sin(t * 10);
+    const arrowIdx = Math.min(11, Math.max(0, Math.round(arrowPulse * 11)));
+    const arrowFg = EMERALD_FG_STYLES[arrowIdx];
+    const arrowBg = EMERALD_BG_STYLES[arrowIdx];
+    const arrowMidY = Math.round(rh * 0.56);
+    const badgeW = 74;
+    const badgeH = 22;
+    const badgeTop = arrowMidY - 11;
+    const leftShift = reducedMotion ? 0 : Math.floor(t * 6) % 2 === 0 ? 0 : -2;
+    const rightShift = -leftShift;
+
+    // Left escape badge
+    const lx = 10 + leftShift;
+    ctx.fillStyle = arrowBg;
+    ctx.fillRect(lx, badgeTop, badgeW, badgeH);
+    ctx.fillStyle = arrowFg;
+    ctx.fillRect(lx, badgeTop, badgeW, 1);
+    ctx.fillRect(lx, badgeTop + badgeH - 1, badgeW, 1);
+    ctx.fillRect(lx, badgeTop, 2, badgeH);
+    ctx.fillRect(lx + badgeW - 1, badgeTop, 1, badgeH);
+    drawPixelChevron(ctx, lx + 6, arrowMidY - 1, -1, arrowFg);
+    ctx.font = FONT_HUD_BOLD;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = arrowFg;
+    ctx.fillText('逃离房门', lx + 16, arrowMidY);
+
+    // Right escape badge
+    const rx = rw - 10 - badgeW + rightShift;
+    ctx.fillStyle = arrowBg;
+    ctx.fillRect(rx, badgeTop, badgeW, badgeH);
+    ctx.fillStyle = arrowFg;
+    ctx.fillRect(rx, badgeTop, badgeW, 1);
+    ctx.fillRect(rx, badgeTop + badgeH - 1, badgeW, 1);
+    ctx.fillRect(rx, badgeTop, 1, badgeH);
+    ctx.fillRect(rx + badgeW - 2, badgeTop, 2, badgeH);
+    drawPixelChevron(ctx, rx + badgeW - 12, arrowMidY - 1, 1, arrowFg);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = arrowFg;
+    ctx.fillText('逃离房门', rx + badgeW - 16, arrowMidY);
+
+    // 8. Urgent top-center panic strip (integer coordinates, 2px stepped border)
+    const bw = 360;
+    const bx = Math.round((rw - bw) / 2);
+    ctx.fillStyle = 'rgba(24, 4, 10, 0.94)';
+    ctx.fillRect(bx, 10, bw, 24);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(bx, 10, bw, 2);
+    ctx.fillRect(bx, 32, bw, 2);
+    ctx.fillRect(bx, 10, 2, 24);
+    ctx.fillRect(bx + bw - 2, 10, 2, 24);
+    // Pulsing pixel alarm beacon left of headline
+    const beaconBright = !reducedMotion && Math.floor(t * 10) % 2 === 0;
+    ctx.fillStyle = beaconBright ? '#fef2f2' : '#dc2626';
+    ctx.fillRect(bx + 8, 19, 6, 6);
+
+    ctx.fillStyle = '#fecaca';
+    ctx.font = FONT_HUD_BOLD;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(chase.bannerText, Math.round(rw / 2) + 4, 22);
+
+    // 9. Crisp Integer-Pixel Chase Telemetry Strip: Sprint/Stamina + Danger Distance
+    const hudY = 38;
+    const hudH = 20;
+    ctx.fillStyle = 'rgba(9, 4, 10, 0.9)';
+    ctx.fillRect(bx, hudY, bw, hudH);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(bx, hudY, bw, 1);
+    ctx.fillRect(bx, hudY + hudH - 1, bw, 1);
+    ctx.fillRect(bx, hudY, 1, hudH);
+    ctx.fillRect(bx + bw - 1, hudY, 1, hudH);
+    // Center divider
+    const midX = bx + 178;
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(midX, hudY + 3, 2, hudH - 6);
+
+    // 9a. Left half: Sprint state + 10-segment integer-pixel stamina bar
+    ctx.font = FONT_HUD_MICRO;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const staminaColor =
+      stamina > 0.5 ? '#10b981' : stamina > 0.25 ? '#f59e0b' : '#ef4444';
+    ctx.fillStyle = sprinting ? '#6ee7b7' : '#cbd5e1';
+    ctx.fillText(sprinting ? '冲刺中' : '体力', bx + 8, hudY + 10);
+
+    // Crisp pixel sprint chevron when actively fleeing
+    if (sprinting) {
+      const chColor = !reducedMotion && Math.floor(t * 12) % 2 === 0 ? '#6ee7b7' : '#10b981';
+      drawPixelChevron(ctx, bx + 44, hudY + 9, 1, chColor);
+    }
+
+    const barX = bx + 56;
+    const barY = hudY + 6;
+    const segCount = 10;
+    const segW = 8;
+    const segGap = 2;
+    const filledSegs = Math.round(stamina * segCount);
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(barX - 1, barY - 1, segCount * (segW + segGap), 10);
+    for (let i = 0; i < segCount; i++) {
+      ctx.fillStyle = i < filledSegs ? staminaColor : '#1e293b';
+      ctx.fillRect(barX + i * (segW + segGap), barY, segW, 8);
+    }
+
+    // 9b. Right half: Danger distance readout + 8-segment proximity bar + threat tier
+    const rawDist = chase.lastDist > 0 ? chase.lastDist : Math.hypot(playerX - chase.x, playerY - chase.y);
+    const meterTenths = Math.min(99, Math.max(0, Math.round((rawDist / 36) * 10)));
+    const distLabel = DIST_METER_LABELS[meterTenths];
+    const dangerCritical = chase.proximity > 0.68;
+    const dangerWarn = chase.proximity > 0.38;
+    const dangerColor = dangerCritical
+      ? !reducedMotion && Math.floor(t * 14) % 2 === 0
+        ? '#fef2f2'
+        : '#ef4444'
+      : dangerWarn
+        ? '#f97316'
+        : '#f59e0b';
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText('距敌', midX + 8, hudY + 10);
+    ctx.fillStyle = dangerColor;
+    ctx.fillText(distLabel, midX + 34, hudY + 10);
+
+    const dBarX = midX + 68;
+    const dSegCount = 8;
+    const dSegW = 7;
+    const dSegGap = 2;
+    const dFilled = Math.min(dSegCount, Math.max(1, Math.ceil(chase.proximity * dSegCount)));
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(dBarX - 1, barY - 1, dSegCount * (dSegW + dSegGap), 10);
+    for (let i = 0; i < dSegCount; i++) {
+      ctx.fillStyle =
+        i < dFilled
+          ? i >= 5
+            ? '#ef4444'
+            : i >= 3
+              ? '#f97316'
+              : '#f59e0b'
+          : '#1e293b';
+      ctx.fillRect(dBarX + i * (dSegW + dSegGap), barY, dSegW, 8);
+    }
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = dangerColor;
+    ctx.fillText(
+      dangerCritical ? '极危' : dangerWarn ? '逼近' : '警戒',
+      bx + bw - 8,
+      hudY + 10
+    );
+  } finally {
+    ctx.restore();
   }
-
-  // 5. Classic 16-Bit Indie Pixel Horror Stepped Flashlight Aperture (ZERO RadialGradient allocation)
-  const flicker =
-    !reducedMotion && Math.sin(t * 31.4) * Math.sin(t * 11.7) > 0.72 ? 1 : 0;
-  const innerR = Math.round(Math.max(54, 92 - chase.proximity * 24 - flicker * 16));
-  const outerR = Math.round(Math.max(118, 178 - chase.proximity * 38 - flicker * 24));
-  const darkLevel = Math.min(
-    15,
-    Math.max(0, Math.round((chase.proximity * 0.72 + flicker * 0.28) * 15))
-  );
-  drawSteppedFlashlightDarkness(
-    ctx,
-    rw,
-    rh,
-    pxCenter,
-    pyCenter - 14,
-    innerR,
-    outerR,
-    DARK_OUTER_STYLES[darkLevel],
-    DARK_MID_STYLES[darkLevel]
-  );
-
-  // 6. Proximity blood-edge panic pulse (quantized static RGBA LUT, integer edges)
-  const pulseNorm = reducedMotion
-    ? (0.18 + chase.proximity * 0.52) * 0.62
-    : (0.18 + chase.proximity * 0.82) *
-      (0.62 + 0.38 * Math.sin(t * (7 + chase.proximity * 10)));
-  const pulseIdx = Math.min(15, Math.max(0, Math.round(pulseNorm * 15)));
-  const edgeW = 14 + Math.round(chase.proximity * 16);
-  ctx.fillStyle = PULSE_RED_STYLES[pulseIdx];
-  ctx.fillRect(0, 0, rw, edgeW);
-  ctx.fillRect(0, rh - edgeW, rw, edgeW);
-  ctx.fillRect(0, edgeW, edgeW, rh - edgeW * 2);
-  ctx.fillRect(rw - edgeW, edgeW, edgeW, rh - edgeW * 2);
-
-  // 7. Pulsing Framed Pixel Escape Door Cues at far left & far right edges
-  const arrowPulse = reducedMotion ? 0.75 : 0.5 + 0.5 * Math.sin(t * 10);
-  const arrowIdx = Math.min(11, Math.max(0, Math.round(arrowPulse * 11)));
-  const arrowFg = EMERALD_FG_STYLES[arrowIdx];
-  const arrowBg = EMERALD_BG_STYLES[arrowIdx];
-  const arrowMidY = Math.round(rh * 0.56);
-  const badgeW = 74;
-  const badgeH = 22;
-  const badgeTop = arrowMidY - 11;
-  const leftShift = reducedMotion ? 0 : Math.floor(t * 6) % 2 === 0 ? 0 : -2;
-  const rightShift = -leftShift;
-
-  // Left escape badge
-  const lx = 10 + leftShift;
-  ctx.fillStyle = arrowBg;
-  ctx.fillRect(lx, badgeTop, badgeW, badgeH);
-  ctx.fillStyle = arrowFg;
-  ctx.fillRect(lx, badgeTop, badgeW, 1);
-  ctx.fillRect(lx, badgeTop + badgeH - 1, badgeW, 1);
-  ctx.fillRect(lx, badgeTop, 2, badgeH);
-  ctx.fillRect(lx + badgeW - 1, badgeTop, 1, badgeH);
-  drawPixelChevron(ctx, lx + 6, arrowMidY - 1, -1, arrowFg);
-  ctx.font = FONT_HUD_BOLD;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = arrowFg;
-  ctx.fillText('逃离房门', lx + 16, arrowMidY);
-
-  // Right escape badge
-  const rx = rw - 10 - badgeW + rightShift;
-  ctx.fillStyle = arrowBg;
-  ctx.fillRect(rx, badgeTop, badgeW, badgeH);
-  ctx.fillStyle = arrowFg;
-  ctx.fillRect(rx, badgeTop, badgeW, 1);
-  ctx.fillRect(rx, badgeTop + badgeH - 1, badgeW, 1);
-  ctx.fillRect(rx, badgeTop, 1, badgeH);
-  ctx.fillRect(rx + badgeW - 2, badgeTop, 2, badgeH);
-  drawPixelChevron(ctx, rx + badgeW - 12, arrowMidY - 1, 1, arrowFg);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = arrowFg;
-  ctx.fillText('逃离房门', rx + badgeW - 16, arrowMidY);
-
-  // 8. Urgent top-center panic strip (integer coordinates, 2px stepped border)
-  const bw = 360;
-  const bx = Math.round((rw - bw) / 2);
-  ctx.fillStyle = 'rgba(24, 4, 10, 0.94)';
-  ctx.fillRect(bx, 10, bw, 24);
-  ctx.fillStyle = '#ef4444';
-  ctx.fillRect(bx, 10, bw, 2);
-  ctx.fillRect(bx, 32, bw, 2);
-  ctx.fillRect(bx, 10, 2, 24);
-  ctx.fillRect(bx + bw - 2, 10, 2, 24);
-  // Pulsing pixel alarm beacon left of headline
-  const beaconBright = !reducedMotion && Math.floor(t * 10) % 2 === 0;
-  ctx.fillStyle = beaconBright ? '#fef2f2' : '#dc2626';
-  ctx.fillRect(bx + 8, 19, 6, 6);
-
-  ctx.fillStyle = '#fecaca';
-  ctx.font = FONT_HUD_BOLD;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(chase.bannerText, Math.round(rw / 2) + 4, 22);
-
-  // 9. Crisp Integer-Pixel Chase Telemetry Strip: Sprint/Stamina + Danger Distance
-  const hudY = 38;
-  const hudH = 20;
-  ctx.fillStyle = 'rgba(9, 4, 10, 0.9)';
-  ctx.fillRect(bx, hudY, bw, hudH);
-  ctx.fillStyle = '#475569';
-  ctx.fillRect(bx, hudY, bw, 1);
-  ctx.fillRect(bx, hudY + hudH - 1, bw, 1);
-  ctx.fillRect(bx, hudY, 1, hudH);
-  ctx.fillRect(bx + bw - 1, hudY, 1, hudH);
-  // Center divider
-  const midX = bx + 178;
-  ctx.fillStyle = '#334155';
-  ctx.fillRect(midX, hudY + 3, 2, hudH - 6);
-
-  // 9a. Left half: Sprint state + 10-segment integer-pixel stamina bar
-  ctx.font = FONT_HUD_MICRO;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  const staminaColor =
-    stamina > 0.5 ? '#10b981' : stamina > 0.25 ? '#f59e0b' : '#ef4444';
-  ctx.fillStyle = sprinting ? '#6ee7b7' : '#cbd5e1';
-  ctx.fillText(sprinting ? '冲刺中' : '体力', bx + 8, hudY + 10);
-
-  // Crisp pixel sprint chevron when actively fleeing
-  if (sprinting) {
-    const chColor = !reducedMotion && Math.floor(t * 12) % 2 === 0 ? '#6ee7b7' : '#10b981';
-    drawPixelChevron(ctx, bx + 44, hudY + 9, 1, chColor);
-  }
-
-  const barX = bx + 56;
-  const barY = hudY + 6;
-  const segCount = 10;
-  const segW = 8;
-  const segGap = 2;
-  const filledSegs = Math.round(stamina * segCount);
-  ctx.fillStyle = '#020617';
-  ctx.fillRect(barX - 1, barY - 1, segCount * (segW + segGap), 10);
-  for (let i = 0; i < segCount; i++) {
-    ctx.fillStyle = i < filledSegs ? staminaColor : '#1e293b';
-    ctx.fillRect(barX + i * (segW + segGap), barY, segW, 8);
-  }
-
-  // 9b. Right half: Danger distance readout + 8-segment proximity bar + threat tier
-  const rawDist = chase.lastDist > 0 ? chase.lastDist : Math.hypot(playerX - chase.x, playerY - chase.y);
-  const meterTenths = Math.min(99, Math.max(0, Math.round((rawDist / 36) * 10)));
-  const distLabel = DIST_METER_LABELS[meterTenths];
-  const dangerCritical = chase.proximity > 0.68;
-  const dangerWarn = chase.proximity > 0.38;
-  const dangerColor = dangerCritical
-    ? !reducedMotion && Math.floor(t * 14) % 2 === 0
-      ? '#fef2f2'
-      : '#ef4444'
-    : dangerWarn
-      ? '#f97316'
-      : '#f59e0b';
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText('距敌', midX + 8, hudY + 10);
-  ctx.fillStyle = dangerColor;
-  ctx.fillText(distLabel, midX + 34, hudY + 10);
-
-  const dBarX = midX + 68;
-  const dSegCount = 8;
-  const dSegW = 7;
-  const dSegGap = 2;
-  const dFilled = Math.min(dSegCount, Math.max(1, Math.ceil(chase.proximity * dSegCount)));
-  ctx.fillStyle = '#020617';
-  ctx.fillRect(dBarX - 1, barY - 1, dSegCount * (dSegW + dSegGap), 10);
-  for (let i = 0; i < dSegCount; i++) {
-    ctx.fillStyle =
-      i < dFilled
-        ? i >= 5
-          ? '#ef4444'
-          : i >= 3
-            ? '#f97316'
-            : '#f59e0b'
-        : '#1e293b';
-    ctx.fillRect(dBarX + i * (dSegW + dSegGap), barY, dSegW, 8);
-  }
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = dangerColor;
-  ctx.fillText(
-    dangerCritical ? '极危' : dangerWarn ? '逼近' : '警戒',
-    bx + bw - 8,
-    hudY + 10
-  );
-
-  ctx.restore();
 }

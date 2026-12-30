@@ -2150,22 +2150,25 @@ function drawRoomDoor(
     const cy = y + TILE_SIZE / 2;
     const pulse = 0.55 + 0.35 * Math.sin(now * 0.016);
     ctx.save();
-    ctx.fillStyle = `rgba(34, 211, 238, ${(0.22 + pulse * 0.14).toFixed(2)})`;
-    ctx.strokeStyle = `rgba(165, 243, 252, ${(0.75 + pulse * 0.25).toFixed(2)})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    const r = 19;
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3 + now * 0.0015;
-      const hx = cx + Math.cos(a) * r;
-      const hy = cy + Math.sin(a) * r;
-      if (i === 0) ctx.moveTo(hx, hy);
-      else ctx.lineTo(hx, hy);
+    try {
+      ctx.fillStyle = `rgba(34, 211, 238, ${(0.22 + pulse * 0.14).toFixed(2)})`;
+      ctx.strokeStyle = `rgba(165, 243, 252, ${(0.75 + pulse * 0.25).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const r = 19;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + now * 0.0015;
+        const hx = cx + Math.cos(a) * r;
+        const hy = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } finally {
+      ctx.restore();
     }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
   }
 
   // Live Mini HP Bar right over every closed door
@@ -2773,6 +2776,7 @@ function drawDreamHunter(
   const hurtFlash = hunter.hurtFlashMs > 0;
 
   ctx.save();
+  try {
   if (isMaterializing) {
     ctx.globalAlpha = Math.max(0.22, 0.65 - countdownSec * 0.02);
   }
@@ -2995,8 +2999,9 @@ function drawDreamHunter(
       'bold 8px sans-serif'
     );
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3040,7 +3045,8 @@ function drawProjectiles(
     }
 
     ctx.save();
-    ctx.translate(x, y);
+    try {
+      ctx.translate(x, y);
 
     if (p.style === 'broom') {
       ctx.rotate(now * 0.025);
@@ -3092,8 +3098,9 @@ function drawProjectiles(
       rect(ctx, -3, -3, 6, 6, p.color);
       rect(ctx, -1, -1, 2, 2, p.glowColor);
     }
-
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -3120,8 +3127,9 @@ function drawParticles(ctx: CanvasRenderingContext2D, particles: LyingFlatPartic
     if (alpha <= 0.02) continue;
 
     ctx.save();
-    ctx.globalAlpha = alpha;
-    const x = Math.round(pt.x);
+    try {
+      ctx.globalAlpha = alpha;
+      const x = Math.round(pt.x);
     const y = Math.round(pt.y);
 
     if (pt.shape === 'ring') {
@@ -3284,8 +3292,9 @@ function drawParticles(ctx: CanvasRenderingContext2D, particles: LyingFlatPartic
       ctx.fillStyle = ridgeCol;
       ctx.fillRect(0, -Math.round(r * 0.45), 1, Math.max(1, r * 0.42));
     }
-
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -3296,16 +3305,19 @@ function drawPopups(ctx: CanvasRenderingContext2D, popups: LyingFlatPopup[]) {
     const alpha = ratio < 0.25 ? ratio / 0.25 : 1;
     const fontSize = Math.max(8, Math.round(10 * pop.scale));
     ctx.save();
-    ctx.globalAlpha = alpha;
-    drawOutlinedText(
-      ctx,
-      pop.text,
-      pop.x,
-      pop.y,
-      pop.color,
-      `bold ${fontSize}px monospace`
-    );
-    ctx.restore();
+    try {
+      ctx.globalAlpha = alpha;
+      drawOutlinedText(
+        ctx,
+        pop.text,
+        pop.x,
+        pop.y,
+        pop.color,
+        `bold ${fontSize}px monospace`
+      );
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -3344,7 +3356,8 @@ function drawAtmosphereVignette(
   viewH: number,
   dawnProgress: number
 ) {
-  const dawn = Math.max(0, Math.min(1, dawnProgress));
+  const safeDawnProgress = Number.isFinite(dawnProgress) ? dawnProgress : 0;
+  const dawn = Math.max(0, Math.min(1, safeDawnProgress));
   const dawnBucket = Math.round(dawn * 50);
   const quantizedDawn = dawnBucket / 50;
   const nightDarkness = 0.42 * (1 - quantizedDawn * 0.65);
@@ -3398,175 +3411,189 @@ export function drawLyingFlatWorld(
   viewH: number,
   now: number
 ): void {
-  if (viewW <= 0 || viewH <= 0) return;
+  if (!Number.isFinite(viewW) || !Number.isFinite(viewH) || viewW <= 0 || viewH <= 0) return;
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
-  // 1. Deep haunted midnight background
-  const dawn = Math.max(0, Math.min(1, state.dawnProgress));
-  ctx.fillStyle = dawn > 0.75 ? '#16142a' : '#0a0b16';
-  ctx.fillRect(0, 0, viewW, viewH);
-
-  // 2. Camera transform
-  const zoom = Math.max(0.25, state.zoom);
-  const camX = Math.round(state.camX);
-  const camY = Math.round(state.camY);
-  const shakeX = Math.round(state.shakeX);
-  const shakeY = Math.round(state.shakeY);
-  ctx.save();
-  ctx.translate(
-    Math.round(viewW / 2 + shakeX),
-    Math.round(viewH / 2 + shakeY)
-  );
-  ctx.scale(zoom, zoom);
-  ctx.translate(-camX, -camY);
-
-  // Soft outer frame shadow around the dormitory footprint
-  rect(ctx, -6, -6, WORLD_WIDTH + 12, WORLD_HEIGHT + 12, '#05060d');
-
-  const activeMapId: DormMapId = state.mapId ?? 'classic_dorm';
-  const lookups = buildLookups(state.rooms, state.occupants, activeMapId);
-
-  // 3. Cached Static Dormitory Architecture Layer (1 single integer viewport drawImage blit!)
-  const staticCache = getOrBuildStaticDormMapCache(
-    state.grid,
-    state.rooms,
-    lookups.roomByTile,
-    activeMapId,
-    state.playerRoomId,
-    state.playerSkin
-  );
-  if (staticCache) {
-    const padX = Math.ceil(Math.abs(shakeX) / zoom) + 4;
-    const padY = Math.ceil(Math.abs(shakeY) / zoom) + 4;
-    const halfViewWorldW = viewW / (2 * zoom);
-    const halfViewWorldH = viewH / (2 * zoom);
-    const sliceX = Math.max(0, Math.floor(camX - halfViewWorldW - padX));
-    const sliceY = Math.max(0, Math.floor(camY - halfViewWorldH - padY));
-    const sliceMaxX = Math.min(staticCache.width, Math.ceil(camX + halfViewWorldW + padX));
-    const sliceMaxY = Math.min(staticCache.height, Math.ceil(camY + halfViewWorldH + padY));
-    const sliceW = sliceMaxX - sliceX;
-    const sliceH = sliceMaxY - sliceY;
-    if (sliceW > 0 && sliceH > 0) {
-      ctx.drawImage(
-        staticCache.canvas,
-        sliceX,
-        sliceY,
-        sliceW,
-        sliceH,
-        sliceX,
-        sliceY,
-        sliceW,
-        sliceH
-      );
-    }
-  } else {
-    renderStaticDormitoryArchitecture(
-      ctx,
-      state.grid,
-      state.rooms,
-      lookups.roomByTile,
-      activeMapId,
-      state.playerRoomId,
-      state.playerSkin,
-      WORLD_WIDTH,
-      WORLD_HEIGHT
-    );
-  }
-
-  // 3.5 Live Dynamic Floor Overlays (breached room cracks/cobwebs & animated sakura/magma flecks)
-  drawDynamicRoomFloorOverlays(ctx, state, now);
-
-  // 4. Central Blood Fountain Courtyard
-  drawBloodFountain(ctx, state.countdownSec, now);
-
-  // 5. Wall Sconces, Haunted Hallway Props (2x Lockers/EXIT/Claws/Plants) & Room Number Plaques
-  drawWallSconces(ctx, now, activeMapId);
-  drawHauntedHallwayProps(ctx, activeMapId, now);
-  drawRoomPlaques(ctx, state.rooms, state.playerRoomId);
-
-  // 5.5 Sticky Amber Honeycomb Slow-Puddles from 熊熊蜂蜜炮!
-  if (state.honeyPuddles && state.honeyPuddles.length > 0) {
-    drawHoneyPuddles(ctx, state.honeyPuddles, now);
-  }
-
-  // 6. Player Room Interactive Tile Highlights & Selected Range Circle
-  drawInteractiveHighlights(ctx, state, lookups, now);
-
-  // 7. Room Beds (with sleeping furry occupants), Doors (12 tiers + HP + Shield), & Buildings
-  for (const room of state.rooms) {
-    const isPlayerRoom = room.id === state.playerRoomId;
-    const sleeper = lookups.occupantByRoom.get(room.id);
-    drawRoomBed(ctx, room, sleeper, isPlayerRoom, now, state.playerSkin, state.playerNb3SpriteId);
-    drawRoomDoor(ctx, room, isPlayerRoom, now, state.playerSkin);
-
-    for (const b of room.buildings) {
-      drawDormBuilding(ctx, b, room, now, state.turretStunMs ?? 0, isPlayerRoom, state.playerSkin);
-    }
-  }
-
-  // 8. Walking Furry Occupants & Shadow Minions (Y-sorted for clean overlap)
-  const walkers = state.occupants
-    .filter((o) => o.alive && (!o.inBed || o.isMinion))
-    .sort((a, b) => a.y - b.y);
-  for (const occ of walkers) {
-    drawWalkingOccupant(ctx, occ, now);
-    if (!occ.isMinion) {
-      const flAng = occ.isPlayer
-        ? (state.flashlightAngle ?? 0)
-        : (occ.facing >= 0 ? 0 : Math.PI);
-      drawHeldFlashlight(ctx, occ.x, occ.y, flAng, occ.isPlayer, now);
-    }
-  }
-
-  // 9. Dream Hunter Boss (暗影猎梦者)
-  drawDreamHunter(ctx, state.hunter, state.countdownSec, now, Boolean(state.isHunterMode));
-
-  // 10. Projectiles, Particles & Floating Popups
-  drawProjectiles(ctx, state.projectiles, now);
-  drawParticles(ctx, state.particles);
-  drawPopups(ctx, state.popups);
-
-  ctx.restore(); // End world camera space
-
-  // 10.5 Pitch-Dark Haunted Dormitory Lighting & Live Directional Flashlight Cones!
-  const playerOcc = state.occupants.find((o) => o.isPlayer);
-  drawDormDarknessAndFlashlights(ctx, {
-    viewW,
-    viewH,
-    camX: state.camX,
-    camY: state.camY,
-    zoom,
-    shakeX: state.shakeX,
-    shakeY: state.shakeY,
-    rooms: state.rooms,
-    occupants: state.occupants,
-    hunter: state.hunter,
-    projectiles: state.projectiles,
-    playerRoomId: state.playerRoomId,
-    playerInBed: Boolean(playerOcc?.inBed),
-    flashlightAngle: state.flashlightAngle ?? 0,
-    spectateKind: state.spectateKind ?? 'self',
-    spectateOccupantId: state.spectateOccupantId ?? null,
-    countdownSec: state.countdownSec,
-    dawnProgress: state.dawnProgress,
-    isHunterMode: state.isHunterMode,
-    now,
-  });
-
-  // 10.75 Tactical Selection Highlight & Stepped Integer-Pixel Turret Range Ring (above darkness/doors)
-  if (!state.isHunterMode && state.selectedTile) {
-    ctx.save();
+  try {
     ctx.imageSmoothingEnabled = false;
-    ctx.translate(Math.round(viewW / 2 + shakeX), Math.round(viewH / 2 + shakeY));
-    ctx.scale(zoom, zoom);
-    ctx.translate(-camX, -camY);
-    drawSelectedTileTacticalOverlay(ctx, state, lookups, now);
+
+    // 1. Deep haunted midnight background
+    const safeDawnProgress = Number.isFinite(state.dawnProgress) ? state.dawnProgress : 0;
+    const dawn = Math.max(0, Math.min(1, safeDawnProgress));
+    ctx.fillStyle = dawn > 0.75 ? '#16142a' : '#0a0b16';
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // 2. Camera transform
+    const rawZoom = Number.isFinite(state.zoom) ? state.zoom : 1;
+    const zoom = Math.max(0.25, rawZoom);
+    const rawCamX = Number.isFinite(state.camX) ? state.camX : 0;
+    const rawCamY = Number.isFinite(state.camY) ? state.camY : 0;
+    const rawShakeX = Number.isFinite(state.shakeX) ? state.shakeX : 0;
+    const rawShakeY = Number.isFinite(state.shakeY) ? state.shakeY : 0;
+    const camX = Math.round(rawCamX);
+    const camY = Math.round(rawCamY);
+    const shakeX = Math.round(rawShakeX);
+    const shakeY = Math.round(rawShakeY);
+
+    const activeMapId: DormMapId = state.mapId ?? 'classic_dorm';
+    const lookups = buildLookups(state.rooms, state.occupants, activeMapId);
+
+    ctx.save();
+    try {
+      ctx.translate(
+        Math.round(viewW / 2 + shakeX),
+        Math.round(viewH / 2 + shakeY)
+      );
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camX, -camY);
+
+      // Soft outer frame shadow around the dormitory footprint
+      rect(ctx, -6, -6, WORLD_WIDTH + 12, WORLD_HEIGHT + 12, '#05060d');
+
+      // 3. Cached Static Dormitory Architecture Layer (1 single integer viewport drawImage blit!)
+      const staticCache = getOrBuildStaticDormMapCache(
+        state.grid,
+        state.rooms,
+        lookups.roomByTile,
+        activeMapId,
+        state.playerRoomId,
+        state.playerSkin
+      );
+      if (staticCache) {
+        const padX = Math.ceil(Math.abs(shakeX) / zoom) + 4;
+        const padY = Math.ceil(Math.abs(shakeY) / zoom) + 4;
+        const halfViewWorldW = viewW / (2 * zoom);
+        const halfViewWorldH = viewH / (2 * zoom);
+        const sliceX = Math.max(0, Math.floor(camX - halfViewWorldW - padX));
+        const sliceY = Math.max(0, Math.floor(camY - halfViewWorldH - padY));
+        const sliceMaxX = Math.min(staticCache.width, Math.ceil(camX + halfViewWorldW + padX));
+        const sliceMaxY = Math.min(staticCache.height, Math.ceil(camY + halfViewWorldH + padY));
+        const sliceW = sliceMaxX - sliceX;
+        const sliceH = sliceMaxY - sliceY;
+        if (sliceW > 0 && sliceH > 0) {
+          ctx.drawImage(
+            staticCache.canvas,
+            sliceX,
+            sliceY,
+            sliceW,
+            sliceH,
+            sliceX,
+            sliceY,
+            sliceW,
+            sliceH
+          );
+        }
+      } else {
+        renderStaticDormitoryArchitecture(
+          ctx,
+          state.grid,
+          state.rooms,
+          lookups.roomByTile,
+          activeMapId,
+          state.playerRoomId,
+          state.playerSkin,
+          WORLD_WIDTH,
+          WORLD_HEIGHT
+        );
+      }
+
+      // 3.5 Live Dynamic Floor Overlays (breached room cracks/cobwebs & animated sakura/magma flecks)
+      drawDynamicRoomFloorOverlays(ctx, state, now);
+
+      // 4. Central Blood Fountain Courtyard
+      drawBloodFountain(ctx, state.countdownSec, now);
+
+      // 5. Wall Sconces, Haunted Hallway Props (2x Lockers/EXIT/Claws/Plants) & Room Number Plaques
+      drawWallSconces(ctx, now, activeMapId);
+      drawHauntedHallwayProps(ctx, activeMapId, now);
+      drawRoomPlaques(ctx, state.rooms, state.playerRoomId);
+
+      // 5.5 Sticky Amber Honeycomb Slow-Puddles from 熊熊蜂蜜炮!
+      if (state.honeyPuddles && state.honeyPuddles.length > 0) {
+        drawHoneyPuddles(ctx, state.honeyPuddles, now);
+      }
+
+      // 6. Player Room Interactive Tile Highlights & Selected Range Circle
+      drawInteractiveHighlights(ctx, state, lookups, now);
+
+      // 7. Room Beds (with sleeping furry occupants), Doors (12 tiers + HP + Shield), & Buildings
+      for (const room of state.rooms) {
+        const isPlayerRoom = room.id === state.playerRoomId;
+        const sleeper = lookups.occupantByRoom.get(room.id);
+        drawRoomBed(ctx, room, sleeper, isPlayerRoom, now, state.playerSkin, state.playerNb3SpriteId);
+        drawRoomDoor(ctx, room, isPlayerRoom, now, state.playerSkin);
+
+        for (const b of room.buildings) {
+          drawDormBuilding(ctx, b, room, now, state.turretStunMs ?? 0, isPlayerRoom, state.playerSkin);
+        }
+      }
+
+      // 8. Walking Furry Occupants & Shadow Minions (Y-sorted for clean overlap)
+      const walkers = state.occupants
+        .filter((o) => o.alive && (!o.inBed || o.isMinion))
+        .sort((a, b) => a.y - b.y);
+      for (const occ of walkers) {
+        drawWalkingOccupant(ctx, occ, now);
+        if (!occ.isMinion) {
+          const flAng = occ.isPlayer
+            ? (state.flashlightAngle ?? 0)
+            : (occ.facing >= 0 ? 0 : Math.PI);
+          drawHeldFlashlight(ctx, occ.x, occ.y, flAng, occ.isPlayer, now);
+        }
+      }
+
+      // 9. Dream Hunter Boss (暗影猎梦者)
+      drawDreamHunter(ctx, state.hunter, state.countdownSec, now, Boolean(state.isHunterMode));
+
+      // 10. Projectiles, Particles & Floating Popups
+      drawProjectiles(ctx, state.projectiles, now);
+      drawParticles(ctx, state.particles);
+      drawPopups(ctx, state.popups);
+    } finally {
+      ctx.restore(); // End world camera space
+    }
+
+    // 10.5 Pitch-Dark Haunted Dormitory Lighting & Live Directional Flashlight Cones!
+    const playerOcc = state.occupants.find((o) => o.isPlayer);
+    drawDormDarknessAndFlashlights(ctx, {
+      viewW,
+      viewH,
+      camX: rawCamX,
+      camY: rawCamY,
+      zoom,
+      shakeX: rawShakeX,
+      shakeY: rawShakeY,
+      rooms: state.rooms,
+      occupants: state.occupants,
+      hunter: state.hunter,
+      projectiles: state.projectiles,
+      playerRoomId: state.playerRoomId,
+      playerInBed: Boolean(playerOcc?.inBed),
+      flashlightAngle: state.flashlightAngle ?? 0,
+      spectateKind: state.spectateKind ?? 'self',
+      spectateOccupantId: state.spectateOccupantId ?? null,
+      countdownSec: state.countdownSec,
+      dawnProgress: safeDawnProgress,
+      isHunterMode: state.isHunterMode,
+      now,
+    });
+
+    // 10.75 Tactical Selection Highlight & Stepped Integer-Pixel Turret Range Ring (above darkness/doors)
+    if (!state.isHunterMode && state.selectedTile) {
+      ctx.save();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(Math.round(viewW / 2 + shakeX), Math.round(viewH / 2 + shakeY));
+        ctx.scale(zoom, zoom);
+        ctx.translate(-camX, -camY);
+        drawSelectedTileTacticalOverlay(ctx, state, lookups, now);
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // 11. Screen-space Midnight / Approaching Dawn Atmosphere Vignette
+    drawAtmosphereVignette(ctx, viewW, viewH, safeDawnProgress);
+  } finally {
     ctx.restore();
   }
-
-  // 11. Screen-space Midnight / Approaching Dawn Atmosphere Vignette
-  drawAtmosphereVignette(ctx, viewW, viewH, state.dawnProgress);
-
-  ctx.restore();
 }

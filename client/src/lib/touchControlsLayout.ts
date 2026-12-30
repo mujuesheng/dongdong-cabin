@@ -265,7 +265,7 @@ export function clampNumber(value: number, min: number, max: number): number {
 }
 
 function sanitizeViewportDim(v: number, fallback: number): number {
-  return Number.isFinite(v) && v > 0 ? v : fallback;
+  return Number.isFinite(v) && v > 0 ? Math.min(16384, v) : fallback;
 }
 
 export function getViewportMetricScale(vw: number, vh: number): number {
@@ -374,14 +374,16 @@ export function buildAnchoredSlotFromPx(
   const anchorY: 'top' | 'bottom' = clamped.cy <= safeH * 0.5 ? 'top' : 'bottom';
   const rawOffX = anchorX === 'left' ? clamped.cx : safeW - clamped.cx;
   const rawOffY = anchorY === 'top' ? clamped.cy : safeH - clamped.cy;
+  const clampedOffX = clampNumber(rawOffX / vScale, 12, 1400);
+  const clampedOffY = clampNumber(rawOffY / vScale, 12, 1200);
   return {
     x: Math.round(clamped.x * 10000) / 10000,
     y: Math.round(clamped.y * 10000) / 10000,
     scale: cleanScale,
     anchorX,
     anchorY,
-    offsetX: Math.round((rawOffX / vScale) * 10) / 10,
-    offsetY: Math.round((rawOffY / vScale) * 10) / 10,
+    offsetX: Math.round(clampedOffX * 10) / 10,
+    offsetY: Math.round(clampedOffY * 10) / 10,
   };
 }
 
@@ -439,7 +441,9 @@ export function createDungeonPresetLayout(
 ): TouchLayoutConfig<DungeonTouchControlId> {
   const safeW = Math.max(320, sanitizeViewportDim(vw, 1024));
   const safeH = Math.max(320, sanitizeViewportDim(vh, 640));
-  const safeBottomOffsetPx = Number.isFinite(bottomOffsetPx) ? Math.max(0, bottomOffsetPx) : 14;
+  const safeBottomOffsetPx = Number.isFinite(bottomOffsetPx)
+    ? clampNumber(bottomOffsetPx, 0, 4096)
+    : 14;
   const insets = normalizeSafeAreaInsets(safeArea);
   const vScale = getViewportMetricScale(safeW, safeH);
   const scaleMult =
@@ -627,7 +631,9 @@ export function createDormPresetLayout(
 ): TouchLayoutConfig<DormTouchControlId> {
   const safeW = Math.max(320, sanitizeViewportDim(vw, 1024));
   const safeH = Math.max(320, sanitizeViewportDim(vh, 640));
-  const safeBottomOffsetPx = Number.isFinite(bottomOffsetPx) ? Math.max(0, bottomOffsetPx) : 88;
+  const safeBottomOffsetPx = Number.isFinite(bottomOffsetPx)
+    ? clampNumber(bottomOffsetPx, 0, 4096)
+    : 88;
   const insets = normalizeSafeAreaInsets(safeArea);
   const vScale = getViewportMetricScale(safeW, safeH);
   const scaleMult =
@@ -687,15 +693,42 @@ export function mirrorTouchLayoutHorizontally<TId extends AnyTouchControlId>(
   const nextItems = {} as Record<TId, TouchControlSlot>;
 
   for (const [id, slot] of Object.entries(layout.items) as Array<[TId, TouchControlSlot]>) {
+    const rawKey: string = id;
+    if (rawKey === '__proto__' || rawKey === 'constructor' || rawKey === 'prototype') {
+      continue;
+    }
     const meta = Object.prototype.hasOwnProperty.call(metaMap, id)
       ? (metaMap[id as keyof typeof metaMap] as TouchControlMeta)
       : undefined;
     if (!meta) {
-      nextItems[id] = {
-        ...slot,
-        x: Math.round((1 - slot.x) * 10000) / 10000,
-        anchorX: slot.anchorX === 'left' ? 'right' : slot.anchorX === 'right' ? 'left' : undefined,
+      const safeX =
+        typeof slot?.x === 'number' && Number.isFinite(slot.x)
+          ? clampNumber(slot.x, 0.04, 0.96)
+          : 0.5;
+      const safeY =
+        typeof slot?.y === 'number' && Number.isFinite(slot.y)
+          ? clampNumber(slot.y, 0.06, 0.94)
+          : 0.5;
+      const safeScale =
+        typeof slot?.scale === 'number' && Number.isFinite(slot.scale)
+          ? clampNumber(slot.scale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX)
+          : 1;
+      const mirroredSlot: TouchControlSlot = {
+        x: Math.round((1 - safeX) * 10000) / 10000,
+        y: Math.round(safeY * 10000) / 10000,
+        scale: safeScale,
+        anchorX: slot?.anchorX === 'left' ? 'right' : slot?.anchorX === 'right' ? 'left' : undefined,
       };
+      if (slot?.anchorY === 'top' || slot?.anchorY === 'bottom') {
+        mirroredSlot.anchorY = slot.anchorY;
+      }
+      if (typeof slot?.offsetX === 'number' && Number.isFinite(slot.offsetX)) {
+        mirroredSlot.offsetX = clampNumber(slot.offsetX, 12, 1400);
+      }
+      if (typeof slot?.offsetY === 'number' && Number.isFinite(slot.offsetY)) {
+        mirroredSlot.offsetY = clampNumber(slot.offsetY, 12, 1200);
+      }
+      nextItems[id] = mirroredSlot;
       continue;
     }
     const resolved = resolveSlotCenterPx(slot, meta, safeW, safeH, safeArea);

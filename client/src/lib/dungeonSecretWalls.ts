@@ -356,25 +356,28 @@ function drawIntactSecretWall(
     const lipPulseCol = damageStage >= 1 ? '#fef08a' : '#fde68a';
 
     ctx.save();
-    for (let row = 0; row < 6; row++) {
-      const dist = Math.abs(row - activeBand);
-      if (dist > 1.35) continue;
-      const bandEnv = Math.max(0, 1 - dist / 1.35);
-      const seamAlpha = bandEnv * bandEnv * mortarPeakAlpha;
-      const ry = row * 12;
-      const jointDepth = row % 2 === 1 ? 12 : 18;
+    try {
+      for (let row = 0; row < 6; row++) {
+        const dist = Math.abs(row - activeBand);
+        if (dist > 1.35) continue;
+        const bandEnv = Math.max(0, 1 - dist / 1.35);
+        const seamAlpha = bandEnv * bandEnv * mortarPeakAlpha;
+        const ry = row * 12;
+        const jointDepth = row % 2 === 1 ? 12 : 18;
 
-      // Subtle hairline pulse along horizontal mortar bed & vertical joint
-      ctx.globalAlpha = seamAlpha * 0.75;
-      wallPx(ctx, ox, oy, w, sw.side, 2, ry, Math.max(8, w - 6), 2, mortarCol);
-      if (jointDepth < w - 4) {
-        wallPx(ctx, ox, oy, w, sw.side, jointDepth, ry + 2, 2, 8, mortarCol);
+        // Subtle hairline pulse along horizontal mortar bed & vertical joint
+        ctx.globalAlpha = seamAlpha * 0.75;
+        wallPx(ctx, ox, oy, w, sw.side, 2, ry, Math.max(8, w - 6), 2, mortarCol);
+        if (jointDepth < w - 4) {
+          wallPx(ctx, ox, oy, w, sw.side, jointDepth, ry + 2, 2, 8, mortarCol);
+        }
+        // Faint warm mineral catch-light at the room-facing mortar seam edge
+        ctx.globalAlpha = seamAlpha;
+        wallPx(ctx, ox, oy, w, sw.side, 0, ry, 4, 2, lipPulseCol);
       }
-      // Faint warm mineral catch-light at the room-facing mortar seam edge
-      ctx.globalAlpha = seamAlpha;
-      wallPx(ctx, ox, oy, w, sw.side, 0, ry, 4, 2, lipPulseCol);
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // 2. Subtle warm golden gleam deep behind cracks (brighter as wall weakens)
@@ -401,18 +404,21 @@ function drawIntactSecretWall(
 
   // Faint warm secret sliver peeking through the middle crack seam
   ctx.save();
-  ctx.globalAlpha = innerGlowAlpha;
-  wallPx(ctx, ox, oy, w, sw.side, 8, 20, 2, 4, '#fbbf24');
-  if (damageStage >= 1) {
-    wallPx(ctx, ox, oy, w, sw.side, 10, 32, 4, 6, '#f59e0b');
-    wallPx(ctx, ox, oy, w, sw.side, 8, 50, 2, 4, '#fbbf24');
+  try {
+    ctx.globalAlpha = innerGlowAlpha;
+    wallPx(ctx, ox, oy, w, sw.side, 8, 20, 2, 4, '#fbbf24');
+    if (damageStage >= 1) {
+      wallPx(ctx, ox, oy, w, sw.side, 10, 32, 4, 6, '#f59e0b');
+      wallPx(ctx, ox, oy, w, sw.side, 8, 50, 2, 4, '#fbbf24');
+    }
+    if (damageStage >= 2) {
+      wallPx(ctx, ox, oy, w, sw.side, 6, 26, 6, 14, '#fbbf24');
+      wallPx(ctx, ox, oy, w, sw.side, 8, 30, 4, 6, '#fef08a');
+      wallPx(ctx, ox, oy, w, sw.side, 10, 46, 4, 8, '#f59e0b');
+    }
+  } finally {
+    ctx.restore();
   }
-  if (damageStage >= 2) {
-    wallPx(ctx, ox, oy, w, sw.side, 6, 26, 6, 14, '#fbbf24');
-    wallPx(ctx, ox, oy, w, sw.side, 8, 30, 4, 6, '#fef08a');
-    wallPx(ctx, ox, oy, w, sw.side, 10, 46, 4, 8, '#f59e0b');
-  }
-  ctx.restore();
 
   // Stage 1+ (hp <= 2): Widened branching fractures + hollow cavity glimpses
   if (damageStage >= 1) {
@@ -424,11 +430,14 @@ function drawIntactSecretWall(
     wallPx(ctx, ox, oy, w, sw.side, 4, 34, 2, 2, '#94a3b8');
     wallPx(ctx, ox, oy, w, sw.side, 10, 22, 2, 2, '#94a3b8');
     ctx.save();
-    ctx.globalAlpha = 0.55 + breath * 0.35;
-    wallPx(ctx, ox, oy, w, sw.side, 4, 20, 2, 2, '#fde047');
-    wallPx(ctx, ox, oy, w, sw.side, 8, 30, 4, 2, '#fef08a');
-    wallPx(ctx, ox, oy, w, sw.side, 2, 38, 2, 2, '#fbbf24');
-    ctx.restore();
+    try {
+      ctx.globalAlpha = 0.55 + breath * 0.35;
+      wallPx(ctx, ox, oy, w, sw.side, 4, 20, 2, 2, '#fde047');
+      wallPx(ctx, ox, oy, w, sw.side, 8, 30, 4, 2, '#fef08a');
+      wallPx(ctx, ox, oy, w, sw.side, 2, 38, 2, 2, '#fbbf24');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Stage 2 (hp === 1): Severe spiderweb fractures ready to shatter
@@ -439,11 +448,14 @@ function drawIntactSecretWall(
     }
     // Bright amber light rays seeping through fractured gaps
     ctx.save();
-    ctx.globalAlpha = 0.65 + breath * 0.25;
-    wallPx(ctx, ox, oy, w, sw.side, 2, 28, 4, 2, '#fef08a');
-    wallPx(ctx, ox, oy, w, sw.side, 4, 38, 4, 2, '#fde047');
-    wallPx(ctx, ox, oy, w, sw.side, 2, 48, 4, 2, '#fbbf24');
-    ctx.restore();
+    try {
+      ctx.globalAlpha = 0.65 + breath * 0.25;
+      wallPx(ctx, ox, oy, w, sw.side, 2, 28, 4, 2, '#fef08a');
+      wallPx(ctx, ox, oy, w, sw.side, 4, 38, 4, 2, '#fde047');
+      wallPx(ctx, ox, oy, w, sw.side, 2, 48, 4, 2, '#fbbf24');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 3b. Periodic crisp integer-pixel crack glint (every ~2.6s when intact, faster when cracked)
@@ -460,15 +472,18 @@ function drawIntactSecretWall(
     const gy = oy + anchor[1];
 
     ctx.save();
-    // Crisp hairline glint running 2px along the fracture seam
-    ctx.globalAlpha = gEnv * (damageStage >= 1 ? 0.92 : 0.72);
-    wallPx(ctx, ox, oy, w, sw.side, anchor[0] - 2, anchor[1], 6, 2, '#fde68a');
-    // Snapped 2px sparkle cross peaking at the midpoint of the glint window
-    if (gEnv > 0.35) {
-      ctx.globalAlpha = Math.min(1, (gEnv - 0.2) * (damageStage >= 1 ? 1.15 : 0.85));
-      drawPixelSparkle(ctx, gx, gy, 1, '#fffbeb', damageStage >= 1 ? '#facc15' : '#fde68a');
+    try {
+      // Crisp hairline glint running 2px along the fracture seam
+      ctx.globalAlpha = gEnv * (damageStage >= 1 ? 0.92 : 0.72);
+      wallPx(ctx, ox, oy, w, sw.side, anchor[0] - 2, anchor[1], 6, 2, '#fde68a');
+      // Snapped 2px sparkle cross peaking at the midpoint of the glint window
+      if (gEnv > 0.35) {
+        ctx.globalAlpha = Math.min(1, (gEnv - 0.2) * (damageStage >= 1 ? 1.15 : 0.85));
+        drawPixelSparkle(ctx, gx, gy, 1, '#fffbeb', damageStage >= 1 ? '#facc15' : '#fde68a');
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // 3c. Cracked (hit once+) unmistakable golden-dust fissure sparks drifting from seams
@@ -479,42 +494,45 @@ function drawIntactSecretWall(
     const sparkLifeMs = 760;
 
     ctx.save();
-    for (let i = 0; i < sparkCount; i++) {
-      const origin = FISSURE_SPARK_ORIGINS[i % FISSURE_SPARK_ORIGINS.length];
-      const phaseOffset = (idHash * 19 + i * 271) % sparkCycleMs;
-      const localMs = (now + phaseOffset) % sparkCycleMs;
-      if (localMs > sparkLifeMs) continue;
+    try {
+      for (let i = 0; i < sparkCount; i++) {
+        const origin = FISSURE_SPARK_ORIGINS[i % FISSURE_SPARK_ORIGINS.length];
+        const phaseOffset = (idHash * 19 + i * 271) % sparkCycleMs;
+        const localMs = (now + phaseOffset) % sparkCycleMs;
+        if (localMs > sparkLifeMs) continue;
 
-      const t = localMs / sparkLifeMs; // 0..1
-      const env = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.82);
-      const startX = isLeft ? ox + w - origin[0] : ox + origin[0];
-      const startY = oy + origin[1];
-      // Pop outward into the room, then gently flutter upward like golden dust sparks
-      const burstOut = Math.round((t * 10 + (i % 3) * 2) * (damageStage >= 2 ? 1.25 : 1.0)) * roomDir;
-      const flutterY = Math.round(-t * (8 + (i % 3) * 3) + Math.sin(t * Math.PI * 2 + i) * 2);
-      const sx = startX + burstOut;
-      const sy = startY + flutterY;
+        const t = localMs / sparkLifeMs; // 0..1
+        const env = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.82);
+        const startX = isLeft ? ox + w - origin[0] : ox + origin[0];
+        const startY = oy + origin[1];
+        // Pop outward into the room, then gently flutter upward like golden dust sparks
+        const burstOut = Math.round((t * 10 + (i % 3) * 2) * (damageStage >= 2 ? 1.25 : 1.0)) * roomDir;
+        const flutterY = Math.round(-t * (8 + (i % 3) * 3) + Math.sin(t * Math.PI * 2 + i) * 2);
+        const sx = startX + burstOut;
+        const sy = startY + flutterY;
 
-      ctx.globalAlpha = env * (damageStage >= 2 ? 0.98 : 0.88);
-      const sparkCol =
-        t < 0.28 ? '#fffbeb' : i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#fbbf24' : '#f59e0b';
-      pxRect(ctx, sx, sy, 2, 2, sparkCol);
-      // Occasional bright cross glint on leading fissure sparks
-      if (i % 2 === 0 && t > 0.12 && t < 0.42) {
-        ctx.globalAlpha = env * 0.65;
-        pxRect(ctx, sx - 2, sy, 2, 2, '#f59e0b');
-        pxRect(ctx, sx + 2, sy, 2, 2, '#f59e0b');
+        ctx.globalAlpha = env * (damageStage >= 2 ? 0.98 : 0.88);
+        const sparkCol =
+          t < 0.28 ? '#fffbeb' : i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#fbbf24' : '#f59e0b';
+        pxRect(ctx, sx, sy, 2, 2, sparkCol);
+        // Occasional bright cross glint on leading fissure sparks
+        if (i % 2 === 0 && t > 0.12 && t < 0.42) {
+          ctx.globalAlpha = env * 0.65;
+          pxRect(ctx, sx - 2, sy, 2, 2, '#f59e0b');
+          pxRect(ctx, sx + 2, sy, 2, 2, '#f59e0b');
+        }
       }
-    }
 
-    // Rhythmic golden fissure core sparkle right at the cracked wall lip
-    const coreTick = Math.floor(now / 260 + idHash) % 4;
-    if (coreTick === 0 || (damageStage >= 2 && coreTick === 2)) {
-      const spY = coreTick === 0 ? oy + 30 : oy + 48;
-      ctx.globalAlpha = 0.85;
-      drawPixelSparkle(ctx, faceX + 2 * roomDir, spY, 1, '#fffbeb', '#facc15');
+      // Rhythmic golden fissure core sparkle right at the cracked wall lip
+      const coreTick = Math.floor(now / 260 + idHash) % 4;
+      if (coreTick === 0 || (damageStage >= 2 && coreTick === 2)) {
+        const spY = coreTick === 0 ? oy + 30 : oy + 48;
+        ctx.globalAlpha = 0.85;
+        drawPixelSparkle(ctx, faceX + 2 * roomDir, spY, 1, '#fffbeb', '#facc15');
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // 4. Faint drifting dust pebbles every ~1.8s
@@ -522,42 +540,48 @@ function drawIntactSecretWall(
   const pebbleCount = damageStage >= 1 ? 4 : 3;
 
   ctx.save();
-  for (let i = 0; i < pebbleCount; i++) {
-    const phaseOffset = ((idHash * 31 + i * 527) % cycleMs);
-    const localMs = (now + phaseOffset) % cycleMs;
-    // Active drop window occupies ~760ms of each 1800ms cycle
-    const dropDuration = 760;
-    if (localMs > dropDuration) continue;
+  try {
+    for (let i = 0; i < pebbleCount; i++) {
+      const phaseOffset = ((idHash * 31 + i * 527) % cycleMs);
+      const localMs = (now + phaseOffset) % cycleMs;
+      // Active drop window occupies ~760ms of each 1800ms cycle
+      const dropDuration = 760;
+      if (localMs > dropDuration) continue;
 
-    const t = localMs / dropDuration; // 0..1
-    const startY = oy + 16 + ((i * 17 + (idHash % 9)) % 36);
-    const driftOut = Math.round(t * (4 + (i % 3) * 2)) * roomDir;
-    const fallDist = Math.round(t * t * 28);
-    const py = startY + fallDist;
-    if (py > oy + h + 2) continue;
+      const t = localMs / dropDuration; // 0..1
+      const startY = oy + 16 + ((i * 17 + (idHash % 9)) % 36);
+      const driftOut = Math.round(t * (4 + (i % 3) * 2)) * roomDir;
+      const fallDist = Math.round(t * t * 28);
+      const py = startY + fallDist;
+      if (py > oy + h + 2) continue;
 
-    const alpha = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
-    ctx.globalAlpha = alpha * (damageStage >= 1 ? 0.8 : 0.55);
-    const pebbleColor = i % 2 === 0 ? '#94a3b8' : '#cbd5e1';
-    pxRect(ctx, faceX + driftOut, py, 2, 2, pebbleColor);
+      const alpha = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+      ctx.globalAlpha = alpha * (damageStage >= 1 ? 0.8 : 0.55);
+      const pebbleColor = i % 2 === 0 ? '#94a3b8' : '#cbd5e1';
+      pxRect(ctx, faceX + driftOut, py, 2, 2, pebbleColor);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // 5. White-amber impact flash when struck (hitFlashMs > 0)
   if (hitFlash) {
     const flashRatio = Math.min(1, sw.hitFlashMs / 160);
     ctx.save();
-    ctx.globalAlpha = 0.3 + flashRatio * 0.45;
-    pxRect(ctx, ox, oy, w, h, '#fef3c7');
-    ctx.globalAlpha = 0.45 + flashRatio * 0.4;
-    wallPx(ctx, ox, oy, w, sw.side, 0, 4, 6, h - 8, '#fbbf24');
-    // Crisp 2px pixel strike sparks popping off the seam
-    ctx.globalAlpha = Math.min(1, flashRatio * 1.1);
-    const sparkBurst = Math.round((1 - flashRatio) * 10);
-    pxRect(ctx, faceX + (4 + sparkBurst) * roomDir, oy + 20 - Math.round(sparkBurst * 0.4), 2, 2, '#fffbeb');
-    pxRect(ctx, faceX + (6 + sparkBurst) * roomDir, oy + 36, 4, 2, '#fde047');
-    pxRect(ctx, faceX + (3 + sparkBurst) * roomDir, oy + 50 + Math.round(sparkBurst * 0.5), 2, 2, '#fb923c');
-    ctx.restore();
+    try {
+      ctx.globalAlpha = 0.3 + flashRatio * 0.45;
+      pxRect(ctx, ox, oy, w, h, '#fef3c7');
+      ctx.globalAlpha = 0.45 + flashRatio * 0.4;
+      wallPx(ctx, ox, oy, w, sw.side, 0, 4, 6, h - 8, '#fbbf24');
+      // Crisp 2px pixel strike sparks popping off the seam
+      ctx.globalAlpha = Math.min(1, flashRatio * 1.1);
+      const sparkBurst = Math.round((1 - flashRatio) * 10);
+      pxRect(ctx, faceX + (4 + sparkBurst) * roomDir, oy + 20 - Math.round(sparkBurst * 0.4), 2, 2, '#fffbeb');
+      pxRect(ctx, faceX + (6 + sparkBurst) * roomDir, oy + 36, 4, 2, '#fde047');
+      pxRect(ctx, faceX + (3 + sparkBurst) * roomDir, oy + 50 + Math.round(sparkBurst * 0.5), 2, 2, '#fb923c');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 6. Secret Compass Relic Shimmer (秘境罗盘)
@@ -566,56 +590,58 @@ function drawIntactSecretWall(
     const scanY = Math.floor(((now * 0.045) % (h - 8)) / 2) * 2;
 
     ctx.save();
-    // Pulsing golden rune rim hugging the room-facing edge
-    ctx.globalAlpha = 0.22 + pulse * 0.34;
-    wallPx(ctx, ox, oy, w, sw.side, 0, 2, 4, h - 4, '#facc15');
-    ctx.globalAlpha = 0.45 + pulse * 0.4;
-    wallPx(ctx, ox, oy, w, sw.side, 0, scanY + 2, 6, 4, '#fef08a');
+    try {
+      // Pulsing golden rune rim hugging the room-facing edge
+      ctx.globalAlpha = 0.22 + pulse * 0.34;
+      wallPx(ctx, ox, oy, w, sw.side, 0, 2, 4, h - 4, '#facc15');
+      ctx.globalAlpha = 0.45 + pulse * 0.4;
+      wallPx(ctx, ox, oy, w, sw.side, 0, scanY + 2, 6, 4, '#fef08a');
 
-    // Crisp pixel rune sigil glyphs carved along the wall face
-    const runeAlpha = 0.45 + pulse * 0.45;
-    ctx.globalAlpha = runeAlpha;
-    // Top-mid diamond rune
-    wallPx(ctx, ox, oy, w, sw.side, 4, 28, 2, 6, '#facc15');
-    wallPx(ctx, ox, oy, w, sw.side, 2, 30, 6, 2, '#fef08a');
-    // Secondary small rune lower down
-    wallPx(ctx, ox, oy, w, sw.side, 6, 48, 2, 4, '#f59e0b');
-    wallPx(ctx, ox, oy, w, sw.side, 4, 50, 6, 2, '#fde047');
+      // Crisp pixel rune sigil glyphs carved along the wall face
+      const runeAlpha = 0.45 + pulse * 0.45;
+      ctx.globalAlpha = runeAlpha;
+      // Top-mid diamond rune
+      wallPx(ctx, ox, oy, w, sw.side, 4, 28, 2, 6, '#facc15');
+      wallPx(ctx, ox, oy, w, sw.side, 2, 30, 6, 2, '#fef08a');
+      // Secondary small rune lower down
+      wallPx(ctx, ox, oy, w, sw.side, 6, 48, 2, 4, '#f59e0b');
+      wallPx(ctx, ox, oy, w, sw.side, 4, 50, 6, 2, '#fde047');
 
-    // Twinkling pixel sparkles outside the cracked edge
-    const spPhase = Math.floor(now / 260) % 3;
-    const spX = faceX + 6 * roomDir;
-    if (spPhase === 0) {
-      drawPixelSparkle(ctx, spX, oy + 16, 1, '#fffbeb', '#facc15');
-    } else if (spPhase === 1) {
-      drawPixelSparkle(ctx, spX + 2 * roomDir, oy + 38, 1, '#fffbeb', '#fde047');
-    } else {
-      drawPixelSparkle(ctx, spX, oy + 56, 1, '#fffbeb', '#f59e0b');
+      // Twinkling pixel sparkles outside the cracked edge
+      const spPhase = Math.floor(now / 260) % 3;
+      const spX = faceX + 6 * roomDir;
+      if (spPhase === 0) {
+        drawPixelSparkle(ctx, spX, oy + 16, 1, '#fffbeb', '#facc15');
+      } else if (spPhase === 1) {
+        drawPixelSparkle(ctx, spX + 2 * roomDir, oy + 38, 1, '#fffbeb', '#fde047');
+      } else {
+        drawPixelSparkle(ctx, spX, oy + 56, 1, '#fffbeb', '#f59e0b');
+      }
+
+      // Floating crisp pixel-framed compass indicator pill right beside the secret wall
+      const bobY = Math.round(Math.sin(now * 0.005) * 2);
+      const badgeW = 20;
+      const badgeH = 18;
+      const badgeX = isLeft ? ox + w + 6 : ox - badgeW - 6;
+      const badgeY = oy + Math.round((h - badgeH) * 0.5) - 10 + bobY;
+
+      ctx.globalAlpha = 0.85 + pulse * 0.15;
+      pxRect(ctx, badgeX, badgeY, badgeW, badgeH, '#291c08');
+      pxRect(ctx, badgeX + 2, badgeY + 2, badgeW - 4, badgeH - 4, '#451a03');
+      // Crisp 2px golden corner border accents
+      pxRect(ctx, badgeX, badgeY, badgeW, 2, '#facc15');
+      pxRect(ctx, badgeX, badgeY + badgeH - 2, badgeW, 2, '#d97706');
+      pxRect(ctx, badgeX, badgeY, 2, badgeH, '#f59e0b');
+      pxRect(ctx, badgeX + badgeW - 2, badgeY, 2, badgeH, '#f59e0b');
+      // Tiny directional arrow pointing toward the cracked wall
+      const arrowX = isLeft ? badgeX - 4 : badgeX + badgeW;
+      pxRect(ctx, arrowX, badgeY + 8, 4, 2, '#fef08a');
+
+      // Pure integer-pixel compass rose icon (zero OS emoji / zero fillText)
+      drawPixelCompassGlyph(ctx, badgeX, badgeY, isLeft, Math.floor(now / 320) % 2 === 0);
+    } finally {
+      ctx.restore();
     }
-
-    // Floating crisp pixel-framed compass indicator pill right beside the secret wall
-    const bobY = Math.round(Math.sin(now * 0.005) * 2);
-    const badgeW = 20;
-    const badgeH = 18;
-    const badgeX = isLeft ? ox + w + 6 : ox - badgeW - 6;
-    const badgeY = oy + Math.round((h - badgeH) * 0.5) - 10 + bobY;
-
-    ctx.globalAlpha = 0.85 + pulse * 0.15;
-    pxRect(ctx, badgeX, badgeY, badgeW, badgeH, '#291c08');
-    pxRect(ctx, badgeX + 2, badgeY + 2, badgeW - 4, badgeH - 4, '#451a03');
-    // Crisp 2px golden corner border accents
-    pxRect(ctx, badgeX, badgeY, badgeW, 2, '#facc15');
-    pxRect(ctx, badgeX, badgeY + badgeH - 2, badgeW, 2, '#d97706');
-    pxRect(ctx, badgeX, badgeY, 2, badgeH, '#f59e0b');
-    pxRect(ctx, badgeX + badgeW - 2, badgeY, 2, badgeH, '#f59e0b');
-    // Tiny directional arrow pointing toward the cracked wall
-    const arrowX = isLeft ? badgeX - 4 : badgeX + badgeW;
-    pxRect(ctx, arrowX, badgeY + 8, 4, 2, '#fef08a');
-
-    // Pure integer-pixel compass rose icon (zero OS emoji / zero fillText)
-    drawPixelCompassGlyph(ctx, badgeX, badgeY, isLeft, Math.floor(now / 320) % 2 === 0);
-
-    ctx.restore();
   }
 }
 
@@ -676,16 +702,19 @@ function drawBrokenSecretAlcove(
   const lanternDepth = 12;
   const lanternTopY = 14;
   ctx.save();
-  // Outer warm amber wash inside alcove & spilling onto room threshold
-  ctx.globalAlpha = 0.12 + flicker * 0.06;
-  wallPx(ctx, ox, oy, w, sw.side, -8, 12, w + 4, h - 16, '#f59e0b');
-  // Mid golden light cone
-  ctx.globalAlpha = 0.18 + flicker * 0.08;
-  wallPx(ctx, ox, oy, w, sw.side, 2, 14, 20, h - 22, '#fbbf24');
-  // Inner warm halo right around the lantern
-  ctx.globalAlpha = 0.28 + flicker * 0.12;
-  wallPx(ctx, ox, oy, w, sw.side, 6, 14, 14, 18, '#fde047');
-  ctx.restore();
+  try {
+    // Outer warm amber wash inside alcove & spilling onto room threshold
+    ctx.globalAlpha = 0.12 + flicker * 0.06;
+    wallPx(ctx, ox, oy, w, sw.side, -8, 12, w + 4, h - 16, '#f59e0b');
+    // Mid golden light cone
+    ctx.globalAlpha = 0.18 + flicker * 0.08;
+    wallPx(ctx, ox, oy, w, sw.side, 2, 14, 20, h - 22, '#fbbf24');
+    // Inner warm halo right around the lantern
+    ctx.globalAlpha = 0.28 + flicker * 0.12;
+    wallPx(ctx, ox, oy, w, sw.side, 6, 14, 14, 18, '#fde047');
+  } finally {
+    ctx.restore();
+  }
 
   // 3. Cozy wrought-iron hanging lantern inside upper alcove
   // Hook & chain from stone arch
@@ -741,9 +770,12 @@ function drawBrokenSecretAlcove(
     const moteY = pileTopY + 4 - Math.round(moteT * 18);
     const moteX = pileCenterX + Math.round(Math.sin(moteT * Math.PI * 2) * 3);
     ctx.save();
-    ctx.globalAlpha = Math.sin(moteT * Math.PI) * 0.85;
-    pxRect(ctx, moteX, moteY, 2, 2, '#fef08a');
-    ctx.restore();
+    try {
+      ctx.globalAlpha = Math.sin(moteT * Math.PI) * 0.85;
+      pxRect(ctx, moteX, moteY, 2, 2, '#fef08a');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 5. Scattered crumbled masonry bricks resting on the floor outside the alcove

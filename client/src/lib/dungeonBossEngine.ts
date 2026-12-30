@@ -3005,24 +3005,27 @@ export function drawBossArenaHazards(
       const rx2 = Math.round(h.x2);
       const ry2 = Math.round(h.y2);
       ctx.save();
-      ctx.setLineDash(DASH_RAIL);
-      // 1px-wider dark backing stroke so telegraph stays razor-readable on bright snow/cloud & dark biomes
-      ctx.globalAlpha = blink ? 0.9 : 0.62;
-      ctx.strokeStyle = '#09080f';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(rx1, ry1);
-      ctx.lineTo(rx2, ry2);
-      ctx.stroke();
+      try {
+        ctx.setLineDash(DASH_RAIL);
+        // 1px-wider dark backing stroke so telegraph stays razor-readable on bright snow/cloud & dark biomes
+        ctx.globalAlpha = blink ? 0.9 : 0.62;
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(rx1, ry1);
+        ctx.lineTo(rx2, ry2);
+        ctx.stroke();
 
-      ctx.globalAlpha = blink ? 0.92 : 0.52;
-      ctx.strokeStyle = '#f43f5e';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(rx1, ry1);
-      ctx.lineTo(rx2, ry2);
-      ctx.stroke();
-      ctx.restore();
+        ctx.globalAlpha = blink ? 0.92 : 0.52;
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(rx1, ry1);
+        ctx.lineTo(rx2, ry2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
     } else if (h.kind === 'laser_line') {
       const lx1 = Math.round(h.x1);
       const ly1 = Math.round(h.y1);
@@ -3037,71 +3040,77 @@ export function drawBossArenaHazards(
         const halfBand = Math.max(4, h.width * 0.5 + 2);
         const convergeOff = Math.max(1.2, halfBand * (1 - telProg * 0.88));
         ctx.save();
-        // Translucent full lethal-width danger band
-        ctx.strokeStyle = `rgba(244, 63, 94, ${(0.12 + 0.18 * telProg).toFixed(3)})`;
-        ctx.lineWidth = halfBand * 2;
-        ctx.beginPath();
-        ctx.moveTo(lx1, ly1);
-        ctx.lineTo(lx2, ly2);
-        ctx.stroke();
+        try {
+          // Translucent full lethal-width danger band
+          ctx.strokeStyle = `rgba(244, 63, 94, ${(0.12 + 0.18 * telProg).toFixed(3)})`;
+          ctx.lineWidth = halfBand * 2;
+          ctx.beginPath();
+          ctx.moveTo(lx1, ly1);
+          ctx.lineTo(lx2, ly2);
+          ctx.stroke();
 
-        // Converging inner warning rails as telProg -> 1
-        for (const side of [-1, 1] as const) {
-          const ox = nx * convergeOff * side;
-          const oy = ny * convergeOff * side;
-          ctx.globalAlpha = 0.72;
+          // Converging inner warning rails as telProg -> 1
+          for (const side of [-1, 1] as const) {
+            const ox = nx * convergeOff * side;
+            const oy = ny * convergeOff * side;
+            ctx.globalAlpha = 0.72;
+            ctx.strokeStyle = '#09080f';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(lx1 + ox, ly1 + oy);
+            ctx.lineTo(lx2 + ox, ly2 + oy);
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.5 + 0.45 * telProg;
+            ctx.strokeStyle = telProg > 0.72 ? '#fef08a' : '#fb7185';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(lx1 + ox, ly1 + oy);
+            ctx.lineTo(lx2 + ox, ly2 + oy);
+            ctx.stroke();
+          }
+
+          // High-contrast central dashed telegraph with dark #09080f backing
+          const coreW = telProg > 0.72 ? 2 : 1;
+          ctx.setLineDash(DASH_LASER);
+          ctx.globalAlpha = blink ? 0.9 : 0.55;
           ctx.strokeStyle = '#09080f';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = coreW + 2;
           ctx.beginPath();
-          ctx.moveTo(lx1 + ox, ly1 + oy);
-          ctx.lineTo(lx2 + ox, ly2 + oy);
+          ctx.moveTo(lx1, ly1);
+          ctx.lineTo(lx2, ly2);
           ctx.stroke();
 
-          ctx.globalAlpha = 0.5 + 0.45 * telProg;
+          ctx.globalAlpha = blink ? 0.92 : 0.45;
           ctx.strokeStyle = telProg > 0.72 ? '#fef08a' : '#fb7185';
-          ctx.lineWidth = 1;
+          ctx.lineWidth = coreW;
           ctx.beginPath();
-          ctx.moveTo(lx1 + ox, ly1 + oy);
-          ctx.lineTo(lx2 + ox, ly2 + oy);
+          ctx.moveTo(lx1, ly1);
+          ctx.lineTo(lx2, ly2);
           ctx.stroke();
+        } finally {
+          ctx.restore();
         }
-
-        // High-contrast central dashed telegraph with dark #09080f backing
-        const coreW = telProg > 0.72 ? 2 : 1;
-        ctx.setLineDash(DASH_LASER);
-        ctx.globalAlpha = blink ? 0.9 : 0.55;
-        ctx.strokeStyle = '#09080f';
-        ctx.lineWidth = coreW + 2;
-        ctx.beginPath();
-        ctx.moveTo(lx1, ly1);
-        ctx.lineTo(lx2, ly2);
-        ctx.stroke();
-
-        ctx.globalAlpha = blink ? 0.92 : 0.45;
-        ctx.strokeStyle = telProg > 0.72 ? '#fef08a' : '#fb7185';
-        ctx.lineWidth = coreW;
-        ctx.beginPath();
-        ctx.moveTo(lx1, ly1);
-        ctx.lineTo(lx2, ly2);
-        ctx.stroke();
-        ctx.restore();
       } else {
         const fade = 1 - Math.max(0, (h.ageMs - h.telegraphMs) / Math.max(1, h.activeMs)) * 0.35;
         ctx.save();
-        ctx.globalAlpha = fade;
-        ctx.strokeStyle = h.color;
-        ctx.lineWidth = h.width + 4;
-        ctx.beginPath();
-        ctx.moveTo(lx1, ly1);
-        ctx.lineTo(lx2, ly2);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(2, h.width * 0.45);
-        ctx.beginPath();
-        ctx.moveTo(lx1, ly1);
-        ctx.lineTo(lx2, ly2);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.globalAlpha = fade;
+          ctx.strokeStyle = h.color;
+          ctx.lineWidth = h.width + 4;
+          ctx.beginPath();
+          ctx.moveTo(lx1, ly1);
+          ctx.lineTo(lx2, ly2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(2, h.width * 0.45);
+          ctx.beginPath();
+          ctx.moveTo(lx1, ly1);
+          ctx.lineTo(lx2, ly2);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
     } else if (h.kind === 'sweep_beam') {
       const activeProg = isActive
@@ -3118,87 +3127,96 @@ export function drawBossArenaHazards(
         const anticlockwise = sweepDelta < 0;
         const wedgeR = Math.min(h.length, 460);
         ctx.save();
-        // Translucent angular sweep sector wedge showing exact danger zone
-        ctx.fillStyle = `rgba(244, 63, 94, ${(0.1 + 0.14 * telProg).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.arc(ox, oy, wedgeR, h.startAngle, h.endAngle, anticlockwise);
-        ctx.closePath();
-        ctx.fill();
+        try {
+          // Translucent angular sweep sector wedge showing exact danger zone
+          ctx.fillStyle = `rgba(244, 63, 94, ${(0.1 + 0.14 * telProg).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.arc(ox, oy, wedgeR, h.startAngle, h.endAngle, anticlockwise);
+          ctx.closePath();
+          ctx.fill();
 
-        // Crisp directional sweep arc + chevron at radius 54 so direction reads in <150ms
-        const chevR = 54;
-        const arcSpan = Math.min(Math.abs(sweepDelta), 0.58);
-        const arcEnd = h.startAngle + sweepSign * arcSpan;
-        ctx.strokeStyle = '#09080f';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(ox, oy, chevR, h.startAngle, arcEnd, anticlockwise);
-        ctx.stroke();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ox, oy, chevR, h.startAngle, arcEnd, anticlockwise);
-        ctx.stroke();
+          // Crisp directional sweep arc + chevron at radius 54 so direction reads in <150ms
+          const chevR = 54;
+          const arcSpan = Math.min(Math.abs(sweepDelta), 0.58);
+          const arcEnd = h.startAngle + sweepSign * arcSpan;
+          ctx.strokeStyle = '#09080f';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(ox, oy, chevR, h.startAngle, arcEnd, anticlockwise);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ox, oy, chevR, h.startAngle, arcEnd, anticlockwise);
+          ctx.stroke();
 
-        const tipX = ox + Math.cos(arcEnd) * chevR;
-        const tipY = oy + Math.sin(arcEnd) * chevR;
-        const tangentAng = arcEnd + sweepSign * (Math.PI * 0.5);
-        ctx.save();
-        ctx.translate(Math.round(tipX), Math.round(tipY));
-        ctx.rotate(tangentAng);
-        ctx.fillStyle = '#fef08a';
-        ctx.strokeStyle = '#09080f';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(7, 0);
-        ctx.lineTo(-4, -5);
-        ctx.lineTo(-2, 0);
-        ctx.lineTo(-4, 5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+          const tipX = ox + Math.cos(arcEnd) * chevR;
+          const tipY = oy + Math.sin(arcEnd) * chevR;
+          const tangentAng = arcEnd + sweepSign * (Math.PI * 0.5);
+          ctx.save();
+          try {
+            ctx.translate(Math.round(tipX), Math.round(tipY));
+            ctx.rotate(tangentAng);
+            ctx.fillStyle = '#fef08a';
+            ctx.strokeStyle = '#09080f';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(7, 0);
+            ctx.lineTo(-4, -5);
+            ctx.lineTo(-2, 0);
+            ctx.lineTo(-4, 5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } finally {
+            ctx.restore();
+          }
 
-        // High-contrast initial beam rail with 1px-wider dark #09080f backing
-        ctx.setLineDash(DASH_SWEEP);
-        ctx.globalAlpha = blink ? 0.92 : 0.6;
-        ctx.strokeStyle = '#09080f';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(Math.round(ex), Math.round(ey));
-        ctx.stroke();
+          // High-contrast initial beam rail with 1px-wider dark #09080f backing
+          ctx.setLineDash(DASH_SWEEP);
+          ctx.globalAlpha = blink ? 0.92 : 0.6;
+          ctx.strokeStyle = '#09080f';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(Math.round(ex), Math.round(ey));
+          ctx.stroke();
 
-        ctx.globalAlpha = blink ? 0.95 : 0.5;
-        ctx.strokeStyle = '#f43f5e';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(Math.round(ex), Math.round(ey));
-        ctx.stroke();
-        ctx.restore();
+          ctx.globalAlpha = blink ? 0.95 : 0.5;
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(Math.round(ex), Math.round(ey));
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       } else {
         ctx.save();
-        ctx.strokeStyle = h.color;
-        ctx.lineWidth = h.width + 6;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(Math.round(ex), Math.round(ey));
-        ctx.stroke();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = h.width;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(Math.round(ex), Math.round(ey));
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(3, h.width * 0.4);
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(Math.round(ex), Math.round(ey));
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.strokeStyle = h.color;
+          ctx.lineWidth = h.width + 6;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(Math.round(ex), Math.round(ey));
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = h.width;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(Math.round(ex), Math.round(ey));
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(3, h.width * 0.4);
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(Math.round(ex), Math.round(ey));
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
     } else if (h.kind === 'pillar') {
       const px0 = Math.round(h.x - h.width * 0.5);
@@ -3225,78 +3243,87 @@ export function drawBossArenaHazards(
       const cy = Math.round(h.y);
       const r = Math.round(isActive ? h.radius * 1.15 : h.radius * (0.6 + telProg * 0.4));
       ctx.save();
-      ctx.globalAlpha = isActive ? 0.85 : blink ? 0.85 : 0.4;
-      ctx.strokeStyle = isActive ? '#ffffff' : h.color;
-      ctx.lineWidth = isActive ? 3 : 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-      if (!isActive) {
-        // Crosshair inside rift telegraph
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(cx - 5, cy - 1, 10, 2);
-        ctx.fillRect(cx - 1, cy - 5, 2, 10);
+      try {
+        ctx.globalAlpha = isActive ? 0.85 : blink ? 0.85 : 0.4;
+        ctx.strokeStyle = isActive ? '#ffffff' : h.color;
+        ctx.lineWidth = isActive ? 3 : 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (!isActive) {
+          // Crosshair inside rift telegraph
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(cx - 5, cy - 1, 10, 2);
+          ctx.fillRect(cx - 1, cy - 5, 2, 10);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     } else if (h.kind === 'arc_rail' && h.points.length >= 2) {
       // Curved / Z-shaped / Figure-8 Signature Dash Telegraph Curve with high-contrast #09080f backing!
       ctx.save();
-      ctx.setLineDash(DASH_ARC);
-      ctx.globalAlpha = blink ? 0.92 : 0.62;
-      ctx.strokeStyle = '#09080f';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.moveTo(Math.round(h.points[0]!.x), Math.round(h.points[0]!.y - 24));
-      for (let pi = 1; pi < h.points.length; pi++) {
-        ctx.lineTo(Math.round(h.points[pi]!.x), Math.round(h.points[pi]!.y - 24));
-      }
-      ctx.stroke();
+      try {
+        ctx.setLineDash(DASH_ARC);
+        ctx.globalAlpha = blink ? 0.92 : 0.62;
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(h.points[0]!.x), Math.round(h.points[0]!.y - 24));
+        for (let pi = 1; pi < h.points.length; pi++) {
+          ctx.lineTo(Math.round(h.points[pi]!.x), Math.round(h.points[pi]!.y - 24));
+        }
+        ctx.stroke();
 
-      ctx.globalAlpha = blink ? 0.94 : 0.52;
-      ctx.strokeStyle = h.color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(Math.round(h.points[0]!.x), Math.round(h.points[0]!.y - 24));
-      for (let pi = 1; pi < h.points.length; pi++) {
-        ctx.lineTo(Math.round(h.points[pi]!.x), Math.round(h.points[pi]!.y - 24));
+        ctx.globalAlpha = blink ? 0.94 : 0.52;
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(h.points[0]!.x), Math.round(h.points[0]!.y - 24));
+        for (let pi = 1; pi < h.points.length; pi++) {
+          ctx.lineTo(Math.round(h.points[pi]!.x), Math.round(h.points[pi]!.y - 24));
+        }
+        ctx.stroke();
+        ctx.setLineDash(DASH_NONE);
+        // Waypoint vertex diamonds with dark backing
+        for (const pt of h.points) {
+          const vx = Math.round(pt.x);
+          const vy = Math.round(pt.y - 24);
+          ctx.fillStyle = '#09080f';
+          ctx.fillRect(vx - 3, vy - 3, 6, 6);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(vx - 2, vy - 2, 4, 4);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.stroke();
-      ctx.setLineDash(DASH_NONE);
-      // Waypoint vertex diamonds with dark backing
-      for (const pt of h.points) {
-        const vx = Math.round(pt.x);
-        const vy = Math.round(pt.y - 24);
-        ctx.fillStyle = '#09080f';
-        ctx.fillRect(vx - 3, vy - 3, 6, 6);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(vx - 2, vy - 2, 4, 4);
-      }
-      ctx.restore();
     } else if (h.kind === 'gravity_vortex') {
       const cx = Math.round(h.x);
       const cy = Math.round(h.y);
       ctx.save();
-      // Spinning concentric suction rings
-      for (let ri = 0; ri < 3; ri++) {
-        const phaseR = ((now * 0.08 + ri * 34) % 102);
-        const rr = Math.max(10, 112 - phaseR);
-        ctx.globalAlpha = isActive ? 0.55 * (1 - rr / 120) : 0.28;
-        ctx.strokeStyle = ri % 2 === 0 ? h.color : '#e9d5ff';
-        ctx.lineWidth = 2;
+      try {
+        // Spinning concentric suction rings
+        for (let ri = 0; ri < 3; ri++) {
+          const phaseR = ((now * 0.08 + ri * 34) % 102);
+          const rr = Math.max(10, 112 - phaseR);
+          ctx.globalAlpha = isActive ? 0.55 * (1 - rr / 120) : 0.28;
+          ctx.strokeStyle = ri % 2 === 0 ? h.color : '#e9d5ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Event Horizon dark core + glowing violet accretion rim
+        ctx.globalAlpha = isActive ? 0.96 : 0.5;
+        ctx.fillStyle = '#090512';
         ctx.beginPath();
-        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.arc(cx, cy, Math.round(h.radius * 0.68), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = blink ? '#ffffff' : h.color;
+        ctx.lineWidth = 3;
         ctx.stroke();
+      } finally {
+        ctx.restore();
       }
-      // Event Horizon dark core + glowing violet accretion rim
-      ctx.globalAlpha = isActive ? 0.96 : 0.5;
-      ctx.fillStyle = '#090512';
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.round(h.radius * 0.68), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = blink ? '#ffffff' : h.color;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.restore();
     } else if (h.kind === 'floor_zone') {
       const w = Math.max(20, Math.round(h.x2 - h.x1));
       const x0 = Math.round(h.x1);
@@ -3333,70 +3360,79 @@ export function drawBossArenaHazards(
       const cy = Math.round(h.y);
       const r = h.radius;
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate((now * 0.012) * (h.vx >= 0 ? 1 : -1));
-      ctx.globalAlpha = isActive ? 1 : blink ? 0.85 : 0.4;
-      // 8-tooth spinning pixel gear / sawblade (Pogo-able!)
-      ctx.fillStyle = '#09080f';
-      ctx.fillRect(-r - 3, -4, (r + 3) * 2, 8);
-      ctx.fillRect(-4, -r - 3, 8, (r + 3) * 2);
-      ctx.fillStyle = h.color;
-      ctx.fillRect(-r - 2, -3, (r + 2) * 2, 6);
-      ctx.fillRect(-3, -r - 2, 6, (r + 2) * 2);
-      ctx.rotate(Math.PI * 0.25);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(-r, -3, r * 2, 6);
-      ctx.fillRect(-3, -r, 6, r * 2);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-8, -8, 16, 16);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-3, -3, 6, 6);
-      ctx.restore();
+      try {
+        ctx.translate(cx, cy);
+        ctx.rotate((now * 0.012) * (h.vx >= 0 ? 1 : -1));
+        ctx.globalAlpha = isActive ? 1 : blink ? 0.85 : 0.4;
+        // 8-tooth spinning pixel gear / sawblade (Pogo-able!)
+        ctx.fillStyle = '#09080f';
+        ctx.fillRect(-r - 3, -4, (r + 3) * 2, 8);
+        ctx.fillRect(-4, -r - 3, 8, (r + 3) * 2);
+        ctx.fillStyle = h.color;
+        ctx.fillRect(-r - 2, -3, (r + 2) * 2, 6);
+        ctx.fillRect(-3, -r - 2, 6, (r + 2) * 2);
+        ctx.rotate(Math.PI * 0.25);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-r, -3, r * 2, 6);
+        ctx.fillRect(-3, -r, 6, r * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-8, -8, 16, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-3, -3, 6, 6);
+      } finally {
+        ctx.restore();
+      }
     } else if (h.kind === 'phantom_clone') {
       const cx = Math.round(h.x);
       const cy = Math.round(h.y);
       ctx.save();
-      ctx.globalAlpha = isActive ? 0.72 : blink ? 0.55 : 0.24;
-      // Translucent neon-outlined pixel Boss Phantom silhouette!
-      ctx.fillStyle = '#09080f';
-      ctx.fillRect(cx - 18, cy - 48, 36, 48);
-      ctx.fillStyle = h.color;
-      ctx.fillRect(cx - 16, cy - 46, 32, 44);
-      ctx.fillStyle = h.accentColor;
-      ctx.fillRect(cx - 12, cy - 40, 24, 14);
-      // Glowing phantom eyes & energy blade!
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx + h.facing * 4 - 4, cy - 36, 4, 3);
-      ctx.fillRect(cx + h.facing * 4 + 2, cy - 36, 4, 3);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(cx + h.facing * 16, cy - 38, h.facing * 18, 6);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = isActive ? 0.72 : blink ? 0.55 : 0.24;
+        // Translucent neon-outlined pixel Boss Phantom silhouette!
+        ctx.fillStyle = '#09080f';
+        ctx.fillRect(cx - 18, cy - 48, 36, 48);
+        ctx.fillStyle = h.color;
+        ctx.fillRect(cx - 16, cy - 46, 32, 44);
+        ctx.fillStyle = h.accentColor;
+        ctx.fillRect(cx - 12, cy - 40, 24, 14);
+        // Glowing phantom eyes & energy blade!
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx + h.facing * 4 - 4, cy - 36, 4, 3);
+        ctx.fillRect(cx + h.facing * 4 + 2, cy - 36, 4, 3);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx + h.facing * 16, cy - 38, h.facing * 18, 6);
+      } finally {
+        ctx.restore();
+      }
     } else if (h.kind === 'time_stop_field') {
       const cx = Math.round(h.x);
       const cy = Math.round(h.y);
       ctx.save();
-      ctx.globalAlpha = isActive ? 0.9 : 0.52;
-      ctx.strokeStyle = isActive ? '#ffffff' : h.color;
-      ctx.lineWidth = isActive ? 4 : 2;
-      // Octagon clockwork sigil + rotating hands!
-      ctx.beginPath();
-      for (let oi = 0; oi <= 8; oi++) {
-        const oa = (oi / 8) * Math.PI * 2 + now * 0.0012;
-        const ox = cx + Math.cos(oa) * h.radius;
-        const oy = cy + Math.sin(oa) * h.radius;
-        if (oi === 0) ctx.moveTo(Math.round(ox), Math.round(oy));
-        else ctx.lineTo(Math.round(ox), Math.round(oy));
+      try {
+        ctx.globalAlpha = isActive ? 0.9 : 0.52;
+        ctx.strokeStyle = isActive ? '#ffffff' : h.color;
+        ctx.lineWidth = isActive ? 4 : 2;
+        // Octagon clockwork sigil + rotating hands!
+        ctx.beginPath();
+        for (let oi = 0; oi <= 8; oi++) {
+          const oa = (oi / 8) * Math.PI * 2 + now * 0.0012;
+          const ox = cx + Math.cos(oa) * h.radius;
+          const oy = cy + Math.sin(oa) * h.radius;
+          if (oi === 0) ctx.moveTo(Math.round(ox), Math.round(oy));
+          else ctx.lineTo(Math.round(ox), Math.round(oy));
+        }
+        ctx.stroke();
+        // Clock hands inside
+        const hAng = now * 0.006;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(Math.round(cx + Math.cos(hAng) * (h.radius * 0.55)), Math.round(cy + Math.sin(hAng) * (h.radius * 0.55)));
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(Math.round(cx + Math.cos(-hAng * 0.4) * (h.radius * 0.35)), Math.round(cy + Math.sin(-hAng * 0.4) * (h.radius * 0.35)));
+        ctx.stroke();
+      } finally {
+        ctx.restore();
       }
-      ctx.stroke();
-      // Clock hands inside
-      const hAng = now * 0.006;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(Math.round(cx + Math.cos(hAng) * (h.radius * 0.55)), Math.round(cy + Math.sin(hAng) * (h.radius * 0.55)));
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(Math.round(cx + Math.cos(-hAng * 0.4) * (h.radius * 0.35)), Math.round(cy + Math.sin(-hAng * 0.4) * (h.radius * 0.35)));
-      ctx.stroke();
-      ctx.restore();
     }
   }
   } finally {

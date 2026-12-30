@@ -23,8 +23,10 @@ const MAX_NOTE_TAG_LEN = 40;
 
 function normalizeQueryParam(raw, fallback = '') {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === undefined || value === null) return fallback;
-  return String(value);
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return fallback;
 }
 
 function isForeignKeyError(err) {
@@ -141,6 +143,25 @@ function findReferencingNoteForAsset(assetId, excludeNoteId = null) {
   return null;
 }
 
+function hasPublicGameReferenceForAsset(assetId) {
+  const screenshotRef = db
+    .prepare('SELECT 1 FROM games WHERE screenshot_resource_id = ? AND is_public = 1 LIMIT 1')
+    .get(assetId);
+  if (screenshotRef) {
+    return true;
+  }
+  const pattern = `%/api/resources/%${assetId}/%`;
+  const candidates = db
+    .prepare("SELECT description FROM games WHERE is_public = 1 AND description LIKE ? ESCAPE '\\'")
+    .all(pattern);
+  for (const row of candidates) {
+    if (extractInlineResourceIds(row.description).includes(assetId)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function resolveSafeUnlinkPath(storedName) {
   if (
     typeof storedName !== 'string' ||
@@ -176,9 +197,23 @@ function reconcileDetachedInlineAsset(asset, excludeNoteId, filesToUnlink) {
       'SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END), 0) AS public_count FROM games WHERE screenshot_resource_id = ?'
     )
     .get(asset.id);
-  if (gameRef && gameRef.total > 0) {
+  const pattern = `%/api/resources/%${asset.id}/%`;
+  const descGameRows = db
+    .prepare("SELECT is_public, description FROM games WHERE description LIKE ? ESCAPE '\\'")
+    .all(pattern);
+  let descTotal = 0;
+  let descPublic = 0;
+  for (const row of descGameRows) {
+    if (extractInlineResourceIds(row.description).includes(asset.id)) {
+      descTotal += 1;
+      if (row.is_public) descPublic += 1;
+    }
+  }
+  const totalGameRefs = (gameRef ? gameRef.total : 0) + descTotal;
+  const publicGameRefs = (gameRef ? gameRef.public_count : 0) + descPublic;
+  if (totalGameRefs > 0) {
     db.prepare('UPDATE resources SET note_id = NULL, is_public = ? WHERE id = ?').run(
-      gameRef.public_count > 0 ? 1 : 0,
+      publicGameRefs > 0 ? 1 : 0,
       asset.id
     );
     return;
@@ -247,6 +282,9 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
         if (otherRef && otherRef.is_published) {
           effectivePublic = 1;
           ownerNoteId = otherRef.id;
+        } else if (hasPublicGameReferenceForAsset(resId)) {
+          effectivePublic = 1;
+          ownerNoteId = null;
         }
       }
       bindStmt.run(ownerNoteId, effectivePublic, resId);
@@ -271,6 +309,9 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
           if (otherRef && otherRef.is_published) {
             effectivePublic = 1;
             ownerNoteId = otherRef.id;
+          } else if (hasPublicGameReferenceForAsset(asset.id)) {
+            effectivePublic = 1;
+            ownerNoteId = null;
           }
         }
         syncPublicStmt.run(ownerNoteId, effectivePublic, asset.id);
@@ -455,7 +496,7 @@ router.get('/:id', (req, res) => {
       ORDER BY created_at DESC, id DESC
     `)
     .all(id)
-    .map((r) => ({
+    .map(({ stored_name: _storedName, ...r }) => ({
       ...r,
       file_type: normalizeFileType(r.file_type),
       is_public: Boolean(r.is_public),
@@ -562,7 +603,7 @@ router.post('/', requireAdmin, (req, res) => {
     return res.status(400).json({ error: '关联的分类不存在' });
   }
 
-  let createdNoteId;
+  let created;
   let filesToUnlink = [];
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -581,8 +622,13 @@ router.post('/', requireAdmin, (req, res) => {
         is_pinned ? 1 : 0
       );
 
-    createdNoteId = Number(result.lastInsertRowid);
+    const createdNoteId = Number(result.lastInsertRowid);
     filesToUnlink = bindAndSyncInlineAssets(createdNoteId, content, Boolean(is_published), false);
+    created = db
+      .prepare(
+        'SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?'
+      )
+      .get(createdNoteId);
     db.exec('COMMIT');
   } catch (err) {
     try {
@@ -598,10 +644,6 @@ router.post('/', requireAdmin, (req, res) => {
 
   unlinkOrphanedFiles(filesToUnlink);
 
-  const created = db
-    .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')
-    .get(createdNoteId);
-
   res.status(201).json(formatNoteRow(created));
 });
 
@@ -612,6 +654,7 @@ router.put('/:id', requireAdmin, (req, res) => {
   }
 
   const body = req.body || {};
+  let updated;
   let filesToUnlink = [];
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -700,6 +743,11 @@ router.put('/:id', requireAdmin, (req, res) => {
     }
 
     filesToUnlink = bindAndSyncInlineAssets(id, content, Boolean(is_published), true);
+    updated = db
+      .prepare(
+        'SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?'
+      )
+      .get(id);
     db.exec('COMMIT');
   } catch (err) {
     try {
@@ -714,10 +762,6 @@ router.put('/:id', requireAdmin, (req, res) => {
   }
 
   unlinkOrphanedFiles(filesToUnlink);
-
-  const updated = db
-    .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')
-    .get(id);
 
   res.json(formatNoteRow(updated));
 });

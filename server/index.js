@@ -45,10 +45,16 @@ const trustProxySetting = parseTrustProxySetting(process.env.TRUST_PROXY);
 if (trustProxySetting !== undefined) {
   app.set('trust proxy', trustProxySetting);
 }
+let isShuttingDown = false;
+
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (isShuttingDown) {
+    res.setHeader('Connection', 'close');
+    return res.status(503).json({ error: '服务正在关闭，请稍后重试' });
+  }
   return next();
 });
 
@@ -80,7 +86,13 @@ const EXTRA_CORS_ORIGINS = String(process.env.CORS_ORIGINS || '')
       return [];
     }
   });
-const ALLOWED_CORS_ORIGINS = new Set([...DEFAULT_CORS_ORIGINS, ...EXTRA_CORS_ORIGINS]);
+const includeDefaultCorsOrigins =
+  process.env.NODE_ENV !== 'production' && !String(process.env.CORS_ORIGINS || '').trim();
+const ALLOWED_CORS_ORIGINS = new Set(
+  includeDefaultCorsOrigins
+    ? [...DEFAULT_CORS_ORIGINS, ...EXTRA_CORS_ORIGINS]
+    : EXTRA_CORS_ORIGINS
+);
 
 app.use(
   cors({
@@ -100,8 +112,11 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 app.use('/api', (req, res, next) => {
-  if ((req.method === 'GET' || req.method === 'HEAD') && isAdminRequest(req)) {
-    res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    res.vary('Cookie');
+    if (isAdminRequest(req)) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
   }
   if (!STATE_CHANGING_METHODS.has(req.method)) {
     return next();
@@ -134,8 +149,16 @@ app.use('/api', (req, res, next) => {
     }
     return res.status(403).json({ error: '禁止跨站请求' });
   }
-  if (req.headers['sec-fetch-site'] === 'cross-site') {
-    return res.status(403).json({ error: '禁止跨站请求' });
+  const secFetchSite = req.headers['sec-fetch-site'];
+  if (secFetchSite !== undefined) {
+    const values = Array.isArray(secFetchSite) ? secFetchSite : [secFetchSite];
+    const allowedSecFetchSite = values.every((value) => {
+      const normalized = String(value).trim().toLowerCase();
+      return normalized === 'same-origin' || normalized === 'none';
+    });
+    if (!allowedSecFetchSite) {
+      return res.status(403).json({ error: '禁止跨站请求' });
+    }
   }
   const referer = req.headers.referer;
   if (referer !== undefined) {
@@ -517,8 +540,6 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-let isShuttingDown = false;
-
 function gracefulShutdown(signal) {
   if (isShuttingDown) return;
   isShuttingDown = true;
@@ -541,6 +562,11 @@ function gracefulShutdown(signal) {
     clearTimeout(forceExitTimer);
     let exitCode = 0;
     try {
+      try {
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      } catch {
+        // Ignore WAL checkpoint errors during shutdown
+      }
       db.close();
     } catch (err) {
       console.error('[Server] Failed to close database during shutdown:', err);

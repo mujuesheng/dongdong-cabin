@@ -712,6 +712,8 @@ export function CabinPage() {
   const [explored, setExplored] = useState<string[]>(() => loadExplorationProgress());
   const [saveSlotEpoch, setSaveSlotEpoch] = useState(0);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const pauseOpenRef = useRef(pauseOpen);
+  pauseOpenRef.current = pauseOpen;
   const [showGameSettings, setShowGameSettings] = useState(false);
   const [keybindsOpen, setKeybindsOpen] = useState(false);
   const [dungeonKeybinds, setDungeonKeybinds] = useState<KeybindMap>(() => loadKeybinds());
@@ -844,9 +846,9 @@ export function CabinPage() {
 
   // Snapshot today's Daily Quest baseline upon entering gameplay (never passively on Title Screen)
   useEffect(() => {
-    if (showTitleScreen) return;
+    if (showTitleScreen || pauseOpen || !hasAnyPopulatedSaveSlot()) return;
     loadDailyQuestBoard();
-  }, [showTitleScreen, saveSlotEpoch]);
+  }, [showTitleScreen, pauseOpen, saveSlotEpoch]);
 
   // Listen for Main Story Floating Bubble launch, Side Quests, Lore Pickups & Story Wayfinding
   useEffect(() => {
@@ -861,19 +863,21 @@ export function CabinPage() {
       }
     };
     const onWayfind = (ev: Event) => {
+      const effectiveZone = pendingZoneRef.current ?? zoneRef.current;
+      if (showTitleScreenRef.current || FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)) {
+        return;
+      }
       const detail = (
         ev as CustomEvent<{ targetZone?: WorldZone; zone?: WorldZone }> | undefined
       )?.detail;
       const targetZone = detail?.targetZone ?? detail?.zone;
       if (!targetZone) return;
+      closeAllTransientModals();
       const lockInfo = getWorldZoneLockInfo(targetZone);
       if (!lockInfo.unlocked) {
         setMapOpen(true);
         return;
       }
-      setPassportOpen(false);
-      setGuideOpen(false);
-      const effectiveZone = pendingZoneRef.current ?? zoneRef.current;
       if (targetZone === effectiveZone) {
         const activeNode = getCurrentActiveStoryNode();
         const hint =
@@ -1587,6 +1591,7 @@ export function CabinPage() {
   };
 
   const isHandlingSaveSlotChangeRef = useRef(false);
+  const skipNextAutoSaveRef = useRef(false);
 
   const handleSaveSlotChanged = (options?: {
     preservePause?: boolean;
@@ -1596,6 +1601,9 @@ export function CabinPage() {
     if (isHandlingSaveSlotChangeRef.current) return;
     isHandlingSaveSlotChangeRef.current = true;
     try {
+      if (zone !== 'yard') {
+        skipNextAutoSaveRef.current = true;
+      }
       clearSceneTransitionTimers();
       pendingZoneRef.current = null;
       setSceneTransition((prev) => (prev.phase === 'idle' ? prev : { ...prev, phase: 'idle' }));
@@ -1705,7 +1713,14 @@ export function CabinPage() {
       ? '主界面'
       : ZONE_PRESENCE_LABELS[zone] ?? '探索福瑞小镇';
     updateSteamRichPresence(label);
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
     if (!showTitleScreen) {
+      if (pauseOpenRef.current && !hasAnyPopulatedSaveSlot()) {
+        return;
+      }
       saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
       pulseAutoSave();
     }
@@ -1720,18 +1735,20 @@ export function CabinPage() {
   }, []);
 
   useEffect(() => {
+    const allowCreateOnSave = () =>
+      !showTitleScreenRef.current && !(pauseOpenRef.current && !hasAnyPopulatedSaveSlot());
     const onBeforeUnload = () => {
-      saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: allowCreateOnSave() });
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     window.addEventListener('pagehide', onBeforeUnload);
     const onMuralChanged = () => {
-      saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: allowCreateOnSave() });
     };
     window.addEventListener('dongdong:mural-changed', onMuralChanged);
     const unsubPrepareQuit = onDesktopPrepareQuit(async () => {
-      saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
-      if (!showTitleScreenRef.current || hasAnyPopulatedSaveSlot()) {
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: allowCreateOnSave() });
+      if (allowCreateOnSave() || hasAnyPopulatedSaveSlot()) {
         await pushSteamCloudBackup({ waitForInFlight: true, timeoutMs: 2200 });
       }
     });
@@ -1757,7 +1774,9 @@ export function CabinPage() {
       autoSaveTimerRef.current = null;
     }
     setAutoSaveFlash(false);
-    saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
+    saveActiveSlotSnapshot({
+      allowCreateIfEmpty: !showTitleScreenRef.current && !(pauseOpenRef.current && !hasAnyPopulatedSaveSlot()),
+    });
     closeAllTransientModals();
     clearCompositedBackdropCache();
     setShowTitleScreen(true);

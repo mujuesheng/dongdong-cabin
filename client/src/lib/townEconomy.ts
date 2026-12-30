@@ -1586,7 +1586,8 @@ export interface FishCatchResult {
 }
 
 function addFreshFishStockDirect(qty: number): number {
-  const safeQty = Math.max(0, Math.floor(qty));
+  const safeQty =
+    typeof qty === 'number' && Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
   if (safeQty <= 0 || typeof window === 'undefined') return 0;
   try {
     const storage = window.localStorage;
@@ -1600,19 +1601,20 @@ function addFreshFishStockDirect(qty: number): number {
         parsed = {};
       }
     }
-    const base =
-      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : {};
+    const base: Record<string, unknown> = {};
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+        base[k] = v;
+      }
+    }
     const cur =
       typeof base.freshFishStock === 'number' && Number.isFinite(base.freshFishStock)
         ? Math.max(0, Math.floor(base.freshFishStock))
         : 0;
     const next = Math.min(999, cur + safeQty);
-    storage.setItem(
-      'furry_town_gameplay_loop_v1',
-      JSON.stringify({ ...base, freshFishStock: next })
-    );
+    base.freshFishStock = next;
+    storage.setItem('furry_town_gameplay_loop_v1', JSON.stringify(base));
     window.dispatchEvent(new CustomEvent('furrytown:gameplay-loop-changed'));
     return Math.max(0, next - cur);
   } catch {

@@ -123,58 +123,61 @@ export function drawCanvasLorePickup(
   const pulse = 0.55 + 0.45 * Math.sin(safeT * 4.5);
 
   ctx.save();
-  // Ground stardust ring
-  ctx.fillStyle = hovered
-    ? 'rgba(103, 232, 249, 0.42)'
-    : `rgba(56, 189, 248, ${(0.22 + pulse * 0.16).toFixed(2)})`;
-  ctx.beginPath();
-  ctx.ellipse(x, y, hovered ? 14 : 11, hovered ? 6 : 5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  try {
+    // Ground stardust ring
+    ctx.fillStyle = hovered
+      ? 'rgba(103, 232, 249, 0.42)'
+      : `rgba(56, 189, 248, ${(0.22 + pulse * 0.16).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, hovered ? 14 : 11, hovered ? 6 : 5, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.strokeStyle = hovered ? '#fef08a' : '#67e8f9';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(x, y, hovered ? 12 : 9, hovered ? 5 : 4, 0, 0, Math.PI * 2);
-  ctx.stroke();
+    ctx.strokeStyle = hovered ? '#fef08a' : '#67e8f9';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y, hovered ? 12 : 9, hovered ? 5 : 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
 
-  // Floating 16-bit rolled parchment scroll with wax seal
-  const sy = y - 12 + bob;
-  ctx.fillStyle = '#2a170b';
-  ctx.fillRect(x - 7, sy - 5, 14, 10);
-  ctx.fillStyle = '#fef3c7';
-  ctx.fillRect(x - 6, sy - 4, 12, 8);
-  ctx.fillStyle = '#f59e0b';
-  ctx.fillRect(x - 7, sy - 5, 3, 10);
-  ctx.fillRect(x + 4, sy - 5, 3, 10);
-  ctx.fillStyle = '#dc2626';
-  ctx.fillRect(x - 1, sy - 1, 2, 2);
+    // Floating 16-bit rolled parchment scroll with wax seal
+    const sy = y - 12 + bob;
+    ctx.fillStyle = '#2a170b';
+    ctx.fillRect(x - 7, sy - 5, 14, 10);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(x - 6, sy - 4, 12, 8);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(x - 7, sy - 5, 3, 10);
+    ctx.fillRect(x + 4, sy - 5, 3, 10);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(x - 1, sy - 1, 2, 2);
 
-  // Twinkling pixel sparkles
-  const sp = Math.round(Math.sin(safeT * 6.0) * 2);
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(x - 9, sy - 8 + sp, 2, 2);
-  ctx.fillRect(x + 7, sy - 7 - sp, 2, 2);
+    // Twinkling pixel sparkles
+    const sp = Math.round(Math.sin(safeT * 6.0) * 2);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(x - 9, sy - 8 + sp, 2, 2);
+    ctx.fillRect(x + 7, sy - 7 - sp, 2, 2);
 
-  if (hovered) {
-    ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
-    const text = `拾取 · ${label}`;
-    const tw = Math.ceil(ctx.measureText(text).width) + 10;
-    const bx = Math.max(4, Math.min(636 - tw, Math.round(x - tw / 2)));
-    const by = Math.max(4, sy - 22);
-    const bh = 14;
-    ctx.fillStyle = 'rgba(12, 22, 38, 0.92)';
-    ctx.fillRect(bx, by, tw, bh);
-    ctx.fillStyle = '#67e8f9';
-    ctx.fillRect(bx, by, tw, 1);
-    ctx.fillRect(bx, by + bh - 1, tw, 1);
-    ctx.fillRect(bx, by, 1, bh);
-    ctx.fillRect(bx + tw - 1, by, 1, bh);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, bx + tw / 2, by + 7);
+    if (hovered) {
+      ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+      const text = `拾取 · ${label}`;
+      const tw = Math.ceil(ctx.measureText(text).width) + 10;
+      const bx = Math.max(4, Math.min(636 - tw, Math.round(x - tw / 2)));
+      const by = Math.max(4, sy - 22);
+      const bh = 14;
+      ctx.fillStyle = 'rgba(12, 22, 38, 0.92)';
+      ctx.fillRect(bx, by, tw, bh);
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(bx, by, tw, 1);
+      ctx.fillRect(bx, by + bh - 1, tw, 1);
+      ctx.fillRect(bx, by, 1, bh);
+      ctx.fillRect(bx + tw - 1, by, 1, bh);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + tw / 2, by + 7);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 export const WORLD_LORE_EGGS: readonly WorldLoreEggDef[] = [
@@ -422,6 +425,13 @@ function createDefaultWorldLoreState(): WorldLoreSaveState {
   };
 }
 
+function cloneWorldLoreState(state: WorldLoreSaveState): WorldLoreSaveState {
+  return {
+    ...state,
+    collectedIds: [...state.collectedIds],
+  };
+}
+
 let cachedWorldLoreRaw: string | null | undefined = undefined;
 let cachedWorldLoreState: WorldLoreSaveState | null = null;
 let worldLoreStateRevision = 0;
@@ -432,7 +442,7 @@ const zoneLorePickupsCache = new Map<
 let worldLoreListenersBound = false;
 
 export function invalidateWorldLoreCache(): void {
-  cachedWorldLoreRaw = null;
+  cachedWorldLoreRaw = undefined;
   cachedWorldLoreState = null;
   worldLoreStateRevision += 1;
   zoneLorePickupsCache.clear();
@@ -459,7 +469,7 @@ function saveWorldLoreState(state: WorldLoreSaveState): boolean {
     window.localStorage.setItem(WORLD_LORE_STORAGE_KEY, serialized);
     invalidateWorldLoreCache();
     cachedWorldLoreRaw = serialized;
-    cachedWorldLoreState = state;
+    cachedWorldLoreState = cloneWorldLoreState(state);
     return true;
   } catch {
     // Ignore storage quota or private-mode access errors gracefully.
@@ -473,24 +483,24 @@ export function loadWorldLoreState(): WorldLoreSaveState {
       return createDefaultWorldLoreState();
     }
     ensureWorldLoreCacheListeners();
-    if (cachedWorldLoreState !== null) {
-      return cachedWorldLoreState;
-    }
     const raw = window.localStorage.getItem(WORLD_LORE_STORAGE_KEY);
+    if (cachedWorldLoreState !== null && raw === cachedWorldLoreRaw) {
+      return cloneWorldLoreState(cachedWorldLoreState);
+    }
     worldLoreStateRevision += 1;
     zoneLorePickupsCache.clear();
     if (!raw) {
       const def = createDefaultWorldLoreState();
       cachedWorldLoreRaw = raw;
       cachedWorldLoreState = def;
-      return def;
+      return cloneWorldLoreState(def);
     }
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       const def = createDefaultWorldLoreState();
       cachedWorldLoreRaw = raw;
       cachedWorldLoreState = def;
-      return def;
+      return cloneWorldLoreState(def);
     }
     const rawIds = Array.isArray(parsed.collectedIds) ? parsed.collectedIds : [];
     const seen = new Set<string>();
@@ -514,7 +524,7 @@ export function loadWorldLoreState(): WorldLoreSaveState {
     };
     cachedWorldLoreRaw = raw;
     cachedWorldLoreState = state;
-    return state;
+    return cloneWorldLoreState(state);
   } catch {
     return createDefaultWorldLoreState();
   }

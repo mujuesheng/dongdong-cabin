@@ -5,6 +5,11 @@ import { isAdminRequest, requireAdmin, setSessionCookie, clearSessionCookie } fr
 
 const router = Router();
 
+router.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  next();
+});
+
 const RATE_LIMIT_MAX_KEYS = 10_000;
 const RATE_LIMIT_PRUNE_INTERVAL_MS = 60 * 1000;
 
@@ -74,7 +79,12 @@ const changePasswordLimiter = createLoginRateLimiter({
 const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 function isLoopbackRequest(req) {
-  if (!req.app.get('trust proxy') && req.headers['x-forwarded-for'] !== undefined) {
+  if (
+    !req.app.get('trust proxy') &&
+    (req.headers['x-forwarded-for'] !== undefined ||
+      req.headers.forwarded !== undefined ||
+      req.headers['x-real-ip'] !== undefined)
+  ) {
     return false;
   }
   const ip = req.ip || req.socket?.remoteAddress || '';
@@ -82,7 +92,6 @@ function isLoopbackRequest(req) {
 }
 
 router.get('/me', (req, res) => {
-  res.setHeader('Cache-Control', 'private, no-store');
   const authenticated = isAdminRequest(req);
   const canExposeDefaultFlag = authenticated || isLoopbackRequest(req);
   res.json({

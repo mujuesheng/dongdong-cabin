@@ -363,13 +363,20 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
  * Removes the saved mural from `localStorage` and clears the in-memory cache.
  */
 export function clearCustomMural(): void {
-  cacheInitialized = true;
-  cachedMural = null;
-
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    cacheInitialized = true;
+    cachedMural = null;
+    return;
+  }
   try {
     window.localStorage.removeItem(MURAL_STORAGE_KEY);
-    window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+    cacheInitialized = true;
+    cachedMural = null;
+    try {
+      window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+    } catch {
+      // Ignore post-clear event dispatch errors
+    }
   } catch {
     // Ignore restricted storage
   }

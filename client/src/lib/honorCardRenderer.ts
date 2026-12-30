@@ -780,66 +780,74 @@ function drawAvatarIdentityPanel(ctx: CanvasRenderingContext2D, snap: HonorCardS
   drawPixelFrame(ctx, sx, sy, sw, sh, '#120e24', '#090612', '#fbbf24', '#451a03');
 
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(sx + 4, sy + 4, sw - 8, sh - 8);
-  ctx.clip();
-  ctx.imageSmoothingEnabled = false;
-
-  // Starry twilight window inside stage
-  fillPx(ctx, sx + 4, sy + 4, sw - 8, 108, '#171232');
-  fillPx(ctx, sx + 4, sy + 64, sw - 8, 48, '#231b46');
-  // Pixel crescent moon in stage top-right
-  fillPx(ctx, sx + sw - 36, sy + 16, 12, 12, '#fef08a');
-  fillPx(ctx, sx + sw - 32, sy + 14, 10, 10, '#171232');
-  // Stage mini stars
-  drawStarGlint(ctx, sx + 22, sy + 20, 2, '#fef08a');
-  drawStarGlint(ctx, sx + 74, sy + 16, 1, '#bae6fd');
-  drawStarGlint(ctx, sx + 140, sy + 26, 2, '#f5d0fe');
-  drawStarGlint(ctx, sx + 44, sy + 46, 1, '#ffffff');
-  drawStarGlint(ctx, sx + 172, sy + 48, 1, '#fde68a');
-
-  // Warm cabin wooden floorboards at bottom of stage
-  const floorY = sy + 112;
-  fillPx(ctx, sx + 4, floorY, sw - 8, 4, '#92400e');
-  fillPx(ctx, sx + 4, floorY + 4, sw - 8, 38, '#5c2d12');
-  for (let fy = floorY + 12; fy < sy + sh - 4; fy += 10) {
-    fillPx(ctx, sx + 4, fy, sw - 8, 2, '#3d1c0a');
-  }
-  for (let fx = sx + 28; fx < sx + sw - 8; fx += 38) {
-    fillPx(ctx, fx, floorY + 4, 2, 38, '#3d1c0a');
-  }
-
-  // Cozy pixel rug under character
-  fillPx(ctx, sx + 30, floorY + 14, sw - 60, 18, '#7c2d12');
-  fillPx(ctx, sx + 34, floorY + 16, sw - 68, 14, '#b45309');
-  fillPx(ctx, sx + 38, floorY + 18, sw - 76, 10, '#d97706');
-
-  // Render live player sprite at exact 2x integer scale via drawWorldCharacter
-  ctx.save();
-  ctx.translate(Math.round(sx + 84), Math.round(floorY + 24));
-  ctx.scale(2, 2);
-  ctx.imageSmoothingEnabled = false;
   try {
-    drawWorldCharacter(ctx, 0, 0, snap.character, 'right', false, 0, false);
-  } catch {
-    // Fallback minimal pixel silhouette if sprite draw ever errors
-    fillPx(ctx, -8, -28, 16, 28, '#f59e0b');
-  }
-  ctx.restore();
+    ctx.beginPath();
+    ctx.rect(sx + 4, sy + 4, sw - 8, sh - 8);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
 
-  // Render companion pet at exact 2x integer scale via drawWorldPet
-  ctx.save();
-  ctx.translate(Math.round(sx + 168), Math.round(floorY + 26));
-  ctx.scale(2, 2);
-  ctx.imageSmoothingEnabled = false;
-  try {
-    drawWorldPet(ctx, 0, 0, snap.pet, 'left', 'idle', 0);
-  } catch {
-    fillPx(ctx, -6, -14, 12, 14, '#fde047');
-  }
-  ctx.restore();
+    // Starry twilight window inside stage
+    fillPx(ctx, sx + 4, sy + 4, sw - 8, 108, '#171232');
+    fillPx(ctx, sx + 4, sy + 64, sw - 8, 48, '#231b46');
+    // Pixel crescent moon in stage top-right
+    fillPx(ctx, sx + sw - 36, sy + 16, 12, 12, '#fef08a');
+    fillPx(ctx, sx + sw - 32, sy + 14, 10, 10, '#171232');
+    // Stage mini stars
+    drawStarGlint(ctx, sx + 22, sy + 20, 2, '#fef08a');
+    drawStarGlint(ctx, sx + 74, sy + 16, 1, '#bae6fd');
+    drawStarGlint(ctx, sx + 140, sy + 26, 2, '#f5d0fe');
+    drawStarGlint(ctx, sx + 44, sy + 46, 1, '#ffffff');
+    drawStarGlint(ctx, sx + 172, sy + 48, 1, '#fde68a');
 
-  ctx.restore();
+    // Warm cabin wooden floorboards at bottom of stage
+    const floorY = sy + 112;
+    fillPx(ctx, sx + 4, floorY, sw - 8, 4, '#92400e');
+    fillPx(ctx, sx + 4, floorY + 4, sw - 8, 38, '#5c2d12');
+    for (let fy = floorY + 12; fy < sy + sh - 4; fy += 10) {
+      fillPx(ctx, sx + 4, fy, sw - 8, 2, '#3d1c0a');
+    }
+    for (let fx = sx + 28; fx < sx + sw - 8; fx += 38) {
+      fillPx(ctx, fx, floorY + 4, 2, 38, '#3d1c0a');
+    }
+
+    // Cozy pixel rug under character
+    fillPx(ctx, sx + 30, floorY + 14, sw - 60, 18, '#7c2d12');
+    fillPx(ctx, sx + 34, floorY + 16, sw - 68, 14, '#b45309');
+    fillPx(ctx, sx + 38, floorY + 18, sw - 76, 10, '#d97706');
+
+    // Render live player sprite at exact 2x integer scale via drawWorldCharacter
+    ctx.save();
+    try {
+      ctx.translate(Math.round(sx + 84), Math.round(floorY + 24));
+      ctx.scale(2, 2);
+      ctx.imageSmoothingEnabled = false;
+      try {
+        drawWorldCharacter(ctx, 0, 0, snap.character, 'right', false, 0, false);
+      } catch {
+        // Fallback minimal pixel silhouette if sprite draw ever errors
+        fillPx(ctx, -8, -28, 16, 28, '#f59e0b');
+      }
+    } finally {
+      ctx.restore();
+    }
+
+    // Render companion pet at exact 2x integer scale via drawWorldPet
+    ctx.save();
+    try {
+      ctx.translate(Math.round(sx + 168), Math.round(floorY + 26));
+      ctx.scale(2, 2);
+      ctx.imageSmoothingEnabled = false;
+      try {
+        drawWorldPet(ctx, 0, 0, snap.pet, 'left', 'idle', 0);
+      } catch {
+        fillPx(ctx, -6, -14, 12, 14, '#fde047');
+      }
+    } finally {
+      ctx.restore();
+    }
+  } finally {
+    ctx.restore();
+  }
 
   // Player Name
   const nameFont = '900 20px "Microsoft YaHei", "PingFang SC", monospace';

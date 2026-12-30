@@ -206,6 +206,21 @@ function createDefaultState(): MainStorySaveState {
   };
 }
 
+function cloneMainStoryState(state: MainStorySaveState): MainStorySaveState {
+  return {
+    ...state,
+    completedNodeIds: [...state.completedNodeIds],
+    rewardedNodeIds: [...state.rewardedNodeIds],
+    choices: { ...state.choices },
+    metCharacterIds: [...state.metCharacterIds],
+    storyFlags: [...state.storyFlags],
+    unlockedEndings: [...state.unlockedEndings],
+    collectedCaseClues: state.collectedCaseClues.map((clue) => ({ ...clue })),
+    stance: { ...state.stance },
+    characterTrust: { ...state.characterTrust },
+  };
+}
+
 let cachedStoryRaw: string | null | undefined = undefined;
 let cachedStoryState: MainStorySaveState | null = null;
 let mainStoryCacheListenersBound = false;
@@ -222,7 +237,7 @@ function invalidateActiveStorySpotCache(): void {
 }
 
 export function invalidateMainStoryCache(): void {
-  cachedStoryRaw = null;
+  cachedStoryRaw = undefined;
   cachedStoryState = null;
   activeStorySpotCache.clear();
 }
@@ -253,23 +268,23 @@ export function loadMainStoryState(): MainStorySaveState {
       return createDefaultState();
     }
     ensureMainStoryCacheListeners();
-    if (cachedStoryState !== null) {
-      return cachedStoryState;
-    }
     const raw = window.localStorage.getItem(MAIN_STORY_STORAGE_KEY);
+    if (cachedStoryState !== null && raw === cachedStoryRaw) {
+      return cloneMainStoryState(cachedStoryState);
+    }
     activeStorySpotCache.clear();
     if (!raw) {
       const def = createDefaultState();
       cachedStoryRaw = raw;
       cachedStoryState = def;
-      return def;
+      return cloneMainStoryState(def);
     }
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       const def = createDefaultState();
       cachedStoryRaw = raw;
       cachedStoryState = def;
-      return def;
+      return cloneMainStoryState(def);
     }
 
     // Graceful migration from legacy v1 schema if present
@@ -301,7 +316,7 @@ export function loadMainStoryState(): MainStorySaveState {
       };
       cachedStoryRaw = raw;
       cachedStoryState = migrated;
-      return migrated;
+      return cloneMainStoryState(migrated);
     }
 
     const completedNodeIds = Array.isArray(parsed.completedNodeIds)
@@ -473,7 +488,7 @@ export function loadMainStoryState(): MainStorySaveState {
     };
     cachedStoryRaw = raw;
     cachedStoryState = state;
-    return state;
+    return cloneMainStoryState(state);
   } catch {
     return createDefaultState();
   }
@@ -486,10 +501,12 @@ function saveMainStoryState(next: MainStorySaveState): boolean {
       window.localStorage.setItem(MAIN_STORY_STORAGE_KEY, serialized);
       invalidateMainStoryCache();
       cachedStoryRaw = serialized;
-      cachedStoryState = next;
+      cachedStoryState = cloneMainStoryState(next);
       suppressSelfStoryInvalidate = true;
       try {
-        window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: next }));
+        window.dispatchEvent(
+          new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: cloneMainStoryState(next) }),
+        );
       } catch {
         // Ignore post-write event dispatch errors
       } finally {
@@ -1353,63 +1370,66 @@ export function drawCanvasStorySpot(
   const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
 
   ctx.save();
-  // Pulsing golden/sky ground magic circle
-  ctx.fillStyle = gateReady
-    ? `rgba(250, 204, 21, ${(hovered ? 0.36 : 0.16 + pulse * 0.14).toFixed(2)})`
-    : `rgba(56, 189, 248, ${(hovered ? 0.34 : 0.14 + pulse * 0.12).toFixed(2)})`;
-  ctx.beginPath();
-  ctx.ellipse(x, y, hovered ? 22 : 18 + pulse * 2, hovered ? 9 : 7 + pulse, 0, 0, Math.PI * 2);
-  ctx.fill();
+  try {
+    // Pulsing golden/sky ground magic circle
+    ctx.fillStyle = gateReady
+      ? `rgba(250, 204, 21, ${(hovered ? 0.36 : 0.16 + pulse * 0.14).toFixed(2)})`
+      : `rgba(56, 189, 248, ${(hovered ? 0.34 : 0.14 + pulse * 0.12).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, hovered ? 22 : 18 + pulse * 2, hovered ? 9 : 7 + pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
-  ctx.lineWidth = hovered ? 2 : 1.5;
-  ctx.beginPath();
-  ctx.ellipse(x, y, hovered ? 19 : 16, hovered ? 7.5 : 6, 0, 0, Math.PI * 2);
-  ctx.stroke();
+    ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
+    ctx.lineWidth = hovered ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y, hovered ? 19 : 16, hovered ? 7.5 : 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
 
-  // Rising vertical stardust motes
-  for (let i = 0; i < 3; i++) {
-    const phase = (tSec * 0.8 + i * 0.33) % 1;
-    const mx = x + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
-    const my = Math.round(y - phase * 26);
-    ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
-    ctx.fillRect(mx, my, 2, 2);
+    // Rising vertical stardust motes
+    for (let i = 0; i < 3; i++) {
+      const phase = (tSec * 0.8 + i * 0.33) % 1;
+      const mx = x + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
+      const my = Math.round(y - phase * 26);
+      ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
+      ctx.fillRect(mx, my, 2, 2);
+    }
+
+    // Bobbing golden [!] diamond beacon floating cleanly above a standing NPC's head
+    drawCanvasQuestBeacon(ctx, x, y - 50, tSec, gateReady);
+
+    // Crisp 1-line floating label pill above the beacon (clamped within 640px canvas or visible viewport)
+    ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
+    const tagText = gateReady ? `主线 · ${label}` : `主线前置 · ${label}`;
+    const tw = Math.ceil(measureStorySpotTextWidth(ctx, tagText)) + 12;
+    const anchorVisible = Boolean(
+      visClamp && x >= visClamp.minX - 18 && x <= visClamp.maxX + 18,
+    );
+    const minBx =
+      anchorVisible && visClamp ? Math.max(4, Math.ceil(visClamp.minX + 4)) : 4;
+    const maxBx =
+      anchorVisible && visClamp
+        ? Math.min(636 - tw, Math.floor(visClamp.maxX - tw - 4))
+        : 636 - tw;
+    const bx =
+      minBx <= maxBx
+        ? Math.max(minBx, Math.min(maxBx, Math.round(x - tw / 2)))
+        : Math.max(4, Math.min(636 - tw, Math.round((minBx + maxBx) / 2)));
+    const by = Math.max(4, y - 72);
+    const bh = 15;
+    ctx.fillStyle = hovered ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 14, 7, 0.86)';
+    ctx.fillRect(bx, by, tw, bh);
+    ctx.fillStyle = gateReady ? '#facc15' : '#38bdf8';
+    ctx.fillRect(bx, by, tw, 1);
+    ctx.fillRect(bx, by + bh - 1, tw, 1);
+    ctx.fillRect(bx, by, 1, bh);
+    ctx.fillRect(bx + tw - 1, by, 1, bh);
+    ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagText, bx + tw / 2, by + 7.5);
+  } finally {
+    ctx.restore();
   }
-
-  // Bobbing golden [!] diamond beacon floating cleanly above a standing NPC's head
-  drawCanvasQuestBeacon(ctx, x, y - 50, tSec, gateReady);
-
-  // Crisp 1-line floating label pill above the beacon (clamped within 640px canvas or visible viewport)
-  ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
-  const tagText = gateReady ? `主线 · ${label}` : `主线前置 · ${label}`;
-  const tw = Math.ceil(measureStorySpotTextWidth(ctx, tagText)) + 12;
-  const anchorVisible = Boolean(
-    visClamp && x >= visClamp.minX - 18 && x <= visClamp.maxX + 18,
-  );
-  const minBx =
-    anchorVisible && visClamp ? Math.max(4, Math.ceil(visClamp.minX + 4)) : 4;
-  const maxBx =
-    anchorVisible && visClamp
-      ? Math.min(636 - tw, Math.floor(visClamp.maxX - tw - 4))
-      : 636 - tw;
-  const bx =
-    minBx <= maxBx
-      ? Math.max(minBx, Math.min(maxBx, Math.round(x - tw / 2)))
-      : Math.max(4, Math.min(636 - tw, Math.round((minBx + maxBx) / 2)));
-  const by = Math.max(4, y - 72);
-  const bh = 15;
-  ctx.fillStyle = hovered ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 14, 7, 0.86)';
-  ctx.fillRect(bx, by, tw, bh);
-  ctx.fillStyle = gateReady ? '#facc15' : '#38bdf8';
-  ctx.fillRect(bx, by, tw, 1);
-  ctx.fillRect(bx, by + bh - 1, tw, 1);
-  ctx.fillRect(bx, by, 1, bh);
-  ctx.fillRect(bx + tw - 1, by, 1, bh);
-  ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(tagText, bx + tw / 2, by + 7.5);
-  ctx.restore();
 }
 
 export function triggerMainStoryWayfindZone(targetZone: WorldZone): void {
@@ -1484,40 +1504,43 @@ export function drawCanvasQuestBeacon(
   const y = Math.round(topY + bob);
 
   ctx.save();
-  // Soft golden aura halo
-  ctx.fillStyle = gateReady ? 'rgba(250, 204, 21, 0.30)' : 'rgba(56, 189, 248, 0.28)';
-  ctx.fillRect(x - 8, y - 8, 16, 16);
+  try {
+    // Soft golden aura halo
+    ctx.fillStyle = gateReady ? 'rgba(250, 204, 21, 0.30)' : 'rgba(56, 189, 248, 0.28)';
+    ctx.fillRect(x - 8, y - 8, 16, 16);
 
-  // Dark pixel diamond border
-  const borderColor = '#2a170b';
-  const fillColor = gateReady ? '#facc15' : '#38bdf8';
-  const hiColor = gateReady ? '#fef9c3' : '#e0f2fe';
+    // Dark pixel diamond border
+    const borderColor = '#2a170b';
+    const fillColor = gateReady ? '#facc15' : '#38bdf8';
+    const hiColor = gateReady ? '#fef9c3' : '#e0f2fe';
 
-  ctx.fillStyle = borderColor;
-  ctx.fillRect(x - 6, y - 6, 12, 12);
-  ctx.fillRect(x - 4, y - 8, 8, 16);
-  ctx.fillRect(x - 8, y - 4, 16, 8);
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(x - 6, y - 6, 12, 12);
+    ctx.fillRect(x - 4, y - 8, 8, 16);
+    ctx.fillRect(x - 8, y - 4, 16, 8);
 
-  // Inner golden jewel fill
-  ctx.fillStyle = fillColor;
-  ctx.fillRect(x - 5, y - 5, 10, 10);
-  ctx.fillRect(x - 3, y - 7, 6, 14);
-  ctx.fillRect(x - 7, y - 3, 14, 6);
+    // Inner golden jewel fill
+    ctx.fillStyle = fillColor;
+    ctx.fillRect(x - 5, y - 5, 10, 10);
+    ctx.fillRect(x - 3, y - 7, 6, 14);
+    ctx.fillRect(x - 7, y - 3, 14, 6);
 
-  // Top pixel specular highlight
-  ctx.fillStyle = hiColor;
-  ctx.fillRect(x - 3, y - 6, 6, 2);
+    // Top pixel specular highlight
+    ctx.fillStyle = hiColor;
+    ctx.fillRect(x - 3, y - 6, 6, 2);
 
-  // Crisp pixel exclamation mark `!`
-  ctx.fillStyle = '#2a170b';
-  ctx.fillRect(x - 1, y - 4, 2, 5);
-  ctx.fillRect(x - 1, y + 2, 2, 2);
+    // Crisp pixel exclamation mark `!`
+    ctx.fillStyle = '#2a170b';
+    ctx.fillRect(x - 1, y - 4, 2, 5);
+    ctx.fillRect(x - 1, y + 2, 2, 2);
 
-  // Downward pointer notch
-  ctx.fillStyle = borderColor;
-  ctx.fillRect(x - 2, y + 8, 4, 2);
-  ctx.fillRect(x - 1, y + 10, 2, 1);
-  ctx.restore();
+    // Downward pointer notch
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(x - 2, y + 8, 4, 2);
+    ctx.fillRect(x - 1, y + 10, 2, 1);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------

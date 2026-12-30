@@ -134,7 +134,10 @@ function sanitizePlayedCounts(raw: unknown): Record<string, number> {
     if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
     if (!CANONICAL_ARCADE_ID_SET.has(k)) continue;
     if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
-      result[k] = Math.floor(v);
+      const floored = Math.min(999_999_999, Math.floor(v));
+      if (floored > 0) {
+        result[k] = floored;
+      }
     }
   }
   return result;
@@ -324,7 +327,7 @@ export function recordArcadeGameLaunch(
   const nextState: ArcadeMetaState = {
     playedCounts: {
       ...state.playedCounts,
-      [safeId]: prevCount + 1,
+      [safeId]: Math.min(999_999_999, prevCount + 1),
     },
     dailyChallenge: {
       date: activeDate,
@@ -444,7 +447,7 @@ export function getArcadeHubSummary(
       : 0;
     if (count > 0) {
       playedGames += 1;
-      totalLaunches += count;
+      totalLaunches = Math.min(Number.MAX_SAFE_INTEGER, totalLaunches + count);
     }
     totalStars += getArcadeMasteryTier(count).stars;
   }
@@ -512,7 +515,7 @@ export function computeArcadeCareerStats(
     }
     if (count > 0) {
       playedCount += 1;
-      totalPlays += count;
+      totalPlays = Math.min(Number.MAX_SAFE_INTEGER, totalPlays + count);
       if (count > favoritePlays) {
         favoritePlays = count;
         favoriteGameId = id;

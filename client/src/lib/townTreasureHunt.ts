@@ -271,6 +271,7 @@ export function attemptTreasureUnlock(
   }
 
   const isCorrect =
+    Array.isArray(sequence) &&
     sequence.length === TREASURE_LOCK_SEQUENCE.length &&
     TREASURE_LOCK_SEQUENCE.every((expected, idx) => sequence[idx] === expected);
 

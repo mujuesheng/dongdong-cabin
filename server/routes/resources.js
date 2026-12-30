@@ -34,6 +34,9 @@ const upload = multer({
   limits: {
     fileSize: 100 * 1024 * 1024, // 100 MB per file
     files: 20,
+    fields: 50,
+    parts: 70,
+    fieldSize: 64 * 1024,
   },
 });
 
@@ -42,11 +45,61 @@ const MAX_QUERY_LEN = 200;
 const MAX_LIST_LIMIT = 500;
 const MAX_RESOURCE_TITLE_LEN = 200;
 const MAX_RESOURCE_DESC_LEN = 2000;
+const MAX_ORIGINAL_NAME_LEN = 255;
+const UPLOAD_TEXT_FIELDS = [
+  'title',
+  'description',
+  'category_id',
+  'note_id',
+  'is_public',
+  'is_inline_asset',
+];
 
 function normalizeQueryParam(raw, fallback = '') {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === undefined || value === null) return fallback;
-  return String(value);
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return fallback;
+}
+
+function isExplicitBooleanInput(raw) {
+  if (typeof raw === 'boolean') return true;
+  if (typeof raw === 'number') return raw === 0 || raw === 1;
+  if (typeof raw === 'string') {
+    const normalized = raw.trim().toLowerCase();
+    return (
+      normalized === 'true' ||
+      normalized === 'false' ||
+      normalized === '1' ||
+      normalized === '0'
+    );
+  }
+  return false;
+}
+
+function sanitizeOriginalFilename(rawName) {
+  const fixed = fixUploadedFilename(rawName);
+  const baseName = path.basename(String(fixed || '').replace(/\\/g, '/')).trim();
+  if (!baseName || baseName === '.' || baseName === '..') {
+    return '未命名文件';
+  }
+  const chars = Array.from(baseName);
+  if (chars.length <= MAX_ORIGINAL_NAME_LEN) {
+    return baseName;
+  }
+  const ext = getSafeExtension(baseName);
+  if (ext) {
+    const extChars = Array.from(ext);
+    const stem = baseName.slice(0, -ext.length);
+    const stemMax = Math.max(1, MAX_ORIGINAL_NAME_LEN - extChars.length);
+    const trimmed = `${Array.from(stem).slice(0, stemMax).join('').trim()}${ext}`.trim();
+    if (trimmed && trimmed !== '.' && trimmed !== '..') {
+      return trimmed;
+    }
+  }
+  const truncated = chars.slice(0, MAX_ORIGINAL_NAME_LEN).join('').trim();
+  return truncated && truncated !== '.' && truncated !== '..' ? truncated : '未命名文件';
 }
 
 function sanitizeMimeType(raw) {
@@ -194,6 +247,10 @@ function resolveSafeUploadPath(storedName) {
   try {
     const realUploadsDir = fs.realpathSync(UPLOADS_DIR);
     const candidate = path.join(realUploadsDir, storedName);
+    const lst = fs.lstatSync(candidate);
+    if (!lst.isFile()) {
+      return null;
+    }
     const realPath = fs.realpathSync(candidate);
     const rel = path.relative(realUploadsDir, realPath);
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
@@ -251,7 +308,7 @@ function cleanupUploadedFiles(files) {
 const uploadFiles = upload.array('files', 20);
 
 const BUSBOY_CLIENT_ERROR_RE =
-  /^(?:Malformed part header|Unexpected end of form|Multipart: Boundary not found|Missing Content-Type|Unsupported content type)/i;
+  /^(?:Malformed part header|Unexpected end of form|Unexpected end of multipart data|Multipart: Boundary not found|Missing Content-Type|Unsupported content type)/i;
 
 function handleResourceUpload(req, res, next) {
   uploadFiles(req, res, (err) => {
@@ -259,6 +316,12 @@ function handleResourceUpload(req, res, next) {
       cleanupUploadedFiles(req.files);
       if (req.file) {
         cleanupUploadedFiles([req.file]);
+      }
+      if (req.aborted || err?.message === 'Request aborted') {
+        if (!res.headersSent && !res.writableEnded && !res.destroyed) {
+          res.status(400).end();
+        }
+        return;
       }
       if (
         err.name !== 'MulterError' &&
@@ -279,10 +342,12 @@ function normalizeFileType(fileType) {
   return fileType || 'other';
 }
 
-function formatResource(row) {
+function formatResource(row, { includeStoredName = false } = {}) {
   if (!row) return null;
+  const { stored_name, ...publicFields } = row;
   return {
-    ...row,
+    ...publicFields,
+    ...(includeStoredName ? { stored_name } : {}),
     file_type: normalizeFileType(row.file_type),
     is_public: Boolean(row.is_public),
     is_inline_asset: Boolean(row.is_inline_asset),
@@ -414,7 +479,7 @@ router.get('/', (req, res) => {
     `)
     .all(...params, limit, offset);
 
-  res.json(rows.map(formatResource));
+  res.json(rows.map((row) => formatResource(row)));
 });
 
 router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
@@ -424,11 +489,24 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
   }
 
   const body = req.body || {};
+  for (const field of UPLOAD_TEXT_FIELDS) {
+    const val = body[field];
+    if (
+      val !== undefined &&
+      typeof val !== 'string' &&
+      typeof val !== 'number' &&
+      typeof val !== 'boolean'
+    ) {
+      cleanupUploadedFiles(files);
+      return res.status(400).json({ error: `无效的上传参数：${field}` });
+    }
+  }
+
   const title = normalizeQueryParam(body.title, '');
   const description = normalizeQueryParam(body.description, '');
   const category_id = normalizeQueryParam(body.category_id, '');
   const note_id = normalizeQueryParam(body.note_id, '');
-  const is_public = normalizeQueryParam(body.is_public, 'true');
+  const is_public = normalizeQueryParam(body.is_public, '');
   const is_inline_asset = normalizeQueryParam(body.is_inline_asset, 'false');
 
   if (title.trim().length > MAX_RESOURCE_TITLE_LEN) {
@@ -449,8 +527,8 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
 
   const parsedCategoryId = categoryParsed.value;
   const parsedNoteId = noteParsed.value;
-  const parsedPublic = parseBooleanFlag(is_public, true) ? 1 : 0;
   const parsedInline = parseBooleanFlag(is_inline_asset, false) ? 1 : 0;
+  const parsedPublic = parseBooleanFlag(is_public, !parsedInline) ? 1 : 0;
 
   const insertStmt = db.prepare(`
     INSERT INTO resources (
@@ -468,8 +546,6 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
       if (noteRow && !noteRow.is_published) {
         effectivePublic = 0;
       }
-    } else if (parsedInline && body.is_public === undefined) {
-      effectivePublic = 0;
     }
 
     const selectStmt = db.prepare(`
@@ -480,15 +556,16 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
       WHERE r.id = ?
     `);
     for (const file of files) {
-      const originalName = fixUploadedFilename(file.originalname);
+      const originalName = sanitizeOriginalFilename(file.originalname);
       const ext = getSafeExtension(originalName);
       const safeMime = reconcileUploadedMime(ext, file.mimetype);
       const fileType = classifyFile(ext, safeMime);
-      const displayTitle = (
+      const rawTitle =
         files.length === 1 && title.trim()
           ? title.trim()
-          : originalName.replace(/\.[^/.]+$/, '') || originalName
-      ).slice(0, MAX_RESOURCE_TITLE_LEN);
+          : originalName.replace(/\.[^/.]+$/, '').trim() || originalName;
+      const displayTitle =
+        Array.from(rawTitle).slice(0, MAX_RESOURCE_TITLE_LEN).join('').trim() || '未命名文件';
 
       const result = insertStmt.run(
         displayTitle,
@@ -506,7 +583,7 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
       );
 
       const row = selectStmt.get(result.lastInsertRowid);
-      created.push(formatResource(row));
+      created.push(formatResource(row, { includeStoredName: true }));
     }
     db.exec('COMMIT');
   } catch (err) {
@@ -545,7 +622,10 @@ router.put('/:id', requireAdmin, (req, res) => {
     const description = body.description ?? existing.description ?? '';
     const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
     const note_id = body.note_id !== undefined ? body.note_id : existing.note_id;
-    const is_public = parseBooleanFlag(body.is_public, Boolean(existing.is_public));
+    const hasExplicitIsPublic = isExplicitBooleanInput(body.is_public);
+    const is_public = hasExplicitIsPublic
+      ? parseBooleanFlag(body.is_public, Boolean(existing.is_public))
+      : Boolean(existing.is_public);
 
     if (typeof title !== 'string' || !title.trim()) {
       db.exec('ROLLBACK');
@@ -573,7 +653,7 @@ router.put('/:id', requireAdmin, (req, res) => {
 
     let nextPublic = is_public ? 1 : 0;
     if (
-      body.is_public === undefined &&
+      !hasExplicitIsPublic &&
       existing.note_id !== null &&
       noteParsed.value !== existing.note_id
     ) {
@@ -689,10 +769,16 @@ function createSendFileCallback(res, next) {
     if (!err) return;
     if (BENIGN_SENDFILE_ABORT_CODES.has(err.code)) return;
     if (!res.headersSent) {
+      const hadNoStore = String(res.getHeader('Cache-Control') || '')
+        .toLowerCase()
+        .includes('no-store');
       res.removeHeader('Content-Disposition');
       res.removeHeader('Content-Type');
       res.removeHeader('Cache-Control');
       res.removeHeader('Content-Security-Policy');
+      if (hadNoStore) {
+        res.setHeader('Cache-Control', 'private, no-store');
+      }
       if (err.code === 'ENOENT' || err.status === 404 || err.statusCode === 404) {
         res.status(404).json({ error: '磁盘上未找到该文件' });
         return;

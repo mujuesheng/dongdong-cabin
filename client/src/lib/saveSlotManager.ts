@@ -871,7 +871,7 @@ export function duplicateSaveSlot(
   const activeSlot = getActiveSlotId();
 
   if (fromSlot === activeSlot && hasMeaningfulLegacySaveData(collectLiveDongdongData())) {
-    const snap = saveActiveSlotSnapshot();
+    const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
     if (!snap || snap.persisted === false) {
       return null;
     }
