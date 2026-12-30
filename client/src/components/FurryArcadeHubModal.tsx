@@ -501,10 +501,12 @@ const VALID_MINI_GAMES = new Set<Exclude<ActiveMiniGame, null>>([
 ]);
 
 function readArcadeBestChip(id: PixelArcadeIconId): string | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+  if (typeof window === 'undefined') return null;
   try {
+    const storage = window.localStorage;
+    if (!storage) return null;
     const readJson = (key: string): unknown => {
-      const raw = window.localStorage.getItem(key);
+      const raw = storage.getItem(key);
       return raw ? JSON.parse(raw) : null;
     };
     const pickNum = (val: unknown, keys: string[]): number => {

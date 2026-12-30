@@ -1,5 +1,6 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
+import { resolvePublicAssetUrl } from './publicAssetUrl';
 
 /**
  * Unified HD Pixel-Art Scene Backdrop Engine (`1280×720` native 16:9 WebP).
@@ -454,7 +455,7 @@ function createCachedSceneEntry(id: HdSceneId, retries: number): CachedSceneImg 
     entry.retryAfterMs = nowSceneMs() + HD_SCENE_RETRY_BASE_MS * Math.pow(2, retries);
   };
   const retrySuffix = retries > 0 ? `&retry=${retries}` : '';
-  img.src = `./scenes/hd/${id}.webp?v=${HD_SCENE_VER}${retrySuffix}`;
+  img.src = resolvePublicAssetUrl(`scenes/hd/${id}.webp?v=${HD_SCENE_VER}${retrySuffix}`);
   return entry;
 }
 
@@ -907,5 +908,5 @@ export function drawHdInstanceBackdrop(
 /** Returns relative URL for an HD UI/mystery backdrop image if ready, else null */
 export function getHdSceneUrl(id: HdSceneId): string | null {
   if (!READY_HD_SCENES.has(id)) return null;
-  return `./scenes/hd/${id}.webp?v=${HD_SCENE_VER}`;
+  return resolvePublicAssetUrl(`scenes/hd/${id}.webp?v=${HD_SCENE_VER}`);
 }

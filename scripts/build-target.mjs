@@ -119,6 +119,24 @@ const pureGameOutDirs = {
   'mobile-game': 'dist-mobile-game',
 };
 
+const resolveTargetOutDir = (targetName) => {
+  if (targetName === 'steam') return path.join(clientDir, 'dist-steam');
+  if (targetName === 'mobile-game') return path.join(clientDir, 'dist-mobile-game');
+  if (targetName === 'mobile-study') return path.join(clientDir, 'dist-mobile-study');
+  return path.join(clientDir, env.VITE_STATIC_MODE === 'true' ? 'dist-static' : 'dist');
+};
+
+const pruneDevOnlyDistFiles = (targetName) => {
+  const outDir = resolveTargetOutDir(targetName);
+  const sunoPromptNotesPath = path.join(outDir, 'bgm', 'SUNO_PROMPTS_24_BIOMES.md');
+  if (existsSync(sunoPromptNotesPath)) {
+    unlinkSync(sunoPromptNotesPath);
+    console.log(
+      `[build-target] Removed dev prompt notes from dist: ${path.relative(clientDir, sunoPromptNotesPath)}`
+    );
+  }
+};
+
 const rewritePureGameManifest = (targetName) => {
   const outDir = pureGameOutDirs[targetName];
   if (!outDir) return;
@@ -128,7 +146,7 @@ const rewritePureGameManifest = (targetName) => {
   manifest.name = '福瑞小镇 · Furry Town';
   manifest.short_name = '福瑞小镇';
   manifest.description =
-    '治愈系全景像素小镇漫游、29款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
+    '治愈系全景像素小镇漫游、25款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   console.log(`[build-target] Rewrote pure-game manifest: ${path.relative(clientDir, manifestPath)}`);
 };
@@ -351,11 +369,13 @@ try {
       await run(process.execPath, staticBuildArgs);
       await run(process.execPath, [tscBin, '-b']);
       await run(process.execPath, [viteBin, 'build']);
+      pruneDevOnlyDistFiles(target);
     } else {
       // Ensure stale mobile-study/github/web static-data or uploads never leak into steam/mobile-game
       await run(process.execPath, [staticDataScript, '--clean']);
       await run(process.execPath, [tscBin, '-b']);
       await run(process.execPath, [viteBin, 'build']);
+      pruneDevOnlyDistFiles(target);
       rewritePureGameManifest(target);
     }
   } catch (err) {

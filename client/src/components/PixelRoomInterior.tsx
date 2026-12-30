@@ -1142,9 +1142,30 @@ export function PixelRoomInterior({
     dongdongFollowMemRef.current.curSpeed = 0;
     dongdongFollowMemRef.current.path.length = 0;
     dongdongFollowMemRef.current.repathAtMs = 0;
+    const isTitleScreenOpen = () =>
+      typeof document !== 'undefined' &&
+      document.documentElement.dataset.titleScreenOpen === 'true';
     syncPartner();
-    const timer = window.setInterval(syncPartner, 15000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => {
+      if ((typeof document !== 'undefined' && document.hidden) || isTitleScreenOpen()) {
+        return;
+      }
+      syncPartner();
+    }, 15000);
+    const onVisibilityChange = () => {
+      if (!document.hidden && !isTitleScreenOpen()) {
+        syncPartner();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      window.clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [room, skyMode, character.species]);
 
   const stateRef = useRef({
@@ -2092,6 +2113,7 @@ export function PixelRoomInterior({
       if (document.fullscreenElement) return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isTitleScreenOpen()) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       // Let any higher-level external modal (e.g. WorldMap, Pause, Settings, Kitchen) handle Escape itself
       if (hasExternalDialog()) return;
       const h = keyHandlersRef.current;

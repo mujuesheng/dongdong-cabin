@@ -17,7 +17,7 @@ function buildPureGameManifestJson(rawJson: string): string {
   manifest.name = '福瑞小镇 · Furry Town';
   manifest.short_name = '福瑞小镇';
   manifest.description =
-    '治愈系全景像素小镇漫游、29款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
+    '治愈系全景像素小镇漫游、25款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
@@ -73,7 +73,7 @@ function pureGameBrandingHtmlPlugin(): Plugin {
         .replace(/<title>[\s\S]*?<\/title>/i, '<title>福瑞小镇 · Furry Town</title>')
         .replace(
           /(<meta\b[^>]*\bname=["']description["'][^>]*\bcontent=)["'][^"']*["']/i,
-          '$1"福瑞小镇 · Furry Town — 治愈系全景像素小镇漫游、29款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。"'
+          '$1"福瑞小镇 · Furry Town — 治愈系全景像素小镇漫游、25款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。"'
         );
     },
     closeBundle() {
@@ -82,6 +82,64 @@ function pureGameBrandingHtmlPlugin(): Plugin {
       if (!existsSync(manifestOut)) return;
       const rewritten = buildPureGameManifestJson(readFileSync(manifestOut, 'utf8'));
       writeFileSync(manifestOut, rewritten, 'utf8');
+    },
+  };
+}
+
+const PURE_GAME_STUB_COMPONENTS: Readonly<Record<string, string>> = {
+  'components/FurryGaokaoAcademyModal': 'FurryGaokaoAcademyModal',
+  'components/FurryLeetCode100Modal': 'FurryLeetCode100Modal',
+  'components/FurryDemidovichModal': 'FurryDemidovichModal',
+  'components/FurryCSQuizModal': 'FurryCSQuizModal',
+  'components/PomodoroStudyModal': 'PomodoroStudyModal',
+  'components/AdminDebugModal': 'AdminDebugModal',
+  'components/AdminCheatPanel': 'AdminCheatPanel',
+  'components/Navbar': 'Navbar',
+  'pages/AdminPage': 'AdminPage',
+  'pages/HomePage': 'HomePage',
+  'pages/NoteDetailPage': 'NoteDetailPage',
+  'pages/NoteEditorPage': 'NoteEditorPage',
+  'pages/ResourcesPage': 'ResourcesPage',
+  'pages/GamesPage': 'GamesPage',
+};
+
+const PURE_GAME_STUB_PREFIX = '\0pure-game-stub:';
+
+function pureGameStripStudyAdminPlugin(): Plugin {
+  let srcDir = path.resolve(process.cwd(), 'src');
+
+  return {
+    name: 'pure-game-strip-study-admin',
+    apply: 'build',
+    enforce: 'pre',
+    configResolved(config) {
+      srcDir = path.resolve(config.root, 'src');
+    },
+    resolveId(source, importer) {
+      if (!isPureGameTarget || !importer) return null;
+      const cleanSource = source.split('?')[0];
+      if (!cleanSource.startsWith('.') && !path.isAbsolute(cleanSource)) {
+        return null;
+      }
+      const cleanImporter = importer.split('?')[0];
+      const resolvedPath = cleanSource.startsWith('.')
+        ? path.resolve(path.dirname(cleanImporter), cleanSource)
+        : path.resolve(cleanSource);
+      const rel = path
+        .relative(srcDir, resolvedPath)
+        .replace(/\\/g, '/')
+        .replace(/\.(?:tsx|ts|jsx|js)$/, '');
+      if (rel.startsWith('..') || !Object.prototype.hasOwnProperty.call(PURE_GAME_STUB_COMPONENTS, rel)) {
+        return null;
+      }
+      return `${PURE_GAME_STUB_PREFIX}${rel}`;
+    },
+    load(id) {
+      if (!isPureGameTarget || !id.startsWith(PURE_GAME_STUB_PREFIX)) return null;
+      const rel = id.slice(PURE_GAME_STUB_PREFIX.length);
+      const exportName = PURE_GAME_STUB_COMPONENTS[rel];
+      if (!exportName) return null;
+      return `export function ${exportName}() { return null; }\nexport default ${exportName};\n`;
     },
   };
 }
@@ -95,7 +153,12 @@ const outDirByTarget: Record<string, string> = {
 
 export default defineConfig({
   base: isOfflineBundle ? './' : '/',
-  plugins: [react(), tailwindcss(), pureGameBrandingHtmlPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    pureGameBrandingHtmlPlugin(),
+    ...(isPureGameTarget ? [pureGameStripStudyAdminPlugin()] : []),
+  ],
   server: {
     port: 5173,
     proxy: {

@@ -272,6 +272,7 @@ export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[];
 interface ActiveHorrorVoice {
   sources: AudioScheduledSourceNode[];
   gain: GainNode;
+  nodes?: AudioNode[];
   release?: () => void;
 }
 
@@ -523,8 +524,10 @@ class HorrorAudioEngine {
     if (this.activeTrackedVoices.size === 0) return;
     const ctx = this.ctx;
     const hasLiveCtx = Boolean(ctx && ctx.state !== 'closed');
+    const isRunning = Boolean(hasLiveCtx && ctx && ctx.state === 'running');
     const now = hasLiveCtx && ctx ? ctx.currentTime : 0;
     const safeFade = Number.isFinite(fadeSec) ? Math.max(0, fadeSec) : 0.03;
+    const immediateTeardown = !isRunning || safeFade <= 0;
     const voices = Array.from(this.activeTrackedVoices);
     this.activeTrackedVoices.clear();
     for (const voice of voices) {
@@ -533,7 +536,7 @@ class HorrorAudioEngine {
           const param = voice.gain.gain;
           const current = Math.max(0.0001, Number.isFinite(param.value) ? param.value : 0.0001);
           param.cancelScheduledValues(now);
-          if (safeFade <= 0) {
+          if (immediateTeardown) {
             param.setValueAtTime(0.0001, now);
           } else {
             param.setValueAtTime(current, now);
@@ -544,14 +547,40 @@ class HorrorAudioEngine {
         // Ignore gain fade errors
       }
       for (const src of voice.sources) {
+        if (immediateTeardown) {
+          src.onended = null;
+        }
         try {
-          if (hasLiveCtx && safeFade > 0) {
+          if (!immediateTeardown) {
             src.stop(now + safeFade + 0.005);
           } else {
             src.stop();
           }
         } catch {
           // Already stopped
+        }
+        if (immediateTeardown) {
+          try {
+            src.disconnect();
+          } catch {
+            // Ignore disconnect errors
+          }
+        }
+      }
+      if (immediateTeardown) {
+        if (voice.nodes) {
+          for (const node of voice.nodes) {
+            try {
+              node.disconnect();
+            } catch {
+              // Ignore disconnect errors
+            }
+          }
+        }
+        try {
+          voice.gain.disconnect();
+        } catch {
+          // Ignore disconnect errors
         }
       }
       voice.release?.();
@@ -682,6 +711,9 @@ class HorrorAudioEngine {
     onRelease?: () => void,
     trackedVoice?: ActiveHorrorVoice
   ): void {
+    if (trackedVoice) {
+      trackedVoice.nodes = nodes;
+    }
     source.onended = () => {
       if (trackedVoice) {
         this.activeTrackedVoices.delete(trackedVoice);
@@ -1581,7 +1613,12 @@ class HorrorAudioEngine {
             osc.connect(bp);
             bp.connect(gain);
             gain.connect(shaper);
-            const shriekVoice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            const shriekVoice: ActiveHorrorVoice = {
+              sources: [osc],
+              gain,
+              nodes: [osc, bp, gain, shaper, masterLim],
+              release,
+            };
             osc.onended = () => {
               this.activeTrackedVoices.delete(shriekVoice);
               release();

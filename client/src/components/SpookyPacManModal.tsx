@@ -446,19 +446,26 @@ class SpookyAudioSynth {
     if (this.activeVoices >= SpookyAudioSynth.MAX_VOICES) return;
     const ctx = this.ensure();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
+    if (!Number.isFinite(freqStart) || freqStart <= 0) return;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    if (!Number.isFinite(volume) || volume <= 0) return;
+    const safeFreqStart = Math.max(30, freqStart);
+    const safeFreqEnd = Number.isFinite(freqEnd) ? Math.max(30, freqEnd) : safeFreqStart;
+    const safeDuration = Math.max(0.01, duration);
+    const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
     try {
-      const now = ctx.currentTime + delay;
+      const now = ctx.currentTime + safeDelay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freqStart, now);
-      if (freqEnd !== freqStart) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
+      osc.frequency.setValueAtTime(safeFreqStart, now);
+      if (safeFreqEnd !== safeFreqStart) {
+        osc.frequency.exponentialRampToValueAtTime(safeFreqEnd, now + safeDuration);
       }
-      const scaledVol = Math.max(0.0002, volume);
+      const scaledVol = Math.max(0.0002, Math.min(1, volume));
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(scaledVol, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      gain.gain.linearRampToValueAtTime(scaledVol, now + Math.min(0.01, safeDuration * 0.5));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDuration);
 
       this.activeVoices += 1;
       let released = false;
@@ -491,12 +498,12 @@ class SpookyAudioSynth {
         if (typeof window !== 'undefined') {
           fallbackTimer = window.setTimeout(
             releaseVoice,
-            Math.max(150, Math.ceil((delay + duration + 0.08) * 1000))
+            Math.max(150, Math.ceil((safeDelay + safeDuration + 0.08) * 1000))
           );
           this.voiceTimers.add(fallbackTimer);
         }
         osc.start(now);
-        osc.stop(now + duration + 0.02);
+        osc.stop(now + safeDuration + 0.02);
       } catch {
         releaseVoice();
       }

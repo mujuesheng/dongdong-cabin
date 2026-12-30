@@ -167,9 +167,11 @@ interface AbyssCareerStats {
 }
 
 function readEndlessBestFloor(): number {
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  if (typeof window === 'undefined') return 0;
   try {
-    const raw = window.localStorage.getItem(ENDLESS_BEST_FLOOR_KEY);
+    const storage = window.localStorage;
+    if (!storage) return 0;
+    const raw = storage.getItem(ENDLESS_BEST_FLOOR_KEY);
     if (!raw) return 0;
     const asNum = parseInt(raw, 10);
     if (Number.isFinite(asNum) && asNum > 0 && String(asNum) === raw.trim()) {
@@ -192,9 +194,11 @@ function readEndlessBestFloor(): number {
 }
 
 function readBossRushClears(): number {
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  if (typeof window === 'undefined') return 0;
   try {
-    const raw = window.localStorage.getItem(BOSS_RUSH_CLEARS_KEY);
+    const storage = window.localStorage;
+    if (!storage) return 0;
+    const raw = storage.getItem(BOSS_RUSH_CLEARS_KEY);
     if (raw) {
       const asNum = parseInt(raw, 10);
       if (Number.isFinite(asNum) && asNum >= 0 && String(asNum) === raw.trim()) {
@@ -205,7 +209,7 @@ function readBossRushClears(): number {
         return Math.max(0, Math.floor(parsed.clears));
       }
     }
-    const hollowRaw = window.localStorage.getItem(HOLLOW_SAVE_KEY);
+    const hollowRaw = storage.getItem(HOLLOW_SAVE_KEY);
     if (hollowRaw) {
       const hollow = JSON.parse(hollowRaw) as { bossRushClears?: unknown } | null;
       if (

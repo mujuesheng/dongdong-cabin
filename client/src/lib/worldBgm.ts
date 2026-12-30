@@ -137,6 +137,13 @@ const DUCK_GAIN_SCALE = 0.45;
 const DUCK_DOWN_RAMP_SEC = 0.28;
 const DUCK_UP_RAMP_SEC = 0.42;
 
+const INSTANCE_AMBIENT_OWNED_MUTE_SOURCES: ReadonlySet<string> = new Set([
+  'cloud_observatory',
+  'amber_museum',
+  'midnight_cinema',
+  'honey_mill',
+]);
+
 const VALID_PLAYBACK_MODES: readonly JukeboxPlaybackMode[] = [
   'single',
   'sequence',
@@ -339,7 +346,7 @@ class WorldBgmEngine {
       // Guard HTML5 audio errors
     }
     try {
-      setInstanceAmbientExternalMuted(this.externalMuteSources.size > 0);
+      setInstanceAmbientExternalMuted(this.shouldExternallyMuteInstanceAmbient());
       setInstanceAmbientTownMutedOverride(this.paused || this.legacyBgmActive);
       const activeAmbient = getActiveInstanceAmbient();
       const isTownAmbient = Boolean(activeAmbient && activeAmbient.startsWith('town_'));
@@ -614,6 +621,15 @@ class WorldBgmEngine {
     return this.muted || this.externalMuteSources.size > 0 || this.legacyBgmActive;
   }
 
+  private shouldExternallyMuteInstanceAmbient(): boolean {
+    for (const src of this.externalMuteSources) {
+      if (!INSTANCE_AMBIENT_OWNED_MUTE_SOURCES.has(src)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private hasAudibleWebAudioBed(): boolean {
     return (
       this.isPlaying &&
@@ -700,51 +716,65 @@ class WorldBgmEngine {
     }
 
     let loadedBgmVolume = false;
+    let loadedMuted = false;
     try {
-      let loadedMuted = false;
       const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as {
-          bgmVolume?: unknown;
-          bgmMuted?: unknown;
-          lockedZone?: unknown;
-          ambience?: unknown;
-          ambienceVolume?: unknown;
-        };
-        if (typeof parsed.bgmMuted === 'boolean') {
-          this.muted = parsed.bgmMuted;
-          loadedMuted = true;
+        const parsed = JSON.parse(raw) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const prefs = parsed as {
+            bgmVolume?: unknown;
+            bgmMuted?: unknown;
+            lockedZone?: unknown;
+            ambience?: unknown;
+            ambienceVolume?: unknown;
+          };
+          if (typeof prefs.bgmMuted === 'boolean') {
+            this.muted = prefs.bgmMuted;
+            loadedMuted = true;
+          }
+          if (typeof prefs.bgmVolume === 'number' && Number.isFinite(prefs.bgmVolume)) {
+            this.volume = clamp(prefs.bgmVolume, 0, 1);
+            loadedBgmVolume = true;
+          }
+          if (prefs.lockedZone === null) {
+            this.lockedZone = null;
+          } else if (isValidBgmZone(prefs.lockedZone)) {
+            this.lockedZone = prefs.lockedZone;
+          }
+          if (isValidAmbienceId(prefs.ambience)) {
+            this.ambience = prefs.ambience;
+          }
+          if (
+            typeof prefs.ambienceVolume === 'number' &&
+            Number.isFinite(prefs.ambienceVolume)
+          ) {
+            this.ambienceVolume = clamp(prefs.ambienceVolume, 0, 1);
+          }
         }
-        if (typeof parsed.bgmVolume === 'number' && Number.isFinite(parsed.bgmVolume)) {
-          this.volume = clamp(parsed.bgmVolume, 0, 1);
-          loadedBgmVolume = true;
-        }
-        if (parsed.lockedZone === null) {
-          this.lockedZone = null;
-        } else if (isValidBgmZone(parsed.lockedZone)) {
-          this.lockedZone = parsed.lockedZone;
-        }
-        if (isValidAmbienceId(parsed.ambience)) {
-          this.ambience = parsed.ambience;
-        }
-        if (
-          typeof parsed.ambienceVolume === 'number' &&
-          Number.isFinite(parsed.ambienceVolume)
-        ) {
-          this.ambienceVolume = clamp(parsed.ambienceVolume, 0, 1);
-        }
-        if (loadedMuted) return { loadedLegacyMuted: false, loadedBgmVolume };
-      }
-
-      const legacyRaw = storage.getItem(LEGACY_STORAGE_KEY);
-      if (!legacyRaw) return { loadedLegacyMuted: false, loadedBgmVolume };
-      const legacy = JSON.parse(legacyRaw) as { muted?: unknown };
-      if (typeof legacy.muted === 'boolean') {
-        this.muted = legacy.muted;
-        return { loadedLegacyMuted: true, loadedBgmVolume };
       }
     } catch {
-      // Ignore restricted or malformed storage
+      // Ignore restricted or malformed primary audio prefs storage
+    }
+
+    if (loadedMuted) {
+      return { loadedLegacyMuted: false, loadedBgmVolume };
+    }
+
+    try {
+      const legacyRaw = storage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw) as unknown;
+        if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+          const legacyObj = legacy as { muted?: unknown };
+          if (typeof legacyObj.muted === 'boolean') {
+            this.muted = legacyObj.muted;
+            return { loadedLegacyMuted: true, loadedBgmVolume };
+          }
+        }
+      }
+    } catch {
+      // Ignore restricted or malformed legacy storage
     }
     return { loadedLegacyMuted: false, loadedBgmVolume };
   }
@@ -1888,7 +1918,7 @@ class WorldBgmEngine {
       // Guard dorm BGM external mute sync
     }
     try {
-      setInstanceAmbientExternalMuted(externalMuted);
+      setInstanceAmbientExternalMuted(this.shouldExternallyMuteInstanceAmbient());
       setInstanceAmbientTownMutedOverride(this.paused || this.legacyBgmActive);
       if (globalMuteChanged) {
         setInstanceAmbientMuted(this.muted);
@@ -1931,6 +1961,7 @@ class WorldBgmEngine {
   public setExternalMute(muted: boolean, source = 'default'): void {
     const key = source || 'default';
     const wasMuted = this.externalMuteSources.size > 0;
+    const wasAmbientExternalMuted = this.shouldExternallyMuteInstanceAmbient();
     const prevSize = this.externalMuteSources.size;
     const next = Boolean(muted);
     if (next) {
@@ -1940,7 +1971,8 @@ class WorldBgmEngine {
     }
     if (this.externalMuteSources.size === prevSize) return;
     const isNowMuted = this.externalMuteSources.size > 0;
-    if (wasMuted !== isNowMuted) {
+    const isNowAmbientExternalMuted = this.shouldExternallyMuteInstanceAmbient();
+    if (wasMuted !== isNowMuted || wasAmbientExternalMuted !== isNowAmbientExternalMuted) {
       this.applyEffectiveMuteState(0.14, false);
     } else {
       this.emit();

@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { SkyMode } from './PixelCabinExterior';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import {
   TOWN_AMBIENCE_OPTIONS,
@@ -433,11 +436,14 @@ export function TownJukeboxModal({
       setSfxPreviewHint(null);
       return;
     }
-    setBgmStatus(worldBgmEngine.getStatus());
-    setBgmVolume(worldBgmEngine.getVolume());
-    setAmbienceVolume(worldBgmEngine.getAmbienceVolume());
-    setSfxVolume(soundEngine.getEffectiveSfxVolume());
-    setProgress(worldBgmEngine.getPlaybackProgress());
+    const syncFromEngines = () => {
+      setBgmStatus(worldBgmEngine.getStatus());
+      setBgmVolume(worldBgmEngine.getVolume());
+      setAmbienceVolume(worldBgmEngine.getAmbienceVolume());
+      setSfxVolume(soundEngine.getEffectiveSfxVolume());
+      setProgress(worldBgmEngine.getPlaybackProgress());
+    };
+    syncFromEngines();
     const unsub = worldBgmEngine.subscribe((next) => {
       setBgmStatus(next);
       setBgmVolume(next.volume);
@@ -453,6 +459,7 @@ export function TownJukeboxModal({
       );
     };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
+    window.addEventListener('furrytown:save-slot-changed', syncFromEngines);
     const progressTimer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       const latest = bgmStatusRef.current;
@@ -462,6 +469,7 @@ export function TownJukeboxModal({
     return () => {
       unsub();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
+      window.removeEventListener('furrytown:save-slot-changed', syncFromEngines);
       window.clearInterval(progressTimer);
     };
   }, [open, restoreSkyPreviewIfNeeded]);
@@ -554,6 +562,7 @@ export function TownJukeboxModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -589,7 +598,7 @@ export function TownJukeboxModal({
         return;
       }
 
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.shiftKey) return;
       if (isEditableTarget(e.target)) return;
 
       if (e.code === 'Space' || e.key === ' ') {
@@ -643,7 +652,7 @@ export function TownJukeboxModal({
   const renderJukeboxFrame = useCallback(
     (now: number, dt: number, isStaticReduced: boolean) => {
       const canvas = canvasRef.current;
-      if (!canvas) return;
+      if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
@@ -1032,16 +1041,17 @@ export function TownJukeboxModal({
     []
   );
 
-  // Continuous 60fps animation loop only when reduced-motion is NOT active; stops automatically once settled while idle
+  // Continuous 60fps animation loop only when reduced-motion is NOT active; stops automatically once settled while idle or occluded
   useEffect(() => {
     if (!open || reducedMotion) return;
     let mounted = true;
     let rafId = 0;
     let lastTs = performance.now();
+    let occluded = !isElementTopmostDialog(modalRef.current);
 
     const drawFrame = (now: number) => {
       rafId = 0;
-      if (!mounted || (typeof document !== 'undefined' && document.hidden)) {
+      if (!mounted || occluded || (typeof document !== 'undefined' && document.hidden)) {
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
@@ -1063,13 +1073,25 @@ export function TownJukeboxModal({
         smoothBarsRef.current.every((v) => v < 0.002) &&
         peakCapsRef.current.every((v) => v < 0.002);
 
-      if (mounted && !isSettledIdle && !(typeof document !== 'undefined' && document.hidden)) {
+      if (
+        mounted &&
+        !occluded &&
+        !isSettledIdle &&
+        !(typeof document !== 'undefined' && document.hidden)
+      ) {
         rafId = window.requestAnimationFrame(drawFrame);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoop = () => {
-      if (!mounted || rafId !== 0) return;
+      if (!mounted || occluded || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(drawFrame);
@@ -1080,14 +1102,23 @@ export function TownJukeboxModal({
     const onVisibilityChange = () => {
       if (!mounted) return;
       if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        stopLoop();
       } else {
         startLoop();
       }
     };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      if (!mounted) return;
+      const nextOccluded = !isElementTopmostDialog(modalRef.current);
+      if (nextOccluded === occluded) return;
+      occluded = nextOccluded;
+      if (occluded) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    });
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1098,13 +1129,11 @@ export function TownJukeboxModal({
     return () => {
       mounted = false;
       wakeJukeboxRafRef.current = null;
+      unsubDialogs();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
-      if (rafId !== 0) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      stopLoop();
     };
   }, [open, reducedMotion, renderJukeboxFrame]);
 
@@ -1800,7 +1829,16 @@ export function TownJukeboxModal({
                 role="tablist"
                 aria-label="曲风分类筛选"
                 onKeyDown={(e) => {
-                  if (e.altKey || e.ctrlKey || e.metaKey) return;
+                  if (
+                    e.defaultPrevented ||
+                    e.nativeEvent.isComposing ||
+                    e.keyCode === 229 ||
+                    e.altKey ||
+                    e.ctrlKey ||
+                    e.metaKey
+                  ) {
+                    return;
+                  }
                   const focusedIdx = categoryTabRefs.current.findIndex((btn) => btn === e.target);
                   const curIdx =
                     focusedIdx >= 0

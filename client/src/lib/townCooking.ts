@@ -1161,12 +1161,12 @@ export function recordCookOutcome(
   action: CookAction,
   options?: RecordCookOutcomeOptions
 ): CookOutcomeResult {
-  const currentState = loadCookingState();
-  const prevChefTitle = getChefTitle(currentState.totalCooked);
   const recipe = getCookingRecipeById(recipeId);
-  const prevSellStatus = getTodayCookSellStatus(currentState);
 
   if (!recipe) {
+    const currentState = loadCookingState();
+    const prevChefTitle = getChefTitle(currentState.totalCooked);
+    const prevSellStatus = getTodayCookSellStatus(currentState);
     return {
       ok: false,
       reason: 'unknown_recipe',
@@ -1190,6 +1190,11 @@ export function recordCookOutcome(
       dailySellRemaining: prevSellStatus.remainingToday,
     };
   }
+
+  ensureLegacyPantryMigrationSettled();
+  const currentState = loadCookingState();
+  const prevChefTitle = getChefTitle(currentState.totalCooked);
+  const prevSellStatus = getTodayCookSellStatus(currentState);
 
   const rewards = computeDishRewards(recipe, grade);
   const prevCookCount = currentState.cookedCounts[recipe.id] ?? 0;
@@ -1262,7 +1267,6 @@ export function recordCookOutcome(
       dailySellDate: nextSellDate,
       dailySellCount: nextUsedToday,
     });
-    ensureLegacyPantryMigrationSettled();
     if (!saveCookingState(nextState)) {
       return buildSaveFailedResult();
     }
@@ -1316,7 +1320,6 @@ export function recordCookOutcome(
   }
 
   if (action === 'pantry') {
-    ensureLegacyPantryMigrationSettled();
     const loopBefore = loadGameplayLoopState();
     const beforeCount = loopBefore.dishPantry[recipe.id] ?? 0;
     const gazeboBonus = loopBefore.builtProjects.includes('sakura_gazebo') ? 1 : 0;
@@ -1424,7 +1427,6 @@ export function recordCookOutcome(
     dailySellDate: currentState.dailySellDate,
     dailySellCount: currentState.dailySellCount,
   });
-  ensureLegacyPantryMigrationSettled();
   if (!saveCookingState(nextState)) {
     trySavePetBondState(petState, { markExplored: false, emitEvent: false });
     return buildSaveFailedResult();

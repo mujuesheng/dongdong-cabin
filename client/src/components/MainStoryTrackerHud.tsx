@@ -56,26 +56,31 @@ function detectTitleScreenOpen(): boolean {
 }
 
 function readInitialCollapsed(): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem(TRACKER_COLLAPSED_STORAGE_KEY) === 'true';
+    const storage = window.localStorage;
+    if (!storage) return false;
+    return storage.getItem(TRACKER_COLLAPSED_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }
 }
 
 function readWelcomeSeen(): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem(WELCOME_SEEN_STORAGE_KEY) === 'true';
+    const storage = window.localStorage;
+    if (!storage) return false;
+    return storage.getItem(WELCOME_SEEN_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }
 }
 
 function shouldShowNewPlayerWelcome(): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
+    if (!window.localStorage) return false;
     if (readWelcomeSeen()) {
       return false;
     }
@@ -91,9 +96,11 @@ function shouldShowNewPlayerWelcome(): boolean {
 }
 
 function persistWelcomeSeen(): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(WELCOME_SEEN_STORAGE_KEY, 'true');
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(WELCOME_SEEN_STORAGE_KEY, 'true');
     return true;
   } catch {
     // ignore storage quota errors

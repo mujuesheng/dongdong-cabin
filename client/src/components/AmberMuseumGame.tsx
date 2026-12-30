@@ -721,12 +721,14 @@ const AmberDeathOverlay: React.FC<{
   onRetry: () => void;
 }> = ({ deathId, discoveredCount, muted, onRetry }) => {
   const def = MUSEUM_DEATH_DEFS[deathId];
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   useEffect(() => {
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playJumpscareStinger();
     }
-  }, [deathId, muted]);
+  }, [deathId]);
 
   return (
     <div
@@ -979,8 +981,20 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       worldBgmEngine.setMuted(nextMuted);
     }
     setInstanceAmbientMuted(nextMuted);
-    if (!nextMuted) unlockInstanceAmbient();
+    if (nextMuted) {
+      horrorAudio.stopAll();
+    } else {
+      unlockInstanceAmbient();
+    }
   }, []);
+
+  const handleExitMuseum = useCallback(() => {
+    clearTimers();
+    stopInstanceAmbient(0.25);
+    horrorAudio.stopAll();
+    worldBgmEngine.setExternalMute(false, 'amber_museum');
+    onExit();
+  }, [clearTimers, onExit]);
 
   // ---- Audio & Renderer Cache Lifecycle ----
   useEffect(() => {
@@ -1002,6 +1016,9 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       syncAudioFromWorld();
     });
@@ -1015,6 +1032,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       stopInstanceAmbient(0.25);
       worldBgmEngine.setExternalMute(false, 'amber_museum');
       setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
@@ -1039,6 +1057,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   // Save-slot switch resets ALL transient state cleanly
   onSaveSlotChangedRef.current = () => {
     clearTimers();
+    horrorAudio.stopAll();
     const fresh = loadAmberMuseumSave();
     setSave(fresh);
     setSessionClues([...fresh.discoveredClues]);
@@ -1473,6 +1492,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
   const handleRetryFromDeath = useCallback(() => {
     if (!activeDeathId) return;
+    horrorAudio.stopAll();
     const def = MUSEUM_DEATH_DEFS[activeDeathId];
     setActiveDeathId(null);
     if (!mutedRef.current) soundEngine.playClick();
@@ -1601,7 +1621,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           return;
         }
         e.preventDefault();
-        onExit();
+        handleExitMuseum();
         return;
       }
 
@@ -1705,7 +1725,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     handleToggleFlashlight,
     hasFreshExternalDialog,
     mobileMenuOpen,
-    onExit,
+    handleExitMuseum,
     showNotebook,
     triggerHotspot,
   ]);
@@ -2264,7 +2284,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
               </button>
-              <button type="button" onClick={onExit} aria-label="退出" className="px-close">
+              <button type="button" onClick={handleExitMuseum} aria-label="退出" className="px-close">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -2330,7 +2350,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f172a] px-4 py-2.5 [@media(max-height:480px)]:py-1.5">
-            <button type="button" onClick={onExit} className="px-btn">
+            <button type="button" onClick={handleExitMuseum} className="px-btn">
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>返回小镇</span>
             </button>
@@ -2377,7 +2397,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                 TRUE END · {MUSEUM_ENDING_META.title}
               </span>
             </div>
-            <button type="button" onClick={onExit} aria-label="退出" className="px-close">
+            <button type="button" onClick={handleExitMuseum} aria-label="退出" className="px-close">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -2412,7 +2432,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               <RotateCcw className="h-3.5 w-3.5" />
               <span>再探一次</span>
             </button>
-            <button type="button" onClick={onExit} className="px-btn px-btn-accent">
+            <button type="button" onClick={handleExitMuseum} className="px-btn px-btn-accent">
               <span>返回小镇</span>
             </button>
           </div>
@@ -2897,7 +2917,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    onExit();
+                    handleExitMuseum();
                   }}
                   className="px-btn !text-[11px] !text-rose-200"
                 >
@@ -3063,7 +3083,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               >
                 返回大厅
               </button>
-              <button type="button" onClick={onExit} className="px-btn px-btn-accent">
+              <button type="button" onClick={handleExitMuseum} className="px-btn px-btn-accent">
                 返回小镇
               </button>
             </div>

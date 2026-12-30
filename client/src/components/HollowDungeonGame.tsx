@@ -852,9 +852,11 @@ const VALID_CLASS_ID_SET = new Set<FurryClassId>([
 ]);
 
 function readPersistedRoguelikeRun(): PersistedRoguelikeRunV1 | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(ACTIVE_ROGUELIKE_RUN_KEY);
+    const storage = window.localStorage;
+    if (!storage) return null;
+    const raw = storage.getItem(ACTIVE_ROGUELIKE_RUN_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedRoguelikeRunV1> | null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== 1) return null;
@@ -880,9 +882,11 @@ function readPersistedRoguelikeRun(): PersistedRoguelikeRunV1 | null {
 }
 
 function writePersistedRoguelikeRun(data: PersistedRoguelikeRunV1): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(ACTIVE_ROGUELIKE_RUN_KEY, JSON.stringify(data));
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(ACTIVE_ROGUELIKE_RUN_KEY, JSON.stringify(data));
     return true;
   } catch {
     return false;
@@ -890,9 +894,11 @@ function writePersistedRoguelikeRun(data: PersistedRoguelikeRunV1): boolean {
 }
 
 function clearPersistedRoguelikeRun(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(ACTIVE_ROGUELIKE_RUN_KEY);
+    const storage = window.localStorage;
+    if (!storage) return;
+    storage.removeItem(ACTIVE_ROGUELIKE_RUN_KEY);
   } catch {
     // ignore storage errors
   }
@@ -968,9 +974,11 @@ interface EndlessIntermissionState {
 const BOSS_RUSH_CLEARS_KEY = 'dongdong_boss_rush_clears_v1';
 
 function loadEndlessBestFloor(): number {
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  if (typeof window === 'undefined') return 0;
   try {
-    const raw = window.localStorage.getItem(ENDLESS_BEST_FLOOR_KEY);
+    const storage = window.localStorage;
+    if (!storage) return 0;
+    const raw = storage.getItem(ENDLESS_BEST_FLOOR_KEY);
     if (!raw) return 0;
     const asNum = parseInt(raw, 10);
     if (Number.isFinite(asNum) && asNum > 0 && String(asNum) === raw.trim()) {
@@ -994,9 +1002,11 @@ function loadEndlessBestFloor(): number {
 }
 
 function loadBossRushClears(): number {
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  if (typeof window === 'undefined') return 0;
   try {
-    const raw = window.localStorage.getItem(BOSS_RUSH_CLEARS_KEY);
+    const storage = window.localStorage;
+    if (!storage) return 0;
+    const raw = storage.getItem(BOSS_RUSH_CLEARS_KEY);
     if (!raw) return 0;
     const asNum = parseInt(raw, 10);
     if (Number.isFinite(asNum) && asNum >= 0 && String(asNum) === raw.trim()) {
@@ -1026,11 +1036,15 @@ function saveEndlessBestFloor(floor: number): { best: number; persisted: boolean
   if (best <= prev) {
     return { best, persisted: true };
   }
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return { best: prev, persisted: false };
   }
   try {
-    window.localStorage.setItem(ENDLESS_BEST_FLOOR_KEY, String(best));
+    const storage = window.localStorage;
+    if (!storage) {
+      return { best: prev, persisted: false };
+    }
+    storage.setItem(ENDLESS_BEST_FLOOR_KEY, String(best));
     return { best, persisted: true };
   } catch {
     return { best: prev, persisted: false };

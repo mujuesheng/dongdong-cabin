@@ -209,9 +209,11 @@ const EPIC_FISH_IDS: ReadonlySet<string> = new Set([
 ]);
 
 function safeReadJson(key: string): unknown {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(key);
+    const storage = window.localStorage;
+    if (!storage) return null;
+    const raw = storage.getItem(key);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -238,7 +240,14 @@ function readOuterExploreCompletions(): {
 } {
   const zones: string[] = [];
   const labels: string[] = [];
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
+    return { zones, labels };
+  }
+  try {
+    if (!window.localStorage) {
+      return { zones, labels };
+    }
+  } catch {
     return { zones, labels };
   }
 

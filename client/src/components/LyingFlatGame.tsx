@@ -5523,15 +5523,18 @@ export function LyingFlatGame({
           if (pixelFxRef.current && pixelFxRef.current.count > 0) {
             const fxZoom = Math.max(0.25, sim.zoom);
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.translate(
-              Math.round(VIEW_W / 2 + shakeX),
-              Math.round(VIEW_H / 2 + shakeY)
-            );
-            ctx.scale(fxZoom, fxZoom);
-            ctx.translate(-Math.round(sim.camX), -Math.round(sim.camY));
-            pixelFxRef.current.render(ctx, 0, 0, 1);
-            ctx.restore();
+            try {
+              ctx.imageSmoothingEnabled = false;
+              ctx.translate(
+                Math.round(VIEW_W / 2 + shakeX),
+                Math.round(VIEW_H / 2 + shakeY)
+              );
+              ctx.scale(fxZoom, fxZoom);
+              ctx.translate(-Math.round(sim.camX), -Math.round(sim.camY));
+              pixelFxRef.current.render(ctx, 0, 0, 1);
+            } finally {
+              ctx.restore();
+            }
           }
 
           // ---- 9.5 Pure-Integer-Pixel Combat Telemetry & Feedback Overlays (zero shadowBlur) ----
@@ -5634,294 +5637,300 @@ export function LyingFlatGame({
             ) {
               const ovZoom = Math.max(0.25, sim.zoom);
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
-              ctx.translate(
-                Math.round(VIEW_W / 2 + shakeX),
-                Math.round(VIEW_H / 2 + shakeY)
-              );
-              ctx.scale(ovZoom, ovZoom);
-              ctx.translate(-Math.round(sim.camX), -Math.round(sim.camY));
+              try {
+                ctx.imageSmoothingEnabled = false;
+                ctx.translate(
+                  Math.round(VIEW_W / 2 + shakeX),
+                  Math.round(VIEW_H / 2 + shakeY)
+                );
+                ctx.scale(ovZoom, ovZoom);
+                ctx.translate(-Math.round(sim.camX), -Math.round(sim.camY));
 
-              // 0.5) Empty-Tile Pulsing Integer-Pixel "+ 建塔" Affordance Markers (zero shadowBlur)
-              if (buildAffordanceTiles.length > 0) {
-                for (let idx = 0; idx < buildAffordanceTiles.length; idx++) {
-                  const t = buildAffordanceTiles[idx];
-                  const x0 = Math.round(t.tx * TILE_SIZE);
-                  const y0 = Math.round(t.ty * TILE_SIZE);
-                  const pulse = reducedFlash ? 0.65 : 0.48 + 0.42 * Math.sin(now * 0.006 + idx * 1.15);
-                  const bobY = reducedFlash ? 0 : Math.round(Math.sin(now * 0.006 + idx * 1.15));
+                // 0.5) Empty-Tile Pulsing Integer-Pixel "+ 建塔" Affordance Markers (zero shadowBlur)
+                if (buildAffordanceTiles.length > 0) {
+                  for (let idx = 0; idx < buildAffordanceTiles.length; idx++) {
+                    const t = buildAffordanceTiles[idx];
+                    const x0 = Math.round(t.tx * TILE_SIZE);
+                    const y0 = Math.round(t.ty * TILE_SIZE);
+                    const pulse = reducedFlash ? 0.65 : 0.48 + 0.42 * Math.sin(now * 0.006 + idx * 1.15);
+                    const bobY = reducedFlash ? 0 : Math.round(Math.sin(now * 0.006 + idx * 1.15));
 
-                  ctx.globalAlpha = pulse * 0.18;
-                  ctx.fillStyle = '#34d399';
-                  ctx.fillRect(x0 + 2, y0 + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-
-                  // Crisp 2px integer-pixel emerald corner brackets
-                  ctx.globalAlpha = 0.55 + pulse * 0.4;
-                  ctx.fillStyle = '#6ee7b7';
-                  ctx.fillRect(x0 + 2, y0 + 2, 6, 2);
-                  ctx.fillRect(x0 + 2, y0 + 2, 2, 6);
-                  ctx.fillRect(x0 + TILE_SIZE - 8, y0 + 2, 6, 2);
-                  ctx.fillRect(x0 + TILE_SIZE - 4, y0 + 2, 2, 6);
-                  ctx.fillRect(x0 + 2, y0 + TILE_SIZE - 4, 6, 2);
-                  ctx.fillRect(x0 + 2, y0 + TILE_SIZE - 8, 2, 6);
-                  ctx.fillRect(x0 + TILE_SIZE - 8, y0 + TILE_SIZE - 4, 6, 2);
-                  ctx.fillRect(x0 + TILE_SIZE - 4, y0 + TILE_SIZE - 8, 2, 6);
-
-                  // Crisp integer-pixel "+ 建塔" pill tag
-                  const pillX = x0 + 1;
-                  const pillY = y0 + 10 + bobY;
-                  const pillW = TILE_SIZE - 2;
-                  const pillH = 12;
-                  ctx.globalAlpha = 0.92;
-                  ctx.fillStyle = '#34d399';
-                  ctx.fillRect(pillX, pillY, pillW, pillH);
-                  ctx.fillStyle = '#052e16';
-                  ctx.fillRect(pillX + 1, pillY + 1, pillW - 2, pillH - 2);
-                  ctx.font = 'bold 8px monospace';
-                  ctx.textAlign = 'center';
-                  ctx.textBaseline = 'middle';
-                  ctx.fillStyle = '#fef08a';
-                  ctx.fillText('+ 建塔', x0 + Math.round(TILE_SIZE / 2), pillY + 6);
-                }
-                ctx.globalAlpha = 1;
-              }
-
-              // 0.75) Stunned Turrets Crisp Integer-Pixel Purple EMP Static Lines (zero shadowBlur)
-              if (sim.turretStunMs > 0) {
-                const staticFrame = reducedFlash ? 0 : Math.floor(now / 70);
-                for (const rm of sim.rooms) {
-                  if (rm.isBreached) continue;
-                  for (const b of rm.buildings) {
-                    if (!OFFENSIVE_TURRET_KINDS.has(b.kind)) continue;
-                    const x0 = Math.round(b.tx * TILE_SIZE);
-                    const y0 = Math.round(b.ty * TILE_SIZE);
-                    const seed = b.tx * 31 + b.ty * 17 + staticFrame;
-
-                    // Subtle violet EMP tint over stunned turret tile
-                    ctx.globalAlpha = 0.22;
-                    ctx.fillStyle = '#9333ea';
+                    ctx.globalAlpha = pulse * 0.18;
+                    ctx.fillStyle = '#34d399';
                     ctx.fillRect(x0 + 2, y0 + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 
-                    // Crisp 2px stepped horizontal EMP static scan-lines & violet sparks
+                    // Crisp 2px integer-pixel emerald corner brackets
+                    ctx.globalAlpha = 0.55 + pulse * 0.4;
+                    ctx.fillStyle = '#6ee7b7';
+                    ctx.fillRect(x0 + 2, y0 + 2, 6, 2);
+                    ctx.fillRect(x0 + 2, y0 + 2, 2, 6);
+                    ctx.fillRect(x0 + TILE_SIZE - 8, y0 + 2, 6, 2);
+                    ctx.fillRect(x0 + TILE_SIZE - 4, y0 + 2, 2, 6);
+                    ctx.fillRect(x0 + 2, y0 + TILE_SIZE - 4, 6, 2);
+                    ctx.fillRect(x0 + 2, y0 + TILE_SIZE - 8, 2, 6);
+                    ctx.fillRect(x0 + TILE_SIZE - 8, y0 + TILE_SIZE - 4, 6, 2);
+                    ctx.fillRect(x0 + TILE_SIZE - 4, y0 + TILE_SIZE - 8, 2, 6);
+
+                    // Crisp integer-pixel "+ 建塔" pill tag
+                    const pillX = x0 + 1;
+                    const pillY = y0 + 10 + bobY;
+                    const pillW = TILE_SIZE - 2;
+                    const pillH = 12;
                     ctx.globalAlpha = 0.92;
-                    for (let row = 0; row < 3; row++) {
-                      const hSeed = (seed + row * 13) & 7;
-                      const segX = x0 + 3 + (hSeed % 4) * 3;
-                      const segY = y0 + 5 + row * 9 + ((hSeed >> 1) & 1) * 2;
-                      const segW = 10 + (hSeed % 3) * 4;
-                      ctx.fillStyle = row % 2 === 0 ? '#e879f9' : '#c084fc';
-                      ctx.fillRect(segX, segY, segW, 2);
-                      // Stepped pixel glitch notch
-                      ctx.fillStyle = '#fae8ff';
-                      ctx.fillRect(segX + Math.round(segW * 0.5), segY - 2, 4, 2);
-                    }
-                    // Corner static pixels
-                    ctx.fillStyle = '#f0abfc';
-                    ctx.fillRect(x0 + 3, y0 + 3, 2, 2);
-                    ctx.fillRect(x0 + TILE_SIZE - 5, y0 + TILE_SIZE - 5, 2, 2);
+                    ctx.fillStyle = '#34d399';
+                    ctx.fillRect(pillX, pillY, pillW, pillH);
+                    ctx.fillStyle = '#052e16';
+                    ctx.fillRect(pillX + 1, pillY + 1, pillW - 2, pillH - 2);
+                    ctx.font = 'bold 8px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillText('+ 建塔', x0 + Math.round(TILE_SIZE / 2), pillY + 6);
                   }
+                  ctx.globalAlpha = 1;
+                }
+
+                // 0.75) Stunned Turrets Crisp Integer-Pixel Purple EMP Static Lines (zero shadowBlur)
+                if (sim.turretStunMs > 0) {
+                  const staticFrame = reducedFlash ? 0 : Math.floor(now / 70);
+                  for (const rm of sim.rooms) {
+                    if (rm.isBreached) continue;
+                    for (const b of rm.buildings) {
+                      if (!OFFENSIVE_TURRET_KINDS.has(b.kind)) continue;
+                      const x0 = Math.round(b.tx * TILE_SIZE);
+                      const y0 = Math.round(b.ty * TILE_SIZE);
+                      const seed = b.tx * 31 + b.ty * 17 + staticFrame;
+
+                      // Subtle violet EMP tint over stunned turret tile
+                      ctx.globalAlpha = 0.22;
+                      ctx.fillStyle = '#9333ea';
+                      ctx.fillRect(x0 + 2, y0 + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+                      // Crisp 2px stepped horizontal EMP static scan-lines & violet sparks
+                      ctx.globalAlpha = 0.92;
+                      for (let row = 0; row < 3; row++) {
+                        const hSeed = (seed + row * 13) & 7;
+                        const segX = x0 + 3 + (hSeed % 4) * 3;
+                        const segY = y0 + 5 + row * 9 + ((hSeed >> 1) & 1) * 2;
+                        const segW = 10 + (hSeed % 3) * 4;
+                        ctx.fillStyle = row % 2 === 0 ? '#e879f9' : '#c084fc';
+                        ctx.fillRect(segX, segY, segW, 2);
+                        // Stepped pixel glitch notch
+                        ctx.fillStyle = '#fae8ff';
+                        ctx.fillRect(segX + Math.round(segW * 0.5), segY - 2, 4, 2);
+                      }
+                      // Corner static pixels
+                      ctx.fillStyle = '#f0abfc';
+                      ctx.fillRect(x0 + 3, y0 + 3, 2, 2);
+                      ctx.fillRect(x0 + TILE_SIZE - 5, y0 + TILE_SIZE - 5, 2, 2);
+                    }
+                  }
+                  ctx.globalAlpha = 1;
+                }
+
+                // 1) Building / Bed / Door Upgrade Pop Flash Rings
+                for (const ring of sim.upgradeRings) {
+                  const t = Math.max(0, Math.min(1, 1 - ring.lifeMs / ring.maxLifeMs));
+                  const ease = 1 - (1 - t) * (1 - t);
+                  const cx = Math.round((ring.tx + 0.5) * TILE_SIZE);
+                  const cy = Math.round((ring.ty + 0.5) * TILE_SIZE);
+                  const half = Math.round(TILE_SIZE * (0.42 + ease * 0.56));
+                  const x0 = cx - half;
+                  const y0 = cy - half;
+                  const size = half * 2;
+                  const baseAlpha = Math.max(0, 1 - t) * (reducedFlash ? 0.6 : 0.95);
+
+                  if (t < 0.28) {
+                    const flashA = (1 - t / 0.28) * (reducedFlash ? 0.14 : 0.28);
+                    ctx.globalAlpha = flashA;
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillRect(
+                      ring.tx * TILE_SIZE + 2,
+                      ring.ty * TILE_SIZE + 2,
+                      TILE_SIZE - 4,
+                      TILE_SIZE - 4
+                    );
+                  }
+
+                  // Crisp 2px expanding golden square outline
+                  ctx.globalAlpha = baseAlpha;
+                  ctx.fillStyle = ring.color;
+                  ctx.fillRect(x0, y0, size, 2);
+                  ctx.fillRect(x0, y0 + size - 2, size, 2);
+                  ctx.fillRect(x0, y0, 2, size);
+                  ctx.fillRect(x0 + size - 2, y0, 2, size);
+
+                  // Bright ivory pixel corner sparks
+                  const tick = Math.max(2, Math.round(4 * (1 - t * 0.4)));
+                  ctx.fillStyle = '#fffbeb';
+                  ctx.fillRect(x0 - 1, y0 - 1, tick, 2);
+                  ctx.fillRect(x0 - 1, y0 - 1, 2, tick);
+                  ctx.fillRect(x0 + size - tick + 1, y0 - 1, tick, 2);
+                  ctx.fillRect(x0 + size - 1, y0 - 1, 2, tick);
+                  ctx.fillRect(x0 - 1, y0 + size - 1, tick, 2);
+                  ctx.fillRect(x0 - 1, y0 + size - tick + 1, 2, tick);
+                  ctx.fillRect(x0 + size - tick + 1, y0 + size - 1, tick, 2);
+                  ctx.fillRect(x0 + size - 1, y0 + size - tick + 1, 2, tick);
                 }
                 ctx.globalAlpha = 1;
-              }
 
-              // 1) Building / Bed / Door Upgrade Pop Flash Rings
-              for (const ring of sim.upgradeRings) {
-                const t = Math.max(0, Math.min(1, 1 - ring.lifeMs / ring.maxLifeMs));
-                const ease = 1 - (1 - t) * (1 - t);
-                const cx = Math.round((ring.tx + 0.5) * TILE_SIZE);
-                const cy = Math.round((ring.ty + 0.5) * TILE_SIZE);
-                const half = Math.round(TILE_SIZE * (0.42 + ease * 0.56));
-                const x0 = cx - half;
-                const y0 = cy - half;
-                const size = half * 2;
-                const baseAlpha = Math.max(0, 1 - t) * (reducedFlash ? 0.6 : 0.95);
+                // 1.5) Crisp 8-pixel Diamond Upgrade / Build Sparkle Pings (~450ms lifetime)
+                for (const sp of upgradeSparklesRef.current) {
+                  const p01 = Math.max(0, Math.min(0.999, sp.ageMs / sp.durationMs));
+                  drawTurretUpgradeSparkle(ctx, sp.x, sp.y, p01, sp.accentHex);
+                }
 
-                if (t < 0.28) {
-                  const flashA = (1 - t / 0.28) * (reducedFlash ? 0.14 : 0.28);
-                  ctx.globalAlpha = flashA;
-                  ctx.fillStyle = '#fef08a';
-                  ctx.fillRect(
-                    ring.tx * TILE_SIZE + 2,
-                    ring.ty * TILE_SIZE + 2,
-                    TILE_SIZE - 4,
-                    TILE_SIZE - 4
+                // 1.75) Dream Hunter Skill Windup / Cast / Enraged Burst Telegraph
+                if (hunterTelegraph) {
+                  drawHunterSkillTelegraph(
+                    ctx,
+                    th.x,
+                    th.y,
+                    hunterTelegraph.radiusPx,
+                    hunterTelegraph.progress01,
+                    hunterTelegraph.colorHex,
+                    now
                   );
                 }
 
-                // Crisp 2px expanding golden square outline
-                ctx.globalAlpha = baseAlpha;
-                ctx.fillStyle = ring.color;
-                ctx.fillRect(x0, y0, size, 2);
-                ctx.fillRect(x0, y0 + size - 2, size, 2);
-                ctx.fillRect(x0, y0, 2, size);
-                ctx.fillRect(x0 + size - 2, y0, 2, size);
+                // 2) Intact Dorm Door Crisis Pings (< 35% HP, both player and AI roommates)
+                for (const room of crisisRooms) {
+                  const dCenter = tileToWorldCenter(room.doorTx, room.doorTy);
+                  drawDormDoorCrisisPing(
+                    ctx,
+                    dCenter.x,
+                    dCenter.y,
+                    room.doorHp / room.doorMaxHp,
+                    now
+                  );
+                }
 
-                // Bright ivory pixel corner sparks
-                const tick = Math.max(2, Math.round(4 * (1 - t * 0.4)));
-                ctx.fillStyle = '#fffbeb';
-                ctx.fillRect(x0 - 1, y0 - 1, tick, 2);
-                ctx.fillRect(x0 - 1, y0 - 1, 2, tick);
-                ctx.fillRect(x0 + size - tick + 1, y0 - 1, tick, 2);
-                ctx.fillRect(x0 + size - 1, y0 - 1, 2, tick);
-                ctx.fillRect(x0 - 1, y0 + size - 1, tick, 2);
-                ctx.fillRect(x0 - 1, y0 + size - tick + 1, 2, tick);
-                ctx.fillRect(x0 + size - tick + 1, y0 + size - 1, tick, 2);
-                ctx.fillRect(x0 + size - 1, y0 + size - tick + 1, 2, tick);
+                // 2.5) Player Door Critical Low-HP World Tag (stacked cleanly above crisis `!` badge)
+                if (doorCriticalUnderAttack && pRoom) {
+                  const dCenter = tileToWorldCenter(pRoom.doorTx, pRoom.doorTy);
+                  const bob = reducedFlash ? 0 : Math.round(Math.sin(now * 0.012) * 2);
+                  const tagW = 68;
+                  const tagH = 14;
+                  const tagX = Math.round(dCenter.x - tagW / 2);
+                  const tagY = Math.round(dCenter.y - TILE_SIZE * 1.48 - tagH / 2 - bob);
+                  ctx.globalAlpha = 0.94;
+                  ctx.fillStyle = '#f43f5e';
+                  ctx.fillRect(tagX, tagY, tagW, tagH);
+                  ctx.fillStyle = '#1f0710';
+                  ctx.fillRect(tagX + 1, tagY + 1, tagW - 2, tagH - 2);
+                  ctx.font = 'bold 8px monospace';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillStyle = '#fff1f2';
+                  ctx.fillText('◆ 房门告急!', Math.round(dCenter.x), tagY + 7);
+                }
+
+                ctx.globalAlpha = 1;
+              } finally {
+                ctx.restore();
               }
-              ctx.globalAlpha = 1;
-
-              // 1.5) Crisp 8-pixel Diamond Upgrade / Build Sparkle Pings (~450ms lifetime)
-              for (const sp of upgradeSparklesRef.current) {
-                const p01 = Math.max(0, Math.min(0.999, sp.ageMs / sp.durationMs));
-                drawTurretUpgradeSparkle(ctx, sp.x, sp.y, p01, sp.accentHex);
-              }
-
-              // 1.75) Dream Hunter Skill Windup / Cast / Enraged Burst Telegraph
-              if (hunterTelegraph) {
-                drawHunterSkillTelegraph(
-                  ctx,
-                  th.x,
-                  th.y,
-                  hunterTelegraph.radiusPx,
-                  hunterTelegraph.progress01,
-                  hunterTelegraph.colorHex,
-                  now
-                );
-              }
-
-              // 2) Intact Dorm Door Crisis Pings (< 35% HP, both player and AI roommates)
-              for (const room of crisisRooms) {
-                const dCenter = tileToWorldCenter(room.doorTx, room.doorTy);
-                drawDormDoorCrisisPing(
-                  ctx,
-                  dCenter.x,
-                  dCenter.y,
-                  room.doorHp / room.doorMaxHp,
-                  now
-                );
-              }
-
-              // 2.5) Player Door Critical Low-HP World Tag (stacked cleanly above crisis `!` badge)
-              if (doorCriticalUnderAttack && pRoom) {
-                const dCenter = tileToWorldCenter(pRoom.doorTx, pRoom.doorTy);
-                const bob = reducedFlash ? 0 : Math.round(Math.sin(now * 0.012) * 2);
-                const tagW = 68;
-                const tagH = 14;
-                const tagX = Math.round(dCenter.x - tagW / 2);
-                const tagY = Math.round(dCenter.y - TILE_SIZE * 1.48 - tagH / 2 - bob);
-                ctx.globalAlpha = 0.94;
-                ctx.fillStyle = '#f43f5e';
-                ctx.fillRect(tagX, tagY, tagW, tagH);
-                ctx.fillStyle = '#1f0710';
-                ctx.fillRect(tagX + 1, tagY + 1, tagW - 2, tagH - 2);
-                ctx.font = 'bold 8px monospace';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#fff1f2';
-                ctx.fillText('◆ 房门告急!', Math.round(dCenter.x), tagY + 7);
-              }
-
-              ctx.globalAlpha = 1;
-              ctx.restore();
             }
 
             // Screen-space pass: Critical Low-HP Crimson Border + Hunter Level-Up / Enrage Banner
             if (doorCriticalUnderAttack || sim.hunterBanner) {
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
-              const { visW: rawVisW, visH: rawVisH } = getVisibleCanvasSize();
-              const visW = Math.round(rawVisW);
-              const visH = Math.round(rawVisH);
-              const visLeft = Math.round((VIEW_W - visW) * 0.5);
-              const visTop = Math.round((VIEW_H - visH) * 0.5);
+              try {
+                ctx.imageSmoothingEnabled = false;
+                const { visW: rawVisW, visH: rawVisH } = getVisibleCanvasSize();
+                const visW = Math.round(rawVisW);
+                const visH = Math.round(rawVisH);
+                const visLeft = Math.round((VIEW_W - visW) * 0.5);
+                const visTop = Math.round((VIEW_H - visH) * 0.5);
 
-              if (doorCriticalUnderAttack) {
-                const pulse = reducedFlash ? 0.45 : 0.5 + 0.5 * Math.sin(now * 0.013);
-                const edgeA = reducedFlash ? 0.24 : 0.16 + 0.24 * pulse;
-                const borderT = 4;
-                ctx.globalAlpha = edgeA;
-                ctx.fillStyle = '#e11d48';
-                ctx.fillRect(visLeft, visTop, visW, borderT);
-                ctx.fillRect(visLeft, visTop + visH - borderT, visW, borderT);
-                ctx.fillRect(visLeft, visTop + borderT, borderT, visH - borderT * 2);
-                ctx.fillRect(visLeft + visW - borderT, visTop + borderT, borderT, visH - borderT * 2);
+                if (doorCriticalUnderAttack) {
+                  const pulse = reducedFlash ? 0.45 : 0.5 + 0.5 * Math.sin(now * 0.013);
+                  const edgeA = reducedFlash ? 0.24 : 0.16 + 0.24 * pulse;
+                  const borderT = 4;
+                  ctx.globalAlpha = edgeA;
+                  ctx.fillStyle = '#e11d48';
+                  ctx.fillRect(visLeft, visTop, visW, borderT);
+                  ctx.fillRect(visLeft, visTop + visH - borderT, visW, borderT);
+                  ctx.fillRect(visLeft, visTop + borderT, borderT, visH - borderT * 2);
+                  ctx.fillRect(visLeft + visW - borderT, visTop + borderT, borderT, visH - borderT * 2);
 
-                // Crisp pixel corner danger brackets
-                const bLen = 22;
-                ctx.globalAlpha = Math.min(0.85, edgeA + 0.28);
-                ctx.fillStyle = '#fda4af';
-                ctx.fillRect(visLeft + 6, visTop + 6, bLen, 2);
-                ctx.fillRect(visLeft + 6, visTop + 6, 2, bLen);
-                ctx.fillRect(visLeft + visW - 6 - bLen, visTop + 6, bLen, 2);
-                ctx.fillRect(visLeft + visW - 8, visTop + 6, 2, bLen);
-                ctx.fillRect(visLeft + 6, visTop + visH - 8, bLen, 2);
-                ctx.fillRect(visLeft + 6, visTop + visH - 6 - bLen, 2, bLen);
-                ctx.fillRect(visLeft + visW - 6 - bLen, visTop + visH - 8, bLen, 2);
-                ctx.fillRect(visLeft + visW - 8, visTop + visH - 6 - bLen, 2, bLen);
-              }
-
-              if (sim.hunterBanner) {
-                const hb = sim.hunterBanner;
-                const elapsed = hb.maxLifeMs - hb.lifeMs;
-                const inP = Math.min(1, elapsed / 160);
-                const outP = Math.min(1, hb.lifeMs / 240);
-                const alpha = Math.max(0, Math.min(1, Math.min(inP, outP)));
-                const bw = 356;
-                const bh = 44;
-                const slideOffset = reducedFlash ? 0 : Math.round((1 - inP) * 18);
-                const bx = Math.round(visLeft + (visW - bw) / 2);
-                const by = visTop + 54 - slideOffset;
-
-                ctx.globalAlpha = alpha;
-                // Stepped integer-pixel slash backing (zero anti-aliased slopes, zero shadowBlur)
-                ctx.fillStyle = '#2a0d16';
-                ctx.fillRect(bx - 4, by - 2, bw + 8, bh + 4);
-                ctx.fillStyle = '#120714';
-                ctx.fillRect(bx, by, bw, bh);
-
-                // Top & bottom crisp accent rails
-                ctx.fillStyle = hb.accent;
-                ctx.fillRect(bx - 2, by, bw + 4, 3);
-                ctx.fillRect(bx - 2, by + bh - 3, bw + 4, 3);
-
-                // Stepped diagonal pixel slash chevrons on both ends
-                const slashShift = reducedFlash ? 0 : Math.floor((elapsed / 90) % 2) * 2;
-                for (let row = 0; row < 4; row++) {
-                  const ry = by + 7 + row * 7;
-                  ctx.fillStyle = hb.accent;
-                  ctx.fillRect(bx + 8 + row * 2 + slashShift, ry, 4, 4);
-                  ctx.fillRect(bx + 18 + row * 2 + slashShift, ry, 2, 4);
-                  ctx.fillRect(bx + bw - 12 - row * 2 - slashShift, ry, 4, 4);
-                  ctx.fillRect(bx + bw - 20 - row * 2 - slashShift, ry, 2, 4);
+                  // Crisp pixel corner danger brackets
+                  const bLen = 22;
+                  ctx.globalAlpha = Math.min(0.85, edgeA + 0.28);
+                  ctx.fillStyle = '#fda4af';
+                  ctx.fillRect(visLeft + 6, visTop + 6, bLen, 2);
+                  ctx.fillRect(visLeft + 6, visTop + 6, 2, bLen);
+                  ctx.fillRect(visLeft + visW - 6 - bLen, visTop + 6, bLen, 2);
+                  ctx.fillRect(visLeft + visW - 8, visTop + 6, 2, bLen);
+                  ctx.fillRect(visLeft + 6, visTop + visH - 8, bLen, 2);
+                  ctx.fillRect(visLeft + 6, visTop + visH - 6 - bLen, 2, bLen);
+                  ctx.fillRect(visLeft + visW - 6 - bLen, visTop + visH - 8, bLen, 2);
+                  ctx.fillRect(visLeft + visW - 8, visTop + visH - 6 - bLen, 2, bLen);
                 }
 
-                // Brief clean pixel impact sheen on initial 140ms (skipped under reducedMotion)
-                if (!reducedFlash && elapsed < 140) {
-                  ctx.globalAlpha = alpha * (1 - elapsed / 140) * 0.3;
-                  ctx.fillStyle = '#fffbeb';
-                  ctx.fillRect(bx, by + 3, bw, bh - 6);
+                if (sim.hunterBanner) {
+                  const hb = sim.hunterBanner;
+                  const elapsed = hb.maxLifeMs - hb.lifeMs;
+                  const inP = Math.min(1, elapsed / 160);
+                  const outP = Math.min(1, hb.lifeMs / 240);
+                  const alpha = Math.max(0, Math.min(1, Math.min(inP, outP)));
+                  const bw = 356;
+                  const bh = 44;
+                  const slideOffset = reducedFlash ? 0 : Math.round((1 - inP) * 18);
+                  const bx = Math.round(visLeft + (visW - bw) / 2);
+                  const by = visTop + 54 - slideOffset;
+
                   ctx.globalAlpha = alpha;
+                  // Stepped integer-pixel slash backing (zero anti-aliased slopes, zero shadowBlur)
+                  ctx.fillStyle = '#2a0d16';
+                  ctx.fillRect(bx - 4, by - 2, bw + 8, bh + 4);
+                  ctx.fillStyle = '#120714';
+                  ctx.fillRect(bx, by, bw, bh);
+
+                  // Top & bottom crisp accent rails
+                  ctx.fillStyle = hb.accent;
+                  ctx.fillRect(bx - 2, by, bw + 4, 3);
+                  ctx.fillRect(bx - 2, by + bh - 3, bw + 4, 3);
+
+                  // Stepped diagonal pixel slash chevrons on both ends
+                  const slashShift = reducedFlash ? 0 : Math.floor((elapsed / 90) % 2) * 2;
+                  for (let row = 0; row < 4; row++) {
+                    const ry = by + 7 + row * 7;
+                    ctx.fillStyle = hb.accent;
+                    ctx.fillRect(bx + 8 + row * 2 + slashShift, ry, 4, 4);
+                    ctx.fillRect(bx + 18 + row * 2 + slashShift, ry, 2, 4);
+                    ctx.fillRect(bx + bw - 12 - row * 2 - slashShift, ry, 4, 4);
+                    ctx.fillRect(bx + bw - 20 - row * 2 - slashShift, ry, 2, 4);
+                  }
+
+                  // Brief clean pixel impact sheen on initial 140ms (skipped under reducedMotion)
+                  if (!reducedFlash && elapsed < 140) {
+                    ctx.globalAlpha = alpha * (1 - elapsed / 140) * 0.3;
+                    ctx.fillStyle = '#fffbeb';
+                    ctx.fillRect(bx, by + 3, bw, bh - 6);
+                    ctx.globalAlpha = alpha;
+                  }
+
+                  // Crisp 2-line integer-positioned warning typography
+                  const cx = Math.round(VIEW_W / 2);
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.font = 'bold 14px monospace';
+                  ctx.fillStyle = '#09050d';
+                  ctx.fillText(hb.title, cx + 1, by + 16);
+                  ctx.fillStyle = '#fef08a';
+                  ctx.fillText(hb.title, cx, by + 15);
+
+                  ctx.font = 'bold 10px monospace';
+                  ctx.fillStyle = '#09050d';
+                  ctx.fillText(hb.subtitle, cx + 1, by + 33);
+                  ctx.fillStyle = '#fecdd3';
+                  ctx.fillText(hb.subtitle, cx, by + 32);
                 }
 
-                // Crisp 2-line integer-positioned warning typography
-                const cx = Math.round(VIEW_W / 2);
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.font = 'bold 14px monospace';
-                ctx.fillStyle = '#09050d';
-                ctx.fillText(hb.title, cx + 1, by + 16);
-                ctx.fillStyle = '#fef08a';
-                ctx.fillText(hb.title, cx, by + 15);
-
-                ctx.font = 'bold 10px monospace';
-                ctx.fillStyle = '#09050d';
-                ctx.fillText(hb.subtitle, cx + 1, by + 33);
-                ctx.fillStyle = '#fecdd3';
-                ctx.fillText(hb.subtitle, cx, by + 32);
+                ctx.globalAlpha = 1;
+              } finally {
+                ctx.restore();
               }
-
-              ctx.globalAlpha = 1;
-              ctx.restore();
             }
           }
         }
@@ -7709,6 +7718,16 @@ export function LyingFlatGame({
                     aria-label={`定位到${rm.name}`}
                     onClick={() => handleRadarRoomClick(rm)}
                     onKeyDown={(e) => {
+                      if (
+                        e.altKey ||
+                        e.ctrlKey ||
+                        e.metaKey ||
+                        e.repeat ||
+                        e.nativeEvent.isComposing ||
+                        e.keyCode === 229
+                      ) {
+                        return;
+                      }
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         handleRadarRoomClick(rm);

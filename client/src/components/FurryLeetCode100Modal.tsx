@@ -367,9 +367,11 @@ function loadSave(): LC100SaveData {
 }
 
 function persistSave(data: LC100SaveData): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch {
     return false;

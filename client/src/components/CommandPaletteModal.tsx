@@ -1482,6 +1482,7 @@ export function CommandPaletteModal({
             role="tablist"
             aria-label="快捷指令分类筛选"
             onKeyDown={(e) => {
+              if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.altKey || e.ctrlKey || e.metaKey) return;
               const filterValues: readonly ('all' | CommandCategory)[] = [
                 'all',

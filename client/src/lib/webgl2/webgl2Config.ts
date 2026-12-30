@@ -76,17 +76,21 @@ export function loadWebGL2Prefs(): WebGL2UserPrefs {
   try {
     const raw = window.localStorage.getItem(WEBGL2_PREFS_KEY);
     if (!raw) return DEFAULT_WEBGL2_PREFS;
-    const parsed = JSON.parse(raw) as Partial<WebGL2UserPrefs>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return DEFAULT_WEBGL2_PREFS;
+    }
+    const obj = parsed as Partial<WebGL2UserPrefs>;
     const mode: WebGL2QualityMode =
-      parsed.mode === 'cinematic' || parsed.mode === 'crisp' || parsed.mode === 'hd2d'
-        ? parsed.mode
+      obj.mode === 'cinematic' || obj.mode === 'crisp' || obj.mode === 'hd2d'
+        ? obj.mode
         : 'hd2d';
     const crtLevel: WebGL2CrtLevel =
-      parsed.crtLevel === 'subtle' || parsed.crtLevel === 'classic' || parsed.crtLevel === 'off'
-        ? parsed.crtLevel
+      obj.crtLevel === 'subtle' || obj.crtLevel === 'classic' || obj.crtLevel === 'off'
+        ? obj.crtLevel
         : 'off';
     return {
-      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+      enabled: typeof obj.enabled === 'boolean' ? obj.enabled : true,
       mode,
       crtLevel,
     };

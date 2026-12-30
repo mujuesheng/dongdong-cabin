@@ -128,6 +128,7 @@ export type CameraConfigOptions = Partial<
 let nextShakeSeed = 1;
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return v < min ? min : v > max ? max : v;
 }
 
@@ -175,8 +176,10 @@ export function clampCameraToWorld(
   worldW: number,
   worldH: number
 ): { x: number; y: number } {
-  const maxX = Math.max(0, worldW - VIEW_W);
-  const maxY = Math.max(0, worldH - VIEW_H);
+  const safeWorldW = Number.isFinite(worldW) ? worldW : VIEW_W;
+  const safeWorldH = Number.isFinite(worldH) ? worldH : VIEW_H;
+  const maxX = Math.max(0, safeWorldW - VIEW_W);
+  const maxY = Math.max(0, safeWorldH - VIEW_H);
   return {
     x: clamp(x, 0, maxX),
     y: clamp(y, 0, maxY),
@@ -194,17 +197,43 @@ export function snapCameraToPlayer(
   worldW: number,
   worldH: number
 ): void {
-  cam.worldW = worldW;
-  cam.worldH = worldH;
-  cam.lastPlayerX = px;
-  cam.lastPlayerY = py;
-  cam.focusX = px;
-  cam.focusY = py;
+  const safeWorldW = Number.isFinite(worldW)
+    ? worldW
+    : Number.isFinite(cam.worldW)
+      ? cam.worldW
+      : VIEW_W;
+  const safeWorldH = Number.isFinite(worldH)
+    ? worldH
+    : Number.isFinite(cam.worldH)
+      ? cam.worldH
+      : VIEW_H;
+  const safePx = Number.isFinite(px)
+    ? px
+    : Number.isFinite(cam.lastPlayerX)
+      ? cam.lastPlayerX
+      : VIEW_W * 0.5;
+  const safePy = Number.isFinite(py)
+    ? py
+    : Number.isFinite(cam.lastPlayerY)
+      ? cam.lastPlayerY
+      : VIEW_H * 0.5;
+
+  cam.worldW = safeWorldW;
+  cam.worldH = safeWorldH;
+  cam.lastPlayerX = safePx;
+  cam.lastPlayerY = safePy;
+  cam.focusX = safePx;
+  cam.focusY = safePy;
   cam.lookAheadX = 0;
   cam.lookAheadY = 0;
   cam.cutscene = null;
 
-  const clamped = clampCameraToWorld(px - VIEW_W * 0.5, py - VIEW_H * 0.5, worldW, worldH);
+  const clamped = clampCameraToWorld(
+    safePx - VIEW_W * 0.5,
+    safePy - VIEW_H * 0.5,
+    safeWorldW,
+    safeWorldH
+  );
   cam.x = clamped.x;
   cam.y = clamped.y;
 }
@@ -219,20 +248,19 @@ export function addShake(
   dirX?: number,
   dirY?: number
 ): void {
-  if (power <= 0 || durationMs <= 0) return;
+  if (!Number.isFinite(power) || !Number.isFinite(durationMs) || power <= 0 || durationMs <= 0) {
+    return;
+  }
 
-  let normDirX = dirX;
-  let normDirY = dirY;
+  let normDirX: number | undefined = undefined;
+  let normDirY: number | undefined = undefined;
   if (dirX !== undefined || dirY !== undefined) {
-    const dx = dirX ?? 0;
-    const dy = dirY ?? 0;
+    const dx = dirX !== undefined && Number.isFinite(dirX) ? dirX : 0;
+    const dy = dirY !== undefined && Number.isFinite(dirY) ? dirY : 0;
     const len = Math.hypot(dx, dy);
-    if (len > 0.0001) {
+    if (Number.isFinite(len) && len > 0.0001) {
       normDirX = dx / len;
       normDirY = dy / len;
-    } else {
-      normDirX = undefined;
-      normDirY = undefined;
     }
   }
 
@@ -310,6 +338,7 @@ export function skipCutscene(cam: CameraState, snapImmediate = false): void {
  * Sets accessibility camera shake strength multiplier (0..1).
  */
 export function setCameraShakeStrength(cam: CameraState, strength: number): void {
+  if (!Number.isFinite(strength)) return;
   cam.shakeStrength = clamp(strength, 0, 1);
   if (cam.shakeStrength <= 0) {
     cam.shakes = [];
@@ -424,13 +453,52 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
     verticalBias = 0,
   } = params;
 
-  const safeDtMs = clamp(dtMs, 0, 100);
+  const safeDtMs = Number.isFinite(dtMs) ? clamp(dtMs, 0, 100) : 0;
   const dtSec = safeDtMs / 1000;
 
-  cam.worldW = worldW;
-  cam.worldH = worldH;
-  cam.lastPlayerX = px;
-  cam.lastPlayerY = py;
+  const safeWorldW = Number.isFinite(worldW)
+    ? worldW
+    : Number.isFinite(cam.worldW)
+      ? cam.worldW
+      : VIEW_W;
+  const safeWorldH = Number.isFinite(worldH)
+    ? worldH
+    : Number.isFinite(cam.worldH)
+      ? cam.worldH
+      : VIEW_H;
+  const safePx = Number.isFinite(px)
+    ? px
+    : Number.isFinite(cam.lastPlayerX)
+      ? cam.lastPlayerX
+      : VIEW_W * 0.5;
+  const safePy = Number.isFinite(py)
+    ? py
+    : Number.isFinite(cam.lastPlayerY)
+      ? cam.lastPlayerY
+      : VIEW_H * 0.5;
+  const safeVx = Number.isFinite(vx) ? vx : 0;
+  const safeVy = Number.isFinite(vy) ? vy : 0;
+  const safeVerticalBias = Number.isFinite(verticalBias) ? verticalBias : 0;
+
+  if (!Number.isFinite(cam.focusX)) cam.focusX = safePx;
+  if (!Number.isFinite(cam.focusY)) cam.focusY = safePy;
+  if (!Number.isFinite(cam.lookAheadX)) cam.lookAheadX = 0;
+  if (!Number.isFinite(cam.lookAheadY)) cam.lookAheadY = 0;
+  if (!Number.isFinite(cam.x) || !Number.isFinite(cam.y)) {
+    const fallbackCam = clampCameraToWorld(
+      safePx - VIEW_W * 0.5,
+      safePy - VIEW_H * 0.5,
+      safeWorldW,
+      safeWorldH
+    );
+    if (!Number.isFinite(cam.x)) cam.x = fallbackCam.x;
+    if (!Number.isFinite(cam.y)) cam.y = fallbackCam.y;
+  }
+
+  cam.worldW = safeWorldW;
+  cam.worldH = safeWorldH;
+  cam.lastPlayerX = safePx;
+  cam.lastPlayerY = safePy;
 
   let cutsceneLabel: string | null = null;
 
@@ -444,10 +512,10 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
       const target = clampCameraToWorld(
         kf.x - VIEW_W * 0.5,
         kf.y - VIEW_H * 0.5,
-        worldW,
-        worldH
+        safeWorldW,
+        safeWorldH
       );
-      const duration = Math.max(1, kf.panMs);
+      const duration = Math.max(1, Number.isFinite(kf.panMs) ? kf.panMs : 1);
       const t = easeInOutCubic(cs.elapsedMs / duration);
       cam.x = cs.startX + (target.x - cs.startX) * t;
       cam.y = cs.startY + (target.y - cs.startY) * t;
@@ -464,13 +532,14 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
       const target = clampCameraToWorld(
         kf.x - VIEW_W * 0.5,
         kf.y - VIEW_H * 0.5,
-        worldW,
-        worldH
+        safeWorldW,
+        safeWorldH
       );
       cam.x = target.x;
       cam.y = target.y;
 
-      if (cs.elapsedMs >= Math.max(0, kf.holdMs)) {
+      const holdDuration = Math.max(0, Number.isFinite(kf.holdMs) ? kf.holdMs : 0);
+      if (cs.elapsedMs >= holdDuration) {
         cs.startX = cam.x;
         cs.startY = cam.y;
         cs.elapsedMs = 0;
@@ -484,12 +553,12 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
     } else {
       // Smoothly return to player
       const playerTarget = clampCameraToWorld(
-        px - VIEW_W * 0.5,
-        py + verticalBias - VIEW_H * 0.5,
-        worldW,
-        worldH
+        safePx - VIEW_W * 0.5,
+        safePy + safeVerticalBias - VIEW_H * 0.5,
+        safeWorldW,
+        safeWorldH
       );
-      const duration = Math.max(1, cs.returnMs);
+      const duration = Math.max(1, Number.isFinite(cs.returnMs) ? cs.returnMs : 1);
       const t = easeInOutCubic(cs.elapsedMs / duration);
       cam.x = cs.startX + (playerTarget.x - cs.startX) * t;
       cam.y = cs.startY + (playerTarget.y - cs.startY) * t;
@@ -497,8 +566,8 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
       if (cs.elapsedMs >= duration) {
         cam.x = playerTarget.x;
         cam.y = playerTarget.y;
-        cam.focusX = px;
-        cam.focusY = py;
+        cam.focusX = safePx;
+        cam.focusY = safePy;
         cam.lookAheadX = 0;
         cam.lookAheadY = 0;
         cam.cutscene = null;
@@ -509,31 +578,33 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
     const halfDzW = cam.deadzoneW * 0.5;
     const halfDzH = cam.deadzoneH * 0.5;
 
-    if (px < cam.focusX - halfDzW) {
-      cam.focusX = px + halfDzW;
-    } else if (px > cam.focusX + halfDzW) {
-      cam.focusX = px - halfDzW;
+    if (safePx < cam.focusX - halfDzW) {
+      cam.focusX = safePx + halfDzW;
+    } else if (safePx > cam.focusX + halfDzW) {
+      cam.focusX = safePx - halfDzW;
     }
 
-    if (py < cam.focusY - halfDzH) {
-      cam.focusY = py + halfDzH;
-    } else if (py > cam.focusY + halfDzH) {
-      cam.focusY = py - halfDzH;
+    if (safePy < cam.focusY - halfDzH) {
+      cam.focusY = safePy + halfDzH;
+    } else if (safePy > cam.focusY + halfDzH) {
+      cam.focusY = safePy - halfDzH;
     }
 
     // 2. Smooth velocity + mouse-aim look-ahead (damped separately to prevent aim jerks)
-    const velLookX = clamp(vx * 14, -60, 60);
-    const velLookY = clamp(vy * 5.5, -30, 30);
+    const velLookX = clamp(safeVx * 14, -60, 60);
+    const velLookY = clamp(safeVy * 5.5, -30, 30);
 
     let aimLookX = 0;
     let aimLookY = 0;
     if (mouseActive && aimAngle !== undefined && Number.isFinite(aimAngle)) {
       aimLookX = Math.cos(aimAngle) * cam.aimLookAheadDist;
       aimLookY = Math.sin(aimAngle) * (cam.aimLookAheadDist * 0.52);
-    } else if (Math.abs(vx) < 0.25 && facing !== undefined) {
+    } else if (Math.abs(safeVx) < 0.25 && facing !== undefined) {
       const dir =
         typeof facing === 'number'
-          ? Math.sign(facing)
+          ? Number.isFinite(facing)
+            ? Math.sign(facing)
+            : 0
           : facing === 'left'
           ? -1
           : 1;
@@ -550,9 +621,9 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
     // 3. Clamp desired camera target inside world bounds BEFORE damping so walls don't cause lag
     const desiredTopLeft = clampCameraToWorld(
       cam.focusX + cam.lookAheadX - VIEW_W * 0.5,
-      cam.focusY + verticalBias + cam.lookAheadY - VIEW_H * 0.5,
-      worldW,
-      worldH
+      cam.focusY + safeVerticalBias + cam.lookAheadY - VIEW_H * 0.5,
+      safeWorldW,
+      safeWorldH
     );
 
     // 4. Frame-rate independent exponential smoothing
@@ -562,7 +633,7 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
   }
 
   // Final world bounds clamp
-  const clamped = clampCameraToWorld(cam.x, cam.y, worldW, worldH);
+  const clamped = clampCameraToWorld(cam.x, cam.y, safeWorldW, safeWorldH);
   cam.x = clamped.x;
   cam.y = clamped.y;
 

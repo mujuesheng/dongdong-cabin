@@ -72,6 +72,7 @@ function handleHorizontalOptionKeyDown<T>(
   currentIndex: number,
   onSelect: (item: T, nextIndex: number) => void,
 ) {
+  if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
   if (e.altKey || e.ctrlKey || e.metaKey || items.length === 0) return;
   const buttons = Array.from(
     e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),

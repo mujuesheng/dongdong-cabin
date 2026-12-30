@@ -904,9 +904,11 @@ export function loadFriendCameoSave(): FriendCameoSaveState {
     secretTriggeredIds: [],
     updatedAt: 0,
   };
-  if (typeof window === 'undefined' || !window.localStorage) return empty;
+  if (typeof window === 'undefined') return empty;
   try {
-    const raw = window.localStorage.getItem(FRIEND_CAMEO_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) return empty;
+    const raw = storage.getItem(FRIEND_CAMEO_STORAGE_KEY);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<FriendCameoSaveState> | null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return empty;
@@ -950,9 +952,11 @@ export function getFriendCameoProgress(): {
 }
 
 function saveFriendCameoSave(next: FriendCameoSaveState): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(FRIEND_CAMEO_STORAGE_KEY, JSON.stringify(next));
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(FRIEND_CAMEO_STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new CustomEvent<FriendCameoSaveState>(FRIEND_CAMEO_CHANGED_EVENT, { detail: next }));
     return true;
   } catch {

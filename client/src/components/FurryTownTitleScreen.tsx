@@ -61,6 +61,11 @@ import {
   subscribeGamepadConnection,
   subscribeGamepadFrame,
 } from '../lib/gamepadEngine';
+import {
+  getFreshVisibleDialogs,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 const NON_TEXT_INPUT_TYPES = new Set([
@@ -140,14 +145,16 @@ function readSlotStoryCompleted(
   activeCompleted: number
 ): number {
   if (isActive) return activeCompleted;
-  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  if (typeof window === 'undefined') return 0;
   const keys = [
     `furry_town_slot_data_${slotId}_v1`,
     `furry_town_slot_backup_${slotId}_v1`,
   ];
   for (const key of keys) {
     try {
-      const raw = window.localStorage.getItem(key);
+      const storage = window.localStorage;
+      if (!storage) return 0;
+      const raw = storage.getItem(key);
       if (!raw) continue;
       const parsed = JSON.parse(raw) as { data?: Record<string, string> } | null;
       if (
@@ -209,7 +216,7 @@ function SlotPortraitCanvas({
 
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -219,8 +226,18 @@ function SlotPortraitCanvas({
         : null;
     let reducedMotion = Boolean(mq?.matches);
     let raf: number | null = null;
+    const isOccluded = () => {
+      if (typeof document === 'undefined') return false;
+      const hostDialog = canvas.closest<HTMLElement>('[role="dialog"], .px-modal');
+      if (hostDialog) {
+        return !isElementTopmostDialog(hostDialog);
+      }
+      return getFreshVisibleDialogs(true).length > 0;
+    };
+    let occluded = isOccluded();
 
     const renderFrame = (now: number) => {
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, 64, 44);
@@ -249,7 +266,7 @@ function SlotPortraitCanvas({
     };
 
     const loop = (now: number) => {
-      if (document.hidden || reducedMotion) {
+      if (document.hidden || reducedMotion || occluded) {
         raf = null;
         return;
       }
@@ -260,10 +277,12 @@ function SlotPortraitCanvas({
     const syncPlayback = () => {
       if (reducedMotion) {
         stopLoop();
-        renderFrame(0);
+        if (!document.hidden && !occluded) {
+          renderFrame(0);
+        }
         return;
       }
-      if (document.hidden) {
+      if (document.hidden || occluded) {
         stopLoop();
         return;
       }
@@ -277,6 +296,10 @@ function SlotPortraitCanvas({
       reducedMotion = e.matches;
       syncPlayback();
     };
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      occluded = isOccluded();
+      syncPlayback();
+    });
 
     syncPlayback();
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -290,6 +313,7 @@ function SlotPortraitCanvas({
 
     return () => {
       stopLoop();
+      unsubDialogs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (mq) {
         if (typeof mq.removeEventListener === 'function') {
@@ -589,10 +613,14 @@ export function FurryTownTitleScreen({
     };
   }, []);
 
+  const anyModalOpen = settingsOpen || saveSlotsOpen;
+
   // Live 60fps Panoramic Key-Art Compositor (640x360 logical x2 = 1280x720, zero blur!)
-  // Pauses cleanly when tab is hidden and renders a single static frame on prefers-reduced-motion: reduce.
+  // Pauses cleanly when suspended, occluded by a modal/dialog, or tab is hidden,
+  // and renders a single static frame on prefers-reduced-motion: reduce.
   useEffect(() => {
     void keyArtReady;
+    if (suspended || anyModalOpen) return;
     const particles = createSeasonalParticles(season);
     const mq =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -601,6 +629,19 @@ export function FurryTownTitleScreen({
     let reducedMotion = Boolean(mq?.matches);
     let raf: number | null = null;
     let lastTs = 0;
+
+    const isOccludedByExternalDialog = () => {
+      if (typeof document === 'undefined') return false;
+      const dialogs = getFreshVisibleDialogs(true);
+      if (dialogs.length === 0) return false;
+      const root = rootRef.current;
+      if (!root) return true;
+      for (let i = 0; i < dialogs.length; i++) {
+        if (!root.contains(dialogs[i])) return true;
+      }
+      return false;
+    };
+    let occluded = isOccludedByExternalDialog();
 
     const renderFrame = (now: number, advanceMotion: boolean) => {
       const dt =
@@ -614,7 +655,7 @@ export function FurryTownTitleScreen({
       }
       const step = dt * 60;
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -656,31 +697,34 @@ export function FurryTownTitleScreen({
           const trainY = 204 + t * 44;
           if (trainX > 346 && trainX < 596) {
             ctx.save();
-            // 3 linked pixel carriages + locomotive along viaduct slope
-            for (let c = 2; c >= 0; c--) {
-              const cx = Math.round(trainX - c * 15);
-              const cy = Math.round(trainY - c * 2.5);
-              if (cx < 344 || cx > 596) continue;
-              // Dark ink outline + vintage crimson/gold pixel carriage
-              ctx.fillStyle = '#2a170b';
-              ctx.fillRect(cx - 1, cy - 6, 13, 7);
-              ctx.fillStyle = c === 0 ? '#991b1b' : '#b45309';
-              ctx.fillRect(cx, cy - 5, 11, 5);
-              // Lit warm windows
-              ctx.fillStyle = '#fef08a';
-              ctx.fillRect(cx + 2, cy - 4, 2, 2);
-              ctx.fillRect(cx + 6, cy - 4, 2, 2);
-              // Locomotive smokestack + puffing steam
-              if (c === 0) {
+            try {
+              // 3 linked pixel carriages + locomotive along viaduct slope
+              for (let c = 2; c >= 0; c--) {
+                const cx = Math.round(trainX - c * 15);
+                const cy = Math.round(trainY - c * 2.5);
+                if (cx < 344 || cx > 596) continue;
+                // Dark ink outline + vintage crimson/gold pixel carriage
                 ctx.fillStyle = '#2a170b';
-                ctx.fillRect(cx + 8, cy - 8, 3, 3);
-                const puffShift = Math.floor((now / 150) % 4);
-                ctx.fillStyle = 'rgba(255,250,240,0.82)';
-                ctx.fillRect(cx + 6 - puffShift * 3, cy - 11 - puffShift, 3, 2);
-                ctx.fillRect(cx + 2 - puffShift * 4, cy - 13 - puffShift, 2, 2);
+                ctx.fillRect(cx - 1, cy - 6, 13, 7);
+                ctx.fillStyle = c === 0 ? '#991b1b' : '#b45309';
+                ctx.fillRect(cx, cy - 5, 11, 5);
+                // Lit warm windows
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(cx + 2, cy - 4, 2, 2);
+                ctx.fillRect(cx + 6, cy - 4, 2, 2);
+                // Locomotive smokestack + puffing steam
+                if (c === 0) {
+                  ctx.fillStyle = '#2a170b';
+                  ctx.fillRect(cx + 8, cy - 8, 3, 3);
+                  const puffShift = Math.floor((now / 150) % 4);
+                  ctx.fillStyle = 'rgba(255,250,240,0.82)';
+                  ctx.fillRect(cx + 6 - puffShift * 3, cy - 11 - puffShift, 3, 2);
+                  ctx.fillRect(cx + 2 - puffShift * 4, cy - 13 - puffShift, 2, 2);
+                }
               }
+            } finally {
+              ctx.restore();
             }
-            ctx.restore();
           }
 
           // 4. Lighthouse warm rotating beacon beam & cottage chimney smoke wisps
@@ -735,10 +779,13 @@ export function FurryTownTitleScreen({
                 ? 0.45 + 0.55 * Math.abs(Math.sin(now * 0.004 + pt.phase))
                 : 0.85;
             ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = pt.color;
-            ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
-            ctx.restore();
+            try {
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = pt.color;
+              ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+            } finally {
+              ctx.restore();
+            }
           }
 
           // 6. Live foreground protagonist & companion standing on the cobblestone garden overlook!
@@ -757,7 +804,7 @@ export function FurryTownTitleScreen({
     };
 
     const render = (now: number) => {
-      if (document.hidden || reducedMotion) {
+      if (document.hidden || reducedMotion || occluded) {
         raf = null;
         lastTs = 0;
         return;
@@ -769,14 +816,17 @@ export function FurryTownTitleScreen({
     const syncPlayback = () => {
       if (reducedMotion) {
         stopLoop();
-        renderFrame(0, false);
+        if (!document.hidden && !occluded) {
+          renderFrame(0, false);
+        }
         return;
       }
-      if (document.hidden) {
+      if (document.hidden || occluded) {
         stopLoop();
         return;
       }
       if (raf === null) {
+        lastTs = 0;
         raf = window.requestAnimationFrame(render);
       }
     };
@@ -786,6 +836,10 @@ export function FurryTownTitleScreen({
       reducedMotion = e.matches;
       syncPlayback();
     };
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      occluded = isOccludedByExternalDialog();
+      syncPlayback();
+    });
 
     syncPlayback();
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -799,6 +853,7 @@ export function FurryTownTitleScreen({
 
     return () => {
       stopLoop();
+      unsubDialogs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (mq) {
         if (typeof mq.removeEventListener === 'function') {
@@ -808,7 +863,7 @@ export function FurryTownTitleScreen({
         }
       }
     };
-  }, [character, pet, skyMode, season, keyArtReady]);
+  }, [character, pet, skyMode, season, keyArtReady, suspended, anyModalOpen]);
 
   const handleBegin = useCallback(
     (openStudioAfter: boolean) => {
@@ -1015,7 +1070,6 @@ export function FurryTownTitleScreen({
     showToast,
   ]);
 
-  const anyModalOpen = settingsOpen || saveSlotsOpen;
   const safeFocusedIdx =
     menuActions.length > 0 ? Math.min(focusedIdx, menuActions.length - 1) : 0;
   safeFocusedIdxRef.current = safeFocusedIdx;
@@ -1023,12 +1077,16 @@ export function FurryTownTitleScreen({
   const hasExternalModalOpen = useCallback(() => {
     if (suspendedRef.current) return true;
     if (typeof document === 'undefined') return false;
-    const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
-    if (dialogs.length === 0) return false;
+    const activeInternalModal = settingsModalRef.current ?? saveSlotsModalRef.current;
+    if (activeInternalModal && activeInternalModal.isConnected) {
+      return !isElementTopmostDialog(activeInternalModal);
+    }
+    const visibleDialogs = getFreshVisibleDialogs(true);
+    if (visibleDialogs.length === 0) return false;
     const root = rootRef.current;
     if (!root) return true;
-    for (const el of Array.from(dialogs)) {
-      if (!root.contains(el)) return true;
+    for (let i = 0; i < visibleDialogs.length; i++) {
+      if (!root.contains(visibleDialogs[i])) return true;
     }
     return false;
   }, []);

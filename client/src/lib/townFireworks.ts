@@ -538,37 +538,64 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
     if (noiseBuf) {
       const crackleCount = pattern === 'golden_willow' ? 3 : 2;
       for (let i = 0; i < crackleCount; i++) {
-        const delay = 0.015 + i * 0.042 + Math.random() * 0.018;
-        const crackDur = 0.075 + Math.random() * 0.04;
-        maxEndSec = Math.max(maxEndSec, delay + crackDur + 0.01);
-        const nSrc = ctx.createBufferSource();
-        nSrc.buffer = noiseBuf;
+        let nSrc: AudioBufferSourceNode | null = null;
+        let hp: BiquadFilterNode | null = null;
+        let nGain: GainNode | null = null;
+        try {
+          const delay = 0.015 + i * 0.042 + Math.random() * 0.018;
+          const crackDur = 0.075 + Math.random() * 0.04;
+          nSrc = ctx.createBufferSource();
+          nSrc.buffer = noiseBuf;
 
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.setValueAtTime(1600 + i * 550, now + delay);
+          hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(1600 + i * 550, now + delay);
 
-        const nGain = ctx.createGain();
-        const peak = (0.052 - i * 0.01) * voiceScale;
-        nGain.gain.setValueAtTime(0.0001, now + delay);
-        nGain.gain.linearRampToValueAtTime(Math.max(0.008, peak), now + delay + 0.008);
-        nGain.gain.exponentialRampToValueAtTime(0.0001, now + delay + crackDur);
+          nGain = ctx.createGain();
+          const peak = (0.052 - i * 0.01) * voiceScale;
+          nGain.gain.setValueAtTime(0.0001, now + delay);
+          nGain.gain.linearRampToValueAtTime(Math.max(0.008, peak), now + delay + 0.008);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, now + delay + crackDur);
 
-        nSrc.connect(hp);
-        hp.connect(nGain);
-        nGain.connect(dest);
-        remainingSources += 1;
-        nSrc.onended = () => {
+          nSrc.connect(hp);
+          hp.connect(nGain);
+          nGain.connect(dest);
+          const startedSrc = nSrc;
+          const startedHp = hp;
+          const startedGain = nGain;
+          nSrc.onended = () => {
+            try {
+              startedSrc.disconnect();
+              startedHp.disconnect();
+              startedGain.disconnect();
+            } catch {
+              // Ignore teardown issues
+            }
+            onSourceFinished();
+          };
+          nSrc.start(now + delay, Math.random() * 0.15, crackDur + 0.01);
+          remainingSources += 1;
+          maxEndSec = Math.max(maxEndSec, delay + crackDur + 0.01);
+        } catch {
+          if (nSrc) {
+            nSrc.onended = null;
+            try {
+              nSrc.disconnect();
+            } catch {
+              // Ignore teardown issues
+            }
+          }
           try {
-            nSrc.disconnect();
-            hp.disconnect();
-            nGain.disconnect();
+            hp?.disconnect();
           } catch {
             // Ignore teardown issues
           }
-          onSourceFinished();
-        };
-        nSrc.start(now + delay, Math.random() * 0.15, crackDur + 0.01);
+          try {
+            nGain?.disconnect();
+          } catch {
+            // Ignore teardown issues
+          }
+        }
       }
     }
 

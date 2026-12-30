@@ -45,11 +45,15 @@ const DEFAULT_VAULT_SAVE: VaultSaveState = {
 };
 
 function loadVaultSave(): VaultSaveState {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return { ...DEFAULT_VAULT_SAVE, clearedIds: [], bestStars: {} };
   }
   try {
-    const raw = window.localStorage.getItem(VAULT_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) {
+      return { ...DEFAULT_VAULT_SAVE, clearedIds: [], bestStars: {} };
+    }
+    const raw = storage.getItem(VAULT_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_VAULT_SAVE, clearedIds: [], bestStars: {} };
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') {
@@ -89,9 +93,11 @@ function loadVaultSave(): VaultSaveState {
 }
 
 function saveVaultSave(state: VaultSaveState): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(state));
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch {
     return false;

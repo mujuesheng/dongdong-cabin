@@ -376,9 +376,11 @@ function loadProgressSave(): DemidovichProgressSave {
 }
 
 function saveProgressSave(data: DemidovichProgressSave): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(data));
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch {
     return false;

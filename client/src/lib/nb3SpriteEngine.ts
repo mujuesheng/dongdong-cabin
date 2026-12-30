@@ -10,6 +10,7 @@ import {
   preloadNb3PetAccessorySheet,
   resolvePlayerNb3SpriteId,
 } from './nb3Customization';
+import { resolvePublicAssetUrl } from './publicAssetUrl';
 
 /**
  * Unified Nano Banana 3 (`nb3-pixel-character-craft`) Studio-Grade True-Pixel Sprite Engine
@@ -510,7 +511,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     if (canRetryCachedSprite(entry)) {
       const nextRetries = (entry.retries ?? 0) + 1;
       entry = createCachedSpriteEntry(
-        `./sprites/nb3/${relPath}.webp?v=${ver}&retry=${nextRetries}`,
+        resolvePublicAssetUrl(`sprites/nb3/${relPath}.webp?v=${ver}&retry=${nextRetries}`),
         nextRetries
       );
       setBoundedSpriteCache(spriteCache, MAX_SPRITE_CACHE, file, entry);
@@ -520,7 +521,10 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     }
     return entry;
   }
-  entry = createCachedSpriteEntry(`./sprites/nb3/${relPath}.webp?v=${ver}`, 0);
+  entry = createCachedSpriteEntry(
+    resolvePublicAssetUrl(`sprites/nb3/${relPath}.webp?v=${ver}`),
+    0
+  );
   setBoundedSpriteCache(spriteCache, MAX_SPRITE_CACHE, file, entry);
   return entry;
 }
@@ -685,7 +689,7 @@ function getOrLoadAction8f(key: string): CachedSprite | null {
     if (canRetryCachedSprite(entry)) {
       const nextRetries = (entry.retries ?? 0) + 1;
       entry = createCachedSpriteEntry(
-        `./sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}&retry=${nextRetries}`,
+        resolvePublicAssetUrl(`sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}&retry=${nextRetries}`),
         nextRetries
       );
       setBoundedSpriteCache(action8fCache, MAX_ACTION_8F_CACHE, key, entry);
@@ -695,7 +699,10 @@ function getOrLoadAction8f(key: string): CachedSprite | null {
     }
     return entry;
   }
-  entry = createCachedSpriteEntry(`./sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}`, 0);
+  entry = createCachedSpriteEntry(
+    resolvePublicAssetUrl(`sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}`),
+    0
+  );
   setBoundedSpriteCache(action8fCache, MAX_ACTION_8F_CACHE, key, entry);
   return entry;
 }

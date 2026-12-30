@@ -97,11 +97,27 @@ export function resetOtherworldState(ow: OtherworldState): void {
 // ----------------------------------------------------------------------------
 // Zero-Latency Procedural WebAudio: Reality-Tear Siren + Sub-Bass Drop
 // ----------------------------------------------------------------------------
+const MAX_OW_VOICES = 10;
 let owAudioCtx: AudioContext | null = null;
 let owMasterGain: GainNode | null = null;
+let owNoiseBuffer: AudioBuffer | null = null;
+let owActiveVoices = 0;
+const owVoiceReleaseTimers = new Set<number>();
 let owHiddenSuspended = false;
+let owDisposeGen = 0;
+const owPendingResumeFns: Array<{ fn: (ctx: AudioContext) => void; at: number }> = [];
+let owResumePromiseActive = false;
 let owVisibilityCleanup: (() => void) | null = null;
 let owVolumeCleanup: (() => void) | null = null;
+
+function clearOwVoiceReleaseTimers(): void {
+  if (typeof window !== 'undefined') {
+    for (const id of owVoiceReleaseTimers) {
+      window.clearTimeout(id);
+    }
+  }
+  owVoiceReleaseTimers.clear();
+}
 
 function getOtherworldMasterGainValue(): number {
   try {
@@ -208,8 +224,11 @@ function getOtherworldAudioCtx(): AudioContext | null {
   bindOtherworldVolumeListener();
   try {
     if (owAudioCtx && owAudioCtx.state === 'closed') {
+      clearOwVoiceReleaseTimers();
+      owActiveVoices = 0;
       owAudioCtx = null;
       owMasterGain = null;
+      owNoiseBuffer = null;
       owHiddenSuspended = false;
     }
     if (!owAudioCtx) {
@@ -250,6 +269,12 @@ function getOtherworldAudioCtx(): AudioContext | null {
 
 /** Releases visibility & volume listeners, masterGain, and closes the Otherworld shift AudioContext. */
 export function disposeOtherworldAudio(): void {
+  owDisposeGen += 1;
+  owPendingResumeFns.length = 0;
+  owResumePromiseActive = false;
+  clearOwVoiceReleaseTimers();
+  owActiveVoices = 0;
+  owNoiseBuffer = null;
   if (owVisibilityCleanup) {
     owVisibilityCleanup();
     owVisibilityCleanup = null;
@@ -282,11 +307,112 @@ export function disposeOtherworldAudio(): void {
 
 export const dispose = disposeOtherworldAudio;
 
+function withRunningCtx(
+  ctx: AudioContext | null,
+  fn: (runningCtx: AudioContext) => void
+): void {
+  if (!ctx || ctx !== owAudioCtx || ctx.state === 'closed') return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (ctx.state === 'running') {
+    fn(ctx);
+    return;
+  }
+  if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+    owPendingResumeFns.push({ fn, at: Date.now() });
+    if (owPendingResumeFns.length > 3) {
+      owPendingResumeFns.shift();
+    }
+    if (owResumePromiseActive) return;
+    const gen = owDisposeGen;
+    owResumePromiseActive = true;
+    try {
+      ctx
+        .resume()
+        .then(() => {
+          owResumePromiseActive = false;
+          const queued = owPendingResumeFns.splice(0);
+          if (
+            owDisposeGen === gen &&
+            owAudioCtx === ctx &&
+            owMasterGain !== null &&
+            !(typeof document !== 'undefined' && document.hidden) &&
+            ctx.state === 'running' &&
+            getOtherworldMasterGainValue() > 0.001
+          ) {
+            const nowMs = Date.now();
+            for (const item of queued) {
+              if (nowMs - item.at <= 300) {
+                item.fn(ctx);
+              }
+            }
+          }
+        })
+        .catch(() => {
+          owResumePromiseActive = false;
+          owPendingResumeFns.length = 0;
+        });
+    } catch {
+      owResumePromiseActive = false;
+      owPendingResumeFns.length = 0;
+    }
+  }
+}
+
+function getOtherworldNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (owNoiseBuffer && owNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return owNoiseBuffer;
+  }
+  const dur = 0.42;
+  const count = Math.max(1024, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < count; i++) {
+    const env = Math.pow(1 - i / count, 1.5);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  owNoiseBuffer = buf;
+  return buf;
+}
+
+function tryAcquireOwVoice(durationSec: number): (() => void) | null {
+  if (owActiveVoices >= MAX_OW_VOICES) return null;
+  const gen = owDisposeGen;
+  owActiveVoices += 1;
+  let released = false;
+  let timerId: number | null = null;
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (timerId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timerId);
+      owVoiceReleaseTimers.delete(timerId);
+      timerId = null;
+    }
+    if (owDisposeGen === gen) {
+      owActiveVoices = Math.max(0, owActiveVoices - 1);
+    }
+  };
+  if (typeof window !== 'undefined') {
+    const safetyMs = Math.max(150, Math.ceil((Math.max(0.05, durationSec) + 0.35) * 1000));
+    timerId = window.setTimeout(() => {
+      if (timerId !== null) {
+        owVoiceReleaseTimers.delete(timerId);
+        timerId = null;
+      }
+      release();
+    }, safetyMs);
+    owVoiceReleaseTimers.add(timerId);
+  }
+  return release;
+}
+
 function disconnectOwNodesOnEnded(
   source: AudioScheduledSourceNode,
-  nodes: AudioNode[]
+  nodes: AudioNode[],
+  onRelease?: () => void
 ): void {
   source.onended = () => {
+    onRelease?.();
     for (const node of nodes) {
       try {
         node.disconnect();
@@ -300,103 +426,143 @@ function disconnectOwNodesOnEnded(
 export function playOtherworldShiftSfx(entering: boolean): void {
   const vol = getOtherworldMasterGainValue();
   if (vol <= 0.001) return;
-  const ctx = getOtherworldAudioCtx();
-  if (!ctx || ctx.state !== 'running') return;
-  syncOtherworldMasterGain();
-  const dest = owMasterGain ?? ctx.destination;
-  const voiceScale = owMasterGain ? 1 : vol;
-  try {
-    const now = ctx.currentTime;
+  withRunningCtx(getOtherworldAudioCtx(), (ctx) => {
+    syncOtherworldMasterGain();
+    const dest = owMasterGain ?? ctx.destination;
+    const voiceScale = owMasterGain ? 1 : vol;
+    try {
+      const now = ctx.currentTime;
 
-    if (entering) {
-      // 1. Sub-bass reality collapse drop (110Hz -> 32Hz)
-      const sub = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(118, now);
-      sub.frequency.exponentialRampToValueAtTime(32, now + 0.95);
-      subGain.gain.setValueAtTime(0.001, now);
-      subGain.gain.linearRampToValueAtTime(voiceScale * 0.42, now + 0.04);
-      subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-      sub.connect(subGain);
-      subGain.connect(dest);
-      disconnectOwNodesOnEnded(sub, [sub, subGain]);
-      sub.start(now);
-      sub.stop(now + 1.2);
+      if (entering) {
+        // 1. Sub-bass reality collapse drop (110Hz -> 32Hz)
+        const subRelease = tryAcquireOwVoice(1.2);
+        if (subRelease) {
+          let sub: OscillatorNode | null = null;
+          let subGain: GainNode | null = null;
+          try {
+            sub = ctx.createOscillator();
+            subGain = ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(118, now);
+            sub.frequency.exponentialRampToValueAtTime(32, now + 0.95);
+            subGain.gain.setValueAtTime(0.001, now);
+            subGain.gain.linearRampToValueAtTime(voiceScale * 0.42, now + 0.04);
+            subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+            sub.connect(subGain);
+            subGain.connect(dest);
+            disconnectOwNodesOnEnded(sub, [sub, subGain], subRelease);
+            sub.start(now);
+            sub.stop(now + 1.2);
+          } catch {
+            subRelease();
+            try { sub?.disconnect(); } catch { /* ignore */ }
+            try { subGain?.disconnect(); } catch { /* ignore */ }
+          }
+        }
 
-      // 2. Dissonant iron air-raid siren swell (tritone sawtooth filtered)
-      for (const [fStart, fPeak, fEnd, amp] of [
-        [185, 311, 146, 0.13],
-        [262, 440, 207, 0.09],
-      ] as const) {
-        const osc = ctx.createOscillator();
-        const filt = ctx.createBiquadFilter();
-        const g = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(fStart, now);
-        osc.frequency.linearRampToValueAtTime(fPeak, now + 0.35);
-        osc.frequency.exponentialRampToValueAtTime(fEnd, now + 1.35);
-        filt.type = 'bandpass';
-        filt.frequency.setValueAtTime(720, now);
-        filt.Q.setValueAtTime(2.6, now);
-        g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(voiceScale * amp, now + 0.14);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
-        osc.connect(filt);
-        filt.connect(g);
-        g.connect(dest);
-        disconnectOwNodesOnEnded(osc, [osc, filt, g]);
-        osc.start(now);
-        osc.stop(now + 1.45);
-      }
+        // 2. Dissonant iron air-raid siren swell (tritone sawtooth filtered)
+        for (const [fStart, fPeak, fEnd, amp] of [
+          [185, 311, 146, 0.13],
+          [262, 440, 207, 0.09],
+        ] as const) {
+          const sirenRelease = tryAcquireOwVoice(1.45);
+          if (!sirenRelease) break;
+          let osc: OscillatorNode | null = null;
+          let filt: BiquadFilterNode | null = null;
+          let g: GainNode | null = null;
+          try {
+            osc = ctx.createOscillator();
+            filt = ctx.createBiquadFilter();
+            g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(fStart, now);
+            osc.frequency.linearRampToValueAtTime(fPeak, now + 0.35);
+            osc.frequency.exponentialRampToValueAtTime(fEnd, now + 1.35);
+            filt.type = 'bandpass';
+            filt.frequency.setValueAtTime(720, now);
+            filt.Q.setValueAtTime(2.6, now);
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(voiceScale * amp, now + 0.14);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+            osc.connect(filt);
+            filt.connect(g);
+            g.connect(dest);
+            disconnectOwNodesOnEnded(osc, [osc, filt, g], sirenRelease);
+            osc.start(now);
+            osc.stop(now + 1.45);
+          } catch {
+            sirenRelease();
+            try { osc?.disconnect(); } catch { /* ignore */ }
+            try { filt?.disconnect(); } catch { /* ignore */ }
+            try { g?.disconnect(); } catch { /* ignore */ }
+          }
+        }
 
-      // 3. Reality-tear static crackle burst
-      const dur = 0.42;
-      const count = Math.floor(ctx.sampleRate * dur);
-      const buf = ctx.createBuffer(1, count, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < count; i++) {
-        const env = Math.pow(1 - i / count, 1.5);
-        data[i] = (Math.random() * 2 - 1) * env;
+        // 3. Reality-tear static crackle burst (cached 0.42s buffer per sampleRate)
+        const noiseRelease = tryAcquireOwVoice(0.45);
+        if (noiseRelease) {
+          let noise: AudioBufferSourceNode | null = null;
+          let hp: BiquadFilterNode | null = null;
+          let ng: GainNode | null = null;
+          try {
+            const dur = 0.42;
+            const buf = getOtherworldNoiseBuffer(ctx);
+            noise = ctx.createBufferSource();
+            noise.buffer = buf;
+            hp = ctx.createBiquadFilter();
+            hp.type = 'bandpass';
+            hp.frequency.setValueAtTime(1650, now);
+            hp.Q.setValueAtTime(0.9, now);
+            ng = ctx.createGain();
+            ng.gain.setValueAtTime(voiceScale * 0.28, now);
+            ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            noise.connect(hp);
+            hp.connect(ng);
+            ng.connect(dest);
+            disconnectOwNodesOnEnded(noise, [noise, hp, ng], noiseRelease);
+            noise.start(now);
+          } catch {
+            noiseRelease();
+            try { noise?.disconnect(); } catch { /* ignore */ }
+            try { hp?.disconnect(); } catch { /* ignore */ }
+            try { ng?.disconnect(); } catch { /* ignore */ }
+          }
+        }
+      } else {
+        // Returning to Normal World: crystalline harmonic chime + pressure release
+        for (const [freq, delay, amp] of [
+          [392, 0.0, 0.14],
+          [523.25, 0.09, 0.14],
+          [659.25, 0.18, 0.12],
+        ] as const) {
+          const chimeRelease = tryAcquireOwVoice(delay + 0.6);
+          if (!chimeRelease) break;
+          let osc: OscillatorNode | null = null;
+          let g: GainNode | null = null;
+          try {
+            osc = ctx.createOscillator();
+            g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + delay);
+            g.gain.setValueAtTime(0.001, now + delay);
+            g.gain.linearRampToValueAtTime(voiceScale * amp, now + delay + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.55);
+            osc.connect(g);
+            g.connect(dest);
+            disconnectOwNodesOnEnded(osc, [osc, g], chimeRelease);
+            osc.start(now + delay);
+            osc.stop(now + delay + 0.6);
+          } catch {
+            chimeRelease();
+            try { osc?.disconnect(); } catch { /* ignore */ }
+            try { g?.disconnect(); } catch { /* ignore */ }
+          }
+        }
       }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'bandpass';
-      hp.frequency.setValueAtTime(1650, now);
-      hp.Q.setValueAtTime(0.9, now);
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(voiceScale * 0.28, now);
-      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      noise.connect(hp);
-      hp.connect(ng);
-      ng.connect(dest);
-      disconnectOwNodesOnEnded(noise, [noise, hp, ng]);
-      noise.start(now);
-    } else {
-      // Returning to Normal World: crystalline harmonic chime + pressure release
-      for (const [freq, delay, amp] of [
-        [392, 0.0, 0.14],
-        [523.25, 0.09, 0.14],
-        [659.25, 0.18, 0.12],
-      ] as const) {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + delay);
-        g.gain.setValueAtTime(0.001, now + delay);
-        g.gain.linearRampToValueAtTime(voiceScale * amp, now + delay + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.55);
-        osc.connect(g);
-        g.connect(dest);
-        disconnectOwNodesOnEnded(osc, [osc, g]);
-        osc.start(now + delay);
-        osc.stop(now + delay + 0.6);
-      }
+    } catch {
+      // Guard against WebAudio InvalidStateError in suspended/closed contexts
     }
-  } catch {
-    // Guard against WebAudio InvalidStateError in suspended/closed contexts
-  }
+  });
 }
 
 /**

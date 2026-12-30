@@ -690,9 +690,11 @@ router.put('/:id', requireAdmin, (req, res) => {
       id
     );
 
-    if (Boolean(is_published) !== Boolean(existing.is_published)) {
-      db.prepare('UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 0').run(
-        is_published ? 1 : 0,
+    if (!is_published) {
+      // Unpublishing (or saving as draft) hides non-inline attachments immediately;
+      // republishing leaves attachment visibility untouched so admin-private
+      // attachments stay private across draft/publish cycles.
+      db.prepare('UPDATE resources SET is_public = 0 WHERE note_id = ? AND is_inline_asset = 0').run(
         id
       );
     }

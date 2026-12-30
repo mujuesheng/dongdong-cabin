@@ -83,9 +83,11 @@ export function tileToWorldCenter(tx: number, ty: number): { x: number; y: numbe
 }
 
 export function worldToTile(x: number, y: number): { tx: number; ty: number } {
+  const safeX = Number.isFinite(x) ? x : 0;
+  const safeY = Number.isFinite(y) ? y : 0;
   return {
-    tx: Math.max(0, Math.min(MAP_COLS - 1, Math.floor(x / TILE_SIZE))),
-    ty: Math.max(0, Math.min(MAP_ROWS - 1, Math.floor(y / TILE_SIZE))),
+    tx: Math.max(0, Math.min(MAP_COLS - 1, Math.floor(safeX / TILE_SIZE))),
+    ty: Math.max(0, Math.min(MAP_ROWS - 1, Math.floor(safeY / TILE_SIZE))),
   };
 }
 
@@ -913,6 +915,14 @@ export function findTilePath(
   goalTy: number,
   allowDoorAt?: TileDoorAllowance
 ): Array<{ tx: number; ty: number }> {
+  if (
+    !Number.isInteger(startTx) ||
+    !Number.isInteger(startTy) ||
+    !Number.isInteger(goalTx) ||
+    !Number.isInteger(goalTy)
+  ) {
+    return [];
+  }
   const rows = grid.length;
   if (rows === 0) return [];
   const cols = grid[0].length;

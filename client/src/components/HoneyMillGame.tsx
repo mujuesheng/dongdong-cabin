@@ -1028,7 +1028,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         player.unlock();
         unlockInstanceAmbient();
       }
-      startInstanceAmbient('town_breeze', scaledAmbientVol);
+      startInstanceAmbient('honey_mill', scaledAmbientVol);
       player.play(
         {
           id: 'honey-mill-cozy',

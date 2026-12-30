@@ -174,17 +174,20 @@ export function computeWalkPath(
   if (cols * rows > MAX_GRID_CELLS) {
     safeCell = Math.max(
       safeCell,
-      Math.ceil(Math.sqrt((bounds.w * bounds.h) / MAX_GRID_CELLS)),
+      Math.ceil(Math.sqrt(bounds.w / MAX_GRID_CELLS) * Math.sqrt(bounds.h)),
       Math.ceil(bounds.w / (MAX_GRID_CELLS / 2)),
       Math.ceil(bounds.h / (MAX_GRID_CELLS / 2))
     );
+    if (!Number.isFinite(safeCell) || safeCell <= 0) return [safeGoal];
     cols = Math.max(2, Math.ceil(bounds.w / safeCell));
     rows = Math.max(2, Math.ceil(bounds.h / safeCell));
     while (cols * rows > MAX_GRID_CELLS) {
-      safeCell = Math.max(
+      const nextSafeCell = Math.max(
         safeCell + 1,
         Math.ceil(safeCell * Math.sqrt((cols * rows) / MAX_GRID_CELLS))
       );
+      if (!Number.isFinite(nextSafeCell) || nextSafeCell <= safeCell) return [safeGoal];
+      safeCell = nextSafeCell;
       cols = Math.max(2, Math.ceil(bounds.w / safeCell));
       rows = Math.max(2, Math.ceil(bounds.h / safeCell));
     }
@@ -193,8 +196,10 @@ export function computeWalkPath(
 
   const toCol = (x: number) => Math.max(0, Math.min(cols - 1, Math.floor((x - bounds.x) / safeCell)));
   const toRow = (y: number) => Math.max(0, Math.min(rows - 1, Math.floor((y - bounds.y) / safeCell)));
-  const cellCenterX = (c: number) => bounds.x + Math.min(bounds.w - 1, c * safeCell + safeCell * 0.5);
-  const cellCenterY = (r: number) => bounds.y + Math.min(bounds.h - 1, r * safeCell + safeCell * 0.5);
+  const maxCellOffsetX = bounds.w >= 2 ? bounds.w - 1 : bounds.w * 0.5;
+  const maxCellOffsetY = bounds.h >= 2 ? bounds.h - 1 : bounds.h * 0.5;
+  const cellCenterX = (c: number) => bounds.x + Math.min(maxCellOffsetX, c * safeCell + safeCell * 0.5);
+  const cellCenterY = (r: number) => bounds.y + Math.min(maxCellOffsetY, r * safeCell + safeCell * 0.5);
 
   // Precompute cell walkability bitmap (compact Uint8Array, < 2KB)
   const walkable = new Uint8Array(total);
@@ -415,7 +420,10 @@ export function moveWithCollision(
         map.bounds.y + map.bounds.h * 0.5,
         map,
         Math.max(map.bounds.w, map.bounds.h)
-      ) ?? { x: map.bounds.x + 1, y: map.bounds.y + 1 };
+      ) ?? {
+        x: map.bounds.x + Math.min(1, map.bounds.w * 0.5),
+        y: map.bounds.y + Math.min(1, map.bounds.h * 0.5),
+      };
     return { x: fallback.x, y: fallback.y, moved: false };
   }
   dx = Number.isFinite(dx) ? dx : 0;

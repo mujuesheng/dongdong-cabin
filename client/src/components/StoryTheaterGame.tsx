@@ -1675,7 +1675,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   // ---- Main 60 FPS Stage Canvas Render & Simulation Loop ----
   useEffect(() => {
-    if (phase !== 'playing' && phase !== 'death_gag') return;
+    if ((phase !== 'playing' && phase !== 'death_gag') || !isDialogTopmost) return;
 
     let rafId = 0;
     let disposed = false;
@@ -1944,7 +1944,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
         // 3. Render Koi-Density Pixel Stage!
         const canvas = stageCanvasRef.current;
-        const ctx = canvas?.getContext('2d');
+        const ctx =
+          canvas && canvas.width > 0 && canvas.height > 0 ? canvas.getContext('2d') : null;
         if (ctx) {
           const gagState = live.deathGag
             ? {
@@ -2041,11 +2042,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       stopLoop();
     };
-  }, [phase, actStep, currentAct, completeWalkObjective, book.id, climaxSpec]);
+  }, [phase, actStep, currentAct, completeWalkObjective, book.id, climaxSpec, isDialogTopmost]);
 
   // ---- Lobby Protagonist Animated Preview Loop ----
   useEffect(() => {
-    if (phase !== 'lobby') return;
+    if (phase !== 'lobby' || !isDialogTopmost) return;
     let rafId = 0;
     let disposed = false;
     const start = performance.now();
@@ -2057,7 +2058,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
     const drawPreview = (tSec: number) => {
       const canvas = previewCanvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
+      const ctx = canvas.getContext('2d');
       if (ctx) {
         renderStoryActorPreview(
           ctx,
@@ -2129,7 +2131,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         }
       }
     };
-  }, [phase, protagonistSpecies, protagonistOutfitColor, book.protagonistName]);
+  }, [phase, protagonistSpecies, protagonistOutfitColor, book.protagonistName, isDialogTopmost]);
 
   // Touch D-Pad helper bindings
   const bindHoldKey = (dir: 'up' | 'down' | 'left' | 'right') => ({
@@ -2991,6 +2993,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               width={1280}
               height={720}
               onPointerDown={handleStagePointerDown}
+              onContextMenu={(e) => e.preventDefault()}
               className={`block h-full w-full touch-manipulation ${
                 actStep === 'walk' ? 'cursor-crosshair' : 'cursor-pointer'
               }`}
@@ -3073,6 +3076,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                           advanceBeat();
                         }}
                         onKeyDown={(e) => {
+                          if (
+                            e.altKey ||
+                            e.ctrlKey ||
+                            e.metaKey ||
+                            e.repeat ||
+                            e.nativeEvent.isComposing ||
+                            e.keyCode === 229
+                          ) {
+                            return;
+                          }
                           if (e.key === ' ' || e.key === 'Enter') {
                             e.preventDefault();
                             e.stopPropagation();
@@ -3176,6 +3189,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         advanceBeat();
                       }}
                       onKeyDown={(e) => {
+                        if (
+                          e.altKey ||
+                          e.ctrlKey ||
+                          e.metaKey ||
+                          e.repeat ||
+                          e.nativeEvent.isComposing ||
+                          e.keyCode === 229
+                        ) {
+                          return;
+                        }
                         if (e.key === ' ' || e.key === 'Enter') {
                           e.preventDefault();
                           e.stopPropagation();

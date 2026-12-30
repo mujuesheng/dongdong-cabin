@@ -221,13 +221,18 @@ function floodFillAt(
   return changed;
 }
 
+function isMuralRewardClaimedInStorage(): boolean {
+  const raw = window.localStorage.getItem(MURAL_REWARD_STORAGE_KEY);
+  return raw === '1' || raw === 'true';
+}
+
 /** Crisp 32x32 pixel preview thumbnail for starter template buttons (zero shadowBlur). */
 function TemplateThumb({ template }: { template: MuralTemplate }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
@@ -373,7 +378,7 @@ export function PixelCanvasStudioModal({
     setHoverCell(null);
     setStatusToast(null);
     try {
-      setFirstRewardClaimed(Boolean(window.localStorage.getItem(MURAL_REWARD_STORAGE_KEY)));
+      setFirstRewardClaimed(isMuralRewardClaimedInStorage());
     } catch {
       setFirstRewardClaimed(false);
     }
@@ -451,6 +456,7 @@ export function PixelCanvasStudioModal({
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
@@ -479,7 +485,7 @@ export function PixelCanvasStudioModal({
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
         Boolean(target?.isContentEditable);
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
         if (isEditableTarget) return;
         e.preventDefault();
         handleUndo();
@@ -503,7 +509,7 @@ export function PixelCanvasStudioModal({
   useEffect(() => {
     if (!open) return;
     const canvas = editorCanvasRef.current;
-    if (!canvas) return;
+    if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -593,7 +599,7 @@ export function PixelCanvasStudioModal({
   useEffect(() => {
     if (!open) return;
     const canvas = previewCanvasRef.current;
-    if (!canvas) return;
+    if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -1133,7 +1139,7 @@ export function PixelCanvasStudioModal({
 
     let alreadyClaimed = false;
     try {
-      alreadyClaimed = Boolean(window.localStorage.getItem(MURAL_REWARD_STORAGE_KEY));
+      alreadyClaimed = isMuralRewardClaimedInStorage();
     } catch {
       alreadyClaimed = firstRewardClaimed;
     }

@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { loadGameSettings } from '../lib/gameSettings';
@@ -276,10 +277,13 @@ function readSingleExploreStore(
   primaryField: 'discoveredIds' | 'visited',
   total: number
 ): OuterExploreStatus {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return { done: 0, total, complete: false };
   }
   try {
+    if (!window.localStorage) {
+      return { done: 0, total, complete: false };
+    }
     const raw = window.localStorage.getItem(storageKey);
     if (!raw) return { done: 0, total, complete: false };
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
@@ -301,9 +305,9 @@ function readOuterExploreTelemetry(): Record<OuterExploreKey, OuterExploreStatus
   let zhaosheng: OuterExploreStatus = { done: 0, total: 5, complete: false };
   let fortress: OuterExploreStatus = { done: 0, total: 5, complete: false };
 
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
-      const raw = window.localStorage.getItem('dongdong_outer_explore_hub_v1');
+      const raw = window.localStorage?.getItem('dongdong_outer_explore_hub_v1');
       if (raw) {
         const parsed = JSON.parse(raw) as Record<
           string,
@@ -744,11 +748,11 @@ function MapNodePlaque({
 }
 
 const MAP_BG_PRELOAD_SRCS = [
-  './ui/hd/ui_map_dongdong_hd.webp',
-  './ui/hd/ui_map_seaside_hd.webp',
-  './ui/hd/ui_map_towns_hd.webp',
-  './ui/hd/ui_map_city_hd.webp',
-  './ui/hd/ui_map_country_hd.webp',
+  resolvePublicAssetUrl('ui/hd/ui_map_dongdong_hd.webp'),
+  resolvePublicAssetUrl('ui/hd/ui_map_seaside_hd.webp'),
+  resolvePublicAssetUrl('ui/hd/ui_map_towns_hd.webp'),
+  resolvePublicAssetUrl('ui/hd/ui_map_city_hd.webp'),
+  resolvePublicAssetUrl('ui/hd/ui_map_country_hd.webp'),
 ] as const;
 
 const PRELOADED_MAP_IMAGES = new Map<string, HTMLImageElement>();
@@ -1122,16 +1126,17 @@ export function WorldMapModal({
   const effectiveInteriorTown: TownId =
     selectedTown === 'seaside' && seasideRegionOpen ? 'seaside' : 'dongdong';
 
-  const activeMapBgSrc: string =
+  const activeMapBgSrc: string = resolvePublicAssetUrl(
     mapLevel === 'country'
-      ? './ui/hd/ui_map_country_hd.webp'
+      ? 'ui/hd/ui_map_country_hd.webp'
       : mapLevel === 'city'
-        ? './ui/hd/ui_map_city_hd.webp'
+        ? 'ui/hd/ui_map_city_hd.webp'
         : mapLevel === 'towns'
-          ? './ui/hd/ui_map_towns_hd.webp'
+          ? 'ui/hd/ui_map_towns_hd.webp'
           : effectiveInteriorTown === 'seaside'
-            ? './ui/hd/ui_map_seaside_hd.webp'
-            : './ui/hd/ui_map_dongdong_hd.webp';
+            ? 'ui/hd/ui_map_seaside_hd.webp'
+            : 'ui/hd/ui_map_dongdong_hd.webp'
+  );
 
   useEffect(() => {
     if (!open) return;

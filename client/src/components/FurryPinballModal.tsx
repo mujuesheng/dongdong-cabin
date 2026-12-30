@@ -641,20 +641,28 @@ class PinballSynth {
     const ctx = this.ensureCtx();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
 
+    if (!Number.isFinite(freq) || freq <= 0) return;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    if (!Number.isFinite(volume) || volume <= 0) return;
+    const safeFreq = Math.max(40, freq);
+    const safeEndFreq = Number.isFinite(endFreq) ? Math.max(40, endFreq) : safeFreq;
+    const safeDuration = Math.max(0.01, duration);
+    const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+
     try {
-      const now = ctx.currentTime + delay;
+      const now = ctx.currentTime + safeDelay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      if (endFreq !== freq) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+      osc.frequency.setValueAtTime(safeFreq, now);
+      if (safeEndFreq !== safeFreq) {
+        osc.frequency.exponentialRampToValueAtTime(safeEndFreq, now + safeDuration);
       }
 
-      const v = Math.max(0.001, volume);
+      const v = Math.max(0.001, Math.min(1, volume));
       gain.gain.setValueAtTime(0.0005, now);
-      gain.gain.linearRampToValueAtTime(v, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0003, now + duration);
+      gain.gain.linearRampToValueAtTime(v, now + Math.min(0.008, safeDuration * 0.5));
+      gain.gain.exponentialRampToValueAtTime(0.0003, now + safeDuration);
 
       this.activeVoices += 1;
       let released = false;
@@ -687,12 +695,12 @@ class PinballSynth {
         if (typeof window !== 'undefined') {
           fallbackTimer = window.setTimeout(
             releaseVoice,
-            Math.max(150, Math.ceil((delay + duration + 0.08) * 1000))
+            Math.max(150, Math.ceil((safeDelay + safeDuration + 0.08) * 1000))
           );
           this.voiceTimers.add(fallbackTimer);
         }
         osc.start(now);
-        osc.stop(now + duration + 0.02);
+        osc.stop(now + safeDuration + 0.02);
       } catch {
         releaseVoice();
       }

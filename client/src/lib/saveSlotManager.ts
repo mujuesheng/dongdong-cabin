@@ -113,6 +113,7 @@ export const PASSIVE_BOOT_ONLY_KEYS: ReadonlySet<string> = new Set<string>([
   'dongdong_seen_unlocked_ach_v1',
   'dongdong_menu_badge_dismissed_v1',
   'dongdong_town_season_v1',
+  'dongdong_courtyard_hint_dismissed_v1',
 ]);
 
 export function hasMeaningfulLegacySaveData(data: Record<string, string>): boolean {
@@ -224,9 +225,10 @@ function applyDongdongDataToLive(
   options?: { clearExisting?: boolean }
 ): boolean {
   if (!hasLocalStorage()) return false;
-  const storage = window.localStorage;
+  let storage: Storage;
   const previousSnapshot = new Map<string, string>();
   try {
+    storage = window.localStorage;
     for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
       if (key && isSlotManagedKey(key)) {

@@ -772,7 +772,6 @@ function resolveEntryHtmlPath() {
     path.join(process.resourcesPath || '', 'dist-steam', 'index.html'),
     path.join(__dirname, 'dist-steam', 'index.html'),
     path.join(__dirname, '..', 'client', 'dist-steam', 'index.html'),
-    path.join(__dirname, '..', 'client', 'dist', 'index.html'),
   ];
   for (const candidate of candidates) {
     if (candidate && fs.existsSync(candidate)) {

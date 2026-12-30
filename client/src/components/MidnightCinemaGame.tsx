@@ -988,6 +988,9 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    if (nextMuted) {
+      horrorAudio.stopAll();
+    }
   }, []);
 
   // ---- Signature Action: Live 3-Filter Film Reality Switcher ----
@@ -1020,6 +1023,9 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       setInstanceAmbientExternalMuted(worldBgmEngine.hasExternalMuteOtherThan('midnight_cinema'));
       const scaledVol = Math.max(0, Math.min(1, status.volume * 0.9));
@@ -1036,6 +1042,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
       worldBgmEngine.setExternalMute(false, 'midnight_cinema');
@@ -1062,7 +1069,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   const handleExitCinema = useCallback(() => {
     clearTimers();
     stopInstanceAmbient(0.25);
-    if (!mutedRef.current) horrorAudio.playWoodDoorCreak();
+    horrorAudio.stopAll();
     onExit();
   }, [clearTimers, onExit]);
 
@@ -1389,6 +1396,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   }, [pendingTabooPrompt, pushToast]);
 
   const handleRewindDeadEnd = useCallback(() => {
+    horrorAudio.stopAll();
     setActiveDeadEnd(null);
     if (!mutedRef.current) horrorAudio.playButtonPress();
     pushToast('🎞 胶片倒带重映成功——已回到安全过道，请改用滤镜勘查线索！', 'unlock', 3200);
@@ -1588,6 +1596,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   }, [clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
+    horrorAudio.stopAll();
     handleConfirmReturnToLobby();
     const fresh = loadMidnightCinemaSave();
     setSave(fresh);

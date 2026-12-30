@@ -347,7 +347,7 @@ export function RoomDecoratorModal({
         onClose();
         return;
       }
-      if (!e.repeat && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undoStack.length > 0) {
+      if (!e.repeat && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && undoStack.length > 0) {
         const target = e.target as HTMLElement | null;
         if (
           target instanceof HTMLInputElement ||

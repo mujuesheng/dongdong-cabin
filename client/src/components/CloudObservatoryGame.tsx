@@ -976,6 +976,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   // ---- Audio, Save-Slot Change & Renderer Cache Lifecycle ----
   const resetTransientOnSlotChange = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     const fresh = loadCloudObservatorySave();
     setSave(fresh);
     setSessionClues(fresh.discoveredClues);
@@ -1022,6 +1023,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       setInstanceAmbientExternalMuted(worldBgmEngine.hasExternalMuteOtherThan('cloud_observatory'));
       syncInstanceAmbientVolume(Math.max(0, Math.min(1, status.volume * 0.9)));
@@ -1037,6 +1041,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       stopInstanceAmbient(0.3);
       worldBgmEngine.setExternalMute(false, 'cloud_observatory');
       setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
@@ -1061,8 +1066,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   const handleExitObservatory = useCallback(() => {
     clearTimers();
     stopInstanceAmbient(0.25);
+    horrorAudio.stopAll();
     worldBgmEngine.setExternalMute(false, 'cloud_observatory');
-    if (!mutedRef.current) horrorAudio.playWoodDoorCreak();
     onExit();
   }, [clearTimers, onExit]);
 
@@ -1514,6 +1519,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   );
 
   const handleRecoverFromDeath = useCallback(() => {
+    horrorAudio.stopAll();
     setActiveDeathId(null);
     const r = OBSERVATORY_ROOMS[liveRef.current.roomId];
     liveRef.current.playerX = r.defaultSpawnX;
@@ -1564,17 +1570,19 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   }, [currentActMeta.cue, pushToast]);
 
   const handleToggleMute = useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      mutedRef.current = next;
-      if (worldBgmEngine.getStatus().muted !== next) {
-        worldBgmEngine.setMuted(next);
-      }
-      setInstanceAmbientMuted(next);
-      if (!next) unlockInstanceAmbient();
-      return next;
-    });
-  }, []);
+    const next = !muted;
+    mutedRef.current = next;
+    setMuted(next);
+    if (worldBgmEngine.getStatus().muted !== next) {
+      worldBgmEngine.setMuted(next);
+    }
+    setInstanceAmbientMuted(next);
+    if (next) {
+      horrorAudio.stopAll();
+    } else {
+      unlockInstanceAmbient();
+    }
+  }, [muted]);
 
   // ---- Keyboard Controls (Fullscreen-First Escape, Topmost Guard, Zero Repeat Spam) ----
   useEffect(() => {

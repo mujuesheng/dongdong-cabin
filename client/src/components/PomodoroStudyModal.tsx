@@ -494,12 +494,26 @@ class StudyAmbientSynth {
   private syncMasterGain(timeConstant = 0.05): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     try {
+      const muted = this.isGloballyMuted();
       const sfxScale = Math.min(1, Math.max(0, soundEngine.getEffectiveSfxVolume()));
       const target =
-        this.mode === 'off' || this.isGloballyMuted()
+        this.mode === 'off' || muted
           ? 0
           : this.volume * 0.36 * sfxScale;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
+      if (
+        this.mode !== 'off' &&
+        !muted &&
+        !(typeof document !== 'undefined' && document.hidden)
+      ) {
+        const state = this.ctx.state as string;
+        if (state === 'suspended' || state === 'interrupted') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this.ambientTimerId === null) {
+          this.restartAmbientTimer?.();
+        }
+      }
     } catch {
       // Ignore AudioContext / AudioParam state races
     }
@@ -573,12 +587,14 @@ class StudyAmbientSynth {
                 targetCtx.state !== 'closed'
               ) {
                 this.pausedByVisibility = false;
-                const st = targetCtx.state as string;
-                if (st === 'suspended' || st === 'interrupted') {
-                  targetCtx.resume().catch(() => {});
+                if (!this.isGloballyMuted()) {
+                  const st = targetCtx.state as string;
+                  if (st === 'suspended' || st === 'interrupted') {
+                    targetCtx.resume().catch(() => {});
+                  }
+                  this.restartAmbientTimer?.();
                 }
                 this.syncMasterGain(0.08);
-                this.restartAmbientTimer?.();
               }
             })
             .catch(() => {});
@@ -588,12 +604,14 @@ class StudyAmbientSynth {
       if (!this.pausedByVisibility) return;
       this.pausedByVisibility = false;
       if (this.mode !== 'off' && this.ctx && this.ctx.state !== 'closed') {
-        const state = this.ctx.state as string;
-        if (state === 'suspended' || state === 'interrupted') {
-          this.ctx.resume().catch(() => {});
+        if (!this.isGloballyMuted()) {
+          const state = this.ctx.state as string;
+          if (state === 'suspended' || state === 'interrupted') {
+            this.ctx.resume().catch(() => {});
+          }
+          this.restartAmbientTimer?.();
         }
         this.syncMasterGain(0.08);
-        this.restartAmbientTimer?.();
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -926,7 +944,15 @@ class StudyAmbientSynth {
     // Occasional gentle windowpane droplet pings
     const scheduleDroplet = () => {
       this.ambientTimerId = null;
-      if (this.mode !== 'rain' || !this.ctx || !this.masterGain || this.pausedByVisibility) return;
+      if (
+        this.mode !== 'rain' ||
+        !this.ctx ||
+        !this.masterGain ||
+        this.graphGain !== master ||
+        this.pausedByVisibility
+      ) {
+        return;
+      }
       if (typeof document !== 'undefined' && document.hidden) {
         this.pausedByVisibility = true;
         return;
@@ -947,7 +973,7 @@ class StudyAmbientSynth {
           g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
 
           osc.connect(g);
-          g.connect(this.masterGain);
+          g.connect(master);
           osc.onended = () => {
             try {
               osc.disconnect();
@@ -1015,7 +1041,13 @@ class StudyAmbientSynth {
 
     const scheduleCrackle = () => {
       this.ambientTimerId = null;
-      if (this.mode !== 'fireplace' || !this.ctx || !this.masterGain || this.pausedByVisibility) {
+      if (
+        this.mode !== 'fireplace' ||
+        !this.ctx ||
+        !this.masterGain ||
+        this.graphGain !== master ||
+        this.pausedByVisibility
+      ) {
         return;
       }
       if (typeof document !== 'undefined' && document.hidden) {
@@ -1044,7 +1076,7 @@ class StudyAmbientSynth {
 
           burst.connect(bp);
           bp.connect(g);
-          g.connect(this.masterGain);
+          g.connect(master);
           burst.onended = () => {
             try {
               burst.disconnect();

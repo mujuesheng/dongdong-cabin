@@ -506,7 +506,7 @@ class MusicBoxSynthEngine {
     this.bindBgmListener();
   }
 
-  private computeMasterGain(): number {
+  public computeMasterGain(): number {
     if (worldBgmEngine.hasExternalMuteOtherThan('music_box')) return 0;
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(sfxVol) || sfxVol <= 0.001) return 0;
@@ -970,19 +970,23 @@ class MusicBoxSynthEngine {
     when?: number,
     polyphonyCount = 1
   ): void {
+    if (!Number.isFinite(freq) || freq <= 0) return;
     if (this.computeMasterGain() <= 0.0001) return;
     const ctx = this.ensureContext();
     if (!ctx || !this.dryGain || !this.echoInput) return;
 
     const triggerNote = (activeCtx: AudioContext, targetWhen?: number) => {
+      if (!Number.isFinite(freq) || freq <= 0) return;
       if (activeCtx !== this.ctx || activeCtx.state !== 'running') return;
       if (!this.dryGain || !this.echoInput) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       if (this.computeMasterGain() <= 0.0001) return;
 
+      const safeTargetWhen =
+        targetWhen !== undefined && Number.isFinite(targetWhen) ? targetWhen : undefined;
       const startTime = Math.max(
         activeCtx.currentTime + 0.002,
-        targetWhen ?? activeCtx.currentTime + 0.004
+        safeTargetWhen ?? activeCtx.currentTime + 0.004
       );
       if (this.echoSilenced) {
         this.echoSilenced = false;
@@ -1056,54 +1060,81 @@ class MusicBoxSynthEngine {
     polyScale: number
   ): void {
     if (!this.dryGain || !this.echoInput) return;
+    const createdSources: AudioScheduledSourceNode[] = [];
+    const createdNodes: AudioNode[] = [];
+    try {
+      const tail = 1.15;
+      const baseVol = Math.max(0.0005, 0.24 * polyScale);
 
-    const tail = 1.15;
-    const baseVol = 0.24 * polyScale;
+      // Fundamental bright triangle tine
+      const osc1 = ctx.createOscillator();
+      createdSources.push(osc1);
+      createdNodes.push(osc1);
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, t);
 
-    // Fundamental bright triangle tine
-    const osc1 = ctx.createOscillator();
-    osc1.type = 'triangle';
-    osc1.frequency.setValueAtTime(freq, t);
+      // Shimmering 2nd harmonic sine overtone
+      const osc2 = ctx.createOscillator();
+      createdSources.push(osc2);
+      createdNodes.push(osc2);
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, t);
+      const g2 = ctx.createGain();
+      createdNodes.push(g2);
+      g2.gain.setValueAtTime(0.32, t);
+      g2.gain.exponentialRampToValueAtTime(0.02, t + 0.55);
 
-    // Shimmering 2nd harmonic sine overtone
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(freq * 2, t);
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.32, t);
-    g2.gain.exponentialRampToValueAtTime(0.02, t + 0.55);
+      // Crisp metallic music-box tine ping (3.99x slight inharmonic sparkle)
+      const oscPing = ctx.createOscillator();
+      createdSources.push(oscPing);
+      createdNodes.push(oscPing);
+      oscPing.type = 'sine';
+      oscPing.frequency.setValueAtTime(freq * 4, t);
+      const gPing = ctx.createGain();
+      createdNodes.push(gPing);
+      gPing.gain.setValueAtTime(0.14, t);
+      gPing.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
 
-    // Crisp metallic music-box tine ping (3.99x slight inharmonic sparkle)
-    const oscPing = ctx.createOscillator();
-    oscPing.type = 'sine';
-    oscPing.frequency.setValueAtTime(freq * 4, t);
-    const gPing = ctx.createGain();
-    gPing.gain.setValueAtTime(0.14, t);
-    gPing.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
+      const amp = ctx.createGain();
+      createdNodes.push(amp);
+      amp.gain.setValueAtTime(0.0001, t);
+      amp.gain.linearRampToValueAtTime(baseVol, t + 0.005);
+      amp.gain.exponentialRampToValueAtTime(baseVol * 0.34, t + 0.22);
+      amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
 
-    const amp = ctx.createGain();
-    amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.linearRampToValueAtTime(baseVol, t + 0.005);
-    amp.gain.exponentialRampToValueAtTime(baseVol * 0.34, t + 0.22);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+      osc1.connect(amp);
+      osc2.connect(g2);
+      g2.connect(amp);
+      oscPing.connect(gPing);
+      gPing.connect(amp);
 
-    osc1.connect(amp);
-    osc2.connect(g2);
-    g2.connect(amp);
-    oscPing.connect(gPing);
-    gPing.connect(amp);
+      amp.connect(this.dryGain);
+      amp.connect(this.echoInput);
 
-    amp.connect(this.dryGain);
-    amp.connect(this.echoInput);
+      osc1.start(t);
+      osc2.start(t);
+      oscPing.start(t);
+      osc1.stop(t + tail + 0.04);
+      osc2.stop(t + tail + 0.04);
+      oscPing.stop(t + 0.12);
 
-    osc1.start(t);
-    osc2.start(t);
-    oscPing.start(t);
-    osc1.stop(t + tail + 0.04);
-    osc2.stop(t + tail + 0.04);
-    oscPing.stop(t + 0.12);
-
-    this.registerVoice([osc1, osc2, oscPing], [osc1, osc2, oscPing, g2, gPing, amp], osc1, amp);
+      this.registerVoice([osc1, osc2, oscPing], [osc1, osc2, oscPing, g2, gPing, amp], osc1, amp);
+    } catch {
+      for (const src of createdSources) {
+        try {
+          src.stop();
+        } catch {
+          // ignore
+        }
+      }
+      for (const node of createdNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+    }
   }
 
   /**
@@ -1116,64 +1147,92 @@ class MusicBoxSynthEngine {
     polyScale: number
   ): void {
     if (!this.dryGain || !this.echoInput) return;
+    const createdSources: AudioScheduledSourceNode[] = [];
+    const createdNodes: AudioNode[] = [];
+    try {
+      const tail = 1.05;
+      const baseVol = Math.max(0.0005, 0.28 * polyScale);
 
-    const tail = 1.05;
-    const baseVol = 0.28 * polyScale;
+      const oscBody = ctx.createOscillator();
+      createdSources.push(oscBody);
+      createdNodes.push(oscBody);
+      oscBody.type = 'triangle';
+      oscBody.frequency.setValueAtTime(freq, t);
 
-    const oscBody = ctx.createOscillator();
-    oscBody.type = 'triangle';
-    oscBody.frequency.setValueAtTime(freq, t);
+      const oscWarm = ctx.createOscillator();
+      createdSources.push(oscWarm);
+      createdNodes.push(oscWarm);
+      oscWarm.type = 'sine';
+      oscWarm.frequency.setValueAtTime(freq * 2, t);
+      oscWarm.detune.setValueAtTime(3.5, t);
+      const gWarm = ctx.createGain();
+      createdNodes.push(gWarm);
+      gWarm.gain.value = 0.26;
 
-    const oscWarm = ctx.createOscillator();
-    oscWarm.type = 'sine';
-    oscWarm.frequency.setValueAtTime(freq * 2, t);
-    oscWarm.detune.setValueAtTime(3.5, t);
-    const gWarm = ctx.createGain();
-    gWarm.gain.value = 0.26;
+      // Soft felt hammer transient
+      const oscHammer = ctx.createOscillator();
+      createdSources.push(oscHammer);
+      createdNodes.push(oscHammer);
+      oscHammer.type = 'triangle';
+      oscHammer.frequency.setValueAtTime(freq * 3, t);
+      const gHammer = ctx.createGain();
+      createdNodes.push(gHammer);
+      gHammer.gain.setValueAtTime(0.18, t);
+      gHammer.gain.exponentialRampToValueAtTime(0.0005, t + 0.024);
 
-    // Soft felt hammer transient
-    const oscHammer = ctx.createOscillator();
-    oscHammer.type = 'triangle';
-    oscHammer.frequency.setValueAtTime(freq * 3, t);
-    const gHammer = ctx.createGain();
-    gHammer.gain.setValueAtTime(0.18, t);
-    gHammer.gain.exponentialRampToValueAtTime(0.0005, t + 0.024);
+      const lp = ctx.createBiquadFilter();
+      createdNodes.push(lp);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(3400, freq * 5.2), t);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(500, freq * 1.8), t + tail * 0.72);
+      lp.Q.value = 0.7;
 
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(Math.min(3400, freq * 5.2), t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(500, freq * 1.8), t + tail * 0.72);
-    lp.Q.value = 0.7;
+      const amp = ctx.createGain();
+      createdNodes.push(amp);
+      amp.gain.setValueAtTime(0.0001, t);
+      amp.gain.linearRampToValueAtTime(baseVol, t + 0.011);
+      amp.gain.exponentialRampToValueAtTime(baseVol * 0.44, t + 0.28);
+      amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
 
-    const amp = ctx.createGain();
-    amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.linearRampToValueAtTime(baseVol, t + 0.011);
-    amp.gain.exponentialRampToValueAtTime(baseVol * 0.44, t + 0.28);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+      oscBody.connect(lp);
+      oscWarm.connect(gWarm);
+      gWarm.connect(lp);
+      oscHammer.connect(gHammer);
+      gHammer.connect(lp);
+      lp.connect(amp);
 
-    oscBody.connect(lp);
-    oscWarm.connect(gWarm);
-    gWarm.connect(lp);
-    oscHammer.connect(gHammer);
-    gHammer.connect(lp);
-    lp.connect(amp);
+      amp.connect(this.dryGain);
+      amp.connect(this.echoInput);
 
-    amp.connect(this.dryGain);
-    amp.connect(this.echoInput);
+      oscBody.start(t);
+      oscWarm.start(t);
+      oscHammer.start(t);
+      oscBody.stop(t + tail + 0.04);
+      oscWarm.stop(t + tail + 0.04);
+      oscHammer.stop(t + 0.035);
 
-    oscBody.start(t);
-    oscWarm.start(t);
-    oscHammer.start(t);
-    oscBody.stop(t + tail + 0.04);
-    oscWarm.stop(t + tail + 0.04);
-    oscHammer.stop(t + 0.035);
-
-    this.registerVoice(
-      [oscBody, oscWarm, oscHammer],
-      [oscBody, oscWarm, oscHammer, gWarm, gHammer, lp, amp],
-      oscBody,
-      amp
-    );
+      this.registerVoice(
+        [oscBody, oscWarm, oscHammer],
+        [oscBody, oscWarm, oscHammer, gWarm, gHammer, lp, amp],
+        oscBody,
+        amp
+      );
+    } catch {
+      for (const src of createdSources) {
+        try {
+          src.stop();
+        } catch {
+          // ignore
+        }
+      }
+      for (const node of createdNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+    }
   }
 
   /**
@@ -1186,69 +1245,97 @@ class MusicBoxSynthEngine {
     polyScale: number
   ): void {
     if (!this.dryGain || !this.echoInput) return;
+    const createdSources: AudioScheduledSourceNode[] = [];
+    const createdNodes: AudioNode[] = [];
+    try {
+      const tail = 1.35;
+      const baseVol = Math.max(0.0005, 0.23 * polyScale);
 
-    const tail = 1.35;
-    const baseVol = 0.23 * polyScale;
+      const oscPluck = ctx.createOscillator();
+      createdSources.push(oscPluck);
+      createdNodes.push(oscPluck);
+      oscPluck.type = 'sawtooth';
+      // Expressive initial string tension pluck bend
+      oscPluck.frequency.setValueAtTime(freq * 1.015, t);
+      oscPluck.frequency.exponentialRampToValueAtTime(freq, t + 0.026);
 
-    const oscPluck = ctx.createOscillator();
-    oscPluck.type = 'sawtooth';
-    // Expressive initial string tension pluck bend
-    oscPluck.frequency.setValueAtTime(freq * 1.015, t);
-    oscPluck.frequency.exponentialRampToValueAtTime(freq, t + 0.026);
+      const oscSilk = ctx.createOscillator();
+      createdSources.push(oscSilk);
+      createdNodes.push(oscSilk);
+      oscSilk.type = 'triangle';
+      oscSilk.frequency.setValueAtTime(freq, t);
+      const gSilk = ctx.createGain();
+      createdNodes.push(gSilk);
+      gSilk.gain.value = 0.45;
 
-    const oscSilk = ctx.createOscillator();
-    oscSilk.type = 'triangle';
-    oscSilk.frequency.setValueAtTime(freq, t);
-    const gSilk = ctx.createGain();
-    gSilk.gain.value = 0.45;
+      // Gentle delayed silk-string vibrato (揉弦)
+      const lfo = ctx.createOscillator();
+      createdSources.push(lfo);
+      createdNodes.push(lfo);
+      lfo.type = 'sine';
+      lfo.frequency.value = 5.3;
+      const lfoGain = ctx.createGain();
+      createdNodes.push(lfoGain);
+      lfoGain.gain.setValueAtTime(0.0001, t);
+      lfoGain.gain.linearRampToValueAtTime(freq * 0.0065, t + 0.16);
+      lfoGain.gain.exponentialRampToValueAtTime(0.0001, t + tail);
 
-    // Gentle delayed silk-string vibrato (揉弦)
-    const lfo = ctx.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.value = 5.3;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.setValueAtTime(0.0001, t);
-    lfoGain.gain.linearRampToValueAtTime(freq * 0.0065, t + 0.16);
-    lfoGain.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+      lfo.connect(lfoGain);
+      lfoGain.connect(oscPluck.frequency);
+      lfoGain.connect(oscSilk.frequency);
 
-    lfo.connect(lfoGain);
-    lfoGain.connect(oscPluck.frequency);
-    lfoGain.connect(oscSilk.frequency);
+      // Classic plucked lowpass filter sweep
+      const lp = ctx.createBiquadFilter();
+      createdNodes.push(lp);
+      lp.type = 'lowpass';
+      lp.Q.value = 1.6;
+      lp.frequency.setValueAtTime(Math.min(5200, freq * 8.4), t);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(580, freq * 1.75), t + tail * 0.65);
 
-    // Classic plucked lowpass filter sweep
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.Q.value = 1.6;
-    lp.frequency.setValueAtTime(Math.min(5200, freq * 8.4), t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(580, freq * 1.75), t + tail * 0.65);
+      const amp = ctx.createGain();
+      createdNodes.push(amp);
+      amp.gain.setValueAtTime(0.0001, t);
+      amp.gain.linearRampToValueAtTime(baseVol, t + 0.005);
+      amp.gain.exponentialRampToValueAtTime(baseVol * 0.36, t + 0.24);
+      amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
 
-    const amp = ctx.createGain();
-    amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.linearRampToValueAtTime(baseVol, t + 0.005);
-    amp.gain.exponentialRampToValueAtTime(baseVol * 0.36, t + 0.24);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+      oscPluck.connect(lp);
+      oscSilk.connect(gSilk);
+      gSilk.connect(lp);
+      lp.connect(amp);
 
-    oscPluck.connect(lp);
-    oscSilk.connect(gSilk);
-    gSilk.connect(lp);
-    lp.connect(amp);
+      amp.connect(this.dryGain);
+      amp.connect(this.echoInput);
 
-    amp.connect(this.dryGain);
-    amp.connect(this.echoInput);
+      oscPluck.start(t);
+      oscSilk.start(t);
+      lfo.start(t);
+      oscPluck.stop(t + tail + 0.05);
+      oscSilk.stop(t + tail + 0.05);
+      lfo.stop(t + tail + 0.05);
 
-    oscPluck.start(t);
-    oscSilk.start(t);
-    lfo.start(t);
-    oscPluck.stop(t + tail + 0.05);
-    oscSilk.stop(t + tail + 0.05);
-    lfo.stop(t + tail + 0.05);
-
-    this.registerVoice(
-      [oscPluck, oscSilk, lfo],
-      [oscPluck, oscSilk, lfo, gSilk, lfoGain, lp, amp],
-      oscPluck,
-      amp
-    );
+      this.registerVoice(
+        [oscPluck, oscSilk, lfo],
+        [oscPluck, oscSilk, lfo, gSilk, lfoGain, lp, amp],
+        oscPluck,
+        amp
+      );
+    } catch {
+      for (const src of createdSources) {
+        try {
+          src.stop();
+        } catch {
+          // ignore
+        }
+      }
+      for (const node of createdNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+    }
   }
 
   /**
@@ -1261,46 +1348,71 @@ class MusicBoxSynthEngine {
     polyScale: number
   ): void {
     if (!this.dryGain) return;
+    const createdSources: AudioScheduledSourceNode[] = [];
+    const createdNodes: AudioNode[] = [];
+    try {
+      const tail = 0.28;
+      const baseVol = Math.max(0.0005, 0.16 * polyScale);
 
-    const tail = 0.28;
-    const baseVol = 0.16 * polyScale;
+      const oscSq = ctx.createOscillator();
+      createdSources.push(oscSq);
+      createdNodes.push(oscSq);
+      oscSq.type = 'square';
+      // Brief crisp NES-style octave-sparkle chirp on attack
+      oscSq.frequency.setValueAtTime(freq, t);
+      oscSq.frequency.setValueAtTime(freq * 1.5, t + 0.022);
+      oscSq.frequency.setValueAtTime(freq, t + 0.042);
 
-    const oscSq = ctx.createOscillator();
-    oscSq.type = 'square';
-    // Brief crisp NES-style octave-sparkle chirp on attack
-    oscSq.frequency.setValueAtTime(freq, t);
-    oscSq.frequency.setValueAtTime(freq * 1.5, t + 0.022);
-    oscSq.frequency.setValueAtTime(freq, t + 0.042);
+      const oscSub = ctx.createOscillator();
+      createdSources.push(oscSub);
+      createdNodes.push(oscSub);
+      oscSub.type = 'triangle';
+      oscSub.frequency.setValueAtTime(freq, t);
+      const gSub = ctx.createGain();
+      createdNodes.push(gSub);
+      gSub.gain.value = 0.35;
 
-    const oscSub = ctx.createOscillator();
-    oscSub.type = 'triangle';
-    oscSub.frequency.setValueAtTime(freq, t);
-    const gSub = ctx.createGain();
-    gSub.gain.value = 0.35;
+      // Subtle smoothing filter so square highs stay cozy and never harsh
+      const lp = ctx.createBiquadFilter();
+      createdNodes.push(lp);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(4600, freq * 7.2), t);
 
-    // Subtle smoothing filter so square highs stay cozy and never harsh
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(Math.min(4600, freq * 7.2), t);
+      const amp = ctx.createGain();
+      createdNodes.push(amp);
+      amp.gain.setValueAtTime(0.0001, t);
+      amp.gain.linearRampToValueAtTime(baseVol, t + 0.004);
+      amp.gain.setValueAtTime(baseVol * 0.78, t + 0.09);
+      amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
 
-    const amp = ctx.createGain();
-    amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.linearRampToValueAtTime(baseVol, t + 0.004);
-    amp.gain.setValueAtTime(baseVol * 0.78, t + 0.09);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+      oscSq.connect(lp);
+      oscSub.connect(gSub);
+      gSub.connect(lp);
+      lp.connect(amp);
+      amp.connect(this.dryGain);
 
-    oscSq.connect(lp);
-    oscSub.connect(gSub);
-    gSub.connect(lp);
-    lp.connect(amp);
-    amp.connect(this.dryGain);
+      oscSq.start(t);
+      oscSub.start(t);
+      oscSq.stop(t + tail + 0.03);
+      oscSub.stop(t + tail + 0.03);
 
-    oscSq.start(t);
-    oscSub.start(t);
-    oscSq.stop(t + tail + 0.03);
-    oscSub.stop(t + tail + 0.03);
-
-    this.registerVoice([oscSq, oscSub], [oscSq, oscSub, gSub, lp, amp], oscSq, amp);
+      this.registerVoice([oscSq, oscSub], [oscSq, oscSub, gSub, lp, amp], oscSq, amp);
+    } catch {
+      for (const src of createdSources) {
+        try {
+          src.stop();
+        } catch {
+          // ignore
+        }
+      }
+      for (const node of createdNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+    }
   }
 }
 
@@ -1589,6 +1701,43 @@ export function PixelMusicBoxModal({
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
     let suspendedByVisibility = false;
+    let pendingResumeOnUnmute = false;
+
+    const resumeSchedulerIfAudible = () => {
+      if (
+        !isPlayingRef.current ||
+        document.hidden ||
+        (synthRef.current?.computeMasterGain() ?? 0) <= 0.0001
+      ) {
+        return;
+      }
+      pendingResumeOnUnmute = false;
+      suspendedByVisibility = false;
+      const startLookahead = () => {
+        if (
+          !isPlayingRef.current ||
+          document.hidden ||
+          (synthRef.current?.computeMasterGain() ?? 0) <= 0.0001
+        ) {
+          return;
+        }
+        const activeCtx = synthRef.current?.getContext() ?? null;
+        if (!activeCtx || activeCtx.state === 'closed') return;
+        nextStepTimeRef.current = activeCtx.currentTime + 0.05;
+        const runScheduler = runSchedulerRef.current;
+        if (runScheduler && schedulerTimerRef.current === null) {
+          runScheduler();
+          schedulerTimerRef.current = window.setInterval(runScheduler, 25);
+        }
+      };
+      const ctx = synthRef.current?.getContext() ?? null;
+      if (ctx && (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')) {
+        ctx.resume().then(startLookahead).catch(() => {});
+      } else {
+        startLookahead();
+      }
+    };
+
     const onVisibilityChange = () => {
       const ctx = synthRef.current?.getContext() ?? null;
       if (document.hidden) {
@@ -1606,19 +1755,11 @@ export function PixelMusicBoxModal({
             .suspend()
             .then(() => {
               if (!document.hidden && isPlayingRef.current && synthRef.current?.getContext() === ctx) {
-                suspendedByVisibility = false;
-                const resumeAfterRace = () => {
-                  if (!isPlayingRef.current || document.hidden) return;
-                  const activeCtx = synthRef.current?.getContext() ?? null;
-                  if (!activeCtx || activeCtx.state === 'closed') return;
-                  nextStepTimeRef.current = activeCtx.currentTime + 0.04;
-                  const runScheduler = runSchedulerRef.current;
-                  if (runScheduler && schedulerTimerRef.current === null) {
-                    runScheduler();
-                    schedulerTimerRef.current = window.setInterval(runScheduler, 25);
-                  }
-                };
-                ctx.resume().then(resumeAfterRace).catch(() => {});
+                if (synthRef.current.computeMasterGain() > 0.0001) {
+                  resumeSchedulerIfAudible();
+                } else {
+                  pendingResumeOnUnmute = true;
+                }
               }
             })
             .catch(() => {});
@@ -1626,36 +1767,34 @@ export function PixelMusicBoxModal({
         return;
       }
       if (!isPlayingRef.current) {
-        if (suspendedByVisibility) {
-          suspendedByVisibility = false;
-          if (ctx && (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')) {
-            ctx.resume().catch(() => {});
-          }
+        suspendedByVisibility = false;
+        pendingResumeOnUnmute = false;
+        return;
+      }
+      if ((synthRef.current?.computeMasterGain() ?? 0) <= 0.0001) {
+        if (suspendedByVisibility || schedulerTimerRef.current === null) {
+          pendingResumeOnUnmute = true;
         }
         return;
       }
-      if (!suspendedByVisibility && schedulerTimerRef.current !== null) return;
-      suspendedByVisibility = false;
-      const resumeScheduler = () => {
-        if (!isPlayingRef.current || document.hidden) return;
-        const activeCtx = synthRef.current?.getContext() ?? null;
-        if (!activeCtx || activeCtx.state === 'closed') return;
-        nextStepTimeRef.current = activeCtx.currentTime + 0.05;
-        const runScheduler = runSchedulerRef.current;
-        if (runScheduler && schedulerTimerRef.current === null) {
-          runScheduler();
-          schedulerTimerRef.current = window.setInterval(runScheduler, 25);
-        }
-      };
-      if (ctx && (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')) {
-        ctx.resume().then(resumeScheduler).catch(() => {});
-      } else {
-        resumeScheduler();
+      if (!suspendedByVisibility && !pendingResumeOnUnmute && schedulerTimerRef.current !== null) return;
+      resumeSchedulerIfAudible();
+    };
+
+    const onAudioStateMaybeChanged = () => {
+      if (!pendingResumeOnUnmute && !suspendedByVisibility) return;
+      if (!document.hidden && isPlayingRef.current && (synthRef.current?.computeMasterGain() ?? 0) > 0.0001) {
+        resumeSchedulerIfAudible();
       }
     };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
+    const unsubBgm = worldBgmEngine.subscribe(onAudioStateMaybeChanged);
+    window.addEventListener('dongdong:sfx-volume-changed', onAudioStateMaybeChanged);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      unsubBgm();
+      window.removeEventListener('dongdong:sfx-volume-changed', onAudioStateMaybeChanged);
     };
   }, [open, clearVisualTimers]);
 
@@ -1837,6 +1976,7 @@ export function PixelMusicBoxModal({
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
           e.preventDefault();
@@ -2207,6 +2347,7 @@ export function PixelMusicBoxModal({
               role="tablist"
               aria-label="选择音色乐器"
               onKeyDown={(e) => {
+                if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.altKey || e.ctrlKey || e.metaKey) return;
                 const focusedIdx = instrumentTabRefs.current.findIndex((btn) => btn === e.target);
                 const curIdx =
@@ -2497,6 +2638,16 @@ export function PixelMusicBoxModal({
                                     }
                                   }}
                                   onKeyDown={(e) => {
+                                    if (
+                                      e.defaultPrevented ||
+                                      e.nativeEvent.isComposing ||
+                                      e.keyCode === 229 ||
+                                      e.altKey ||
+                                      e.ctrlKey ||
+                                      e.metaKey
+                                    ) {
+                                      return;
+                                    }
                                     if (
                                       e.key === 'Enter' ||
                                       e.key === ' ' ||

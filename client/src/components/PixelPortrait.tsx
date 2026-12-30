@@ -7,6 +7,7 @@ import {
 } from '../lib/gameSettings';
 import { soundEngine } from '../lib/sound';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
+import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export type PortraitFriendId =
@@ -303,7 +304,7 @@ export function resolveCastPortraitId(
 }
 
 export function getCastPortraitSrc(castId: CastPortraitId): string {
-  return `./portraits/hd/cast_${castId}.webp`;
+  return resolvePublicAssetUrl(`portraits/hd/cast_${castId}.webp`);
 }
 
 /** Map any player CharacterSpecies (including the 7 core friends and generic fursona species) to its closest bespoke HD portrait key. */
@@ -348,7 +349,7 @@ export function resolvePlayerPortraitSpeakerId(species?: string | null): string 
 }
 
 export function getPortraitSrc(friendId: PortraitFriendId, expression: PortraitExpression): string {
-  return `./portraits/hd/${friendId}_${expression}.webp`;
+  return resolvePublicAssetUrl(`portraits/hd/${friendId}_${expression}.webp`);
 }
 
 const PRELOADED_PORTRAITS = new Set<string>();

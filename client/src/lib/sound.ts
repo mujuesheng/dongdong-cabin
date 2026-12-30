@@ -275,23 +275,25 @@ class PixelSoundEngine {
     try {
       const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (!raw) return;
-      const parsed = JSON.parse(raw) as {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      const prefs = parsed as {
         sfxVolume?: unknown;
         sfxMuted?: unknown;
         bgmVolume?: unknown;
         bgmMuted?: unknown;
       };
-      if (typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)) {
-        this.sfxVolume = clampUnit(parsed.sfxVolume);
+      if (typeof prefs.sfxVolume === 'number' && Number.isFinite(prefs.sfxVolume)) {
+        this.sfxVolume = clampUnit(prefs.sfxVolume);
       }
-      if (typeof parsed.sfxMuted === 'boolean') {
-        this.sfxMuted = parsed.sfxMuted;
+      if (typeof prefs.sfxMuted === 'boolean') {
+        this.sfxMuted = prefs.sfxMuted;
       }
-      if (typeof parsed.bgmVolume === 'number' && Number.isFinite(parsed.bgmVolume)) {
-        this.bgmVolume = clampUnit(parsed.bgmVolume);
+      if (typeof prefs.bgmVolume === 'number' && Number.isFinite(prefs.bgmVolume)) {
+        this.bgmVolume = clampUnit(prefs.bgmVolume);
       }
-      if (typeof parsed.bgmMuted === 'boolean') {
-        this.bgmMuted = parsed.bgmMuted;
+      if (typeof prefs.bgmMuted === 'boolean') {
+        this.bgmMuted = prefs.bgmMuted;
       }
     } catch {
       // Ignore restricted or malformed storage
@@ -379,7 +381,14 @@ class PixelSoundEngine {
 
   private bindBgmGestureUnlock(): void {
     if (typeof window === 'undefined' || this.bgmGestureUnlockCleanup) return;
-    const onGesture = () => {
+    const onGesture = (event?: Event) => {
+      if (
+        typeof Element !== 'undefined' &&
+        event?.target instanceof Element &&
+        event.target.closest('[data-bgm-mute-toggle]')
+      ) {
+        return;
+      }
       this.clearBgmGestureUnlock();
       if (!this.bgmPlaying || !this.isBgmAudible()) return;
       if (typeof document !== 'undefined' && document.hidden) return;

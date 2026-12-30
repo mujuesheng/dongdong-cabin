@@ -955,7 +955,7 @@ function sanitizeClaimedChapters(raw: unknown): number[] {
 }
 
 export function loadGameplayLoopState(): GameplayLoopState {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return {
       ...DEFAULT_LOOP_STATE,
       dishPantry: {},
@@ -966,7 +966,18 @@ export function loadGameplayLoopState(): GameplayLoopState {
     };
   }
   try {
-    const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) {
+      return {
+        ...DEFAULT_LOOP_STATE,
+        dishPantry: {},
+        builtProjects: [],
+        claimedChapters: [],
+        dailyLoopCategories: [],
+        dailyComboClaimedTiers: [],
+      };
+    }
+    const raw = storage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
     const rawParsed: unknown = raw ? JSON.parse(raw) : null;
     const parsed: Partial<GameplayLoopState> | null =
       rawParsed && typeof rawParsed === 'object' && !Array.isArray(rawParsed)
@@ -1081,9 +1092,11 @@ export function loadGameplayLoopState(): GameplayLoopState {
  *   one-time backfill once before the new cook is saved.
  */
 export function ensureLegacyPantryMigrationSettled(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
-    const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) return;
+    const raw = storage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
     if (raw !== null) {
       const parsed: unknown = JSON.parse(raw);
       if (
@@ -1138,8 +1151,10 @@ export function ensureLegacyPantryMigrationSettled(): void {
 }
 
 export function saveGameplayLoopState(state: GameplayLoopState): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
+    const storage = window.localStorage;
+    if (!storage) return false;
     const cleanBlessing = sanitizeDailyFortuneBlessing(state.dailyFortuneBlessing);
     const sanitizedState: GameplayLoopState = { ...state };
     if (cleanBlessing) {
@@ -1147,7 +1162,7 @@ export function saveGameplayLoopState(state: GameplayLoopState): boolean {
     } else {
       delete sanitizedState.dailyFortuneBlessing;
     }
-    window.localStorage.setItem(GAMEPLAY_LOOP_STORAGE_KEY, JSON.stringify(sanitizedState));
+    storage.setItem(GAMEPLAY_LOOP_STORAGE_KEY, JSON.stringify(sanitizedState));
     emitLoopChanged();
     return true;
   } catch {

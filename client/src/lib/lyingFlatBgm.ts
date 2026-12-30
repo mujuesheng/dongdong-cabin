@@ -829,7 +829,14 @@ class LyingFlatBgmEngine {
 
   private bindGestureUnlock(): void {
     if (typeof window === 'undefined' || this.gestureUnlockCleanup) return;
-    const onGesture = () => {
+    const onGesture = (event?: Event) => {
+      if (
+        typeof Element !== 'undefined' &&
+        event?.target instanceof Element &&
+        event.target.closest('[data-bgm-mute-toggle]')
+      ) {
+        return;
+      }
       this.clearGestureUnlock();
       if (!this.ctx || !this.isResumableContext(this.ctx)) return;
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -1215,13 +1222,21 @@ class LyingFlatBgmEngine {
     }
   }
 
+  private isSfxAudible(): boolean {
+    try {
+      return soundEngine.getEffectiveSfxVolume() > 0.001;
+    } catch {
+      return false;
+    }
+  }
+
   private scheduleIdleSuspend(delayMs: number): void {
     this.cancelSuspendTimer();
     if (typeof window === 'undefined' || !this.ctx || this.ctx.state !== 'running') return;
     this.suspendTimer = window.setTimeout(() => {
       this.suspendTimer = null;
       if (
-        !this.isRunning &&
+        (!this.isRunning || !this.isSfxAudible()) &&
         this.activeSfxVoices === 0 &&
         this.ctx &&
         this.ctx.state === 'running'
@@ -1232,9 +1247,11 @@ class LyingFlatBgmEngine {
           if (res && typeof res.then === 'function') {
             res
               .then(() => {
+                const sfxAudible = this.isSfxAudible();
                 if (
                   this.ctx === ctx &&
                   this.isResumableContext(ctx) &&
+                  sfxAudible &&
                   ((this.isRunning && !this.isEffectivelyMuted()) || this.activeSfxVoices > 0) &&
                   !(typeof document !== 'undefined' && document.hidden)
                 ) {
@@ -2799,6 +2816,7 @@ class LyingFlatBgmEngine {
   /** Solid metallic/magical level-up chime when upgrading the dorm door or bed. */
   public playDoorUpgrade(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastDoorUpgradeMs < 85) return;
       const sfx = this.getSfxDest();
@@ -2823,6 +2841,7 @@ class LyingFlatBgmEngine {
       // 2. Sparkling ascending magical major-9th chime (C5 -> E5 -> G5 -> B5 -> D6)
       const notes = [72, 76, 79, 83, 86];
       for (let i = 0; i < notes.length; i++) {
+        if (this.activeSfxVoices >= this.maxSfxVoices) break;
         const t = now + 0.025 + i * 0.048;
         const freq = midiToFreq(notes[i]);
         const osc = ctx.createOscillator();
@@ -2857,6 +2876,7 @@ class LyingFlatBgmEngine {
   /** Crisp wooden/tech placement thud when building turrets, generators, or repairs. */
   public playBuild(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastBuildMs < 55) return;
       const sfx = this.getSfxDest();
@@ -2879,7 +2899,7 @@ class LyingFlatBgmEngine {
       this.startTrackedOsc(thump, [thump, thumpG], now, now + 0.11, now);
 
       // 2. Crisp tactile snap click
-      if (this.whiteNoiseBuffer) {
+      if (this.whiteNoiseBuffer && this.activeSfxVoices < this.maxSfxVoices) {
         const click = ctx.createBufferSource();
         click.buffer = this.whiteNoiseBuffer;
         const bp = ctx.createBiquadFilter();
@@ -2897,16 +2917,18 @@ class LyingFlatBgmEngine {
       }
 
       // 3. Subtle tech confirmation harmonic ping
-      const ping = ctx.createOscillator();
-      const pingG = ctx.createGain();
-      ping.type = 'triangle';
-      ping.frequency.setValueAtTime(587.33, now + 0.025);
-      pingG.gain.setValueAtTime(0.0001, now + 0.025);
-      pingG.gain.linearRampToValueAtTime(0.1, now + 0.03);
-      pingG.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-      ping.connect(pingG);
-      pingG.connect(dest);
-      this.startTrackedOsc(ping, [ping, pingG], now + 0.025, now + 0.13, now);
+      if (this.activeSfxVoices < this.maxSfxVoices) {
+        const ping = ctx.createOscillator();
+        const pingG = ctx.createGain();
+        ping.type = 'triangle';
+        ping.frequency.setValueAtTime(587.33, now + 0.025);
+        pingG.gain.setValueAtTime(0.0001, now + 0.025);
+        pingG.gain.linearRampToValueAtTime(0.1, now + 0.03);
+        pingG.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+        ping.connect(pingG);
+        pingG.connect(dest);
+        this.startTrackedOsc(ping, [ping, pingG], now + 0.025, now + 0.13, now);
+      }
     } catch {
       // Guard Web Audio synthesis errors
     }
@@ -3055,6 +3077,7 @@ class LyingFlatBgmEngine {
   /** Dramatic low wooden/metal claw scrape when Dream Hunter hits your door! */
   public playDoorScratch(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastDoorScratchMs < 180) return;
       const sfx = this.getSfxDest();
@@ -3078,7 +3101,7 @@ class LyingFlatBgmEngine {
       this.startTrackedOsc(thud, [thud, thudG], now, now + 0.21, now);
 
       // 2. Gritty claw scrape across wood/iron
-      if (this.whiteNoiseBuffer) {
+      if (this.whiteNoiseBuffer && this.activeSfxVoices < this.maxSfxVoices) {
         const scrape = ctx.createBufferSource();
         scrape.buffer = this.whiteNoiseBuffer;
         const bp = ctx.createBiquadFilter();
@@ -3101,23 +3124,25 @@ class LyingFlatBgmEngine {
       }
 
       // 3. Dark metallic/wooden groan resonance
-      const creak = ctx.createOscillator();
-      const creakFilter = ctx.createBiquadFilter();
-      const creakG = ctx.createGain();
-      creak.type = 'sawtooth';
-      creak.frequency.setValueAtTime(215 * pitch, now);
-      creak.frequency.exponentialRampToValueAtTime(110 * pitch, now + 0.19);
-      creakFilter.type = 'bandpass';
-      creakFilter.frequency.setValueAtTime(520, now);
-      creakFilter.Q.value = 2.8;
-      creakG.gain.setValueAtTime(0.0001, now);
-      creakG.gain.linearRampToValueAtTime(0.15, now + 0.014);
-      creakG.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+      if (this.activeSfxVoices < this.maxSfxVoices) {
+        const creak = ctx.createOscillator();
+        const creakFilter = ctx.createBiquadFilter();
+        const creakG = ctx.createGain();
+        creak.type = 'sawtooth';
+        creak.frequency.setValueAtTime(215 * pitch, now);
+        creak.frequency.exponentialRampToValueAtTime(110 * pitch, now + 0.19);
+        creakFilter.type = 'bandpass';
+        creakFilter.frequency.setValueAtTime(520, now);
+        creakFilter.Q.value = 2.8;
+        creakG.gain.setValueAtTime(0.0001, now);
+        creakG.gain.linearRampToValueAtTime(0.15, now + 0.014);
+        creakG.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
 
-      creak.connect(creakFilter);
-      creakFilter.connect(creakG);
-      creakG.connect(dest);
-      this.startTrackedOsc(creak, [creak, creakFilter, creakG], now, now + 0.22, now);
+        creak.connect(creakFilter);
+        creakFilter.connect(creakG);
+        creakG.connect(dest);
+        this.startTrackedOsc(creak, [creak, creakFilter, creakG], now, now + 0.22, now);
+      }
     } catch {
       // Guard Web Audio synthesis errors
     }
@@ -3126,6 +3151,7 @@ class LyingFlatBgmEngine {
   /** Deep spooky resonant roar when Dream Hunter levels up or enrages! */
   public playGhostRoar(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastGhostRoarMs < 500) return;
       const sfx = this.getSfxDest();
@@ -3175,7 +3201,7 @@ class LyingFlatBgmEngine {
       this.startTrackedOsc(growl, [growl, sub, lfo, lfoG, lp, g1], now, now + 0.85, now);
 
       // 2. Spectral ghostly howl layer (routed into hall echo if available!)
-      if (this.pinkNoiseBuffer) {
+      if (this.pinkNoiseBuffer && this.activeSfxVoices < this.maxSfxVoices) {
         const howl = ctx.createBufferSource();
         howl.buffer = this.pinkNoiseBuffer;
         const bp = ctx.createBiquadFilter();
@@ -3203,6 +3229,7 @@ class LyingFlatBgmEngine {
   /** Subtle tense chime when a roommate's door is breached! */
   public playAlarm(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastAlarmMs < 450) return;
       const sfx = this.getSfxDest();
@@ -3218,6 +3245,7 @@ class LyingFlatBgmEngine {
       ];
 
       for (const p of pulses) {
+        if (this.activeSfxVoices >= this.maxSfxVoices) break;
         const t = now + p.delay;
         const freq = midiToFreq(p.midi);
         const osc = ctx.createOscillator();
@@ -3258,6 +3286,7 @@ class LyingFlatBgmEngine {
   /** Warm triumphant sunrise fanfare when surviving the night or defeating the Dream Hunter! */
   public playVictory(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastVictoryMs < 1500) return;
       const sfx = this.getSfxDest();
@@ -3277,6 +3306,7 @@ class LyingFlatBgmEngine {
       ];
 
       for (const n of arpeggio) {
+        if (this.activeSfxVoices >= this.maxSfxVoices) break;
         const t = now + n.delay;
         const freq = midiToFreq(n.midi);
         const o1 = ctx.createOscillator();
@@ -3313,6 +3343,7 @@ class LyingFlatBgmEngine {
       // Warm resonant major chord pad underneath
       const chord = [48, 55, 64, 67];
       for (const midi of chord) {
+        if (this.activeSfxVoices >= this.maxSfxVoices) break;
         const t = now + 0.52;
         const osc = ctx.createOscillator();
         const lp = ctx.createBiquadFilter();
@@ -3337,6 +3368,7 @@ class LyingFlatBgmEngine {
   /** Melancholic spooky game-over cadence when the Dream Hunter breaches your room! */
   public playDefeat(): void {
     try {
+      if (this.activeSfxVoices >= this.maxSfxVoices) return;
       const nowMs = Date.now();
       if (nowMs - this.lastDefeatMs < 1500) return;
       const sfx = this.getSfxDest();
@@ -3355,6 +3387,7 @@ class LyingFlatBgmEngine {
       ];
 
       for (const n of motif) {
+        if (this.activeSfxVoices >= this.maxSfxVoices) break;
         const t = now + n.delay;
         const freq = midiToFreq(n.midi);
         const osc = ctx.createOscillator();
@@ -3384,6 +3417,7 @@ class LyingFlatBgmEngine {
       // Deep ominous low A minor organ/cello drone tail
       const lowChord = [45, 52, 57];
       for (const midi of lowChord) {
+        if (this.activeSfxVoices >= this.maxSfxVoices) break;
         const t = now + 1.1;
         const osc = ctx.createOscillator();
         const lp = ctx.createBiquadFilter();

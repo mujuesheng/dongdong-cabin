@@ -216,11 +216,13 @@ function buildStoryBookmarkKey(
 }
 
 function loadStoryBookmarks(): Set<string> {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return new Set();
   }
   try {
-    const raw = window.localStorage.getItem(STORY_BOOKMARKS_STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) return new Set();
+    const raw = storage.getItem(STORY_BOOKMARKS_STORAGE_KEY);
     if (!raw) return new Set();
     const parsed: unknown = JSON.parse(raw);
     const list = Array.isArray(parsed)
@@ -243,14 +245,16 @@ function loadStoryBookmarks(): Set<string> {
 }
 
 function saveStoryBookmarks(keys: ReadonlySet<string>): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
+    const storage = window.localStorage;
+    if (!storage) return;
     const arr = Array.from(keys);
     const trimmed =
       arr.length > MAX_STORED_BOOKMARKS
         ? arr.slice(arr.length - MAX_STORED_BOOKMARKS)
         : arr;
-    window.localStorage.setItem(STORY_BOOKMARKS_STORAGE_KEY, JSON.stringify(trimmed));
+    storage.setItem(STORY_BOOKMARKS_STORAGE_KEY, JSON.stringify(trimmed));
   } catch {
     // Ignore storage quota or private browsing errors
   }

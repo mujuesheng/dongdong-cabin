@@ -1062,6 +1062,7 @@ class RhythmAudioController {
     startTime: number;
     release: () => void;
   }>();
+  private pendingFlushReleases = new Map<number, () => void>();
 
   private isCtxResumable(ctx: AudioContext): boolean {
     return ctx.state === 'suspended' || (ctx.state as string) === 'interrupted';
@@ -1191,29 +1192,53 @@ class RhythmAudioController {
     this.syncSfxGain();
   }
 
+  private clearPendingFlushReleases(): void {
+    for (const [timerId, releaseFn] of Array.from(this.pendingFlushReleases.entries())) {
+      if (typeof window !== 'undefined') {
+        window.clearTimeout(timerId);
+      }
+      this.pendingFlushReleases.delete(timerId);
+      releaseFn();
+    }
+  }
+
   private flushScheduledVoices(immediate = false): void {
+    this.clearPendingFlushReleases();
     if (this.activeScheduledVoices.size === 0) return;
     const ctx = this.ctx;
+    const isRunning = Boolean(ctx && ctx.state === 'running');
     const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
     const voices = Array.from(this.activeScheduledVoices);
     for (const voice of voices) {
       try {
-        if (!immediate && ctx && ctx.state === 'running' && voice.startTime <= now) {
+        if (!immediate && isRunning && voice.startTime <= now) {
           voice.gain.gain.cancelScheduledValues(now);
           voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
           voice.gain.gain.linearRampToValueAtTime(0.0001, now + 0.015);
           voice.source.stop(now + 0.018);
           if (typeof window !== 'undefined') {
-            window.setTimeout(() => voice.release(), 40);
+            const timerId = window.setTimeout(() => {
+              this.pendingFlushReleases.delete(timerId);
+              voice.release();
+            }, 40);
+            this.pendingFlushReleases.set(timerId, voice.release);
           } else {
             voice.release();
           }
         } else {
           if (ctx && ctx.state !== 'closed') {
-            voice.gain.gain.cancelScheduledValues(now);
-            voice.gain.gain.setValueAtTime(0.0001, now);
+            try {
+              voice.gain.gain.cancelScheduledValues(now);
+              voice.gain.gain.setValueAtTime(0.0001, now);
+            } catch {
+              // ignore
+            }
           }
-          voice.source.stop();
+          try {
+            voice.source.stop();
+          } catch {
+            // ignore
+          }
           voice.release();
         }
       } catch {
@@ -1390,8 +1415,8 @@ class RhythmAudioController {
     startTime: number,
     stopTime: number,
     extraNodes: AudioNode[] = []
-  ): boolean {
-    if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return false;
+  ): (() => void) | null {
+    if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return null;
     this.activeVoices += 1;
     let released = false;
     let cleanupTimer: number | null = null;
@@ -1429,7 +1454,7 @@ class RhythmAudioController {
       const delayMs = Math.max(150, Math.ceil((stopTime - ctx.currentTime) * 1000) + 120);
       cleanupTimer = window.setTimeout(release, delayMs);
     }
-    return true;
+    return release;
   }
 
   private scheduleOsc(
@@ -1443,6 +1468,7 @@ class RhythmAudioController {
     detuneCents: number
   ): void {
     if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return;
+    let release: (() => void) | null = null;
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -1456,13 +1482,14 @@ class RhythmAudioController {
       gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.012, safeDur * 0.2));
       gain.gain.exponentialRampToValueAtTime(0.0008, startTime + safeDur);
 
-      if (!this.trackScheduledVoice(ctx, osc, gain, startTime, stopTime)) return;
+      release = this.trackScheduledVoice(ctx, osc, gain, startTime, stopTime);
+      if (!release) return;
       osc.connect(gain);
       gain.connect(dest);
       osc.start(startTime);
       osc.stop(stopTime);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -1472,6 +1499,7 @@ class RhythmAudioController {
     drum: NonNullable<ScheduledAudioEvent['drum']>,
     t: number
   ): void {
+    let release: (() => void) | null = null;
     try {
       if (drum === 'kick') {
         if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return;
@@ -1482,7 +1510,8 @@ class RhythmAudioController {
         osc.frequency.exponentialRampToValueAtTime(42, t + 0.11);
         gain.gain.setValueAtTime(0.24, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-        if (!this.trackScheduledVoice(ctx, osc, gain, t, t + 0.15)) return;
+        release = this.trackScheduledVoice(ctx, osc, gain, t, t + 0.15);
+        if (!release) return;
         osc.connect(gain);
         gain.connect(dest);
         osc.start(t);
@@ -1510,12 +1539,14 @@ class RhythmAudioController {
         filter.Q.setValueAtTime(0.8, t);
         gain.gain.setValueAtTime(drum === 'clap' ? 0.12 : 0.14, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-        if (!this.trackScheduledVoice(ctx, src, gain, t, t + 0.13, [filter])) return;
+        release = this.trackScheduledVoice(ctx, src, gain, t, t + 0.13, [filter]);
+        if (!release) return;
         src.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
         src.start(t);
         src.stop(t + 0.13);
+        release = null;
 
         // Snare body thump
         if (drum === 'snare') {
@@ -1528,7 +1559,8 @@ class RhythmAudioController {
         const dur = drum === 'openhat' ? 0.11 : 0.042;
         gain.gain.setValueAtTime(drum === 'openhat' ? 0.065 : 0.055, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        if (!this.trackScheduledVoice(ctx, src, gain, t, t + dur + 0.01, [filter])) return;
+        release = this.trackScheduledVoice(ctx, src, gain, t, t + dur + 0.01, [filter]);
+        if (!release) return;
         src.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
@@ -1536,7 +1568,7 @@ class RhythmAudioController {
         src.stop(t + dur + 0.01);
       }
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 

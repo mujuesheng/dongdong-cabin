@@ -171,7 +171,7 @@ function readClaimedCommissionsForDay(todayKey: string): Record<string, boolean>
           !Array.isArray(rec.claimed)
         ) {
           for (const [k, v] of Object.entries(rec.claimed as Record<string, unknown>)) {
-            if (v) result[k] = true;
+            if (v === true) result[k] = true;
           }
         }
       }
@@ -185,7 +185,7 @@ function readClaimedCommissionsForDay(todayKey: string): Record<string, boolean>
         const parsedLegacy: unknown = JSON.parse(legacyRaw);
         if (parsedLegacy && typeof parsedLegacy === 'object' && !Array.isArray(parsedLegacy)) {
           for (const [k, v] of Object.entries(parsedLegacy as Record<string, unknown>)) {
-            if (v) result[k] = true;
+            if (v === true) result[k] = true;
           }
         }
       } catch {
@@ -1539,6 +1539,7 @@ export function PixelBuildingInterior({
     const onEscapeCapture = (e: KeyboardEvent) => {
       if (document.fullscreenElement) return;
       if (e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.defaultPrevented || document.documentElement.dataset.titleScreenOpen === 'true') {
         return;

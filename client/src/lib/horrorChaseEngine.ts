@@ -227,31 +227,62 @@ function evictOldestChaseVoiceIfFull(): void {
 function stopActiveChaseVoices(fadeSec = 0.03): void {
   if (activeChaseVoices.size === 0) return;
   const ctx = chaseAudioCtx;
-  const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
-  const safeFade = Number.isFinite(fadeSec) ? Math.max(0.01, fadeSec) : 0.03;
+  const hasLiveCtx = Boolean(ctx && ctx.state !== 'closed');
+  const isRunning = Boolean(hasLiveCtx && ctx && ctx.state === 'running');
+  const now = hasLiveCtx && ctx ? ctx.currentTime : 0;
+  const safeFade = Number.isFinite(fadeSec) ? Math.max(0, fadeSec) : 0.03;
+  const immediateTeardown = !isRunning || safeFade <= 0;
   const voices = Array.from(activeChaseVoices);
   activeChaseVoices.clear();
   for (const voice of voices) {
     try {
-      if (ctx && ctx.state !== 'closed') {
+      if (hasLiveCtx) {
         const param = voice.gain.gain;
         const current = Math.max(0.0001, Number.isFinite(param.value) ? param.value : 0.0001);
         param.cancelScheduledValues(now);
-        param.setValueAtTime(current, now);
-        param.linearRampToValueAtTime(0.0001, now + safeFade);
+        if (immediateTeardown) {
+          param.setValueAtTime(0.0001, now);
+        } else {
+          param.setValueAtTime(current, now);
+          param.linearRampToValueAtTime(0.0001, now + safeFade);
+        }
       }
     } catch {
       // Ignore gain fade errors
     }
     for (const src of voice.sources) {
+      if (immediateTeardown) {
+        src.onended = null;
+      }
       try {
-        if (ctx && ctx.state !== 'closed') {
+        if (!immediateTeardown) {
           src.stop(now + safeFade + 0.005);
         } else {
           src.stop();
         }
       } catch {
         // Already stopped
+      }
+      if (immediateTeardown) {
+        try {
+          src.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      }
+    }
+    if (immediateTeardown) {
+      for (const node of voice.nodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      }
+      try {
+        voice.gain.disconnect();
+      } catch {
+        // Ignore disconnect errors
       }
     }
   }
@@ -425,7 +456,7 @@ export function disposeHorrorChaseAudio(): void {
   chaseDisposeGen += 1;
   chasePendingResumeFn = null;
   chaseResumePromiseActive = false;
-  stopActiveChaseVoices(0.01);
+  stopActiveChaseVoices(0);
   if (chaseVolumeListenerCleanup) {
     chaseVolumeListenerCleanup();
     chaseVolumeListenerCleanup = null;

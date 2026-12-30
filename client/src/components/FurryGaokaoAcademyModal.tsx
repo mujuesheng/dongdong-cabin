@@ -282,9 +282,11 @@ function loadSave(): GaokaoAcademySave {
 }
 
 function persistSave(save: GaokaoAcademySave): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(STORAGE_KEY, JSON.stringify(save));
     return true;
   } catch {
     return false;

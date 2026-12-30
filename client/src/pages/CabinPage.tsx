@@ -15,6 +15,7 @@ import { clearFireworks, disposeFireworkAudio } from '../lib/townFireworks';
 import { disposeOtherworldAudio } from '../lib/otherworldShiftEngine';
 import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
 import { horrorAudio } from '../lib/horrorTheaterEngine';
+import { disposeHorrorChaseAudio } from '../lib/horrorChaseEngine';
 import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
 import {
   PixelSceneTransition,
@@ -970,20 +971,48 @@ export function CabinPage() {
     if (!autoRealTimeSky) return;
     setSkyMode(resolveRealTimeSkyMode());
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setSkyMode(resolveRealTimeSkyMode());
     }, 60_000);
-    return () => window.clearInterval(timer);
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        setSkyMode(resolveRealTimeSkyMode());
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      window.clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [autoRealTimeSky]);
 
   // Global background Auto-Farm Manager idle earnings ticker (earns coins indoors or in mini-games; skipped on Title Screen and outdoor zones ticked by PixelOutdoorWorld)
   useEffect(() => {
     if (showTitleScreen) return;
     const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (!OUTDOOR_SET.has(zone)) {
         tickAutoFarm(Date.now());
       }
     }, 3500);
-    return () => window.clearInterval(id);
+    const onVisibilityChange = () => {
+      if (!document.hidden && !OUTDOOR_SET.has(zone)) {
+        tickAutoFarm(Date.now());
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      window.clearInterval(id);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [zone, showTitleScreen]);
 
   // Subtle layered WebAudio town soundscapes (waves / hot-spring stream / hearth / meadow breeze)
@@ -1209,12 +1238,19 @@ export function CabinPage() {
         Boolean(document.querySelector('[aria-labelledby="keybind-settings-title"]'));
       if (
         e.key === 'F2' &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
         !isTyping &&
         !ui.keybindsOpen &&
         !hasExternalKeybindDialog &&
         !FULLSCREEN_MINIGAME_ZONES.has(ui.zone)
       ) {
-        if (!ui.showGameSettings && (ui.mapOpen || hasBlockingModalExcludingMap() || hasOpenDomDialog())) {
+        if (ui.showGameSettings) {
+          if (getFreshVisibleDialogs(false).length > 1) {
+            return;
+          }
+        } else if (ui.mapOpen || hasBlockingModalExcludingMap() || hasOpenDomDialog()) {
           return;
         }
         e.preventDefault();
@@ -1225,12 +1261,19 @@ export function CabinPage() {
       if (ui.showTitleScreen) return;
       if (
         e.key === 'F1' &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
         !isTyping &&
         !ui.keybindsOpen &&
         !hasExternalKeybindDialog &&
         !FULLSCREEN_MINIGAME_ZONES.has(ui.zone)
       ) {
-        if (!ui.showGameSettings && (ui.mapOpen || hasBlockingModalExcludingMap() || hasOpenDomDialog())) {
+        if (ui.showGameSettings) {
+          if (getFreshVisibleDialogs(false).length > 1) {
+            return;
+          }
+        } else if (ui.mapOpen || hasBlockingModalExcludingMap() || hasOpenDomDialog()) {
           return;
         }
         e.preventDefault();
@@ -1275,6 +1318,9 @@ export function CabinPage() {
         !hasBlockingModalExcludingMap()
       ) {
         if (ui.mapOpen) {
+          if (getFreshVisibleDialogs(false).length > 1) {
+            return;
+          }
           e.preventDefault();
           soundEngine.playClick();
           setMapOpen(false);
@@ -1287,13 +1333,20 @@ export function CabinPage() {
           return;
         }
       }
-      if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
+      if (
+        e.key === 'Escape' &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !isTyping &&
+        canOpenPauseMenu()
+      ) {
         if (document.fullscreenElement) return;
         e.preventDefault();
         setPauseOpen(true);
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         if (FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return;
         if (ui.keybindsOpen) return;
         if (
@@ -1812,6 +1865,7 @@ export function CabinPage() {
       disposeOtherworldAudio();
       disposePixelcoreLightingResources();
       horrorAudio.dispose();
+      disposeHorrorChaseAudio();
     };
   }, []);
 

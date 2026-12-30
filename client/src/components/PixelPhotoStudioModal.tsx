@@ -12,7 +12,10 @@ import {
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { drawWorldCharacter } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import {
@@ -608,37 +611,40 @@ function drawSeasonBadgePill(
     : SEASON_BADGE_STYLES[season].light;
 
   ctx.save();
-  ctx.font = 'bold 12px "PingFang SC", "Microsoft YaHei", sans-serif';
-  const textW = Math.ceil(ctx.measureText(label).width);
-  const padX = 8;
-  const w = textW + padX * 2;
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  const h = Math.round(height);
+  try {
+    ctx.font = 'bold 12px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const textW = Math.ceil(ctx.measureText(label).width);
+    const padX = 8;
+    const w = textW + padX * 2;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    const h = Math.round(height);
 
-  // Crisp pixel-notched badge fill (zero blur)
-  ctx.fillStyle = palette.bg;
-  ctx.fillRect(rx + 2, ry + 1, w - 4, h - 2);
-  ctx.fillRect(rx + 1, ry + 2, w - 2, h - 4);
+    // Crisp pixel-notched badge fill (zero blur)
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(rx + 2, ry + 1, w - 4, h - 2);
+    ctx.fillRect(rx + 1, ry + 2, w - 2, h - 4);
 
-  // 2px crisp pixel border with 1px chamfered corners
-  ctx.fillStyle = palette.border;
-  ctx.fillRect(rx + 2, ry, w - 4, 2);
-  ctx.fillRect(rx + 2, ry + h - 2, w - 4, 2);
-  ctx.fillRect(rx, ry + 2, 2, h - 4);
-  ctx.fillRect(rx + w - 2, ry + 2, 2, h - 4);
-  ctx.fillRect(rx + 1, ry + 1, 1, 1);
-  ctx.fillRect(rx + w - 2, ry + 1, 1, 1);
-  ctx.fillRect(rx + 1, ry + h - 2, 1, 1);
-  ctx.fillRect(rx + w - 2, ry + h - 2, 1, 1);
+    // 2px crisp pixel border with 1px chamfered corners
+    ctx.fillStyle = palette.border;
+    ctx.fillRect(rx + 2, ry, w - 4, 2);
+    ctx.fillRect(rx + 2, ry + h - 2, w - 4, 2);
+    ctx.fillRect(rx, ry + 2, 2, h - 4);
+    ctx.fillRect(rx + w - 2, ry + 2, 2, h - 4);
+    ctx.fillRect(rx + 1, ry + 1, 1, 1);
+    ctx.fillRect(rx + w - 2, ry + 1, 1, 1);
+    ctx.fillRect(rx + 1, ry + h - 2, 1, 1);
+    ctx.fillRect(rx + w - 2, ry + h - 2, 1, 1);
 
-  ctx.fillStyle = palette.text;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, rx + padX, ry + Math.round(h / 2) + 0.5);
-  ctx.restore();
+    ctx.fillStyle = palette.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, rx + padX, ry + Math.round(h / 2) + 0.5);
 
-  return w;
+    return w;
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawFittedText(
@@ -671,64 +677,66 @@ function drawCoverPixelImage(
   zoneBadge: string
 ) {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  const srcW = image instanceof HTMLImageElement ? image.naturalWidth : image?.width ?? 0;
-  const srcH = image instanceof HTMLImageElement ? image.naturalHeight : image?.height ?? 0;
-  if (image && srcW > 0 && srcH > 0) {
-    const srcAspect = srcW / srcH;
-    const dstAspect = dw / dh;
+    const srcW = image instanceof HTMLImageElement ? image.naturalWidth : image?.width ?? 0;
+    const srcH = image instanceof HTMLImageElement ? image.naturalHeight : image?.height ?? 0;
+    if (image && srcW > 0 && srcH > 0) {
+      const srcAspect = srcW / srcH;
+      const dstAspect = dw / dh;
 
-    let sx = 0;
-    let sy = 0;
-    let sw = srcW;
-    let sh = srcH;
+      let sx = 0;
+      let sy = 0;
+      let sw = srcW;
+      let sh = srcH;
 
-    if (srcAspect > dstAspect) {
-      sw = Math.round(srcH * dstAspect);
-      sx = Math.round((srcW - sw) / 2);
-    } else if (srcAspect < dstAspect) {
-      sh = Math.round(srcW / dstAspect);
-      sy = Math.round((srcH - sh) / 2);
+      if (srcAspect > dstAspect) {
+        sw = Math.round(srcH * dstAspect);
+        sx = Math.round((srcW - sw) / 2);
+      } else if (srcAspect < dstAspect) {
+        sh = Math.round(srcW / dstAspect);
+        sy = Math.round((srcH - sh) / 2);
+      }
+
+      ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
+    } else {
+      // Cozy pixel scenic fallback if snapshotDataUrl is null
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(dx, dy, dw, dh);
+      ctx.fillStyle = '#312e81';
+      ctx.fillRect(dx, dy, dw, Math.round(dh * 0.56));
+      ctx.fillStyle = '#4338ca';
+      ctx.fillRect(dx, dy + Math.round(dh * 0.36), dw, Math.round(dh * 0.2));
+      // Pixel stars
+      ctx.fillStyle = '#fef08a';
+      const stars = [
+        [42, 34], [116, 62], [210, 28], [320, 48],
+        [440, 32], [536, 58], [612, 30], [164, 92], [492, 86],
+      ];
+      for (const [sx, sy] of stars) {
+        ctx.fillRect(dx + sx, dy + sy, 4, 4);
+      }
+      // Pixel moon
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(dx + 556, dy + 36, 28, 28);
+      ctx.fillStyle = '#312e81';
+      ctx.fillRect(dx + 572, dy + 40, 14, 16);
+      // Rolling pixel hills
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(dx, dy + Math.round(dh * 0.56), dw, Math.round(dh * 0.44));
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(dx, dy + Math.round(dh * 0.72), dw, Math.round(dh * 0.28));
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 20px "Microsoft YaHei", "PingFang SC", sans-serif';
+      ctx.fillText(`${zoneBadge} · 等待快门留念`, dx + dw / 2, dy + dh / 2);
     }
-
-    ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
-  } else {
-    // Cozy pixel scenic fallback if snapshotDataUrl is null
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(dx, dy, dw, dh);
-    ctx.fillStyle = '#312e81';
-    ctx.fillRect(dx, dy, dw, Math.round(dh * 0.56));
-    ctx.fillStyle = '#4338ca';
-    ctx.fillRect(dx, dy + Math.round(dh * 0.36), dw, Math.round(dh * 0.2));
-    // Pixel stars
-    ctx.fillStyle = '#fef08a';
-    const stars = [
-      [42, 34], [116, 62], [210, 28], [320, 48],
-      [440, 32], [536, 58], [612, 30], [164, 92], [492, 86],
-    ];
-    for (const [sx, sy] of stars) {
-      ctx.fillRect(dx + sx, dy + sy, 4, 4);
-    }
-    // Pixel moon
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(dx + 556, dy + 36, 28, 28);
-    ctx.fillStyle = '#312e81';
-    ctx.fillRect(dx + 572, dy + 40, 14, 16);
-    // Rolling pixel hills
-    ctx.fillStyle = '#15803d';
-    ctx.fillRect(dx, dy + Math.round(dh * 0.56), dw, Math.round(dh * 0.44));
-    ctx.fillStyle = '#166534';
-    ctx.fillRect(dx, dy + Math.round(dh * 0.72), dw, Math.round(dh * 0.28));
-
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 20px "Microsoft YaHei", "PingFang SC", sans-serif';
-    ctx.fillText(`${zoneBadge} · 等待快门留念`, dx + dw / 2, dy + dh / 2);
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 function drawStampSeal(
@@ -898,106 +906,108 @@ function drawPostcardPostmark(
         : `${townName} · ${normalizedZone}`;
 
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(photoX, photoY, photoW, photoH);
-  ctx.clip();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.beginPath();
+    ctx.rect(photoX, photoY, photoW, photoH);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
 
-  ctx.font = 'bold 11px "JetBrains Mono", Consolas, monospace';
-  const topW = Math.ceil(ctx.measureText(topLine).width);
-  ctx.font = 'bold 12px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace';
-  const bottomW = Math.ceil(ctx.measureText(bottomLine).width);
+    ctx.font = 'bold 11px "JetBrains Mono", Consolas, monospace';
+    const topW = Math.ceil(ctx.measureText(topLine).width);
+    ctx.font = 'bold 12px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace';
+    const bottomW = Math.ceil(ctx.measureText(bottomLine).width);
 
-  const boxW = Math.min(252, Math.max(152, Math.max(topW, bottomW) + 22));
-  const boxH = 40;
-  const x = Math.round(photoX + 12);
-  const y = Math.round(photoY + photoH - boxH - 12);
+    const boxW = Math.min(252, Math.max(152, Math.max(topW, bottomW) + 22));
+    const boxH = 40;
+    const x = Math.round(photoX + 12);
+    const y = Math.round(photoY + photoH - boxH - 12);
 
-  // Frame-coordinated crisp pixel ink palette (zero shadowBlur!)
-  let bgFill = 'rgba(255, 248, 235, 0.92)';
-  let outerBorder = '#7c2d12';
-  let innerDash = '#d97706';
-  let topTextColor = '#9a3412';
-  let bottomTextColor = '#3b210e';
-  let waveColor = '#b45309';
+    // Frame-coordinated crisp pixel ink palette (zero shadowBlur!)
+    let bgFill = 'rgba(255, 248, 235, 0.92)';
+    let outerBorder = '#7c2d12';
+    let innerDash = '#d97706';
+    let topTextColor = '#9a3412';
+    let bottomTextColor = '#3b210e';
+    let waveColor = '#b45309';
 
-  if (frame === 'sakura') {
-    bgFill = 'rgba(255, 241, 246, 0.92)';
-    outerBorder = '#be185d';
-    innerDash = '#f472b6';
-    topTextColor = '#db2777';
-    bottomTextColor = '#831843';
-    waveColor = '#db2777';
-  } else if (frame === 'cyber') {
-    bgFill = 'rgba(9, 13, 31, 0.9)';
-    outerBorder = '#00f5ff';
-    innerDash = '#ff2a85';
-    topTextColor = '#00f5ff';
-    bottomTextColor = '#f8fafc';
-    waveColor = '#ff2a85';
-  } else if (frame === 'retro') {
-    bgFill = 'rgba(26, 20, 16, 0.9)';
-    outerBorder = '#f59e0b';
-    innerDash = '#b45309';
-    topTextColor = '#fbbf24';
-    bottomTextColor = '#fef3c7';
-    waveColor = '#f59e0b';
-  }
-
-  // Crisp 2px pixel offset backing (no blur)
-  ctx.fillStyle = 'rgba(15, 10, 8, 0.35)';
-  ctx.fillRect(x + 2, y + 2, boxW, boxH);
-
-  // Postmark paper backing
-  ctx.fillStyle = bgFill;
-  ctx.fillRect(x, y, boxW, boxH);
-
-  // 2px outer pixel border with chamfered pixel corners
-  ctx.fillStyle = outerBorder;
-  ctx.fillRect(x + 2, y, boxW - 4, 2);
-  ctx.fillRect(x + 2, y + boxH - 2, boxW - 4, 2);
-  ctx.fillRect(x, y + 2, 2, boxH - 4);
-  ctx.fillRect(x + boxW - 2, y + 2, 2, boxH - 4);
-  ctx.fillRect(x + 1, y + 1, 1, 1);
-  ctx.fillRect(x + boxW - 2, y + 1, 1, 1);
-  ctx.fillRect(x + 1, y + boxH - 2, 1, 1);
-  ctx.fillRect(x + boxW - 2, y + boxH - 2, 1, 1);
-
-  // Inner dashed pixel border
-  ctx.fillStyle = innerDash;
-  for (let dx = x + 5; dx < x + boxW - 5; dx += 6) {
-    ctx.fillRect(dx, y + 4, 3, 1);
-    ctx.fillRect(dx, y + boxH - 5, 3, 1);
-  }
-  // Divider hairline
-  ctx.fillRect(x + 8, y + 19, boxW - 16, 1);
-
-  // Crisp 2-line pixel typography
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = topTextColor;
-  ctx.font = 'bold 10px "JetBrains Mono", Consolas, monospace';
-  ctx.fillText(topLine, x + 9, y + 7, boxW - 18);
-
-  ctx.fillStyle = bottomTextColor;
-  ctx.font = 'bold 12px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace';
-  ctx.fillText(bottomLine, x + 9, y + 22, boxW - 18);
-
-  // Crisp stepped pixel cancellation waves to the right of the postmark
-  const waveStartX = x + boxW + 4;
-  for (let row = 0; row < 3; row++) {
-    const wy = y + 9 + row * 10;
-    for (let step = 0; step < 5; step++) {
-      const wx = waveStartX + step * 6;
-      const offsetY = step % 2 === 0 ? 0 : 2;
-      ctx.fillStyle = 'rgba(15, 10, 8, 0.35)';
-      ctx.fillRect(wx + 1, wy + offsetY + 1, 4, 2);
-      ctx.fillStyle = waveColor;
-      ctx.fillRect(wx, wy + offsetY, 4, 2);
+    if (frame === 'sakura') {
+      bgFill = 'rgba(255, 241, 246, 0.92)';
+      outerBorder = '#be185d';
+      innerDash = '#f472b6';
+      topTextColor = '#db2777';
+      bottomTextColor = '#831843';
+      waveColor = '#db2777';
+    } else if (frame === 'cyber') {
+      bgFill = 'rgba(9, 13, 31, 0.9)';
+      outerBorder = '#00f5ff';
+      innerDash = '#ff2a85';
+      topTextColor = '#00f5ff';
+      bottomTextColor = '#f8fafc';
+      waveColor = '#ff2a85';
+    } else if (frame === 'retro') {
+      bgFill = 'rgba(26, 20, 16, 0.9)';
+      outerBorder = '#f59e0b';
+      innerDash = '#b45309';
+      topTextColor = '#fbbf24';
+      bottomTextColor = '#fef3c7';
+      waveColor = '#f59e0b';
     }
-  }
 
-  ctx.restore();
+    // Crisp 2px pixel offset backing (no blur)
+    ctx.fillStyle = 'rgba(15, 10, 8, 0.35)';
+    ctx.fillRect(x + 2, y + 2, boxW, boxH);
+
+    // Postmark paper backing
+    ctx.fillStyle = bgFill;
+    ctx.fillRect(x, y, boxW, boxH);
+
+    // 2px outer pixel border with chamfered pixel corners
+    ctx.fillStyle = outerBorder;
+    ctx.fillRect(x + 2, y, boxW - 4, 2);
+    ctx.fillRect(x + 2, y + boxH - 2, boxW - 4, 2);
+    ctx.fillRect(x, y + 2, 2, boxH - 4);
+    ctx.fillRect(x + boxW - 2, y + 2, 2, boxH - 4);
+    ctx.fillRect(x + 1, y + 1, 1, 1);
+    ctx.fillRect(x + boxW - 2, y + 1, 1, 1);
+    ctx.fillRect(x + 1, y + boxH - 2, 1, 1);
+    ctx.fillRect(x + boxW - 2, y + boxH - 2, 1, 1);
+
+    // Inner dashed pixel border
+    ctx.fillStyle = innerDash;
+    for (let dx = x + 5; dx < x + boxW - 5; dx += 6) {
+      ctx.fillRect(dx, y + 4, 3, 1);
+      ctx.fillRect(dx, y + boxH - 5, 3, 1);
+    }
+    // Divider hairline
+    ctx.fillRect(x + 8, y + 19, boxW - 16, 1);
+
+    // Crisp 2-line pixel typography
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = topTextColor;
+    ctx.font = 'bold 10px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(topLine, x + 9, y + 7, boxW - 18);
+
+    ctx.fillStyle = bottomTextColor;
+    ctx.font = 'bold 12px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace';
+    ctx.fillText(bottomLine, x + 9, y + 22, boxW - 18);
+
+    // Crisp stepped pixel cancellation waves to the right of the postmark
+    const waveStartX = x + boxW + 4;
+    for (let row = 0; row < 3; row++) {
+      const wy = y + 9 + row * 10;
+      for (let step = 0; step < 5; step++) {
+        const wx = waveStartX + step * 6;
+        const offsetY = step % 2 === 0 ? 0 : 2;
+        ctx.fillStyle = 'rgba(15, 10, 8, 0.35)';
+        ctx.fillRect(wx + 1, wy + offsetY + 1, 4, 2);
+        ctx.fillStyle = waveColor;
+        ctx.fillRect(wx, wy + offsetY, 4, 2);
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
 }
 
 function renderFramedPolaroid({
@@ -1018,6 +1028,7 @@ function renderFramedPolaroid({
   showPostmark = true,
 }: RenderFrameParams) {
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -1453,111 +1464,117 @@ function renderFramedPolaroid({
     const spacing = castCount >= 3 ? 92 : 102;
 
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(photoX, photoY, PHOTO_W, PHOTO_H);
-    ctx.clip();
-    ctx.imageSmoothingEnabled = false;
+    try {
+      ctx.beginPath();
+      ctx.rect(photoX, photoY, PHOTO_W, PHOTO_H);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
 
-    // Subtle wooden pixel park bench behind seated / tea-drinking cast so nobody floats!
-    if (isSeated) {
-      const benchW = castCount * spacing + 22;
-      const benchX = Math.round(centerX - benchW / 2);
-      const benchY = footY - 30;
-      ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
-      ctx.fillRect(benchX - 4, footY - 5, benchW + 8, 6);
-      ctx.fillStyle = '#3b1e0a';
-      ctx.fillRect(benchX, benchY, benchW, 10);
-      ctx.fillStyle = '#9a6338';
-      ctx.fillRect(benchX + 2, benchY + 2, benchW - 4, 6);
-      ctx.fillStyle = '#5c341d';
-      ctx.fillRect(benchX + 8, benchY + 10, 7, 20);
-      ctx.fillRect(benchX + benchW - 15, benchY + 10, 7, 20);
+      // Subtle wooden pixel park bench behind seated / tea-drinking cast so nobody floats!
+      if (isSeated) {
+        const benchW = castCount * spacing + 22;
+        const benchX = Math.round(centerX - benchW / 2);
+        const benchY = footY - 30;
+        ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
+        ctx.fillRect(benchX - 4, footY - 5, benchW + 8, 6);
+        ctx.fillStyle = '#3b1e0a';
+        ctx.fillRect(benchX, benchY, benchW, 10);
+        ctx.fillStyle = '#9a6338';
+        ctx.fillRect(benchX + 2, benchY + 2, benchW - 4, 6);
+        ctx.fillStyle = '#5c341d';
+        ctx.fillRect(benchX + 8, benchY + 10, 7, 20);
+        ctx.fillRect(benchX + benchW - 15, benchY + 10, 7, 20);
+      }
+
+      const drawStudioActor = (
+        x: number,
+        facing: 'left' | 'right',
+        spriteId: string,
+        actionId: string,
+        cfg?: CharacterConfig,
+        phaseShiftMs = 0
+      ) => {
+        const t = animTimeMs + phaseShiftMs;
+        let drew = false;
+        if (activePose !== 'idle') {
+          drew = drawNb3ActionPose(ctx, actionId, activePose as Nb3ActionPose, x, footY, {
+            facing,
+            scale,
+            drawShadow: !isSeated,
+            timeMs: t,
+            breathe: activePose !== 'dance_b',
+            characterConfig: cfg,
+          });
+        }
+        if (!drew) {
+          drew = drawNb3Sprite(ctx, spriteId, x, footY, {
+            facing,
+            moving: false,
+            timeMs: t,
+            scale,
+            drawShadow: !isSeated,
+            entityKey: `photo_${spriteId}`,
+            characterConfig: cfg,
+          });
+        }
+        if (!drew && cfg) {
+          ctx.save();
+          try {
+            ctx.translate(Math.round(x), Math.round(footY));
+            ctx.scale(scale, scale);
+            ctx.imageSmoothingEnabled = false;
+            drawWorldCharacter(ctx, 0, 0, cfg, facing, false, t);
+          } finally {
+            ctx.restore();
+          }
+        }
+      };
+
+      // Position cast cleanly side-by-side facing gently inward toward center
+      const slots: number[] =
+        castCount === 1
+          ? [centerX]
+          : castCount === 2
+            ? [centerX - spacing * 0.5, centerX + spacing * 0.5]
+            : [centerX - spacing, centerX, centerX + spacing];
+
+      // Draw player in center/left slot
+      const playerSlotIdx = castCount === 3 ? 1 : 0;
+      const playerSpriteId = resolvePlayerNb3SpriteId(character);
+      const playerActionId = resolvePlayerNb3ActionId(character);
+      drawStudioActor(
+        slots[playerSlotIdx]!,
+        castCount === 1 ? 'right' : 'right',
+        playerSpriteId,
+        playerActionId,
+        character,
+        0
+      );
+
+      // Draw invited friend co-stars in remaining slots!
+      let coSlotPtr = 0;
+      for (let i = 0; i < coStars.length; i++) {
+        if (coSlotPtr === playerSlotIdx) coSlotPtr++;
+        const friendSp = coStars[i]!;
+        const meta = PHOTO_COSTAR_OPTIONS.find((c) => c.species === friendSp);
+        if (!meta) continue;
+        const sx = slots[coSlotPtr] ?? centerX;
+        const facing: 'left' | 'right' = sx > slots[playerSlotIdx]! ? 'left' : 'right';
+        drawStudioActor(sx, facing, meta.townSpriteId, meta.townSpriteId, undefined, (i + 1) * 180);
+        coSlotPtr++;
+      }
+    } finally {
+      ctx.restore();
     }
-
-    const drawStudioActor = (
-      x: number,
-      facing: 'left' | 'right',
-      spriteId: string,
-      actionId: string,
-      cfg?: CharacterConfig,
-      phaseShiftMs = 0
-    ) => {
-      const t = animTimeMs + phaseShiftMs;
-      let drew = false;
-      if (activePose !== 'idle') {
-        drew = drawNb3ActionPose(ctx, actionId, activePose as Nb3ActionPose, x, footY, {
-          facing,
-          scale,
-          drawShadow: !isSeated,
-          timeMs: t,
-          breathe: activePose !== 'dance_b',
-          characterConfig: cfg,
-        });
-      }
-      if (!drew) {
-        drew = drawNb3Sprite(ctx, spriteId, x, footY, {
-          facing,
-          moving: false,
-          timeMs: t,
-          scale,
-          drawShadow: !isSeated,
-          entityKey: `photo_${spriteId}`,
-          characterConfig: cfg,
-        });
-      }
-      if (!drew && cfg) {
-        ctx.save();
-        ctx.translate(Math.round(x), Math.round(footY));
-        ctx.scale(scale, scale);
-        ctx.imageSmoothingEnabled = false;
-        drawWorldCharacter(ctx, 0, 0, cfg, facing, false, t);
-        ctx.restore();
-      }
-    };
-
-    // Position cast cleanly side-by-side facing gently inward toward center
-    const slots: number[] =
-      castCount === 1
-        ? [centerX]
-        : castCount === 2
-          ? [centerX - spacing * 0.5, centerX + spacing * 0.5]
-          : [centerX - spacing, centerX, centerX + spacing];
-
-    // Draw player in center/left slot
-    const playerSlotIdx = castCount === 3 ? 1 : 0;
-    const playerSpriteId = resolvePlayerNb3SpriteId(character);
-    const playerActionId = resolvePlayerNb3ActionId(character);
-    drawStudioActor(
-      slots[playerSlotIdx]!,
-      castCount === 1 ? 'right' : 'right',
-      playerSpriteId,
-      playerActionId,
-      character,
-      0
-    );
-
-    // Draw invited friend co-stars in remaining slots!
-    let coSlotPtr = 0;
-    for (let i = 0; i < coStars.length; i++) {
-      if (coSlotPtr === playerSlotIdx) coSlotPtr++;
-      const friendSp = coStars[i]!;
-      const meta = PHOTO_COSTAR_OPTIONS.find((c) => c.species === friendSp);
-      if (!meta) continue;
-      const sx = slots[coSlotPtr] ?? centerX;
-      const facing: 'left' | 'right' = sx > slots[playerSlotIdx]! ? 'left' : 'right';
-      drawStudioActor(sx, facing, meta.townSpriteId, meta.townSpriteId, undefined, (i + 1) * 180);
-      coSlotPtr++;
-    }
-
-    ctx.restore();
   }
 
   // Optional crisp pixel postcard date + location postmark inside photo viewport (zero shadowBlur)
   if (showPostmark) {
     drawPostcardPostmark(ctx, frame, zoneBadge, dates, photoX, photoY, PHOTO_W, PHOTO_H);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -1817,7 +1834,7 @@ export function PixelPhotoStudioModal({
   const redrawPolaroidCanvas = useCallback(() => {
     if (!open || activeTab !== 'studio') return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -1867,11 +1884,12 @@ export function PixelPhotoStudioModal({
   }, [redrawPolaroidCanvas, imageVersion]);
 
   // Smoothly animate live 8-frame studio poses at ~12Hz directly onto canvas without React re-renders,
-  // paused cleanly when document.hidden, poseFrozen, or reduced motion is enabled
+  // paused cleanly when document.hidden, lightboxPhoto is open, occluded by an external dialog, poseFrozen, or reduced motion is enabled
   useEffect(() => {
     if (
       !open ||
       activeTab !== 'studio' ||
+      lightboxPhoto !== null ||
       (studioPose === 'none' && coStars.length === 0) ||
       poseFrozen ||
       isPixelcoreReducedMotion()
@@ -1882,10 +1900,13 @@ export function PixelPhotoStudioModal({
     let raf = 0;
     let disposed = false;
     let lastDrawMs = -Infinity;
+    const isTopmost = () => isElementTopmostDialog(modalRef.current ?? dialogRootRef.current);
+    let occluded = !isTopmost();
 
     const tick = (t: number) => {
       if (
         disposed ||
+        occluded ||
         (typeof document !== 'undefined' && document.hidden) ||
         isPixelcoreReducedMotion()
       ) {
@@ -1901,7 +1922,7 @@ export function PixelPhotoStudioModal({
     };
 
     const startLoop = () => {
-      if (disposed || raf !== 0) return;
+      if (disposed || occluded || raf !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       if (isPixelcoreReducedMotion()) return;
       lastDrawMs = -Infinity;
@@ -1923,6 +1944,18 @@ export function PixelPhotoStudioModal({
       }
     };
 
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      if (disposed) return;
+      const nextOccluded = !isTopmost();
+      if (nextOccluded === occluded) return;
+      occluded = nextOccluded;
+      if (occluded) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    });
+
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
@@ -1930,14 +1963,15 @@ export function PixelPhotoStudioModal({
 
     return () => {
       disposed = true;
+      unsubDialogs();
       stopLoop();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
     };
-  }, [open, activeTab, studioPose, coStars.length, poseFrozen]);
+  }, [open, activeTab, lightboxPhoto, studioPose, coStars.length, poseFrozen]);
 
-  // Topmost-dialog guarded, input-first ESC dismissal: blur focused input first, then exit fullscreen, then close lightbox, then modal
+  // Topmost-dialog guarded, native-fullscreen-first, input-first ESC dismissal: yield to native fullscreen, blur focused input first, then close lightbox, then exit modal fullscreen, then modal
   useEffect(() => {
     if (!open) return;
 
@@ -1952,6 +1986,7 @@ export function PixelPhotoStudioModal({
         e.preventDefault();
         return;
       }
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const activeEl = document.activeElement;
       if (
         activeEl instanceof HTMLInputElement ||
@@ -1982,7 +2017,6 @@ export function PixelPhotoStudioModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();

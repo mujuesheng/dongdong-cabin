@@ -1571,9 +1571,11 @@ export interface FishCatchResult {
 
 function addFreshFishStockDirect(qty: number): number {
   const safeQty = Math.max(0, Math.floor(qty));
-  if (safeQty <= 0 || typeof window === 'undefined' || !window.localStorage) return 0;
+  if (safeQty <= 0 || typeof window === 'undefined') return 0;
   try {
-    const raw = window.localStorage.getItem('furry_town_gameplay_loop_v1');
+    const storage = window.localStorage;
+    if (!storage) return 0;
+    const raw = storage.getItem('furry_town_gameplay_loop_v1');
     const parsed: unknown = raw ? JSON.parse(raw) : {};
     const base =
       parsed && typeof parsed === 'object' && !Array.isArray(parsed)
@@ -1584,7 +1586,7 @@ function addFreshFishStockDirect(qty: number): number {
         ? Math.max(0, Math.floor(base.freshFishStock))
         : 0;
     const next = Math.min(999, cur + safeQty);
-    window.localStorage.setItem(
+    storage.setItem(
       'furry_town_gameplay_loop_v1',
       JSON.stringify({ ...base, freshFishStock: next })
     );

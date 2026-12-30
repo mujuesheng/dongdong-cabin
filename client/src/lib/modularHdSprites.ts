@@ -5,6 +5,7 @@ import {
   SINGLE_HD_BBOXES,
   type SpriteBbox,
 } from './modularHdBboxes';
+import { resolvePublicAssetUrl } from './publicAssetUrl';
 
 // ============================================================================
 // Modular HD Pixel-Art Asset Loader & Crisp Ground-Anchored Renderer
@@ -92,7 +93,7 @@ function recordModularFailure(key: string, prevRetries: number): void {
 }
 
 function getAssetUrl(cat: ModularCategory, name: string): string {
-  return `./modular_hd/${cat}/${name}.webp?v=${MODULAR_ASSET_VER}`;
+  return resolvePublicAssetUrl(`modular_hd/${cat}/${name}.webp?v=${MODULAR_ASSET_VER}`);
 }
 
 export function getModularImage(cat: ModularCategory, name: string): HTMLImageElement | null {

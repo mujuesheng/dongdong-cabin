@@ -139,6 +139,7 @@ class EarshotAudioEngine {
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private buffers = new Map<EarshotSfxId, AudioBuffer>();
+  private rawBuffers = new Map<EarshotSfxId, ArrayBuffer>();
   private loading = new Set<EarshotSfxId>();
   private retryAfterMs = new Map<EarshotSfxId, number>();
   private failCount = new Map<EarshotSfxId, number>();
@@ -151,7 +152,7 @@ class EarshotAudioEngine {
   private volumeListenerCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
   private hiddenSuspended = false;
-  private disposed = false;
+  private generation = 0;
 
   constructor() {
     this.bindVolumeListener();
@@ -176,7 +177,7 @@ class EarshotAudioEngine {
   }
 
   private bindVolumeListener(): void {
-    if (this.disposed || typeof window === 'undefined' || this.volumeListenerCleanup) return;
+    if (typeof window === 'undefined' || this.volumeListenerCleanup) return;
     const onVolumeChanged = (ev: Event) => {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
       if (typeof detail === 'number' && Number.isFinite(detail)) {
@@ -215,7 +216,7 @@ class EarshotAudioEngine {
   }
 
   private bindVisibilityListener(): void {
-    if (this.disposed || typeof document === 'undefined' || this.visibilityCleanup) return;
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
     const onVisibilityChange = () => {
       if (!this.ctx || this.ctx.state === 'closed') return;
       if (document.hidden) {
@@ -280,7 +281,7 @@ class EarshotAudioEngine {
   }
 
   public dispose(): void {
-    this.disposed = true;
+    this.generation += 1;
     this.hiddenSuspended = false;
     this.clearVoiceReleaseTimers();
     if (this.volumeListenerCleanup) {
@@ -291,7 +292,9 @@ class EarshotAudioEngine {
       this.visibilityCleanup();
       this.visibilityCleanup = null;
     }
+    this.cachedSfxVolume = null;
     this.buffers.clear();
+    this.rawBuffers.clear();
     this.loading.clear();
     this.retryAfterMs.clear();
     this.failCount.clear();
@@ -325,6 +328,55 @@ class EarshotAudioEngine {
     }
   }
 
+  private hasUserActivation(): boolean {
+    if (typeof navigator === 'undefined') return false;
+    const nav = navigator as Navigator & {
+      userActivation?: { hasBeenActive?: boolean; isActive?: boolean };
+    };
+    return Boolean(nav.userActivation?.hasBeenActive || nav.userActivation?.isActive);
+  }
+
+  private decodeRawBuffer(
+    id: EarshotSfxId,
+    raw: ArrayBuffer,
+    ctx: AudioContext,
+    gen: number
+  ): void {
+    if (gen !== this.generation || this.buffers.has(id) || this.loading.has(id)) return;
+    this.loading.add(id);
+    ctx
+      .decodeAudioData(raw.slice(0))
+      .then((decoded) => {
+        if (gen !== this.generation) return;
+        this.loading.delete(id);
+        if (decoded) {
+          this.rawBuffers.delete(id);
+          this.buffers.set(id, decoded);
+          this.failCount.delete(id);
+          this.retryAfterMs.delete(id);
+        }
+      })
+      .catch(() => {
+        if (gen !== this.generation) return;
+        this.loading.delete(id);
+        this.rawBuffers.delete(id);
+        const count = (this.failCount.get(id) ?? 0) + 1;
+        this.failCount.set(id, count);
+        const backoffMs = Math.min(60_000, 1500 * Math.pow(2, count - 1));
+        this.retryAfterMs.set(id, Date.now() + backoffMs);
+      });
+  }
+
+  private flushPendingRawBuffers(ctx: AudioContext): void {
+    if (this.rawBuffers.size === 0) return;
+    const gen = this.generation;
+    const entries = Array.from(this.rawBuffers.entries());
+    this.rawBuffers.clear();
+    for (const [id, raw] of entries) {
+      this.decodeRawBuffer(id, raw, ctx, gen);
+    }
+  }
+
   private getEffectiveSfxVolume(): number {
     this.bindVolumeListener();
     if (this.cachedSfxVolume === null) {
@@ -339,7 +391,9 @@ class EarshotAudioEngine {
   }
 
   private ensureContext(resumeIfSuspended = true): AudioContext | null {
-    if (this.disposed || typeof window === 'undefined') return null;
+    if (typeof window === 'undefined') return null;
+    this.bindVolumeListener();
+    this.bindVisibilityListener();
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
       this.masterGain = null;
@@ -402,11 +456,14 @@ class EarshotAudioEngine {
     ) {
       this.ctx.resume().catch(() => {});
     }
+    if (this.rawBuffers.size > 0) {
+      this.flushPendingRawBuffers(this.ctx);
+    }
     return this.ctx;
   }
 
   public preloadCore(): void {
-    if (this.disposed || this.preloaded || typeof window === 'undefined') return;
+    if (this.preloaded || typeof window === 'undefined') return;
     this.preloaded = true;
     for (const id of CORE_PRELOAD) {
       this.loadBuffer(id);
@@ -414,15 +471,33 @@ class EarshotAudioEngine {
   }
 
   private loadBuffer(id: EarshotSfxId): void {
-    if (this.disposed || this.buffers.has(id) || this.loading.has(id)) return;
+    if (this.buffers.has(id) || this.loading.has(id)) return;
     const nowMs = Date.now();
     const retryAt = this.retryAfterMs.get(id) ?? -Infinity;
     if (retryAt > nowMs) return;
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+
+    const gen = this.generation;
+    const existingRaw = this.rawBuffers.get(id);
+    if (existingRaw) {
+      const canDecodeNow = Boolean(
+        (this.ctx && this.ctx.state !== 'closed') || this.hasUserActivation()
+      );
+      if (canDecodeNow) {
+        const ctx = this.ensureContext(false);
+        if (ctx && this.rawBuffers.has(id)) {
+          this.rawBuffers.delete(id);
+          this.decodeRawBuffer(id, existingRaw, ctx, gen);
+        }
+      }
+      return;
+    }
+
     this.loading.add(id);
     const url = resolvePublicAudioUrl(`./sfx/earshot/${id}.ogg?v=${EARSHOT_VER}`);
     fetch(url)
       .then((res) => {
+        if (gen !== this.generation) return null;
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const contentType = (res.headers.get('content-type') || '').toLowerCase();
         if (contentType.includes('text/html')) {
@@ -431,28 +506,37 @@ class EarshotAudioEngine {
         return res.arrayBuffer();
       })
       .then((buf) => {
-        if (this.disposed) {
-          this.loading.delete(id);
+        if (!buf || gen !== this.generation) {
+          return null;
+        }
+        // Avoid instantiating a blocked AudioContext before user gesture; defer decode until gesture/playback.
+        const canCreateCtx = Boolean(
+          (this.ctx && this.ctx.state !== 'closed') || this.hasUserActivation()
+        );
+        if (!canCreateCtx) {
+          this.rawBuffers.set(id, buf);
           return null;
         }
         const ctx = this.ensureContext(false);
         if (!ctx) {
-          this.loading.delete(id);
+          this.rawBuffers.set(id, buf);
           return null;
         }
         return ctx.decodeAudioData(buf);
       })
       .then((decoded) => {
+        if (gen !== this.generation) return;
         this.loading.delete(id);
-        if (decoded && !this.disposed) {
+        if (decoded) {
+          this.rawBuffers.delete(id);
           this.buffers.set(id, decoded);
           this.failCount.delete(id);
           this.retryAfterMs.delete(id);
         }
       })
       .catch(() => {
+        if (gen !== this.generation) return;
         this.loading.delete(id);
-        if (this.disposed) return;
         const count = (this.failCount.get(id) ?? 0) + 1;
         this.failCount.set(id, count);
         const backoffMs = Math.min(60_000, 1500 * Math.pow(2, count - 1));
@@ -461,9 +545,10 @@ class EarshotAudioEngine {
   }
 
   public play(id: EarshotSfxId, volumeMultiplier = 1): boolean {
-    if (this.disposed || !Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0) return false;
+    if (!Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0) return false;
     const userVol = this.getEffectiveSfxVolume();
     if (userVol <= 0.001) return false;
+    const ctx = this.ensureContext();
     this.preloadCore();
 
     const buffer = this.buffers.get(id);
@@ -478,7 +563,6 @@ class EarshotAudioEngine {
     if (nowMs - last < mix.cooldownMs) return true;
     if (this.activeVoices >= this.maxVoices) return true;
 
-    const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return false;
     this.syncMasterGain(userVol);
 
@@ -487,6 +571,7 @@ class EarshotAudioEngine {
       : Math.min(1, mix.gain * volumeMultiplier * userVol);
     if (!Number.isFinite(finalGain) || finalGain <= 0.001) return false;
 
+    const gen = this.generation;
     let src: AudioBufferSourceNode | null = null;
     let gainNode: GainNode | null = null;
     try {
@@ -515,7 +600,9 @@ class EarshotAudioEngine {
           this.voiceReleaseTimers.delete(fallbackTimer);
           fallbackTimer = null;
         }
-        this.activeVoices = Math.max(0, this.activeVoices - 1);
+        if (gen === this.generation) {
+          this.activeVoices = Math.max(0, this.activeVoices - 1);
+        }
         try {
           startedSrc.disconnect();
           startedGain.disconnect();

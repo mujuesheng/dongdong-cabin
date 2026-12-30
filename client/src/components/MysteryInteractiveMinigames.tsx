@@ -518,15 +518,19 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('ratchet', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
+    const safePitchScale = Number.isFinite(pitchScale)
+      ? Math.max(0.25, Math.min(4, pitchScale))
+      : 1;
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const release = this.acquireVoice(0.045, () => this.safeDisconnect(osc, gain));
+      release = this.acquireVoice(0.045, () => this.safeDisconnect(osc, gain));
       if (!release) return;
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(340 * pitchScale, now);
-      osc.frequency.exponentialRampToValueAtTime(160 * pitchScale, now + 0.035);
+      osc.frequency.setValueAtTime(340 * safePitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(160 * safePitchScale, now + 0.035);
       const v = this.vol(0.05);
       gain.gain.setValueAtTime(0.0005, now);
       gain.gain.linearRampToValueAtTime(v, now + 0.005);
@@ -537,7 +541,7 @@ class MinigameAudioSynth {
       osc.start(now);
       osc.stop(now + 0.045);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -547,11 +551,12 @@ class MinigameAudioSynth {
     if (!ctx) return;
     const safeFreq = Math.max(20, Number.isFinite(freq) ? freq : 440);
     const safeDur = Math.max(0.1, Number.isFinite(duration) ? duration : 0.42);
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const release = this.acquireVoice(safeDur + 0.02, () => this.safeDisconnect(osc, gain));
+      release = this.acquireVoice(safeDur + 0.02, () => this.safeDisconnect(osc, gain));
       if (!release) return;
       osc.type = type;
       osc.frequency.setValueAtTime(safeFreq, now);
@@ -565,7 +570,7 @@ class MinigameAudioSynth {
       osc.start(now);
       osc.stop(now + safeDur + 0.02);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -573,11 +578,12 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('errorBuzz', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const release = this.acquireVoice(0.22, () => this.safeDisconnect(osc, gain));
+      release = this.acquireVoice(0.22, () => this.safeDisconnect(osc, gain));
       if (!release) return;
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(155, now);
@@ -592,7 +598,7 @@ class MinigameAudioSynth {
       osc.start(now);
       osc.stop(now + 0.22);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -602,16 +608,18 @@ class MinigameAudioSynth {
     if (!ctx) return;
     const safeFreq = Math.max(20, Number.isFinite(freq) ? freq : 440);
     const safeDur = Math.max(0.1, Number.isFinite(duration) ? duration : 0.42);
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const master = ctx.createGain();
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
       const g2 = ctx.createGain();
-      const release = this.acquireVoice(safeDur + 0.03, () =>
+      release = this.acquireVoice(safeDur + 0.03, () =>
         this.safeDisconnect(osc1, osc2, g2, master)
       );
       if (!release) return;
+      const voiceRelease = release;
 
       const v = this.vol(0.085);
       master.gain.setValueAtTime(0.0005, now);
@@ -635,7 +643,7 @@ class MinigameAudioSynth {
       const onVoiceEnd = () => {
         ended += 1;
         if (ended >= 2) {
-          release();
+          voiceRelease();
         }
       };
       osc1.onended = onVoiceEnd;
@@ -646,7 +654,7 @@ class MinigameAudioSynth {
       osc1.stop(now + safeDur + 0.03);
       osc2.stop(now + safeDur + 0.03);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -654,6 +662,7 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('foghorn', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const dur = isLong ? 0.62 : 0.24;
@@ -661,10 +670,11 @@ class MinigameAudioSynth {
       const gain = ctx.createGain();
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
-      const release = this.acquireVoice(dur + 0.04, () =>
+      release = this.acquireVoice(dur + 0.04, () =>
         this.safeDisconnect(osc1, osc2, filter, gain)
       );
       if (!release) return;
+      const voiceRelease = release;
 
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(360, now);
@@ -691,7 +701,7 @@ class MinigameAudioSynth {
       const onVoiceEnd = () => {
         ended += 1;
         if (ended >= 2) {
-          release();
+          voiceRelease();
         }
       };
       osc1.onended = onVoiceEnd;
@@ -702,7 +712,7 @@ class MinigameAudioSynth {
       osc1.stop(now + dur + 0.04);
       osc2.stop(now + dur + 0.04);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -710,12 +720,16 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('sonarPing', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
+    const safeMatchRatio = Number.isFinite(matchRatio)
+      ? Math.max(0, Math.min(1, matchRatio))
+      : 0;
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
-      const freq = 260 + matchRatio * 260;
+      const freq = 260 + safeMatchRatio * 260;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const release = this.acquireVoice(0.36, () => this.safeDisconnect(osc, gain));
+      release = this.acquireVoice(0.36, () => this.safeDisconnect(osc, gain));
       if (!release) return;
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now);
@@ -730,7 +744,7 @@ class MinigameAudioSynth {
       osc.start(now);
       osc.stop(now + 0.36);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -738,13 +752,14 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('spark', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const freqs = [920, 1480, 740];
-      freqs.forEach((f, idx) => {
+    const now = ctx.currentTime;
+    const freqs = [920, 1480, 740];
+    freqs.forEach((f, idx) => {
+      let release: (() => void) | null = null;
+      try {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        const release = this.acquireVoice(idx * 0.03 + 0.055, () =>
+        release = this.acquireVoice(idx * 0.03 + 0.055, () =>
           this.safeDisconnect(osc, gain)
         );
         if (!release) return;
@@ -758,15 +773,16 @@ class MinigameAudioSynth {
         osc.onended = release;
         osc.start(now + idx * 0.03);
         osc.stop(now + idx * 0.03 + 0.055);
-      });
-    } catch {
-      // Ignore AudioContext scheduling errors during state transitions
-    }
+      } catch {
+        release?.();
+      }
+    });
   }
 
   public playBrushNode(index: number): void {
     const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-    const freq = pentatonic[index % pentatonic.length];
+    const safeIdx = Number.isFinite(index) ? Math.abs(Math.trunc(index)) : 0;
+    const freq = pentatonic[safeIdx % pentatonic.length];
     this.playFluteNote(freq, 0.26);
   }
 
@@ -774,14 +790,15 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('clockChime', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const notes = [659.25, 523.25, 587.33, 392.0];
-      notes.forEach((freq, i) => {
+    const now = ctx.currentTime;
+    const notes = [659.25, 523.25, 587.33, 392.0];
+    notes.forEach((freq, i) => {
+      let release: (() => void) | null = null;
+      try {
         const t = now + i * 0.16;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        const release = this.acquireVoice(i * 0.16 + 0.45, () =>
+        release = this.acquireVoice(i * 0.16 + 0.45, () =>
           this.safeDisconnect(osc, gain)
         );
         if (!release) return;
@@ -796,21 +813,22 @@ class MinigameAudioSynth {
         osc.onended = release;
         osc.start(t);
         osc.stop(t + 0.45);
-      });
-    } catch {
-      // Ignore AudioContext scheduling errors during state transitions
-    }
+      } catch {
+        release?.();
+      }
+    });
   }
 
   public playWatchTick(eerie = false): void {
     if (!this.canPlaySound('watchTick', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const release = this.acquireVoice(0.038, () => this.safeDisconnect(osc, gain));
+      release = this.acquireVoice(0.038, () => this.safeDisconnect(osc, gain));
       if (!release) return;
       osc.type = eerie ? 'sawtooth' : 'triangle';
       osc.frequency.setValueAtTime(eerie ? 1180 : 880, now);
@@ -825,7 +843,7 @@ class MinigameAudioSynth {
       osc.start(now);
       osc.stop(now + 0.038);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -833,11 +851,12 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('punchSnap', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const release = this.acquireVoice(0.08, () => this.safeDisconnect(osc, gain));
+      release = this.acquireVoice(0.08, () => this.safeDisconnect(osc, gain));
       if (!release) return;
       osc.type = 'square';
       osc.frequency.setValueAtTime(620, now);
@@ -852,7 +871,7 @@ class MinigameAudioSynth {
       osc.start(now);
       osc.stop(now + 0.08);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -860,11 +879,12 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('heavyThunk', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
+    let release: (() => void) | null = null;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const release = this.acquireVoice(0.18, () => this.safeDisconnect(osc, gain));
+      release = this.acquireVoice(0.18, () => this.safeDisconnect(osc, gain));
       if (!release) return;
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(145, now);
@@ -879,7 +899,7 @@ class MinigameAudioSynth {
       osc.start(now);
       osc.stop(now + 0.18);
     } catch {
-      // Ignore AudioContext scheduling errors during state transitions
+      release?.();
     }
   }
 
@@ -887,14 +907,15 @@ class MinigameAudioSynth {
     if (!this.canPlaySound('shatterChime', 30)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const freqs = [1174.66, 1396.91, 1760, 2093];
-      freqs.forEach((f, idx) => {
+    const now = ctx.currentTime;
+    const freqs = [1174.66, 1396.91, 1760, 2093];
+    freqs.forEach((f, idx) => {
+      let release: (() => void) | null = null;
+      try {
         const t = now + idx * 0.045;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        const release = this.acquireVoice(idx * 0.045 + 0.26, () =>
+        release = this.acquireVoice(idx * 0.045 + 0.26, () =>
           this.safeDisconnect(osc, gain)
         );
         if (!release) return;
@@ -909,10 +930,10 @@ class MinigameAudioSynth {
         osc.onended = release;
         osc.start(t);
         osc.stop(t + 0.26);
-      });
-    } catch {
-      // Ignore AudioContext scheduling errors during state transitions
-    }
+      } catch {
+        release?.();
+      }
+    });
   }
 }
 

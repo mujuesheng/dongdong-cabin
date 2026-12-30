@@ -535,8 +535,19 @@ export function startMagicShopBardBgm(songIdx?: number): void {
         clearBardAutoplayRetry();
         // Browser autoplay policy until user gesture: unlock gently on first pointer/key
         const retryOnGesture = () => {
+          if (typeof document !== 'undefined' && document.hidden) {
+            if (
+              activeBardAudio === audio &&
+              !activeBardMuted &&
+              !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+              audio.volume > 0.001
+            ) {
+              bardPausedByVisibility = true;
+            }
+            clearBardAutoplayRetry();
+            return;
+          }
           clearBardAutoplayRetry();
-          if (typeof document !== 'undefined' && document.hidden) return;
           if (
             activeBardAudio === audio &&
             !activeBardMuted &&
@@ -545,7 +556,10 @@ export function startMagicShopBardBgm(songIdx?: number): void {
           ) {
             safePlayBardAudio(audio, () => {
               if (activeBardAudio !== audio) return;
-              if (typeof document !== 'undefined' && document.hidden) return;
+              if (typeof document !== 'undefined' && document.hidden) {
+                bardPausedByVisibility = true;
+                return;
+              }
               playBardHealingMelody(song.notes);
               broadcastBardStatus();
             });
@@ -572,9 +586,15 @@ export const playBardSongTrack = (songIdx: number) => startMagicShopBardBgm(song
 
 let bardMelodyAudioCtx: AudioContext | null = null;
 let bardMelodyMasterGain: GainNode | null = null;
+let bardMelodyCompressor: DynamicsCompressorNode | null = null;
 let bardMelodySfxCleanup: (() => void) | null = null;
 let bardMelodyVisibilityCleanup: (() => void) | null = null;
 let bardMelodySuspendedByVis = false;
+let lastBardMelodyAt = -Infinity;
+let activeBardMelodyVoices = 0;
+const MAX_BARD_MELODY_VOICES = 16;
+const BARD_MELODY_COOLDOWN_MS = 120;
+const bardMelodyVoiceTimers = new Set<number>();
 
 function syncBardMelodyMasterGain(): void {
   if (!bardMelodyAudioCtx || !bardMelodyMasterGain || bardMelodyAudioCtx.state === 'closed') {
@@ -590,6 +610,14 @@ function syncBardMelodyMasterGain(): void {
 }
 
 function disposeBardMelodyAudio(): void {
+  if (typeof window !== 'undefined') {
+    for (const timerId of bardMelodyVoiceTimers) {
+      window.clearTimeout(timerId);
+    }
+  }
+  bardMelodyVoiceTimers.clear();
+  activeBardMelodyVoices = 0;
+  lastBardMelodyAt = -Infinity;
   if (bardMelodySfxCleanup) {
     bardMelodySfxCleanup();
     bardMelodySfxCleanup = null;
@@ -607,6 +635,14 @@ function disposeBardMelodyAudio(): void {
     }
     bardMelodyMasterGain = null;
   }
+  if (bardMelodyCompressor) {
+    try {
+      bardMelodyCompressor.disconnect();
+    } catch {
+      // ignore
+    }
+    bardMelodyCompressor = null;
+  }
   if (bardMelodyAudioCtx) {
     const toClose = bardMelodyAudioCtx;
     bardMelodyAudioCtx = null;
@@ -623,19 +659,33 @@ function getOrCreateBardMelodyAudioContext(): { ctx: AudioContext; master: GainN
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!bardMelodyAudioCtx || bardMelodyAudioCtx.state === 'closed' || !bardMelodyMasterGain) {
-    let ctx: AudioContext;
+    let ctx: AudioContext | null = null;
     let master: GainNode;
+    let compressor: DynamicsCompressorNode | null = null;
     try {
       ctx = new AudioCtx();
       master = ctx.createGain();
       const vol = soundEngine.getEffectiveSfxVolume();
       master.gain.setValueAtTime(vol <= 0.001 ? 0.0001 : Math.min(1, vol), ctx.currentTime);
-      master.connect(ctx.destination);
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-14, ctx.currentTime);
+        compressor.knee.setValueAtTime(16, ctx.currentTime);
+        compressor.ratio.setValueAtTime(4, ctx.currentTime);
+        compressor.attack.setValueAtTime(0.005, ctx.currentTime);
+        compressor.release.setValueAtTime(0.14, ctx.currentTime);
+        master.connect(compressor);
+        compressor.connect(ctx.destination);
+      } else {
+        master.connect(ctx.destination);
+      }
     } catch {
+      ctx?.close().catch(() => {});
       return null;
     }
     bardMelodyAudioCtx = ctx;
     bardMelodyMasterGain = master;
+    bardMelodyCompressor = compressor;
 
     if (!bardMelodySfxCleanup) {
       const onSfxVolumeChanged = () => syncBardMelodyMasterGain();
@@ -685,6 +735,9 @@ function getOrCreateBardMelodyAudioContext(): { ctx: AudioContext; master: GainN
 export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS[0].notes): void {
   const sfxVol = soundEngine.getEffectiveSfxVolume();
   if (sfxVol <= 0.001) return;
+  const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (nowMs - lastBardMelodyAt < BARD_MELODY_COOLDOWN_MS) return;
+  lastBardMelodyAt = nowMs;
   try {
     const graph = getOrCreateBardMelodyAudioContext();
     if (!graph) return;
@@ -702,43 +755,99 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
       if (soundEngine.getEffectiveSfxVolume() <= 0.001) return;
       try {
         const now = ctx.currentTime + 0.03;
-        notes.forEach((freq, idx) => {
+        for (let idx = 0; idx < notes.length; idx++) {
+          const freq = notes[idx];
+          if (!Number.isFinite(freq) || freq <= 0) continue;
+          if (activeBardMelodyVoices >= MAX_BARD_MELODY_VOICES) break;
+          activeBardMelodyVoices += 1;
+
           const t = now + idx * 0.145;
-          const osc = ctx.createOscillator();
-          const overtone = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, t);
-          overtone.type = 'sine';
-          overtone.frequency.setValueAtTime(freq * 2, t);
+          let released = false;
+          let fallbackTimer: number | null = null;
+          let osc: OscillatorNode | null = null;
+          let overtone: OscillatorNode | null = null;
+          let gain: GainNode | null = null;
+          let overGain: GainNode | null = null;
 
-          gain.gain.setValueAtTime(0.0001, t);
-          gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
-          gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.62);
-
-          const overGain = ctx.createGain();
-          overGain.gain.setValueAtTime(0.035, t);
-          overGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.36);
-
-          osc.connect(gain);
-          overtone.connect(overGain);
-          overGain.connect(gain);
-          gain.connect(master);
-          osc.onended = () => {
+          const release = () => {
+            if (released) return;
+            released = true;
+            if (fallbackTimer !== null && typeof window !== 'undefined') {
+              window.clearTimeout(fallbackTimer);
+              bardMelodyVoiceTimers.delete(fallbackTimer);
+              fallbackTimer = null;
+            }
+            activeBardMelodyVoices = Math.max(0, activeBardMelodyVoices - 1);
             try {
-              osc.disconnect();
-              overtone.disconnect();
-              overGain.disconnect();
-              gain.disconnect();
+              osc?.disconnect();
             } catch {
-              // ignore disconnect cleanup errors
+              // ignore
+            }
+            try {
+              overtone?.disconnect();
+            } catch {
+              // ignore
+            }
+            try {
+              overGain?.disconnect();
+            } catch {
+              // ignore
+            }
+            try {
+              gain?.disconnect();
+            } catch {
+              // ignore
             }
           };
-          osc.start(t);
-          overtone.start(t);
-          osc.stop(t + 0.68);
-          overtone.stop(t + 0.42);
-        });
+
+          try {
+            osc = ctx.createOscillator();
+            overtone = ctx.createOscillator();
+            gain = ctx.createGain();
+            overGain = ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            overtone.type = 'sine';
+            overtone.frequency.setValueAtTime(freq * 2, t);
+
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.62);
+
+            overGain.gain.setValueAtTime(0.035, t);
+            overGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.36);
+
+            osc.connect(gain);
+            overtone.connect(overGain);
+            overGain.connect(gain);
+            gain.connect(master);
+            osc.onended = release;
+            if (typeof window !== 'undefined') {
+              fallbackTimer = window.setTimeout(
+                release,
+                Math.max(200, Math.ceil((idx * 0.145 + 0.85) * 1000))
+              );
+              bardMelodyVoiceTimers.add(fallbackTimer);
+            }
+            osc.start(t);
+            overtone.start(t);
+            osc.stop(t + 0.68);
+            overtone.stop(t + 0.42);
+          } catch {
+            try {
+              osc?.stop();
+            } catch {
+              // ignore
+            }
+            try {
+              overtone?.stop();
+            } catch {
+              // ignore
+            }
+            release();
+          }
+        }
       } catch {
         soundEngine.playHeal();
       }

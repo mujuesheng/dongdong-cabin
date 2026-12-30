@@ -19,6 +19,7 @@ export type InstanceAmbientId =
   | 'ghostship'
   | 'maple_parade'
   | 'midnight_zoo'
+  | 'honey_mill'
   | 'dorm_corridor'
   | 'dungeon_cavern'
   | 'dungeon_wind'
@@ -442,7 +443,14 @@ class InstanceAmbientAudioEngine {
     if (typeof window === 'undefined' || this.gestureListenersBound) return;
     this.gestureListenersBound = true;
 
-    const onGesture = () => {
+    const onGesture = (event?: Event) => {
+      if (
+        typeof Element !== 'undefined' &&
+        event?.target instanceof Element &&
+        event.target.closest('[data-bgm-mute-toggle]')
+      ) {
+        return;
+      }
       this.userGestureSeen = true;
       this.unbindGestureListeners();
       if (this.desiredId !== null && !this.isEffectivelyMuted()) {
@@ -457,7 +465,7 @@ class InstanceAmbientAudioEngine {
     window.addEventListener('mousedown', onGesture, { capture: true, passive: true });
   }
 
-  private gestureHandlerRef: (() => void) | null = null;
+  private gestureHandlerRef: ((event?: Event) => void) | null = null;
 
   private unbindGestureListeners(): void {
     if (typeof window === 'undefined' || !this.gestureListenersBound || !this.gestureHandlerRef) {
@@ -1310,6 +1318,7 @@ class InstanceAmbientAudioEngine {
       case 'dungeon_cyber':
         this.buildDungeonCyber(ctx, graph);
         break;
+      case 'honey_mill':
       case 'town_breeze':
         this.buildTownBreeze(ctx, graph);
         break;

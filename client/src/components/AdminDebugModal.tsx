@@ -35,6 +35,7 @@ import {
 } from '../lib/furryWeapons';
 import type { DungeonStage, DungeonSubFloor, EventKind } from '../lib/roguelikeDungeon';
 import { EDITION } from '../lib/editionConfig';
+import { IS_STATIC_MODE } from '../lib/api';
 import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -471,6 +472,23 @@ export function AdminDebugModal({
       setAuthError(null);
       onUnlockSuccess();
     };
+    if (IS_STATIC_MODE) {
+      try {
+        if (entered === 'admin123') {
+          unlockNow();
+        } else {
+          soundEngine.playHurt();
+          setAuthError('密码错误，请重试（离线版默认 admin123）');
+          passwordInputRef.current?.select();
+        }
+      } finally {
+        authLoadingRef.current = false;
+        if (isMountedRef.current) {
+          setAuthLoading(false);
+        }
+      }
+      return;
+    }
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -481,33 +499,45 @@ export function AdminDebugModal({
       if (!isMountedRef.current) return;
       const contentType = res.headers.get('content-type') || '';
       const isJsonResponse = contentType.toLowerCase().includes('application/json');
-      if (res.ok) {
-        unlockNow();
-      } else if (
-        !isJsonResponse &&
-        (res.status === 404 || res.status === 405 || res.status >= 500)
-      ) {
-        // Pure-static GitHub Pages / Offline Android APK fallback
-        if (entered === 'admin123') {
+      if (res.ok && isJsonResponse) {
+        let payload: { authenticated?: boolean; ok?: boolean } | null = null;
+        try {
+          payload = (await res.json()) as { authenticated?: boolean; ok?: boolean } | null;
+        } catch {
+          payload = null;
+        }
+        if (payload && (payload.authenticated === true || payload.ok === true)) {
           unlockNow();
         } else {
           soundEngine.playHurt();
-          setAuthError('密码错误，请重试（离线版默认 admin123）');
+          setAuthError('管理员鉴权响应无效，请重试');
+          passwordInputRef.current?.select();
         }
-      } else {
+      } else if (res.status === 401 || res.status === 403) {
         soundEngine.playHurt();
         setAuthError('密码错误，请重试');
+        passwordInputRef.current?.select();
+      } else {
+        let serverError = '无法验证管理员密码，请检查后端服务后重试';
+        if (isJsonResponse) {
+          try {
+            const errBody = (await res.json()) as { error?: unknown } | null;
+            if (errBody && typeof errBody.error === 'string' && errBody.error.trim()) {
+              serverError = errBody.error.trim();
+            }
+          } catch {
+            // Keep default message
+          }
+        }
+        soundEngine.playHurt();
+        setAuthError(serverError);
         passwordInputRef.current?.select();
       }
     } catch {
       if (!isMountedRef.current) return;
-      // Offline APK / static site without Express backend: validate against default admin password
-      if (entered === 'admin123') {
-        unlockNow();
-      } else {
-        soundEngine.playHurt();
-        setAuthError('密码错误，请重试（离线版默认 admin123）');
-      }
+      soundEngine.playHurt();
+      setAuthError('无法连接管理员鉴权服务，请检查网络或后端状态后重试');
+      passwordInputRef.current?.select();
     } finally {
       authLoadingRef.current = false;
       if (isMountedRef.current) {

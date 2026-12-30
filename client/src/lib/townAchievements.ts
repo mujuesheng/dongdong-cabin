@@ -519,16 +519,56 @@ function readCsQuizTotalCorrect(): number {
   }
 }
 
+function normalizeCipherVaultId(id: unknown): number | null {
+  if (typeof id === 'number') {
+    return Number.isInteger(id) && id >= 1 && id <= 6 ? id : null;
+  }
+  if (typeof id === 'string') {
+    const trimmed = id.trim();
+    if (/^[1-6]$/.test(trimmed)) {
+      return Number(trimmed);
+    }
+  }
+  return null;
+}
+
 function readCipherVaultClears(): number {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     const raw = window.localStorage.getItem(CIPHER_VAULT_STORAGE_KEY);
     if (!raw) return 0;
     const parsed = JSON.parse(raw) as { cleared?: unknown; clearedIds?: unknown } | null;
-    if (parsed && Array.isArray(parsed.clearedIds)) return parsed.clearedIds.length;
-    if (parsed && Array.isArray(parsed.cleared)) return parsed.cleared.length;
-    if (parsed && typeof parsed.cleared === 'object' && parsed.cleared !== null) {
-      return Object.keys(parsed.cleared as Record<string, unknown>).length;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
+    const rawList = Array.isArray(parsed.clearedIds)
+      ? parsed.clearedIds
+      : Array.isArray(parsed.cleared)
+        ? parsed.cleared
+        : null;
+    if (rawList) {
+      const uniqueIds = new Set<number>();
+      for (const item of rawList) {
+        const validId = normalizeCipherVaultId(item);
+        if (validId !== null) {
+          uniqueIds.add(validId);
+        }
+      }
+      return uniqueIds.size;
+    }
+    if (parsed.cleared && typeof parsed.cleared === 'object' && !Array.isArray(parsed.cleared)) {
+      const obj = parsed.cleared as Record<string, unknown>;
+      let count = 0;
+      for (const k of Object.keys(obj)) {
+        if (
+          Object.prototype.hasOwnProperty.call(obj, k) &&
+          k !== '__proto__' &&
+          k !== 'constructor' &&
+          k !== 'prototype' &&
+          obj[k] === true
+        ) {
+          count += 1;
+        }
+      }
+      return count;
     }
     return 0;
   } catch {

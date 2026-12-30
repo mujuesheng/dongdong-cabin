@@ -10,6 +10,7 @@ import type {
   TagItem,
 } from '../types';
 import { ApiError, parsePositiveNoteId } from './apiShared';
+import { EDITION } from './editionConfig';
 import type {
   CreateGuestbookPayload,
   GetNoteOptions,
@@ -389,6 +390,12 @@ function formatLocalTimestamp(date: Date = new Date()): string {
 }
 
 async function loadSeededGuestbookEntries(signal?: AbortSignal): Promise<GuestbookEntry[]> {
+  if (EDITION.isPureGame) {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    return STARTER_GUESTBOOK_ENTRIES.map((e) => ({ ...e }));
+  }
   try {
     const idx = await awaitWithSignal(loadStaticIndex(), signal);
     return Array.isArray(idx.guestbook) ? idx.guestbook.map((e) => ({ ...e })) : [];
