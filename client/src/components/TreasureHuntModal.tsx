@@ -121,6 +121,7 @@ export function TreasureHuntModal({
 
     const onStorage = () => refreshState();
     const onSaveSlotChanged = () => {
+      clearShakeAnimation();
       refreshState();
       setFeedback(null);
       setJustSolvedCoins(null);
@@ -145,7 +146,7 @@ export function TreasureHuntModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || e.repeat) return;
       if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();

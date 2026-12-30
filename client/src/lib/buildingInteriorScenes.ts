@@ -1936,37 +1936,40 @@ function drawSkyWindowBackdrop(
     skyMode === 'day' ? '#e0f2fe' : skyMode === 'sunset' ? '#fde047' : '#1e3a8a';
 
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-  ctx.clip();
+  try {
+    ctx.beginPath();
+    ctx.rect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    ctx.clip();
 
-  const bandH = Math.ceil(h / 3);
-  rect(ctx, x, y, w, bandH, top);
-  rect(ctx, x, y + bandH, w, bandH, mid);
-  rect(ctx, x, y + bandH * 2, w, h - bandH * 2, bot);
+    const bandH = Math.ceil(h / 3);
+    rect(ctx, x, y, w, bandH, top);
+    rect(ctx, x, y + bandH, w, bandH, mid);
+    rect(ctx, x, y + bandH * 2, w, h - bandH * 2, bot);
 
-  if (skyMode === 'night') {
-    for (let i = 0; i < 16; i++) {
-      const sx = x + 4 + Math.floor(hash2d(i * 13, 7) * Math.max(4, w - 8));
-      const sy = y + 4 + Math.floor(hash2d(i * 19, 23) * Math.max(4, h * 0.7));
-      const tw = 0.45 + 0.55 * Math.sin(tSec * 2.4 + i * 1.7);
-      ctx.fillStyle = `rgba(254,249,195,${tw.toFixed(2)})`;
-      ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+    if (skyMode === 'night') {
+      for (let i = 0; i < 16; i++) {
+        const sx = x + 4 + Math.floor(hash2d(i * 13, 7) * Math.max(4, w - 8));
+        const sy = y + 4 + Math.floor(hash2d(i * 19, 23) * Math.max(4, h * 0.7));
+        const tw = 0.45 + 0.55 * Math.sin(tSec * 2.4 + i * 1.7);
+        ctx.fillStyle = `rgba(254,249,195,${tw.toFixed(2)})`;
+        ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+      }
+      // Crescent moon
+      fillPixelEllipse(ctx, x + w - 16, y + 14, 5, 5, '#fef08a');
+      fillPixelEllipse(ctx, x + w - 14, y + 13, 4, 4, top);
+    } else {
+      // Fluffy drifting cloudlets (clipped cleanly inside window glass!)
+      const cloudCol = skyMode === 'sunset' ? '#fed7aa' : '#ffffff';
+      for (let i = 0; i < 3; i++) {
+        const cx = x + ((i * 38 + Math.floor(tSec * (5 + i * 2))) % Math.max(20, w + 16)) - 8;
+        const cy = y + 10 + (i % 2) * 14;
+        fillPixelEllipse(ctx, cx, cy, 10, 4, cloudCol);
+        fillPixelEllipse(ctx, cx + 6, cy - 1, 7, 3, cloudCol);
+      }
     }
-    // Crescent moon
-    fillPixelEllipse(ctx, x + w - 16, y + 14, 5, 5, '#fef08a');
-    fillPixelEllipse(ctx, x + w - 14, y + 13, 4, 4, top);
-  } else {
-    // Fluffy drifting cloudlets (clipped cleanly inside window glass!)
-    const cloudCol = skyMode === 'sunset' ? '#fed7aa' : '#ffffff';
-    for (let i = 0; i < 3; i++) {
-      const cx = x + ((i * 38 + Math.floor(tSec * (5 + i * 2))) % Math.max(20, w + 16)) - 8;
-      const cy = y + 10 + (i % 2) * 14;
-      fillPixelEllipse(ctx, cx, cy, 10, 4, cloudCol);
-      fillPixelEllipse(ctx, cx + 6, cy - 1, 7, 3, cloudCol);
-    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawExitThresholdMat(
@@ -2046,6 +2049,7 @@ function hexToRgbTuple(hex: string): [number, number, number] {
 function outlineCanvas(src: HTMLCanvasElement, outlineHex = '#23140e'): HTMLCanvasElement {
   const w = src.width;
   const h = src.height;
+  if (w <= 0 || h <= 0) return src;
   const sCtx = src.getContext('2d');
   if (!sCtx) return src;
   let sData: Uint8ClampedArray;
@@ -2097,7 +2101,7 @@ function outlineCanvas(src: HTMLCanvasElement, outlineHex = '#23140e'): HTMLCanv
   return out;
 }
 
-function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): HTMLCanvasElement {
+function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): HTMLCanvasElement | null {
   const key = `${npcId}_${wave ? 'w' : 'i'}_${blink ? 'b' : 'o'}`;
   const cached = interiorNpcCache.get(key);
   if (cached) {
@@ -2105,6 +2109,8 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     interiorNpcCache.set(key, cached);
     return cached;
   }
+
+  if (typeof document === 'undefined') return null;
 
   const raw = document.createElement('canvas');
   raw.width = NPC_SPRITE_W;
@@ -3205,28 +3211,34 @@ function drawWindmillScene(
   const wh = 118;
   framedRect(ctx, wx - 6, wy - 6, ww + 12, wh + 12, '#44403c', '#1c1917');
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(wx, wy, ww, wh);
-  ctx.clip();
-  drawSkyWindowBackdrop(ctx, wx, wy, ww, wh, skyMode, tSec);
-  // Distant sunlit green meadow hills
-  fillPixelEllipse(ctx, wx + 22, wy + wh, 48, 30, skyMode === 'night' ? '#14532d' : '#22c55e');
-  fillPixelEllipse(ctx, wx + 72, wy + wh + 4, 52, 28, skyMode === 'night' ? '#166534' : '#4ade80');
-  // HUGE rotating wooden windmill sail blades sweeping smoothly past the window!
-  const bladeAngle = tSec * 0.55;
-  ctx.save();
-  ctx.translate(wx + 24, wy + 22);
-  ctx.rotate(bladeAngle);
-  for (let b = 0; b < 4; b++) {
-    ctx.rotate(Math.PI / 2);
-    rect(ctx, -3, 0, 6, 132, '#78350f');
-    rect(ctx, 3, 18, 18, 108, 'rgba(254, 243, 199, 0.72)');
-    for (let g = 24; g < 120; g += 14) {
-      rect(ctx, 3, g, 18, 2, '#92400e');
+  try {
+    ctx.beginPath();
+    ctx.rect(wx, wy, ww, wh);
+    ctx.clip();
+    drawSkyWindowBackdrop(ctx, wx, wy, ww, wh, skyMode, tSec);
+    // Distant sunlit green meadow hills
+    fillPixelEllipse(ctx, wx + 22, wy + wh, 48, 30, skyMode === 'night' ? '#14532d' : '#22c55e');
+    fillPixelEllipse(ctx, wx + 72, wy + wh + 4, 52, 28, skyMode === 'night' ? '#166534' : '#4ade80');
+    // HUGE rotating wooden windmill sail blades sweeping smoothly past the window!
+    const bladeAngle = tSec * 0.55;
+    ctx.save();
+    try {
+      ctx.translate(wx + 24, wy + 22);
+      ctx.rotate(bladeAngle);
+      for (let b = 0; b < 4; b++) {
+        ctx.rotate(Math.PI / 2);
+        rect(ctx, -3, 0, 6, 132, '#78350f');
+        rect(ctx, 3, 18, 18, 108, 'rgba(254, 243, 199, 0.72)');
+        for (let g = 24; g < 120; g += 14) {
+          rect(ctx, 3, g, 18, 2, '#92400e');
+        }
+      }
+    } finally {
+      ctx.restore();
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
-  ctx.restore();
   // Window mullions
   rect(ctx, wx + 42, wy, 4, wh, '#451a03');
   rect(ctx, wx, wy + 56, ww, 4, '#451a03');
@@ -3237,45 +3249,54 @@ function drawWindmillScene(
   // 3. HUGE Continuously Rotating Wooden Bevel Cogwheels + Vertical Oak Driveshaft!
   const drawWoodenCog = (gx: number, gy: number, r: number, teeth: number, rot: number, col: string) => {
     ctx.save();
-    ctx.translate(Math.round(gx), Math.round(gy));
-    ctx.rotate(rot);
-    // Outer teeth
-    for (let i = 0; i < teeth; i++) {
-      ctx.save();
-      ctx.rotate((Math.PI * 2 * i) / teeth);
-      framedRect(ctx, -4, -r - 7, 8, 9, shadeHex(col, 0.14), '#271409');
+    try {
+      ctx.translate(Math.round(gx), Math.round(gy));
+      ctx.rotate(rot);
+      // Outer teeth
+      for (let i = 0; i < teeth; i++) {
+        ctx.save();
+        try {
+          ctx.rotate((Math.PI * 2 * i) / teeth);
+          framedRect(ctx, -4, -r - 7, 8, 9, shadeHex(col, 0.14), '#271409');
+        } finally {
+          ctx.restore();
+        }
+      }
+      // Wheel rim
+      ctx.fillStyle = '#271409';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3f2210';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      // Wooden spokes
+      for (let s = 0; s < 4; s++) {
+        ctx.save();
+        try {
+          ctx.rotate((Math.PI * s) / 2);
+          rect(ctx, -4, -r + 3, 8, (r - 3) * 2, shadeHex(col, 0.1));
+        } finally {
+          ctx.restore();
+        }
+      }
+      // Brass hub
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
       ctx.restore();
     }
-    // Wheel rim
-    ctx.fillStyle = '#271409';
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#3f2210';
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
-    ctx.fill();
-    // Wooden spokes
-    for (let s = 0; s < 4; s++) {
-      ctx.save();
-      ctx.rotate((Math.PI * s) / 2);
-      rect(ctx, -4, -r + 3, 8, (r - 3) * 2, shadeHex(col, 0.1));
-      ctx.restore();
-    }
-    // Brass hub
-    ctx.fillStyle = '#b45309';
-    ctx.beginPath();
-    ctx.arc(0, 0, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(0, 0, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   };
 
   // Upper horizontal driveshaft beam
@@ -4145,31 +4166,34 @@ function drawSeasideCafeScene(
   const wh = 128;
   framedRect(ctx, wx - 6, wy - 6, ww + 12, wh + 12, '#fef3c7', '#451a03');
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(wx, wy, ww, wh);
-  ctx.clip();
-  drawSkyWindowBackdrop(ctx, wx, wy, ww, 76, skyMode, tSec);
-  // Rolling turquoise ocean sea!
-  const seaTop = wy + 74;
-  const seaCol = skyMode === 'night' ? '#0e7490' : skyMode === 'sunset' ? '#0284c7' : '#06b6d4';
-  rect(ctx, wx, seaTop, ww, wh - 74, seaCol);
-  for (let wv = 0; wv < 6; wv++) {
-    const wy0 = seaTop + 6 + wv * 9;
-    const shift = Math.sin(tSec * 2.1 + wv * 1.1) * 12;
-    rect(ctx, wx + 12 + shift, wy0, 56, 2, 'rgba(255,255,255,0.6)');
-    rect(ctx, wx + 140 - shift, wy0 + 3, 72, 2, 'rgba(186,230,253,0.55)');
-    rect(ctx, wx + 250 + shift * 0.6, wy0, 48, 2, 'rgba(255,255,255,0.5)');
+  try {
+    ctx.beginPath();
+    ctx.rect(wx, wy, ww, wh);
+    ctx.clip();
+    drawSkyWindowBackdrop(ctx, wx, wy, ww, 76, skyMode, tSec);
+    // Rolling turquoise ocean sea!
+    const seaTop = wy + 74;
+    const seaCol = skyMode === 'night' ? '#0e7490' : skyMode === 'sunset' ? '#0284c7' : '#06b6d4';
+    rect(ctx, wx, seaTop, ww, wh - 74, seaCol);
+    for (let wv = 0; wv < 6; wv++) {
+      const wy0 = seaTop + 6 + wv * 9;
+      const shift = Math.sin(tSec * 2.1 + wv * 1.1) * 12;
+      rect(ctx, wx + 12 + shift, wy0, 56, 2, 'rgba(255,255,255,0.6)');
+      rect(ctx, wx + 140 - shift, wy0 + 3, 72, 2, 'rgba(186,230,253,0.55)');
+      rect(ctx, wx + 250 + shift * 0.6, wy0, 48, 2, 'rgba(255,255,255,0.5)');
+    }
+    // Gliding coastal gulls outside window!
+    for (let g = 0; g < 3; g++) {
+      const gx = wx + ((g * 112 + tSec * (16 + g * 4)) % (ww + 30)) - 15;
+      const gy = wy + 24 + g * 12 + Math.sin(tSec * 3.5 + g) * 3;
+      const flap = Math.sin(tSec * 6 + g * 2) > 0 ? -2 : 1;
+      rect(ctx, gx - 4, gy + flap, 4, 1, '#ffffff');
+      rect(ctx, gx, gy, 2, 1, '#e2e8f0');
+      rect(ctx, gx + 2, gy + flap, 4, 1, '#ffffff');
+    }
+  } finally {
+    ctx.restore();
   }
-  // Gliding coastal gulls outside window!
-  for (let g = 0; g < 3; g++) {
-    const gx = wx + ((g * 112 + tSec * (16 + g * 4)) % (ww + 30)) - 15;
-    const gy = wy + 24 + g * 12 + Math.sin(tSec * 3.5 + g) * 3;
-    const flap = Math.sin(tSec * 6 + g * 2) > 0 ? -2 : 1;
-    rect(ctx, gx - 4, gy + flap, 4, 1, '#ffffff');
-    rect(ctx, gx, gy, 2, 1, '#e2e8f0');
-    rect(ctx, gx + 2, gy + flap, 4, 1, '#ffffff');
-  }
-  ctx.restore();
   // Window wooden mullions
   rect(ctx, wx + 110, wy, 4, wh, '#fef3c7');
   rect(ctx, wx + 220, wy, 4, wh, '#fef3c7');
@@ -4570,15 +4594,18 @@ function drawLighthouseInteriorScene(
   fillPixelEllipse(ctx, px0, py0, 34, 34, '#b45309');
   fillPixelEllipse(ctx, px0, py0, 28, 28, '#0f172a');
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(px0, py0, 26, 0, Math.PI * 2);
-  ctx.clip();
-  drawSkyWindowBackdrop(ctx, px0 - 28, py0 - 28, 56, 34, skyMode, tSec);
-  rect(ctx, px0 - 28, py0 + 6, 56, 24, skyMode === 'night' ? '#0f172a' : '#0284c7');
-  // Sparkling horizon shimmer
-  const shimmer = Math.sin(tSec * 3) * 4;
-  rect(ctx, px0 - 12 + shimmer, py0 + 12, 18, 2, '#fef08a');
-  ctx.restore();
+  try {
+    ctx.beginPath();
+    ctx.arc(px0, py0, 26, 0, Math.PI * 2);
+    ctx.clip();
+    drawSkyWindowBackdrop(ctx, px0 - 28, py0 - 28, 56, 34, skyMode, tSec);
+    rect(ctx, px0 - 28, py0 + 6, 56, 24, skyMode === 'night' ? '#0f172a' : '#0284c7');
+    // Sparkling horizon shimmer
+    const shimmer = Math.sin(tSec * 3) * 4;
+    rect(ctx, px0 - 12 + shimmer, py0 + 12, 18, 2, '#fef08a');
+  } finally {
+    ctx.restore();
+  }
   // Brass rivets around porthole
   for (let r = 0; r < 8; r++) {
     const a = (Math.PI * 2 * r) / 8;
@@ -6849,6 +6876,7 @@ export function renderBuildingInteriorScene(
   } = params;
 
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
   const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   const fxTSec = fxTimeMs / 1000;
@@ -6968,43 +6996,49 @@ export function renderBuildingInteriorScene(
       y: 242,
       draw: () => {
         ctx.save();
-        // Warm grounded oak floor shadow directly under the claw feet
-        ctx.fillStyle = 'rgba(18, 9, 4, 0.48)';
-        ctx.beginPath();
-        ctx.ellipse(gx, gBottomY - 1, 20, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        try {
+          // Warm grounded oak floor shadow directly under the claw feet
+          ctx.fillStyle = 'rgba(18, 9, 4, 0.48)';
+          ctx.beginPath();
+          ctx.ellipse(gx, gBottomY - 1, 20, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Subtle warm golden aura behind the top brass lantern & marquee bulbs (cached unit radial gradient, zero per-frame allocs)
-        const glowRadius = gHovered ? 30 : 22;
-        ctx.save();
-        ctx.translate(gx, gBottomY - 68);
-        ctx.scale(glowRadius, glowRadius);
-        ctx.globalAlpha = gHovered ? 0.42 : 0.24 * lanternPulse;
-        ctx.fillStyle = getTavernGachaGlowGradient(ctx);
-        ctx.beginPath();
-        ctx.arc(0, 0, 1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+          // Subtle warm golden aura behind the top brass lantern & marquee bulbs (cached unit radial gradient, zero per-frame allocs)
+          const glowRadius = gHovered ? 30 : 22;
+          ctx.save();
+          try {
+            ctx.translate(gx, gBottomY - 68);
+            ctx.scale(glowRadius, glowRadius);
+            ctx.globalAlpha = gHovered ? 0.42 : 0.24 * lanternPulse;
+            ctx.fillStyle = getTavernGachaGlowGradient(ctx);
+            ctx.beginPath();
+            ctx.arc(0, 0, 1, 0, Math.PI * 2);
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
 
-        // Draw the crisp chroma-keyed HD pixel Gachapon Machine prop (101x240 aspect -> 36x84 fits beneath moon window)
-        const gachaDrawn = drawModularSpriteBottom(ctx, 'props', 'prop_tavern_gachapon', gx, gBottomY, 38, 84);
-        if (!gachaDrawn) {
-          // Crisp pixel fallback while the WebP finishes loading on very first frame
-          rect(ctx, gx - 14, gBottomY - 40, 28, 38, '#b91c1c');
-          rect(ctx, gx - 12, gBottomY - 68, 24, 28, '#bae6fd');
-          rect(ctx, gx - 10, gBottomY - 74, 20, 6, '#f59e0b');
+          // Draw the crisp chroma-keyed HD pixel Gachapon Machine prop (101x240 aspect -> 36x84 fits beneath moon window)
+          const gachaDrawn = drawModularSpriteBottom(ctx, 'props', 'prop_tavern_gachapon', gx, gBottomY, 38, 84);
+          if (!gachaDrawn) {
+            // Crisp pixel fallback while the WebP finishes loading on very first frame
+            rect(ctx, gx - 14, gBottomY - 40, 28, 38, '#b91c1c');
+            rect(ctx, gx - 12, gBottomY - 68, 24, 28, '#bae6fd');
+            rect(ctx, gx - 10, gBottomY - 74, 20, 6, '#f59e0b');
+          }
+
+          // Subtle twinkling sparkle on the glass dome so players spot it effortlessly
+          if (lanternPulse > 0.72 || gHovered) {
+            const spA = gHovered ? 0.92 : (lanternPulse - 0.72) * 2.4;
+            const sx = gx - 7;
+            const sy = gBottomY - 58;
+            ctx.fillStyle = `rgba(255, 253, 224, ${Math.min(0.95, spA).toFixed(2)})`;
+            ctx.fillRect(sx - 2, sy, 5, 1);
+            ctx.fillRect(sx, sy - 2, 1, 5);
+          }
+        } finally {
+          ctx.restore();
         }
-
-        // Subtle twinkling sparkle on the glass dome so players spot it effortlessly
-        if (lanternPulse > 0.72 || gHovered) {
-          const spA = gHovered ? 0.92 : (lanternPulse - 0.72) * 2.4;
-          const sx = gx - 7;
-          const sy = gBottomY - 58;
-          ctx.fillStyle = `rgba(255, 253, 224, ${Math.min(0.95, spA).toFixed(2)})`;
-          ctx.fillRect(sx - 2, sy, 5, 1);
-          ctx.fillRect(sx, sy - 2, 1, 5);
-        }
-        ctx.restore();
       },
     });
   }
@@ -7081,6 +7115,7 @@ export function renderBuildingInteriorScene(
   for (const overlay of postActorOverlays) {
     overlay();
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

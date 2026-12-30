@@ -5,6 +5,7 @@ import {
   SIDE_QUESTS,
   completeSideQuest,
   getSideQuestById,
+  type CompleteSideQuestResult,
   type SideQuestId,
 } from '../lib/storyArcs/sideQuests';
 import type { StoryChoice } from '../lib/storyArcs/types';
@@ -96,16 +97,14 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const [bubbleMode, setBubbleMode] = useState(true);
   const [puzzleOpen, setPuzzleOpen] = useState(false);
   const [puzzleSolved, setPuzzleSolved] = useState(false);
-  const [result, setResult] = useState<{
-    firstClear: boolean;
-    rewardCoinsGranted: number;
-    keepsakeName: string;
-  } | null>(null);
+  const [result, setResult] = useState<CompleteSideQuestResult | null>(null);
+  const [saveErrorToast, setSaveErrorToast] = useState<string | null>(null);
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
   const [choiceFocusIdx, setChoiceFocusIdx] = useState(0);
   const lastCueKeyRef = useRef<string>('');
+  const saveErrorToastTimerRef = useRef<number | null>(null);
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -119,6 +118,11 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
 
   useEffect(() => {
+    if (saveErrorToastTimerRef.current !== null) {
+      window.clearTimeout(saveErrorToastTimerRef.current);
+      saveErrorToastTimerRef.current = null;
+    }
+    setSaveErrorToast(null);
     if (!open) {
       lastCueKeyRef.current = '';
       return;
@@ -139,6 +143,15 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     backlog.clearEntries();
     soundEngine.playPageTurn();
   }, [open, questId, backlog.clearEntries]);
+
+  useEffect(() => {
+    return () => {
+      if (saveErrorToastTimerRef.current !== null) {
+        window.clearTimeout(saveErrorToastTimerRef.current);
+        saveErrorToastTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -383,10 +396,26 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   const finalizeQuest = useCallback(() => {
     if (completedRef.current) return;
+    const res = completeSideQuest(quest.id);
+    if (!res.ok) {
+      setSaveErrorToast('存储空间不足，进度保存失败，请清理空间后重试');
+      if (saveErrorToastTimerRef.current !== null) {
+        window.clearTimeout(saveErrorToastTimerRef.current);
+      }
+      saveErrorToastTimerRef.current = window.setTimeout(() => {
+        setSaveErrorToast(null);
+        saveErrorToastTimerRef.current = null;
+      }, 4500);
+      return;
+    }
+    if (saveErrorToastTimerRef.current !== null) {
+      window.clearTimeout(saveErrorToastTimerRef.current);
+      saveErrorToastTimerRef.current = null;
+    }
+    setSaveErrorToast(null);
     completedRef.current = true;
     setPuzzleOpen(false);
     finishedAtRef.current = Date.now();
-    const res = completeSideQuest(quest.id);
     setResult(res);
     soundEngine.playSecretUnlock();
     onCompleted?.();
@@ -566,7 +595,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       if (ev.repeat) {
         return;
       }
-      if (ev.key === 'Escape') {
+      if (!hasModifier && ev.key === 'Escape') {
         if (document.fullscreenElement) {
           return;
         }
@@ -884,6 +913,19 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           <X className="h-3 w-3" />
         </button>
       </div>
+
+      {/* Storage Save Failure Retry Toast */}
+      {saveErrorToast && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          onClick={(e) => e.stopPropagation()}
+          style={{ top: `${toolbarBottom + 8}px` }}
+          className="pointer-events-auto fixed left-1/2 z-50 max-w-[calc(100vw-24px)] -translate-x-1/2 border-2 border-rose-300 bg-[#3b1219]/96 px-3 py-1.5 text-center text-xs font-black text-rose-100 shadow-[3px_3px_0_rgba(8,5,3,0.8)]"
+        >
+          {saveErrorToast}
+        </div>
+      )}
 
       {/* Puzzle Overlay */}
       {!finished && puzzleOpen && quest.puzzle && (

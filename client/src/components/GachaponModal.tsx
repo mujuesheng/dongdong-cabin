@@ -357,7 +357,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -562,6 +562,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       setRevealedPrizes([]);
       setFocusedPrizeIdx(0);
       setSelectedShelfItem(null);
+      setFilter('all');
       setLowCoinNotice(null);
       setSetBonusToast(null);
       setSetsExpanded(getGachaCollectionSetStatus(nextMeta).claimableCount > 0);
@@ -750,7 +751,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
           <div className="grid grid-cols-1 gap-2.5 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[236px_1fr] lg:grid-cols-[252px_1fr]">
             {/* Left: Illustrated Pixel Gachapon Machine & Spin Buttons */}
             <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-2.5 text-amber-50 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
-              <div className="px-badge mb-0.5 border-[#2a170b] bg-[#4a1013] text-[#fde59c] [@media(max-height:480px)_and_(min-width:640px)]:mb-0 [@media(max-height:480px)_and_(min-width:640px)]:py-0 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px]">
+              <div className="px-badge mb-0.5 border-[#2a170b] bg-[#4a1013] text-[#fde59c] [@media(max-height:480px)_and_(min-width:640px)]:mb-0 [@media(max-height:480px)_and_(min-width:640px)]:py-0 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
                 <PixelUiIcon name="sparkle" size={12} />
                 <span>夜市限定 · 100% 有奖</span>
               </div>
@@ -790,14 +791,14 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 pt-0.5 text-[10px] font-semibold text-amber-200/85 [@media(max-height:480px)_and_(min-width:640px)]:pt-0 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
+                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 pt-0.5 text-[10px] font-semibold text-amber-200/85 [@media(max-height:480px)_and_(min-width:640px)]:pt-0 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
                   <span className="whitespace-nowrap">概率：</span>
                   <span className="whitespace-nowrap">普通 52%</span>
                   <span className="whitespace-nowrap">稀有 30%</span>
                   <span className="whitespace-nowrap">史诗 14%</span>
                   <span className="whitespace-nowrap">传说 4%</span>
                 </div>
-                <div className="border-2 border-[#593318] bg-[#241019] px-2 py-1 text-center text-[10px] font-black text-[#fde68a] [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
+                <div className="border-2 border-[#593318] bg-[#241019] px-2 py-1 text-center text-[10px] font-black text-[#fde68a] [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
                   {allEpicPlusOwned
                     ? '史诗+已集齐'
                     : `史诗保底 ${meta.gachaPityEpic}/${GACHA_PITY_EPIC_THRESHOLD}`}{' '}
@@ -806,7 +807,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     ? '传说已集齐'
                     : `传说保底 ${meta.gachaPityLegendary}/${GACHA_PITY_LEGENDARY_THRESHOLD}`}
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-amber-100/75 [@media(max-height:480px)_and_(min-width:640px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
+                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-amber-100/75 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:leading-tight">
                   <span className="whitespace-nowrap">重复返币：</span>
                   <span className="whitespace-nowrap">普通 +3</span>
                   <span className="whitespace-nowrap">稀有 +5</span>
@@ -965,7 +966,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                             </span>
                           ) : (
                             prize.duplicateRefundCoins > 0 && (
-                              <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fef3c7] !px-1 !py-0 text-[9px] text-[#78350f]">
+                              <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fef3c7] !px-1 !py-0 text-[10px] text-[#78350f]">
                                 +{prize.duplicateRefundCoins}币
                               </span>
                             )

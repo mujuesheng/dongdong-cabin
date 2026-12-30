@@ -178,8 +178,8 @@ export function saveTreasureHuntState(state: TreasureHuntState): boolean {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const sanitized: TreasureHuntState = {
       foundClues: sanitizeFoundClues(state.foundClues),
-      solved: Boolean(state.solved),
-      ...(state.solved &&
+      solved: state.solved === true,
+      ...(state.solved === true &&
       typeof state.solvedAt === 'number' &&
       Number.isFinite(state.solvedAt) &&
       state.solvedAt > 0

@@ -190,6 +190,15 @@ export function drawPixelLanternPool(
   now: number,
   phaseOffset = 0
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(radius) ||
+    !Number.isFinite(alpha) ||
+    !Number.isFinite(now)
+  ) {
+    return;
+  }
   const r = radius | 0;
   if (r < 3 || alpha <= 0.002) return;
 
@@ -290,7 +299,8 @@ export function drawGoldenHourRimPass(
 
   const prevAlpha = ctx.globalAlpha;
   const prevFill = ctx.fillStyle;
-  const tSec = reducedMotion ? 0 : now * 0.001;
+  const safeNow = Number.isFinite(now) ? now : 0;
+  const tSec = reducedMotion ? 0 : safeNow * 0.001;
 
   if (isDuskPhase(timePhase)) {
     const pal = DUSK_RIM_PALETTES[season];
@@ -412,9 +422,13 @@ export function drawSeasonalWeatherParticles(
   if (w <= 0 || h <= 0) return;
 
   const reduced = Boolean(opts?.reducedMotion);
-  const density = Math.max(0.25, Math.min(2.0, opts?.density ?? 1.0)) * (reduced ? 0.55 : 1.0);
+  const rawDensity = opts?.density;
+  const safeDensity =
+    typeof rawDensity === 'number' && Number.isFinite(rawDensity) ? rawDensity : 1.0;
+  const density = Math.max(0.25, Math.min(2.0, safeDensity)) * (reduced ? 0.55 : 1.0);
   const seed = (opts?.seedOffset ?? 0) | 0;
-  const t = reduced ? 1200 : now;
+  const safeNow = Number.isFinite(now) ? now : 0;
+  const t = reduced ? 1200 : safeNow;
   const tSec = t * 0.001;
 
   const prevAlpha = ctx.globalAlpha;

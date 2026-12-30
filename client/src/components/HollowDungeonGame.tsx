@@ -3342,13 +3342,16 @@ export function HollowDungeonGame({
         }
       }
     };
+    updateViewport();
     window.addEventListener('resize', updateViewport);
     window.addEventListener('orientationchange', updateViewport);
+    window.visualViewport?.addEventListener('resize', updateViewport);
     window.addEventListener('pointerdown', onPointerEvent, { passive: true });
     window.addEventListener('pointermove', onPointerEvent, { passive: true });
     return () => {
       window.removeEventListener('resize', updateViewport);
       window.removeEventListener('orientationchange', updateViewport);
+      window.visualViewport?.removeEventListener('resize', updateViewport);
       window.removeEventListener('pointerdown', onPointerEvent);
       window.removeEventListener('pointermove', onPointerEvent);
       clearAllTouchInputs();

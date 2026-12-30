@@ -1579,12 +1579,13 @@ export function PixelAuroraTown({
   useEffect(() => {
     if (activePanel || cameoResult || emoteBarOpen) {
       keysRef.current.clear();
+      clearGamepadDirs();
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingNpcRef.current = null;
       avatarRef.current.moving = false;
     }
-  }, [activePanel, cameoResult, emoteBarOpen]);
+  }, [activePanel, cameoResult, emoteBarOpen, clearGamepadDirs]);
 
   // Keyboard movement + unified E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
@@ -1606,6 +1607,7 @@ export function PixelAuroraTown({
       if (isEditableElement(e.target as HTMLElement | null)) return;
       if (document.documentElement.dataset.titleScreenOpen === 'true' || hasOtherExternalDialog()) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
       const fsModal = document.querySelector<HTMLElement>(
@@ -1672,6 +1674,7 @@ export function PixelAuroraTown({
         (hasVisibleDialog() || document.documentElement.dataset.titleScreenOpen === 'true')
       ) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
       const targetEl = e.target as HTMLElement | null;
@@ -1689,6 +1692,7 @@ export function PixelAuroraTown({
         getActiveStoryCutscene().active
       ) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
 
@@ -1726,9 +1730,13 @@ export function PixelAuroraTown({
     };
     const onBlur = () => {
       keysRef.current.clear();
+      clearGamepadDirs();
     };
     const onVisibilityChange = () => {
-      if (document.hidden) keysRef.current.clear();
+      if (document.hidden) {
+        keysRef.current.clear();
+        clearGamepadDirs();
+      }
     };
 
     window.addEventListener('keydown', onEscapeCapture, true);
@@ -1738,13 +1746,14 @@ export function PixelAuroraTown({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      clearGamepadDirs();
       window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, []);
+  }, [clearGamepadDirs]);
 
   // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
   useEffect(() => {
@@ -1890,6 +1899,7 @@ export function PixelAuroraTown({
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
         }
+        clearGamepadDirs();
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         pendingNpcRef.current = null;

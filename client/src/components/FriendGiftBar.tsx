@@ -324,12 +324,12 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
                   <PixelUiIcon name="book" size={11} />
                   <span>回忆小剧场</span>
                   {memoryUnlocked ? (
-                    <span className="inline-flex items-center gap-0.5 border border-[#15803d]/60 bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
+                    <span className="inline-flex items-center gap-0.5 border border-[#15803d]/60 bg-[#dcfce7] px-1 text-[10px] font-black text-[#14532d]">
                       <PixelUiIcon name="check" size={9} />
                       <span>已珍藏</span>
                     </span>
                   ) : (
-                    <span className="border border-[#7c2d12] bg-[#dc2626] px-1 text-[9px] font-black text-white">
+                    <span className="border border-[#7c2d12] bg-[#dc2626] px-1 text-[10px] font-black text-white">
                       新
                     </span>
                   )}
@@ -386,7 +386,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
                 : `Lv.3/Lv.5 特权：${friendPerk.lv3Summary} / ${friendPerk.lv5Summary}`}
           </span>
           {!info.isMax && (
-            <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 border border-[#c8a26a] bg-[#fff8e4] px-1 text-[9px] font-black text-[#92400e]">
+            <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 border border-[#c8a26a] bg-[#fff8e4] px-1 text-[10px] font-black text-[#92400e]">
               <PixelUiIcon name="book" size={9} />
               <span>Lv.5 解锁专属回忆剧场</span>
             </span>

@@ -109,10 +109,12 @@ export function hasLineOfSight(
   ) {
     return false;
   }
+  const safeStep = Math.max(1, step);
   const dist = Math.hypot(x2 - x1, y2 - y1);
   if (!Number.isFinite(dist)) return false;
-  if (dist <= step) return isPositionWalkable(x2, y2, map);
-  const n = Math.ceil(dist / step);
+  if (dist <= safeStep) return isPositionWalkable(x2, y2, map);
+  const n = Math.ceil(dist / safeStep);
+  if (n > 4096) return false;
   for (let i = 1; i <= n; i++) {
     const t = i / n;
     if (!isPositionWalkable(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, map)) {
@@ -520,6 +522,8 @@ export const OUTDOOR_COLLISIONS: Record<
       { x: 196, y: 204, w: 252, h: 68 }, // Raised tilled crop bed
       { x: 478, y: 126, w: 64, h: 120 }, // Windmill tower
       { x: 564, y: 236, w: 56, h: 18 }, // Farm bench
+      { x: 493, y: 322, w: 10, h: 16 }, // Plan B archway left gatepost
+      { x: 537, y: 322, w: 10, h: 16 }, // Plan B archway right gatepost (34px open center throat x=503..537)
     ],
   },
   yard: {
@@ -568,6 +572,8 @@ export const OUTDOOR_COLLISIONS: Record<
       { x: 342, y: 280, w: 72, h: 30 }, // Wishing fountain basin
       { x: 582, y: 240, w: 14, h: 64 }, // 404 Zoo archway left gatepost
       { x: 624, y: 240, w: 16, h: 64 }, // 404 Zoo archway right gatepost (28px portal throat open)
+      { x: 457, y: 322, w: 11, h: 16 }, // Plan B archway left gatepost
+      { x: 504, y: 322, w: 11, h: 16 }, // Plan B archway right gatepost (36px open center throat x=468..504)
     ],
   },
 };

@@ -278,13 +278,13 @@ const SEASIDE_AMBER_ENTRANCE: SeasideHotspotDef = {
   shortLabel: 'SUB-0 入口',
   subLabel: '步入观海站地下琥珀月台',
   accent: '#f59e0b',
-  x: 44,
+  x: 76,
   y: 292,
   w: 60,
   h: 48,
-  walkX: 106,
+  walkX: 138,
   walkY: 328,
-  tagX: 74,
+  tagX: 106,
   tagY: 280,
 };
 
@@ -745,7 +745,7 @@ export function PixelSeasideTown({
         : spawnFromZone === 'coral_island'
           ? { x: 408, y: 244, facing: 'right' as const }
           : spawnFromZone === 'amber_museum'
-            ? { x: 108, y: 326, facing: 'right' as const }
+            ? { x: 138, y: 326, facing: 'right' as const }
             : { x: 102, y: 282, facing: 'right' as const };
   const initialPetSpawn =
     findNearestWalkable(
@@ -1532,7 +1532,7 @@ export function PixelSeasideTown({
           const clearedNow = isAmberMuseumCleared();
           setAmberCleared(clearedNow);
           vfxRef.current.spawnSparkBurst(
-            74,
+            106,
             312,
             clearedNow ? '#fde047' : '#c084fc',
             14,
@@ -1720,6 +1720,7 @@ export function PixelSeasideTown({
   useEffect(() => {
     if (activePanel || cameoResult || k404LoungeOpen || trainCutscene || moreMenuOpen || emoteBarOpen) {
       keysRef.current.clear();
+      clearGamepadDirs();
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingCameoRef.current = null;
@@ -1751,7 +1752,7 @@ export function PixelSeasideTown({
       }
       setDiggingPool(null);
     }
-  }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen, clearPendingPanelTimer]);
+  }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen, clearPendingPanelTimer, clearGamepadDirs]);
 
   // Keyboard movement + E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
@@ -1777,6 +1778,7 @@ export function PixelSeasideTown({
         k404LoungeOpenRef.current
       ) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
       const fsModal = document.querySelector<HTMLElement>(
@@ -1873,6 +1875,7 @@ export function PixelSeasideTown({
         getActiveStoryCutscene().active
       ) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
 
@@ -1907,9 +1910,13 @@ export function PixelSeasideTown({
     };
     const onBlur = () => {
       keysRef.current.clear();
+      clearGamepadDirs();
     };
     const onVisibilityChange = () => {
-      if (document.hidden) keysRef.current.clear();
+      if (document.hidden) {
+        keysRef.current.clear();
+        clearGamepadDirs();
+      }
     };
 
     window.addEventListener('keydown', onEscapeCapture, true);
@@ -1919,13 +1926,14 @@ export function PixelSeasideTown({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      clearGamepadDirs();
       window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, []);
+  }, [clearGamepadDirs]);
 
   // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
   useEffect(() => {
@@ -2107,6 +2115,7 @@ export function PixelSeasideTown({
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
         }
+        clearGamepadDirs();
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         pendingCameoRef.current = null;
@@ -2362,7 +2371,7 @@ export function PixelSeasideTown({
               draw: () =>
                 drawSeasideAmberSubwayEntrance(
                   ctx,
-                  74,
+                  106,
                   336,
                   now,
                   hoveredIdRef.current === 'amber_museum',
@@ -3361,11 +3370,11 @@ export function PixelSeasideTown({
                 handleHotspotClick(SEASIDE_AMBER_ENTRANCE);
               }}
             >
-              <rect x="44" y="292" width="60" height="48" rx="4" fill="transparent">
+              <rect x="76" y="292" width="60" height="48" rx="4" fill="transparent">
                 <title>{amberCleared ? '第0号展厅（已共鸣）' : '第0号展厅 · SUB-0 入口'}</title>
               </rect>
               {!playerAction &&
-                (!visWorldX.clipped || (74 >= visWorldX.min + 4 && 74 <= visWorldX.max - 4)) &&
+                (!visWorldX.clipped || (106 >= visWorldX.min + 4 && 106 <= visWorldX.max - 4)) &&
                 (showAllTags || hoveredId === 'amber_museum' || nearbyId === 'amber_museum') &&
                 (() => {
                   const isNearAmber = nearbyId === 'amber_museum';

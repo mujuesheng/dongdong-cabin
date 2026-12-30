@@ -897,11 +897,14 @@ export function getZoneRegionId(zone: WorldZone): StoryRegionId | null {
     case 'ramen_interior':
     case 'magic_shop_interior':
     case 'tavern_interior':
+    case 'midnight_cinema':
+    case 'honey_mill':
       return 'valley';
     case 'seaside':
     case 'seaside_cafe':
     case 'lighthouse_interior':
     case 'lighthouse_mystery':
+    case 'amber_museum':
       return 'seaside';
     case 'coral_island':
     case 'ghost_ship':
@@ -911,6 +914,7 @@ export function getZoneRegionId(zone: WorldZone): StoryRegionId | null {
       return 'maple';
     case 'aurora':
     case 'snowstorm_manor':
+    case 'cloud_observatory':
       return 'aurora';
     case 'zoo_plaza':
     case 'midnight_zoo':

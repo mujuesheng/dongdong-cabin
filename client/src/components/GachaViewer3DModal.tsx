@@ -2077,7 +2077,6 @@ export function GachaViewer3DModal({
 
   useEffect(() => {
     studioRef.current = studioId;
-    saveLightingPreset(studioId);
     if (sceneCtxRef.current) {
       sceneCtxRef.current.applyStudio(STUDIO_PRESETS[studioId]);
       sceneCtxRef.current.renderNow();
@@ -2122,6 +2121,7 @@ export function GachaViewer3DModal({
     clearSetBonusToastTimer();
     setTownMeta(loadTownMeta());
     setHoneyCoins(getTownHoneyCoins());
+    setStudioId(loadSavedLightingPreset());
     setSetBonusToast(null);
     setSelectedId(initialItemId || 'avatar');
     const initialFraming = getHeroFraming(stageRef.current?.clientHeight ?? 0);
@@ -2146,6 +2146,7 @@ export function GachaViewer3DModal({
       clearSetBonusToastTimer();
       setTownMeta(loadTownMeta());
       setHoneyCoins(getTownHoneyCoins());
+      setStudioId(loadSavedLightingPreset());
       setSetBonusToast(null);
     };
     window.addEventListener('storage', onStorage);
@@ -2177,15 +2178,27 @@ export function GachaViewer3DModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
 
-      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'Escape') {
         if (e.repeat) {
           e.preventDefault();
           return;
         }
-        // Fullscreen-first Esc: let GlobalModalFullscreenEnhancer exit fullscreen before closing modal
-        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+        // Fullscreen-first Esc: native fullscreen takes precedence, then inline modal fullscreen
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -2199,7 +2212,7 @@ export function GachaViewer3DModal({
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
         Boolean(target?.isContentEditable);
-      if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (inInput) return;
 
       if ((e.key === 'r' || e.key === 'R') && !e.repeat) {
         e.preventDefault();
@@ -3041,6 +3054,7 @@ export function GachaViewer3DModal({
                         onClick={() => {
                           soundEngine.playClick();
                           setStudioId(pid);
+                          saveLightingPreset(pid);
                         }}
                         aria-pressed={active}
                         data-active={active ? 'true' : undefined}

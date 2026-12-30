@@ -279,7 +279,7 @@ export function createDefaultFarmSave(): FarmSaveState {
 
 function sanitizeFarmSave(raw: unknown): FarmSaveState {
   const fallback = createDefaultFarmSave();
-  if (!raw || typeof raw !== 'object') return fallback;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
 
   const obj = raw as Record<string, unknown>;
   const rawPlots = Array.isArray(obj.plots) ? obj.plots : [];
@@ -287,7 +287,7 @@ function sanitizeFarmSave(raw: unknown): FarmSaveState {
   const plots: FarmPlotState[] = Array.from({ length: FARM_PLOT_COUNT }, (_, idx) => {
     const item = rawPlots[idx];
     const defaultPlot = fallback.plots[idx];
-    if (!item || typeof item !== 'object') {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
       return { ...defaultPlot };
     }
     const plotObj = item as Record<string, unknown>;
@@ -313,9 +313,11 @@ function sanitizeFarmSave(raw: unknown): FarmSaveState {
   const selectedSeedId = normalizeFarmCropId(
     typeof obj.selectedSeedId === 'string' ? obj.selectedSeedId : fallback.selectedSeedId
   );
-  const hasSprinkler = Boolean(obj.hasSprinkler);
+  const hasSprinkler =
+    Object.prototype.hasOwnProperty.call(obj, 'hasSprinkler') && obj.hasSprinkler === true;
   const totalHarvested = toSafeTimestamp(obj.totalHarvested, 0);
-  const autoManaged = Boolean(obj.autoManaged);
+  const autoManaged =
+    Object.prototype.hasOwnProperty.call(obj, 'autoManaged') && obj.autoManaged === true;
   const autoEarnedCoins = toSafeTimestamp(obj.autoEarnedCoins, 0);
   const autoHarvestedCount = toSafeTimestamp(obj.autoHarvestedCount, 0);
 

@@ -1729,7 +1729,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
 
       if (showBacklog) return;
 
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
@@ -1788,6 +1788,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
 
       if (phaseRef.current !== 'playing' || inInput) return;
       if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (exitConfirmOpen) {
         if (!e.repeat && e.key === 'Enter') {

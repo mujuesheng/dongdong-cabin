@@ -92,7 +92,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat || document.fullscreenElement) return;
         if (!isElementTopmostDialog(dialogRef.current)) return;
         e.preventDefault();

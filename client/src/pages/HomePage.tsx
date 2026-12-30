@@ -354,7 +354,7 @@ export function HomePage() {
           </div>
           <Link
             to="/resources"
-            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 shadow-2xs transition-colors hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-600"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 shadow-2xs transition-colors hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-600 dark:hover:text-indigo-300"
           >
             <FolderDown className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
             <span>浏览资料下载库</span>
@@ -439,7 +439,7 @@ export function HomePage() {
                     className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
                       selectedCategory === 'all'
                         ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                        : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                        : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100'
                     }`}
                   >
                     <span>{currentGradeMeta.allCatLabel}</span>
@@ -453,7 +453,7 @@ export function HomePage() {
                       className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
                         selectedCategory === String(cat.id)
                           ? 'bg-indigo-600 text-white'
-                          : 'border border-zinc-200 bg-white text-zinc-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700'
+                          : 'border border-zinc-200 bg-white text-zinc-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300'
                       }`}
                     >
                       <span>{cat.name}</span>
@@ -646,7 +646,7 @@ export function HomePage() {
                               key={t}
                               type="button"
                               onClick={() => setSelectedTag(t)}
-                              className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-600 transition-colors hover:bg-indigo-50 hover:text-indigo-700 dark:bg-zinc-800 dark:text-zinc-300"
+                              className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-600 transition-colors hover:bg-indigo-50 hover:text-indigo-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300"
                             >
                               #{t}
                             </button>
@@ -660,7 +660,7 @@ export function HomePage() {
                         href={getNoteDownloadUrl(note.id)}
                         download={`${note.title}.md`}
                         title="直接下载该笔记 (.md)"
-                        className="inline-flex min-h-[38px] flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 sm:min-h-0 sm:flex-initial sm:px-2.5 sm:py-1 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40"
+                        className="inline-flex min-h-[38px] flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 sm:min-h-0 sm:flex-initial sm:px-2.5 sm:py-1 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
                       >
                         <Download className="h-3.5 w-3.5" />
                         下载 .md
@@ -689,7 +689,7 @@ export function HomePage() {
               <span>热门标签</span>
             </div>
             {tags.length === 0 ? (
-              <p className="mt-3 text-xs text-zinc-500">暂无标签</p>
+              <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">暂无标签</p>
             ) : (
               <div className="mt-3.5 flex flex-wrap gap-2">
                 {tags.map((tag) => (

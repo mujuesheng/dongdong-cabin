@@ -25,6 +25,7 @@ import {
   type TownSeason,
 } from '../lib/townSeason';
 import { soundEngine } from '../lib/sound';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface FarmSeedBarProps {
@@ -103,26 +104,6 @@ function isWaterablePlot(plot: FarmSaveState['plots'][number]): boolean {
   const raw = plot as { watered?: boolean; manualBoostedStage?: number };
   if (typeof raw.watered === 'boolean') return !raw.watered;
   return raw.manualBoostedStage !== plot.stage;
-}
-
-function isVisibleDialogEl(el: Element): el is HTMLElement {
-  if (!(el instanceof HTMLElement)) return false;
-  if (!el.isConnected || el.hidden) return false;
-  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return el.getClientRects().length > 0;
-}
-
-function getEffectiveDialogZ(el: HTMLElement): number {
-  let cur: HTMLElement | null = el;
-  let maxZ = 0;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-    if (Number.isFinite(z) && z > maxZ) maxZ = z;
-    cur = cur.parentElement;
-  }
-  return maxZ;
 }
 
 function blurButtonOnMouseClick(e: React.MouseEvent<HTMLButtonElement>) {
@@ -214,26 +195,9 @@ export function FarmSeedBar({
       ) {
         return;
       }
-      if (evt.key === 'Escape') {
-        if (typeof document !== 'undefined') {
-          const ownPopover = popoverRef.current;
-          const ownZ = ownPopover ? getEffectiveDialogZ(ownPopover) : 20;
-          const visibleDialogs = Array.from(
-            document.querySelectorAll(
-              '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
-            )
-          ).filter(isVisibleDialogEl);
-          const ownIdx = ownPopover ? visibleDialogs.indexOf(ownPopover) : -1;
-          const hasHigherDialog = visibleDialogs.some((other, idx) => {
-            if (ownPopover && (other === ownPopover || ownPopover.contains(other))) {
-              return false;
-            }
-            const otherZ = getEffectiveDialogZ(other);
-            return otherZ > ownZ || (otherZ === ownZ && (ownIdx < 0 || idx > ownIdx));
-          });
-          if (hasHigherDialog) {
-            return;
-          }
+      if (evt.key === 'Escape' && !(evt.altKey || evt.ctrlKey || evt.metaKey)) {
+        if (!isElementTopmostDialog(popoverRef.current)) {
+          return;
         }
         evt.preventDefault();
         evt.stopPropagation();
@@ -498,7 +462,7 @@ export function FarmSeedBar({
             · {growthStatusLabel}
           </span>
           {selectedMetrics?.seasonBonusLabel && (
-            <span className="hidden border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] leading-none font-black text-[#14532d] sm:inline-flex">
+            <span className="hidden border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[10px] leading-none font-black text-[#14532d] sm:inline-flex">
               当季加成
             </span>
           )}
@@ -641,12 +605,12 @@ export function FarmSeedBar({
             净利 +{selectedMetrics.netProfit} · 约 {selectedGrowMinutes}分 ·
           </span>
           <span
-            className={`border px-1 py-[1px] text-[9.5px] leading-none font-black ${getRoiTierBadgeClass(selectedMetrics.roiTier)}`}
+            className={`border px-1 py-[1px] text-[10px] leading-none font-black ${getRoiTierBadgeClass(selectedMetrics.roiTier)}`}
           >
             {selectedMetrics.roiTier}
           </span>
           {selectedMetrics.seasonBonusLabel && (
-            <span className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9.5px] leading-none font-black text-[#14532d]">
+            <span className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[10px] leading-none font-black text-[#14532d]">
               <PixelUiIcon name={seasonMeta.iconId} size={10} />
               <span>当季加成</span>
             </span>
@@ -671,7 +635,7 @@ export function FarmSeedBar({
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black">
               <PixelUiIcon name="spring" size={13} />
               <span className="tabular-nums">种子袋 · {growthStatusLabel}</span>
-              <span className="inline-flex items-center gap-0.5 border border-current/30 bg-black/15 px-1 py-[1px] text-[9.5px] leading-none font-bold">
+              <span className="inline-flex items-center gap-0.5 border border-current/30 bg-black/15 px-1 py-[1px] text-[10px] leading-none font-bold">
                 <PixelUiIcon name={seasonMeta.iconId} size={10} />
                 <span>{seasonMeta.shortLabel}季</span>
               </span>
@@ -703,20 +667,20 @@ export function FarmSeedBar({
                 净利 +{previewMetrics.netProfit} · 约 {previewGrowMinutes}分 ·
               </span>
               <span
-                className={`border px-1 py-[1px] text-[9px] leading-none font-black ${getRoiTierBadgeClass(previewMetrics.roiTier)}`}
+                className={`border px-1 py-[1px] text-[10px] leading-none font-black ${getRoiTierBadgeClass(previewMetrics.roiTier)}`}
               >
                 {previewMetrics.roiTier}
               </span>
               {previewMetrics.seasonBonusLabel && (
                 <span
                   title={previewMetrics.seasonBonusLabel}
-                  className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] leading-none font-black text-[#14532d]"
+                  className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[10px] leading-none font-black text-[#14532d]"
                 >
                   <PixelUiIcon name={seasonMeta.iconId} size={9} />
                   <span>当季加成</span>
                 </span>
               )}
-              <span className="ml-auto font-mono text-[9.5px] font-bold text-[#78350f] tabular-nums">
+              <span className="ml-auto font-mono text-[10px] font-bold text-[#78350f] tabular-nums">
                 +{previewProfitPerHour.toFixed(1)}币/时
               </span>
             </div>
@@ -768,14 +732,14 @@ export function FarmSeedBar({
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1">
                       {plantedCount > 0 && (
-                        <span className="border border-current/35 bg-black/20 px-1 font-mono text-[9px] leading-tight tabular-nums">
+                        <span className="border border-current/35 bg-black/20 px-1 font-mono text-[10px] leading-tight tabular-nums">
                           ×{plantedCount}
                         </span>
                       )}
                       {isSelected && <PixelUiIcon name="check" size={11} />}
                     </span>
                   </div>
-                  <div className="flex w-full items-center justify-between gap-1 font-mono text-[9.5px] font-bold tabular-nums opacity-95">
+                  <div className="flex w-full items-center justify-between gap-1 font-mono text-[10px] font-bold tabular-nums opacity-95">
                     <span className="truncate">
                       <span className="hidden sm:inline">净利 </span>+{profit} ·{' '}
                       <span className="hidden sm:inline">约 </span>
@@ -791,14 +755,14 @@ export function FarmSeedBar({
                   {metrics && (
                     <div className="flex w-full items-center gap-1">
                       <span
-                        className={`border px-1 py-[1px] text-[9px] leading-none font-black ${getRoiTierBadgeClass(metrics.roiTier)}`}
+                        className={`border px-1 py-[1px] text-[10px] leading-none font-black ${getRoiTierBadgeClass(metrics.roiTier)}`}
                       >
                         {metrics.roiTier}
                       </span>
                       {metrics.seasonBonusLabel && (
                         <span
                           title={metrics.seasonBonusLabel}
-                          className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] leading-none font-black text-[#14532d]"
+                          className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[10px] leading-none font-black text-[#14532d]"
                         >
                           <PixelUiIcon name={seasonMeta.iconId} size={9} />
                           <span>当季加成</span>

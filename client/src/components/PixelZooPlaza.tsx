@@ -1828,6 +1828,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         hasVisibleDialog()
       ) {
         liveRef.current.keys.clear();
+        clearGamepadDirs();
         return;
       }
       const targetEl = e.target as HTMLElement | null;
@@ -1867,9 +1868,13 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     };
     const onBlur = () => {
       liveRef.current.keys.clear();
+      clearGamepadDirs();
     };
     const onVisibilityChange = () => {
-      if (document.hidden) liveRef.current.keys.clear();
+      if (document.hidden) {
+        liveRef.current.keys.clear();
+        clearGamepadDirs();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1877,12 +1882,13 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       liveRef.current.keys.clear();
+      clearGamepadDirs();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, []);
+  }, [clearGamepadDirs]);
 
   // Native Gamepad walk, sprint, interact (A) & cancel autopilot (B)
   useEffect(() => {
@@ -1995,6 +2001,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         if (s.keys.size > 0) {
           s.keys.clear();
         }
+        clearGamepadDirs();
         s.pathQueue = [];
         s.pendingEnterZoo = false;
         s.walking = false;

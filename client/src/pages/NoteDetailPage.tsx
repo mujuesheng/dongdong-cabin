@@ -24,6 +24,8 @@ import {
   X,
 } from 'lucide-react';
 import { api, formatDate, getNoteDownloadUrl, isAbortError, IS_STATIC_MODE } from '../lib/api';
+import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { useApp } from '../context/AppContext';
 import type { NoteDetail, NoteSummary, ResourceItem } from '../types';
 import { ResourceCard } from '../components/ResourceCard';
@@ -300,66 +302,60 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   return (
     <div ref={proseRef} className="prose prose-sm prose-zinc min-w-0 w-full max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-32 md:prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
       <ReactMarkdown
-        urlTransform={sanitizeMarkdownUrl}
+        urlTransform={(url, key) => sanitizeMarkdownUrl(url, key)}
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
           [rehypeKatex, { strict: false, throwOnError: false, macros: { '\\oiint': '\\iint' } }],
           rehypeHighlight,
         ]}
         components={{
-          h1: ({ children, ...props }) => (
+          h1: ({ node: _node, children, ...props }) => (
             <h1 id={nextHeadingId(1, children)} {...props}>
               {children}
             </h1>
           ),
-          h2: ({ children, ...props }) => (
+          h2: ({ node: _node, children, ...props }) => (
             <h2 id={nextHeadingId(2, children)} {...props}>
               {children}
             </h2>
           ),
-          h3: ({ children, ...props }) => (
+          h3: ({ node: _node, children, ...props }) => (
             <h3 id={nextHeadingId(3, children)} {...props}>
               {children}
             </h3>
           ),
-          table: ({ children, ...props }) => (
+          table: ({ node: _node, children, ...props }) => (
             <div className="my-5 w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
               <table className="!my-0 w-max min-w-full" {...props}>
                 {children}
               </table>
             </div>
           ),
-          pre: ({ children }) => <StudyCodeBlock>{children}</StudyCodeBlock>,
-          img: ({ src, alt, onKeyDown, ...props }) => {
-            const clickable = Boolean(src);
+          pre: ({ node: _node, children }) => <StudyCodeBlock>{children}</StudyCodeBlock>,
+          img: ({ node: _node, src, alt, onKeyDown, ...props }) => {
+            if (!src) return null;
             return (
               <img
                 src={src}
                 alt={alt || ''}
                 loading="lazy"
-                role={clickable ? 'button' : undefined}
-                tabIndex={clickable ? 0 : undefined}
-                onClick={clickable ? () => onImageClick(src!, alt) : undefined}
-                onKeyDown={
-                  clickable
-                    ? (e) => {
-                        onKeyDown?.(e);
-                        if (e.defaultPrevented) return;
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onImageClick(src!, alt);
-                        }
-                      }
-                    : onKeyDown
-                }
-                className={
-                  clickable ? 'cursor-zoom-in transition-opacity hover:opacity-95' : undefined
-                }
+                role="button"
+                tabIndex={0}
+                onClick={() => onImageClick(src, alt)}
+                onKeyDown={(e) => {
+                  onKeyDown?.(e);
+                  if (e.defaultPrevented) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onImageClick(src, alt);
+                  }
+                }}
+                className="cursor-zoom-in transition-opacity hover:opacity-95"
                 {...props}
               />
             );
           },
-          a: ({ href, children, onClick, ...props }) => {
+          a: ({ node: _node, href, children, onClick, ...props }) => {
             const isExternal = Boolean(href && /^(https?:)?\/\//i.test(href));
             const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (
@@ -413,6 +409,7 @@ export function NoteDetailPage() {
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const inlineTocRef = useRef<HTMLDivElement | null>(null);
+  const drawerRootRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const mountedRef = useRef(true);
 
@@ -573,7 +570,10 @@ export function NoteDetailPage() {
         return;
       }
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (!isElementTopmostDialog(drawerRootRef.current)) return;
         e.preventDefault();
+        e.stopPropagation();
         setMobileDrawerOpen(false);
       }
     };
@@ -700,7 +700,7 @@ export function NoteDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/notes"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               返回笔记列表
@@ -728,7 +728,7 @@ export function NoteDetailPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-900 sm:min-h-0 sm:rounded-lg sm:px-3 sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-amber-700 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-900 sm:min-h-0 sm:rounded-lg sm:px-3 sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-amber-700 dark:hover:bg-zinc-800 dark:hover:text-amber-300"
             >
               🖨️ 打印/PDF
             </button>
@@ -745,7 +745,7 @@ export function NoteDetailPage() {
               下载 Markdown
             </a>
 
-            {auth.authenticated && (
+            {EDITION.hasAdminFeatures && !IS_STATIC_MODE && auth.authenticated && (
               <Link
                 to={`/admin/notes/${note.id}/edit`}
                 className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-2.5 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 sm:min-h-0 sm:rounded-lg sm:px-3 sm:py-1.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
@@ -1033,7 +1033,7 @@ export function NoteDetailPage() {
                   <button
                     type="button"
                     onClick={handleScrollTop}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
+                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                     回到顶部
@@ -1077,6 +1077,7 @@ export function NoteDetailPage() {
         {/* Mobile / Tablet Slide-Up Table of Contents Drawer (< 1024px) */}
         {mobileDrawerOpen && headings.length > 0 && (
           <div
+            ref={drawerRootRef}
             className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs lg:hidden"
             onMouseDown={(e) => {
               backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
@@ -1110,7 +1111,7 @@ export function NoteDetailPage() {
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
                   aria-label="关闭目录"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 >
                   <X className="h-4 w-4" />
                 </button>

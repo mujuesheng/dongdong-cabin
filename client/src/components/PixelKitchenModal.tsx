@@ -2600,7 +2600,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <PixelUiIcon name="chest" size={12} />
                     <span>装盘入库</span>
                   </span>
-                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ede9fe] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none">
+                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ede9fe] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-none">
                     {hasSakuraGazebo
                       ? `入库 +${pantryPackQty} · 萌宠/便当(+1)`
                       : `入库 +${pantryPackQty} · 萌宠/地牢/赠友`}
@@ -2627,7 +2627,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                           : `售卖上限 0/${sellStatus.limit}`}
                     </span>
                   </span>
-                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#dcfce7] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none">
+                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#dcfce7] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-none">
                     {sellStatus.remainingToday > 0
                       ? usedFreshFishActive
                         ? `+${activeRewards.sellCoins} 币 · 鲜鱼纯赚`
@@ -2650,7 +2650,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <PixelUiIcon name="paw" size={12} />
                     <span>投喂萌宠</span>
                   </span>
-                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ffe4e6] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none">
+                  <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ffe4e6] [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-none">
                     +{activeRewards.petXp} XP · +{activeRewards.tastingTipCoins} 币
                   </span>
                 </button>

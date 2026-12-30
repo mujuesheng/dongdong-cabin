@@ -263,11 +263,4 @@ export function drawSteppedPixelWaterSurface(
     ctx.drawImage(entry.canvas, rx, ry, rw, rh);
     return;
   }
-
-  // Fallback (non-DOM environment): direct draw
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(rx, ry, rw, rh);
-  ctx.clip();
-  ctx.restore();
 }

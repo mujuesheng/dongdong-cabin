@@ -924,8 +924,8 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
     h: 180,
     walkX: 582,
     walkY: 278,
-    tagX: 578,
-    tagY: 32,
+    tagX: 556,
+    tagY: 54,
   },
 ];
 
@@ -961,7 +961,7 @@ export const SEASIDE_COLLISION: ZoneCollisionMap = {
     // Café Barrel #2 (east of brass bell)
     { x: 595, y: 256, w: 18, h: 7 },
     // SUB-0 Underground Amber Museum subterranean stairwell plinth (west boardwalk below station)
-    { x: 52, y: 318, w: 44, h: 18 },
+    { x: 84, y: 318, w: 44, h: 18 },
   ],
   walkableOverrides: [
     // Walkable weathered timber pier deck over deep ocean

@@ -9,13 +9,14 @@ import { Check, Copy } from 'lucide-react';
 
 const SAFE_MARKDOWN_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
-export function sanitizeMarkdownUrl(url: string): string {
+export function sanitizeMarkdownUrl(url: string, key?: string): string {
   if (typeof url !== 'string') return '';
   if (/[\u0000-\u001f\u007f]/.test(url)) return '';
   const trimmed = url.trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('//') || trimmed.includes('\\')) return '';
-  if (trimmed.startsWith('#')) return trimmed;
+  const isSrc = key === 'src';
+  if (trimmed.startsWith('#')) return isSrc ? '' : trimmed;
 
   const colonIdx = trimmed.indexOf(':');
   if (colonIdx !== -1) {
@@ -23,6 +24,9 @@ export function sanitizeMarkdownUrl(url: string): string {
     if (firstDelimIdx === -1 || colonIdx < firstDelimIdx) {
       const protocol = trimmed.slice(0, colonIdx + 1).toLowerCase();
       if (!SAFE_MARKDOWN_PROTOCOLS.has(protocol)) {
+        return '';
+      }
+      if (isSrc && protocol === 'mailto:') {
         return '';
       }
       if ((protocol === 'http:' || protocol === 'https:') && !/^https?:\/\/[^/\\]/i.test(trimmed)) {
@@ -243,38 +247,39 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
   return (
     <div className="prose prose-zinc min-w-0 w-full max-w-none break-words dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:rounded-lg">
       <ReactMarkdown
-        urlTransform={sanitizeMarkdownUrl}
+        urlTransform={(url, key) => sanitizeMarkdownUrl(url, key)}
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
           [rehypeKatex, { strict: false, throwOnError: false, macros: { '\\oiint': '\\iint' } }],
           rehypeHighlight,
         ]}
         components={{
-          h1: ({ children, ...props }) => (
+          h1: ({ node: _node, children, ...props }) => (
             <h1 id={nextHeadingId(1, children)} {...props}>
               {children}
             </h1>
           ),
-          h2: ({ children, ...props }) => (
+          h2: ({ node: _node, children, ...props }) => (
             <h2 id={nextHeadingId(2, children)} {...props}>
               {children}
             </h2>
           ),
-          h3: ({ children, ...props }) => (
+          h3: ({ node: _node, children, ...props }) => (
             <h3 id={nextHeadingId(3, children)} {...props}>
               {children}
             </h3>
           ),
-          table: ({ children, ...props }) => (
+          table: ({ node: _node, children, ...props }) => (
             <div className="my-5 w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
               <table className="!my-0 w-max min-w-full" {...props}>
                 {children}
               </table>
             </div>
           ),
-          pre: ({ children }) => <CodeBlockWrapper>{children}</CodeBlockWrapper>,
-          img: ({ src, alt, onKeyDown, ...props }) => {
-            const clickable = Boolean(onImageClick && src);
+          pre: ({ node: _node, children }) => <CodeBlockWrapper>{children}</CodeBlockWrapper>,
+          img: ({ node: _node, src, alt, onKeyDown, ...props }) => {
+            if (!src) return null;
+            const clickable = Boolean(onImageClick);
             return (
               <img
                 src={src}
@@ -282,7 +287,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
                 loading="lazy"
                 role={clickable ? 'button' : undefined}
                 tabIndex={clickable ? 0 : undefined}
-                onClick={clickable ? () => onImageClick!(src!, alt) : undefined}
+                onClick={clickable ? () => onImageClick!(src, alt) : undefined}
                 onKeyDown={
                   clickable
                     ? (e) => {
@@ -290,7 +295,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
                         if (e.defaultPrevented) return;
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          onImageClick!(src!, alt);
+                          onImageClick!(src, alt);
                         }
                       }
                     : onKeyDown
@@ -302,7 +307,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
               />
             );
           },
-          a: ({ href, children, onClick, ...props }) => {
+          a: ({ node: _node, href, children, onClick, ...props }) => {
             const isExternal = Boolean(href && /^(https?:)?\/\//i.test(href));
             const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (

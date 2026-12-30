@@ -471,6 +471,7 @@ export function PixelStoryLandmarkHub({
   const moreMenuOpenRef = useRef<boolean>(false);
   const emoteBarOpenRef = useRef<boolean>(false);
   const theaterOpenRef = useRef<boolean>(false);
+  const fountainWishPromptRef = useRef<boolean>(false);
   const landmarkRef = useRef<StoryLandmarkZone>(landmark);
   const skyModeRef = useRef<SkyMode>(skyMode);
   const seasonRef = useRef<TownSeason>(season);
@@ -487,6 +488,7 @@ export function PixelStoryLandmarkHub({
   moreMenuOpenRef.current = moreMenuOpen;
   emoteBarOpenRef.current = emoteBarOpen;
   theaterOpenRef.current = theaterOpen;
+  fountainWishPromptRef.current = fountainWishPrompt;
   landmarkRef.current = landmark;
   skyModeRef.current = skyMode;
   seasonRef.current = season;
@@ -733,6 +735,7 @@ export function PixelStoryLandmarkHub({
     pathQueueRef.current = [];
     pendingHotspotRef.current = null;
     keysRef.current.clear();
+    clearGamepadDirs();
     petBubbleRef.current = null;
     clearPendingModalTimer();
     playerActionRef.current = null;
@@ -1276,17 +1279,19 @@ export function PixelStoryLandmarkHub({
     inlineBackdropDownRef.current = false;
     if (activeModal || theaterOpen || moreMenuOpen || emoteBarOpen) {
       keysRef.current.clear();
+      clearGamepadDirs();
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       avatarRef.current.moving = false;
       clearPendingModalTimer();
     }
-  }, [activeModal, theaterOpen, moreMenuOpen, emoteBarOpen, clearPendingModalTimer]);
+  }, [activeModal, theaterOpen, moreMenuOpen, emoteBarOpen, clearPendingModalTimer, clearGamepadDirs]);
 
   // Keyboard WASD/Arrows + E/Enter/Space interact + M/T/Q quick navigation + external-modal-isolated Escape
   useEffect(() => {
     const clearHeldKeys = () => {
       keysRef.current.clear();
+      clearGamepadDirs();
     };
     const onVisibilityChange = () => {
       if (document.hidden) clearHeldKeys();
@@ -1310,10 +1315,12 @@ export function PixelStoryLandmarkHub({
       if (isEditableElement(e.target as HTMLElement | null)) return;
       if (theaterOpenRef.current) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
       if (document.documentElement.dataset.titleScreenOpen === 'true' || hasExternalDialog()) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
       const fsModal = document.querySelector<HTMLElement>(
@@ -1325,7 +1332,8 @@ export function PixelStoryLandmarkHub({
           activeModalRef.current ||
           emoteBarOpenRef.current ||
           moreMenuOpenRef.current ||
-          playerActionRef.current
+          playerActionRef.current ||
+          fountainWishPromptRef.current
         ) {
           e.preventDefault();
           e.stopPropagation();
@@ -1368,7 +1376,11 @@ export function PixelStoryLandmarkHub({
         e.stopImmediatePropagation();
         soundEngine.playClick();
         clearPlayerActionRef.current();
-      } else {
+      } else if (fountainWishPromptRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        soundEngine.playClick();
         setFountainWishPrompt(false);
       }
     };
@@ -1382,12 +1394,14 @@ export function PixelStoryLandmarkHub({
       }
       if (theaterOpenRef.current) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.documentElement.dataset.titleScreenOpen === 'true' || hasExternalDialog()) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
 
@@ -1412,6 +1426,7 @@ export function PixelStoryLandmarkHub({
 
       if (activeModalRef.current || moreMenuOpenRef.current || emoteBarOpenRef.current) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
 
@@ -1465,13 +1480,14 @@ export function PixelStoryLandmarkHub({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      clearGamepadDirs();
       window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearHeldKeys);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, []);
+  }, [clearGamepadDirs]);
 
   // Native Gamepad walk, sprint, interact (A) & stand-up / close inline modals (B)
   useEffect(() => {
@@ -1665,6 +1681,7 @@ export function PixelStoryLandmarkHub({
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
         }
+        clearGamepadDirs();
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         if (pendingModalTimerRef.current !== null) {

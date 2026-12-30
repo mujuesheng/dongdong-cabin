@@ -1002,9 +1002,11 @@ export function loadGameplayLoopState(): GameplayLoopState {
       equippedMealBuffId,
       equippedMealRecipeId,
       equippedMealRecipeName,
-      equippedMealFromCookedPantry: equippedMealBuffId
-        ? Boolean(parsed?.equippedMealFromCookedPantry)
-        : false,
+      equippedMealFromCookedPantry:
+        equippedMealBuffId !== null &&
+        parsed !== null &&
+        Object.prototype.hasOwnProperty.call(parsed, 'equippedMealFromCookedPantry') &&
+        parsed.equippedMealFromCookedPantry === true,
       mealsEquippedCount:
         typeof parsed?.mealsEquippedCount === 'number' && Number.isFinite(parsed.mealsEquippedCount)
           ? Math.max(0, Math.floor(parsed.mealsEquippedCount))
@@ -1015,7 +1017,10 @@ export function loadGameplayLoopState(): GameplayLoopState {
         typeof parsed?.lastMealEquippedDate === 'string' ? parsed.lastMealEquippedDate : '',
       builtProjects: sanitizeBuiltProjects(parsed?.builtProjects),
       claimedChapters: sanitizeClaimedChapters(parsed?.claimedChapters),
-      migratedLegacyPantry: Boolean(parsed?.migratedLegacyPantry),
+      migratedLegacyPantry:
+        parsed !== null &&
+        Object.prototype.hasOwnProperty.call(parsed, 'migratedLegacyPantry') &&
+        parsed.migratedLegacyPantry === true,
       dailyLoopDate: typeof parsed?.dailyLoopDate === 'string' ? parsed.dailyLoopDate : '',
       dailyLoopCategories: sanitizeDailyPillars(parsed?.dailyLoopCategories),
       dailyLoopStreakDays:
@@ -1080,8 +1085,16 @@ export function ensureLegacyPantryMigrationSettled(): void {
   try {
     const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
     if (raw !== null) {
-      const parsed = JSON.parse(raw) as Partial<GameplayLoopState> | null;
-      if (parsed && parsed.migratedLegacyPantry) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        !Array.isArray(parsed) &&
+        Object.prototype.hasOwnProperty.call(parsed, 'migratedLegacyPantry') &&
+        (parsed as Record<string, unknown>).migratedLegacyPantry === true
+      ) {
+        return;
+      }
       loadGameplayLoopState();
       return;
     }

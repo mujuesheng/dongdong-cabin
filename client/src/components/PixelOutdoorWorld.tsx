@@ -5382,8 +5382,13 @@ export function PixelOutdoorWorld({
       return;
     }
     const targetEl = e.target as Element | null;
-    // Explicit clickable floating tag pills (e.g. "推门进红谷仓", "进星弦魔法铺") always keep top priority
-    if (targetEl?.closest?.('[data-outdoor-tag="true"]')) return;
+    // Explicit clickable floating tag pills & physical entrance portal archways always keep top priority
+    if (
+      targetEl?.closest?.('[data-outdoor-tag="true"]') ||
+      targetEl?.closest?.('[data-outdoor-portal="true"]')
+    ) {
+      return;
+    }
     // Direct overworld Lore Scroll pickups & golden [!] Main Story ground spots take top priority
     const ctm = e.currentTarget.getScreenCTM();
     if (ctm) {
@@ -7212,6 +7217,7 @@ export function PixelOutdoorWorld({
                 width="68"
                 height="56"
                 fill="transparent"
+                data-outdoor-portal="true"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('farmHoneyMill')}
                 onMouseLeave={() => setHovered(null)}
@@ -7222,8 +7228,8 @@ export function PixelOutdoorWorld({
               />
               {renderOutdoorTag({
                 id: 'farmHoneyMill',
-                cx: 520,
-                y: 274,
+                cx: 508,
+                y: 262,
                 text: honeyMillCleared ? '风车蜜坊谷（已通关）' : '风车蜜坊谷 · 蜜酵案',
                 fill: honeyMillCleared ? '#fef9c3' : '#fef3c7',
                 stroke: honeyMillCleared ? '#ca8a04' : '#b45309',
@@ -7735,7 +7741,7 @@ export function PixelOutdoorWorld({
               <rect
                 x="416"
                 y="92"
-                width="166"
+                width="158"
                 height="156"
                 fill="transparent"
                 className="cursor-pointer"
@@ -7823,9 +7829,9 @@ export function PixelOutdoorWorld({
                 return (
                   <>
                     <rect
-                      x="578"
+                      x="582"
                       y="222"
-                      width="60"
+                      width="56"
                       height="86"
                       fill="transparent"
                       className="cursor-pointer"
@@ -7835,8 +7841,8 @@ export function PixelOutdoorWorld({
                     />
                     {renderOutdoorTag({
                       id: 'marketZoo',
-                      cx: 608,
-                      y: 222,
+                      cx: 610,
+                      y: 234,
                       text: !zooLock.unlocked
                         ? '404动物园·锁'
                         : zooCleared
@@ -7882,6 +7888,7 @@ export function PixelOutdoorWorld({
                 width="64"
                 height="60"
                 fill="transparent"
+                data-outdoor-portal="true"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketCinema')}
                 onMouseLeave={() => setHovered(null)}
@@ -7968,7 +7975,7 @@ export function PixelOutdoorWorld({
             zone === 'farm'
               ? 'bottom-[calc(8.4rem+var(--safe-bottom))] md:bottom-[max(5.25rem,calc(var(--safe-bottom)+4.75rem))]'
               : 'bottom-[calc(6.75rem+var(--safe-bottom))] md:bottom-[max(5rem,calc(var(--safe-bottom)+4.5rem))]'
-          } [@media(max-height:460px)]:bottom-[calc(3.75rem+var(--safe-bottom))]`}
+          } [@media(max-height:460px)]:bottom-[calc(3.75rem+var(--safe-bottom))] [@media(max-height:460px)]:min-w-[74px]`}
         >
           <svg
             viewBox="0 0 136 68"
@@ -8029,7 +8036,7 @@ export function PixelOutdoorWorld({
             zone === 'farm'
               ? 'bottom-[max(4.75rem,calc(var(--safe-bottom)+4.25rem))]'
               : 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.75rem))]'
-          } [@media(max-height:460px)]:bottom-[calc(3.75rem+var(--safe-bottom))]`}
+          } [@media(max-height:460px)]:bottom-[calc(3.75rem+var(--safe-bottom))] [@media(max-height:460px)]:min-w-[74px]`}
         >
           <svg
             viewBox="0 0 136 68"

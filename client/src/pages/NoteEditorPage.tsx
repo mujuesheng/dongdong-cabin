@@ -337,7 +337,7 @@ export function NoteEditorPage() {
   if (!auth.authenticated) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <p className="text-sm text-zinc-600">请先登录管理员后台再编辑笔记。</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">请先登录管理员后台再编辑笔记。</p>
         <Link
           to="/admin"
           className="pixel-btn mt-4 inline-block rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950"
@@ -430,6 +430,9 @@ export function NoteEditorPage() {
           <Link
             to="/admin"
             onClick={(e) => {
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                return;
+              }
               if (isDirty && !window.confirm('当前笔记有未保存的修改，确定要离开吗？')) {
                 e.preventDefault();
               }
@@ -567,6 +570,7 @@ export function NoteEditorPage() {
         <div className="pixel-panel grid grid-cols-1 gap-3 rounded-2xl bg-white p-3.5 sm:grid-cols-4 sm:p-4 dark:bg-zinc-900">
           <input
             type="text"
+            aria-label="笔记标题"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="输入笔记标题..."
@@ -576,7 +580,7 @@ export function NoteEditorPage() {
             aria-label="笔记分类"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:[color-scheme:dark]"
           >
             <option value="">选择分类</option>
             {categories.map((c) => (
@@ -587,6 +591,7 @@ export function NoteEditorPage() {
           </select>
           <input
             type="text"
+            aria-label="笔记标签"
             value={tagsText}
             onChange={(e) => setTagsText(e.target.value)}
             placeholder="标签（逗号分隔）"
@@ -594,6 +599,7 @@ export function NoteEditorPage() {
           />
           <input
             type="text"
+            aria-label="笔记摘要"
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="一句话摘要（留空将自动从正文提取）"

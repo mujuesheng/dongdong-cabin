@@ -1669,7 +1669,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
       if (showBacklog) return;
 
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
@@ -1731,6 +1731,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       }
 
       if (inInput || phaseRef.current !== 'playing') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       // Taboo prompt 1/2 choices
       if (pendingTabooPrompt !== null) {

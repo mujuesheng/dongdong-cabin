@@ -800,6 +800,7 @@ export function TownGuideModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;

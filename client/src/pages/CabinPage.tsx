@@ -401,7 +401,7 @@ function FpsCounterBadge() {
   return (
     <div
       aria-live="off"
-      className="pointer-events-none fixed bottom-[calc(max(0.5rem,var(--safe-bottom))+3rem)] right-[max(0.5rem,var(--safe-right))] z-[35] inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#1a1226]/88 px-2 py-0.5 font-mono text-[11px] font-black text-[#86efac] shadow-[2px_2px_0_#0b0712] md:bottom-auto md:top-[calc(max(0.5rem,var(--safe-top))+48px)] md:right-[max(0.75rem,var(--safe-right))] [@media(max-height:540px)]:top-auto [@media(max-height:540px)]:bottom-[calc(max(0.5rem,var(--safe-bottom))+3rem)] [@media(max-height:540px)]:right-[max(0.5rem,var(--safe-right))]"
+      className="pointer-events-none fixed bottom-[calc(max(0.5rem,var(--safe-bottom))+3rem)] right-[max(0.5rem,var(--safe-right))] z-[35] inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#1a1226]/88 px-2 py-0.5 font-mono text-[11px] font-black text-[#86efac] shadow-[2px_2px_0_#0b0712] md:bottom-auto md:top-[calc(max(0.5rem,var(--safe-top))+48px)] md:right-[max(0.75rem,var(--safe-right))] [@media(max-height:540px)]:top-[max(0.375rem,var(--safe-top))] [@media(max-height:540px)]:left-1/2 [@media(max-height:540px)]:right-auto [@media(max-height:540px)]:bottom-auto [@media(max-height:540px)]:-translate-x-1/2"
     >
       <PixelUiIcon name="clock" size={11} />
       <span>{fps} FPS</span>
@@ -2101,13 +2101,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="停摆的云钟天文馆"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => recoverToZone('aurora')}
+          onClose={() => recoverToZone(getWorldZoneLockInfo('aurora').unlocked ? 'aurora' : 'yard')}
         >
           <Suspense fallback={<LazyModalFallback label="搭乘蒸汽云梯登临云钟天文馆..." />}>
             <CloudObservatoryGame
               key={`cloud-observatory-${saveSlotEpoch}`}
               character={character}
-              onExit={() => navigateToZone('aurora')}
+              onExit={() => navigateToZone(getWorldZoneLockInfo('aurora').unlocked ? 'aurora' : 'yard')}
               onCleared={() => {
                 handleMarkExplored('cloud_observatory');
                 refreshAchievements();
@@ -2119,13 +2119,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="第 0 号展厅 · 琥珀回声"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => recoverToZone('seaside')}
+          onClose={() => recoverToZone(getWorldZoneLockInfo('seaside').unlocked ? 'seaside' : 'yard')}
         >
           <Suspense fallback={<LazyModalFallback label="点亮手电步入地下第 0 号展厅..." />}>
             <AmberMuseumGame
               key={`amber-museum-${saveSlotEpoch}`}
               character={character}
-              onExit={() => navigateToZone('seaside')}
+              onExit={() => navigateToZone(getWorldZoneLockInfo('seaside').unlocked ? 'seaside' : 'yard')}
               onCleared={() => {
                 handleMarkExplored('amber_museum');
                 refreshAchievements();

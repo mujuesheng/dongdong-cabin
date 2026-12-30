@@ -288,6 +288,8 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat || solvedRef.current) return;
       if (e.key === '1') {
         e.preventDefault();
@@ -569,6 +571,8 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat || solvedRef.current) return;
       if (e.key === '1') {
         e.preventDefault();
@@ -1575,7 +1579,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   // ---- Keyboard Controls (Fullscreen-First Escape, Topmost Guard, Zero Repeat Spam) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) return;
         // Fullscreen-first Escape handling
         if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -1584,6 +1589,17 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           return;
         }
         if (hasFreshExternalDialog()) {
+          return;
+        }
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            fsModal.removeAttribute('data-px-fullscreen');
+          }
           return;
         }
         e.preventDefault();
@@ -1633,6 +1649,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
 
       if (trapConfirm !== null) {
@@ -2771,7 +2788,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
                 className={`pointer-events-none absolute left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.85)] ${
                   stageMode === 'cutscene' && currentBeat && (isNarratorBeat || !bubbleAnchor)
                     ? 'bottom-3 max-md:portrait:bottom-auto max-md:portrait:top-2'
-                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2'
+                    : 'top-[max(8%,30px)] max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2'
                 } ${
                   toast.tone === 'unlock'
                     ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100'
@@ -2797,7 +2814,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
                     isNarratorBeat || !bubbleAnchor
                       ? {
                           left: '50%',
-                          top: 'max(7%, 34px)',
+                          top: 'max(9.5%, 42px)',
                           transform: 'translateX(-50%)',
                           width: 'min(420px, 84cqw)',
                         }
@@ -3023,32 +3040,56 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           <div className="pointer-events-auto flex items-center gap-1">
             <button
               type="button"
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore capture error
+                }
                 liveRef.current.keyLeft = true;
+                liveRef.current.walkTargetX = null;
               }}
               onPointerUp={() => {
+                liveRef.current.keyLeft = false;
+              }}
+              onPointerCancel={() => {
+                liveRef.current.keyLeft = false;
+              }}
+              onLostPointerCapture={() => {
                 liveRef.current.keyLeft = false;
               }}
               onPointerLeave={() => {
                 liveRef.current.keyLeft = false;
               }}
-              className="px-btn !h-8 !w-8 !p-0"
+              className="px-btn !h-8 !w-8 !p-0 touch-none select-none"
               aria-label="向左走"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore capture error
+                }
                 liveRef.current.keyRight = true;
+                liveRef.current.walkTargetX = null;
               }}
               onPointerUp={() => {
+                liveRef.current.keyRight = false;
+              }}
+              onPointerCancel={() => {
+                liveRef.current.keyRight = false;
+              }}
+              onLostPointerCapture={() => {
                 liveRef.current.keyRight = false;
               }}
               onPointerLeave={() => {
                 liveRef.current.keyRight = false;
               }}
-              className="px-btn !h-8 !w-8 !p-0"
+              className="px-btn !h-8 !w-8 !p-0 touch-none select-none"
               aria-label="向右走"
             >
               <ChevronRight className="h-4 w-4" />

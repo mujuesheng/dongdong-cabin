@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, Check, Copy, Gamepad2, Home, RotateCcw, Sparkles } from 'lucide-react';
 import { api, isAbortError } from '../lib/api';
+import { sanitizeSafeResourceUrl } from '../lib/safeUrl';
 import { useApp } from '../context/AppContext';
 import type { GameItem } from '../types';
 import { PreviewModal } from '../components/PreviewModal';
@@ -138,7 +139,7 @@ export function GamesPage() {
             <Link
               key={item.title}
               to="/"
-              className="group flex min-h-[52px] min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-rose-200/90 bg-white/80 px-2.5 py-2 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white sm:gap-2.5 sm:px-3 dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:hover:border-violet-500"
+              className="group flex min-h-[52px] min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-rose-200/90 bg-white/80 px-2.5 py-2 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white sm:gap-2.5 sm:px-3 dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:hover:border-violet-500 dark:hover:bg-zinc-900"
             >
               <PixelUiIcon name={item.icon} size={20} className="shrink-0" />
               <div className="min-w-0">
@@ -189,24 +190,28 @@ export function GamesPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {games.map((game) => (
+            {games.map((game) => {
+              const safeScreenshotUrl = sanitizeSafeResourceUrl(game.screenshot_url, {
+                allowDataImage: true,
+              });
+              return (
               <div
                 key={game.id}
                 className="pixel-panel flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900"
               >
-                {game.screenshot_url ? (
+                {safeScreenshotUrl ? (
                   <button
                     type="button"
                     onClick={() =>
                       setPreviewImage({
-                        src: game.screenshot_url!,
+                        src: safeScreenshotUrl,
                         alt: `${game.name} 账号截图`,
                       })
                     }
                     className="group relative block h-48 w-full overflow-hidden border-b-2 border-zinc-200 bg-zinc-900 dark:border-zinc-800"
                   >
                     <img
-                      src={game.screenshot_url}
+                      src={safeScreenshotUrl}
                       alt={game.name}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
@@ -240,7 +245,7 @@ export function GamesPage() {
                   {game.account_id && (
                     <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border-2 border-zinc-200 bg-amber-50/70 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
                       <div className="min-w-0">
-                        <div className="text-[10px] font-bold text-zinc-500">游戏 ID / 好友码</div>
+                        <div className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400">游戏 ID / 好友码</div>
                         <div className="truncate font-mono text-sm font-black text-zinc-900 dark:text-amber-300">
                           {game.account_id}
                         </div>
@@ -272,7 +277,8 @@ export function GamesPage() {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

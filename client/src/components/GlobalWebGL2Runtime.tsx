@@ -1347,7 +1347,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       style={{
         right: 'max(var(--safe-right, 0px), calc(max(0px, (100vw - min(100vw, 100dvh * 16 / 9)) / 2) + 6px))',
       }}
-      className="fixed top-[44%] z-[45] flex -translate-y-1/2 items-center select-none [@media(max-height:520px)]:top-[calc(max(0.375rem,var(--safe-top))+54px)] [@media(max-height:520px)]:translate-y-0 [@media(orientation:portrait)_and_(max-width:767px)]:top-[calc(max(0.5rem,var(--safe-top))+52px)] [@media(orientation:portrait)_and_(max-width:767px)]:translate-y-0"
+      className="fixed top-[44%] z-[45] flex -translate-y-1/2 items-center select-none [@media(max-height:520px)]:top-[44%] [@media(max-height:520px)]:-translate-y-1/2 [@media(orientation:portrait)_and_(max-width:767px)]:top-[calc(max(0.5rem,var(--safe-top))+52px)] [@media(orientation:portrait)_and_(max-width:767px)]:translate-y-0"
     >
       {panelOpen && (
         <div
@@ -1356,7 +1356,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           aria-label="画质管线设置"
           data-webgl2-panel="true"
           data-no-fullscreen="true"
-          className="px-modal absolute right-full top-1/2 mr-1.5 flex max-h-[calc(100dvh-4.5rem-var(--safe-top)-var(--safe-bottom))] w-[256px] max-w-[calc(100vw-3.25rem)] -translate-y-1/2 flex-col [@media(max-height:520px)]:top-0 [@media(max-height:520px)]:translate-y-0 [@media(orientation:portrait)_and_(max-width:767px)]:top-0 [@media(orientation:portrait)_and_(max-width:767px)]:translate-y-0"
+          className="px-modal absolute right-full top-1/2 mr-1.5 flex max-h-[calc(100dvh-4.5rem-var(--safe-top)-var(--safe-bottom))] w-[256px] max-w-[calc(100vw-3.25rem)] -translate-y-1/2 flex-col [@media(max-height:520px)]:top-1/2 [@media(max-height:520px)]:-translate-y-1/2 [@media(orientation:portrait)_and_(max-width:767px)]:top-0 [@media(orientation:portrait)_and_(max-width:767px)]:translate-y-0"
         >
           <div className="px-modal-head flex-nowrap py-1.5 px-2.5">
             <div className="flex items-center gap-1.5">

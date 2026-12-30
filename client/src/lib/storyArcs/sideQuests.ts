@@ -1959,17 +1959,20 @@ function saveSideQuestState(state: SideQuestSaveState): boolean {
   }
 }
 
-export function completeSideQuest(questId: SideQuestId): {
+export interface CompleteSideQuestResult {
+  ok: boolean;
   firstClear: boolean;
   rewardCoinsGranted: number;
   keepsakeName: string;
-} {
+}
+
+export function completeSideQuest(questId: SideQuestId): CompleteSideQuestResult {
   if (typeof questId !== 'string' || !VALID_SIDE_QUEST_ID_SET.has(questId)) {
-    return { firstClear: false, rewardCoinsGranted: 0, keepsakeName: '' };
+    return { ok: false, firstClear: false, rewardCoinsGranted: 0, keepsakeName: '' };
   }
   const quest = SIDE_QUEST_MAP[questId];
   if (!quest) {
-    return { firstClear: false, rewardCoinsGranted: 0, keepsakeName: '' };
+    return { ok: false, firstClear: false, rewardCoinsGranted: 0, keepsakeName: '' };
   }
 
   const prev = loadSideQuestState();
@@ -1994,6 +1997,7 @@ export function completeSideQuest(questId: SideQuestId): {
   });
   if (!persisted) {
     return {
+      ok: false,
       firstClear: false,
       rewardCoinsGranted: 0,
       keepsakeName: '',
@@ -2008,6 +2012,7 @@ export function completeSideQuest(questId: SideQuestId): {
     if (!credit.ok) {
       saveSideQuestState(prev);
       return {
+        ok: false,
         firstClear: false,
         rewardCoinsGranted: 0,
         keepsakeName: quest.keepsakeName,
@@ -2017,6 +2022,7 @@ export function completeSideQuest(questId: SideQuestId): {
   }
 
   return {
+    ok: true,
     firstClear,
     rewardCoinsGranted,
     keepsakeName: quest.keepsakeName,

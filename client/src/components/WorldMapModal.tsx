@@ -882,7 +882,7 @@ function resolveActiveMapPinX(
     ) {
       return 712;
     }
-    if (currentZone === 'cloud_observatory') return 484;
+    if (currentZone === 'cloud_observatory') return 488;
     if (currentZone === 'train') return 476;
     if (currentZone === 'fortress' || currentZone === 'fortress_interior') return 132;
     if (currentZone === 'school' || currentZone === 'school_interior') return 160;
@@ -4041,7 +4041,7 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label={auroraRegionOpen ? '云钟天文馆（经极光雪松镇乘缆车登顶）' : '停摆的云钟天文馆（迷雾封锁）'}
-          transform="translate(484, 42)"
+          transform="translate(488, 42)"
           onClick={(e) => {
             e.stopPropagation();
             focusCloudObservatory();
@@ -4054,6 +4054,7 @@ export function WorldMapModal({
             })
           }
           onMouseEnter={focusCloudObservatory}
+          onPointerEnter={focusCloudObservatory}
           onMouseLeave={() => setHoveredNodeId(null)}
           onFocus={() => {
             focusCloudObservatory();
@@ -4064,13 +4065,14 @@ export function WorldMapModal({
             setFocusedPinId((prev) => (prev === 'cloud_observatory' ? null : prev));
           }}
         >
+          <rect x={-64} y={-12} width={128} height={24} fill="transparent" pointerEvents="all" />
           {currentZone === 'cloud_observatory' && auroraRegionOpen && (
             <CurrentLocationBeacon x={0} y={0} color="#38bdf8" ringRadius={28} reducedMotion={reducedMotion} />
           )}
           {focusedPinId === 'cloud_observatory' && (
             <rect x="-67" y="-15" width="134" height="30" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
           )}
-          <rect x="-61" y="-9" width="126" height="22" rx="0" fill="#0f172a" opacity="0.5" />
+          <rect x="-61" y="-9" width="126" height="22" rx="0" fill="#0f172a" opacity="0.5" pointerEvents="none" />
           <rect
             x="-63"
             y="-11"
@@ -4096,8 +4098,13 @@ export function WorldMapModal({
                     : '#38bdf8'
             }
             strokeWidth="1.6"
+            pointerEvents="none"
           />
-          {!auroraRegionOpen && <SvgPixelLock x={-50} y={0} scale={0.85} />}
+          {!auroraRegionOpen && (
+            <g pointerEvents="none">
+              <SvgPixelLock x={-50} y={0} scale={0.85} />
+            </g>
+          )}
           <text
             x={!auroraRegionOpen ? 8 : 0}
             y="3.2"
@@ -4105,6 +4112,7 @@ export function WorldMapModal({
             fontSize="8.9"
             fontWeight="900"
             fill={!auroraRegionOpen ? '#e2e8f0' : cloudObservatoryCleared ? '#fffbeb' : '#e0f2fe'}
+            pointerEvents="none"
           >
             {!auroraRegionOpen
               ? '云钟天文馆 · 封锁'
@@ -4502,6 +4510,7 @@ export function WorldMapModal({
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[5])}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[5]))}
           onMouseEnter={focusAmberMuseum}
+          onPointerEnter={focusAmberMuseum}
           onMouseLeave={() => setHoveredNodeId(null)}
           onFocus={() => {
             focusAmberMuseum();
@@ -4512,11 +4521,12 @@ export function WorldMapModal({
             setFocusedPinId((prev) => (prev === 'amber_museum' ? null : prev));
           }}
         >
+          <rect x={638} y={284} width={148} height={128} fill="transparent" pointerEvents="all" />
           {currentZone === 'amber_museum' && (
             <CurrentLocationBeacon x={712} y={338} color="#a855f7" ringRadius={34} reducedMotion={reducedMotion} />
           )}
           {/* Crisp 16-bit Violet-Amber Crystal Marker matching Seaside PixelDiamondMarker */}
-          <g transform="translate(712, 338) scale(1.12)" shapeRendering="crispEdges">
+          <g transform="translate(712, 338) scale(1.12)" shapeRendering="crispEdges" pointerEvents="none">
             <rect x="-8" y="14" width="16" height="4" fill="#0f172a" opacity="0.4" />
             <rect x="-5" y="17" width="10" height="2" fill="#0f172a" opacity="0.25" />
             <rect x="-3" y="11" width="6" height="3" fill="#1f1108" />
@@ -4536,7 +4546,7 @@ export function WorldMapModal({
             <rect x="-6" y="1" width="3" height="4" fill="#c084fc" />
             <rect x="3" y="0" width="3" height="5" fill="#c084fc" />
           </g>
-          <g transform="translate(712, 294)">
+          <g transform="translate(712, 294)" pointerEvents="none">
             <rect
               x="-44"
               y="-8.5"
@@ -4546,23 +4556,26 @@ export function WorldMapModal({
               fill={amberMuseumCleared ? '#b45309' : '#4c1d95'}
               stroke={amberMuseumCleared ? '#fef08a' : '#d8b4fe'}
               strokeWidth="1.2"
+              pointerEvents="none"
             />
-            <text x="0" y="2.6" textAnchor="middle" fontSize="8.3" fontWeight="900" fill="#ffffff">
+            <text x="0" y="2.6" textAnchor="middle" fontSize="8.3" fontWeight="900" fill="#ffffff" pointerEvents="none">
               {amberMuseumCleared ? '已共鸣' : 'SUB-0 入口'}
             </text>
           </g>
-          <MapNodePlaque
-            x={712}
-            y={392}
-            title="第0号展厅·琥珀月台"
-            sub={amberMuseumCleared ? '已共鸣 · 海滨长廊下' : '地下晶洞 · 海滨长廊下'}
-            isCurrent={currentZone === 'amber_museum'}
-            isHovered={hoveredNodeId === 'amber_museum'}
-            isFocused={focusedPinId === 'amber_museum'}
-            isOpen
-            accentColor={amberMuseumCleared ? '#f59e0b' : '#a855f7'}
-            width={148}
-          />
+          <g pointerEvents="none">
+            <MapNodePlaque
+              x={712}
+              y={392}
+              title="第0号展厅·琥珀月台"
+              sub={amberMuseumCleared ? '已共鸣 · 海滨长廊下' : '地下晶洞 · 海滨长廊下'}
+              isCurrent={currentZone === 'amber_museum'}
+              isHovered={hoveredNodeId === 'amber_museum'}
+              isFocused={focusedPinId === 'amber_museum'}
+              isOpen
+              accentColor={amberMuseumCleared ? '#f59e0b' : '#a855f7'}
+              width={148}
+            />
+          </g>
         </g>
 
         {/* Top-Right K404 Luxury Observation Car Status Badge */}
@@ -4867,8 +4880,14 @@ export function WorldMapModal({
           })
         }
         onMouseEnter={() => {
+          clearHoverIntentTimer();
           setHoveredZone('honey_mill');
-          scheduleZoneHoverInspect('honey_mill');
+          setInspectedNode(buildHoveredZoneInfo('honey_mill'));
+        }}
+        onPointerEnter={() => {
+          clearHoverIntentTimer();
+          setHoveredZone('honey_mill');
+          setInspectedNode(buildHoveredZoneInfo('honey_mill'));
         }}
         onMouseLeave={() => {
           clearHoverIntentTimer();
@@ -4889,13 +4908,14 @@ export function WorldMapModal({
         tabIndex={0}
         aria-label="风车蜜坊谷（经像素农场步入）"
       >
+        <rect x={0} y={0} width={144} height={22} fill="transparent" pointerEvents="all" />
         {currentZone === 'honey_mill' && (
           <CurrentLocationBeacon x={72} y={11} color="#f59e0b" ringRadius={28} reducedMotion={reducedMotion} />
         )}
         {focusedPinId === 'honey_mill' && (
           <rect x="-4" y="-4" width="152" height="30" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
         )}
-        <rect x="2" y="2.5" width="144" height="22" rx="0" fill="#1c1108" opacity="0.48" />
+        <rect x="2" y="2.5" width="144" height="22" rx="0" fill="#1c1108" opacity="0.48" pointerEvents="none" />
         <rect
           x="0"
           y="0"
@@ -4919,8 +4939,9 @@ export function WorldMapModal({
                 : '#f59e0b'
           }
           strokeWidth="1.5"
+          pointerEvents="none"
         />
-        <text x="72" y="14.5" textAnchor="middle" fontSize="9.1" fontWeight="900" fill="#fef3c7">
+        <text x="72" y="14.5" textAnchor="middle" fontSize="9.1" fontWeight="900" fill="#fef3c7" pointerEvents="none">
           {honeyMillCleared ? '风车蜜坊谷 · 已通关' : '风车蜜坊谷 · 蜜酵案'}
         </text>
       </g>
@@ -4950,8 +4971,14 @@ export function WorldMapModal({
           })
         }
         onMouseEnter={() => {
+          clearHoverIntentTimer();
           setHoveredZone('midnight_cinema');
-          scheduleZoneHoverInspect('midnight_cinema');
+          setInspectedNode(buildHoveredZoneInfo('midnight_cinema'));
+        }}
+        onPointerEnter={() => {
+          clearHoverIntentTimer();
+          setHoveredZone('midnight_cinema');
+          setInspectedNode(buildHoveredZoneInfo('midnight_cinema'));
         }}
         onMouseLeave={() => {
           clearHoverIntentTimer();
@@ -4972,13 +4999,14 @@ export function WorldMapModal({
         tabIndex={0}
         aria-label="午夜老影院·第13排（经福瑞夜市步入）"
       >
+        <rect x={0} y={0} width={124} height={22} fill="transparent" pointerEvents="all" />
         {currentZone === 'midnight_cinema' && (
           <CurrentLocationBeacon x={62} y={11} color="#f43f5e" ringRadius={28} reducedMotion={reducedMotion} />
         )}
         {focusedPinId === 'midnight_cinema' && (
           <rect x="-4" y="-4" width="132" height="30" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
         )}
-        <rect x="2" y="2.5" width="124" height="22" rx="0" fill="#0f172a" opacity="0.48" />
+        <rect x="2" y="2.5" width="124" height="22" rx="0" fill="#0f172a" opacity="0.48" pointerEvents="none" />
         <rect
           x="0"
           y="0"
@@ -5002,8 +5030,9 @@ export function WorldMapModal({
                 : '#fb7185'
           }
           strokeWidth="1.5"
+          pointerEvents="none"
         />
-        <text x="62" y="14.5" textAnchor="middle" fontSize="9.1" fontWeight="900" fill="#fff1f2">
+        <text x="62" y="14.5" textAnchor="middle" fontSize="9.1" fontWeight="900" fill="#fff1f2" pointerEvents="none">
           {midnightCinemaCleared ? '午夜影院 · 已谢幕' : '午夜影院 · 第13排'}
         </text>
       </g>

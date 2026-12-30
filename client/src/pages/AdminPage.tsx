@@ -650,7 +650,7 @@ export function AdminPage() {
           <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
             🏡 东东的小屋 · 管理后台
           </h1>
-          <p className="mt-0.5 text-xs text-zinc-500">
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             随时整理你的笔记、书架文档和游戏账号名片
           </p>
         </div>
@@ -667,7 +667,7 @@ export function AdminPage() {
             type="button"
             disabled={loggingOut}
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             <LogOut className="h-4 w-4" />
             {loggingOut ? '退出中...' : '退出'}
@@ -704,7 +704,7 @@ export function AdminPage() {
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
                 tab === t.id
                   ? 'pixel-btn bg-amber-400 text-amber-950'
-                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -721,7 +721,7 @@ export function AdminPage() {
         {tab === 'notes' && (
           <div className="pixel-panel overflow-hidden rounded-2xl bg-white dark:bg-zinc-900">
             {notes.length === 0 ? (
-              <div className="p-10 text-center text-sm text-zinc-500">还没有笔记，点击右上角「写新笔记」开始创作！</div>
+              <div className="p-10 text-center text-sm text-zinc-500 dark:text-zinc-400">还没有笔记，点击右上角「写新笔记」开始创作！</div>
             ) : (
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {notes.map((n) => (
@@ -742,7 +742,7 @@ export function AdminPage() {
                       </div>
                       <Link
                         to={`/notes/${n.id}`}
-                        className="mt-1 block truncate text-sm font-bold text-zinc-900 hover:text-indigo-600 dark:text-zinc-100"
+                        className="mt-1 block truncate text-sm font-bold text-zinc-900 hover:text-indigo-600 dark:text-zinc-100 dark:hover:text-indigo-400"
                       >
                         {n.title}
                       </Link>
@@ -750,7 +750,7 @@ export function AdminPage() {
                     <div className="flex items-center gap-2">
                       <Link
                         to={`/admin/notes/${n.id}/edit`}
-                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200"
+                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                       >
                         编辑
                       </Link>
@@ -791,7 +791,7 @@ export function AdminPage() {
                             }
                           }
                         }}
-                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400"
+                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/60"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -876,7 +876,7 @@ export function AdminPage() {
                     >
                       {r.title}
                     </div>
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-zinc-500">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-zinc-500 dark:text-zinc-400">
                       <span className="max-w-full truncate break-words" title={r.original_name}>
                         {r.original_name}
                       </span>
@@ -932,7 +932,7 @@ export function AdminPage() {
                           }
                         }
                       }}
-                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs text-rose-600 disabled:opacity-50 dark:border-rose-900"
+                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs text-rose-600 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1041,7 +1041,7 @@ export function AdminPage() {
                       <div className="truncate font-mono text-xs text-indigo-600 dark:text-amber-300">
                         {g.account_id || '未填写 ID'}
                       </div>
-                      <div className="truncate text-xs text-zinc-500">{g.server_info}</div>
+                      <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">{g.server_info}</div>
                     </div>
                   </div>
                   <button
@@ -1081,7 +1081,7 @@ export function AdminPage() {
                         }
                       }
                     }}
-                    className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900"
+                    className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/60"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1128,7 +1128,7 @@ export function AdminPage() {
                 <div key={c.id} className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0 flex-1">
                     <div className="break-words text-sm font-bold text-zinc-900 dark:text-zinc-100">{c.name}</div>
-                    <div className="break-words text-xs text-zinc-500">
+                    <div className="break-words text-xs text-zinc-500 dark:text-zinc-400">
                       {c.description || '无简介'} · {c.note_count ?? 0} 篇笔记 · {c.resource_count ?? 0} 份资料
                     </div>
                   </div>
@@ -1170,7 +1170,7 @@ export function AdminPage() {
                         }
                       }
                     }}
-                    className="shrink-0 rounded-lg border border-rose-200 p-2 text-rose-600 disabled:opacity-50 dark:border-rose-900"
+                    className="shrink-0 rounded-lg border border-rose-200 p-2 text-rose-600 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1218,9 +1218,9 @@ export function AdminPage() {
 
             <div className="pixel-panel overflow-hidden rounded-2xl bg-white dark:bg-zinc-900">
               {guestbookLoading && guestbook.length === 0 ? (
-                <div className="p-10 text-center text-sm text-zinc-500">正在加载访客留言...</div>
+                <div className="p-10 text-center text-sm text-zinc-500 dark:text-zinc-400">正在加载访客留言...</div>
               ) : filteredGuestbook.length === 0 ? (
-                <div className="p-10 text-center text-sm text-zinc-500">
+                <div className="p-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
                   {normalizedGuestbookQuery ? '没有匹配的访客留言' : '访客留言板暂时还没有明信片'}
                 </div>
               ) : (

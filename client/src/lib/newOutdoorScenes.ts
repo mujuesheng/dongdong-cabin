@@ -75,6 +75,9 @@ function drawCachedStaticLayer(
   height: number,
   painter: (c: CanvasRenderingContext2D) => void
 ): void {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return;
+  }
   if (typeof document === 'undefined') {
     painter(ctx);
     return;
@@ -114,7 +117,9 @@ function drawCachedStaticLayer(
     }
     staticLayerCache.set(key, cached);
   }
-  ctx.drawImage(cached, 0, 0);
+  if (cached.width > 0 && cached.height > 0) {
+    ctx.drawImage(cached, 0, 0);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2404,6 +2409,7 @@ export function drawHotSpringScene(
   opts: HotSpringSceneOptions
 ): void {
   ctx.save();
+  try {
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
@@ -2811,26 +2817,29 @@ export function drawHotSpringScene(
 
   // Rotating seasoned golden-olive hollow bamboo rocker tube (ONLY ONE bamboo spout — pops cleanly off fence!)
   ctx.save();
-  ctx.translate(pivotX, pivotY);
-  ctx.rotate(tipAngle);
-  // Crisp 2px dark silhouette outline + 3D cylindrical seasoned-bamboo shading
-  rect(ctx, -34, -8, 70, 16, '#141a08');
-  rect(ctx, -32, -6, 66, 12, '#8fa632');
-  rect(ctx, -31, -6, 64, 4, '#c7d95b'); // sunlit golden-bamboo top ridge
-  rect(ctx, -30, -5, 60, 1, '#ecfccb'); // crisp specular gleam
-  rect(ctx, -31, 2, 64, 4, '#4e5f19'); // shaded cylindrical underside
-  // Authentic dark bamboo node rings with pale catch-edge
-  rect(ctx, -13, -6, 3, 12, '#28330b');
-  rect(ctx, -10, -5, 1, 10, '#d9f99d');
-  rect(ctx, 11, -6, 3, 12, '#28330b');
-  rect(ctx, 14, -5, 1, 10, '#d9f99d');
-  // Slanted beveled carved mouth at the pouring tip
-  rect(ctx, 29, -6, 6, 12, '#0c241b');
-  rect(ctx, 30, -4, 4, 9, '#115e59');
-  rect(ctx, 31, 0, 4, 5, pouring > 0.08 ? '#f0fdfa' : '#5eead4');
-  // Weighted closed dark tail plug on left end
-  rect(ctx, -32, -6, 4, 12, '#2e2412');
-  ctx.restore();
+  try {
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(tipAngle);
+    // Crisp 2px dark silhouette outline + 3D cylindrical seasoned-bamboo shading
+    rect(ctx, -34, -8, 70, 16, '#141a08');
+    rect(ctx, -32, -6, 66, 12, '#8fa632');
+    rect(ctx, -31, -6, 64, 4, '#c7d95b'); // sunlit golden-bamboo top ridge
+    rect(ctx, -30, -5, 60, 1, '#ecfccb'); // crisp specular gleam
+    rect(ctx, -31, 2, 64, 4, '#4e5f19'); // shaded cylindrical underside
+    // Authentic dark bamboo node rings with pale catch-edge
+    rect(ctx, -13, -6, 3, 12, '#28330b');
+    rect(ctx, -10, -5, 1, 10, '#d9f99d');
+    rect(ctx, 11, -6, 3, 12, '#28330b');
+    rect(ctx, 14, -5, 1, 10, '#d9f99d');
+    // Slanted beveled carved mouth at the pouring tip
+    rect(ctx, 29, -6, 6, 12, '#0c241b');
+    rect(ctx, 30, -4, 4, 9, '#115e59');
+    rect(ctx, 31, 0, 4, 5, pouring > 0.08 ? '#f0fdfa' : '#5eead4');
+    // Weighted closed dark tail plug on left end
+    rect(ctx, -32, -6, 4, 12, '#2e2412');
+  } finally {
+    ctx.restore();
+  }
 
   // Front weathered dark-cedar cradle post + dark hemp-twine pivot axle binding
   bevelRect(ctx, 253, 353, 10, 42, '#6b4723', '#1c1208');
@@ -3421,8 +3430,9 @@ export function drawHotSpringScene(
     rect(ctx, 0, 0, W, H, waterPal.amb);
     ctx.restore();
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -4059,6 +4069,7 @@ export function drawNightMarketScene(
   opts: NightMarketSceneOptions
 ): void {
   ctx.save();
+  try {
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
@@ -4226,29 +4237,34 @@ export function drawNightMarketScene(
     // Single-location rule: hide 「拉面」 here whenever he stepped next door to Windwhisper Tavern!
     const livingNow = getLivingWorldSnapshot(skyMode);
     const ramianAtRamenShop = !livingNow.absentInteriorNpcs.has('npc_ramian');
+    let drewNb3Ramian = false;
+    let drewNb3Ayan = false;
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(sx + 24, 316, sw - 48, 92);
-    ctx.clip();
-    const drewNb3Ramian =
-      ramianAtRamenShop &&
-      drawNb3Sprite(ctx, 'town_ramian_bluepanda', sx + 178, 434, {
-        facing: 'right',
+    try {
+      ctx.beginPath();
+      ctx.rect(sx + 24, 316, sw - 48, 92);
+      ctx.clip();
+      drewNb3Ramian =
+        ramianAtRamenShop &&
+        drawNb3Sprite(ctx, 'town_ramian_bluepanda', sx + 178, 434, {
+          facing: 'right',
+          moving: false,
+          timeMs: animTimeMs,
+          scale: 1.72,
+          drawShadow: false,
+          entityKey: 'night_market_ramian_stall',
+        });
+      drewNb3Ayan = drawNb3Sprite(ctx, 'interior_npc_ayan', sx + 246, 436, {
+        facing: 'left',
         moving: false,
         timeMs: animTimeMs,
-        scale: 1.72,
+        scale: 1.66,
         drawShadow: false,
-        entityKey: 'night_market_ramian_stall',
+        entityKey: 'night_market_ayan_stall',
       });
-    const drewNb3Ayan = drawNb3Sprite(ctx, 'interior_npc_ayan', sx + 246, 436, {
-      facing: 'left',
-      moving: false,
-      timeMs: animTimeMs,
-      scale: 1.66,
-      drawShadow: false,
-      entityKey: 'night_market_ayan_stall',
-    });
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     if (!drewNb3Ramian && !drewNb3Ayan) {
       drawHiResFoxChef(ctx, sx + 178, 388, animTimeMs);
     }
@@ -4933,6 +4949,7 @@ export function drawNightMarketScene(
     rect(ctx, 0, 0, W, H, amb);
     ctx.restore();
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

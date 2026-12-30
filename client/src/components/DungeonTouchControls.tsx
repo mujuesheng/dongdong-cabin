@@ -703,19 +703,29 @@ export function DungeonTouchControls({
   const isVisible = editMode || (typeof enabled === 'boolean' ? enabled : touchEnabled);
 
   const measureContainerViewport = useCallback((): { w: number; h: number } => {
+    const vvW =
+      typeof window !== 'undefined' ? (window.visualViewport?.width ?? window.innerWidth) : 1024;
+    const vvH =
+      typeof window !== 'undefined' ? (window.visualViewport?.height ?? window.innerHeight) : 640;
     const rect = rootRef.current?.getBoundingClientRect();
     if (rect && rect.width > 0 && rect.height > 0) {
-      return { w: Math.floor(rect.width), h: Math.floor(rect.height) };
+      return {
+        w: Math.floor(Math.min(rect.width, vvW)),
+        h: Math.floor(Math.min(rect.height, vvH)),
+      };
     }
     if (typeof window !== 'undefined') {
-      return { w: window.innerWidth, h: window.innerHeight };
+      return { w: Math.floor(vvW), h: Math.floor(vvH) };
     }
     return { w: 1024, h: 640 };
   }, []);
 
   const [viewport, setViewport] = useState<{ w: number; h: number }>(() =>
     typeof window !== 'undefined'
-      ? { w: window.innerWidth, h: window.innerHeight }
+      ? {
+          w: Math.floor(window.visualViewport?.width ?? window.innerWidth),
+          h: Math.floor(window.visualViewport?.height ?? window.innerHeight),
+        }
       : { w: 1024, h: 640 }
   );
   const [safeArea, setSafeArea] = useState<TouchSafeAreaInsets>(() => ZERO_SAFE_AREA_INSETS);
@@ -800,19 +810,28 @@ export function DungeonTouchControls({
       });
     };
     syncViewportAndInsets();
+    const rafId = window.requestAnimationFrame(syncViewportAndInsets);
     window.addEventListener('resize', syncViewportAndInsets);
     window.addEventListener('orientationchange', syncViewportAndInsets);
+    window.visualViewport?.addEventListener('resize', syncViewportAndInsets);
     let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+    if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(() => {
         syncViewportAndInsets();
       });
-      ro.observe(rootRef.current);
+      if (rootRef.current) {
+        ro.observe(rootRef.current);
+      }
+      if (typeof document !== 'undefined' && document.documentElement) {
+        ro.observe(document.documentElement);
+      }
     }
     return () => {
+      window.cancelAnimationFrame(rafId);
       ro?.disconnect();
       window.removeEventListener('resize', syncViewportAndInsets);
       window.removeEventListener('orientationchange', syncViewportAndInsets);
+      window.visualViewport?.removeEventListener('resize', syncViewportAndInsets);
     };
   }, [editMode, isVisible, loadLayoutForViewport, measureContainerViewport, mode]);
 

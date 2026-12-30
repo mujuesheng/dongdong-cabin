@@ -1050,10 +1050,11 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     setDiscoveredDeaths([...fresh.discoveredDeaths]);
     setPhase('lobby');
     setRoomId('sub_platform');
-    setStageMode('cutscene');
+    setStageMode('explore');
     setFlashlightMode('warm');
     setActiveBeats([]);
     setBeatIndex(0);
+    setTypedChars(0);
     setActiveHotspot(null);
     setActiveMinigame(null);
     setActiveDeathId(null);
@@ -1546,7 +1547,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
             target.isContentEditable)
       );
 
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (typeof document !== 'undefined' && document.fullscreenElement) {
           return;
         }
@@ -1606,6 +1607,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
       if (phaseRef.current !== 'playing' || inInput) return;
       if (modalOpenRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
 
       if (!e.repeat && (e.key === 'f' || e.key === 'F')) {
